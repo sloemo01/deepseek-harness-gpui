@@ -1,0 +1,68 @@
+  1728	#[allow(clippy::too_many_arguments)]
+  1729	fn native_tool_row(
+  1730	    seq: u64,
+  1731	    call_id: &str,
+  1732	    name: &str,
+  1733	    phase: &str,
+  1734	    depth: usize,
+  1735	    args_raw: &str,
+  1736	    result_text: &str,
+  1737	    result_content: &[serde_json::Value],
+  1738	    is_error: bool,
+  1739	    metadata: Option<&str>,
+  1740	    interaction: Option<&ProcessRowInteraction>,
+  1741	    cx: &App,
+  1742	) -> gpui::AnyElement {
+  1743	    if name == "skill" {
+  1744	        return skill_row(
+  1745	            seq,
+  1746	            call_id,
+  1747	            args_raw,
+  1748	            result_text,
+  1749	            is_error,
+  1750	            interaction,
+  1751	            cx,
+  1752	        );
+  1753	    }
+  1754	    let block = exact_tool_block(
+  1755	        seq,
+  1756	        call_id,
+  1757	        name,
+  1758	        phase,
+  1759	        args_raw,
+  1760	        result_content,
+  1761	        is_error,
+  1762	        metadata,
+  1763	    );
+  1764	    let locale = render_locale(cx).code().to_owned();
+  1765	    let translate = translate_conversation(cx);
+  1766	    let actions = ToolRowActions {
+  1767	        toggle: interaction.and_then(|state| {
+  1768	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1769	                Some(state.toggle.clone())
+  1770	            } else {
+  1771	                None
+  1772	            }
+  1773	        }),
+  1774	        open_file: None,
+  1775	        inspect: interaction.and_then(|state| state.inspect.clone()),
+  1776	        open_url: None,
+  1777	        panel: None,
+  1778	    };
+  1779	    let row = render_assembled_tool_row(
+  1780	        &block,
+  1781	        name,
+  1782	        None,
+  1783	        None,
+  1784	        &locale,
+  1785	        interaction.is_some_and(|state| state.open),
+  1786	        &actions,
+  1787	        &translate,
+  1788	        cx,
+  1789	    );
+  1790	    div()
+  1791	        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+  1792	        .pl(px((depth as f32) * 16.0))
+  1793	        .child(row)
+  1794	        .into_any_element()
+  1795	}

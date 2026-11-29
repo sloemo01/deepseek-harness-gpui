@@ -1,0 +1,43 @@
+{
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verified_at": "2026-11-29T11:05:41.904794Z",
+  "corrected_at": "2026-11-29T11:15:06.473440Z",
+  "exact_files": [
+    "runtime-results.json",
+    "logs/runtime-actions.jsonl",
+    "logs/dsh-desktop-host.stderr.log",
+    "logs/build-manifest.json",
+    "logs/binary-verification.json",
+    "logs/runtime-profile-resolution-limitation.txt"
+  ],
+  "finished_utc": "2026-11-29T11:13:02.340050Z",
+  "generated_at": "2026-11-29T11:15:55.060762Z",
+  "interpretation": [
+    "commands/execute returns HTTP 404/not found for both input and bare commands, dynamically confirming EXEC-01: the production command execution route is absent rather than merely semantically mismatched.",
+    "session/events is empty; no command lifecycle or admission outcome was logged.",
+    "commands/list succeeds but returns an empty catalog in this isolated probe. This is NOT positive evidence for the backend-runtime ownership defect because logs/dsh-desktop-host.stderr.log shows the intentionally minimal isolated profile could not resolve JavaScript product plugin packages. Treat the empty catalog as probe-environment confounded.",
+    "Because dispatch is absent and the isolated catalog is confounded, the runtime probe cannot dynamically isolate warm client behavior or client-side D4/D5; those remain exact static defects and are classified as masked/latent where noted."
+  ],
+  "launch_utc": "2026-11-29T11:13:01.632879Z",
+  "limitations": [
+    "Minimal isolated desktop-host profile did not materialize/resolve JavaScript product plugin packages; therefore empty commands/list is environment-confounded and is not used as proof of D1 or backend command ownership. The 404 commands/execute result remains valid because production route composition is unconditional in the exact backend contract/scan."
+  ],
+  "lock_acquired_utc": "2026-11-29T11:13:01.632382Z",
+  "lock_released_utc": "2026-11-29T11:13:02.338826Z",
+  "observations": {
+    "commands_execute_compact_body": "not found",
+    "commands_execute_compact_status": 404,
+    "commands_execute_goal_body": "not found",
+    "commands_execute_goal_status": 404,
+    "commands_execute_unknown_body": "not found",
+    "commands_execute_unknown_status": 404,
+    "commands_list_status": 200,
+    "commands_list_value": [],
+    "session_create_status": 200,
+    "session_id": "session-da06a0dc-cac5-422c-99df-55c0a469e873",
+    "session_records_count": 0
+  },
+  "probe": "serialized desktop-host unary command-plane probe; no GUI interaction or screenshot",
+  "runtime_status": "completed",
+  "screenshot_utc": ""
+}

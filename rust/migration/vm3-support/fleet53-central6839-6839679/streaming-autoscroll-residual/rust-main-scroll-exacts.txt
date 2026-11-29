@@ -1,0 +1,94 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba
+
+--- rust/apps/dsh-gpui/src/main.rs:6376-6383 ---
+  6376	            session_open_target,
+  6377	            usage_open_turns: BTreeSet::new(),
+  6378	            copied_turn: None,
+  6379	            backend_revision: initial_backend_revision,
+  6380	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6381	            transcript_scrolled_up: false,
+  6382	            transcript_limits: ResidencyLimits::default(),
+  6383	            compaction_interactions: RefCell::new(BTreeMap::new()),
+
+--- rust/apps/dsh-gpui/src/main.rs:19967-20007 ---
+ 19967	            let chat_row_count = transcript_rows.len();
+ 19968	            let workflow_row_count = workflow_rows.len();
+ 19969	            // The session-level running indicator is already the final
+ 19970	            // transcript row above, so it participates in tail retention and
+ 19971	            // memory budgeting. Do not add a second copy outside that window.
+ 19972	            let row_count = chat_row_count + workflow_row_count;
+ 19973	            if self.transcript_list.item_count() != row_count {
+ 19974	                self.transcript_list.reset(row_count);
+ 19975	            }
+ 19976	            let detailed_usage = self
+ 19977	                .setting("ui-chat", "performanceUsage")
+ 19978	                .and_then(Value::as_str)
+ 19979	                .and_then(PerformanceUsageMode::parse)
+ 19980	                .unwrap_or_default()
+ 19981	                == PerformanceUsageMode::Detailed;
+ 19982	            let usage_open_turns = self.usage_open_turns.clone();
+ 19983	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19984	            let shell_entity = cx.entity();
+ 19985	            let transcript_session_key = compaction_session
+ 19986	                .as_ref()
+ 19987	                .map(|session| session.as_str().to_owned())
+ 19988	                .unwrap_or_else(|| "offline".to_owned());
+ 19989	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 19990	            let latest_tail_turn = transcript_rows
+ 19991	                .iter()
+ 19992	                .filter_map(|row| match row {
+ 19993	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 19994	                    _ => None,
+ 19995	                })
+ 19996	                .max();
+ 19997	            let transcript_scroll_entity = cx.entity();
+ 19998	            self.transcript_list
+ 19999	                .set_scroll_handler(move |event, _, cx| {
+ 20000	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20001	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20002	                        if this.transcript_scrolled_up != scrolled_up {
+ 20003	                            this.transcript_scrolled_up = scrolled_up;
+ 20004	                            cx.notify();
+ 20005	                        }
+ 20006	                    });
+ 20007	                });
+
+--- rust/apps/dsh-gpui/src/main.rs:20241-20278 ---
+ 20241	                        .child(list_scroll_area(
+ 20242	                            &self.transcript_list,
+ 20243	                            Elevation::L1,
+ 20244	                            transcript_list,
+ 20245	                            cx,
+ 20246	                        ))
+ 20247	                        .when(self.transcript_scrolled_up, |container| {
+ 20248	                            container.child(
+ 20249	                                div()
+ 20250	                                    .id("conversation-scroll-to-bottom")
+ 20251	                                    .absolute()
+ 20252	                                    .right(px(24.0))
+ 20253	                                    .bottom(px(16.0))
+ 20254	                                    .flex()
+ 20255	                                    .items_center()
+ 20256	                                    .justify_center()
+ 20257	                                    .size(px(34.0))
+ 20258	                                    .rounded(px(17.0))
+ 20259	                                    .bg(p.alias_button_floating_fill)
+ 20260	                                    .shadow_lg()
+ 20261	                                    .cursor_pointer()
+ 20262	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20263	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20264	                                        if row_count > 0 {
+ 20265	                                            this.transcript_list
+ 20266	                                                .scroll_to_reveal_item(row_count - 1);
+ 20267	                                        }
+ 20268	                                        this.transcript_scrolled_up = false;
+ 20269	                                        cx.stop_propagation();
+ 20270	                                        cx.notify();
+ 20271	                                    }))
+ 20272	                                    .child(
+ 20273	                                        icon("chevron-down-outline")
+ 20274	                                            .size(16.0)
+ 20275	                                            .color(p.alias_label_primary),
+ 20276	                                    ),
+ 20277	                            )
+ 20278	                        }),

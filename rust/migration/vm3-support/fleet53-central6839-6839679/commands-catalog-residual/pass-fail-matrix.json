@@ -1,0 +1,56 @@
+[
+  {
+    "surface": "binary freshness",
+    "expected": "manifest candidate 6839679c8d6163bd9a392e397c242a1b385b661f with exact sha256/size for dsh and dsh-gpui",
+    "actual": "manifest built_at 2026-11-29T10:56:56.692688+00:00; both binary hashes/sizes verified in binary-verification.json; runtime source root exact clean candidate",
+    "status": "pass"
+  },
+  {
+    "surface": "candidate embedded oracle payloads",
+    "expected": "six oracle command registrations and command registry/bundle files mechanically match the TypeScript oracle",
+    "actual": "all 9 relevant candidate embedded TypeScript/package files are byte-identical to the oracle; see candidate-oracle-file-comparison.json",
+    "status": "pass"
+  },
+  {
+    "surface": "oracle catalog metadata",
+    "expected": "exact six registrations with oracle input normalization",
+    "actual": "all six oracle literals present and ordered compact/export/feedback/goal/permission/plan",
+    "status": "pass"
+  },
+  {
+    "surface": "candidate descriptor sort/wire shape",
+    "expected": "name-sorting and camelCase optional-field omission mirror oracle",
+    "actual": "CommandRuntime.list sorts by name; descriptor/input optional fields skip absent values",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list no-404 control flow",
+    "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+    "actual": "endpoint implemented and inventory-derived route registration present; 404 remains only for unregistered endpoint",
+    "status": "pass"
+  },
+  {
+    "surface": "profile command registration seam",
+    "expected": "legacy command plugin captures register into the profile commands service runtime",
+    "actual": "CommandsPlugin provides one runtime and CommandRuntimeMirror registers captures into that same runtime",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list exact six-command catalog",
+    "expected": "endpoint reads the same commands service runtime populated by composed legacy command plugins",
+    "actual": "BrowserBackend constructs Arc<CommandRuntime::new()> at backend.rs:2672; desktop.rs extracts tools/agents but never commands; install_desktop_remote/ProfileTooling have no commands input; the only command_runtime() call in the tree is the endpoint read, so the endpoint registry is disconnected and remains empty",
+    "status": "fail"
+  },
+  {
+    "surface": "commands/list runtime no-404",
+    "expected": "HTTP 2xx, specifically not 404",
+    "actual": "HTTP 200 OK at 2026-11-29T11:12:00.715420Z; result.ok=true",
+    "status": "pass"
+  },
+  {
+    "surface": "runtime HTTP measurement",
+    "expected": "commands/list returns HTTP 2xx (not 404) and exact oracle catalog",
+    "actual": "fresh manifest-verified dsh desktop-host launched at 2026-11-29T11:11:59.623600Z; ready 2026-11-29T11:12:00.705765Z; session/create HTTP 200; commands/list HTTP 200 (not 404) result.ok=true but value=[] instead of exact six rows",
+    "status": "fail"
+  }
+]

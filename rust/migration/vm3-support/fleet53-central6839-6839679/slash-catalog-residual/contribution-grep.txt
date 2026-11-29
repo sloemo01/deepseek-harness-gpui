@@ -1,0 +1,19 @@
+# NativeCommandDescriptor construction/sites exact candidate main.rs
+1424:struct NativeCommandDescriptor {
+19130:                            commands.push(NativeCommandDescriptor {
+
+# exact file/model row synthesis probes
+name: "file"
+(no matches)
+name: "model"
+(no matches)
+literal "file"
+12945:                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+12970:                    "file" => 0,
+13305:                .unwrap_or("file")
+15755:                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+literal "model"
+7052:                        "model": selection.model,
+12976:                    "model" => 12,
+19093:            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+22727:                    "source": {"provider":"nvidia-nim","model":"nemotron"},

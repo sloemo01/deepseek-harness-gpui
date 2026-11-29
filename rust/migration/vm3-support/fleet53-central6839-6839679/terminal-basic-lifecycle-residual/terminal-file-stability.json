@@ -1,0 +1,8 @@
+{
+  "comparison": "fleet52 c9ff5b7565c004d124b2c523119c712b01256938 to candidate 6839679c8d6163bd9a392e397c242a1b385b661f",
+  "generated_at": "2026-11-29T11:08:43Z",
+  "changed_terminal_scope_files": [
+    "rust/apps/web/src/backend.rs"
+  ],
+  "note": "Only rust/apps/web/src/backend.rs changed in the compared terminal validation scope; terminal-controller, gateway stream_server, dsh-gpui main.rs, and terminal.rs are byte-identical. The backend diff is profile/tooling composition and does not touch terminal_attach_stream/cancellation blocks."
+}

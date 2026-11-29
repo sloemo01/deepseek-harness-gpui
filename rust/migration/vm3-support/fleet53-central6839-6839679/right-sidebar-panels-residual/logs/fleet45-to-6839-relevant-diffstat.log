@@ -1,0 +1,13 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ .../src/units/u004b/controller.rs                  | 1267 +++--
+ .../terminal-controller/src/units/u004b/screen.rs  |   91 +-
+ .../terminal-controller/src/units/u004b/shells.rs  |   54 +-
+ .../terminal-controller/src/units/u004b/stream.rs  |    2 +-
+ .../src/units/u004b/terminal.rs                    |  273 +-
+ .../terminal-controller/src/units/u004b/types.rs   |   19 +
+ .../terminal-controller/src/units/u004c/client.rs  |   81 +-
+ .../terminal-controller/src/units/u004c/model.rs   |    4 +
+ .../src/units/u004c/retention.rs                   |   10 +-
+ .../ui-sidebar-browser/src/units/u169b/view.rs     |   76 +-
+ .../ui-sidebar-files/src/units/u162a/locales.rs    |   27 -
+ 12 files changed, 3835 insertions(+), 3482 deletions(-)

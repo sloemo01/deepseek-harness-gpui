@@ -1,0 +1,25 @@
+Runtime serialization observations for lane streaming-autoscroll-residual
+
+This lane never acquired /tmp/dsh53-runtime-lock and never launched dsh, dsh-gpui, or any GUI driver process.
+
+Observed before static extraction (shortly before 2026-11-29T10:58:47Z):
+  /tmp/dsh53-runtime-lock/owner contained:
+  lane=bash-jobs-lifecycle-residual pid=85948 acquired=2026-11-29T10:57:22Z
+
+At binary verification time 2026-11-29T10:58:47.919829Z:
+  lock directory present; owner file was transiently absent while lanes were handing off/cleaning stale state.
+
+At 2026-11-29T10:58:58Z:
+  lock directory still present; owner file absent; pid file existed.
+
+At 2026-11-29T11:00:21Z exact command output:
+  lock_present=true
+  owner:
+    lane=commands-goal-plan-permission-residual
+    pid=96307
+    acquired_at=2026-11-29T10:59:24Z
+    stale_dead_pid_85948_removed=yes
+  pid file:
+    96307
+
+Conclusion: the serialized runtime resource remained contended/owned by other lanes throughout this lane's short validation window. Because exact-candidate static oracle comparison is independently decisive for six residual defects, no runtime claim or screenshot is made and no other lane's lock was stolen.

@@ -1,0 +1,133 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T11:10:25.709883Z",
+  "matrix": [
+    {
+      "candidate_static": "Exact-tree git grep for dsh.sessions.current and client-local-storage over rust/**/*.rs returned no production matches; ui-core MainSelection is only an in-memory serde shape at rust/crates/client/ui-core/src/workspace/navigation.rs:19-26.",
+      "classification": "new persisted-selection write defect; blocks oracle relaunch restoration at the source",
+      "fleet45_overlap": "new regression relative to fleet45 structural selection success",
+      "id": "WRA53-D1",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:175-176 persists MainSelection as dsh.sessions.current; :551-554 writes it in replaceMain.",
+      "reproduction": "Run relaunch_runtime_rpc.py; after the RPC-seeded nonblank row is selected/interacted with and round1 exits, inspect $DSH_DESKTOP_INSTANCE_DIR/client-local-storage.json. It does not exist.",
+      "result": "fail",
+      "runtime": "After round1 interaction with an existing session row, logs/round1-after-quit-rpc-state.json and runtime-rpc-summary.json have selection.exists=false; no client-local-storage.json was created.",
+      "severity": "critical",
+      "title": "Persisted main-session selection is never written"
+    },
+    {
+      "candidate_static": "No production Rust reference to dsh.sessions.current/client-local-storage. Startup rust/apps/dsh-gpui/src/main.rs:21394-21425 only waits for workspace/session lists and picks recent workspace or creates workspace_id None; completion installs that startup id at :21512-21520. UiWorkspaceNavigator/restoration_plan is confined to ui-core implementation/tests.",
+      "classification": "new persisted-selection read/restoration defect; exact oracle-shaped input is ignored",
+      "fleet45_overlap": "new regression relative to fleet45 structural selection success",
+      "id": "WRA53-D2",
+      "oracle": "navigation.ts:474-503 reads saved selection and restores a saved nonblank session before workspace fallback.",
+      "reproduction": "Seed client-local-storage.json exactly as the oracle writes it, relaunch dsh-gpui, wait 9 seconds after backend Ready. The saved nonblank session is neither selected nor hydrated.",
+      "result": "fail",
+      "runtime": "The exact oracle-shaped file selecting session-37c23d70-6887-46f2-b58c-2ac8810971da was seeded before round2. Screenshots 14 and 15 at backend-ready +1.7s and +9.0s are byte-identical sha256 fe59b85ef0209701340e5a96c2f589da3c12fab517799b9facda902bf522faa9; both show the hero New Session composer with the saved nonblank row still unselected.",
+      "severity": "critical",
+      "title": "Persisted main-session selection is not consumed on relaunch"
+    },
+    {
+      "candidate_static": "main.rs:21397 initializes default only when both lists are empty, but otherwise connects recent workspace or creates a session with workspace_id None at :21403-21424; there is no oracle no-create navigation token.",
+      "classification": "residual; blank reuse improved later, but first startup still materializes an unrequested durable blank",
+      "fleet45_overlap": "WRA-D5",
+      "id": "WRA53-D3",
+      "oracle": "navigation.ts:487-503 begins navigation and only initializes a default workspace when both workspaces and sessions are empty; otherwise it connects/reuses workspace blank without making an unrelated standalone session.",
+      "reproduction": "RPC-seed one nonblank session in a workspace, launch with no selection file, quit, and compare session files before/after. A new one-event blank log appears.",
+      "result": "fail",
+      "runtime": "Round1 began with one nonblank target session and no blank. After startup it contains an extra one-event blank session-f04d2006-c95f-4741-964c-6ba018167862 in addition to the 12-event target. Round2 reused that blank rather than creating a third session.",
+      "severity": "high",
+      "title": "Startup creates a durable blank session when history exists and no explicit selection is restorable"
+    },
+    {
+      "candidate_static": "main.rs:1941-2032 snapshots the event source, replace_window()s initial entries, and subscribes for updates, but the shipped runtime still does not display the persisted records.",
+      "classification": "residual visible-hydration defect; central 6839679c did not fix end-user-visible replay",
+      "fleet45_overlap": "WRA-D1",
+      "id": "WRA53-D4",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:203-224 renders the conversation region for a selected session; navigation retains the session with conversation facet (navigation.ts:540).",
+      "reproduction": "RPC-seed a nonblank session containing the probe text, launch, click its sidebar row, wait several seconds. The title/tab chrome appears while no user message/transcript row becomes visible.",
+      "result": "fail",
+      "runtime": "Target session-37c23d70-6887-46f2-b58c-2ac8810971da had 12 event lines and contains_probe=true, including user/message text fleet53 relaunch hydration probe alpha. screenshot 16-round2-manual-nonblank-hydration.png (sha256 8cfe373daea4920a26237ce1742e0bd1f2f586260f62c1d3f060575d4c6c8938), captured 7.86s after clicking the correct target row, shows the session title/Chat tab/composer but a completely empty transcript.",
+      "severity": "critical",
+      "title": "Visible transcript hydration is missing after selecting a persisted nonblank session"
+    },
+    {
+      "candidate_static": "Exact-tree grep found no begin_navigation or restorationNavigation in candidate Rust. Startup completion main.rs:21512-21520 installs the id unconditionally.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D3",
+      "id": "WRA53-D5",
+      "oracle": "navigation.ts:487-488 combines ctx.layout.beginNavigation() with the service lifetime and checks navigation.aborted before replaceMain.",
+      "reproduction": "Static exact-source comparison; runtime cannot reach a genuine restoration race because saved-selection restoration is absent.",
+      "result": "fail",
+      "severity": "high",
+      "title": "Startup restoration/navigation cancellation is absent"
+    },
+    {
+      "candidate_static": "ui-core MainSelection/restoration_plan can represent subagent addresses (navigation.rs:19-26,326-370), but shipped main.rs startup never loads persisted selection or calls restoration_plan.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D4",
+      "id": "WRA53-D6",
+      "oracle": "navigation.ts:475-478 restores saved.subagentAddress before ordinary sessions; MainSelection includes subagentAddress.",
+      "reproduction": "Static exact-source comparison; no production caller of UiWorkspaceNavigator/restoration_plan exists outside ui-core/tests.",
+      "result": "fail",
+      "severity": "high",
+      "title": "Direct-parent subagent startup restoration is absent"
+    },
+    {
+      "candidate_static": "main.rs:21522-21525 stores runtime.error and notifies; no retry loop or restoration state exists.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D6",
+      "id": "WRA53-D7",
+      "oracle": "navigation.ts:454-460 resets initial to waiting after a restoration failure, allowing reconciliation to retry.",
+      "reproduction": "Static exact-source comparison; runtime path cannot be exercised because no restoration is wired.",
+      "result": "fail",
+      "severity": "medium",
+      "title": "Transient startup restoration failure does not retry when lists refresh"
+    },
+    {
+      "candidate_static": "restoration_plan encodes this rule in ui-core (navigation.rs:351-369) but is unused by the shipped startup path.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D7",
+      "id": "WRA53-D8",
+      "oracle": "navigation.ts:481-493 restores a blank only when containing-workspace membership, cwd, and non-archived state match.",
+      "reproduction": "Static exact-source comparison.",
+      "result": "fail",
+      "severity": "medium",
+      "title": "Cross-workspace saved blank affinity is not restored"
+    },
+    {
+      "candidate_static": "main.rs:2388-2418 filters blank summaries from the cached list and directly passes blank.cloned() into SessionCreateRequest; there is no projection reload/refresh step.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D8",
+      "id": "WRA53-D9",
+      "oracle": "navigation.ts:261-279 reloads projections for a named blank the Host declined so stale blank metadata cannot hide it.",
+      "reproduction": "Static exact-source comparison.",
+      "result": "fail",
+      "severity": "medium",
+      "title": "Declined named blank projections are not refreshed before reuse decisions"
+    },
+    {
+      "candidate_static": "main.rs:21522-21525 writes the error into runtime.error; no defaultWorkspaceFailed notification or recovery path exists.",
+      "classification": "residual static oracle mismatch",
+      "fleet45_overlap": "WRA-D9",
+      "id": "WRA53-D10",
+      "oracle": "navigation.ts:506-512 catches initializeDefault failure, leaves startup recoverable, and notifies defaultWorkspaceFailed.",
+      "reproduction": "Static exact-source comparison.",
+      "result": "fail",
+      "severity": "medium",
+      "title": "Default-workspace initialization failure is terminal and not surfaced as the oracle notification"
+    },
+    {
+      "candidate_static": "install_session_runtime still forces active_session_blank=true whenever workspace_hint.is_some() (main.rs:1914-1922), but the shipped startup path usually uses connect_workspace_session and blank reuse.",
+      "classification": "changed/partially fixed; not counted as a failing defect",
+      "fleet45_overlap": "WRA-D2",
+      "id": "WRA53-O1",
+      "oracle": "Workspace blank reuse should be projection-driven and selection-aware.",
+      "result": "changed-partial",
+      "runtime": "Round2 did not create a third session: the existing one-event blank from round1 was reused. This is an improvement, but it does not cure persisted-selection or hydration failures.",
+      "severity": "info",
+      "title": "Forced workspace-hint blankness / blank reuse changed but is not a complete fix"
+    }
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

@@ -1,0 +1,159 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "checks": [
+    {
+      "check": "production GPUI shell installs a double-Escape cancellation path",
+      "classification": "new-critical-regression",
+      "evidence": {
+        "binary_negative_corroboration": {
+          "built_at": "2026-11-29T10:56:56.692688+00:00",
+          "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+          "checked_at": "2026-11-29T11:07:06.276771Z",
+          "contains_double_escape_doc": false,
+          "contains_dsh_gpui_stop_trace": false,
+          "contains_response_stop": false,
+          "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+          "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+          "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+          "sha256_matches": true
+        },
+        "escape_close_lines": [
+          9734,
+          10825
+        ],
+        "escape_key_down_lines": [
+          9727
+        ],
+        "production_refs": {
+          "fixed_stop_shortcut_refs": [
+            "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+          ],
+          "main_EscapeShortcut": [],
+          "main_StopSequence": [],
+          "main_cancel_active_session": [],
+          "main_mod_stop_sequence": [],
+          "main_stop_sequence_ms": [],
+          "production_data_conversation_refs": [],
+          "production_observe_fixed_input_refs": []
+        },
+        "root_key_registration_lines": [
+          20694,
+          20695
+        ]
+      },
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:286-288 installs installStopShortcut; stop-shortcut.ts:31-64 handles fixed Escape input",
+      "status": "fail"
+    },
+    {
+      "check": "u121c stop/shortcut sequence files are compiled and wired",
+      "classification": "new-dead-implementation",
+      "evidence": {
+        "production_refs": {
+          "fixed_stop_shortcut_refs": [
+            "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+          ],
+          "main_EscapeShortcut": [],
+          "main_StopSequence": [],
+          "main_cancel_active_session": [],
+          "main_mod_stop_sequence": [],
+          "main_stop_sequence_ms": [],
+          "production_data_conversation_refs": [],
+          "production_observe_fixed_input_refs": []
+        },
+        "shortcut_file_exists_lines": 180,
+        "stop_file_exists_lines": 202,
+        "u121c_mod_text": "//! `u121c` \u2014 context-meter projection wire contracts and selectors.\n\npub mod contracts;\n\npub use contracts::*;\n"
+      },
+      "oracle": "oracle StopSequence is a live production class installed by apply.ts",
+      "status": "fail"
+    },
+    {
+      "check": "timing/reset/generation semantics in the Rust sequence implementation match oracle",
+      "classification": "new-incomplete-even-if-wired",
+      "evidence": {
+        "empty_release": true,
+        "generation_zero": true,
+        "generation_zero_lines": [
+          119
+        ],
+        "interval_fixed_once": true,
+        "shortcut_new_lines": [
+          81,
+          82,
+          84,
+          84
+        ],
+        "stop_expiry_lines": [
+          124
+        ],
+        "stop_inclusive_deadline_lines": [
+          101
+        ]
+      },
+      "oracle": "oracle stop-sequence.ts:20-23,38-52 rereads interval and compares object generation; stop-shortcut.ts:25-30,58-62 releases/establishes watchers",
+      "status": "fail"
+    },
+    {
+      "check": "response.stop fixed shortcut reference is registered in production metadata",
+      "classification": "residual-fleet45-R4",
+      "evidence": {
+        "apply_definition_lines": [
+          395
+        ],
+        "binary_contains_response_stop": false,
+        "create_registry_fixed_commands_lines": [
+          249
+        ],
+        "fixed_commands_rows": [
+          31,
+          41,
+          35,
+          42,
+          36
+        ],
+        "fixed_stop_shortcut_refs": [
+          "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+        ]
+      },
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:289-296 registers response.stop with keys [Esc, Esc]",
+      "status": "fail"
+    },
+    {
+      "check": "cancellation failure reaches the composer promptError toast slot",
+      "classification": "residual-fleet45-R5",
+      "evidence": {
+        "main_prompt_error_lines": [],
+        "session_prompt_error_lines": [
+          530,
+          626,
+          627
+        ],
+        "stop_composer_error_lines": [
+          12191,
+          12229,
+          12310,
+          13699
+        ],
+        "toast_none_lines": [
+          19083
+        ]
+      },
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:371-388 and packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:131-140",
+      "status": "fail"
+    }
+  ],
+  "method": "git show exact candidate source plus oracle file/line comparison; binary strings are corroborating negative evidence only",
+  "production_refs": {
+    "fixed_stop_shortcut_refs": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+    ],
+    "main_EscapeShortcut": [],
+    "main_StopSequence": [],
+    "main_cancel_active_session": [],
+    "main_mod_stop_sequence": [],
+    "main_stop_sequence_ms": [],
+    "production_data_conversation_refs": [],
+    "production_observe_fixed_input_refs": []
+  },
+  "validated_at": "2026-11-29T11:07:07.098451Z"
+}

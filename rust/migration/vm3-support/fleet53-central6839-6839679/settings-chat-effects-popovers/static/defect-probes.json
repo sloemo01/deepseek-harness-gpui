@@ -1,0 +1,21 @@
+{
+ "generated_at": "2026-11-29T11:07:45Z",
+ "candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "probes": {
+  "presentation_policy_not_referenced_by_shell": true,
+  "transcript_user_fixed_14": true,
+  "primitive_markdown_no_theme_font_sizes": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "compact_false_count": 2,
+  "permission_error_appended": true
+ },
+ "probe_notes": {
+  "permission_error_appended": "manual exact lines main.rs:18054-18062 append a sibling error below the picker row; the original string probe was whitespace-sensitive",
+  "presentation_policy_not_referenced_by_shell": "true for production shell integration; u115a/view.rs has a policy-aware renderer but static/production-wiring.json proves it has no production caller"
+ },
+ "generated_supplement_at": "2026-11-29T11:08:33.281455Z"
+}

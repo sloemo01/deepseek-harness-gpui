@@ -1,0 +1,205 @@
+   130	    projection_lock: AsyncMutex<()>,
+   131	}
+   132	
+   133	impl SessionManager {
+   134	    /// Construct an empty manager; no pull begins until [`refresh_list`](Self::refresh_list).
+   135	    pub fn new(remote: SessionRemotes) -> Arc<Self> {
+   136	        Arc::new(Self {
+   137	            remote,
+   138	            state: Mutex::new(ManagerState::default()),
+   139	            listeners: Mutex::new(Vec::new()),
+   140	            snapshot_cache: Mutex::new(None),
+   141	            list_lock: AsyncMutex::new(()),
+   142	            projection_lock: AsyncMutex::new(()),
+   143	        })
+   144	    }
+   145	
+   146	    fn lock(&self) -> std::sync::MutexGuard<'_, ManagerState> {
+   147	        self.state.lock().expect("session manager lock poisoned")
+   148	    }
+   149	
+   150	    fn mark_dirty(&self) {
+   151	        *self
+   152	            .snapshot_cache
+   153	            .lock()
+   154	            .expect("manager snapshot lock poisoned") = None;
+   155	        let listeners = self
+   390	            return store.clone();
+   391	        }
+   392	        let store = ProjectionValueStore::new();
+   393	        let weak = Arc::downgrade(self);
+   394	        let watched = session_id.clone();
+   395	        let projections = store.clone();
+   396	        let subscription = store.subscribe_any(Arc::new(move || {
+   397	            let Some(manager) = weak.upgrade() else {
+   398	                return;
+   399	            };
+   400	            let blank_false = projections
+   401	                .values()
+   402	                .get("sessionListMetadata")
+   403	                .and_then(|metadata| metadata.get("blank"))
+   404	                .and_then(Value::as_bool)
+   405	                == Some(false);
+   406	            if blank_false {
+   407	                if let Some(session) = manager.lock().sessions.get(&watched).cloned() {
+   408	                    session.handle_blank(false);
+   409	                }
+   410	            }
+   411	            manager.mark_dirty();
+   412	        }));
+   413	        let mut state = self.lock();
+   414	        state
+   415	            .projection_stores
+   416	            .insert(session_id.clone(), store.clone());
+   417	        state
+   418	            .projection_subscriptions
+   419	            .insert(session_id.clone(), subscription);
+   420	        store
+   421	    }
+   422	
+   423	    /// Read projections without starting migration; retry failed or migration-deferred reads.
+   424	    pub async fn refresh_projections(self: &Arc<Self>, session_id: SessionId) {
+   425	        let _permit = self.projection_lock.lock().await;
+   426	        {
+   427	            let state = self.lock();
+   428	            if state.disposed
+   429	                || matches!(
+   430	                    state.projection_loads.get(&session_id),
+   431	                    Some((ProjectionLoadState::Ready, _))
+   432	                )
+   433	            {
+   434	                return;
+   435	            }
+   436	        }
+   437	        let store = self.projection_store(&session_id);
+   438	        let initial_values = store.values();
+   439	        let token = CancelToken::new();
+   440	        {
+   441	            let mut state = self.lock();
+   442	            state
+   443	                .projection_loads
+   444	                .insert(session_id.clone(), (ProjectionLoadState::Loading, None));
+   445	            state
+   446	                .projection_cancel
+   447	                .insert(session_id.clone(), token.clone());
+   448	        }
+   449	        self.mark_dirty();
+   450	        let result = self
+   451	            .remote
+   452	            .session
+   453	            .projections(
+   454	                SessionProjectionsRequest {
+   455	                    session_id: session_id.clone(),
+   456	                },
+   457	                Some(token.clone()),
+   458	            )
+   459	            .await;
+   460	        if token.is_cancelled() {
+   461	            return;
+   462	        }
+   463	        {
+   464	            let mut state = self.lock();
+   465	            state.projection_cancel.remove(&session_id);
+   466	            match &result {
+   467	                Ok(value) => {
+   468	                    if let Some(value) = value {
+   469	                        match value {
+   470	                            SessionProjectionsValue::Sequenced { as_of_seq, values } => {
+   471	                                store.seed(&SessionProjectionBaseline {
+   472	                                    as_of_seq: *as_of_seq,
+   473	                                    values: values.clone(),
+   474	                                });
+   475	                            }
+   476	                            SessionProjectionsValue::MigrationRequired { values } => {
+   477	                                store.apply_cached(values)
+   478	                            }
+   479	                        }
+   480	                    } else if store.values() == initial_values {
+   481	                        store.clear();
+   482	                    }
+   483	                    let load_state = if matches!(
+   484	                        value,
+   485	                        Some(SessionProjectionsValue::MigrationRequired { .. })
+   486	                    ) {
+   487	                        ProjectionLoadState::MigrationRequired
+   488	                    } else {
+   489	                        ProjectionLoadState::Ready
+   490	                    };
+   870	    }
+   871	
+   872	    /// Surface one live Agent failure on an already-materialized Session.
+   873	    pub fn handle_session_error(&self, session_id: &SessionId, message: impl Into<String>) {
+   874	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   875	            session.handle_agent_error(message);
+   876	        }
+   877	    }
+   878	
+   879	    /// Repair one re-established Host-event generation with queryable baselines.
+   880	    pub fn handle_connected(self: &Arc<Self>) {
+   881	        let parents = {
+   882	            let mut state = self.lock();
+   883	            for store in state.projection_stores.values() {
+   884	                store.clear();
+   885	            }
+   886	            state.list_mutations = None;
+   887	            state.list_generation += 1;
+   888	            for token in state.projection_cancel.values() {
+   889	                token.cancel();
+   890	            }
+   891	            state.projection_cancel.clear();
+   892	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+   893	            for id in state.sessions.keys() {
+   894	                if let Some(address) = state.addresses.get(id) {
+   895	                    parents.insert(address.parent_session_id.clone());
+   896	                }
+   897	            }
+   898	            state.projection_loads.clear();
+   899	            parents.into_iter().collect::<Vec<_>>()
+   900	        };
+   901	        let manager = Arc::clone(self);
+   902	        tokio::spawn(async move { manager.refresh_list().await });
+   903	        for parent in parents {
+   904	            let manager = Arc::clone(self);
+   905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   906	        }
+   907	    }
+   908	
+   909	    fn build_list_snapshot(&self) -> SessionListSnapshot {
+   910	        let state = self.lock();
+   210	                if !keep_newer {
+   211	                    inner.rows.remove(&key);
+   212	                    removed.push(key);
+   213	                }
+   214	            }
+   215	        }
+   216	        for key in removed {
+   217	            self.changed(&key);
+   218	        }
+   219	    }
+   220	
+   221	    /// Discard one Host generation's values and watermarks while preserving subscribers.
+   222	    pub fn clear(&self) {
+   223	        let keys = {
+   224	            let mut inner = self.inner.write().expect("projection lock poisoned");
+   225	            let keys: Vec<String> = inner.rows.keys().cloned().collect();
+   226	            inner.rows.clear();
+   227	            keys
+   228	        };
+   229	        for key in keys {
+   230	            self.changed(&key);
+   231	        }
+   232	    }
+   233	
+   234	    fn changed(&self, key: &str) {
+   235	        let (key_listeners, any_listeners) = {
+   236	            let inner = self.inner.read().expect("projection lock poisoned");
+   237	            (
+   238	                inner.key_listeners.get(key).cloned().unwrap_or_default(),
+   239	                inner.any_listeners.clone(),
+   240	            )
+   241	        };
+   242	        for listener in key_listeners.into_iter().chain(any_listeners) {
+   243	            listener();
+   244	        }
+   245	    }
+   246	}

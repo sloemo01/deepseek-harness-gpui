@@ -1,0 +1,21 @@
+ 20694	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20695	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20696	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20697	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20698	                if InputModality::set(cx, InputModality::Pointer) {
+ 20699	                    cx.notify();
+ 20700	                }
+ 20701	            }))
+ 20702	            .on_mouse_down(
+ 20703	                MouseButton::Left,
+ 20704	                cx.listener(|this, _, _, cx| {
+ 20705	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20706	                        cx.notify();
+ 20707	                    }
+ 20708	                    if this.language_menu_open {
+ 20709	                        this.language_menu_open = false;
+ 20710	                        cx.notify();
+ 20711	                    }
+ 20712	                }),
+ 20713	            )
+ 20714	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))

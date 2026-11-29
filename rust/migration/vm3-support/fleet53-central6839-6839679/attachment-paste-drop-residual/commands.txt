@@ -1,0 +1,12 @@
+# Exact commands/evidence generation (read-only; no branch switch, no edits, no build)
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+ls -ld /tmp/dsh53-runtime-lock; cat /tmp/dsh53-runtime-lock/pid
+# Runtime lock acquisition was attempted with mkdir /tmp/dsh53-runtime-lock and failed because another lane owned it (first observed bash-jobs-lifecycle-residual pid=85948; later memory-payload-node-attribution pid=4442); it was not stolen and no process was launched.
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/client/file-upload rust/crates/attachment
+# (empty output; candidate-object-equality.json records exact object IDs)
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# candidate excerpts were emitted with git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> only
+# oracle excerpts were line-numbered reads of /Users/devin/repos/deepseek-harness at recorded HEAD

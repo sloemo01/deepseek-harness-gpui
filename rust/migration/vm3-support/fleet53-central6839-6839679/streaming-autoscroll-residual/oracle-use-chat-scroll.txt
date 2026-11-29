@@ -1,0 +1,32 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-scroll.ts
+
+--- packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:87-108 ---
+    87	    if (ownInput) {
+    88	      navigation.cancel()
+    89	      if (current.deferCompletedTurns && reading.followInputFold(true)) return
+    90	      // Steering lands at once: the running Turn keeps streaming above its echo, and that growth would push
+    91	      // the echo down under a native animation.
+    92	      const steering = steeringInput || (submissionInput && current.submissionSteers)
+    93	      reading.followTail(current.deferCompletedTurns && !steering ? 'smooth' : 'instant')
+    94	      return
+    95	    }
+    96	    if (navigation.contentCommitted()) {
+    97	      navigation.reconcile()
+    98	      return
+    99	    }
+   100	    const tipChanged = previous === null || current.isOpen !== previous.isOpen
+   101	      || current.firstSeq !== previous.firstSeq || current.lastKey !== previous.lastKey
+   102	      || current.order.length !== previous.order.length || current.running !== previous.running
+   103	      || current.steeringId !== previous.steeringId || current.submissionId !== previous.submissionId
+   104	    if (tipChanged && reading.followingTail) {
+   105	      navigation.cancel()
+   106	      if (current.deferCompletedTurns && reading.followInputFold(false)) return
+   107	      reading.followTail()
+   108	    } else navigation.reconcile()
+
+--- packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197 ---
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])

@@ -1,0 +1,38 @@
+    52	/// Workspace-picker popover chrome. The shell owns its anchor, visibility, and
+    53	/// restoration of focus on close. Supply the choices and optional search/footer.
+    54	pub fn workspace_picker(
+    55	    header: Option<AnyElement>,
+    56	    choices: impl IntoElement,
+    57	    footer: Option<AnyElement>,
+    58	    cx: &App,
+    59	) -> Div {
+    60	    let theme = cx.theme();
+    61	    let p = theme.palette;
+    62	    div()
+    63	        .flex()
+    64	        .flex_col()
+    65	        .w_full()
+    66	        .min_w_0()
+    67	        .max_h_full()
+    68	        .overflow_hidden()
+    69	        .rounded(px(radius::LG))
+    70	        .p(px(4.0))
+    71	        .bg(p.alias_bg_layer_2)
+    72	        .shadow(theme.elevation_prominent(p.alias_border_l1))
+    73	        .children(header.map(|header| div().flex_none().child(header)))
+    74	        .child(
+    75	            div()
+    76	                .flex()
+    77	                .flex_col()
+    78	                .min_h_0()
+    79	                .overflow_hidden()
+    80	                .child(choices),
+    81	        )
+    82	        .children(footer.map(|footer| {
+    83	            div()
+    84	                .flex_none()
+    85	                .border_t(px(0.5))
+    86	                .border_color(p.alias_border_l2)
+    87	                .child(footer)
+    88	        }))
+    89	}

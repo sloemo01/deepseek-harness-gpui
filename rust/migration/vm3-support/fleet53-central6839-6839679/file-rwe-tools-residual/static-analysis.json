@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-11-29T11:08:59.238887Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "production_wiring": {
+    "fixed_since_fleet52": true,
+    "evidence": "desktop.rs:168-193 passes booted ToolRegistry/agents into install_desktop_remote; desktop_remote.rs:751-765 converts them to ProfileTooling; backend.rs:2559-2590 uses profile tooling rather than a fresh bash-only registry. Runtime wire now contains read/write/edit."
+  },
+  "bridge_losses": {
+    "presentation_meta": "node_worker.rs:2968-2988 capture has no presentationMeta/presenter fields; js_mirror.rs:303-316 hard-codes presentation_meta/present_call/present_result None; pipeline.rs:911-919 can only produce meta when presentation_meta exists.",
+    "concurrency": "oracle read.ts:136-137 isConcurrencySafe true; capture lacks the facet; js_mirror.rs:313 sets None.",
+    "prompt": "composer.rs:946-1003 contains a merge path for worker promptSections, but exact runtime system/message still has sections=[] and content_count=0."
+  },
+  "observation_identity": {
+    "changed_since_fleet52": "node_worker.rs:2559-2670 maintains mirrorAgent/session objects across invocations and handleInvoke at 6238-6257 re-resolves exact live agent facts; the fleet52 fresh-object-per-call form is changed/fixed. Production observation policy itself remains disabled in oracle base rows 298-300, so end-to-end policy behavior is not a production mismatch."
+  }
+}

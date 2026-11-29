@@ -1,0 +1,141 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/file-rwe-tools-residual",
+  "generated_at": "2026-11-29T11:10:55.465561Z",
+  "defect_count": 4,
+  "summary": "Exact-candidate production wire now includes read/write/edit, fixing the fleet52 absence, but validation fails: write/edit omit oracle sandbox escalation fields; file-tool system-prompt guidance is absent from the runtime model input; presentationMeta/presenters are dropped across the JS mirror; read concurrency-safety is dropped. Ordinary durable filesystem effects and large-file behavior were not runtime-proven because the serialized lock never became available to this lane.",
+  "runtime": {
+    "own_process_launched": false,
+    "own_runtime_blocked_by_lock": true,
+    "lock": "/tmp/dsh53-runtime-lock",
+    "cross_lane_evidence": {
+      "lane": "stop-click-cancel-residual",
+      "binary_verified_at": "2026-11-29T11:01:36.259829Z",
+      "lock_acquired_at": "2026-11-29T11:05:39.700881Z",
+      "launch_utc": "2026-11-29T11:05:39.702328Z",
+      "request_header_time": 1795950359740,
+      "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/stop-click-cancel-residual/session-events-excerpt.txt"
+    },
+    "timestamps": {
+      "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+      "cross_lane_launch_at": "2026-11-29T11:05:39.702328Z",
+      "cross_lane_backend_ready_at": "2026-11-29T11:05:55.312631Z",
+      "cross_lane_first_screenshot_at": "2026-11-29T11:05:59.085383Z",
+      "extracted_at": "2026-11-29T11:08:07.661228Z"
+    }
+  },
+  "fixed_or_changed": [
+    {
+      "id": "RWE-NEW-01",
+      "fleet52": "critical: read/write/edit absent from production direct desktop wire",
+      "classification": "fixed",
+      "evidence": "runtime request/header includes read/write/edit; static wiring desktop.rs:168-193 -> desktop_remote.rs:751-765 -> backend.rs:2559-2590"
+    },
+    {
+      "id": "RWE-01",
+      "fleet45": "major: >=10MiB read hard-failed",
+      "classification": "changed/stale implementation, runtime-unproven",
+      "evidence": "fleet45 native FsTool production path is dead at candidate; production mirrors oracle legacy tool-fs closure"
+    },
+    {
+      "id": "RWE-02",
+      "fleet45": "major: byte-cap footer not propagated",
+      "classification": "changed/stale implementation, runtime-unproven",
+      "evidence": "same architectural replacement"
+    },
+    {
+      "id": "RWE-05",
+      "fleet45": "major: mutation serialization per provider instance",
+      "classification": "changed/stale implementation, runtime-unproven",
+      "evidence": "production fs provider is oracle legacy closure, not fleet45 native provider"
+    },
+    {
+      "id": "RWE-06",
+      "fleet45": "moderate: observation state keyed by agent id",
+      "classification": "changed/static-improved",
+      "evidence": "node_worker.rs:2559-2670 stable mirror identity; production fs-observation-policy remains disabled in base composition"
+    },
+    {
+      "id": "RWE-07",
+      "fleet45": "minor: astral truncation replacement corruption",
+      "classification": "changed/stale implementation, runtime-unproven",
+      "evidence": "production executes oracle JS rather than old native long-line truncation"
+    }
+  ],
+  "defects": [
+    {
+      "id": "RWE-08",
+      "severity": "critical",
+      "classification": "residual/changed",
+      "title": "write/edit omit oracle sandbox escalation fields and effective wire treats file mutations as nonconfining",
+      "evidence": [
+        "cross-lane-runtime-wire-extraction.json write/edit schema properties lack sandbox_permissions/justification while bash has them",
+        "oracle packages/fs/tool-fs/src/sandbox.ts:44-72",
+        "oracle write.ts:84/edit.ts:98",
+        "base fs-sandbox composition packages/bundle/base/cordis.patch.yml:551-554"
+      ],
+      "reproduction": "Inspect first exact-candidate production request/header; compare write/edit parameter properties with bash and oracle schema construction."
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "classification": "residual",
+      "title": "read/write/edit system-prompt guidance absent from model input",
+      "evidence": [
+        "runtime system/message sections=[] content_count=0 in cross-lane-runtime-wire-extraction.json",
+        "oracle read.ts:69-76/write.ts:63-72/edit.ts:77-84",
+        "candidate composer merge path exists at composer.rs:946-1003 but durable runtime input remains empty"
+      ],
+      "reproduction": "Start exact-candidate desktop session and inspect first system/message source/sections/content."
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "classification": "residual",
+      "title": "presentation metadata and presenters are dropped across JS bridge",
+      "evidence": [
+        "oracle read.ts:125-132/write.ts:104-110/edit.ts:114-118",
+        "candidate node_worker.rs:2968-2988 capture omits presentationMeta/presenters",
+        "candidate js_mirror.rs:303-316 sets presentation_meta/present_call/present_result None",
+        "pipeline.rs:911-919 requires presentation_meta to persist metadata"
+      ],
+      "reproduction": "Mechanically compare captured JsToolCapture fields and reconstructed native ToolDefinition with oracle tool definitions."
+    },
+    {
+      "id": "RWE-NEW-02",
+      "severity": "minor",
+      "classification": "residual",
+      "title": "read isConcurrencySafe classification is dropped across JS bridge",
+      "evidence": [
+        "oracle read.ts:136-137 true",
+        "candidate js_mirror.rs:313 is_concurrency_safe None"
+      ],
+      "reproduction": "Mechanically compare oracle definition with bridged native definition."
+    }
+  ],
+  "not_proven": [
+    "ordinary read/write/edit filesystem effects",
+    "large-file >=10MiB streaming",
+    "byte-cap continuation footer",
+    "astral long-line semantics",
+    "actual sandbox enforcement/denial behavior"
+  ],
+  "artifacts": [
+    "binary-verification.txt",
+    "candidate-rwe-excerpts.txt",
+    "commands.log",
+    "cross-lane-runtime-wire-extraction.json",
+    "drive_desktop_host.py",
+    "end.timestamp",
+    "evidence.md",
+    "lock-attempts.log",
+    "oracle-rwe-excerpts.txt",
+    "pass-fail-matrix.json",
+    "start.timestamp",
+    "static-analysis.json"
+  ]
+}

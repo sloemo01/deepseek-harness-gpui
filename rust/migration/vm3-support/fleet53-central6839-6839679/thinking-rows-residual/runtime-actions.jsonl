@@ -1,0 +1,9 @@
+{"action": "probe_started", "pid": 55608, "utc": "2026-11-29T11:05:42.349656Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual\npid=18931\nacquired_at=2026-11-29T11:05:39.700881Z\n", "utc": "2026-11-29T11:05:42.350028Z"}
+{"action": "lock_busy", "owner": "lane=hero-session-list-visual pid=56643 token=1795950360186927000\nacquired=2026-11-29T11:06:12.618653Z\n", "utc": "2026-11-29T11:06:12.704564Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race\npid=91372\nacquired=2026-11-29T11:06:36Z\n", "utc": "2026-11-29T11:06:36.066515Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview\npid=58125\nacquired=2026-11-29T11:06:40.115249Z\n", "utc": "2026-11-29T11:06:40.199046Z"}
+{"action": "lock_busy", "owner": "lane=double-escape-cancel-residual\npid=47293\nacquired_at=2026-11-29T11:06:55.041037Z\n", "utc": "2026-11-29T11:06:55.044732Z"}
+{"action": "lock_busy", "owner": "lane=composer-icons-geometry-residual\npid=49926\nacquired=2026-11-29T11:07:26.656161Z\n", "utc": "2026-11-29T11:07:26.754894Z"}
+{"action": "lock_busy", "owner": "lane=commands-compact-export-feedback-residual\npid=50330\nacquired_at=2026-11-29T11:07:41Z\n", "utc": "2026-11-29T11:07:41.081199Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n", "utc": "2026-11-29T11:07:58.394706Z"}

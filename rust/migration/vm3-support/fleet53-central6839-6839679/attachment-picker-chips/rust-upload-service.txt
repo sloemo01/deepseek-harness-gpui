@@ -1,0 +1,94 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/crates/client/file-upload/src/units/u167a/client.rs lines 130-220
+
+  130	    pub fn new(
+  131	        remote: Arc<dyn FileUploadRemoteFacade>,
+  132	        transport: Arc<dyn FileUploadTransport>,
+  133	    ) -> Self {
+  134	        Self { remote, transport }
+  135	    }
+  136	
+  137	    /// Post one body with the configured carrier.
+  138	    pub async fn post(
+  139	        &self,
+  140	        request: FileUploadRequest,
+  141	    ) -> Result<FileUploadResponse, FileUploadClientError> {
+  142	        self.transport.post(request).await
+  143	    }
+  144	
+  145	    /// Store one file for a Session.  Owned opaque bytes and streams use the
+  146	    /// raw background route; exact bytes use the base64 Remote fallback.
+  147	    pub async fn upload(
+  148	        &self,
+  149	        session_id: SessionId,
+  150	        data: UploadData,
+  151	        name: Option<String>,
+  152	        signal: Option<CancellationToken>,
+  153	        on_progress: Option<ProgressCallback>,
+  154	    ) -> ClientUploadResult<FileUploadValue> {
+  155	        let body = match data {
+  156	            UploadData::ExactBytes(bytes) => {
+  157	                let result = self
+  158	                    .remote
+  159	                    .upload(
+  160	                        session_id,
+  161	                        EncodedFileUploadRequest {
+  162	                            data: BASE64.encode(bytes),
+  163	                            name,
+  164	                        },
+  165	                        signal,
+  166	                    )
+  167	                    .await;
+  168	                return Ok(result);
+  169	            }
+  170	            UploadData::Blob(bytes) => FileUploadBody::Blob(bytes),
+  171	            UploadData::Stream(stream) => FileUploadBody::Stream(stream),
+  172	        };
+  173	        let mut query = vec![("sessionId".to_owned(), session_id.to_string())];
+  174	        if let Some(name) = name {
+  175	            query.push(("name".to_owned(), name));
+  176	        }
+  177	        let body = self
+  178	            .post_raw(&encode_query(&query), body, signal, on_progress)
+  179	            .await?;
+  180	        parse_upload_result::<FileUploadValue>(&body)
+  181	    }
+  182	
+  183	    /// Store one prompt image for a Session through the raw background carrier.
+  184	    pub async fn upload_image(
+  185	        &self,
+  186	        session_id: SessionId,
+  187	        data: Bytes,
+  188	        media_type: ImageMediaType,
+  189	        name: Option<String>,
+  190	        signal: Option<CancellationToken>,
+  191	        on_progress: Option<ProgressCallback>,
+  192	    ) -> ClientUploadResult<ImageUploadValue> {
+  193	        let mut query = vec![
+  194	            ("sessionId".to_owned(), session_id.to_string()),
+  195	            ("mediaType".to_owned(), media_type.as_str().to_owned()),
+  196	        ];
+  197	        if let Some(name) = name {
+  198	            query.push(("name".to_owned(), name));
+  199	        }
+  200	        let body = self
+  201	            .post_raw(
+  202	                &encode_query(&query),
+  203	                FileUploadBody::Blob(data),
+  204	                signal,
+  205	                on_progress,
+  206	            )
+  207	            .await?;
+  208	        parse_upload_result::<ImageUploadValue>(&body)
+  209	    }
+  210	
+  211	    /// Post one raw body; a non-200 status is a transport failure.
+  212	    async fn post_raw(
+  213	        &self,
+  214	        query: &str,
+  215	        body: FileUploadBody,
+  216	        signal: Option<CancellationToken>,
+  217	        on_progress: Option<ProgressCallback>,
+  218	    ) -> Result<String, FileUploadClientError> {
+  219	        let mut headers = BTreeMap::new();
+  220	        headers.insert(

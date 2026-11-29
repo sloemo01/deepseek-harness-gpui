@@ -1,0 +1,21 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T11:04:55.661991Z",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "runtime_status": "partial: fresh exact binaries hash-verified; serialized lock initially acquired and runtime probes ran. GPUI process launched only far enough to verify it starts its desktop-host child; no GUI/API interaction completed. Runtime evidence is decisive for empty headless tool admission but not a full GPUI lifecycle run. During cleanup the lock owner had been overwritten by other lanes, so this lane did not remove it; coordinator must resolve the external lock race.",
+  "defect_count": 10,
+  "classification_counts": {
+    "new": 1,
+    "residual": 9,
+    "fixed_or_stale_not_counted": 6
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/bash-jobs-lifecycle-residual",
+  "matrix_file": "matrix.json",
+  "defects_file": "defects.json",
+  "summary": "Fail: 10 counted defects. Central 6839679c does close the fleet52 direct-composition hole structurally and carries forward fixes for promotion, kill lockout, process-group termination, outcome detail, and notice wiring. However exact-source oracle comparison still shows 9 residual lifecycle mismatches (schema, ack, cwd/env/spill, output concurrency, waiter leak, error identity, SIGTERM escalation). A fresh runtime headless probe additionally shows no model-visible tools in request/header and a strong model explicitly reports bash unavailable, so end-to-end runtime lifecycle validation is blocked by a new critical admission defect.",
+  "cleanup_note": "lane temp files removed and lane process tree killed; /tmp/dsh53-runtime-lock intentionally left because owner no longer belonged to this lane"
+}

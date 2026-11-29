@@ -1,0 +1,326 @@
+# library excerpts exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+===== ui-commands u144b/mod.rs lines 1-35,220-245 =====
+     1	//! Native client command surface and popup-select shell.
+     2	//!
+     3	//! The unit combines the command registry decision data with the headless popup
+     4	//! state machine. Business behavior stays behind narrow async Rust traits; the
+     5	//! shell owns filtering, grouping, highlight, confirmation, cancellation, token
+     6	//! consumption ordering, and settlement single-flight semantics.
+     7	
+     8	pub mod catalog;
+     9	pub mod directory;
+    10	pub mod popup;
+    11	pub mod skill_menu;
+    12	pub mod surface;
+    13	
+    14	use std::any::Any;
+    15	use std::collections::{BTreeMap, HashMap};
+    16	use std::rc::Rc;
+    17	
+    18	use dsh_client_ui_input_trigger::units::u141b::{
+    19	    ClientSessionContext, InputTriggerCandidate, TokenSpan,
+    20	};
+    21	use dsh_ui_prelude::async_trait;
+    22	use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+    23	
+    24	/// Copy for an option that must be acknowledged before selection can run.
+    25	#[derive(Clone, Debug, Eq, PartialEq)]
+    26	pub struct SelectConfirmation {
+    27	    /// Confirmation title.
+    28	    pub title: String,
+    29	    /// Risk description.
+    30	    pub description: String,
+    31	    /// Checkbox label.
+    32	    pub acknowledge_label: String,
+    33	    /// Cancel button label.
+    34	    pub cancel_label: String,
+    35	    /// Confirm button label.
+
+   220	        .into_iter()
+   221	        .filter_map(|key| groups.remove(&key))
+   222	        .collect()
+   223	}
+   224	
+   225	/// Filter and rank rows within each group through the shared text-search
+   226	/// index: labels are fuzzy keys, details substring keys, a blank search keeps
+   227	/// every row in build order, and groups keep first-occurrence order.
+   228	pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
+   229	    group_options(options)
+   230	        .into_iter()
+   231	        .flat_map(|group| {
+   232	            TextSearchIndex::new(group.rows, |option: &SelectOption| SearchKeys {
+   233	                fuzzy: vec![Some(option.label.clone())],
+   234	                substring: vec![option.detail.clone()],
+   235	            })
+   236	            .search(search)
+   237	            .into_iter()
+   238	            .cloned()
+   239	            .collect::<Vec<_>>()
+   240	        })
+   241	        .collect()
+   242	}
+   243	
+   244	fn current_index(options: &[SelectOption], search: &str) -> usize {
+   245	    filter_options(options, search)
+
+===== util text-search u078a/mod.rs lines 1-260 =====
+     1	//! Multilingual fuzzy search over an in-memory list.
+     2	//!
+     3	//! Fuzzy keys match as substrings or word-start subsequences; substring keys
+     4	//! match only contiguously. Matching is case-, width-, and diacritic-insensitive,
+     5	//! and every whitespace-separated query term must match some key of the item.
+     6	
+     7	use dsh_util_package_manifest::units::u079b::LocalizedText;
+     8	use unicode_normalization::UnicodeNormalization;
+     9	
+    10	/// The text one item offers to a search; absent and empty values never match.
+    11	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+    12	pub struct SearchKeys {
+    13	    /// Short identifying text matched as substrings or word-start fuzzy subsequences.
+    14	    pub fuzzy: Vec<Option<String>>,
+    15	    /// Longer text and opaque ids matched only as contiguous substrings.
+    16	    pub substring: Vec<Option<String>>,
+    17	}
+    18	
+    19	const FUZZY_PREFIX: f64 = 4.0;
+    20	const FUZZY_SUBSTRING: f64 = 3.0;
+    21	const FUZZY_SUBSEQUENCE: f64 = 2.0;
+    22	const SUBSTRING: f64 = 1.0;
+    23	
+    24	/// Every language of a localized value.
+    25	pub fn localized_values(text: Option<&LocalizedText>) -> Vec<String> {
+    26	    match text {
+    27	        None => Vec::new(),
+    28	        Some(LocalizedText::Literal(text)) => vec![text.clone()],
+    29	        Some(LocalizedText::Translations(map)) => map.values().cloned().collect(),
+    30	    }
+    31	}
+    32	
+    33	fn is_word_char(c: char) -> bool {
+    34	    c.is_alphanumeric()
+    35	}
+    36	
+    37	fn is_unspaced_script(c: char) -> bool {
+    38	    matches!(c,
+    39	        '\u{4e00}'..='\u{9fff}' | '\u{3400}'..='\u{4dbf}' | '\u{20000}'..='\u{2a6df}'
+    40	        | '\u{3040}'..='\u{309f}' | '\u{30a0}'..='\u{30ff}'
+    41	        | '\u{ac00}'..='\u{d7af}' | '\u{1100}'..='\u{11ff}'
+    42	    )
+    43	}
+    44	
+    45	fn stroked(c: char) -> char {
+    46	    match c {
+    47	        'ø' => 'o',
+    48	        'Ø' => 'O',
+    49	        'ł' => 'l',
+    50	        'Ł' => 'L',
+    51	        'đ' => 'd',
+    52	        'Đ' => 'D',
+    53	        'ð' => 'd',
+    54	        'Ð' => 'D',
+    55	        'ı' => 'i',
+    56	        'ħ' => 'h',
+    57	        'Ħ' => 'H',
+    58	        'ŧ' => 't',
+    59	        'Ŧ' => 'T',
+    60	        other => other,
+    61	    }
+    62	}
+    63	
+    64	/// Width- and diacritic-insensitive form that keeps case, so camel-case humps survive.
+    65	fn strip(value: &str) -> String {
+    66	    if value.is_ascii() && value.chars().all(|c| (' '..='~').contains(&c)) {
+    67	        return value.to_string();
+    68	    }
+    69	    value
+    70	        .nfkd()
+    71	        .filter(|c| !matches!(*c, '\u{0300}'..='\u{036f}'))
+    72	        .collect::<String>()
+    73	        .nfkc()
+    74	        .map(stroked)
+    75	        .collect()
+    76	}
+    77	
+    78	/// Case-, width-, and diacritic-insensitive form used for substring tests.
+    79	fn fold(value: &str) -> String {
+    80	    strip(value).to_lowercase()
+    81	}
+    82	
+    83	fn chars(text: &str) -> Vec<char> {
+    84	    text.chars().collect()
+    85	}
+    86	
+    87	fn word_start(chars: &[char], index: usize) -> bool {
+    88	    if index == 0 {
+    89	        return true;
+    90	    }
+    91	    let c = chars[index];
+    92	    let previous = chars[index - 1];
+    93	    !is_word_char(previous)
+    94	        || is_unspaced_script(c)
+    95	        || (c.is_uppercase() && previous.is_lowercase())
+    96	}
+    97	
+    98	/// Whether every character of `term` occurs in `text` in order.
+    99	fn in_order(term: &[char], text: &[char]) -> bool {
+   100	    let mut at = 0;
+   101	    for c in term {
+   102	        let Some(index) = text[at..]
+   103	            .iter()
+   104	            .position(|candidate| candidate == c)
+   105	            .map(|index| index + at)
+   106	        else {
+   107	            return false;
+   108	        };
+   109	        at = index + 1;
+   110	    }
+   111	    true
+   112	}
+   113	
+   114	#[derive(Debug, Clone)]
+   115	struct PreparedName {
+   116	    stripped: String,
+   117	    folded: String,
+   118	}
+   119	
+   120	impl PreparedName {
+   121	    fn starts(&self) -> Vec<usize> {
+   122	        let value = chars(&self.stripped);
+   123	        (0..value.len())
+   124	            .filter(|index| word_start(&value, *index))
+   125	            .collect()
+   126	    }
+   127	}
+   128	
+   129	#[derive(Debug, Clone, Default)]
+   130	struct PreparedKeys {
+   131	    fuzzy: Vec<PreparedName>,
+   132	    substring: Vec<String>,
+   133	}
+   134	
+   135	#[derive(Debug, Clone, Copy)]
+   136	struct Term<'a> {
+   137	    stripped: &'a str,
+   138	    folded: &'a str,
+   139	}
+   140	
+   141	/// Approximate the oracle fuzzysort ranking with sequence alignment. The exact
+   142	/// numeric score is implementation-private; externally meaningful behavior is
+   143	/// the tier ordering and relative preference for contiguous word-start hits.
+   144	fn alignment_score(term: &[char], target: &[char], target_stripped: &[char]) -> Option<f64> {
+   145	    // Dynamic programming over suffix positions. Matches prefer consecutive
+   146	    // alignment, target word starts, and early positions; skipped target chars
+   147	    // cost a small amount. No-match states remain `NEG`.
+   148	    const NEG: f64 = -1.0e100;
+   149	    let mut previous = vec![NEG; target.len() + 1];
+   150	    for (ti, tc) in target.iter().enumerate() {
+   151	        if *tc == term[0] {
+   152	            let mut score = 1.0;
+   153	            if word_start(target_stripped, ti) {
+   154	                score += 2.0;
+   155	            }
+   156	            previous[ti + 1] = score;
+   157	        }
+   158	    }
+   159	    for (term_index, qc) in term.iter().enumerate().skip(1) {
+   160	        let mut current = vec![NEG; target.len() + 1];
+   161	        let mut best_before = NEG;
+   162	        for (ti, tc) in target.iter().enumerate() {
+   163	            best_before = best_before.max(previous[ti]);
+   164	            if *tc != *qc || best_before <= NEG / 2.0 {
+   165	                continue;
+   166	            }
+   167	            let mut score = best_before + 1.0;
+   168	            if previous[ti] > NEG / 2.0 {
+   169	                // Consecutive target positions.
+   170	                score += 2.0;
+   171	            }
+   172	            if word_start(target_stripped, ti) {
+   173	                score += 1.5;
+   174	            }
+   175	            let gap = ti.saturating_sub(term_index);
+   176	            score -= gap as f64 * 0.025;
+   177	            current[ti + 1] = score;
+   178	        }
+   179	        previous = current;
+   180	    }
+   181	    let best = previous.into_iter().fold(NEG, f64::max);
+   182	    if best <= NEG / 2.0 {
+   183	        None
+   184	    } else {
+   185	        // Bound to the oracle's [0,1) contribution range while preserving order.
+   186	        Some((best / (best + 20.0)).min(0.99))
+   187	    }
+   188	}
+   189	
+   190	fn fuzzy_name_score(term: Term<'_>, name: &PreparedName) -> Option<f64> {
+   191	    let term_folded = chars(term.folded);
+   192	    let name_folded = chars(&name.folded);
+   193	    if !in_order(&term_folded, &name_folded) {
+   194	        return None;
+   195	    }
+   196	    let stripped_chars = chars(&name.stripped);
+   197	    let folded_chars = chars(&name.folded);
+   198	    let first = term_folded.first().copied()?;
+   199	    let mut best = None;
+   200	    for start in name.starts() {
+   201	        if folded_chars.get(start).copied() != Some(first) {
+   202	            continue;
+   203	        }
+   204	        let target = &folded_chars[start..];
+   205	        if let Some(score) = alignment_score(&term_folded, target, &stripped_chars[start..]) {
+   206	            best = Some(best.map_or(score, |old: f64| old.max(score)));
+   207	        }
+   208	    }
+   209	    best
+   210	}
+   211	
+   212	fn term_score(term: Term<'_>, keys: &PreparedKeys) -> Option<f64> {
+   213	    let mut best: Option<f64> = None;
+   214	    let mut take = |score: f64| best = Some(best.map_or(score, |old| old.max(score)));
+   215	    for name in &keys.fuzzy {
+   216	        if name.folded.starts_with(term.folded) {
+   217	            take(FUZZY_PREFIX);
+   218	        } else if name.folded.contains(term.folded) {
+   219	            take(FUZZY_SUBSTRING);
+   220	        } else if let Some(score) = fuzzy_name_score(term, name) {
+   221	            take(FUZZY_SUBSEQUENCE + score.min(0.99));
+   222	        }
+   223	    }
+   224	    for text in &keys.substring {
+   225	        if text.contains(term.folded) {
+   226	            take(SUBSTRING);
+   227	        }
+   228	    }
+   229	    best
+   230	}
+   231	
+   232	fn prepare_keys(keys: &SearchKeys) -> PreparedKeys {
+   233	    PreparedKeys {
+   234	        fuzzy: keys
+   235	            .fuzzy
+   236	            .iter()
+   237	            .flatten()
+   238	            .filter(|value| !value.is_empty())
+   239	            .map(|value| {
+   240	                let stripped = strip(value);
+   241	                PreparedName {
+   242	                    folded: stripped.to_lowercase(),
+   243	                    stripped,
+   244	                }
+   245	            })
+   246	            .collect(),
+   247	        substring: keys
+   248	            .substring
+   249	            .iter()
+   250	            .flatten()
+   251	            .filter(|value| !value.is_empty())
+   252	            .map(|value| fold(value))
+   253	            .collect(),
+   254	    }
+   255	}
+   256	
+   257	/// Search index over one immutable list. The constructor prepares every key of
+   258	/// every item; searches never re-read the item keys.
+   259	pub struct TextSearchIndex<T> {
+   260	    items: Vec<T>,

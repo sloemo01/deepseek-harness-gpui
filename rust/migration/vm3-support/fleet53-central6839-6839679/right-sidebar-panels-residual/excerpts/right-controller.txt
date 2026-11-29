@@ -1,0 +1,220 @@
+     1	//! Sidebar-right service controller and command-facing behavior.
+     2	
+     3	use std::collections::BTreeMap;
+     4	
+     5	use super::model::{
+     6	    SidebarRightLayout, SidebarTabState, clamp_sidebar_width, close_tab, dock_tab, float_tab,
+     7	    locate_tab, move_floating, occurrence_key, open_tab, place_tab, raise_floating,
+     8	    remove_empty_secondary, resize_floating, resize_split, split_tab,
+     9	};
+    10	
+    11	/// Session-scoped facade. The persistence owner serializes this exact shape;
+    12	/// no cross-session cache is used for externally visible layout state.
+    13	#[derive(Clone, Debug, Default)]
+    14	pub struct SidebarRightStore {
+    15	    pub sessions: BTreeMap<String, SidebarRightLayout>,
+    16	}
+    17	
+    18	impl SidebarRightStore {
+    19	    pub fn layout(&self, session: &str) -> &SidebarRightLayout {
+    20	        self.sessions.get(session).unwrap_or_else(|| {
+    21	            static EMPTY: std::sync::OnceLock<SidebarRightLayout> = std::sync::OnceLock::new();
+    22	            EMPTY.get_or_init(SidebarRightLayout::default)
+    23	        })
+    24	    }
+    25	    pub fn layout_mut(&mut self, session: &str) -> &mut SidebarRightLayout {
+    26	        self.sessions.entry(session.into()).or_default()
+    27	    }
+    28	}
+    29	
+    30	#[derive(Clone, Debug, PartialEq, Eq)]
+    31	pub enum SidebarCommandTarget {
+    32	    Active,
+    33	    Occurrence(String),
+    34	    Guide,
+    35	}
+    36	
+    37	pub struct SidebarRightController {
+    38	    pub session_id: String,
+    39	    pub layout: SidebarRightLayout,
+    40	    pub hidden: bool,
+    41	    pub focused: bool,
+    42	}
+    43	
+    44	impl SidebarRightController {
+    45	    pub fn new(session_id: impl Into<String>) -> Self {
+    46	        Self {
+    47	            session_id: session_id.into(),
+    48	            layout: SidebarRightLayout::default(),
+    49	            hidden: false,
+    50	            focused: false,
+    51	        }
+    52	    }
+    53	
+    54	    pub fn open_resource(&mut self, page: &str, resource: Option<String>) -> String {
+    55	        let tab = SidebarTabState::new(page, page, resource);
+    56	        let key = open_tab(&mut self.layout.primary, tab);
+    57	        self.layout.expanded = true;
+    58	        self.hidden = false;
+    59	        self.layout.revision += 1;
+    60	        key
+    61	    }
+    62	
+    63	    pub fn open_content(
+    64	        &mut self,
+    65	        page: &str,
+    66	        resource: Option<String>,
+    67	        content_key: Option<String>,
+    68	        title: Option<String>,
+    69	    ) -> String {
+    70	        let mut tab = SidebarTabState::new(page, page, resource);
+    71	        tab.content_key = content_key;
+    72	        tab.title = title;
+    73	        let key = open_tab(&mut self.layout.primary, tab);
+    74	        self.layout.expanded = true;
+    75	        self.hidden = false;
+    76	        self.layout.revision += 1;
+    77	        key
+    78	    }
+    79	
+    80	    pub fn open_tab(&mut self, tab: SidebarTabState) -> String {
+    81	        let key = open_tab(&mut self.layout.primary, tab);
+    82	        self.layout.expanded = true;
+    83	        self.layout.revision += 1;
+    84	        key
+    85	    }
+    86	
+    87	    pub fn close(&mut self, key: &str) -> bool {
+    88	        let sole_docked = self
+    89	            .layout
+    90	            .secondary
+    91	            .as_ref()
+    92	            .is_none_or(|pane| pane.tabs.is_empty())
+    93	            && self.layout.primary.tabs.len() == 1
+    94	            && self
+    95	                .layout
+    96	                .primary
+    97	                .tabs
+    98	                .first()
+    99	                .is_some_and(|tab| occurrence_key(tab) == key);
+   100	        if sole_docked && self.layout.primary.tabs[0].guide {
+   101	            return false;
+   102	        }
+   103	        let mut closed = false;
+   104	        if close_tab(&mut self.layout.primary, key).is_some() {
+   105	            closed = true;
+   106	        }
+   107	        if let Some(secondary) = &mut self.layout.secondary {
+   108	            closed |= close_tab(secondary, key).is_some();
+   109	        }
+   110	        let floating_ids: Vec<_> = self.layout.floating.keys().cloned().collect();
+   111	        for id in floating_ids {
+   112	            if let Some(pane) = self.layout.floating.get_mut(&id) {
+   113	                closed |= close_tab(pane, key).is_some();
+   114	                if pane.tabs.is_empty() {
+   115	                    self.layout.floating.remove(&id);
+   116	                }
+   117	            }
+   118	        }
+   119	        if closed {
+   120	            remove_empty_secondary(&mut self.layout);
+   121	            if sole_docked {
+   122	                self.layout.fullscreen = false;
+   123	                self.layout.expanded = false;
+   124	                self.hidden = true;
+   125	            }
+   126	            self.layout.revision += 1;
+   127	        }
+   128	        closed
+   129	    }
+   130	
+   131	    pub fn hide(&mut self) {
+   132	        self.hidden = true;
+   133	        self.layout.expanded = false;
+   134	    }
+   135	    pub fn toggle_expanded(&mut self) {
+   136	        self.layout.expanded = !self.layout.expanded;
+   137	        self.hidden = !self.layout.expanded;
+   138	        // Dockkit expansion seeds an empty column with the default page. The
+   139	        // native product has multiple guide entries, so that seed is the
+   140	        // guide doorway rather than one tool page.
+   141	        if self.layout.expanded && self.layout.primary.tabs.is_empty() {
+   142	            self.open_guide();
+   143	        }
+   144	    }
+   145	    pub fn toggle_fullscreen(&mut self) {
+   146	        self.layout.fullscreen = !self.layout.fullscreen;
+   147	        self.layout.revision += 1;
+   148	    }
+   149	
+   150	    /// Open the guide doorway in one pane. The guide is unique per pane in the
+   151	    /// oracle and cannot be split or floated.
+   152	    pub fn open_guide(&mut self) -> String {
+   153	        if let Some(existing) = self
+   154	            .layout
+   155	            .primary
+   156	            .tabs
+   157	            .iter()
+   158	            .find(|tab| tab.guide)
+   159	            .map(super::model::occurrence_key)
+   160	        {
+   161	            self.layout.primary.active = Some(existing.clone());
+   162	            self.layout.revision += 1;
+   163	            return existing;
+   164	        }
+   165	        let mut tab = super::model::SidebarTabState::new("guide", "guide", None);
+   166	        tab.guide = true;
+   167	        let key = super::model::open_tab(&mut self.layout.primary, tab);
+   168	        self.layout.expanded = true;
+   169	        self.hidden = false;
+   170	        self.layout.revision += 1;
+   171	        key
+   172	    }
+   173	    pub fn is_expanded(&self) -> bool {
+   174	        self.layout.expanded && !self.hidden
+   175	    }
+   176	    pub fn active(&self) -> Option<String> {
+   177	        self.layout.primary.active.clone()
+   178	    }
+   179	
+   180	    pub fn focus(&mut self, key: Option<&str>) -> bool {
+   181	        self.focused = true;
+   182	        if let Some(key) = key {
+   183	            for pane in [&self.layout.primary]
+   184	                .into_iter()
+   185	                .chain(self.layout.secondary.iter())
+   186	                .chain(self.layout.floating.values())
+   187	            {
+   188	                if pane.tabs.iter().any(|tab| occurrence_key(tab) == key) {
+   189	                    return true;
+   190	                }
+   191	            }
+   192	            false
+   193	        } else {
+   194	            true
+   195	        }
+   196	    }
+   197	
+   198	    pub fn split(&mut self, key: &str) -> Option<String> {
+   199	        split_tab(&mut self.layout, key)
+   200	    }
+   201	    pub fn float(&mut self, key: &str) -> Option<String> {
+   202	        float_tab(&mut self.layout, key)
+   203	    }
+   204	    pub fn dock(&mut self, pane: &str) -> Option<String> {
+   205	        dock_tab(&mut self.layout, pane)
+   206	    }
+   207	    pub fn place(&mut self, key: &str, pane: &str, index: usize) -> Option<String> {
+   208	        place_tab(&mut self.layout, key, pane, index)
+   209	    }
+   210	    pub fn resize_split(&mut self, ratio: f32) {
+   211	        resize_split(&mut self.layout, ratio);
+   212	    }
+   213	    pub fn move_floating(&mut self, pane: &str, x: f32, y: f32) -> bool {
+   214	        move_floating(&mut self.layout, pane, x, y)
+   215	    }
+   216	    pub fn resize_floating(&mut self, pane: &str, width: f32, height: f32) -> bool {
+   217	        resize_floating(&mut self.layout, pane, width, height)
+   218	    }
+   219	    pub fn raise_floating(&mut self, pane: &str) -> bool {
+   220	        raise_floating(&mut self.layout, pane)

@@ -1,0 +1,5 @@
+ rust/apps/dsh-gpui/Cargo.toml                      |  13 +-
+ .../boot/app-boot/src/units/u093a/inventory.rs     | 174 +++++
+ .../boot/plugin-manager/src/units/u094b/manager.rs | 732 +++++++++++++++++----
+ .../boot/plugin-manager/src/units/u094c/tools.rs   |   2 +-
+ 4 files changed, 778 insertions(+), 143 deletions(-)

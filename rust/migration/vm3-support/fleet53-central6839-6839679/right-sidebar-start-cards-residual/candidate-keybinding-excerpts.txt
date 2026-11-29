@@ -1,0 +1,23 @@
+ 21218	        KeyBinding::new("tab", FocusNext, None),
+ 21219	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21220	    ]);
+ 21221	    if command_keys {
+ 21222	        bindings.extend([
+ 21223	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21224	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21225	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21226	        ]);
+ 21227	    }
+ 21228	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21229	    bindings
+ 21276	            KeyBinding::new("secondary-n", NewSession, None),
+ 21277	            KeyBinding::new("tab", FocusNext, None),
+ 21278	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21279	            KeyBinding::new("escape", CloseDrawer, None),
+ 21280	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21281	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21282	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21283	            KeyBinding::new("cmd-q", Quit, None),
+ 21284	        ]);
+ 21285	        cx.bind_keys(shell_key_bindings(true));
+ 21286	        {

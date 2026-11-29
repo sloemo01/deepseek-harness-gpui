@@ -1,0 +1,17 @@
+{
+  "generated_utc": "2026-11-29T11:09:51.988523Z",
+  "method": "exact git-show source substring/mechanical checks plus oracle line comparison; negative picker result corroborated by git grep artifact",
+  "checks": {
+    "candidate_has_composer_file_picker_symbol": false,
+    "candidate_mentions_fileUploads_upload_in_dsh_gpui": false,
+    "candidate_hardcodes_prompt_denied_false": true,
+    "candidate_hardcodes_cancel_denied_false": true,
+    "candidate_directories_silently_continue": true,
+    "candidate_projection_refusal_always_none": true,
+    "candidate_passes_on_retire_none": true,
+    "candidate_external_drop_calls_intake_without_gate": true,
+    "candidate_upload_progress_events_have_no_operation_token": true,
+    "candidate_lightbox_tracks_container_focus": true,
+    "candidate_lightbox_has_tab_key_handling": false
+  }
+}

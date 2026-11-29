@@ -1,0 +1,25 @@
+{
+  "baseline": "fleet45-central028-94dca89 composer-submit-draft-paste D1-D3, with fleet50-52 post-fleet45 classifications rechecked mechanically",
+  "changed_lane_files_since_c9ff": [],
+  "classification": {
+    "D1_in_flight_mutable": "residual",
+    "D2_accepted_clear_exact_equality": "residual for ordinary messages; command-side mechanism stale/changed into D4",
+    "D3_paste_placeholder_sanitization": "residual",
+    "D4_command_premature_clear": "stale/changed replacement of fleet45 command aspect; residual at exact candidate",
+    "D5_clipboard_file_image_drop": "new relative to fleet45 evidence; residual at exact candidate",
+    "D6_per_session_draft_persistence_absent": "newly classified after fleet45; residual at exact candidate"
+  },
+  "fixed_fleet45_defects": [],
+  "generated_utc": "2026-11-29T11:19:00.931936Z",
+  "mechanical_basis": "Between c9ff5b7565c004d124b2c523119c712b01256938 and exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f, 31 files changed. The only name-similar composer/input hits are API session-controller u002 backend composition files; no GPUI composer/input/paste/draft file changed, and rust/apps/dsh-gpui/src/main.rs is byte-identical. Those backend edits concern JS pre-step/tool mirroring and prompt/session composition rather than the composer input machine, paste sanitizer, command pre-clearing in main.rs, or per-session draft store integration.",
+  "unchanged_lane_files_since_c9ff": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/ui-prelude/src/composer_view.rs",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs",
+    "rust/crates/api/session-controller/src/units/u003/session.rs"
+  ]
+}

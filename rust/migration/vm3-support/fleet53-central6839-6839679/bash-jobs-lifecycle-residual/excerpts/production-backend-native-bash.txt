@@ -1,0 +1,386 @@
+  1800	        self.events.len() as u64
+  1801	    }
+  1802	
+  1803	    fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
+  1804	        self.events
+  1805	            .iter()
+  1806	            .skip(from as usize)
+  1807	            .map(projection_event)
+  1808	            .collect()
+  1809	    }
+  1810	}
+  1811	
+  1812	enum ComposedDirectoryPicker {
+  1813	    Native(Arc<DirectoryPickerNativeCapability>),
+  1814	    Browse(DirectoryPickerBrowseCapability),
+  1815	}
+  1816	
+  1817	impl ComposedDirectoryPicker {
+  1818	    fn kind(&self) -> &'static str {
+  1819	        match self {
+  1820	            Self::Native(_) => "native",
+  1821	            Self::Browse(_) => "browse",
+  1822	        }
+  1823	    }
+  1824	}
+  1825	
+  1826	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1827	/// controller and directory-picker configuration.
+  1828	pub struct BrowserBackendOptions {
+  1829	    pub documents_directory: Option<String>,
+  1830	    pub documents_lookup_timeout: Duration,
+  1831	    pub directory_picker: DirectoryPickerBackendKind,
+  1832	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1833	    pub profile_tooling: Option<ProfileTooling>,
+  1834	    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+  1835	    /// set this false and inject the booted profile's manager instead.
+  1836	    pub compose_plugin_manager: bool,
+  1837	    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+  1838	    pub workspace_file_max_entries: usize,
+  1839	}
+  1840	
+  1841	impl Default for BrowserBackendOptions {
+  1842	    fn default() -> Self {
+  1843	        Self {
+  1844	            documents_directory: None,
+  1845	            documents_lookup_timeout: Duration::from_secs(10),
+  1846	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1847	            legacy_tools: None,
+  1848	            profile_tooling: None,
+  1849	            compose_plugin_manager: true,
+  1850	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+  1851	        }
+  1852	    }
+  1853	}
+  1854	
+  1855	pub struct ProfileTooling {
+  1856	    pub tools: Arc<ToolRegistry>,
+  1857	    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+  1858	    pub agents: dsh_core_agent::LiveAgentRegistry,
+  1859	}
+  1860	
+  1861	/// Oracle legacy-tooling composition for the command plane.
+  1862	///
+  1863	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1864	/// against the live runtime. In the hybrid composition they execute inside
+  1865	/// the isolated Node compatibility worker; `entries` activate in order
+  1866	/// (service providers before consumers, exactly like the oracle tree) and
+  1867	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1868	/// registry. `payload_root` is a materialized legacy payload directory
+  1869	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1870	/// legacy-payload-materializer.mjs`).
+  1871	#[derive(Debug, Clone)]
+  1872	pub struct LegacyToolingConfig {
+  1873	    pub payload_root: PathBuf,
+  1874	    pub entries: Vec<LegacyToolingEntry>,
+  1875	}
+  1876	
+  1877	#[derive(Debug, Clone)]
+  1878	pub struct LegacyToolingEntry {
+  1879	    pub id: String,
+  1880	    pub specifier: String,
+  1881	    pub config: Value,
+  1882	}
+  1883	
+  1884	fn bridged_tokio_cancellation(
+  1885	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+  1886	) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+  1887	    let local = TokioCancellationToken::new();
+  1888	    if signal.is_cancelled() {
+  1889	        local.cancel();
+  1890	    }
+  1891	    let forwarded = local.clone();
+  1892	    let signal = signal.clone();
+  1893	    let bridge = tokio::spawn(async move {
+  1894	        signal.wait().await;
+  1895	        forwarded.cancel();
+  1896	    });
+  1897	    (local, bridge)
+  1898	}
+  1899	
+  1900	fn bridged_browse_cancellation(
+  1901	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+  1902	) -> (BrowseAbortSignal, tokio::task::JoinHandle<()>) {
+  1903	    let local = BrowseAbortSignal::new();
+  1904	    if signal.is_cancelled() {
+  1905	        local.abort(
+  1906	            signal
+  1907	                .reason()
+  1908	                .unwrap_or_else(|| "This operation was aborted".into()),
+  1909	        );
+  1910	    }
+  1911	    let forwarded = local.clone();
+  1912	    let signal = signal.clone();
+  1913	    let bridge = tokio::spawn(async move {
+  1914	        signal.wait().await;
+  1915	        forwarded.abort(
+  1916	            signal
+  1917	                .reason()
+  1918	                .unwrap_or_else(|| "This operation was aborted".into()),
+  1919	        );
+  1920	    });
+  1921	    (local, bridge)
+  1922	}
+  1923	
+  1924	/// Oracle-faithful foreground `bash` tool surface used by the native browser
+  1925	/// command plane while the legacy JavaScript compatibility lane is migrated.
+  1926	/// It executes through the real shell and preserves the oracle's model-visible
+  1927	/// output markers for foreground completion and timeout.
+  1928	fn bash_result_text(value: &Value) -> String {
+  1929	    let stream = |key: &str| {
+  1930	        value
+  1931	            .get(key)
+  1932	            .and_then(|stream| stream.get("text"))
+  1933	            .and_then(Value::as_str)
+  1934	            .unwrap_or_default()
+  1935	            .to_owned()
+  1936	    };
+  1937	    let mut body = stream("stdout");
+  1938	    let stderr = stream("stderr");
+  1939	    if !stderr.is_empty() {
+  1940	        if !body.is_empty() && !body.ends_with('\n') {
+  1941	            body.push('\n');
+  1942	        }
+  1943	        body.push_str("[stderr]\n");
+  1944	        body.push_str(&stderr);
+  1945	    }
+  1946	    if body.is_empty() {
+  1947	        body.push_str("(no output)");
+  1948	    }
+  1949	    let mut markers = Vec::new();
+  1950	    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+  1951	        markers.push(format!(
+  1952	            "[timed out after {}ms]",
+  1953	            value
+  1954	                .get("timeoutMs")
+  1955	                .and_then(Value::as_f64)
+  1956	                .unwrap_or_default()
+  1957	        ));
+  1958	    }
+  1959	    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+  1960	        markers.push(format!("[killed by signal: {signal}]"));
+  1961	    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+  1962	        markers.push(format!(
+  1963	            "[exit code: {}]",
+  1964	            value
+  1965	                .get("exitCode")
+  1966	                .and_then(Value::as_i64)
+  1967	                .unwrap_or_default()
+  1968	        ));
+  1969	    }
+  1970	    if markers.is_empty() {
+  1971	        return body;
+  1972	    }
+  1973	    if !body.ends_with('\n') {
+  1974	        body.push('\n');
+  1975	    }
+  1976	    body + &markers.join("\n")
+  1977	}
+  1978	
+  1979	struct BashTempFiles {
+  1980	    script: PathBuf,
+  1981	    stdout: PathBuf,
+  1982	    stderr: PathBuf,
+  1983	}
+  1984	
+  1985	impl BashTempFiles {
+  1986	    fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+  1987	        let id = uuid::Uuid::new_v4();
+  1988	        let root = std::env::temp_dir();
+  1989	        let files = Self {
+  1990	            script: root.join(format!("dsh-bash-{id}.sh")),
+  1991	            stdout: root.join(format!("dsh-bash-{id}.stdout")),
+  1992	            stderr: root.join(format!("dsh-bash-{id}.stderr")),
+  1993	        };
+  1994	        let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+  1995	            HarnessError::type_error(format!("bash output file failed: {error}"))
+  1996	        })?;
+  1997	        let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+  1998	            HarnessError::type_error(format!("bash error file failed: {error}"))
+  1999	        })?;
+  2000	        Ok((files, stdout, stderr))
+  2001	    }
+  2002	
+  2003	    fn read_capped(path: &std::path::Path) -> (String, bool) {
+  2004	        const CAP: usize = 64 * 1024;
+  2005	        let bytes = std::fs::read(path).unwrap_or_default();
+  2006	        let truncated = bytes.len() > CAP;
+  2007	        (
+  2008	            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+  2009	            truncated,
+  2010	        )
+  2011	    }
+  2012	
+  2013	    fn stdout(&self) -> (String, bool) {
+  2014	        Self::read_capped(&self.stdout)
+  2015	    }
+  2016	    fn stderr(&self) -> (String, bool) {
+  2017	        Self::read_capped(&self.stderr)
+  2018	    }
+  2019	}
+  2020	
+  2021	impl Drop for BashTempFiles {
+  2022	    fn drop(&mut self) {
+  2023	        let _ = std::fs::remove_file(&self.script);
+  2024	        let _ = std::fs::remove_file(&self.stdout);
+  2025	        let _ = std::fs::remove_file(&self.stderr);
+  2026	    }
+  2027	}
+  2028	
+  2029	fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+  2030	    let definition = define_tool(DefineToolOptions {
+  2031	        name: "bash".into(),
+  2032	        description: "Run a bash command in the shell and return its output.".into(),
+  2033	        parameters: json!({
+  2034	            "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+  2035	            "command": {"type":"string","required":true,"description":"The bash command to execute."},
+  2036	            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+  2037	        }),
+  2038	        output_schema: json!({"type":"object","additionalProperties":true}),
+  2039	        render: Arc::new(|_args, value| {
+  2040	            Ok(vec![ContentBlock::Text {
+  2041	                text: bash_result_text(value),
+  2042	                extra: Default::default(),
+  2043	            }])
+  2044	        }),
+  2045	        presentation_meta: None,
+  2046	        defer_loading: None,
+  2047	        timeout_ms: Some(120_000.0),
+  2048	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2049	        execute: Arc::new(|args, exec| {
+  2050	            Box::pin(async move {
+  2051	                let command = args
+  2052	                    .get("command")
+  2053	                    .and_then(Value::as_str)
+  2054	                    .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+  2055	                    .to_owned();
+  2056	                let timeout_ms = args
+  2057	                    .get("timeoutMs")
+  2058	                    .and_then(Value::as_f64)
+  2059	                    .unwrap_or(120_000.0)
+  2060	                    .max(1.0);
+  2061	                if exec.signal().aborted() {
+  2062	                    return Err(HarnessError::abort(
+  2063	                        "tool call aborted before dispatch",
+  2064	                        "ABORTED_BEFORE_DISPATCH",
+  2065	                    ));
+  2066	                }
+  2067	                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+  2068	                let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+  2069	                std::fs::write(&files.script, &command).map_err(|error| {
+  2070	                    HarnessError::type_error(format!("bash script file failed: {error}"))
+  2071	                })?;
+  2072	                let mut process = tokio::process::Command::new("/bin/bash");
+  2073	                process
+  2074	                    .arg(&files.script)
+  2075	                    .current_dir(&cwd)
+  2076	                    .stdin(std::process::Stdio::null())
+  2077	                    .stdout(std::process::Stdio::from(stdout_file))
+  2078	                    .stderr(std::process::Stdio::from(stderr_file))
+  2079	                    .kill_on_drop(true);
+  2080	                let child = process.spawn().map_err(|error| {
+  2081	                    HarnessError::named(
+  2082	                        "ShellExecutionError",
+  2083	                        format!("failed to spawn bash: {error}"),
+  2084	                        "SPAWN_FAILED",
+  2085	                    )
+  2086	                })?;
+  2087	                let wait = child.wait_with_output();
+  2088	                let output = match tokio::time::timeout(
+  2089	                    Duration::from_millis(timeout_ms as u64),
+  2090	                    wait,
+  2091	                )
+  2092	                .await
+  2093	                {
+  2094	                    Ok(Ok(output)) => output,
+  2095	                    Ok(Err(error)) => {
+  2096	                        return Err(HarnessError::named(
+  2097	                            "ShellExecutionError",
+  2098	                            format!("bash execution failed: {error}"),
+  2099	                            "EXECUTION_FAILED",
+  2100	                        ));
+  2101	                    }
+  2102	                    Err(_) => {
+  2103	                        return Ok(json!({
+  2104	                            "kind":"foreground",
+  2105	                            "cwd":cwd,
+  2106	                            "exitCode":null,
+  2107	                            "signal":null,
+  2108	                            "timedOut":true,
+  2109	                            "aborted":false,
+  2110	                            "timeoutMs":timeout_ms,
+  2111	                            "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+  2112	                            "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+  2113	                        }));
+  2114	                    }
+  2115	                };
+  2116	                let code = output.status.code();
+  2117	                #[cfg(unix)]
+  2118	                let signal = {
+  2119	                    use std::os::unix::process::ExitStatusExt;
+  2120	                    output.status.signal().map(|signal| signal.to_string())
+  2121	                };
+  2122	                #[cfg(not(unix))]
+  2123	                let signal: Option<String> = None;
+  2124	                Ok(json!({
+  2125	                    "kind":"foreground",
+  2126	                    "cwd":cwd,
+  2127	                    "exitCode":code,
+  2128	                    "signal":signal,
+  2129	                    "timedOut":false,
+  2130	                    "aborted":false,
+  2131	                    "timeoutMs":timeout_ms,
+  2132	                    "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+  2133	                    "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+  2134	                }))
+  2135	            })
+  2136	        }),
+  2137	        project_content: None,
+  2138	        finalize_content: None,
+  2139	        present_call: None,
+  2140	        present_result: None,
+  2141	    })
+  2142	    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+  2143	    registry
+  2144	        .register(Arc::new(definition))
+  2145	        .map_err(|error| format!("native bash tool registration failed: {error}"))
+  2146	}
+  2147	
+  2148	/// Live ownership of the legacy-tooling composition. Dropping the backend
+  2149	/// shuts the Cordis runtime down, which unwinds every JS plugin activation
+  2150	/// LIFO and terminates the worker through the bridge provider effect.
+  2151	pub struct LegacyToolingRuntime {
+  2152	    runtime: Option<dsh_cordis::Runtime>,
+  2153	}
+  2154	
+  2155	impl Drop for LegacyToolingRuntime {
+  2156	    fn drop(&mut self) {
+  2157	        if let Some(runtime) = self.runtime.take()
+  2158	            && let Ok(handle) = tokio::runtime::Handle::try_current()
+  2159	        {
+  2160	            handle.spawn(async move {
+  2161	                runtime.shutdown().await;
+  2162	            });
+  2163	        }
+  2164	    }
+  2165	}
+  2166	
+  2167	struct LegacyToolsPresence;
+  2168	
+  2169	#[dsh_prelude::async_trait]
+  2170	impl dsh_cordis::Plugin for LegacyToolsPresence {
+  2171	    fn name(&self) -> &'static str {
+  2172	        "legacy-tools-presence"
+  2173	    }
+  2174	
+  2175	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2176	        // Native presence facts consumed by the worker's inject gate and
+  2177	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2178	        // by the real native services through the mirror. `workingDirectory`
+  2179	        // is a composition presence fact only; agent-less tool executions
+  2180	        // never consult it, and agent-ful working-directory resolution is a
+  2181	        // documented interop gap (see crate docs).
+  2182	        ctx.provide("tools", Arc::new(0_u8))?;
+  2183	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2184	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2185	        Ok(())

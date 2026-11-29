@@ -1,0 +1,61 @@
+   740	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   741	        None => None,
+   742	    };
+   743	    let approval = match composition.approval_default_policy.as_deref() {
+   744	        Some("ask") => Some(ApprovalPolicy::Ask),
+   745	        Some("never") => Some(ApprovalPolicy::Never),
+   746	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   747	        None => None,
+   748	    };
+   749	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   750	        .map(Arc::new)
+   751	        .map_err(|error| anyhow::anyhow!("{error}"))
+   752	}
+   753	
+   754	/// Compose the native browser/desktop command plane and register its unary
+   755	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   756	/// installed as the `/api/remote.mux` stream owner.
+   757	pub async fn install_desktop_remote(
+   758	    router: &mut RpcRouter,
+   759	    state_root: &Path,
+   760	    llm_runtime: Option<Arc<LlmRuntime>>,
+   761	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   762	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   763	    permission_presets: Option<PermissionPresetComposition>,
+   764	    plugin_manager: Option<Arc<PluginManager>>,
+   765	    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
+   766	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   767	    let profile_tooling = profile_tools
+   768	        .map(|(tools, agents)| {
+   769	            let presets = agent_presets.clone().ok_or_else(|| {
+   770	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+   771	            })?;
+   772	            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
+   773	        })
+   774	        .transpose()?;
+   775	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   776	        state_root,
+   777	        dsh_app_web::backend::BrowserBackendOptions {
+   778	            compose_plugin_manager: false,
+   779	            profile_tooling,
+   780	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   781	        },
+   782	    )
+   783	    .await
+   784	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   785	    if let Some(manager) = plugin_manager {
+   786	        backend.install_plugin_manager(manager);
+   787	    }
+   788	    let events = RemoteEventBroker::new(None);
+   789	    backend.install_settings_event_broker(events.clone());
+   790	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   791	        backend.clone(),
+   792	        llm_runtime,
+   793	        default_model,
+   794	    );
+   795	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   796	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   797	
+   798	    if let Some(registry) = agent_presets {
+   799	        register(
+   800	            router,

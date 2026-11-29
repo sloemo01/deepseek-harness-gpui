@@ -1,0 +1,56 @@
+   342	    fn item(&self, item: &Attachment, cx: &Context<Self>) -> Stateful<Div> {
+   343	        let p = cx.theme().palette;
+   344	        let composer = self.presentation == Presentation::Composer;
+   345	        let thumbnail_variant = matches!(self.presentation, Presentation::ThumbnailGallery { .. });
+   346	        let tile = item.image
+   347	            && (composer || matches!(self.presentation, Presentation::Gallery { tiles: true, .. }));
+   348	        let single = item.image && !composer && !tile && !thumbnail_variant;
+   349	        let id: SharedString = item.id.clone().into();
+   350	        let name = if item.name.is_empty() {
+   351	            message(
+   352	                self.locale,
+   353	                if item.image {
+   354	                    "image.pending"
+   355	                } else {
+   356	                    "file.label"
+   357	                },
+   358	            )
+   359	        } else {
+   360	            &item.name
+   361	        };
+   362	        let failed = matches!(item.upload, Upload::Failed { .. });
+   363	        let retry =
+   364	            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+   365	        let refused = item.refusal.is_some() || (failed && !retry);
+   366	        let open = !failed && item.original.is_some();
+
+   624	                                } else {
+   625	                                    p.alias_label_tertiary
+   626	                                }),
+   627	                        );
+   628	                    if retry {
+   629	                        let retry_id = item.id.clone();
+   630	                        interactive(body, self.label("file.retry", name), cx).on_click(cx.listener(
+   631	                            move |_, _, _, cx| {
+   632	                                cx.emit(AttachmentEvent::Retry(retry_id.clone()));
+   633	                            },
+   634	                        ))
+   635	                    } else {
+   636	                        body
+   637	                    }
+
+   688	        if (retry && item.image) || open {
+   689	            let label = if retry {
+   690	                self.label("file.retry", name)
+   691	            } else {
+   692	                message(self.locale, "image.openOriginal").into()
+   693	            };
+   694	            let action_id = item.id.clone();
+   695	            frame =
+   696	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   697	                    if retry {
+   698	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   699	                    } else {
+   700	                        this.open(action_id.clone(), window, cx);
+   701	                    }
+   702	                }));

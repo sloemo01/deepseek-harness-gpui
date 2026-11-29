@@ -1,0 +1,1 @@
+6839679c8d6163bd9a392e397c242a1b385b661f 2026-11-29T02:48:41-08:00 Assemble the Standard prompt in its preset scope

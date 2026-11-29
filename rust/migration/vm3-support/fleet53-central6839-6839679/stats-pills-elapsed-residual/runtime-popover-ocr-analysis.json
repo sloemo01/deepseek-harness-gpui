@@ -1,0 +1,74 @@
+{
+  "usage_open_visible": true,
+  "after_same_trigger_visible": true,
+  "after_tab_escape_visible": true,
+  "note": "02/03/04 are usage-pill interactions when activity was absent; the same StatsPill dialog component and trigger/Escape wiring are shared.",
+  "screenshots": {
+    "00-backend-ready.png": {
+      "popover_visible": false,
+      "hits": [],
+      "all_bottom_text": []
+    },
+    "01-seeded-session.png": {
+      "popover_visible": false,
+      "hits": [],
+      "all_bottom_text": []
+    },
+    "02-activity-open.png": {
+      "popover_visible": true,
+      "hits": [
+        {
+          "term": "token usage",
+          "count": 1,
+          "first": {
+            "text": "E Token usage",
+            "lower": "e token usage",
+            "x": 707.7489034073842,
+            "y": 637.701436034443,
+            "w": 94.4497299194336,
+            "h": 14.69581651687616
+          }
+        }
+      ],
+      "all_bottom_text": []
+    },
+    "03-activity-after-same-trigger.png": {
+      "popover_visible": true,
+      "hits": [
+        {
+          "term": "token usage",
+          "count": 1,
+          "first": {
+            "text": "E Token usage",
+            "lower": "e token usage",
+            "x": 707.7489034073842,
+            "y": 637.701436034443,
+            "w": 94.4497299194336,
+            "h": 14.69581651687616
+          }
+        }
+      ],
+      "all_bottom_text": []
+    },
+    "04-activity-after-tab-escape.png": {
+      "popover_visible": true,
+      "hits": [
+        {
+          "term": "token usage",
+          "count": 1,
+          "first": {
+            "text": "E Token usage",
+            "lower": "e token usage",
+            "x": 707.7489034073842,
+            "y": 637.701436034443,
+            "w": 94.4497299194336,
+            "h": 14.69581651687616
+          }
+        }
+      ],
+      "all_bottom_text": []
+    }
+  },
+  "same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+  "escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away"
+}

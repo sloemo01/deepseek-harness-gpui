@@ -1,0 +1,39 @@
+{
+  "checked_at": "2026-11-29T11:05:40.001706Z",
+  "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+  "manifest_present": true,
+  "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "manifest_candidate_exact": true,
+  "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binaries": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "exists": true,
+      "size": 59119360,
+      "mtime_utc": "2026-11-29T10:54:18.657258Z",
+      "actual_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "sha256_matches_manifest": true,
+      "manifest_size": 59119360,
+      "size_matches_manifest": true,
+      "manifest_mtime": "2026-11-29T10:56:56.448925+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "exists": true,
+      "size": 59335328,
+      "mtime_utc": "2026-11-29T10:54:23.669969Z",
+      "actual_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "sha256_matches_manifest": true,
+      "manifest_size": 59335328,
+      "size_matches_manifest": true,
+      "manifest_mtime": "2026-11-29T10:56:56.553267+00:00"
+    }
+  },
+  "launched": false,
+  "launch_time": null,
+  "screenshot_time": null,
+  "runtime_lock_acquired": false,
+  "reason_not_launched": "Static-only validation: every lane question is mechanically decidable from exact embedded SVG assets, branch/event construction, exported modules, and grep-negative integration evidence. Runtime cannot transform stop-fill into composer-stop-exact, add keycaps to a one-field ComposerTooltip, synthesize focus/ARIA handlers, or connect unreferenced EscapeShortcut/fixed_stop_shortcut code. No process was launched, so the runtime lock was not needed."
+}

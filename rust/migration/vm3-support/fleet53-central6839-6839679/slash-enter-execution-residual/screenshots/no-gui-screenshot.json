@@ -1,0 +1,5 @@
+{
+  "screenshot_status": "not-captured",
+  "reason": "Runtime validation was a serialized desktop-host unary command-plane probe, not GUI automation. Menu keyboard behavior is established by exact static control-flow and gpui 0.2.2 dispatch evidence; commands/execute absence is dynamically confirmed by HTTP 404.",
+  "screenshot_utc": ""
+}

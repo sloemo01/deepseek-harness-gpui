@@ -1,0 +1,25 @@
+4488:           for (const [name, raw] of Object.entries(req.headers ?? {})) {
+4489:             for (const value of Array.isArray(raw) ? raw : [raw]) {
+4490:               try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+4491:             }
+4492:           }
+4493:           const chunks = [];
+4494:           for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+4495:           const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+4496:           const target = (() => {
+4497:             try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+4498:           })();
+4499:           const init = { method: req.method, headers };
+4500:           if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+4501:           const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+4502:           const response = await route.fetch(request);
+4503:           const outHeaders = {};
+4504:           response.headers.forEach((value, name) => { outHeaders[name] = value; });
+4505:           res.writeHead(response.status, outHeaders);
+4506:           const bytes = Buffer.from(await response.arrayBuffer());
+4507:           res.end(bytes);
+4508:         };
+4509:         const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+4510:         return async () => {
+4511:           dispose();
+4512:         };

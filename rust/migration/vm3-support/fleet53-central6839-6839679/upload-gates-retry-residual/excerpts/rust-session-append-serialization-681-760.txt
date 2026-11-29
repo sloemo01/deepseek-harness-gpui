@@ -1,0 +1,80 @@
+   681	    /// Concurrent publishers wait; an observer cannot append from its publishing thread.
+   682	    pub fn append_many(
+   683	        &self,
+   684	        inputs: &[SessionEventInput],
+   685	    ) -> Result<Vec<EventEnvelope>, SessionRuntimeError> {
+   686	        if inputs.is_empty() {
+   687	            return Ok(Vec::new());
+   688	        }
+   689	        let caller = thread::current().id();
+   690	        let append_gate = {
+   691	            let guard = self.inner.read().expect("session lock poisoned");
+   692	            if guard.publisher == Some(caller) {
+   693	                return Err(SessionRuntimeError::ReentrantAppend);
+   694	            }
+   695	            guard.append_gate.clone()
+   696	        };
+   697	        let _append = append_gate.lock().expect("session append lock poisoned");
+   698	        let (committed, observers) = {
+   699	            let mut guard = self.inner.write().expect("session lock poisoned");
+   700	            let base_seq = guard
+   701	                .events
+   702	                .read()
+   703	                .expect("session events lock poisoned")
+   704	                .len() as u64;
+   705	            let mut staged = Vec::with_capacity(inputs.len());
+   706	            for (idx, input) in inputs.iter().enumerate() {
+   707	                validate_lossless_json(&input.data)?;
+   708	                validate_session_event_data(
+   709	                    &input.kind,
+   710	                    &input.data,
+   711	                    &format!("session event \"{}\"", input.kind),
+   712	                )
+   713	                .map_err(SessionRuntimeError::Validation)?;
+   714	                let is_surface = is_surface_event_type(&input.kind);
+   715	                if is_surface && input.surface_op.is_none() {
+   716	                    return Err(SessionRuntimeError::Validation(format!(
+   717	                        "surface event {} requires surfaceOp",
+   718	                        input.kind
+   719	                    )));
+   720	                }
+   721	                if !is_surface && (input.surface_op.is_some() || input.source_event_seqs.is_some())
+   722	                {
+   723	                    return Err(SessionRuntimeError::Validation(format!(
+   724	                        "non-surface event {} forbids surfaceOp/sourceEventSeqs",
+   725	                        input.kind
+   726	                    )));
+   727	                }
+   728	                if input.kind == "assistant/message" && input.source_event_seqs.is_some() {
+   729	                    return Err(SessionRuntimeError::Validation(
+   730	                        "assistant/message forbids sourceEventSeqs".into(),
+   731	                    ));
+   732	                }
+   733	                if input.kind == "request/header" {
+   734	                    validate_request_header_data(&input.data)?;
+   735	                }
+   736	                if input.kind == "tool/result" {
+   737	                    validate_tool_result_data(&input.data)?;
+   738	                }
+   739	                let seq = SessionSeq::try_from(base_seq + idx as u64)
+   740	                    .map_err(|e| SessionRuntimeError::Validation(e.to_owned()))?;
+   741	                staged.push(EventEnvelope {
+   742	                    kind: input.kind.clone(),
+   743	                    seq,
+   744	                    // Append inputs do not carry time in the oracle; seq/time are
+   745	                    // assigned by the Session when each candidate is constructed.
+   746	                    time: dsh_prelude::chrono::Utc::now().timestamp_millis(),
+   747	                    data: input.data.clone(),
+   748	                    surface_op: input.surface_op.clone(),
+   749	                    source_event_seqs: input.source_event_seqs.clone(),
+   750	                    ignorable: input.ignorable,
+   751	                });
+   752	            }
+   753	            let prepared = guard
+   754	                .surface_manager
+   755	                .prepare_batch(&staged)
+   756	                .map_err(SessionRuntimeError::Validation)?;
+   757	            guard
+   758	                .events
+   759	                .write()
+   760	                .expect("session events lock poisoned")

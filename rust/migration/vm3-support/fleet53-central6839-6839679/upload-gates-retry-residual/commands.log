@@ -1,0 +1,9 @@
+2026-11-29T10:57:12Z mkdir -p artifact dir; cat /Users/devin/dsh-fleet53-runtime/build-manifest.json; shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui; stat both binaries
+2026-11-29T10:57:45Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file/show 6839679c8d6163bd9a392e397c242a1b385b661f; git diff --stat c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- focused upload/permission files
+2026-11-29T10:58:10Z extracted exact candidate source blobs with git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> into /tmp/fleet53-upg-src (temporary, no product-source edits)
+2026-11-29T10:59:12Z python3 /tmp/fleet53_generate_static.py generated static-mechanical-checks.json, oracle-mechanical-checks.json, and 42 small exact excerpts
+2026-11-29T10:59:30Z transformed fleet52 defect/matrix structure only after mechanical byte/needle equality was established; IDs updated to UPG53 and exact-candidate owner line references corrected
+2026-11-29T10:59:45Z copied small runtime-smoke driver scripts from fleet52 artifacts and replaced fleet52 paths/commit/lock with fleet53 values; no binaries or runtime state copied
+2026-11-29T11:00:00Z started driver/run_when_lock_free.sh as a lock waiter; it only attempts atomic mkdir when /tmp/dsh53-runtime-lock is absent
+2026-11-29T11:00-11:02Z inspected exact git diff c9ff5b7..6839679c for desktop_remote.rs, desktop.rs, core/session u023a/mod.rs, session-controller composer.rs and searched the diff for upload/permission/prompt/cancel terms
+2026-11-29T11:07:15.098210Z finalized result.json; runtime_status=blocked-lock-contention; removed /tmp/fleet53-upg-src and /tmp/dsh53-upload-gates-runtime temp state; no product source edited

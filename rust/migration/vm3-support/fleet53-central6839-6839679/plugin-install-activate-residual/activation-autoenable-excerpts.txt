@@ -1,0 +1,240 @@
+== rust manager service install options ==
+   211	    fn operation_options(&self) -> PackageOperationOptions {
+   212	        PackageOperationOptions {
+   213	            command: Some(self.config.pnpm_command.clone()),
+   214	            output_bytes: self.config.output_bytes,
+   215	            lock_wait_ms: Some(self.config.lock_wait_ms),
+   216	            idle_timeout_ms: Some(self.config.idle_timeout_ms),
+   217	            lookup_timeout_ms: Some(self.config.inspect_timeout_ms),
+   218	            runtime_version: self.config.runtime_version.clone(),
+   219	            ..PackageOperationOptions::default()
+   220	        }
+   221	    }
+  1070	    /// Install a bundle through pnpm, including cancellation bookkeeping and result classification.
+  1071	    pub async fn install_bundle(
+  1072	        &self,
+  1073	        spec: &str,
+  1074	        options: Option<InstallBundleOptions>,
+  1075	    ) -> Result<ChangeResult, String> {
+  1076	        let options = options.unwrap_or_default();
+  1077	        if spec.trim().is_empty() || spec.starts_with('-') || parse_install_spec(spec).is_err() {
+  1078	            return Ok(self.failed_result(
+  1079	                ChangeStage::Install,
+  1080	                spec,
+  1081	                ManagementError::new(ManagementErrorCode::InvalidSpec),
+  1082	            ));
+  1083	        }
+  1084	        let request_id = options.request_id.clone();
+  1085	        let cancellation = OperationCancellation::default();
+  1086	        let result_slot = Arc::new(Mutex::new(None::<ChangeResult>));
+  1087	        if let Some(id) = &request_id {
+  1088	            self.emit_event(
+  1089	                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+  1090	                serde_json::json!({"requestId": id, "phase": "installing"}),
+  1091	            );
+  1092	            if let Ok(mut installs) = self.installs.lock() {
+  1093	                installs.insert(
+  1094	                    id.clone(),
+  1095	                    InstallControl {
+  1096	                        cancellation: cancellation.clone(),
+  1097	                        applying: false,
+  1098	                        result: result_slot.clone(),
+  1099	                    },
+  1100	                );
+  1101	            }
+  1102	        }
+  1103	        let cleanup = request_id.clone();
+  1104	        let this = self;
+  1105	        let outcome = async move {
+  1106	            if let Some(approved) = options.approved_builds.clone() {
+  1107	                if let Err(error) = approve_builds(&this.config.profile_dir, &approved) {
+  1108	                    return Ok(this.failed_result(
+  1109	                        ChangeStage::Install,
+  1110	                        spec,
+  1111	                        ManagementError::operation(error),
+  1112	                    ));
+  1113	                }
+  1114	            }
+  1115	            let mut package_options = this.operation_options();
+  1116	            package_options.cancellation = Some(cancellation.clone());
+  1117	            package_options.expected = options.expected.clone();
+  1118	            let configured = PluginRegistries {
+  1119	                registry: this.config.registry.clone(),
+  1120	                fallback_registries: this.config.fallback_registries.clone(),
+  1208	                    if options.enabled != Some(false) {
+  1209	                        let selected = this.set_bundle_enabled(&name, true).await?;
+  1210	                        if selected.application == ChangeApplication::Failed {
+  1211	                            return Ok(selected);
+  1212	                        }
+  1213	                    }
+  1214	                    let mut result = this.success_result(
+  1215	                        ChangeStage::Enable,
+  1216	                        name.clone(),
+  1217	                        Some(options.enabled != Some(false)),
+  1218	                    );
+== activation default in operations ==
+    83	/// Output and cancellation policy for one pnpm operation.
+    84	pub struct PackageOperationOptions {
+    85	    pub command: Option<String>,
+    86	    pub args: Vec<String>,
+    87	    pub env: BTreeMap<String, String>,
+    88	    pub execution: String,
+    89	    pub cancellation: Option<OperationCancellation>,
+    90	    pub output_bytes: usize,
+    91	    pub on_output: Option<Arc<dyn Fn(&str, InstallLogStream) + Send + Sync>>,
+    92	    pub activate_new_bundles: Option<bool>,
+    93	    pub lock_wait_ms: Option<u64>,
+    94	    pub idle_timeout_ms: Option<u64>,
+    95	    pub lookup_timeout_ms: Option<u64>,
+    96	    pub expected: Option<ExpectedPackage>,
+    97	    /// Runtime version used by the compatibility evaluator. The application
+    98	    /// integration supplies the oracle package version by default; embedders can
+    99	    /// override it explicitly.
+   100	    pub runtime_version: String,
+   101	}
+   102	
+   103	impl Default for PackageOperationOptions {
+   104	    fn default() -> Self {
+   105	        Self {
+   106	            command: None,
+   107	            args: Vec::new(),
+   108	            env: BTreeMap::new(),
+   109	            execution: "service".into(),
+   110	            cancellation: None,
+   111	            output_bytes: 16_384,
+   112	            on_output: None,
+   113	            activate_new_bundles: None,
+   114	            lock_wait_ms: None,
+   115	            idle_timeout_ms: None,
+   116	            lookup_timeout_ms: None,
+   117	            expected: None,
+   118	            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
+   119	        }
+   120	    }
+   121	}
+   717	async fn reconcile_activation(
+   718	    before: &ProfileManifest,
+   719	    dir: &Path,
+   720	    anchor: &Path,
+   721	    options: &PackageOperationOptions,
+   722	) -> Result<Vec<String>, String> {
+   723	    let mut after = read_profile_manifest("dsh", dir)?;
+   724	    let dependencies: Vec<String> = after
+   725	        .dependencies
+   726	        .as_ref()
+   727	        .map(|d| d.keys().cloned().collect())
+   728	        .unwrap_or_default();
+   729	    let before_deps: BTreeSet<String> = before
+   730	        .dependencies
+   731	        .as_ref()
+   732	        .map(|d| d.keys().cloned().collect())
+   733	        .unwrap_or_default();
+   734	    let previous = after.bundles();
+   735	    let mut unsupported = Vec::new();
+   736	    let mut bundles: Vec<String> = previous
+   737	        .iter()
+   738	        .filter(|name| {
+   739	            if !before_deps.contains(*name) && !dependencies.contains(*name) {
+   740	                return true;
+   741	            }
+   742	            dependencies.contains(*name)
+   743	                && matches!(bundle_manifest(name, dir, anchor), Ok(Some(_)))
+   744	        })
+   745	        .cloned()
+   746	        .collect();
+   747	    for name in dependencies {
+   748	        if before_deps.contains(&name) {
+   749	            continue;
+   750	        }
+   751	        let metadata = bundle_manifest(&name, dir, anchor)?;
+   752	        let Some(metadata) = metadata else {
+   753	            if let Some(callback) = &options.on_output {
+   754	                callback(
+   755	                    &format!(
+   756	                        "dsh: warning: {name} declares no dsh.bundle — installed as a plain dependency, not a profile layer\n"
+   757	                    ),
+   758	                    InstallLogStream::Stderr,
+   759	                );
+   760	            }
+   761	            continue;
+   762	        };
+   763	        let bundle = metadata.bundle().cloned().unwrap_or(Value::Null);
+   764	        if let Err(error) = assert_bundle_platform(bundle.get("platforms"), node_platform()) {
+   765	            unsupported.push(format!("{name}: {error}"));
+   766	            continue;
+   767	        }
+   768	        let package_dir = resolve_bundle_dir("dsh", &name, anchor, dir)?;
+   769	        patch_files_validate(&package_dir, &metadata)?;
+   770	        if !bundles.contains(&name) {
+   771	            bundles.push(name);
+   772	        }
+   773	    }
+   774	    if !unsupported.is_empty() {
+   775	        return Ok(unsupported);
+   776	    }
+   777	    if previous == bundles {
+   778	        return Ok(Vec::new());
+   779	    }
+   780	    after = after.with_bundles(&bundles);
+   781	    save_manifest(dir, &after)
+   782	        .await
+   783	        .map_err(|e| e.to_string())?;
+   784	    Ok(Vec::new())
+   785	}
+  1079	    } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+  1080	        let unsupported =
+  1081	            reconcile_activation(&before, &dir, &context.install_anchor, options).await?;
+  1082	        if !unsupported.is_empty() {
+  1083	            let diagnostic = format!(
+  1084	                "\ndsh: bundle activation rejected: {}\ndsh: installed dependencies remain; bundle selection is unchanged. Use a supported Host or remove the unwanted dependencies with 'dsh plugin remove <package>'.\n",
+  1085	                unsupported.join("\n")
+  1086	            );
+  1087	            if let Ok(mut file) = log_file.lock() {
+  1088	                let _ = file.write_all(diagnostic.as_bytes());
+  1089	            }
+  1090	            if let Some(callback) = &options.on_output {
+  1091	                callback(&diagnostic, InstallLogStream::Stderr);
+  1092	            }
+  1093	            output.push_str(&diagnostic);
+  1094	            exit_code = 1;
+  1095	        }
+  1096	    }
+  1097	    if exit_code != 0 || stalled {
+  1098	        // pnpm has exited by now. The caller must never inherit a half-written
+  1099	        // dependency manifest or lockfile; downloaded module files may remain.
+  1100	        let _ = restore_files(&saved_files);
+  1101	    }
+== oracle service explicitly disables CLI autoactivation ==
+  1104	      control.phase = 'applying'
+  1105	      announce('applying')
+  1106	      result.bundle = name
+  1107	      if (version !== undefined) result.version = version
+  1108	      result.target = name
+  1109	      result.stage = 'enable'
+  1110	      return this.configure(async () => {
+  1111	        if (options?.enabled !== false) await this.selectBundle(name, true)
+  1112	        // Without HMR the replaced package's plugins keep running until the restart the result already reports.
+  1113	        if (Object.hasOwn(before, name) && this.ownerContext.get('hmr') === undefined) return
+  1114	        // A selected bundle's own rows must start.
+  1115	        const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir)).includes(name)
+  1116	        Object.assign(result, await this.publishAndReload(selected ? this.bundleRows(name).map(row => row.id) : []))
+  1117	      })
+  1118	    }, { stage: 'install', target: spec, enabled: options?.enabled !== false }, 'install')
+  1223	  /** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */
+  1224	  private async runPnpm(
+  1225	    args: readonly string[], signal?: AbortSignal, requestId?: PluginInstallRequestId, expected?: InstallBundleOptions['expected'],
+  1226	  ): Promise<PackageResult> {
+  1227	    const jobId = randomUUID()
+  1228	    const argv = ['pnpm', ...args]
+  1229	    const cwd = this.profile.dir
+  1230	    const identity = requestId === undefined ? {} : { requestId }
+  1231	    const task = runProfilePnpm({ ...this.profile, profile: this.profile.name }, args, {
+  1232	      execution: 'service', ...this.profile.packageManager ?? { command: this.pnpmCommand },
+  1233	      signal: signal === undefined ? this.abort.signal : AbortSignal.any([this.abort.signal, signal]),
+  1234	      outputBytes: this.outputBytes, activateNewBundles: false, idleTimeoutMs: this.idleTimeoutMs,
+  1235	      lookupTimeoutMs: this.inspectTimeoutMs, ...expected === undefined ? {} : { expected },
+  1236	      onOutput: (text, stream) => {
+  1237	        this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })
+  1238	      },
+  1239	    })
+  1240	    this.packageOperations.add(task)

@@ -1,0 +1,323 @@
+  1288	        let row_group = "workspace-session-row";
+  1289	        let menu_open = self
+  1290	            .session_menu
+  1291	            .as_ref()
+  1292	            .is_some_and(|(open, _)| open == &node.id);
+  1293	        let statuses = sidebar_session_statuses(node, copy);
+  1294	        let primary_status = statuses[0].clone();
+  1295	        let now = now_ms();
+  1296	        let mut row = div()
+  1297	            .id(row_id)
+  1298	            .group(row_group)
+  1299	            .flex()
+  1300	            .flex_none()
+  1301	            .relative()
+  1302	            .w_full()
+  1303	            .h(px(ROW_HEIGHT))
+  1304	            .items_center()
+  1305	            .min_w_0()
+  1306	            .mt(px(ROW_GAP))
+  1307	            .rounded(px(radius::MD))
+  1308	            .cursor_pointer()
+  1309	            .pl(px(
+  1310	                sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
+  1311	            ))
+  1312	            .pr(px(8.0))
+  1313	            .text_size(px(sidebar::FONT_SIZE))
+  1314	            .line_height(px(20.0))
+  1315	            .text_color(if node.archived {
+  1316	                p.alias_label_caption
+  1317	            } else {
+  1318	                p.alias_label_primary
+  1319	            })
+  1320	            .hover(move |s| s.bg(p.alias_interactive_bg_hover));
+  1321	        if selected || menu_open {
+  1322	            row = row.bg(p.alias_interactive_bg_hover);
+  1323	        }
+  1324	        // Leading slot: pending/running state outranks unread; archived and
+  1325	        // blank rows intentionally keep this 16px cell empty.
+  1326	        let activity = primary_status.activity;
+  1327	        row = row.child(
+  1328	            div()
+  1329	                .flex()
+  1330	                .flex_none()
+  1331	                .w(px(16.0))
+  1332	                .h(px(20.0))
+  1333	                .items_center()
+  1334	                .justify_center()
+  1335	                .children(
+  1336	                    (!node.blank && !node.archived)
+  1337	                        .then(|| activity_marker(activity, cx))
+  1338	                        .flatten(),
+  1339	                ),
+  1340	        );
+  1341	        row = row.child(
+  1342	            dsh_ui_prelude::components::truncated(title.clone())
+  1343	                .flex_1()
+  1344	                .ml(px(sidebar::LABEL_GAP))
+  1345	                .mr(px(12.0)),
+  1346	        );
+  1347	        if !node.blank {
+  1348	            let trailing_text = primary_status
+  1349	                .trailing_label
+  1350	                .clone()
+  1351	                .map(SharedString::from)
+  1352	                .unwrap_or_else(|| sidebar_time_label(node.updated_at, now, copy));
+  1353	            let mut resting = div()
+  1354	                .flex_none()
+  1355	                .flex()
+  1356	                .items_center()
+  1357	                .gap(px(6.0))
+  1358	                .text_color(p.alias_label_tertiary)
+  1359	                .group_hover(row_group, |style| style.hidden())
+  1360	                .when(menu_open, |resting| resting.hidden())
+  1361	                .child(
+  1362	                    div()
+  1363	                        .flex_none()
+  1364	                        .text_size(px(10.0))
+  1365	                        .line_height(px(16.0))
+  1366	                        .mr(px(-1.0))
+  1367	                        .child(trailing_text),
+  1368	                );
+  1369	            if node.pinned && !node.archived {
+  1370	                resting = resting.child(
+  1371	                    div()
+  1372	                        .flex()
+  1373	                        .flex_none()
+  1374	                        .w(px(16.0))
+  1375	                        .h(px(20.0))
+  1376	                        .items_center()
+  1377	                        .justify_center()
+  1378	                        .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+  1379	                );
+  1380	            }
+  1381	            row = row.child(resting);
+  1382	
+  1383	            // Hover/menu actions in oracle order: the shared context-menu
+  1384	            // trigger first, then quick actions. Direct toggles keep the same
+  1385	            // access gates as their menu contributions.
+  1386	            let mut actions = div()
+  1387	                .id(SharedString::from(format!("session-actions:{}", node.id)))
+  1388	                .flex()
+  1389	                .flex_none()
+  1390	                .items_center()
+  1391	                .gap(px(12.0))
+  1392	                .ml(px(1.0))
+  1393	                .when(!menu_open, |actions| {
+  1394	                    actions.hidden().group_hover(row_group, |mut style| {
+  1395	                        style.visibility = Some(Visibility::Visible);
+  1396	                        style
+  1397	                    })
+  1398	                })
+  1399	                .on_click(|_, _, cx| cx.stop_propagation());
+  1400	            let menu_session = node.id.clone();
+  1401	            let menu_label = copy.t_with("actions.session.aria", &[("name", title.as_ref())]);
+  1402	            actions = actions.child(
+  1403	                div()
+  1404	                    .id(SharedString::from(format!(
+  1405	                        "session-menu-button:{}",
+  1406	                        node.id
+  1407	                    )))
+  1408	                    .flex()
+  1409	                    .flex_none()
+  1410	                    .items_center()
+  1411	                    .justify_center()
+  1412	                    .size(px(24.0))
+  1413	                    .m(px(-4.0))
+  1414	                    .rounded(px(radius::XS))
+  1415	                    .cursor_pointer()
+  1416	                    .text_color(p.alias_label_tertiary)
+  1417	                    .hover(move |s| {
+  1418	                        s.bg(p.alias_interactive_bg_hover)
+  1419	                            .text_color(p.alias_label_primary)
+  1420	                    })
+  1421	                    .tooltip(Self::tooltip_text(menu_label))
+  1422	                    .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  1423	                        cx.stop_propagation();
+  1424	                        let anchor = match event {
+  1425	                            gpui::ClickEvent::Mouse(mouse) => gpui::point(
+  1426	                                px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+  1427	                                px(f32::from(mouse.down.position.y) + 12.0),
+  1428	                            ),
+  1429	                            gpui::ClickEvent::Keyboard(_) => gpui::point(px(220.0), px(32.0)),
+  1430	                        };
+  1431	                        this.session_menu = Some((menu_session.clone(), anchor));
+  1432	                        this.clear_session_hover();
+  1433	                        cx.notify();
+  1434	                    }))
+  1435	                    .child(icon("ellipsis-outline").size(16.0)),
+  1436	            );
+  1437	            let archive_allowed = access_allowed(
+  1438	                &self.snapshot.session_access,
+  1439	                &node.id,
+  1440	                if node.archived {
+  1441	                    "workspace/unarchiveSession"
+  1442	                } else {
+  1443	                    "workspace/archiveSession"
+  1444	                },
+  1445	            );
+  1446	            if archive_allowed {
+  1447	                let action_id = node.id.clone();
+  1448	                let archived = node.archived;
+  1449	                let tooltip = copy.t(if archived {
+  1450	                    "actions.unarchive"
+  1451	                } else {
+  1452	                    "actions.archive"
+  1453	                });
+  1454	                actions = actions.child(
+  1455	                    div()
+  1456	                        .id(SharedString::from(format!("archive:{}", node.id)))
+  1457	                        .flex()
+  1458	                        .flex_none()
+  1459	                        .items_center()
+  1460	                        .justify_center()
+  1461	                        .size(px(24.0))
+  1462	                        .m(px(-4.0))
+  1463	                        .rounded(px(radius::XS))
+  1464	                        .cursor_pointer()
+  1465	                        .text_color(p.alias_label_tertiary)
+  1466	                        .hover(move |s| {
+  1467	                            s.bg(p.alias_interactive_bg_hover)
+  1468	                                .text_color(p.alias_label_primary)
+  1469	                        })
+  1470	                        .tooltip(Self::tooltip_text(tooltip))
+  1471	                        .on_click(cx.listener(move |_, _, _, cx| {
+  1472	                            cx.stop_propagation();
+  1473	                            if archived {
+  1474	                                cx.emit(WorkspaceBrowserEvent::UnarchiveSession(action_id.clone()));
+  1475	                            } else {
+  1476	                                cx.emit(WorkspaceBrowserEvent::ArchiveSession(action_id.clone()));
+  1477	                            }
+  1478	                        }))
+  1479	                        .child(
+  1480	                            icon(if node.archived {
+  1481	                                "unarchive-outline"
+  1482	                            } else {
+  1483	                                "archive-outline"
+  1484	                            })
+  1485	                            .size(14.0),
+  1486	                        ),
+  1487	                );
+  1488	            }
+  1489	            let pin_allowed = !node.archived
+  1490	                && access_allowed(
+  1491	                    &self.snapshot.session_access,
+  1492	                    &node.id,
+  1493	                    if node.pinned {
+  1494	                        "workspace/unpinSession"
+  1495	                    } else {
+  1496	                        "workspace/pinSession"
+  1497	                    },
+  1498	                );
+  1499	            if pin_allowed {
+  1500	                let pin_id = node.id.clone();
+  1501	                let pinned = node.pinned;
+  1502	                let tooltip = copy.t(if pinned {
+  1503	                    "actions.unpin"
+  1504	                } else {
+  1505	                    "actions.pin"
+  1506	                });
+  1507	                actions = actions.child(
+  1508	                    div()
+  1509	                        .id(SharedString::from(format!("pin:{}", node.id)))
+  1510	                        .flex()
+  1511	                        .flex_none()
+  1512	                        .items_center()
+  1513	                        .justify_center()
+  1514	                        .size(px(24.0))
+  1515	                        .m(px(-4.0))
+  1516	                        .rounded(px(radius::XS))
+  1517	                        .cursor_pointer()
+  1518	                        .text_color(p.alias_label_tertiary)
+  1519	                        .hover(move |s| {
+  1520	                            s.bg(p.alias_interactive_bg_hover)
+  1521	                                .text_color(p.alias_label_primary)
+  1522	                        })
+  1523	                        .tooltip(Self::tooltip_text(tooltip))
+  1524	                        .on_click(cx.listener(move |_, _, _, cx| {
+  1525	                            cx.stop_propagation();
+  1526	                            if pinned {
+  1527	                                cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
+  1528	                            } else {
+  1529	                                cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
+  1530	                            }
+  1531	                        }))
+  1532	                        .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
+  1533	                );
+  1534	            }
+  1535	            row = row.child(actions);
+  1536	        }
+  1537	        // Activation: open, with the archived guard. Double-click renames.
+  1538	        row = row.on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  1539	            if event.is_keyboard() {
+  1540	                return;
+  1541	            }
+  1542	            let double =
+  1543	                matches!(event, gpui::ClickEvent::Mouse(mouse) if mouse.down.click_count >= 2);
+  1544	            if double
+  1545	                && !id.is_empty()
+  1546	                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+  1547	            {
+  1548	                let current_title = this
+  1549	                    .snapshot
+  1550	                    .list
+  1551	                    .by_id
+  1552	                    .get(&id)
+  1553	                    .and_then(|summary: &SessionSummary| summary.title.clone())
+  1554	                    .unwrap_or_default();
+  1555	                cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {
+  1556	                    session_id: id.clone(),
+  1557	                    current_title,
+  1558	                });
+  1559	                return;
+  1560	            }
+  1561	            this.guarded_open(&id, cx);
+  1562	        }));
+  1563	        // Reveal: scroll into view once when this row is the reveal target.
+  1564	        if reveal == Some(&node.id) {
+  1565	            let reveal_id = node.id.clone();
+  1566	            row = row.on_mouse_move(cx.listener(move |this, _, _, _cx| {
+  1567	                // Painted rows of the reveal target acknowledge once; the cheap
+  1568	                // mouse-move hook doubles as the post-mount signal because a
+  1569	                // revealed row is always painted under the pointer flow.
+  1570	                this.chrome.acknowledge_reveal(&reveal_id);
+  1571	            }));
+  1572	        }
+  1573	        // Hovering a real row raises its hover card after the shared 800ms
+  1574	        // grouped-card delay; opening its menu suppresses the card.
+  1575	        if !node.blank {
+  1576	            let hover_id = node.id.clone();
+  1577	            row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+  1578	                if *hovered {
+  1579	                    if this.session_menu.is_none() {
+  1580	                        this.schedule_session_hover(hover_id.clone(), cx);
+  1581	                    }
+  1582	                } else {
+  1583	                    this.clear_session_hover();
+  1584	                    cx.notify();
+  1585	                }
+  1586	            }));
+  1587	        }
+  1588	        // Context menu: secondary click opens the structured Session menu at
+  1589	        // the pointer for this row; entries dispatch as plain intents.
+  1590	        if !node.blank {
+  1591	            let menu_target = node.id.clone();
+  1592	            row = row.on_mouse_down(
+  1593	                MouseButton::Right,
+  1594	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+  1595	                    this.session_menu = Some((menu_target.clone(), event.position));
+  1596	                    this.clear_session_hover();
+  1597	                    cx.stop_propagation();
+  1598	                    cx.notify();
+  1599	                }),
+  1600	            );
+  1601	            if self
+  1602	                .session_menu
+  1603	                .as_ref()
+  1604	                .is_some_and(|(open, _)| open == &node.id)
+  1605	            {
+  1606	                row = row.child(self.render_session_menu(node, cx));
+  1607	            }
+  1608	            if self.session_hover.as_deref() == Some(node.id.as_str()) && !menu_open {
+  1609	                row = row.child(self.render_session_hover_card(node, cx));
+  1610	            }

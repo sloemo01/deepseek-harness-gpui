@@ -1,0 +1,7 @@
+post-cleanup verification at 2026-11-29T11:08:42.995609Z
+observed_pids=15883,15912,15921,16214,19854
+alive_observed_pids_now=none
+isolated_root_exists=False
+this_lane_lock_release=lock-wait.log cleanup end 2026-11-29T11:03:24Z
+runtime_lock_current_state=present but owned by another lane after this lane released it: lane=workspace-relaunch-autoselect-rpc; pid=64437; acquired=2026-11-29T11:07:58.308084Z; 
+note=the measurement script's immediate zombie check still listed shell pid 15883 after SIGTERM, but launch-meta.json records shell_returncode -15 and this later kill(pid,0) verification finds every observed pid dead. Other fleet53 lanes may concurrently use the same binary path; they are not part of this measurement tree.

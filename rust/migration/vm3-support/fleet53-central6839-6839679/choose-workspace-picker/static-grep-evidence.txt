@@ -1,0 +1,54 @@
+Exact candidate negative/positive greps (commit 6839679c8d6163bd9a392e397c242a1b385b661f)
+--- WorkspacePicker/main occurrences
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:4693:    workspace_picker: Option<Entity<WorkspacePicker>>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:4694:    workspace_picker_subscription: Option<Subscription>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:4695:    workspace_picker_open: bool,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:5243:                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:5452:                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:6319:            workspace_picker: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:6320:            workspace_picker_subscription: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:6321:            workspace_picker_open: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11070:    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11071:        self.workspace_picker_open = false;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11072:        self.workspace_picker = None;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11073:        self.workspace_picker_subscription = None;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11109:    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11110:        if self.workspace_picker_open {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11111:            self.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11116:            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11122:                    this.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11126:                    this.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11129:                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11133:        self.workspace_picker = Some(picker);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11134:        self.workspace_picker_subscription = Some(subscription);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11135:        self.workspace_picker_open = true;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:14940:                    .on_mouse_down_out(move |_, window, cx| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:15808:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16498:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16757:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:19075:            workspace_picker_open: self.workspace_picker_open,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:19673:            self.workspace_picker_open,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:19743:                                .when_some(self.workspace_picker.clone(), |row, picker| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:215:        .map(|stored| workspace_display_title(&stored, localized_default))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:872:    fn workspace_picker_loading_empty_and_retry_branches_match_oracle() {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:882:        let decision = derive_workspace_picker(&pending);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:892:        let decision = derive_workspace_picker(&one);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:902:        assert!(derive_workspace_picker(&empty).menu_is_empty);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:928:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default workspace"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs:932:            workspace_display_title("typed", "Default workspace"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163a/view.rs:13:use dsh_ui_prelude::panel::{PanelState, workspace_picker};
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163a/view.rs:753:        workspace_picker(header, choices, self.render_footer(cx), cx)
+--- close workspace picker callers
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11070:    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11111:            self.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11122:                    this.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11126:                    this.close_workspace_picker(cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11129:                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+--- candidate diff picker files since fleet45 candidate
+ .../ui-conversation/src/units/u119c/input_bar.rs   | 239 +--------------------
+ .../client/ui-workspace/src/units/u163a/view.rs    |   3 -
+ rust/crates/ui-prelude/src/navigation.rs           |  13 +-
+ 3 files changed, 17 insertions(+), 238 deletions(-)

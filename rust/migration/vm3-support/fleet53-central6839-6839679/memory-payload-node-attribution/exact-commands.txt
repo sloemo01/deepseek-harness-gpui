@@ -1,0 +1,60 @@
+# Exact validation commands — fleet53 lane memory-payload-node-attribution
+# Candidate: 6839679c8d6163bd9a392e397c242a1b385b661f
+
+# Artifact setup and binary freshness
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+# machine-readable result: binary-verification.json; manifest copy: build-manifest.copy.json
+
+# Exact-source static inspection (never the mutable checkout content)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh rust/crates/cordis rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh rust/crates/cordis rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space|max-semi-space|heap-size|heap_size' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh rust/apps/cli rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+# grep stdout was empty (no heap bound)
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'desktop_surface|register_desktop|DESKTOP_REPLACED|replaced_client|replaced_api' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh rust/crates/boot/app-boot
+# grep stdout was empty (fleet45 desktop replacement plane is absent)
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+# focused excerpts and mechanical admission diff: static-source-excerpts.txt, admission-diff.json
+
+# Oracle references read directly
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '118,132p'
+nl -ba /Users/devin/repos/deepseek-harness/apps/cli/README.md | sed -n '40,52p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/official-install-target.ts | sed -n '40,58p'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD   # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# Runtime serialization and measurement. The wrapper uses atomic mkdir and never steals the lock:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution/run_measurement_locked.sh
+# lock wait/acquire/release:
+#   waiter started 2026-11-29T11:00:27Z pid=4442
+#   acquired       2026-11-29T11:01:18Z pid=4442
+#   cleanup begin  2026-11-29T11:03:19Z rc=0
+#   cleanup end    2026-11-29T11:03:24Z
+# Inside the locked wrapper:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution/measure_memory.py \
+  --shell /Users/devin/dsh-fleet53-runtime/dsh-gpui \
+  --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution \
+  --isolated /tmp/dsh53-memory-payload-node-attribution-profile \
+  --duration 105 --interval 1
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution/analyze_memory.py \
+  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution
+
+# measure_memory.py launch environment exactly:
+#   HOME=/tmp/dsh53-memory-payload-node-attribution-profile/os-home
+#   DSH_HOME=/tmp/dsh53-memory-payload-node-attribution-profile/dsh-home
+#   DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh53-memory-payload-node-attribution-profile/instance
+#   NPM_CONFIG_CACHE=/tmp/dsh53-memory-payload-node-attribution-profile/npm-cache
+#   DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info
+#   cwd=/tmp
+#   argv=[/Users/devin/dsh-fleet53-runtime/dsh-gpui]
+
+# Host tool chain observed for validation PATH (not bundled with candidate):
+which node  # /opt/homebrew/bin/node
+node --version  # v24.21.0
+which npm  # /opt/homebrew/bin/npm
+npm --version  # 10.8.3

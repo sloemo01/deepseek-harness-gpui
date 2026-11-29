@@ -1,0 +1,6 @@
+required_candidate=6839679c8d6163bd9a392e397c242a1b385b661f
+central_baea_HEAD=6839679c8d6163bd9a392e397c242a1b385b661f
+central_baea_status_short_begin
+central_baea_status_short_end
+parent_repo_object_type=commit
+verified_at=2026-11-29T11:02:15Z

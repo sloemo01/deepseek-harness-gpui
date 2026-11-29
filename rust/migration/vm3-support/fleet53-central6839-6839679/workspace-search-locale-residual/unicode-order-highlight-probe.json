@@ -1,0 +1,141 @@
+{
+  "oracle_collator": {
+    "sorted": [
+      "ä.txt",
+      "é.txt",
+      "e.txt",
+      "file2.txt",
+      "file10.txt",
+      "z.txt",
+      "中.txt"
+    ],
+    "pairs": [
+      [
+        "z.txt",
+        "é.txt",
+        1
+      ],
+      [
+        "z.txt",
+        "e.txt",
+        1
+      ],
+      [
+        "z.txt",
+        "file10.txt",
+        1
+      ],
+      [
+        "z.txt",
+        "file2.txt",
+        1
+      ],
+      [
+        "z.txt",
+        "中.txt",
+        -1
+      ],
+      [
+        "z.txt",
+        "ä.txt",
+        1
+      ],
+      [
+        "é.txt",
+        "e.txt",
+        0
+      ],
+      [
+        "é.txt",
+        "file10.txt",
+        -1
+      ],
+      [
+        "é.txt",
+        "file2.txt",
+        -1
+      ],
+      [
+        "é.txt",
+        "中.txt",
+        -1
+      ],
+      [
+        "é.txt",
+        "ä.txt",
+        1
+      ],
+      [
+        "e.txt",
+        "file10.txt",
+        -1
+      ],
+      [
+        "e.txt",
+        "file2.txt",
+        -1
+      ],
+      [
+        "e.txt",
+        "中.txt",
+        -1
+      ],
+      [
+        "e.txt",
+        "ä.txt",
+        1
+      ],
+      [
+        "file10.txt",
+        "file2.txt",
+        1
+      ],
+      [
+        "file10.txt",
+        "中.txt",
+        -1
+      ],
+      [
+        "file10.txt",
+        "ä.txt",
+        1
+      ],
+      [
+        "file2.txt",
+        "中.txt",
+        -1
+      ],
+      [
+        "file2.txt",
+        "ä.txt",
+        1
+      ],
+      [
+        "中.txt",
+        "ä.txt",
+        1
+      ]
+    ]
+  },
+  "candidate_transcription_sorted": [
+    "e.txt",
+    "file2.txt",
+    "file10.txt",
+    "z.txt",
+    "ä.txt",
+    "é.txt",
+    "中.txt"
+  ],
+  "order_matches_oracle": false,
+  "highlight_probe": {
+    "name": "İx.txt",
+    "query": "i",
+    "lower": "i̇x.txt",
+    "byte_range": [
+      0,
+      1
+    ],
+    "valid_utf8_boundary_in_original": false,
+    "panic_if_sliced": true
+  }
+}

@@ -1,0 +1,106 @@
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_host.rs
+
+## lines 253,355
+   253	async fn event_connection(
+   254	    backend: &Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   255	    store: &Arc<ModelsSettingsStore>,
+   256	) -> Result<(), String> {
+   257	    let (base_url, cookie) = super::host_ready_metadata(backend)
+   258	        .await
+   259	        .map_err(|error| error.message)?;
+   260	    let request = crate::remote::mux_request(&base_url, &cookie)
+   261	        .map_err(|error| format!("remote events request failed: {error}"))?;
+   262	    let (socket, _) = tokio_tungstenite::connect_async(request)
+   263	        .await
+   264	        .map_err(|error| format!("remote events transport failed: {error}"))?;
+   265	    let (mut writer, mut reader) = socket.split();
+   266	    let stream_id = uuid::Uuid::new_v4().to_string();
+   267	    writer
+   268	        .send(Message::Text(
+   269	            json!({
+   270	                "type": "open",
+   271	                "streamId": stream_id,
+   272	                "endpoint": "$events",
+   273	                "payload": { "args": {} },
+   274	            })
+   275	            .to_string()
+   276	            .into(),
+   277	        ))
+   278	        .await
+   279	        .map_err(|error| format!("remote events open failed: {error}"))?;
+   280	    while let Some(message) = reader.next().await {
+   281	        let message = message.map_err(|error| format!("remote events receive failed: {error}"))?;
+   282	        let Message::Text(text) = message else {
+   283	            if matches!(message, Message::Close(_)) {
+   284	                break;
+   285	            }
+   286	            continue;
+   287	        };
+   288	        let frame: Value = serde_json::from_str(&text)
+   289	            .map_err(|error| format!("remote events frame is invalid: {error}"))?;
+   290	        match frame.get("type").and_then(Value::as_str) {
+   291	            Some("item") => {
+   292	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   293	                match value.get("type").and_then(Value::as_str) {
+   294	                    Some("ready") => {
+   295	                        // A ready event is the native connection/reset boundary: the Host
+   296	                        // listener set is attached before this frame, so reloading now cannot
+   297	                        // miss an incremental invalidation.
+   298	                        refresh_loaded(store);
+   299	                    }
+   300	                    Some("emit") => {
+   301	                        if value
+   302	                            .get("event")
+   303	                            .and_then(Value::as_str)
+   304	                            .is_some_and(is_model_invalidation)
+   305	                        {
+   306	                            refresh_loaded(store);
+   307	                        }
+   308	                    }
+   309	                    _ => {}
+   310	                }
+   311	            }
+   312	            Some("error") => {
+   313	                return Err(frame
+   314	                    .get("error")
+   315	                    .and_then(|error| error.get("message"))
+   316	                    .and_then(Value::as_str)
+   317	                    .unwrap_or("remote events stream failed")
+   318	                    .to_owned());
+   319	            }
+   320	            Some("end") => return Err("remote events stream ended".into()),
+   321	            _ => {}
+   322	        }
+   323	    }
+   324	    Err("remote events carrier disconnected".into())
+   325	}
+   326	
+   327	async fn invalidation_loop(
+   328	    backend: Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   329	    store: std::sync::Weak<ModelsSettingsStore>,
+   330	) {
+   331	    let store_weak = store.clone();
+   332	    let mut failures = 0u32;
+   333	    loop {
+   334	        let Some(store) = store.upgrade() else {
+   335	            break;
+   336	        };
+   337	        let result = event_connection(&backend, &store).await;
+   338	        drop(store);
+   339	        if store_weak.upgrade().is_none() {
+   340	            break;
+   341	        }
+   342	        let _ = result;
+   343	        failures = failures.saturating_add(1).min(5);
+   344	        let delay = std::time::Duration::from_millis(500 * u64::from(failures));
+   345	        tokio::time::sleep(delay).await;
+   346	    }
+   347	}
+   348	
+   349	fn spawn_invalidation_bridge(bridge: &HostBridge, store: &Arc<ModelsSettingsStore>) {
+   350	    let Some(backend) = bridge.backend.clone() else {
+   351	        return;
+   352	    };
+   353	    let weak = Arc::downgrade(store);
+   354	    bridge
+   355	        .runtime

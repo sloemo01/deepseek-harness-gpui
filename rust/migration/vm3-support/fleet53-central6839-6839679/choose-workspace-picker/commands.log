@@ -1,0 +1,31 @@
+# Exact command families used (timestamps in generated JSON/evidence)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/choose-workspace-picker
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+# Runtime lock probe, never stolen:
+mkdir /tmp/dsh53-runtime-lock   # failed because owned by another fleet53 lane
+cat /tmp/dsh53-runtime-lock/owner
+# Exact-candidate source extraction (read-only git show, no checkout/branch switch):
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs > /tmp/fleet53-picker-src/rust/apps/dsh-gpui/src/main.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163a/view.rs > /tmp/fleet53-picker-src/rust/crates/client/ui-workspace/src/units/u163a/view.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/navigation.rs > /tmp/fleet53-picker-src/rust/crates/ui-prelude/src/navigation.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/panel.rs > /tmp/fleet53-picker-src/rust/crates/ui-prelude/src/panel.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u117c/hero.rs > /tmp/fleet53-picker-src/rust/crates/client/ui-conversation/src/units/u117c/hero.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/fleet53-picker-src/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs > /tmp/fleet53-picker-src/rust/crates/client/ui-core/src/states.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/text_search.rs > /tmp/fleet53-picker-src/rust/crates/client/ui-core/src/workspace/text_search.rs
+git grep -n -E 'workspace_picker|WorkspacePicker::new|set_add_busy|derive_workspace_picker|workspace_display_title|on_mouse_down_out' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/client/ui-core/src/states.rs
+git diff 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+# Oracle line-number extraction:
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/client/ui-workspace/src/client/WorkspacePicker.tsx | sed -n '70,270p'
+nl -ba packages/client/ui-primitives/src/Menu.tsx | sed -n '250,510p'
+nl -ba packages/client/ui-primitives/src/Menu.module.css | sed -n '20,310p'
+nl -ba packages/client/ui-primitives/src/SearchField.module.css | sed -n '1,90p'
+nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx | sed -n '95,160p'
+nl -ba packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css | sed -n '140,185p'
+nl -ba packages/api/workspace-controller/src/default-workspace.ts | sed -n '1,90p'
+nl -ba packages/client/ui-conversation/tests/input-bar.client.spec.tsx | sed -n '1810,1840p'
+nl -ba packages/util/text-search/src/index.ts | sed -n '70,215p;240,310p'

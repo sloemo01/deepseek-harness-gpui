@@ -1,0 +1,152 @@
+{
+  "export_success_copy": {
+    "pattern": "Session log download requested",
+    "matches": [],
+    "match_count": 0
+  },
+  "feedback_usage_copy": {
+    "pattern": "Feedback text is required",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/feedback/command-feedback/src/units/u004c/mod.rs:96:            text: format!(\"Feedback text is required. {USAGE}\"),"
+    ],
+    "match_count": 1
+  },
+  "compact_fresh_copy": {
+    "pattern": "No compactable history yet",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:315:            text: Some(\"No compactable history yet.\".to_string()),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:584:                text: Some(\"No compactable history yet.\".to_string()),"
+    ],
+    "match_count": 2
+  },
+  "unknown_mapping": {
+    "pattern": "unknown or malformed command",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/surface.rs:614:            AdmitOutcome::Error(format!(\"unknown or malformed command: {line}\")),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/surface.rs:1288:            AdmitOutcome::Error(\"unknown or malformed command: /missing\".into())",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare-protocol/src/units/u083a/tunnel.rs:725:/// Parse one host-to-worker IPC command; unknown or malformed commands are dropped."
+    ],
+    "match_count": 3
+  },
+  "command_executed": {
+    "pattern": "command/executed",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/surface.rs:606:/// `command/executed` acknowledgment payload when the outcome was admitted."
+    ],
+    "match_count": 1
+  },
+  "session_export_route": {
+    "pattern": "session.export",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/base/oracle/cordis.patch.yml:155:    # (session export, subagent-fork Workspace inheritance) stay available \u2014"
+    ],
+    "match_count": 1
+  },
+  "download_menu": {
+    "pattern": "Download session log",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20358:                    \"Download session log\","
+    ],
+    "match_count": 1
+  },
+  "fixed_json_download": {
+    "pattern": "dsh-session-log.json",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20361:                            .map(|home| format!(\"{home}/Downloads/dsh-session-log.json\"))",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20362:                            .unwrap_or_else(|_| \"dsh-session-log.json\".to_owned());"
+    ],
+    "match_count": 2
+  },
+  "feedback_record": {
+    "pattern": "feedback/record",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u010b/wire_event.rs:41:    \"feedback/record\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/src/events.rs:35:    \"feedback/record\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/feedback/command-feedback/src/units/u004c/README.md:5:The Session owner's adapter appends returned `feedback/record` payloads.",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:178:        \"feedback/record\" => disposition(&[\"text\"], &[], &[]),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:326:        \"feedback/record\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs:2265:        \"feedback/record\" => {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs:140:        \"feedback/record\" => Some((&[\"text\"], &[])),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-format-v3-to-v4/src/units/u034b/migration.rs:35:    \"feedback/record\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-log-deepseek/src/units/u032b/types.rs:55:    \"feedback/record\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:129:        \"feedback/record\" => true,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:815:            event(2, \"feedback/record\", json!({\"text\": \"explicit report\"})),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:838:            [\"request/header\", \"turn/start\", \"feedback/record\"]",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:843:        let forged = event(2, \"feedback/record\", json!({\"text\": \"explicit report\"}));",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:857:        let feedback = event(0, \"feedback/record\", json!({\"text\": \"old\"}));",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-telemetry-otel/src/units/u036a/backend.rs:975:            event(2, \"feedback/record\", json!({\"text\": \"explicit report\"})),"
+    ],
+    "match_count": 15
+  },
+  "desktop_auth_compose": {
+    "pattern": "DesktopAuthentication",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:7:pub enum DesktopAuthenticationEndKind {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:12:impl DesktopAuthenticationEndKind {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:23:pub enum DesktopAuthenticationOutcome {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:25:    End(DesktopAuthenticationEndKind),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:98:    outcome: Option<DesktopAuthenticationOutcome>,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:118:    pub fn outcome(&self) -> Option<&DesktopAuthenticationOutcome> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:122:    fn end(&mut self, outcome: DesktopAuthenticationOutcome) {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:130:        self.end(DesktopAuthenticationOutcome::End(",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:131:            DesktopAuthenticationEndKind::Disconnected,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:136:        self.end(DesktopAuthenticationOutcome::Disposed);",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:141:    pub fn on_message(&mut self, message: &Value) -> Option<DesktopAuthenticationOutcome> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:149:            \"shutdown\" => self.end(DesktopAuthenticationOutcome::End(",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:150:                DesktopAuthenticationEndKind::Shutdown,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:153:                if matches!(self.outcome, Some(DesktopAuthenticationOutcome::Secret(_))) {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:154:                    self.end(DesktopAuthenticationOutcome::Duplicate);",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:157:                        Ok(secret) => self.end(DesktopAuthenticationOutcome::Secret(secret)),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:158:                        Err(reason) => self.end(DesktopAuthenticationOutcome::Invalid(reason)),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/authentication.rs:206:            DesktopAuthenticationOutcome::End(DesktopAuthenticationEndKind::Shutdown)",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/desktop-host/src/units/u019a/mod.rs:239:    DesktopAuthenticationEndKind, DesktopAuthenticationOutcome, DesktopSecretReceiver,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/mod.rs:11:    DesktopAuthenticationHandle, DesktopAuthenticationProvider, apply, authenticate_desktop_cookie,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/mod.rs:16:    CreatePeerOptions, DESKTOP_SESSION_COOKIE, DesktopAuthenticationError, DesktopConnection,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:9:    DESKTOP_SESSION_COOKIE, DesktopAuthenticationError, DesktopConnection, PeerScopeHandle,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:96:pub struct DesktopAuthenticationProvider {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:101:impl DesktopAuthenticationProvider {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:107:impl std::fmt::Debug for DesktopAuthenticationProvider {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:109:        f.debug_struct(\"DesktopAuthenticationProvider\")",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:115:impl AuthenticationProvider for DesktopAuthenticationProvider {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:124:pub struct DesktopAuthenticationHandle {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:125:    provider: Arc<DesktopAuthenticationProvider>,",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:130:impl DesktopAuthenticationHandle {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:138:    pub fn provider(&self) -> Arc<DesktopAuthenticationProvider> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:170:impl std::fmt::Debug for DesktopAuthenticationHandle {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:172:        f.debug_struct(\"DesktopAuthenticationHandle\")",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:178:impl Drop for DesktopAuthenticationHandle {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:192:) -> Result<DesktopAuthenticationHandle, DesktopAuthenticationError> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:195:    let provider = Arc::new(DesktopAuthenticationProvider::new(expected, peer.clone()));",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:203:    Ok(DesktopAuthenticationHandle {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:256:        ) -> Result<Arc<dyn PeerScopeHandle>, DesktopAuthenticationError> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:265:        ) -> Result<Box<dyn FnOnce() + Send>, DesktopAuthenticationError> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:437:            ) -> Result<Arc<dyn PeerScopeHandle>, DesktopAuthenticationError> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:444:            ) -> Result<Box<dyn FnOnce() + Send>, DesktopAuthenticationError> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:445:                Err(DesktopAuthenticationError::new(",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:219:pub struct DesktopAuthenticationError {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:223:impl DesktopAuthenticationError {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:235:impl fmt::Display for DesktopAuthenticationError {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:241:impl std::error::Error for DesktopAuthenticationError {}",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:250:    ) -> Result<Arc<dyn PeerScopeHandle>, DesktopAuthenticationError>;",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:257:    ) -> Result<Box<dyn FnOnce() + Send>, DesktopAuthenticationError>;"
+    ],
+    "match_count": 48
+  },
+  "rust_archive_filename": {
+    "pattern": "session.v2.jsonl",
+    "matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:7:pub const SESSION_LOG_FILENAME: &str = \"session.v2.jsonl\";",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-persistence-jsonl/src/generation.rs:62:            \"session.v2.jsonl.zstd\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:421:        assert_eq!(session_fixture_name(0, 2).unwrap(), \"session.v2.jsonl\");",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:430:                \"session.v2.jsonl\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:436:            [\"session.v2.jsonl\", \"session.1.v3.jsonl\", \"session.2.jsonl\"]",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:457:            \"session.v2.jsonl\"",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:460:            parse_persisted_session_filename(\"session.v2.jsonl.zstd\")",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:470:                    \"b/session.v2.jsonl\",",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043b/session_files.rs:476:            [\"a/session.jsonl\", \"b/session.v2.jsonl\"]",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043c/session_files.rs:485:            \"session.v2.jsonl\".to_string(),",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/session-snapshot/src/units/u043c/session_files.rs:488:        assert_eq!(selected, vec![\"session.v2.jsonl\", \"session.1.jsonl\"]);"
+    ],
+    "match_count": 11
+  }
+}

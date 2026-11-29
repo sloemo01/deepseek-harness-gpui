@@ -1,0 +1,48 @@
+{
+ "generated_at": "2026-11-29T11:05:07.656224Z",
+ "candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "main_imports_transcript_not_view": {
+  "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E use dsh_client_ui_chat::units::u115a::(transcript|view) 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs",
+  "returncode": 0,
+  "matches": [
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:110:use dsh_client_ui_chat::units::u115a::transcript::{"
+  ],
+  "stderr": ""
+ },
+ "render_chat_references": {
+  "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E render_chat\\( 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps rust/crates/client",
+  "returncode": 0,
+  "matches": [
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1803:pub fn render_chat("
+  ],
+  "stderr": ""
+ },
+ "chat_chrome_outside_view": {
+  "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ChatChrome 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps rust/crates/client",
+  "returncode": 0,
+  "matches": [
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:151:pub struct ChatChrome {",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:164:impl Default for ChatChrome {",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1312:fn turn_process_state(projection: &ChatProjection, chrome: &ChatChrome, turn: u32) -> Option<bool> {",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1326:    chrome: &ChatChrome,",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1382:    chrome: &ChatChrome,",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1514:fn running_status(chrome: &ChatChrome, cx: &App) -> AnyElement {",
+   "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1805:    chrome: &ChatChrome,"
+  ],
+  "stderr": ""
+ },
+ "presentation_policy_main": {
+  "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E presentation_policy|ChatPresentationPolicy 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs",
+  "returncode": 1,
+  "matches": [],
+  "stderr": ""
+ },
+ "production_transcript_construction": {
+  "candidate_refs": [
+   "rust/apps/dsh-gpui/src/main.rs:110-114 imports u115a::transcript::render_row_with_interactions",
+   "rust/apps/dsh-gpui/src/main.rs:19776-19830 constructs rows without transcriptView/collapseTiming/foldedReplies inputs",
+   "rust/apps/dsh-gpui/src/main.rs:20192-20199 renders through render_row_with_interactions"
+  ],
+  "conclusion": "u115a/view.rs contains a presentation-policy-aware render_chat implementation, but no production caller outside that file references render_chat or ChatChrome. The shipped dsh-gpui shell uses the older u115a/transcript.rs row pipeline."
+ }
+}

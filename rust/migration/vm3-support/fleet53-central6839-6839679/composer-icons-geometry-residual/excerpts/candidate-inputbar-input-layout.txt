@@ -1,0 +1,311 @@
+--- lines 720-908 ---
+  720	impl Render for InputBar {
+  721	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  722	        let facts = &self.props.facts;
+  723	        let decision = derive_input_bar(facts);
+  724	        let language = self.props.language.to_string();
+  725	        let palette = cx.theme().palette;
+  726	        let axis = conversation_width_axis(
+  727	            facts.column_width.max(1.0),
+  728	            facts.user_width,
+  729	            self.props.variant == ConversationPresentation::Embedded,
+  730	        );
+  731	        let hero = self.props.variant == ConversationPresentation::Hero;
+  732	        let popover_viewport = PopoverViewport::new(
+  733	            f32::from(window.viewport_size().width),
+  734	            f32::from(window.viewport_size().height),
+  735	        );
+  736	        let placeholder = input_placeholder(&language, facts, &decision);
+  737	        let hint = claim_hint(&language, facts);
+  738	        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+  739	        let stop_label = l10n::t(&language, "input.stop", &[]);
+  740	        let command_label = l10n::t(&language, "input.commands", &[]);
+  741	
+  742	        let composer_text = cx.theme().typography.composer();
+  743	        let mut root = div()
+  744	            .flex()
+  745	            .flex_col()
+  746	            .items_center()
+  747	            .w_full()
+  748	            .pb(px(if hero { 0.0 } else { 4.0 }))
+  749	            .px(px(axis.side_clearance))
+  750	            .text_size(px(composer_text.size))
+  751	            .line_height(px(composer_text.line_height))
+  752	            .text_color(palette.alias_label_primary)
+  753	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+  754	                if !this.props.facts.command_menu_open {
+  755	                    return;
+  756	                }
+  757	                let key = event.keystroke.key.as_str();
+  758	                if matches!(
+  759	                    key,
+  760	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+  761	                ) {
+  762	                    cx.stop_propagation();
+  763	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+  764	                }
+  765	            }));
+  766	
+  767	        if let Some((kind, text, seq)) = &facts.notice
+  768	            && *kind == NoticeKind::Info
+  769	        {
+  770	            root = root.child(
+  771	                div()
+  772	                    .id(SharedString::from(format!("input-notice-{seq}")))
+  773	                    .w_full()
+  774	                    .max_w(px(axis.composer_card_max_width))
+  775	                    .mb(px(6.0))
+  776	                    .px(px(8.0))
+  777	                    .py(px(4.0))
+  778	                    .rounded(px(radius::MD))
+  779	                    .bg(palette.alias_interactive_bg_hover)
+  780	                    .text_size(px(12.0))
+  781	                    .line_height(px(18.0))
+  782	                    .text_color(palette.alias_label_secondary)
+  783	                    .child(text.clone()),
+  784	            );
+  785	        }
+  786	
+  787	        if let Some((text, seq)) = &facts.toast {
+  788	            root = root.child(
+  789	                div()
+  790	                    .id(SharedString::from(format!("input-toast-{seq}")))
+  791	                    .mb(px(6.0))
+  792	                    .flex()
+  793	                    .items_center()
+  794	                    .gap(px(6.0))
+  795	                    .px(px(10.0))
+  796	                    .py(px(5.0))
+  797	                    .rounded(px(radius::MD))
+  798	                    .bg(palette.alias_state_error_secondary)
+  799	                    .text_size(px(12.0))
+  800	                    .line_height(px(18.0))
+  801	                    .text_color(palette.alias_state_error_primary)
+  802	                    .child(icon("warning-outline").size(14.0))
+  803	                    .child(text.clone()),
+  804	            );
+  805	        }
+  806	
+  807	        let input_present = facts.live_input && facts.session_present;
+  808	        let overlay = if facts.session_present {
+  809	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+  810	        } else {
+  811	            None
+  812	        };
+  813	        let accessory = self
+  814	            .accessory_renderer
+  815	            .as_ref()
+  816	            .map(|renderer| renderer(cx));
+  817	        let attachments = self.render_slot(
+  818	            InputBarSlot::Attachments,
+  819	            decision.locked,
+  820	            popover_viewport,
+  821	            cx,
+  822	        );
+  823	
+  824	        let claim_active = matches!(facts.phase, InputPhase::Claimed | InputPhase::Submitting)
+  825	            && facts
+  826	                .claim
+  827	                .as_ref()
+  828	                .is_some_and(|claim| facts.draft.starts_with(&claim.token));
+  829	        let show_placeholder = facts.draft.is_empty()
+  830	            && facts.attachment_count == 0
+  831	            && !claim_active
+  832	            && !self.editor.read(cx).draft().composition_guard();
+  833	        let placeholder_element = if show_placeholder {
+  834	            let fallback = div().child(placeholder.clone()).into_any_element();
+  835	            let chained = if facts.session_present && decision.editable && !decision.can_steer_queue
+  836	            {
+  837	                self.render_slot(
+  838	                    InputBarSlot::Placeholder,
+  839	                    decision.locked,
+  840	                    popover_viewport,
+  841	                    cx,
+  842	                )
+  843	            } else {
+  844	                None
+  845	            };
+  846	            Some(chained.unwrap_or(fallback))
+  847	        } else {
+  848	            None
+  849	        };
+  850	
+  851	        let mut input = div()
+  852	            .w_full()
+  853	            .min_h(px(if hero {
+  854	                composer_metrics::INPUT_MIN_HERO
+  855	            } else {
+  856	                composer_metrics::INPUT_MIN_DOCKED
+  857	            }))
+  858	            .pt(px(4.0))
+  859	            .pr(px(8.0))
+  860	            .pl(px(14.0))
+  861	            .text_color(if decision.editor_disabled {
+  862	                palette.alias_label_tertiary
+  863	            } else {
+  864	                palette.alias_label_primary
+  865	            });
+  866	        if decision.workspace_trigger {
+  867	            input = input
+  868	                .track_focus(&self.workspace_focus)
+  869	                .cursor_pointer()
+  870	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+  871	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+  872	                        window.prevent_default();
+  873	                        cx.stop_propagation();
+  874	                        cx.emit(InputBarEvent::RequestWorkspace);
+  875	                    }
+  876	                }));
+  877	        } else {
+  878	            input = input.child(self.editor.clone());
+  879	        }
+  880	        if let Some(hint) = hint {
+  881	            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+  882	        }
+  883	
+  884	        let mut grow = div().relative().child(input);
+  885	        if let Some(placeholder_element) = placeholder_element {
+  886	            let mut placeholder_box = div()
+  887	                .absolute()
+  888	                .top(px(4.0))
+  889	                .right(px(8.0))
+  890	                .left(px(14.0))
+  891	                .text_color(palette.alias_label_caption)
+  892	                .overflow_hidden()
+  893	                .child(placeholder_element);
+  894	            placeholder_box = if hero {
+  895	                placeholder_box.max_h(px(composer_text.line_height * 2.0))
+  896	            } else {
+  897	                placeholder_box.whitespace_nowrap().text_ellipsis()
+  898	            };
+  899	            grow = grow.child(placeholder_box);
+  900	        }
+  901	        let input_surface = div()
+  902	            .id("composer-input-surface")
+  903	            .debug_selector(|| "composer-input-surface".into())
+  904	            .w_full()
+  905	            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+  906	            .overflow_y_scroll()
+  907	            .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+  908	            .child(grow);
+
+--- lines 960-1020 ---
+  960	                div()
+  961	                    .absolute()
+  962	                    .top(px(0.0))
+  963	                    .left(px(0.0))
+  964	                    .right(px(0.0))
+  965	                    .h(px(0.0))
+  966	                    .child(overlay),
+  967	            );
+  968	        }
+  969	        if let Some(accessory) = accessory {
+  970	            card = card.child(
+  971	                div()
+  972	                    .flex()
+  973	                    .items_center()
+  974	                    .gap(px(8.0))
+  975	                    .pt(px(10.0))
+  976	                    .px(px(12.0))
+  977	                    .child(accessory),
+  978	            );
+  979	        }
+  980	        if let Some(attachments) = attachments {
+  981	            card = card.child(attachments);
+  982	        }
+  983	        card = card.child(input_surface);
+  984	
+  985	        let permission = if facts.session_present {
+  986	            self.render_slot(
+  987	                InputBarSlot::Permission,
+  988	                decision.locked,
+  989	                popover_viewport,
+  990	                cx,
+  991	            )
+  992	        } else {
+  993	            None
+  994	        };
+  995	        let plan = if facts.session_present {
+  996	            self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+  997	        } else {
+  998	            None
+  999	        };
+ 1000	        let left = if input_present {
+ 1001	            self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx)
+ 1002	        } else {
+ 1003	            None
+ 1004	        };
+ 1005	        let right = if input_present {
+ 1006	            self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx)
+ 1007	        } else {
+ 1008	            None
+ 1009	        };
+ 1010	        let model = if facts.session_present {
+ 1011	            self.render_slot(
+ 1012	                InputBarSlot::Model,
+ 1013	                decision.model_seat_locked,
+ 1014	                popover_viewport,
+ 1015	                cx,
+ 1016	            )
+ 1017	        } else {
+ 1018	            None
+ 1019	        };
+ 1020	        let activity = if input_present {
+
+--- lines 1160-1214 ---
+ 1160	        let mut control_row = div()
+ 1161	            .flex()
+ 1162	            .flex_wrap()
+ 1163	            .items_center()
+ 1164	            .justify_between()
+ 1165	            .gap(px(composer_metrics::ROW_GAP))
+ 1166	            .pt(px(4.0))
+ 1167	            .px(px(8.0))
+ 1168	            .pb(px(8.0))
+ 1169	            .min_w_0();
+ 1170	        control_row = control_row.child(tools).child(trailing);
+ 1171	        card = card.child(control_row);
+ 1172	        root = root.child(card);
+ 1173	
+ 1174	        let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
+ 1175	            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+ 1176	        } else {
+ 1177	            None
+ 1178	        };
+ 1179	        let mut dock_row = div()
+ 1180	            .w_full()
+ 1181	            .max_w(px(axis.content_width))
+ 1182	            .mx_auto()
+ 1183	            .pt(px(4.0))
+ 1184	            .flex()
+ 1185	            .items_center()
+ 1186	            .justify_center()
+ 1187	            .gap(px(12.0))
+ 1188	            .min_h(px(22.0));
+ 1189	        if let Some(dock) = dock {
+ 1190	            dock_row = dock_row.child(dock);
+ 1191	        }
+ 1192	        if !facts.activity_expanded {
+ 1193	            let entity = cx.entity();
+ 1194	            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+ 1195	                let _ = entity.update(cx, |this, cx| {
+ 1196	                    match gesture {
+ 1197	                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+ 1198	                        ContextMeterGesture::Close => this.context_meter.close(),
+ 1199	                    }
+ 1200	                    cx.notify();
+ 1201	                });
+ 1202	            });
+ 1203	            if let Some(meter) = render_context_meter(
+ 1204	                &self.context_meter,
+ 1205	                &language,
+ 1206	                &dispatch,
+ 1207	                popover_viewport,
+ 1208	                cx,
+ 1209	            ) {
+ 1210	                dock_row = dock_row.child(meter);
+ 1211	            }
+ 1212	        }
+ 1213	        root.child(dock_row)
+ 1214	    }
+

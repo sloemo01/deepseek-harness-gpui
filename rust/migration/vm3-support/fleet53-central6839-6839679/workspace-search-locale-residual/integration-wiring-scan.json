@@ -1,0 +1,272 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "conclusions": {
+    "directory_state_wired": false,
+    "hardcoded_files_tab_present": true,
+    "legacy_file_mutation_menu_literals_present": false,
+    "manual_walker_not_ripgrep": true,
+    "periodic_two_second_polling_present": false,
+    "retry_search_wired": false,
+    "search_state_host_integration_present": false
+  },
+  "generated_at": "2026-11-29T11:04:17.770720Z",
+  "hardcoded_or_unintegrated_copy": {
+    "enter_a_file_name": [
+      {
+        "line": 10674,
+        "text": "self.workspace_error = Some(\"Enter a file name\".into());"
+      }
+    ],
+    "files_tab_literal": [
+      {
+        "line": 14093,
+        "text": "self.open_dock_page(\"files\", \"Files\".into())"
+      }
+    ],
+    "legacy_file_mutation_menu_literals": [],
+    "raw_workspace_error_render": [
+      {
+        "line": 16268,
+        "text": "if let Some(error) = self.workspace_error.clone() {"
+      }
+    ],
+    "watch_cap_status_literal": [
+      {
+        "line": 10012,
+        "text": "\"Automatic workspace refresh is bounded to 256 watched targets; use Reload for omitted directories.\""
+      }
+    ]
+  },
+  "integration_calls": {
+    "no_workspace_key_render": [],
+    "retry_search_subscription_or_match": [],
+    "set_directory_state": [],
+    "set_search_failure": [],
+    "set_search_incomplete": [],
+    "set_search_omissions": [],
+    "set_search_pending": []
+  },
+  "locale_runtime": {
+    "candidate_fallback_chain": [
+      {
+        "line": 948,
+        "text": "for candidate in [locale, Locale::En, Locale::Zh] {"
+      }
+    ],
+    "sequential_replace": [
+      {
+        "line": 978,
+        "text": "result = result.replace(&format!(\"{{{name}}}\"), value);"
+      }
+    ]
+  },
+  "ordering_highlight": {
+    "byte_ranges": [
+      {
+        "line": 114,
+        "text": "/// Case-insensitive contiguous query highlight ranges over UTF-8 byte offsets."
+      },
+      {
+        "line": 127,
+        "text": "length: query.len(),"
+      }
+    ],
+    "first_lowercase_char_cmp": [
+      {
+        "line": 101,
+        "text": ".to_lowercase()"
+      },
+      {
+        "line": 104,
+        "text": ".cmp(&r.to_lowercase().next().unwrap_or(r));"
+      },
+      {
+        "line": 119,
+        "text": "let lower = text.to_lowercase();"
+      },
+      {
+        "line": 120,
+        "text": "let query = query.to_lowercase();"
+      }
+    ],
+    "slice_use": [
+      {
+        "line": 923,
+        "text": ".child(row_name[range.start..end].to_string()),"
+      },
+      {
+        "line": 917,
+        "text": "name = name.child(row_name[at..range.start].to_string());"
+      }
+    ]
+  },
+  "refresh_model": {
+    "root_loading_false": [
+      {
+        "line": 10071,
+        "text": "view.controller.set_root_loading(false);"
+      }
+    ],
+    "root_loading_true": [
+      {
+        "line": 10059,
+        "text": "view.controller.set_root_loading(true);"
+      }
+    ],
+    "two_second_timer": [],
+    "view_root_loading_branch": [
+      {
+        "line": 741,
+        "text": "if self.controller.state().root_loading {"
+      }
+    ],
+    "watch_no_polling_comment": [
+      {
+        "line": 9951,
+        "text": "/// There is deliberately no polling fallback: the oracle reports"
+      }
+    ]
+  },
+  "result_count": {
+    "file_only_status_count": [
+      {
+        "line": 688,
+        "text": ".filter(|row| row.kind == EntryKind::File)"
+      },
+      {
+        "line": 994,
+        "text": ".filter(|row| row.kind == EntryKind::File)"
+      }
+    ],
+    "search_results_key": [
+      {
+        "line": 703,
+        "text": "status = status.child(files_copy(cx, \"search.results\", &[(\"count\", &count)]));"
+      }
+    ]
+  },
+  "row_geometry": {
+    "flat_left_padding": [
+      {
+        "line": 849,
+        "text": ".pl(px(10.0 + row.depth as f32 * 22.0))"
+      }
+    ],
+    "rounded_fill": [
+      {
+        "line": 274,
+        "text": ".rounded(px(radius::MD))"
+      },
+      {
+        "line": 757,
+        "text": ".rounded(px(radius::MD))"
+      },
+      {
+        "line": 851,
+        "text": ".rounded(px(radius::MD))"
+      },
+      {
+        "line": 164,
+        "text": ".when(settings_open, |this| this.bg(p.alias_interactive_bg_active))"
+      },
+      {
+        "line": 854,
+        "text": ".when(selected, |this| this.bg(p.alias_interactive_bg_active))"
+      },
+      {
+        "line": 857,
+        "text": "style.bg(p.alias_interactive_bg_active)"
+      }
+    ]
+  },
+  "search_backend": {
+    "caps": [
+      {
+        "line": 39,
+        "text": "const SEARCH_LISTING_CAP: usize = 20_000;"
+      },
+      {
+        "line": 531,
+        "text": "if files.len() >= SEARCH_LISTING_CAP {"
+      },
+      {
+        "line": 620,
+        "text": "SEARCH_LISTING_CAP,"
+      },
+      {
+        "line": 40,
+        "text": "const SEARCH_RESULT_CAP: usize = 500;"
+      },
+      {
+        "line": 619,
+        "text": "SEARCH_RESULT_CAP,"
+      }
+    ],
+    "gitignore_literal_gap_comment": [
+      {
+        "line": 578,
+        "text": "/// Nested `.gitignore` files and negation/glob grammar remain backend work;"
+      }
+    ],
+    "manual_recursive_walk": [
+      {
+        "line": 518,
+        "text": "fn recursively_collect("
+      },
+      {
+        "line": 552,
+        "text": "self.recursively_collect("
+      },
+      {
+        "line": 606,
+        "text": "self.recursively_collect("
+      }
+    ],
+    "merged_incomplete": [
+      {
+        "line": 622,
+        "text": "truncated |= result.truncated || result.incomplete;"
+      }
+    ],
+    "ripgrep_spawn": [],
+    "symlink_leaf": [
+      {
+        "line": 437,
+        "text": "// Symlinks are presented as leaves. Following directory links in the"
+      },
+      {
+        "line": 439,
+        "text": "FsEntryKind::Symlink | FsEntryKind::Other => (NavigatorEntryKind::File, false),"
+      }
+    ]
+  },
+  "search_input": {
+    "byte_len_gate": [
+      {
+        "line": 246,
+        "text": "_ if key.len() == 1 && !key.chars().next().is_some_and(|c| c.is_control()) => {"
+      },
+      {
+        "line": 611,
+        "text": "} else if key.len() == 1"
+      }
+    ],
+    "note": "view.rs search input at 218-250 uses byte-length key gate and never key_char; line 608 key_char is the settings editor, not search",
+    "search_uses_key_char": [
+      {
+        "line": 608,
+        "text": "if let Some(text) = &event.keystroke.key_char {"
+      }
+    ]
+  },
+  "source_method": "git show exact candidate into /tmp/dsh53-wsl-src; no mutable checkout inspection",
+  "source_sha256": {
+    "api_workspace_files.rs": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+    "controller.rs": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+    "locales.rs": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+    "main.rs": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "model.rs": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+    "view.rs": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+    "workspace_files.rs": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657"
+  }
+}

@@ -1,0 +1,61 @@
+   416	/// Register `/compact` for every composed human-command adapter.
+   417	///
+   418	/// Exact port of the TypeScript `apply`: each invocation is detached onto the
+   419	/// runtime — matching promise semantics, where the operation progresses even
+   420	/// if the dispatching executor drops its interest — tracked in the active set
+   421	/// from synchronous invocation time until settlement in either branch, with
+   422	/// the result relayed through the returned future.
+   423	///
+   424	/// Must be called from within a Tokio runtime context; command dispatch is an
+   425	/// async surface in every embedding.
+   426	pub fn apply(
+   427	    registry: &mut dyn CommandsRegistry,
+   428	    compaction: Arc<dyn CompactionSeam>,
+   429	) -> Result<CommandCompact, anyhow::Error> {
+   430	    let active = Arc::new(ActiveOperations {
+   431	        count: AtomicUsize::new(0),
+   432	        idle: tokio::sync::Notify::new(),
+   433	        registration: Mutex::new(None),
+   434	    });
+   435	
+   436	    let handler_active = active.clone();
+   437	    let handler = move |invocation: CommandInvocation| -> CommandFuture {
+   438	        let compaction = compaction.clone();
+   439	        let active = handler_active.clone();
+   440	        // `active.add(operation)`: counted synchronously at invocation time,
+   441	        // before the operation is driven by anyone.
+   442	        active.enter();
+   443	        let (tx, rx) = tokio::sync::oneshot::channel();
+   444	        tokio::spawn(async move {
+   445	            let result = execute_compact(compaction.as_ref(), invocation).await;
+   446	            // Both branches retire without rethrowing: the outcome — expected
+   447	            // or unexpected — travels the result channel, never a panic.
+   448	            active.retire();
+   449	            // A dropped receiver means the dispatching executor lost interest;
+   450	            // the operation still completed and retired, matching the promise
+   451	            // settlement the TypeScript plugin observes.
+   452	            let _ = tx.send(result);
+   453	        });
+   454	        Box::pin(async move {
+   455	            match rx.await {
+   456	                Ok(result) => result,
+   457	                Err(_) => Err(anyhow::anyhow!(
+   458	                    "command-compact operation terminated before settling"
+   459	                )),
+   460	            }
+   461	        })
+   462	    };
+   463	
+   464	    let disposer = registry.register(CommandRegistration {
+   465	        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+   466	        name: "compact".to_string(),
+   467	        description: "Compact older conversation history".to_string(),
+   468	        handler: Arc::new(handler),
+   469	    })?;
+   470	    *active
+   471	        .registration
+   472	        .lock()
+   473	        .expect("command-compact registration lock poisoned") = Some(disposer);
+   474	
+   475	    Ok(CommandCompact { active })
+   476	}

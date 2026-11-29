@@ -1,0 +1,23 @@
+5400:                 let request = decode(&args, 0, "session/search request")?;
+5401:                 backend.session_search(request).await
+5402:             })
+5403:         })
+5404:     });
+5405:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5406:     // name-sorted effective descriptors of the receiving agent's scope after
+5407:     // scoped shadowing, read live from the one backend-owned registry.
+5408:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5409:         let backend = backend.clone();
+5410:         Arc::new(move |args, _invocation| {
+5411:             let backend = backend.clone();
+5412:             Box::pin(async move {
+5413:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5414:                 let scope = ScopeKey::new(agent_id);
+5415:                 encode(backend.command_runtime().list(Some(&scope)))
+5416:             })
+5417:         })
+5418:     });
+5419:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+5420:         let backend = backend.clone();
+5421:         Arc::new(move |args, _invocation| {
+5422:             let backend = backend.clone();

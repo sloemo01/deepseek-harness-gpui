@@ -1,0 +1,94 @@
+   266	/// Materialize the admitted legacy workspace payload selected by the composed
+   267	/// inventory. Packaged installations already carry compiled packages; source
+   268	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   269	/// shape once per immutable source fingerprint below the Harness home.
+   270	struct MaterializedPayload {
+   271	    root: PathBuf,
+   272	    packages: Vec<(String, PathBuf, Option<String>)>,
+   273	}
+   274	
+   275	fn materialize_legacy_payload(
+   276	    install_directory: &Path,
+   277	    home: &Path,
+   278	    entries: &[String],
+   279	) -> Result<Option<MaterializedPayload>> {
+   280	    if entries.is_empty()
+   281	        || !install_directory.join("packages").is_dir()
+   282	        || !install_directory.join("vendor").is_dir()
+   283	    {
+   284	        return Ok(None);
+   285	    }
+   286	    let output_parent = home.join("legacy-plugin-payload");
+   287	    std::fs::create_dir_all(&output_parent)
+   288	        .with_context(|| format!("create {}", output_parent.display()))?;
+   289	    let _lock = legacy_payload_lock(&output_parent)?;
+   290	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   291	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   292	        .with_context(|| format!("write {}", script_path.display()))?;
+   293	    let installation_package =
+   294	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   295	            .ok()
+   296	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   297	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   298	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   299	    let config = serde_json::json!({
+   300	        "sourceRoot": install_directory,
+   301	        "outputParent": output_parent,
+   302	        "entries": entries,
+   303	        "installationPackage": installation_package,
+   304	    });
+   305	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   306	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   307	        .with_context(|| format!("write {}", config_path.display()))?;
+   308	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   309	        .filter(|value| !value.is_empty())
+   310	        .map(PathBuf::from)
+   311	        .unwrap_or_else(|| PathBuf::from("node"));
+   312	    let output = Command::new(&node)
+   313	        .arg(&script_path)
+   314	        .arg(&config_path)
+   315	        .output()
+   316	        .with_context(|| format!("spawn {}", node.display()))?;
+   317	    if !output.status.success() {
+   318	        return Err(anyhow!(
+   319	            "legacy payload materialization failed: {}",
+   320	            String::from_utf8_lossy(&output.stderr)
+   321	        ));
+   322	    }
+   323	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   324	    let line = stdout
+   325	        .lines()
+   326	        .rev()
+   327	        .find(|line| !line.trim().is_empty())
+   328	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   329	    let report: serde_json::Value = serde_json::from_str(line)
+   330	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+   331	    if let Some(missing) = report
+   332	        .get("missing")
+   333	        .and_then(serde_json::Value::as_array)
+   334	        .filter(|missing| !missing.is_empty())
+   335	    {
+   336	        return Err(anyhow!(
+   337	            "legacy payload materialization could not resolve source modules: {}",
+   338	            serde_json::to_string(missing)?
+   339	        ));
+   340	    }
+   341	    let packages = report
+   342	        .get("packages")
+   343	        .and_then(serde_json::Value::as_array)
+   344	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   345	        .iter()
+   346	        .filter_map(|package| {
+   347	            let name = package.get("name")?.as_str()?.to_owned();
+   348	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   349	            let version = package
+   350	                .get("version")
+   351	                .and_then(serde_json::Value::as_str)
+   352	                .map(str::to_owned);
+   353	            Some((name, dir, version))
+   354	        })
+   355	        .collect::<Vec<_>>();
+   356	    let root = report.get("root").and_then(serde_json::Value::as_str)
+   357	        .ok_or_else(|| anyhow!("legacy payload materializer report has no root"))?;
+   358	    Ok(Some(MaterializedPayload { root: PathBuf::from(root), packages }))
+   359	}

@@ -1,0 +1,164 @@
+{
+  "generated_at": "2026-11-29T11:12:36.437496Z",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "rows": [
+    {
+      "surface": "binary freshness",
+      "result": "pass",
+      "evidence": "binary-verification.json: candidate_commit exact; sha256/size/mtime matched for dsh and dsh-gpui at 2026-11-29T11:00:18Z"
+    },
+    {
+      "surface": "runtime serialization",
+      "result": "pass",
+      "evidence": "mkdir /tmp/dsh53-runtime-lock acquired 2026-11-29T11:10:23Z, owner lane=terminal-basic-lifecycle-residual pid=49471, released 11:10:43Z after process tree exit"
+    },
+    {
+      "surface": "host startup/readiness",
+      "result": "pass-runtime",
+      "evidence": "host1 ready 11:10:24Z pid 73254; host2 ready 11:10:40/41Z pid 73829; all four probe exits 0"
+    },
+    {
+      "surface": "terminal/environment limits",
+      "result": "pass-runtime",
+      "evidence": "cwd workspace; maxInputBytes=65536 maxBufferedBytes=2097152 maxCols=500 maxRows=200 scrollback=1000"
+    },
+    {
+      "surface": "shell discovery content and default-first order",
+      "result": "fail-runtime+static",
+      "defect": "T53-1",
+      "evidence": "runtime terminal/shells order [bash,zsh] with paths [/opt/homebrew/bin/bash,/bin/zsh], while created default shell is zsh; static BTreeMap sorts alphabetically rather than preserving preferred/default-first insertion order"
+    },
+    {
+      "surface": "terminal/create and same-id idempotency",
+      "result": "pass-runtime",
+      "evidence": "created lane-e2e-terminal using zsh; idempotent_equal=true"
+    },
+    {
+      "surface": "attach baseline ordering and initial writability",
+      "result": "pass-runtime",
+      "evidence": "snapshot writable=true; attach implementation broadcasts control transfer before snapshot insertion"
+    },
+    {
+      "surface": "typed input ack and end-to-end output",
+      "result": "pass-runtime",
+      "evidence": "input ack sequence=1; output marker seen sequence=10"
+    },
+    {
+      "surface": "resize ack and sequence-gap rejection",
+      "result": "pass-runtime",
+      "evidence": "resize ack sequence=2; sequence 4 after 2 produced one Terminal input sequence has a gap error frame"
+    },
+    {
+      "surface": "explicit close/idempotent close/list cleanup",
+      "result": "pass-runtime",
+      "evidence": "terminal-close and repeat returned success; list_after_close_count=0"
+    },
+    {
+      "surface": "exited terminal close cleanup",
+      "result": "pass-runtime",
+      "evidence": "after exit 7 and close, remaining ids [order-c, order-a]; exited-close-probe absent"
+    },
+    {
+      "surface": "host restart inventory/process cleanup",
+      "result": "pass-runtime",
+      "evidence": "host SIGTERM exited; direct_child_survivor_count=0 after 3000ms grace; postrestart_count=0"
+    },
+    {
+      "surface": "direct Host close/create overlap cleanup",
+      "result": "pass-runtime",
+      "evidence": "16 close/create race iterations, leak_count=0, close_finished_before_create_count=4"
+    },
+    {
+      "surface": "deterministic insertion-ordered terminal list/watch",
+      "result": "fail-runtime+static",
+      "defect": "T45-2",
+      "evidence": "runtime created [order-a,order-b,order-c] but list order [order-c,order-a,order-b]; implementation uses unordered HashMap values"
+    },
+    {
+      "surface": "terminal/watch listener cleanup after cancellation",
+      "result": "fail-static",
+      "defect": "T52-13",
+      "evidence": "controller.rs:649-687 has no listener removal/finally; oracle index.ts:297-300 deletes listener and empty roster"
+    },
+    {
+      "surface": "attachment drop release broadcast",
+      "result": "fail-runtime+static",
+      "defect": "T45-1",
+      "evidence": "abrupt TCP close probe state_broadcast=false frame_count=0; Drop clears controller without broadcast_state"
+    },
+    {
+      "surface": "agent creation total-capacity accounting",
+      "result": "fail-static",
+      "defect": "T45-3",
+      "evidence": "pending is now counted, but check/pending publication is not atomic and open_for_agent does not use allocation_lock"
+    },
+    {
+      "surface": "retry after terminal-list failure",
+      "result": "fail-static",
+      "defect": "T45-4",
+      "evidence": "model.rs:221-239 inventory.read(false); inventory.rs:68-80 cached failure; oracle passes retry=true"
+    },
+    {
+      "surface": "ended terminal replacement action",
+      "result": "fail-static",
+      "defect": "T45-5",
+      "evidence": "main.rs:16042-16058 calls open_terminal fresh UUID; oracle terminal.tsx:31-34 replaceTab:true"
+    },
+    {
+      "surface": "missing terminal empty state/recovery action",
+      "result": "fail-static",
+      "defect": "T45-6",
+      "evidence": "no missingTerminal/terminal-new-missing in integrated main.rs; oracle terminal.tsx:36-45 dedicated empty state"
+    },
+    {
+      "surface": "agent roster removal cleanup",
+      "result": "fail-static",
+      "defect": "T45-7",
+      "evidence": "main.rs:14315-14346 removes presentations without unmount/service close; oracle closeIn invokes close handler"
+    },
+    {
+      "surface": "fresh terminal startup coalescing/writability",
+      "result": "fail-static",
+      "defect": "T45-8",
+      "evidence": "factory/mount refresh operations serialize through operation_lock but do not join one creation/loading operation; duplicate adopt/connect generations remain possible"
+    },
+    {
+      "surface": "client close/create ordering",
+      "result": "pass-static",
+      "evidence": "fleet45 T45-9 fixed: model.rs:705-710 joins operation_lock before remote.close"
+    },
+    {
+      "surface": "dispose cleanup quiescence",
+      "result": "fail-static",
+      "defect": "T45-10",
+      "evidence": "model.rs:727-766 aborts/clears without awaiting active or detached stream/input cleanup; oracle awaits detaching"
+    },
+    {
+      "surface": "keyboard/paste xterm encoding",
+      "result": "fail-static",
+      "defect": "T45-11",
+      "evidence": "main.rs:14213-14260 manual key table/raw paste; evaluate_terminal_key/terminal_paste_data unused"
+    },
+    {
+      "surface": "terminal output selection/copy",
+      "result": "fail-static",
+      "defect": "T45-12",
+      "evidence": "main.rs renders static styled rows/no mouse-drag selection; selection helpers unused"
+    },
+    {
+      "surface": "sidebar English copy keys",
+      "result": "pass-static",
+      "evidence": "terminal_copy localization path and copy keys observed; no copy-key regression found in terminal blocks"
+    },
+    {
+      "surface": "single scaled cursor presentation",
+      "result": "pass-static",
+      "evidence": "cursor_fill used for one absolute cursor at main.rs:16081-16148; no second inner cursor"
+    },
+    {
+      "surface": "integrated GUI screenshot",
+      "result": "not-run",
+      "evidence": "no dsh-gpui GUI launch was needed or performed; sidebar presentation failures are exact static integration absences. Host wire runtime used the verified dsh binary."
+    }
+  ]
+}

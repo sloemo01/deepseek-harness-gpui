@@ -1,0 +1,155 @@
+## picker/intake symbols exact candidate
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:9136:                self.sidebar_state.select_panel(id.clone());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:9143:                    self.sidebar_state.select_panel(id);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:9163:                    .select_panel(sidebar_shell::FIXED_PANEL_ID);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:9397:                    self.sidebar_state.select_panel("plugins");
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16715:                                        .select_panel(sidebar_shell::FIXED_PANEL_ID);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:18588:    fn workspace_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:19236:    fn main_panel(&self, panel_id: &str, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20498:            session_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20839:            && let Some(panel) = self.main_panel(&panel_id, cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20942:            root = root.child(render_settings_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_settings.rs:1608:    fn authorization_panel(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_settings.rs:2300:        if let Some(sign_in) = self.authorization_panel(cx) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-account-notifications/src/units/u140a/view.rs:160:            .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-account-notifications/src/units/u140a/view.rs:396:                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:529:                    .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-approval/src/units/u124a/card.rs:597:            .shadow(cx.theme().elevation_panel(stroke))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1334:                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1358:                        .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1745:            .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1789:            .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs:163:            render_turn_usage_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/usage.rs:198:pub fn render_turn_usage_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/popup.rs:92:    pub fn panel(&self) -> Option<&Panel<C, Token>> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/popup.rs:346:        assert_eq!(popup.panel().unwrap().highlight, 1);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-commands/src/units/u144b/popup.rs:364:        assert!(popup.panel().is_none());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:138:                        .shadow(cx.theme().elevation_panel(palette.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_view.rs:76:pub fn conversation_main_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_view.rs:104:pub fn conversation_panel(conversation: AnyElement) -> AnyElement {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_view.rs:115:    conversation_main_panel(phase, header, content, cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/todo_panel.rs:181:            .shadow(cx.theme().elevation_panel(palette.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/shell.rs:221:    pub fn active_panel(&self) -> Option<&PanelId> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/shell.rs:225:    pub fn select_panel(&mut self, panel: Option<PanelId>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:63:        layout.set_right_panel(RightPanelMode::Docked);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:66:        layout.resize_right_panel(350.0);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:79:        layout.set_right_panel(RightPanelMode::Docked);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:137:        self.reconcile_right_panel();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:148:        self.reconcile_right_panel();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:160:        self.reconcile_right_panel();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:163:    pub fn set_right_panel(&mut self, mode: RightPanelMode) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:174:        self.reconcile_right_panel();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:177:    pub fn resize_right_panel(&mut self, width: f32) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:220:            can_dock_right_panel: self.can_dock_right_panel(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:257:    fn can_dock_right_panel(&self) -> bool {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:275:    fn reconcile_right_panel(&mut self) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/workspace.rs:278:            && !self.can_dock_right_panel()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-deliverables/src/units/u167a/cards.rs:623:                .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-deliverables/src/units/u167a/review.rs:500:                .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:669:            .shadow(theme.elevation_panel(p.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:859:                        .shadow(theme.elevation_panel(p.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-directory-picker-native/src/units/u134c/local.rs:53:    let reply = cx.prompt_for_paths(PathPromptOptions {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-directory-picker-native/src/units/u134c/local.rs:111:            cx.prompt_for_paths(PathPromptOptions {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-goal/src/units/u141a/view.rs:529:            .shadow(theme.elevation_panel(p.alias_border_l1));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-jobs/src/units/u158a/terminal.rs:116:pub fn render_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-jobs/src/units/u158a/views.rs:945:                panel = panel.child(terminal::render_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/mod.rs:94:    pub fn active_panel(&self) -> Option<&PanelId> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/mod.rs:98:    pub fn select_panel(&mut self, panel: Option<PanelId>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/mod.rs:424:        layout.select_panel(Some(PanelId::new("settings")));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/shell.rs:189:    pub fn select_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/shell.rs:196:        self.layout.select_panel(panel);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/shell.rs:309:        let mut slots = (self.slots)(frame, self.layout.active_panel(), window, cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-layout/src/units/u147a/shell.rs:356:                panel_top: if self.layout.active_panel().is_some() {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-leptos/src/composer/mod.rs:142:    let choose_files = move |_| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-leptos/src/composer/mod.rs:220:                <button type="button" on:click=choose_files>{move || copy.with(|copy| copy.attach.clone())}</button>
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-leptos/src/shell/mod.rs:165:                    panel()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-leptos/src/shell/mod.rs:301:        layout.with(|layout| layout.active_panel().map(|panel| panel.as_str().to_owned()))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-open-in-app/src/units/u169a/view.rs:703:        .shadow(cx.theme().elevation_panel(p.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:98:    fn tab_panel(&self, tab: &str) -> Vec<AnyElement>;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:136:    fn tab_panel(&self, _tab: &str) -> Vec<AnyElement> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:1435:        return Some(modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:1509:        return Some(modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:1807:        return Some(modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2287:    Some(modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2321:    modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2743:                .children(input.slots.tab_panel(&navigation.tab)),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:3135:        layers.push(modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/widgets.rs:182:pub fn modal_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:157:    fn observe_panel(&self, listener: Rc<dyn Fn(Option<&str>)>) -> Subscription;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:158:    fn select_panel(&self, id: &'static str);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:238:        self.runtime.select_panel(PANEL_ID);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:298:        subscriptions.push(runtime.observe_panel(Rc::new(move |active| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2384:fn dialog_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2608:    dialog_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2810:    dialog_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-primitives/src/units/u129a/hover.rs:877:                    _ => cx.theme().elevation_panel(p.alias_border_l1),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-primitives/src/units/u131b/overlays.rs:508:pub fn submenu_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-schedule/src/units/u149a/clock_picker.rs:195:pub fn render_clock_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-schedule/src/units/u149a/date_picker.rs:232:pub fn render_date_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-session-panel/src/units/u126b/panel.rs:264:pub fn session_panel(input: SessionPanelRenderInput, cx: &App) -> AnyElement {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-session-panel/src/units/u126b/panel.rs:309:        _ => cx.theme().elevation_panel(p.alias_border_l1),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158a/stores.rs:427:    fn appearing_step_closes_an_open_settings_panel() {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:692:pub fn uses_compact_panel(viewport_width: f32, platform: Platform) -> bool {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:954:pub fn render_settings_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:972:    let compact = uses_compact_panel(viewport_width, theme.platform);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:1361:        assert!(uses_compact_panel(767.0, Platform::Linux));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:1362:        assert!(!uses_compact_panel(768.0, Platform::Linux));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:1363:        assert!(!uses_compact_panel(390.0, Platform::MacOs));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:1364:        assert!(!uses_compact_panel(390.0, Platform::Windows));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150a/controls.rs:1116:                .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150a/controls.rs:1153:            .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150c/controls.rs:315:                .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150c/controls.rs:352:            .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155b/controls.rs:1116:                .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155b/controls.rs:1153:            .shadow(cx.theme().elevation_panel(p.alias_border_l3))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-shortcuts/src/units/u142c/view.rs:858:    fn render_edit_panel(&self, edit: &Edit, row: &Row, cx: &mut Context<Self>) -> Div {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-shortcuts/src/units/u142c/view.rs:943:                frame = frame.child(self.render_edit_panel(edit, row, cx));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:339:    fn settings_panel(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:1012:            root = root.child(self.settings_panel(cx));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168a/mod.rs:127:    pub fn select_panel(&mut self, id: impl Into<String>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/mod.rs:146:        let sorted = sort_panel_metadata(vec![panel("b", 1), panel("a", 0), panel("c", 1)]);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:153:    fn select_panel(&self, id: &str);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:195:    pub fn select_panel(&self, id: &str) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:196:        self.layout.select_panel(id);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:235:                layout_select.select_panel(&id);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/plugin.rs:409:            fn select_panel(&self, id: &str) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/view.rs:162:    pub fn select_panel(&mut self, id: impl Into<String>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/view.rs:1262:    fn panel(id: &str) -> SidebarPanelMetadata {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/view.rs:1272:        let panels = vec![panel("plugins"), panel("schedules"), panel("notes")];
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar/src/units/u168b/view.rs:1300:        let panels = vec![panel("plugins"), panel("schedules"), panel("notes")];
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-subagent/src/units/u156a/tree.rs:229:            .shadow(cx.theme().elevation_panel(p.alias_border_l1))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123a/mod.rs:688:pub fn plan_review_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/ask_row_view.rs:194:    fn activate_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/ask_row_view.rs:202:            .is_some_and(|panel| panel(action, self.model.record.clone(), window, cx));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/ask_row_view.rs:510:                            this.activate_panel(window, cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/ask_row_view.rs:519:                            this.activate_panel(window, cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/composer_entity.rs:470:            return super::view::plan_review_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/view.rs:391:                    .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/view.rs:850:                .shadow(cx.theme().elevation_panel(p.alias_border_l2_darkmode_thin))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/view.rs:872:pub fn plan_review_panel(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123b/view.rs:906:                .shadow(cx.theme().elevation_panel(p.alias_border_l2))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-user-questions/src/units/u123c/ask_row.rs:738:    fn malformed_or_ambiguous_pairing_keeps_generic_body_and_no_panel() {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs:429:pub(crate) fn dialog_panel(cx: &App) -> gpui::Div {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs:558:            let mut body = dialog_panel(cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163b/dialogs.rs:634:            let mut body = dialog_panel(cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163c/archive.rs:287:        let mut body = dialog_panel(cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163c/rename.rs:236:        let mut body = dialog_panel(cx)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/browser_app.rs:3623:fn hide_question_panel(state: ShellState, event_id: &str) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/browser_app.rs:8840:                if current.call_id.is_some() { hide_question_panel(state, &id) } else { reject_question(state, id.clone(), "ASK_CANCELLED", ASK_CANCELLED_MESSAGE) }
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/browser_app.rs:8949:                      if row.call_id.is_some() { hide_question_panel(state, &id) } else { reject_question(state, id.clone(), "ASK_CANCELLED", ASK_CANCELLED_MESSAGE) }
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:896:pub fn render_settings_document_panel(snapshot: &BrowserSettingsSnapshot) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:955:pub fn render_model_catalog_panel(snapshot: &BrowserSettingsSnapshot) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1028:pub fn render_credentials_account_panel(snapshot: &BrowserSettingsSnapshot) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1079:pub fn render_agent_preset_panel(snapshot: &BrowserSettingsSnapshot) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1153:    let general = render_settings_document_panel(snapshot);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1154:    let models = render_model_catalog_panel(snapshot);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1155:    let account = render_credentials_account_panel(snapshot);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/settings.rs:1156:    let presets = render_agent_preset_panel(snapshot);
+## slash file token references
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:12945:                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:12970:                    "file" => 0,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13305:                .unwrap_or("file")
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:15755:                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:676:                "file" => "/tmp/a file.txt".into(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:696:            file("file", "a.txt", "text/plain"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/queue_model.rs:94:            Some("file") => {

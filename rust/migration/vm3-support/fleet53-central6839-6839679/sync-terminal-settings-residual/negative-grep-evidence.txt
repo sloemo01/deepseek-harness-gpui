@@ -1,0 +1,27 @@
+# exact commit negative/positive mechanical greps
+commit=6839679c8d6163bd9a392e397c242a1b385b661f
+
+## git grep waterfall in rust/apps/dsh-gpui/src
+NO MATCH
+
+## git grep $events/result in rust/apps/dsh-gpui/src
+NO MATCH
+
+## git grep RemoteEventDownlink/parse_remote_event in rust/apps/dsh-gpui/src
+NO MATCH
+
+## git grep revision in u003/assistant_stream.rs
+NO MATCH
+
+## git grep self.failed/failed invocation in rust/apps/dsh-gpui/src/remote.rs
+NO MATCH
+
+## git grep llm/models-updated in rust/apps/dsh-gpui/src
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:7261:                        | "llm/models-updated"
+
+## git grep connection/reset in rust/apps/dsh-gpui/src/main.rs
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:3345:                            "event": "connection/reset",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:7294:                } else if name == "connection/reset" {
+
+## git grep resetConnected/resetGeneration in rust/apps/dsh-gpui/src
+NO MATCH

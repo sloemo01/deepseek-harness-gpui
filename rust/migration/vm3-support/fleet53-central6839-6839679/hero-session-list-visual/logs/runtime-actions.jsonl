@@ -1,0 +1,18 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T11:20:20.218936Z"}
+{"action": "seed_start", "utc": "2026-11-29T11:20:20.219021Z"}
+{"action": "seed_done", "utc": "2026-11-29T11:20:25.549364Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui", "binary_built_at": "2026-11-29T10:56:56.692688+00:00", "launch_timestamp": "2026-11-29T11:20:25.549865Z", "pid": 89212, "utc": "2026-11-29T11:20:25.552340Z"}
+{"action": "screenshot", "bytes": 1497103, "file": "01-full-initial-hero.png", "region": null, "sha256": "c1a3087125c0ba9123e21d1d97b4171b162d59268d9218b14cf3181b10e278cb", "taken_at": "2026-11-29T11:20:37.287916Z", "utc": "2026-11-29T11:20:37.288000Z"}
+{"action": "screenshot", "bytes": 30449, "file": "01z-hero-center.png", "region": [0.23, 0.22, 0.58, 0.55], "sha256": "9b27518c703e8bf8b3f98e4913501d1a0b372ca995f1e164e175ef0b6a25eda8", "taken_at": "2026-11-29T11:20:37.953520Z", "utc": "2026-11-29T11:20:37.953616Z"}
+{"action": "screenshot", "bytes": 75332, "file": "01z-sidebar-resting.png", "region": [0, 0.08, 0.24, 0.68], "sha256": "194b957ad37c199047f764a64730b6228c810df43316b6d96aef77da12f37388", "taken_at": "2026-11-29T11:20:38.603229Z", "utc": "2026-11-29T11:20:38.603343Z"}
+{"action": "move", "label": "workspace-row-hover", "rx": 0.105, "ry": 0.375, "utc": "2026-11-29T11:20:39.218246Z", "x": 294, "y": 498}
+{"action": "screenshot", "bytes": 76618, "file": "02-sidebar-hover-workspace-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "5ad80b499e1252cb5881a035a1962a1d6faa3c2d3062c365f08b860dcc2bbcb5", "taken_at": "2026-11-29T11:20:40.006070Z", "utc": "2026-11-29T11:20:40.006203Z"}
+{"action": "move", "label": "pinned-nonblank-session-row-hover", "rx": 0.105, "ry": 0.455, "utc": "2026-11-29T11:20:40.620245Z", "x": 294, "y": 563}
+{"action": "screenshot", "bytes": 76671, "file": "03-sidebar-hover-pinned-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "bc22d09a407b4925d74cb5edc4f3576305f900633b34ad58838baf464c28b2ab", "taken_at": "2026-11-29T11:20:41.405642Z", "utc": "2026-11-29T11:20:41.405724Z"}
+{"action": "screenshot", "bytes": 1497350, "file": "03-full-hover-pinned-row.png", "region": null, "sha256": "7f4534cb7b5bc7381c6c09dd922ec235c784f07c9e5077bbad1186f7b914fc58", "taken_at": "2026-11-29T11:20:41.522379Z", "utc": "2026-11-29T11:20:41.522481Z"}
+{"action": "click", "label": "open-pinned-nonblank-row", "rx": 0.105, "ry": 0.455, "utc": "2026-11-29T11:20:42.117426Z", "x": 294, "y": 563}
+{"action": "screenshot", "bytes": 77434, "file": "04-sidebar-selected-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "5b07af4382b30a78864546029d8be40c69befd8fa8809f1490a7e32306d1a3b2", "taken_at": "2026-11-29T11:20:43.258413Z", "utc": "2026-11-29T11:20:43.258523Z"}
+{"action": "move", "label": "away-from-sidebar", "rx": 0.65, "ry": 0.55, "utc": "2026-11-29T11:20:43.880992Z", "x": 992, "y": 641}
+{"action": "screenshot", "bytes": 76641, "file": "05-sidebar-resting-after-selection.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "75d0ff7b305d129bc2d6400cca14e59c588b522e6686784974849e80da848bde", "taken_at": "2026-11-29T11:20:45.332475Z", "utc": "2026-11-29T11:20:45.332592Z"}
+{"action": "key", "code": 12, "label": "quit", "mods": ["command down"], "utc": "2026-11-29T11:20:45.332747Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:20:45.694549Z"}

@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-11-29T11:01:37.026614+00:00",
+  "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "files": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "exists": true,
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "expected_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "sha256_match": true,
+      "mtime_epoch": 1795949658.6572583,
+      "mtime_local": "2026-11-29T02:54:18.657258",
+      "size": 59119360,
+      "manifest_mtime": "2026-11-29T10:56:56.448925+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "exists": true,
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "expected_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "sha256_match": true,
+      "mtime_epoch": 1795949663.6699688,
+      "mtime_local": "2026-11-29T02:54:23.669969",
+      "size": 59335328,
+      "manifest_mtime": "2026-11-29T10:56:56.553267+00:00"
+    }
+  },
+  "fresh": true
+}

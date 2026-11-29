@@ -1,0 +1,44 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T11:10:18.320646Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+ "binary": {
+  "built_at": "2026-11-29T10:56:56.692688+00:00",
+  "dsh_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+  "dsh_gpui_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "verified_at": "2026-11-29T11:05:07.655914Z",
+  "launch_at": "",
+  "screenshot_time": "",
+  "lock_window": "not acquired",
+  "mtime_caveat": "visible compile-output mtimes differ from manifest copy mtimes; exact sha256/size match and are recorded in runtime/binary-verification.json"
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "blocked: exact binary identity verified, but /tmp/dsh53-runtime-lock remained owned by other lanes; no product process launched and no screenshots or runtime behavior claimed",
+ "fleet_overlap": {
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet52_candidate": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "classification": "no fleet45/fleet50/fleet51/fleet52 scoped defect fixed at 6839679c; D1-D3/D6/D8-D10/D12-D13 residual, D4/D5/D7/D11 changed-but-residual, D14-D19 residual; no new 6839679c-specific scoped static regression found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "internal transcript menu option order matches oracle constants",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle"
+ ],
+ "summary": "FAIL: exact-candidate static validation at 6839679c reconfirms 19 open parity defects. The candidate changes since fleet52 c9ff5b75 are outside the scoped GPUI settings/chat files; extended blob comparison is unchanged. Fresh mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. A policy-aware u115a/view.rs renderer exists but is not wired into production: dsh-gpui imports u115a/transcript.rs and no production caller references render_chat/ChatChrome. Transcript/collapse/folded-replies therefore remain row-only settings, font/link effects remain incomplete, optimistic/revisioned persistence gaps remain, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. Runtime GUI interaction was blocked because the shared runtime lock stayed with other lanes; no product process was launched and no runtime behavior is claimed.",
+ "temp_cleanup": [
+  "generate_static.py removed /tmp/dsh53-settings-chat-effects-static",
+  "temporary line excerpts under /tmp/dsh53-* removed before completion",
+  "runtime lock never acquired, so no lock cleanup was needed or performed by this lane"
+ ]
+}

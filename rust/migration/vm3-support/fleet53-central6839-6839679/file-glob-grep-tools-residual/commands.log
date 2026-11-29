@@ -1,0 +1,20 @@
+# Commands/evidence collection for lane file-glob-grep-tools-residual (times UTC; shell quoting normalized)
+2026-11-29T10:57:00Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/file-glob-grep-tools-residual
+2026-11-29T10:57:00Z cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+2026-11-29T10:57:00Z find /Users/devin/dsh-fleet53-runtime -maxdepth 2 -type f -o -type l; ls -la /Users/devin/dsh-fleet53-runtime
+2026-11-29T10:58:00Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+2026-11-29T10:58:00Z git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H %cI %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+2026-11-29T10:58:00Z git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+2026-11-29T10:58:00Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- <lane-relevant rust files>
+2026-11-29T11:00:48Z shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+2026-11-29T11:00:48Z stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+2026-11-29T11:02:00Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx <artifact>/probe-oracle.ts > <artifact>/oracle-probe-output.json 2> <artifact>/oracle-probe-stderr.txt (exit 0)
+2026-11-29T11:02:00Z python3 <artifact>/probe-rust-static-model.py > <artifact>/rust-static-model-output.json (exit 0)
+2026-11-29T11:02:00Z python3 <inline comparison assembler> (wrote mechanical-comparison.json)
+2026-11-29T11:02-11:04Z git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> | nl -ba | sed -n '<line ranges>' (wrote candidate-excerpts.txt)
+2026-11-29T11:02-11:04Z nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<line ranges>' (wrote oracle-excerpts.txt)
+2026-11-29T11:02-11:04Z git -C /Users/devin/repos/deepseek-harness-gpui grep -n '<patterns>' 6839679c8d6163bd9a392e397c242a1b385b661f -- <paths> (wrote static-grep-proofs.txt)
+2026-11-29T11:05:05Z DEEPSEEK_API_KEY=<secret-ref-redacted> python3 <artifact>/runtime_probe.py > runtime-probe-first.stdout.log 2> runtime-probe-first.stderr.log (exit 3; did not launch because /tmp/dsh53-runtime-lock was held by lane=right-sidebar-start-cards-residual pid=50074)
+2026-11-29T11:05:05Z cp runtime-evidence.jsonl runtime-evidence-blocked-first-attempt.jsonl; cp runtime-summary.json runtime-summary-blocked-first-attempt.json
+2026-11-29T11:11:15Z kill 63692; retry watcher stopped after continuous runtime-lock ownership; no dsh launch
+2026-11-29T11:11:15Z rm -rf <artifact>/__pycache__

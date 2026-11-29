@@ -1,0 +1,15 @@
+--- rust/crates/goal/command-goal/src/units/u035b/mod.rs
+--- rust/crates/interaction/permission-presets/src/units/u006b/service.rs
+--- rust/apps/dsh/src/desktop_remote.rs
+ rust/apps/dsh/src/desktop_remote.rs | 707 +++++++++++++++++++++++++++++++-----
+ 1 file changed, 611 insertions(+), 96 deletions(-)
+--- rust/apps/web/src/backend.rs
+ rust/apps/web/src/backend.rs | 5539 ++++++++++++++++++++++++++----------------
+ 1 file changed, 3445 insertions(+), 2094 deletions(-)
+--- rust/apps/web/src/command_handlers.rs
+ rust/apps/web/src/command_handlers.rs | 828 ----------------------------------
+ 1 file changed, 828 deletions(-)
+--- rust/crates/goal/goal/src/units/u039b/service.rs
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+ .../boot/app-boot/src/units/u093a/inventory.rs     | 174 +++++++++++++++++++++
+ 1 file changed, 174 insertions(+)

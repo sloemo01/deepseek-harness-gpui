@@ -1,0 +1,29 @@
+# Exact validation commands (executed or used by acquire-and-run.sh)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-base-light
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+swiftc -O ui-driver.swift -o /tmp/dsh53-memlight-ui-driver
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-base-light/acquire-and-run.sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-base-light/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-base-light
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-base-light/finalize.py
+
+# acquire-and-run.sh serialization contract:
+# mkdir /tmp/dsh53-runtime-lock, write owner/pid, hold for entire measurement, remove only after memory_gate.py kills its process tree.
+
+# memory_gate.py effective launch:
+# env HOME=/tmp/dsh53-memlight-profile/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh53-memlight-profile/instance DSH_DESKTOP_HOST=/Users/devin/dsh-fleet53-runtime/dsh DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea DSH_REPORT_JS_RESIDENCY=1 DSH_TRACE_JS_ACTIVATIONS=1 /Users/devin/dsh-fleet53-runtime/dsh-gpui
+# External sampling uses ps -axo pid=,ppid=,rss=,command= approximately once per second in startup/light-use and every two seconds in quiescent measurement.
+
+# Phase durations used by run-validation.sh:
+# startup 30s, warmup 3s, quiescent measurement 30s, light-use measurement 30s.
+# These exceed the exact-candidate harness defaults (20s startup timeout, 3s warmup, 10s measurement)
+# while reducing serialized lock contention versus prior fleet45-fleet52 45/5/60/45 runs.
+
+# Supplemental post-measurement coordinate check (not measurement evidence):
+/tmp/dsh53-memlight-ui-driver click 900 620
+/tmp/dsh53-memlight-ui-driver type "memory probe"
+screencapture -x light-use-manual-composer.png
+
+# Postprocessing:
+python3 analyze_memory.py <artifact-dir>
+python3 finalize.py

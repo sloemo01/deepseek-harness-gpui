@@ -1,0 +1,110 @@
+{
+  "generated_at": "2026-11-29T11:10:37Z",
+  "rows": [
+    {
+      "id": "RUNTIME-FRESHNESS",
+      "check": "binary sha256/mtime matches manifest candidate",
+      "result": "pass",
+      "evidence": "runtime-summary.json binary_facts verified_exact_manifest_match=true",
+      "notes": "sha256 b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0"
+    },
+    {
+      "id": "LOCK",
+      "check": "runtime serialized under /tmp/dsh53-runtime-lock and process tree cleaned",
+      "result": "pass",
+      "evidence": "lock.log; shutdown_returncode=0",
+      "notes": "acquired 11:07:41Z, released 11:07:58Z"
+    },
+    {
+      "id": "CMD-ENDPOINT",
+      "check": "commands/execute composed for GPUI",
+      "result": "fail",
+      "evidence": "all six command cases HTTP 404",
+      "notes": "CEF53-01"
+    },
+    {
+      "id": "COMPACT",
+      "check": "/compact fresh session exact oracle success `No compactable history yet.`",
+      "result": "fail",
+      "evidence": "cef53-compact-bare-response.json HTTP 404",
+      "notes": "CEF53-01/02"
+    },
+    {
+      "id": "EXPORT-CMD",
+      "check": "/export bare exact success `Session log download requested.`",
+      "result": "fail",
+      "evidence": "cef53-export-bare-response.json HTTP 404",
+      "notes": "CEF53-01"
+    },
+    {
+      "id": "EXPORT-ARGS",
+      "check": "/export with path exact oracle usage error",
+      "result": "fail",
+      "evidence": "cef53-export-args-response.json HTTP 404",
+      "notes": "CEF53-01"
+    },
+    {
+      "id": "FEEDBACK-EMPTY",
+      "check": "blank /feedback exact oracle usage error",
+      "result": "fail",
+      "evidence": "cef53-feedback-empty-response.json HTTP 404",
+      "notes": "CEF53-01"
+    },
+    {
+      "id": "FEEDBACK-DURABLE",
+      "check": "text /feedback appends durable feedback/record and exact acknowledgement",
+      "result": "fail",
+      "evidence": "HTTP 404; no feedback events",
+      "notes": "CEF53-01/03"
+    },
+    {
+      "id": "UNMATCHED",
+      "check": "unknown line produces oracle unknown/malformed admission feedback",
+      "result": "fail",
+      "evidence": "HTTP 404; GPUI statically drops Ok(false)",
+      "notes": "CEF53-01/04"
+    },
+    {
+      "id": "COMMAND-EVENTS",
+      "check": "admitted commands produce durable command/run and command/done exactly once",
+      "result": "fail",
+      "evidence": "runtime-command-analysis command_run_events/command_done_events empty",
+      "notes": "CEF53-01"
+    },
+    {
+      "id": "EXPORT-HOOK",
+      "check": "successful export command triggers GPUI download controller",
+      "result": "fail",
+      "evidence": "zero command/executed/session.export matches in rust/apps/dsh-gpui",
+      "notes": "CEF53-05"
+    },
+    {
+      "id": "MENU-DOWNLOAD",
+      "check": "session menu downloads oracle ZIP through export controller",
+      "result": "fail",
+      "evidence": "candidate-gpui-session-menu.txt fixed JSON overwrite",
+      "notes": "CEF53-06"
+    },
+    {
+      "id": "EXPORT-DESKTOP-AUTH",
+      "check": "private desktop cookie can authorize GET/HEAD export route",
+      "result": "fail",
+      "evidence": "HEAD/GET both 401",
+      "notes": "CEF53-08"
+    },
+    {
+      "id": "EXPORT-ZIP",
+      "check": "authenticated export returns valid ZIP with expected entries",
+      "result": "fail",
+      "evidence": "browser-auth GET HTTP 500; no ZIP magic",
+      "notes": "CEF53-07"
+    },
+    {
+      "id": "EXPORT-STREAMING",
+      "check": "export archive uses bounded streaming/backpressure",
+      "result": "fail",
+      "evidence": "node_worker response.arrayBuffer/bodyBase64 full buffering",
+      "notes": "CEF53-07"
+    }
+  ]
+}

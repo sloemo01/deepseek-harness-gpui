@@ -1,0 +1,32 @@
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual\npid=18931\nacquired_at=2026-11-29T11:05:39.700881Z\n", "utc": "2026-11-29T11:05:41.905967Z"}
+{"action": "runtime_lock_observed", "owner": "lane=hero-session-list-visual pid=56643 token=1795950360186927000\nacquired=2026-11-29T11:06:12.618653Z\n", "utc": "2026-11-29T11:06:12.699822Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race\npid=91372\nacquired=2026-11-29T11:06:36Z\n", "utc": "2026-11-29T11:06:36.434302Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview\npid=58125\nacquired=2026-11-29T11:06:40.115249Z\n", "utc": "2026-11-29T11:06:40.462720Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual\npid=47293\nacquired_at=2026-11-29T11:06:55.041037Z\n", "utc": "2026-11-29T11:06:55.086995Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-icons-geometry-residual\npid=49926\nacquired=2026-11-29T11:07:26.656161Z\n", "utc": "2026-11-29T11:07:26.885579Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-compact-export-feedback-residual\npid=50330\nacquired_at=2026-11-29T11:07:41Z\n", "utc": "2026-11-29T11:07:41.524320Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n", "utc": "2026-11-29T11:07:58.668235Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n", "utc": "2026-11-29T11:08:52.160422Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n", "utc": "2026-11-29T11:09:00.747324Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n", "utc": "2026-11-29T11:09:14.381303Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n", "utc": "2026-11-29T11:09:29.513648Z"}
+{"action": "runtime_lock_observed", "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n", "utc": "2026-11-29T11:10:24.107689Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n", "utc": "2026-11-29T11:10:43.831193Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n", "utc": "2026-11-29T11:10:51.891875Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n", "utc": "2026-11-29T11:11:51.428921Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n", "utc": "2026-11-29T11:11:59.519170Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n", "utc": "2026-11-29T11:12:09.113907Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n", "utc": "2026-11-29T11:12:20.735035Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-foreground-env-cwd\npid=65484\nacquired_at=2026-11-29T11:12:34.357158Z\n", "utc": "2026-11-29T11:12:34.369844Z"}
+{"action": "runtime_lock_observed", "owner": "lane=attachment-picker-chips\npid=17357\nacquired=2026-11-29T11:12:37.400646Z\n", "utc": "2026-11-29T11:12:37.405649Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-icons-geometry-residual\npid=85090\nacquired=2026-11-29T11:12:48.585119Z\n", "utc": "2026-11-29T11:12:49.012998Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T11:13:01.632382Z"}
+{"action": "launch", "launch_utc": "2026-11-29T11:13:01.632879Z", "pid": 85955, "utc": "2026-11-29T11:13:01.634907Z"}
+{"action": "backend_ready", "events": [{"runId": "df088c54-f40f-4972-a3ff-c7ee9ea32ef0", "type": "starting"}, {"type": "ready", "url": "http://127.0.0.1:60323"}], "ready": true, "utc": "2026-11-29T11:13:01.765389Z"}
+{"action": "rpc", "endpoint": "session/create", "exception": null, "rpcid": "slash53-create", "status": 200, "utc": "2026-11-29T11:13:01.782131Z"}
+{"action": "rpc", "endpoint": "commands/list", "exception": null, "rpcid": "slash53-list", "status": 200, "utc": "2026-11-29T11:13:01.782622Z"}
+{"action": "rpc", "endpoint": "commands/execute", "exception": null, "rpcid": "slash53-goal", "status": 404, "utc": "2026-11-29T11:13:01.782991Z"}
+{"action": "rpc", "endpoint": "commands/execute", "exception": null, "rpcid": "slash53-compact", "status": 404, "utc": "2026-11-29T11:13:01.783309Z"}
+{"action": "rpc", "endpoint": "commands/execute", "exception": null, "rpcid": "slash53-unknown", "status": 404, "utc": "2026-11-29T11:13:01.783657Z"}
+{"action": "rpc", "endpoint": "session/events", "exception": null, "rpcid": "slash53-events", "status": 200, "utc": "2026-11-29T11:13:01.784033Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:13:02.338826Z"}

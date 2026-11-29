@@ -1,0 +1,6 @@
+{
+  "recorded_at": "2026-11-29T11:07:42.918732Z",
+  "runtime_launched": false,
+  "lock_required": false,
+  "note": "No dsh/dsh-gpui/app process was launched because exact-candidate static evidence was decisive; therefore no runtime lock was held for measurement. A brief preflight mkdir probe earlier confirmed /tmp/dsh53-runtime-lock was available and was immediately released without launching any process."
+}

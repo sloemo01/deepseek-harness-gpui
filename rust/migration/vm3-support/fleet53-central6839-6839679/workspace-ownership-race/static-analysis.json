@@ -1,0 +1,325 @@
+{
+  "ancestry": {
+    "concurrent_writer_commit_ordering_2d8bde316_is_ancestor": true,
+    "fleet45_candidate_is_ancestor_of_exact_candidate": false,
+    "fleet45_merge_base_with_exact_candidate": "028c2cb85b1ba5c96cf2d330b1a6189f4fbe397d",
+    "jsonl_write_ownership_87d8f390b_is_ancestor": true,
+    "note": "fleet45/fleet47/fleet48 were validation-merge snapshots carrying c090dac21/3a4fc0a79; exact direct central candidate does not, so their u002 agent/live byte-equality evidence is stale for resolve-race behavior.",
+    "workspace_restore_merge_c090dac21_is_ancestor": false,
+    "workspace_restore_race_fix_3a4fc0a79_is_ancestor": false
+  },
+  "backend_targeted_block_comparison": {
+    "append_events": {
+      "byte_identical_to_fleet45_validation_merge": false,
+      "candidate_lines": 67,
+      "candidate_sha256": "5e40aefa39432a0625ddbc6f32fdbe44b76f21cca8b272e10b33fe5321078c5d",
+      "fleet45_sha256": "971af9b5e2fc4e8fdbbe295f513ac47e421911b01ea987726cbaaac0bed661ac"
+    },
+    "create_registration": {
+      "byte_identical_to_fleet45_validation_merge": true,
+      "candidate_lines": 10,
+      "candidate_sha256": "cb98d75913606caf8f60a2393eb0f6f165b0ee970c0881ff5a89659f9602ac1e",
+      "comparison_method": "10 lines from exact registration marker, ending at the direct backend call/close before the next registration",
+      "fleet45_sha256": "cb98d75913606caf8f60a2393eb0f6f165b0ee970c0881ff5a89659f9602ac1e"
+    },
+    "rename_registration": {
+      "byte_identical_to_fleet45_validation_merge": true,
+      "candidate_lines": 10,
+      "candidate_sha256": "8327e5dbf57bf8b1d023ccef374b966e6ea3e637262339e5ba869f13d3bfedcc",
+      "comparison_method": "10 lines from exact registration marker, ending at the direct backend call/close before the next registration",
+      "fleet45_sha256": "8327e5dbf57bf8b1d023ccef374b966e6ea3e637262339e5ba869f13d3bfedcc"
+    },
+    "resolve_session_create": {
+      "byte_identical_to_fleet45_validation_merge": true,
+      "candidate_lines": 93,
+      "candidate_sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+      "fleet45_sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3"
+    },
+    "session_create": {
+      "byte_identical_to_fleet45_validation_merge": true,
+      "candidate_lines": 142,
+      "candidate_sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+      "fleet45_sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e"
+    },
+    "session_rename": {
+      "byte_identical_to_fleet45_validation_merge": false,
+      "candidate_lines": 33,
+      "candidate_sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+      "fleet45_sha256": "c3255ba91509631b2989df02f17512da313c74e8da089066b5ee4e574042c280"
+    }
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "files": {
+    "rust/apps/web/src/backend.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "ed4913e3decca7eb5d9c360032937ffeccd54a132afa2321957a7ebe5f64f899",
+      "diff_numstat": "3445\t2094\trust/apps/web/src/backend.rs",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800"
+    },
+    "rust/crates/api/session-controller/src/units/u002/agent.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "diff_numstat": "3\t65\trust/crates/api/session-controller/src/units/u002/agent.rs",
+      "fleet45_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f"
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "diff_numstat": "13\t68\trust/crates/api/session-controller/src/units/u002/commands.rs",
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e"
+    },
+    "rust/crates/api/session-controller/src/units/u002/composition.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "ad57d6fbfe83169e89b40b209879fd5f930249c1268ab1fad707b0205c16397b",
+      "diff_numstat": "223\t227\trust/crates/api/session-controller/src/units/u002/composition.rs",
+      "fleet45_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d"
+    },
+    "rust/crates/api/session-controller/src/units/u002/live.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "diff_numstat": "52\t166\trust/crates/api/session-controller/src/units/u002/live.rs",
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5"
+    },
+    "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs": {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "e89f47ee771128c30f9949dfb509fea6f8196d5931d86cdd934a596085b904e6",
+      "diff_numstat": "480\t19\trust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+      "fleet45_sha256": "da2108c95217d2b9df22820281bbf40ddad4a398ea69b1a2d7a1ff204e36778a"
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "diff_numstat": "",
+      "fleet45_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913"
+    }
+  },
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "key_candidate_lines": {
+    "rust/apps/web/src/backend.rs": {
+      "async fn append_events": [
+        3156
+      ],
+      "async fn resolve_session_create": [
+        4088
+      ],
+      "async fn session_create": [
+        4182,
+        7376,
+        7438,
+        8074,
+        9444
+      ],
+      "async fn session_rename": [
+        4325,
+        6297
+      ],
+      "backend.session_create(request).await": [
+        5425,
+        9492
+      ],
+      "backend.session_rename(request).await": [
+        5451
+      ],
+      "flush_session(&session)": [
+        3071,
+        3189,
+        4292
+      ],
+      "install_command_serving": [
+        2691,
+        2708,
+        8324,
+        8362
+      ],
+      "register_unary(&mut dispatcher, \"session\", \"create\"": [
+        5419
+      ],
+      "register_unary(&mut dispatcher, \"session\", \"rename\"": [
+        5445
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u002/agent.rs": {
+      ".resume_agent(AgentCompositionRequest": [
+        484,
+        584
+      ],
+      "Err(AgentServiceFailure::AlreadyOwned(_))": [
+        620
+      ],
+      "Err(AgentServiceFailure::StartedSinceObserved)": [
+        616
+      ],
+      "if !self.host.is_blank(&agent)": [
+        597
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "let agent = self.resolve_agent(&request.session_id).await?;": [
+        345,
+        397,
+        544
+      ],
+      "pub async fn create(&self, request: SessionCreateRequest)": [
+        281
+      ],
+      "pub async fn rename(&self, request: SessionRenameRequest)": [
+        396
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u002/live.rs": {
+      "activate_with_scope(session.clone(), options, scope_key)": [
+        886
+      ],
+      "async fn activate_session": [
+        852
+      ],
+      "async fn resume_agent": [
+        1097
+      ],
+      "fn is_blank(&self": [
+        1149
+      ],
+      "let inserted = self.attach_session(&session)?;": [
+        862
+      ],
+      "self.attach_projection_drive(&session);": [
+        863
+      ]
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "fn detach_without_close": [
+        482
+      ],
+      "let attachment = self.attach(session.clone(), handle);": [
+        535,
+        620
+      ],
+      "pub async fn create_session_with_seed": [
+        503
+      ],
+      "pub async fn flush_session": [
+        657
+      ],
+      "pub async fn resume_agent": [
+        630
+      ],
+      "pub async fn resume_session": [
+        593
+      ],
+      "self.detach_without_close(&attachment);": [
+        538,
+        582,
+        623
+      ]
+    }
+  },
+  "method": "git show exact candidate plus mechanical byte/diff comparison against fleet45 ownership files; oracle files read at HEAD",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_key_lines": {
+    "packages/api/session-controller/src/agent.ts": {
+      "async createSession": [
+        230
+      ],
+      "if (!this.isBlank(agent.session))": [
+        407
+      ],
+      "new RemoteError('session/writer-held'": [
+        201
+      ],
+      "private reuseSetup": [
+        405
+      ]
+    },
+    "packages/api/session-controller/src/commands.ts": {
+      "async create": [
+        120
+      ],
+      "async rename": [
+        202
+      ],
+      "resolveAgent": [
+        167,
+        203,
+        324,
+        469,
+        544,
+        545
+      ]
+    },
+    "packages/core/agent/src/index.ts": {
+      "rollback-covered": [
+        188,
+        419,
+        438
+      ]
+    },
+    "packages/session/session-persistence-jsonl/src/index.ts": {
+      "close erases": [
+        514
+      ]
+    },
+    "packages/session/session-persistence-jsonl/src/lease.ts": {
+      "await handle.close()": [
+        108,
+        113
+      ]
+    }
+  },
+  "projection_token_collision_static": {
+    "backend_lines": {
+      "cold_fetch_add": [
+        2785
+      ],
+      "cold_next_initial_one": [
+        2668
+      ],
+      "token_fields": [
+        2274,
+        2276
+      ]
+    },
+    "finding": "Backend-owned cold facade tokens and SessionProjectionRuntime live attachment tokens are independent monotonic u64 spaces both starting at 1, while the registry keys cells only by token.to_string() and cell_for reuses an existing cell for that key without comparing header/session identity. Token 1 can therefore denote two different sessions in one process; runtime-result.json demonstrates the collision as an eventless minted session inheriting the held session title projection.",
+    "live_integration_lines": {
+      "live_fetch_add": [
+        260
+      ],
+      "live_next_initial_one": [
+        181
+      ]
+    },
+    "registry_lines": {
+      "lazy_reuse_without_identity_check": [
+        1189,
+        1202
+      ],
+      "snapshot_uses_view": [
+        1486,
+        1488
+      ],
+      "token_is_session_key": [
+        1302
+      ]
+    }
+  },
+  "resolve_race_static": {
+    "candidate_error_mapping_lines": [
+      751,
+      762
+    ],
+    "candidate_resolve_agent_lines": [
+      275,
+      294,
+      302
+    ],
+    "contains_raced_agent_result": false,
+    "finding": "After resume failure the oracle re-reads liveAgent and returns a concurrently published winner before mapping SessionAlreadyOwnedError; exact candidate maps the error directly without that re-read.",
+    "oracle_error_race_recheck_lines": [
+      194,
+      195
+    ],
+    "oracle_writer_held_lines": [
+      200,
+      201
+    ]
+  }
+}

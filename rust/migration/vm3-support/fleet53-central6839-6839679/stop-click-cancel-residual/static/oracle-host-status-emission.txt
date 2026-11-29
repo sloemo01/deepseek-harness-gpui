@@ -1,0 +1,19 @@
+# exact source: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/api/session-controller/src/index.ts
+   197	    ctx.on('session/created', (session) => {
+   198	      ctx.emit('api-session/added', this.listState.summaryFor(session))
+   199	    })
+   200	    ctx.on('session/disposed', (session) => {
+   201	      ctx.emit('api-session/removed', session.id)
+   202	    })
+   203	    const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
+   204	      if (ctx.sessions.get(agent.id) === agent.session) {
+   205	        ctx.emit('api-session/added', this.listState.summaryFor(agent.session))
+   206	      }
+   207	    }
+   208	    ctx.on('agent/created', publishAgentAvailability)
+   209	    ctx.on('agent/disposed', publishAgentAvailability)
+   210	    ctx.on('agent/status', ({ agent, status }) => {
+   211	      ctx.emit('api-session/status', agent.id, status === 'running')
+   212	    })
+   213	    ctx.on('agent/error', ({ agent, error }) => {
+   214	      ctx.emit('api-session/error', agent.id, errorChain(error))

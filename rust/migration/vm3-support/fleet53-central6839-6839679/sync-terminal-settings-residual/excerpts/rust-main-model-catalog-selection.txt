@@ -1,0 +1,236 @@
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+
+## lines 6090,6102
+  6090	        let permission_session_events =
+  6091	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+  6092	                this.select_session_permission_preset(mutation.clone(), cx);
+  6093	            });
+  6094	
+  6095	        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
+  6096	        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+  6097	            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+  6098	            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+  6099	        });
+  6100	
+  6101	        let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
+  6102	        let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
+
+## lines 6517,6541
+  6517	    /// Load the host-generation model catalog once it has an endpoint. The
+  6518	    /// snapshot is one catalog per shell, not one per Session, and provider
+  6519	    /// catalog sizes are already host-bounded.
+  6520	    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6521	        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+  6522	            return;
+  6523	        }
+  6524	        self.composer_model_catalog_loading = true;
+  6525	        let bridge = self.host_bridge.clone();
+  6526	        cx.spawn(async move |entity, cx| {
+  6527	            let result = bridge
+  6528	                .rpc_local_object("session/modelCatalog", json!({}))
+  6529	                .await
+  6530	                .ok()
+  6531	                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+  6532	            let _ = entity.update(cx, |this, cx| {
+  6533	                this.composer_model_catalog_loading = false;
+  6534	                if let Some(catalog) = result {
+  6535	                    this.composer_model_catalog = Some(catalog);
+  6536	                    cx.notify();
+  6537	                }
+  6538	            });
+  6539	        })
+  6540	        .detach();
+  6541	    }
+
+## lines 6952,7073
+  6952	    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+  6953	        let current = self.model_current_selection(cx).or_else(|| {
+  6954	            self.model_catalog
+  6955	                .as_ref()
+  6956	                .map(|catalog| catalog.default.clone())
+  6957	        });
+  6958	        let routable = match (&current, &self.model_catalog) {
+  6959	            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
+  6960	                group.id == selection.provider
+  6961	                    && group.models.iter().any(|model| model.id == selection.model)
+  6962	            })),
+  6963	            (Some(_), None) => None,
+  6964	            _ => Some(false),
+  6965	        };
+  6966	        ModelDirectoryState {
+  6967	            current,
+  6968	            retained_effort: None,
+  6969	            routable,
+  6970	            groups: self
+  6971	                .model_catalog
+  6972	                .as_ref()
+  6973	                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
+  6974	            failures: self
+  6975	                .model_catalog
+  6976	                .as_ref()
+  6977	                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
+  6978	            status: if self.model_selection_pending.is_some() {
+  6979	                ModelDirectoryStatus::Selecting
+  6980	            } else {
+  6981	                self.model_catalog_status.clone()
+  6982	            },
+  6983	            pending: self.model_selection_pending.clone(),
+  6984	            error: self.model_catalog_error.clone(),
+  6985	        }
+  6986	    }
+  6987	
+  6988	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+  6989	        let state = self.model_directory_state(cx);
+  6990	        let locale = cx.global::<Catalog>().locale();
+  6991	        self.model_picker.update(cx, |picker, cx| {
+  6992	            picker.project(state, locked, locale, cx);
+  6993	        });
+  6994	    }
+  6995	
+  6996	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6997	        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6998	            return;
+  6999	        }
+  7000	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  7001	        let generation = self.model_catalog_generation;
+  7002	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  7003	        self.model_catalog_error = None;
+  7004	        let bridge = self.host_bridge.clone();
+  7005	        cx.spawn(async move |entity, cx| {
+  7006	            let result = bridge
+  7007	                .rpc_local_object("session/modelCatalog", json!({}))
+  7008	                .await
+  7009	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  7010	                .and_then(|value| {
+  7011	                    serde_json::from_value::<ModelCatalog>(value)
+  7012	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  7013	                });
+  7014	            let _ = entity.update(cx, |this, cx| {
+  7015	                if generation != this.model_catalog_generation {
+  7016	                    return;
+  7017	                }
+  7018	                match result {
+  7019	                    Ok(catalog) => {
+  7020	                        this.model_catalog = Some(catalog);
+  7021	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  7022	                        this.model_catalog_error = None;
+  7023	                    }
+  7024	                    Err(error) => {
+  7025	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  7026	                        this.model_catalog_error = Some(error);
+  7027	                    }
+  7028	                }
+  7029	                this.project_model_picker(false, cx);
+  7030	                cx.notify();
+  7031	            });
+  7032	        })
+  7033	        .detach();
+  7034	    }
+  7035	
+  7036	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  7037	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  7038	            return;
+  7039	        };
+  7040	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  7041	        let generation = self.model_selection_generation;
+  7042	        self.model_selection_pending = Some(selection.clone());
+  7043	        self.project_model_picker(false, cx);
+  7044	        let bridge = self.host_bridge.clone();
+  7045	        cx.spawn(async move |entity, cx| {
+  7046	            let result = bridge
+  7047	                .rpc_local_object(
+  7048	                    "session/selectModel",
+  7049	                    json!({
+  7050	                        "sessionId": session_id.as_str(),
+  7051	                        "provider": selection.provider,
+  7052	                        "model": selection.model,
+  7053	                        "reasoningEffort": selection.reasoning_effort,
+  7054	                    }),
+  7055	                )
+  7056	                .await
+  7057	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  7058	            let _ = entity.update(cx, |this, cx| {
+  7059	                if generation != this.model_selection_generation {
+  7060	                    return;
+  7061	                }
+  7062	                this.model_selection_pending = None;
+  7063	                if let Err(error) = result {
+  7064	                    this.model_catalog_error = Some(error);
+  7065	                } else {
+  7066	                    this.model_catalog_error = None;
+  7067	                }
+  7068	                this.project_model_picker(false, cx);
+  7069	                cx.notify();
+  7070	            });
+  7071	        })
+  7072	        .detach();
+  7073	    }
+
+## lines 7253,7319
+  7253	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7254	        if event.method == "$events" {
+  7255	            if let Ok(value) = event.result {
+  7256	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7257	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7258	                if matches!(
+  7259	                    name,
+  7260	                    "llm/adapters-updated"
+  7261	                        | "llm/models-updated"
+  7262	                        | "settings/document-updated"
+  7263	                        | "credentials/record-updated"
+  7264	                        | "credentials/reference-updated"
+  7265	                ) {
+  7266	                    self.model_catalog = None;
+  7267	                    self.composer_model_catalog = None;
+  7268	                    self.ensure_model_catalog(cx);
+  7269	                }
+  7270	                if name == "goal/activation-changed" {
+  7271	                    let event = args.as_array().and_then(|args| args.first());
+  7272	                    let session_matches = event
+  7273	                        .and_then(|event| event.get("sessionId"))
+  7274	                        .and_then(Value::as_str)
+  7275	                        .is_some_and(|session_id| {
+  7276	                            session_id == self.goal_session_id.borrow().as_str()
+  7277	                        });
+  7278	                    if session_matches {
+  7279	                        let activation = event
+  7280	                            .and_then(|event| event.get("goal"))
+  7281	                            .filter(|goal| !goal.is_null())
+  7282	                            .and_then(|goal| {
+  7283	                                Some(GoalLiveActivation {
+  7284	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7285	                                    revision: goal.get("revision")?.as_u64()?,
+  7286	                                    activation: serde_json::from_value(
+  7287	                                        goal.get("activation")?.clone(),
+  7288	                                    )
+  7289	                                    .ok()?,
+  7290	                                })
+  7291	                            });
+  7292	                        self.goal_activation_bus.notify_activation(activation);
+  7293	                    }
+  7294	                } else if name == "connection/reset" {
+  7295	                    self.goal_activation_bus.notify_reset();
+  7296	                } else if name.starts_with("plugin-manager/") {
+  7297	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7298	                        surface.host_event(name, &args, cx);
+  7299	                    });
+  7300	                } else if name == "web/providers-changed" {
+  7301	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7302	                        surface.web_providers_changed(cx);
+  7303	                    });
+  7304	                } else if name == "credentials/reference-updated" {
+  7305	                    let reference = args
+  7306	                        .as_array()
+  7307	                        .and_then(|args| args.first())
+  7308	                        .and_then(Value::as_str)
+  7309	                        .or_else(|| args.as_str())
+  7310	                        .unwrap_or("")
+  7311	                        .to_owned();
+  7312	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7313	                        surface.web_credential_changed(&reference, cx);
+  7314	                    });
+  7315	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7316	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7317	                        surface.subagent_catalog_changed(cx);
+  7318	                    });
+  7319	                }

@@ -1,0 +1,157 @@
+{
+  "backend_ready_wait": {
+    "action": "backend_ready_wait",
+    "ready": true,
+    "returncode": null,
+    "utc": "2026-11-29T11:04:02.313798Z"
+  },
+  "cancel_trace_lines": {
+    "action": "cancel_trace_lines",
+    "lines": [],
+    "utc": "2026-11-29T11:04:16.066654Z"
+  },
+  "driver_exitcode": "0",
+  "generated_at": "2026-11-29T11:05:37.240960Z",
+  "host_child_candidates": {
+    "action": "host_child_candidates",
+    "descendants": [
+      48166,
+      48927
+    ],
+    "rows": [
+      {
+        "command": "/Users/devin/dsh-fleet53-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh53-prompt-error-cancel-surface/project",
+        "pid": 48166
+      }
+    ],
+    "utc": "2026-11-29T11:04:10.468804Z"
+  },
+  "host_child_killed": {
+    "action": "host_child_killed",
+    "pid": 48166,
+    "utc": "2026-11-29T11:04:10.469006Z"
+  },
+  "interpretation": {
+    "cancel_specific reproduction": "inconclusive",
+    "corroboration": "After the supervised host child was killed, the transcript visibly rendered a large red error row while neither the immediate nor post-oracle-toast-window screenshot showed a composer toast. Screenshots 03 and 04 are byte-identical. This corroborates the runtime.error -> Row::Error surface but is not a clean cancel-specific reproduction.",
+    "reason": "The pre-injection screenshot still showed the pale upward send affordance, blue/stop detection found no saturated stop component, and the session log has no turn/end; therefore the fallback click cannot be proven to have invoked session.cancel."
+  },
+  "launch": {
+    "action": "launch",
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T11:03:44.594280Z",
+    "utc": "2026-11-29T11:03:44.594303Z"
+  },
+  "launched": {
+    "action": "launched",
+    "pid": 48165,
+    "utc": "2026-11-29T11:03:44.596697Z"
+  },
+  "lock_acquired": {
+    "action": "lock_acquired",
+    "pid": 14191,
+    "utc": "2026-11-29T11:03:44.593344Z"
+  },
+  "lock_release": {
+    "action": "lock_release",
+    "pid": 14191,
+    "utc": "2026-11-29T11:04:17.304274Z"
+  },
+  "runtime_attempted": true,
+  "screenshots": [
+    {
+      "action": "screenshot",
+      "bytes": 73373,
+      "file": "01-initial.png",
+      "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701",
+      "utc": "2026-11-29T11:04:08.739869Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1559"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 85269,
+      "file": "02-streaming-before-host-kill.png",
+      "sha256": "635e26934cad096520d8445e7597e2749eabe8a13bed46dc17dae3554eeeb891",
+      "utc": "2026-11-29T11:04:09.997051Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1559"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 250556,
+      "file": "03-immediately-after-failed-stop.png",
+      "sha256": "8866afb77a63db126757ef6bf9b821ec3a6fe66bb697669828b3337fd1a669a8",
+      "utc": "2026-11-29T11:04:11.969624Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1559"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 250556,
+      "file": "04-after-toast-window.png",
+      "sha256": "8866afb77a63db126757ef6bf9b821ec3a6fe66bb697669828b3337fd1a669a8",
+      "utc": "2026-11-29T11:04:16.066234Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1559"
+    }
+  ],
+  "session_analysis": {
+    "assistant_interrupted": false,
+    "collected_at": "2026-11-29T11:04:17.303810Z",
+    "collected_files": [
+      {
+        "chars": 37476,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-c51bf37e-4adf-4e71-820e-fc011d0d1e5f/session.v4.jsonl.zstd"
+      }
+    ],
+    "files": [
+      {
+        "bytes": 37476,
+        "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-c51bf37e-4adf-4e71-820e-fc011d0d1e5f/session.v4.jsonl.zstd"
+      }
+    ],
+    "first_turn_end_seq": null,
+    "primary_inserted": true,
+    "queue_insert_seq": null,
+    "queue_remove_seq": null,
+    "queued_inserted": false,
+    "queued_removed": false,
+    "queued_user_message": false,
+    "turn1_end_before_queue_insert": null,
+    "turn2_start": false,
+    "turn_end_reasons": [],
+    "turn_start": 1
+  },
+  "stop_click": [
+    {
+      "action": "click",
+      "label": "stop-after-host-kill-fallback",
+      "rx": 0.858,
+      "ry": 0.939,
+      "utc": "2026-11-29T11:04:10.621048Z",
+      "x": 1258,
+      "y": 960
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "matches": {
+    "screenshots/00-paint-early-a.png": {
+      "byte_identical_to_fleet52": false,
+      "current_sha256": "3674f07e3766f6dd7c74aba3f9b929fcf2bc7024eac77497b553b662ffab8a70",
+      "fleet52_sha256": "f08f698bf2ef65eb698751a8df4fce87db079cf0360111f30019becd417a8c5b"
+    },
+    "screenshots/00a-paint-early-aa.png": {
+      "byte_identical_to_fleet52": false,
+      "current_sha256": "efd73a51ce307f7b9fe22a29add15d7dfd8ef6b482a7f0fe0bfdd5419562ef13",
+      "fleet52_sha256": "f425e7d8e24e425b750d202cd6595fbdd3388c4f22f29ddf13f6e211fd957ca9"
+    },
+    "screenshots/00b-paint-early-ab.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/00c-paint-early-ac.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/01-paint-early-b.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/02-paint-early-c.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/03-paint-early-d.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/04-settled-preview-modal.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/05-after-escape.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/06-after-backdrop-click.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/07-after-tab.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "fleet52_sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333"
+    },
+    "screenshots/08-after-enter.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "5bc39c5820a2065e9260f5b10b2292b0176b07e95d4d9d9ae16b21735e5bc9c1",
+      "fleet52_sha256": "5bc39c5820a2065e9260f5b10b2292b0176b07e95d4d9d9ae16b21735e5bc9c1"
+    },
+    "screenshots/09-after-modal-scroll.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "5b4a3dd1f33688b7bf7f69cb769c687ead8c42c23c2e81504af3415b6d14743c",
+      "fleet52_sha256": "5b4a3dd1f33688b7bf7f69cb769c687ead8c42c23c2e81504af3415b6d14743c"
+    },
+    "screenshots/10-after-continue-click.png": {
+      "byte_identical_to_fleet52": true,
+      "current_sha256": "1997081af2d9896fb41b1d780d1f7b3de0f1d3501ae9661f827581d31720f63a",
+      "fleet52_sha256": "1997081af2d9896fb41b1d780d1f7b3de0f1d3501ae9661f827581d31720f63a"
+    },
+    "screenshots/11-after-composer-probe.png": {
+      "byte_identical_to_fleet52": false,
+      "current_sha256": "1997081af2d9896fb41b1d780d1f7b3de0f1d3501ae9661f827581d31720f63a",
+      "fleet52_sha256": "b2d7f159d09c5b57441fab3d41f815f8f555f60a927ca3633ff3799007accccf"
+    }
+  },
+  "note": "Hash equality is corroborating evidence only; current-candidate screenshots/logs remain authoritative.",
+  "prior": "fleet52-centralc9ff-c9ff5b7"
+}

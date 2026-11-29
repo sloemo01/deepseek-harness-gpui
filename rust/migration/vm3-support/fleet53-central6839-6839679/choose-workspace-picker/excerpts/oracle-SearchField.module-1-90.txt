@@ -1,0 +1,74 @@
+     1	.field {
+     2	  flex: none;
+     3	  display: flex;
+     4	  align-items: center;
+     5	  gap: 6px;
+     6	  width: 100%;
+     7	  height: calc(var(--dsh-search-field-height, 32px) + 3px + 0.5px);
+     8	  margin: 0;
+     9	  margin-block-end: 3px;
+    10	  padding: 0 8px 3px;
+    11	  box-sizing: border-box;
+    12	  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+    13	  background: transparent;
+    14	  cursor: text;
+    15	  color: var(--dsw-alias-label-tertiary);
+    16	  overflow: hidden;
+    17	}
+    18	
+    19	.leading,
+    20	.clear {
+    21	  flex: none;
+    22	  display: inline-flex;
+    23	  align-items: center;
+    24	  justify-content: center;
+    25	  border: none;
+    26	  border-radius: var(--dsw-radius-sm);
+    27	  padding: 0;
+    28	  background: transparent;
+    29	}
+    30	
+    31	.leading {
+    32	  width: 14px;
+    33	  color: var(--dsw-alias-menu-icon);
+    34	}
+    35	
+    36	.clear {
+    37	  cursor: pointer;
+    38	  width: 24px;
+    39	  height: 24px;
+    40	  color: var(--dsw-alias-label-secondary);
+    41	}
+    42	
+    43	.clear:focus-visible {
+    44	  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    45	  outline-offset: -2px;
+    46	}
+    47	
+    48	@media (hover: hover) {
+    49	  .clear:hover {
+    50	    background: var(--dsw-alias-interactive-bg-hover);
+    51	  }
+    52	}
+    53	
+    54	.input {
+    55	  flex: 1;
+    56	  width: 0;
+    57	  min-width: 0;
+    58	  border: none;
+    59	  outline: none;
+    60	  background: transparent;
+    61	  margin: 0;
+    62	  padding: 0;
+    63	  font-size: 13px;
+    64	  line-height: 20px;
+    65	  color: var(--dsw-alias-label-primary);
+    66	}
+    67	
+    68	.input::placeholder {
+    69	  color: var(--dsw-alias-label-tertiary);
+    70	}
+    71	
+    72	@media (pointer: coarse) {
+    73	  .input { font-size: 16px; }
+    74	}

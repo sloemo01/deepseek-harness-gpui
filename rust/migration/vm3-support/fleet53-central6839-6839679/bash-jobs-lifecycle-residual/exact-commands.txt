@@ -1,0 +1,13 @@
+# exact runtime commands (secrets were bound through the host secret mechanism; values never written)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/bash-jobs-lifecycle-residual
+mkdir /tmp/dsh53-runtime-lock
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+/Users/devin/dsh-fleet53-runtime/dsh --help
+/Users/devin/dsh-fleet53-runtime/dsh --profile headless --patch $ART/nvidia-model.patch.yml --json --approval-policy never 'Reply exactly OK. Do not use tools.'
+/Users/devin/dsh-fleet53-runtime/dsh --profile headless --patch $ART/nvidia-model.patch.yml --json --approval-policy never 'Use the job_list tool exactly once. Then reply with the exact JSON array it returned and nothing else.'
+/Users/devin/dsh-fleet53-runtime/dsh --profile headless --patch $ART/nvidia-model.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+/Users/devin/dsh-fleet53-runtime/dsh --profile headless --patch /tmp/dsh53-nvidia-kimi.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+zstd -dc /Users/devin/.dsh/sessions/--Users-devin--/session-b561e9e0-2caa-4e52-8fc0-1d467e83d075/session.v4.jsonl.zstd > /tmp/dsh53-session-b561.jsonl
+/Users/devin/dsh-fleet53-runtime/dsh-gpui
+ps -o pid,ppid,pgid,command -p $(cat /tmp/dsh53-gpui.pid)
+# static extraction used git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>, never the mutable parent checkout

@@ -1,0 +1,21 @@
+20350:                     },
+20351:                     cx,
+20352:                 ));
+20353:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20354:                 let download_close = close.clone();
+20355:                 rows = rows.child(native_header_menu_row(
+20356:                     "session-download-log",
+20357:                     "download-outline",
+20358:                     "Download session log",
+20359:                     move |_, _, cx| {
+20360:                         let path = std::env::var("HOME")
+20361:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20362:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20363:                         let _ = std::fs::write(path, log.clone());
+20364:                         download_close(cx);
+20365:                     },
+20366:                     cx,
+20367:                 ));
+20368:                 rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+20369:                 let open_path = self.session_open_path_cell.borrow().clone();
+20370:                 let open_close = close.clone();

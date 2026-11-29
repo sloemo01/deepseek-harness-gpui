@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-29T11:10:37Z",
+  "runtime_blocked": false,
+  "runtime_summary": "Exact fresh runtime confirms HTTP 404 for every command execution probe, 401 for private desktop-cookie export, and HTTP 500/no ZIP for browser-authenticated export.",
+  "changed_since_fleet52": "Node worker and backend composition changed, but relevant visible behavior did not improve; mirror/js mirror and GPUI files are byte-identical to fleet52 for key defects.",
+  "stale_fleet45_evidence": [
+    "direct command_handlers.rs path removed",
+    "inactive native archive is no longer the active export implementation",
+    "old feedback wrong-event/hard-coded-anonymous runtime observations no longer reachable"
+  ],
+  "primary_blocker": "commands/execute dispatcher registration absent"
+}

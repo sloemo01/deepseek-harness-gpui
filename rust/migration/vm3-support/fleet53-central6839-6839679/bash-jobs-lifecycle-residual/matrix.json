@@ -1,0 +1,116 @@
+[
+  {
+    "row": "BG-00",
+    "surface": "production composition seam",
+    "result": "pass-static",
+    "defect": null,
+    "note": "desktop profile tooling now reaches BrowserBackend"
+  },
+  {
+    "row": "BG-00R",
+    "surface": "runtime tool admission (headless production profile)",
+    "result": "fail",
+    "defect": "HEADLESS-PROFILE-TOOLS-ABSENT"
+  },
+  {
+    "row": "BG-01",
+    "surface": "run_in_background schema/output schema",
+    "result": "fail",
+    "defect": "BASH-SCHEMA-BACKGROUND"
+  },
+  {
+    "row": "BG-02",
+    "surface": "background start acknowledgement",
+    "result": "fail",
+    "defect": "BASH-BG-ACK-TEXT"
+  },
+  {
+    "row": "BG-03",
+    "surface": "registration/owner/output pump/durable records",
+    "result": "pass-static-with-residuals",
+    "defect": null,
+    "note": "implementation exists and composition seam changed; runtime blocked by BG-00R"
+  },
+  {
+    "row": "BG-04",
+    "surface": "consuming cursor/result delivery mechanics",
+    "result": "pass-static-with-residuals",
+    "defect": null,
+    "note": "basic mechanics present; concurrency/wait/error defects counted separately"
+  },
+  {
+    "row": "BG-05",
+    "surface": "job_output concurrency",
+    "result": "fail",
+    "defect": "JOBS-OUTPUT-CONCURRENCY"
+  },
+  {
+    "row": "BG-06",
+    "surface": "wait release/exactly-once settlement",
+    "result": "fail",
+    "defect": "JOBS-WAITER-LEAK"
+  },
+  {
+    "row": "BG-07",
+    "surface": "error identity/kill failure propagation",
+    "result": "fail",
+    "defect": "JOBS-ERROR-IDENTITY"
+  },
+  {
+    "row": "BG-08",
+    "surface": "completion notices/system prompt wiring",
+    "result": "pass-static-with-runtime-blocker",
+    "defect": null,
+    "note": "structural wiring present; end-to-end unverified"
+  },
+  {
+    "row": "BG-09",
+    "surface": "timeout promotion",
+    "result": "pass-static",
+    "defect": null
+  },
+  {
+    "row": "BG-10",
+    "surface": "kill reaches process",
+    "result": "pass-static",
+    "defect": null,
+    "note": "fleet45 mutex lockout mechanism replaced"
+  },
+  {
+    "row": "BG-11",
+    "surface": "SIGTERM to SIGKILL escalation",
+    "result": "fail",
+    "defect": "PROC-KILL-ESCALATION"
+  },
+  {
+    "row": "BG-12",
+    "surface": "process-tree termination",
+    "result": "pass-static-with-residual",
+    "defect": null,
+    "note": "process group SIGKILL exists; no graceful SIGTERM phase"
+  },
+  {
+    "row": "BG-13",
+    "surface": "terminal outcome detail",
+    "result": "pass-static",
+    "defect": null
+  },
+  {
+    "row": "BG-14",
+    "surface": "spill paths/truncation notices",
+    "result": "fail",
+    "defect": "BASH-SPILL-LOSS"
+  },
+  {
+    "row": "BG-15",
+    "surface": "cwd projection feeding jobs",
+    "result": "fail",
+    "defect": "BASH-CWD-PROJECTION"
+  },
+  {
+    "row": "BG-16",
+    "surface": "managed DSH_* environment",
+    "result": "fail",
+    "defect": "BASH-ENV-BUILTINS"
+  }
+]

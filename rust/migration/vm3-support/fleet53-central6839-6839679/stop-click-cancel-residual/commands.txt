@@ -1,0 +1,31 @@
+# Exact validation commands/operations for fleet53 stop-click-cancel-residual
+# Rust candidate evidence used git show/git grep at exact commit 6839679c8d6163bd9a392e397c242a1b385b661f only.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/stop-click-cancel-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%Sm %N' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 6839679c8d6163bd9a392e397c242a1b385b661f^{commit}
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u003/session.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u002/commands.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u002/live.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/agent/src/live.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/remote.rs
+git grep -n -E 'prompt_error|promptError|PromptErrorToastMachine|prompt_error_text' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps
+git grep -n -E 'api-session/status|handle_session_status' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- <relevant cancellation/status files>
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle excerpts were read with git show <oracle-head>:path, not mutable working-tree bytes
+
+python3 -m py_compile run-runtime.py macgui.py generate-static.py generate-report.py
+python3 generate-static.py
+NVIDIA_NIM_API_KEY=<secret-injected-by-tool-not-written> python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+python3 generate-report.py
+# Runtime lock was exactly /tmp/dsh53-runtime-lock via atomic mkdir, held for the whole interaction, and removed after process-tree kill.

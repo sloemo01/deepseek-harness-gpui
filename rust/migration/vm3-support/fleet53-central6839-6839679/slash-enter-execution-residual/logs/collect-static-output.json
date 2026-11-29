@@ -1,0 +1,40 @@
+{
+  "checks": {
+    "all_typed_commands_use_detached_execute_line": true,
+    "cache_miss_falls_through_to_prompt_admission": true,
+    "catalog_error_is_cached_empty": true,
+    "catalog_present_or_loading_blocks_retry": true,
+    "dedicated_execute_claimed_command_present": false,
+    "detached_command_handles_only_err": true,
+    "draft_enter_consumed_when_overlay_claimed": true,
+    "enter_claimed_is_raw_trigger_open": true,
+    "execute_line_clears_draft_before_rpc": true,
+    "input_bar_captures_menu_keyboard_when_raw_open": true,
+    "main_has_no_command_with_attachments_call": true,
+    "menu_empty_key_handler_returns": true,
+    "menu_open_is_raw_loading_or_nonempty_catalog_state": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claim_submit_forwards_attachments": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_no_highlight_enter_passes": true,
+    "ordinary_prompt_path_has_submitting_flag": true,
+    "session_command_convenience_sends_empty_attachments": true,
+    "session_command_maps_absent_admission_to_false": true,
+    "slash_detection_hardcoded_plain_count": 2,
+    "trigger_suppresses_slash_only_for_claimed_tier": true,
+    "typed_enter_resolves_only_synchronous_command_catalog_cache": true
+  },
+  "continuity_same": {
+    "rust/apps/dsh-gpui/src/main.rs": true,
+    "rust/apps/dsh-gpui/src/remote.rs": true,
+    "rust/crates/api/session-controller/src/units/u003/remote.rs": true,
+    "rust/crates/api/session-controller/src/units/u003/session.rs": true,
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": true,
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": true,
+    "rust/crates/ui-prelude/src/composer_view.rs": true
+  }
+}

@@ -1,0 +1,76 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# path packages/client/ui-primitives/src/ImageLightbox.tsx lines 1-110
+
+    1	import type { HTMLAttributes } from 'react'
+    2	import { useEffect, useRef } from 'react'
+    3	import { createPortal } from 'react-dom'
+    4	import { IconCloseOutlineRegular } from './icons/index.tsx'
+    5	import { menuPopupSelector } from './useModalLayer.ts'
+    6	import css from './ImageLightbox.module.css'
+    7	
+    8	/** Lightbox strings the owner resolves from its own locale namespace. */
+    9	export interface ImageLightboxLabels {
+   10	  /** Accessible name of the preview dialog. */
+   11	  dialog: string
+   12	  /** Accessible label of the close control. */
+   13	  close: string
+   14	}
+   15	
+   16	/**
+   17	 * Document-level original-image preview opened by clicking a thumbnail.
+   18	 * Closes on Escape, backdrop press, or the close control, and restores focus
+   19	 * to the opener on unmount. Rendered through a body portal: an opener inside
+   20	 * a transformed or filtered ancestor would otherwise trap the fixed backdrop
+   21	 * in that ancestor's box instead of covering the viewport.
+   22	 *
+   23	 * @param props.src - the original image URL.
+   24	 * @param props.alt - the image's alt text.
+   25	 * @param props.labels - dialog and close-control strings.
+   26	 * @param props.contextMenuProps - optional original-image gesture bindings.
+   27	 * @param props.onClose - dismiss callback owned by the opener.
+   28	 * @returns the modal preview dialog.
+   29	 */
+   30	export function ImageLightbox({ src, alt, labels, onClose, contextMenuProps }: {
+   31	  src: string
+   32	  alt: string
+   33	  labels: ImageLightboxLabels
+   34	  onClose: () => void
+   35	  contextMenuProps?: Pick<HTMLAttributes<HTMLElement>, 'onContextMenu' | 'onKeyDown' | 'tabIndex'> | undefined
+   36	}) {
+   37	  const closeRef = useRef<HTMLButtonElement | null>(null)
+   38	  const restoreRef = useRef<HTMLElement | null>(null)
+   39	
+   40	  useEffect(() => {
+   41	    restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+   42	    closeRef.current?.focus()
+   43	    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+   44	      // A portaled image menu owns Escape and Tab until it returns focus.
+   45	      if (event.defaultPrevented || document.activeElement?.closest(menuPopupSelector)) return
+   46	      if (event.key === 'Escape') { event.stopPropagation(); onClose() }
+   47	      if (event.key === 'Tab') { event.preventDefault(); closeRef.current?.focus() }
+   48	    }
+   49	    window.addEventListener('keydown', onKeyDown, true)
+   50	    return () => {
+   51	      window.removeEventListener('keydown', onKeyDown, true)
+   52	      restoreRef.current?.focus()
+   53	    }
+   54	  }, [onClose])
+   55	
+   56	  return createPortal(
+   57	    <div
+   58	      className={css.backdrop}
+   59	      role="dialog"
+   60	      aria-modal="true"
+   61	      aria-label={labels.dialog}
+   62	    >
+   63	      <div className={css.stage}>
+   64	        <div className={css.mask} aria-hidden="true" onMouseDown={onClose} />
+   65	        <img className={css.image} src={src} alt={alt} {...contextMenuProps} />
+   66	        <button ref={closeRef} type="button" className={css.close} aria-label={labels.close} onClick={onClose}>
+   67	          <IconCloseOutlineRegular size={16} />
+   68	        </button>
+   69	      </div>
+   70	    </div>,
+   71	    document.body,
+   72	  )
+   73	}

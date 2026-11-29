@@ -1,0 +1,27 @@
+# grep exact candidate rust/apps/dsh-gpui/src/main.rs @6839679c8d6163bd9a392e397c242a1b385b661f
+u144b                              count=0
+InputTriggerController             count=0
+popupSelect                        count=0
+popup_select                       count=0
+dsh_client_ui_commands             count=0
+command_catalog.remove             count=0
+command_catalog.clear              count=0
+skill_catalog.remove               count=0
+skill_catalog.clear                count=0
+commands/change                    count=0
+agent-preset/selected              count=0
+IconPaperclip                      count=0
+IconDataOutline                    count=0
+definition_id                      count=0
+definitionId                       count=0
+native_builtin_command_name        count=0
+
+# dsh-gpui Cargo.toml exact candidate: command-related deps
+(no dependency or line containing command)
+
+# all references to slash command source identifiers in Cargo.toml
+21:dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+22:dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+23:dsh-util-text-search = { path = "../../crates/util/text-search" }
+25:dsh-client-ui-skill = { path = "../../crates/client/ui-skill" }
+39:dsh-client-ui-permission-presets = { path = "../../crates/client/ui-permission-presets" }

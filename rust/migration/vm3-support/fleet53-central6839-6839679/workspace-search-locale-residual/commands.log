@@ -1,0 +1,42 @@
+# Exact command families used by lane workspace-search-locale-residual (validation/evidence only)
+# All candidate reads used exact commit 6839679c8d6163bd9a392e397c242a1b385b661f.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-search-locale-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 95f4830e7a686e3877023d3e25579d64674e42f2 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-sidebar-files rust/crates/api/workspace-files rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/workspace_files.rs
+
+# Exact-source extraction, no branch switch or mutable-checkout inspection:
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh53-wsl-src/candidate/rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/workspace_files.rs > /tmp/dsh53-wsl-src/candidate/rust/apps/dsh-gpui/src/workspace_files.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs > /tmp/dsh53-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs > /tmp/dsh53-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs > /tmp/dsh53-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs > /tmp/dsh53-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/workspace-files/src/units/u008b/mod.rs > /tmp/dsh53-wsl-src/candidate/rust/crates/api/workspace-files/src/units/u008b/mod.rs
+
+# Oracle exact files were read with git show HEAD:<path> from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+python3 compare_sidebar_files_locales.py /tmp/dsh53-wsl-src/oracle/packages/client/ui-sidebar-files/src/client/locales.ts /tmp/dsh53-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs > sidebar-files-locale-diff.json
+python3 scan_rendered_keys.py > rendered-key-scan.json
+python3 scan_integration.py > integration-wiring-scan.json
+python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+
+rm -rf /tmp/dsh53-rgprobe && mkdir -p /tmp/dsh53-rgprobe && printf x > /tmp/dsh53-rgprobe/real.txt && ln -s real.txt /tmp/dsh53-rgprobe/link.txt
+(cd /tmp/dsh53-rgprobe && rg --files --sort=path --null --path-separator=/)
+rm -rf /tmp/dsh53-rgprobe /tmp/dsh53-rgprobe.out /tmp/dsh53-rgprobe.err /tmp/dsh53-rgprobe.rc
+
+mkdir /tmp/dsh53-runtime-lock    # atomic attempt; failed because owned by another lane; no process launched, no lock stolen
+cat /tmp/dsh53-runtime-lock/owner
+
+# No cargo build, broad test suite, dependency install, extra worktree, product-source edit, commit, push, or PR was performed.
+
+# Additional serialized-lock observations (no acquisition, no launch):
+test -d /tmp/dsh53-runtime-lock && cat /tmp/dsh53-runtime-lock/owner
+# Cleanup:
+rm -rf /tmp/dsh53-wsl-src

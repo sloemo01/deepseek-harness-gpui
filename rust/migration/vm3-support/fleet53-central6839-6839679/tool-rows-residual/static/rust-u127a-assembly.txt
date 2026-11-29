@@ -1,0 +1,98 @@
+    18	/// Assemble the complete generic/specialized row input for one recorded block.
+    19	pub fn assemble_tool_row(
+    20	    block: &ToolCallBlock,
+    21	    tool_name: &str,
+    22	    session_cwd: Option<&str>,
+    23	    home: Option<&str>,
+    24	    locale: &str,
+    25	    expanded: bool,
+    26	    t: &TranslateFn<'_>,
+    27	) -> ToolRowRenderModel {
+    28	    let base = tool_row_model(tool_name, block, session_cwd, home, None);
+    29	    let terminal = terminal_card_model(block, session_cwd);
+    30	    let diff = if terminal.is_none() {
+    31	        diff_card_model(block)
+    32	    } else {
+    33	        None
+    34	    };
+    35	    let read = if terminal.is_none() && diff.is_none() {
+    36	        read_card_model(block, session_cwd, home)
+    37	    } else {
+    38	        None
+    39	    };
+    40	    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+    41	        image_card_model(block)
+    42	    } else {
+    43	        None
+    44	    };
+    45	    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+    46	        search_card_model(block)
+    47	    } else {
+    48	        None
+    49	    };
+    50	    let web = if terminal.is_none()
+    51	        && diff.is_none()
+    52	        && read.is_none()
+    53	        && image.is_none()
+    54	        && search.is_none()
+    55	    {
+    56	        web_card_model(block)
+    57	    } else {
+    58	        None
+    59	    };
+    60	    let details = if terminal.is_none()
+    61	        && diff.is_none()
+    62	        && read.is_none()
+    63	        && image.is_none()
+    64	        && search.is_none()
+    65	        && web.is_none()
+    66	    {
+    67	        details_card_model(block, t, locale)
+    68	    } else {
+    69	        None
+    70	    };
+    71	    let summary = details
+    72	        .as_ref()
+    73	        .and_then(|details| details.summary.clone())
+    74	        .unwrap_or(base.summary);
+    75	    ToolRowRenderModel {
+    76	        variant: base.variant,
+    77	        tool_name: Some(tool_name.to_string()),
+    78	        title: tr(t, &base.title_key),
+    79	        summary,
+    80	        summary_suffix: None,
+    81	        body_raw: base.body_raw,
+    82	        output: base.output,
+    83	        ask_question: None,
+    84	        error_summary: base.error_summary,
+    85	        terminal,
+    86	        diff,
+    87	        read,
+    88	        image,
+    89	        search,
+    90	        web,
+    91	        details,
+    92	        state: base.state,
+    93	        file_path: base.file_path,
+    94	        file_path_line: None,
+    95	        file_targets: base.file_targets,
+    96	        href: web_fetch_href(block),
+    97	        expanded,
+    98	    }
+    99	}
+   100	
+   101	/// Render one assembled block using native GPUI.
+   102	pub fn render_assembled_tool_row(
+   103	    block: &ToolCallBlock,
+   104	    tool_name: &str,
+   105	    session_cwd: Option<&str>,
+   106	    home: Option<&str>,
+   107	    locale: &str,
+   108	    expanded: bool,
+   109	    actions: &ToolRowActions,
+   110	    t: &TranslateFn<'_>,
+   111	    cx: &App,
+   112	) -> AnyElement {
+   113	    let model = assemble_tool_row(block, tool_name, session_cwd, home, locale, expanded, t);
+   114	    tool_row(&model, actions, t, cx)
+   115	}

@@ -1,0 +1,7 @@
+2026-11-29T11:08:44Z attempt=2 inspecting
+2026-11-29T11:08:44Z attempt=2 held owner=lane=workspace-relaunch-autoselect-rpc pid=64437 acquired=2026-11-29T11:07:58.308084Z 
+2026-11-29T11:09:44Z attempt=3 inspecting
+2026-11-29T11:09:44Z attempt=3 held owner=lane=right-sidebar-panels-residual pid=53901 acquired_at=2026-11-29T11:09:29Z 
+2026-11-29T11:10:44Z attempt=4 inspecting
+2026-11-29T11:10:44Z attempt=4 held owner=lane=stats-pills-elapsed-residual pid=73340 acquired=2026-11-29T11:10:43.352889Z 
+2026-11-29T11:11:15Z retry watcher stopped deliberately after repeated first-minute-interval lock inspections showed continuous ownership by other lanes; runtime remains blocked, no product process launched

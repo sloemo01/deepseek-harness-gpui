@@ -1,0 +1,87 @@
+# fleet45 central028 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/remote.rs
+
+## lines 896,936 (working restart generation replacement)
+   896	    fn restart(&self) {
+   897	        let options = self.options.lock().ok().and_then(|slot| slot.clone());
+   898	        let Some(options) = options else { return };
+   899	        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+   900	            task.abort();
+   901	        }
+   902	        let receiver = {
+   903	            let mut current = self.stop.lock().expect("session event stop lock poisoned");
+   904	            current.send_replace(true);
+   905	            let (next, receiver) = watch::channel(false);
+   906	            *current = next;
+   907	            receiver
+   908	        };
+   909	        let (ready, wait) = oneshot::channel();
+   910	        let task = tokio::spawn(Self::follow(
+   911	            self.client.clone(),
+   912	            self.address.clone(),
+   913	            options,
+   914	            self.publish.clone(),
+   915	            receiver,
+   916	            ready,
+   917	        ));
+   918	        if let Ok(mut slot) = self.task.lock() {
+   919	            *slot = Some(task);
+   920	        }
+   921	        tokio::spawn(async move {
+   922	            if let Ok(Err(error)) = wait.await {
+   923	                let _ = error;
+   924	            }
+   925	        });
+   926	    }
+   927	
+   928	    async fn dispose(&self) {
+   929	        if let Ok(stop) = self.stop.lock() {
+   930	            stop.send_replace(true);
+   931	        }
+   932	        let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+   933	        if let Some(task) = task {
+   934	            task.abort();
+   935	        }
+   936	    }
+
+# candidate diff for remote.rs restart region
+     fn restart(&self) {
+         let options = self.options.lock().ok().and_then(|slot| slot.clone());
+         let Some(options) = options else { return };
+-        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+-            task.abort();
+-        }
+-        let receiver = {
+-            let mut current = self.stop.lock().expect("session event stop lock poisoned");
+-            current.send_replace(true);
+-            let (next, receiver) = watch::channel(false);
+-            *current = next;
+-            receiver
+-        };
++        self.stop.send_replace(true);
++        let (stop, _) = watch::channel(false);
++        // `stop` is immutable in the struct because close semantics are owned
++        // by dispose; a restarted generation replaces the task but shares the
++        // original lifetime. The next iteration of Host supervision owns full
++        // reconnect generation replacement.
++        let _ = stop;
+         let (ready, wait) = oneshot::channel();
+         let task = tokio::spawn(Self::follow(
+             self.client.clone(),
+             self.address.clone(),
+             options,
+             self.publish.clone(),
+-            receiver,
++            self.stop.subscribe(),
+             ready,
+         ));
+         if let Ok(mut slot) = self.task.lock() {
+             *slot = Some(task);
+         }
+         tokio::spawn(async move {
+             if let Ok(Err(error)) = wait.await {
+                 let _ = error;
+             }
+         });
+     }
+ 
+     async fn dispose(&self) {

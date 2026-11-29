@@ -1,0 +1,45 @@
+{
+  "verified_at": "2026-11-29T11:02:07.133749+00:00",
+  "manifest": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+  "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "manifest_matches_task": true,
+  "built_at": "2026-11-29T10:56:56.692688+00:00",
+  "build_exit": 0,
+  "binaries": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "exists": true,
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "matches_manifest": true,
+      "size": 59119360,
+      "mtime_local_epoch": 1795949658.6572583,
+      "mtime_utc": "2026-11-29T10:54:18.657258+00:00"
+    },
+    "dsh_gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "exists": true,
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "matches_manifest": true,
+      "size": 59335328,
+      "mtime_local_epoch": 1795949663.6699688,
+      "mtime_utc": "2026-11-29T10:54:23.669969+00:00"
+    }
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh53-runtime-lock",
+    "present": true,
+    "owner": "lane=memory-payload-node-attribution\npid=4442\nacquired=2026-11-29T11:01:18Z",
+    "acquired": false,
+    "stolen": false,
+    "owner_observations": [
+      "lane=bash-jobs-lifecycle-residual pid=85948 acquired=2026-11-29T10:57:22Z (first observation)",
+      "lane=memory-payload-node-attribution pid=4442 acquired=2026-11-29T11:01:18Z (evidence-generation observation)"
+    ]
+  },
+  "launch_timestamp": "",
+  "screenshot_timestamp": "",
+  "runtime_performed": false,
+  "runtime_status": "blocked-by-shared-lock"
+}

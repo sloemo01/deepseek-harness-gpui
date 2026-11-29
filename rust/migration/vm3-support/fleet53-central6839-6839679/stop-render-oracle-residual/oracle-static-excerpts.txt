@@ -1,0 +1,176 @@
+## packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+-- lines 56-67
+   56	  const input = useInput(s => s)
+   57	  const notice = useNotices(s => s)
+   58	  const busyEnter = useBusyEnter(s => s)
+   59	  const stopKeys = useStopShortcut(keys => keys)
+   60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+   61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+   62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+   63	  const promptDenied = useAccess('session/prompt') === false
+   64	  const cancelDenied = useAccess('session/cancel') === false
+   65	  const uploadDenied = useAccess('fileUploads/upload') === false
+   66	  const stopAction = cancelDenied ? undefined : stop
+   67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+-- lines 324-344
+  324	  // Button presses steal focus from the editor; suppress at mousedown so
+  325	  // typing continues seamlessly. Lexical's focus() carries preventScroll and
+  326	  // restores the previous selection, so no reveal is needed: the caret has
+  327	  // not moved, and the next keystroke gets the browser's native one.
+  328	  const keepFocus = (e: MouseEvent<HTMLButtonElement>): void => {
+  329	    keepDraftFocus(e, editor)
+  330	  }
+  331	
+  332	  const onCardMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+  333	    if (!editable || editor === null || e.button !== 0 || e.defaultPrevented) return
+  334	    const target = e.target
+  335	    if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+  336	    if (target.closest('[data-composer-overlay]') !== null) return
+  337	    if (scrollRef.current?.contains(target)) return
+  338	    const control = target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [tabindex]')
+  339	    if (control !== null && control !== e.currentTarget && e.currentTarget.contains(control)) return
+  340	    e.preventDefault()
+  341	    // Lexical's stored selection can lag behind native caret moves, so calling
+  342	    // editor.focus() on a focused editor can restore an older caret.
+  343	    if (document.activeElement !== editor.getRootElement()) focusDraftEditor(editor, revealSelection)
+  344	  }
+-- lines 366-384
+  366	  // An ordinary running session keeps Stop while the composer is empty or
+  367	  // owner-blocked; an actionable draft gets the busy Send action, delivered
+  368	  // through the same mode plain Enter resolves to. The label names that mode
+  369	  // only when the click would deliver a plain message right now — an enabled
+  370	  // button (no pending upload) over a non-empty draft that is neither a
+  371	  // claimed command nor a `/` line headed for adjudication — so it never
+  372	  // describes a delivery the click cannot or does not perform; every other
+  373	  // state keeps plain Send. A continuable child keeps Send primary and
+  374	  // exposes Stop independently, and so does a running session while a
+  375	  // message waits for the Host.
+  376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+  377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+  378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+  379	    && input.phase === 'plain' && retry !== undefined
+  380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+  381	  const primaryDisabled = primaryStops ? stopAction === undefined
+  382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+  383	  const interruptible = running && (continuable || (sending && subagent === null))
+  384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+-- lines 548-579
+  548	            {interruptible && !cancelDenied && (
+  549	              <Tooltip label={t('input.stop')} shortcutKeys={stopKeys} side="top" delayMs={500} disabled={stopAction === undefined} portal>
+  550	                <button
+  551	                  type="button"
+  552	                  className={css.primary}
+  553	                  aria-label={t('input.stop')}
+  554	                  disabled={stopAction === undefined}
+  555	                  onMouseDown={keepFocus}
+  556	                  onClick={stopAction}
+  557	                >
+  558	                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+  559	                    <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+  560	                  </svg>
+  561	                </button>
+  562	              </Tooltip>
+  563	            )}
+  564	            {(primaryStops ? cancelDenied : promptDenied) ? null : (
+  565	              <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side="top" delayMs={500} disabled={primaryDisabled} portal>
+  566	                <button
+  567	                  type="button"
+  568	                  className={css.primary}
+  569	                  aria-label={primaryLabel}
+  570	                  aria-busy={sending}
+  571	                  data-sending={sending ? '' : undefined}
+  572	                  disabled={primaryDisabled}
+  573	                  onMouseDown={keepFocus}
+  574	                  onClick={onPrimary}
+  575	                >
+  576	                  {primaryStops ? (
+  577	                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+  578	                      <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+  579	                    </svg>
+## packages/client/ui-conversation/src/client/apply.ts
+-- lines 286-296
+  286	    scope.effect(() => installStopShortcut(
+  287	      scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+  288	    ), 'ui-conversation: fixed stop input')
+  289	    scope.effect(() => {
+  290	      const command: ShortcutFixedCommand = {
+  291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+  292	      }
+  293	      const dispose = scope.shortcuts.registerFixed(command)
+  294	      stopShortcut.set(command.keys)
+  295	      return () => { stopShortcut.set([]); dispose() }
+  296	    }, 'ui-conversation: fixed stop reference')
+-- lines 469-480
+  469	    inject: (sessionId: SessionId | undefined): ComposerBarInjected => {
+  470	      if (sessionId === undefined) {
+  471	        return {
+  472	          registerFileIntake: fileIntake,
+  473	          keyboard: undefined,
+  474	          addFiles: undefined,
+  475	          removeAttachment: undefined,
+  476	          resolveDraftAttachments: undefined,
+  477	          retryFileUpload: undefined,
+  478	          toggleCommandMenu: undefined,
+  479	          stop: undefined,
+  480	          retry: undefined,
+-- lines 559-560
+  559	        stop: () => { stop(sessionId) },
+  560	        retry: (failureSeq) => { inputHub.retry(sessionId, failureSeq) },
+## packages/client/ui-primitives/src/Tooltip.tsx
+-- lines 217-224
+  217	      data-has-shortcut={shortcutKeys?.length ? true : undefined}
+  218	      style={{ left: pos.left, top: pos.top, visibility: 'hidden', ...maxWidth === undefined ? {} : { maxWidth: `min(${maxWidth}px, calc(100vw - 24px))` } }}
+  219	      role="tooltip"
+  220	      aria-label={shortcutKeys?.length ? [resolvedLabel, shortcutKeys.join(' ')].filter(Boolean).join(' ') : undefined}
+  221	    >
+  222	      {resolvedLabel && <span className={css.label}>{resolvedLabel}</span>}
+  223	      {shortcutKeys !== undefined && shortcutKeys.length > 0 && <ShortcutKeys keys={shortcutKeys} variant="tooltip" />}
+  224	    </span>
+## packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+-- lines 1161-1178
+ 1161	  it.each([
+ 1162	    { messages: zh, label: '停止生成', trigger: 'hover' },
+ 1163	    { messages: en, label: 'Stop generating', trigger: 'focus' },
+ 1164	  ])('shows the registered Stop sequence on $trigger and removes it when unavailable', ({ messages, label, trigger }) => {
+ 1165	    vi.useFakeTimers()
+ 1166	    try {
+ 1167	      const { view, stopShortcut } = bench({
+ 1168	        running: true,
+ 1169	        subagent: { address: { parentSessionId: 'parent' as SessionId, childSessionId: SID, mode: 'continuable' } },
+ 1170	        t: makeTranslate(messages, {}),
+ 1171	      })
+ 1172	      const stop = view.getByRole('button', { name: label })
+ 1173	      if (trigger === 'hover') fireEvent.pointerEnter(stop)
+ 1174	      else fireEvent.focus(stop)
+ 1175	      act(() => { vi.advanceTimersByTime(500) })
+ 1176	      expect(view.getByRole('tooltip').getAttribute('aria-label')).toBe(`${label} Esc Esc`)
+ 1177	      act(() => { stopShortcut.set([]) })
+ 1178	      expect(view.getByRole('tooltip').textContent).toBe(label)
+-- lines 1419-1445
+ 1419	  it('a running composer whose access excludes prompting and stopping offers neither Stop nor Send', () => {
+ 1420	    const { view, stop } = bench({
+ 1421	      running: true,
+ 1422	      // The bar is handed a live Stop handler all the same, so what withholds the action is the access
+ 1423	      // answer and not a missing face.
+ 1424	      deniedEndpoints: ['session/prompt', 'session/cancel'],
+ 1425	      blocked: { reason: '只读查看：本页由 owner 分享，无法发送消息' },
+ 1426	      placeholder: '只读查看：本页由 owner 分享，无法发送消息',
+ 1427	    })
+ 1428	    expect(view.container.querySelector('button[aria-label="停止生成"]')).toBeNull()
+ 1429	    expect(view.container.querySelector('button[aria-label="发送消息"]')).toBeNull()
+ 1430	    expect(stop).not.toHaveBeenCalled()
+ 1431	  })
+ 1432	
+ 1433	  it('a running composer whose access excludes only prompting keeps Stop but offers no busy Send', () => {
+ 1434	    const empty = bench({ running: true, deniedEndpoints: ['session/prompt'] })
+ 1435	    expect(empty.view.getByLabelText('停止生成')).toBeTruthy()
+ 1436	    cleanup()
+ 1437	    // A draft would make the primary action the busy Send, which the snapshot excludes.
+ 1438	    const drafted = bench({ running: true, deniedEndpoints: ['session/prompt'], draft: '排到下一轮' })
+ 1439	    expect(drafted.view.container.querySelector('button[aria-label="排队发送"]')).toBeNull()
+ 1440	  })
+ 1441	
+ 1442	  it('an idle composer whose access excludes prompting offers no Send', () => {
+ 1443	    const { view } = bench({ deniedEndpoints: ['session/prompt'], draft: 'hello' })
+ 1444	    expect(view.container.querySelector('button[aria-label="发送消息"]')).toBeNull()
+ 1445	  })

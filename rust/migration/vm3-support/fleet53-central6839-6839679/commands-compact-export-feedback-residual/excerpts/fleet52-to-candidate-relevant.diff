@@ -1,0 +1,1857 @@
+diff --git a/rust/apps/dsh/src/desktop.rs b/rust/apps/dsh/src/desktop.rs
+index 9e3b61da7..d4c5a4bdd 100644
+--- a/rust/apps/dsh/src/desktop.rs
++++ b/rust/apps/dsh/src/desktop.rs
+@@ -11,4 +11,5 @@ use crate::runtime_boot::{
+ };
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
++use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::{
+     HostOptions, HostState,
+@@ -183,13 +184,27 @@ pub async fn run(
+         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+     );
+-    let gateway = match install_desktop_remote(
+-        &mut router,
+-        &backend_state_root,
+-        llm_runtime,
+-        default_model,
+-        agent_presets,
+-        permission_presets,
+-        plugin_manager,
+-    )
++    let gateway = match async {
++        let tools = runtime
++            .booted
++            .runtime
++            .get::<ToolRegistry>("tools")
++            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
++        let agents = runtime
++            .booted
++            .runtime
++            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
++            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
++        install_desktop_remote(
++            &mut router,
++            &backend_state_root,
++            llm_runtime,
++            default_model,
++            agent_presets,
++            permission_presets,
++            plugin_manager,
++            Some((tools, (*agents).clone())),
++        )
++        .await
++    }
+     .await
+     {
+@@ -370,4 +385,15 @@ async fn compose_plugin_manager_surface(
+         ))
+         .await?;
++    let boot = &runtime.booted.runtime;
++    let tools = boot
++        .get::<ToolRegistry>("tools")
++        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
++    let agents = boot
++        .get::<dsh_core_agent::LiveAgentRegistry>("agents")
++        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
++    let plane = boot
++        .get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
++        .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide the event plane"))?;
++    crate::desktop_remote::install_desktop_tool_events(&tools, (*agents).clone(), plane);
+     Ok(())
+ }
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 0c2c75982..59b7b43c6 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -19,9 +19,15 @@ use crate::runtime_boot::PermissionPresetComposition;
+ use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
++use dsh_api_gateway::units::u001::protocol::REMOTE_EVENT_RESULT_ENDPOINT;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
++use dsh_api_remotes::units::u010b::events::{
++    AgentHandle, ForwardedWaterfallRequest, HostWaterfallError, WaterfallCall,
++};
+ use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
++use dsh_core_agent::LiveAgentRegistry;
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
++use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_permission_presets::units::u006b::{
+@@ -757,9 +763,19 @@ pub async fn install_desktop_remote(
+     permission_presets: Option<PermissionPresetComposition>,
+     plugin_manager: Option<Arc<PluginManager>>,
++    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
+ ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
++    let profile_tooling = profile_tools
++        .map(|(tools, agents)| {
++            let presets = agent_presets.clone().ok_or_else(|| {
++                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
++            })?;
++            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
++        })
++        .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
++            profile_tooling,
+             ..dsh_app_web::backend::BrowserBackendOptions::default()
+         },
+@@ -813,5 +829,8 @@ pub async fn install_desktop_remote(
+     // registered method set, and each registration is an Arc-owned endpoint
+     // dropped with the router.
+-    for endpoint in dispatcher_unary_endpoints {
++    for endpoint in dispatcher_unary_endpoints
++        .into_iter()
++        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
++    {
+         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+             endpoint: endpoint.clone(),
+@@ -824,4 +843,59 @@ pub async fn install_desktop_remote(
+ }
+ 
++struct ToolEventLifetime(CancelToken);
++
++impl Drop for ToolEventLifetime {
++    fn drop(&mut self) {
++        self.0.cancel("tool is no longer waiting for the Client");
++    }
++}
++
++pub(crate) fn install_desktop_tool_events(
++    tools: &ToolRegistry,
++    agents: LiveAgentRegistry,
++    plane: Arc<dsh_cordis::EventPlane>,
++) {
++    const QUESTION_EVENT: &str = "user-questions/request";
++    let waterfall = plane
++        .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(QUESTION_EVENT);
++    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
++        let waterfall = waterfall.clone();
++        let agents = agents.clone();
++        Box::pin(async move {
++            if event != QUESTION_EVENT {
++                return Ok(Value::Null);
++            }
++            if agent.is_subagent()
++                || agent.is_disposed()
++                || !agents.get(&agent.id()).is_some_and(|live| Arc::ptr_eq(&live, &agent))
++            {
++                return Err("user questions require the exact live root agent".into());
++            }
++            let Value::Object(fields) = request else {
++                return Err("invalid user question request".into());
++            };
++            let lifetime = ToolEventLifetime(CancelToken::new());
++            let subject = AgentHandle::new(agent.id().to_string(), lifetime.0.clone());
++            let call = WaterfallCall {
++                carrier_agent: Some(subject.clone()),
++                request: ForwardedWaterfallRequest {
++                    fields,
++                    agent: Some(subject),
++                    signal: None,
++                },
++            };
++            let dispatch = waterfall.dispatch(call, |_| Box::pin(async { Ok(None) }));
++            tokio::select! {
++                _ = signal.wait() => Err("question was cancelled".into()),
++                result = dispatch => Ok(match result {
++                    Ok(Some(value)) => json!({ "value": value }),
++                    Ok(None) => Value::Null,
++                    Err(error) => json!({ "error": error.to_rejection() }),
++                }),
++            }
++        })
++    }));
++}
++
+ #[cfg(test)]
+ mod tests {
+@@ -919,5 +993,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -1028,5 +1102,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -1156,5 +1230,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -1457,4 +1531,5 @@ mod tests {
+             }),
+             None,
++            None,
+         )
+         .await
+@@ -1570,4 +1645,5 @@ mod tests {
+             None,
+             None,
++            None,
+         )
+         .await
+@@ -1684,4 +1760,152 @@ mod tests {
+     }
+ 
++    #[tokio::test]
++    async fn desktop_mux_delivers_forwarded_user_questions() {
++        use std::time::Duration;
++
++        use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
++        use dsh_cordis::{EventPlaneProvider, Runtime};
++        use futures::{SinkExt, StreamExt};
++        use tokio_tungstenite::tungstenite::Message;
++
++        let root = tempfile::tempdir().unwrap();
++        let mut router = RpcRouter::new(Arc::new(Admit));
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
++        let plane = Arc::new(dsh_cordis::EventPlane::new());
++        let mut runtime = Runtime::new();
++        runtime
++            .mount(&EventPlaneProvider::new(plane.clone()))
++            .await
++            .unwrap();
++        runtime
++            .mount(&ApiRemotesPlugin::new(gateway.clone()))
++            .await
++            .unwrap();
++        let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
++        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
++        let server = tokio::spawn(dsh_host::serve_until(
++            dsh_host::HostOptions::desktop(),
++            state.clone(),
++            async move {
++                let _ = stopped.await;
++            },
++        ));
++        let deadline = Duration::from_secs(5);
++        let address = tokio::time::timeout(deadline, state.lifecycle().ready())
++            .await
++            .expect("host becomes ready")
++            .expect("host listens");
++        let (mut socket, _) = tokio::time::timeout(
++            deadline,
++            tokio_tungstenite::connect_async(format!("ws://{address}/api/remote.mux")),
++        )
++        .await
++        .expect("desktop mux upgrade completes")
++        .expect("desktop mux upgrade succeeds");
++        socket
++            .send(Message::Text(
++                json!({
++                    "type": "open",
++                    "streamId": "questions",
++                    "endpoint": "$events",
++                    "payload": {"args": {}},
++                })
++                .to_string()
++                .into(),
++            ))
++            .await
++            .unwrap();
++        let read_frame = async |socket: &mut tokio_tungstenite::WebSocketStream<
++            tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
++        >| {
++            loop {
++                match socket.next().await.expect("mux remains open").unwrap() {
++                    Message::Text(text) => break serde_json::from_str::<Value>(&text).unwrap(),
++                    Message::Ping(_) | Message::Pong(_) => {}
++                    other => panic!("unexpected mux message: {other:?}"),
++                }
++            }
++        };
++        let ready = tokio::time::timeout(deadline, read_frame(&mut socket))
++            .await
++            .expect("event stream readiness");
++        assert_eq!(ready["type"], "item", "{ready}");
++        assert_eq!(ready["streamId"], "questions");
++        assert_eq!(ready["value"]["type"], "ready", "{ready}");
++        assert!(gateway.has_live_client(), "mux client can answer waterfalls");
++
++        let event = "user-questions/request";
++        let request = json!({
++            "callId": "question-call-1",
++            "questions": [{"question": "Which label?", "options": [{"label": "Alpha"}]}],
++        });
++        let agent = AgentHandle::new("question-agent-1", CancelToken::new());
++        let waterfall = plane
++            .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(event);
++        let dispatch = waterfall.dispatch(
++            WaterfallCall {
++                carrier_agent: Some(agent.clone()),
++                request: ForwardedWaterfallRequest {
++                    fields: request.as_object().unwrap().clone(),
++                    agent: Some(agent),
++                    signal: None,
++                },
++            },
++            |_| Box::pin(async { Ok(None) }),
++        );
++        tokio::pin!(dispatch);
++        let frame = tokio::time::timeout(deadline, async {
++            tokio::select! {
++                frame = read_frame(&mut socket) => frame,
++                result = &mut dispatch => panic!("waterfall settled before delivery: {result:?}"),
++            }
++        })
++        .await
++        .unwrap_or_else(|_| {
++            panic!(
++                "question did not reach mux: live_client={}, pending={:?}",
++                gateway.has_live_client(),
++                gateway.pending_remote_events()
++            )
++        });
++        assert_eq!(frame["type"], "item", "{frame}");
++        assert_eq!(frame["streamId"], "questions");
++        let question = &frame["value"];
++        assert_eq!(question["type"], "waterfall", "{frame}");
++        assert_eq!(question["event"], event);
++        assert_eq!(question["agentId"], "question-agent-1");
++        assert_eq!(question["request"], request);
++        let event_id = question["eventId"].as_str().expect("broker event id");
++        assert!(!event_id.is_empty());
++        let answer = json!({"answers": [{"selected": ["Alpha"]}]});
++        let result = unary(
++            state,
++            "$events/result",
++            json!({
++                "clientId": ready["value"]["clientId"],
++                "eventId": event_id,
++                "outcome": {"kind": "result", "value": answer},
++            }),
++        )
++        .await;
++        assert_eq!(result["result"]["ok"], true, "{result}");
++        assert_eq!(
++            tokio::time::timeout(deadline, dispatch).await.unwrap().unwrap(),
++            Some(answer)
++        );
++        socket.close(None).await.unwrap();
++        drop(socket);
++        stop.send(()).unwrap();
++        tokio::time::timeout(deadline, server)
++            .await
++            .expect("host stops")
++            .unwrap()
++            .unwrap();
++        runtime.shutdown().await;
++    }
++
+     #[tokio::test]
+     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
+@@ -1689,5 +1913,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -1815,5 +2039,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -2259,5 +2483,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -2287,8 +2511,16 @@ mod tests {
+         let mut probe = RpcRouter::new(Arc::new(Admit));
+         let probe_root = tempfile::tempdir().unwrap();
+-        let probe_gateway =
+-            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None, None)
+-                .await
+-                .expect("probe desktop remote composition installs");
++        let probe_gateway = install_desktop_remote(
++            &mut probe,
++            probe_root.path(),
++            None,
++            None,
++            None,
++            None,
++            None,
++            None,
++        )
++        .await
++        .expect("probe desktop remote composition installs");
+         drop(probe_gateway);
+         let missing: Vec<&String> = inventory
+@@ -2382,5 +2614,5 @@ mod tests {
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+-            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index fa0cd0255..59d829cab 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -87,5 +87,6 @@ use dsh_client_ui_session_status::units::u145c::{
+     SessionStatusError, SessionStatusService,
+ };
+-use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
++use dsh_core_session::units::u023a::{LiveSession, SessionEventInput, SessionStore};
++use dsh_core_system_prompt::units::u042a::SystemPrompt;
+ use dsh_feedback_message_feedback::units::u011a::{
+     DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackRating, PutOutcome,
+@@ -1830,4 +1831,5 @@ pub struct BrowserBackendOptions {
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
++    pub profile_tooling: Option<ProfileTooling>,
+     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+     /// set this false and inject the booted profile's manager instead.
+@@ -1844,4 +1846,5 @@ impl Default for BrowserBackendOptions {
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
++            profile_tooling: None,
+             compose_plugin_manager: true,
+             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+@@ -1850,4 +1853,10 @@ impl Default for BrowserBackendOptions {
+ }
+ 
++pub struct ProfileTooling {
++    pub tools: Arc<ToolRegistry>,
++    pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
++    pub agents: dsh_core_agent::LiveAgentRegistry,
++}
++
+ /// Oracle legacy-tooling composition for the command plane.
+ ///
+@@ -2389,4 +2398,12 @@ impl BrowserBackend {
+         state_root: &Path,
+         options: BrowserBackendOptions,
++    ) -> Result<Arc<Self>, String> {
++        Self::open_with_profile(state_root, options, None).await
++    }
++
++    async fn open_with_profile(
++        state_root: &Path,
++        options: BrowserBackendOptions,
++        profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
+     ) -> Result<Arc<Self>, String> {
+         if let Some(directory) = &options.documents_directory {
+@@ -2497,5 +2514,17 @@ impl BrowserBackend {
+         let shortcuts = BrowserShortcutsBackend::new(settings.clone());
+         let credentials = CredentialsBackend::open(state_root).await?;
+-        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
++        let runtime = if let Some((profile, _)) = &profile {
++            let sessions = profile.get::<SessionStore>("sessions").ok_or("web profile has no sessions service")?;
++            let agents = profile.get::<dsh_core_agent::LiveAgentRegistry>("agents").ok_or("web profile has no agents service")?;
++            SessionPersistenceRuntime::with_stores(Arc::new(persistence.clone()), (*sessions).clone(), (*agents).clone())
++        } else if let Some(tooling) = &options.profile_tooling {
++            SessionPersistenceRuntime::with_stores(
++                Arc::new(persistence.clone()),
++                SessionStore::new(),
++                tooling.agents.clone(),
++            )
++        } else {
++            SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
++        };
+         let terminals = TerminalController::new(
+             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+@@ -2521,6 +2550,28 @@ impl BrowserBackend {
+         ));
+         let attachments = crate::command_plane::open_attachment_store(state_root);
+-        let tool_registry = Arc::new(ToolRegistry::new());
+-        let bash_registration = register_native_bash_tool(&tool_registry)?;
++        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
++            Ok::<_, String>(ProfileTooling {
++                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
++                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
++                agents: runtime.agents(),
++            })
++        }).transpose()?;
++        let (tool_registry, live_presets, builtin_tool_registrations) =
++            match standalone_tooling.or(options.profile_tooling) {
++                Some(profile) => {
++                    if options.legacy_tools.is_some() {
++                        return Err(
++                            "profile tooling and standalone legacy tooling are mutually exclusive"
++                                .into(),
++                        );
++                    }
++                    (profile.tools, Some(profile.presets), Vec::new())
++                }
++                None => {
++                    let registry = Arc::new(ToolRegistry::new());
++                    let bash = register_native_bash_tool(&registry)?;
++                    (registry, None, vec![bash])
++                }
++            };
+         let legacy_runtime = match &options.legacy_tools {
+             Some(tooling) => {
+@@ -2541,4 +2592,24 @@ impl BrowserBackend {
+             runtime.agents(),
+         ));
++        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
++            tool_registry,
++            api_key_resolver.clone(),
++        );
++        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
++            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
++            turn_composition = turn_composition.with_system_prompt(system_prompt);
++            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
++                .ok_or("web profile has no JS compatibility bridge")?;
++            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
++            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
++            turn_composition = turn_composition.with_preset_registry(registry.clone());
++            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
++            if let Some(error) = default.broken {
++                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
++            }
++            Some(dispatcher)
++        } else {
++            None
++        };
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
+@@ -2548,8 +2619,5 @@ impl BrowserBackend {
+             attachments,
+             runtime.clone(),
+-            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+-                tool_registry,
+-                api_key_resolver,
+-            ),
++            turn_composition,
+             crate::command_plane::ComposedModelRoute {
+                 provider: default_model.provider.clone(),
+@@ -2562,6 +2630,10 @@ impl BrowserBackend {
+         let model_registry = services.llm.clone();
+         let composition =
+-            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
++            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+                 services,
++                |agents| live_presets.map(|registry| match preset_dispatcher {
++                    Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
++                    None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
++                }),
+             );
+         // The fork-query and upload facades late-bind exactly this one host;
+@@ -2613,5 +2685,5 @@ impl BrowserBackend {
+             home,
+             cwd,
+-            _builtin_tool_registrations: vec![bash_registration],
++            _builtin_tool_registrations: builtin_tool_registrations,
+             _legacy_runtime: legacy_runtime,
+             _title_plane: title_plane,
+@@ -4825,4 +4897,12 @@ pub async fn compose_dispatcher_for_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
++) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
++    compose_dispatcher_for_profile_host(bind_host, allows_remote_authorities, None).await
++}
++
++pub async fn compose_dispatcher_for_profile_host(
++    bind_host: &str,
++    allows_remote_authorities: bool,
++    profile: Option<&dsh_cordis::Runtime>,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+@@ -4834,5 +4914,6 @@ pub async fn compose_dispatcher_for_host(
+     );
+     let state_root = state_root();
+-    let backend = BrowserBackend::open_with_options(
++    let mut dispatcher = TypertGatewayDispatcher::new();
++    let backend = BrowserBackend::open_with_profile(
+         &state_root,
+         BrowserBackendOptions {
+@@ -4840,7 +4921,9 @@ pub async fn compose_dispatcher_for_host(
+             ..BrowserBackendOptions::default()
+         },
++        profile.map(|profile| (profile, &mut dispatcher)),
+     )
+     .await?;
+-    Ok((compose_dispatcher_with_backend(backend.clone()), backend))
++    let dispatcher = finish_dispatcher(dispatcher, backend.clone(), None, None);
++    Ok((dispatcher, backend))
+ }
+ 
+@@ -4854,5 +4937,13 @@ pub fn compose_dispatcher_with_backend_and_llm(
+     default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+ ) -> TypertGatewayDispatcher {
+-    let mut dispatcher = TypertGatewayDispatcher::new();
++    finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
++}
++
++fn finish_dispatcher(
++    mut dispatcher: TypertGatewayDispatcher,
++    backend: Arc<BrowserBackend>,
++    llm: Option<Arc<LlmRuntime>>,
++    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
++) -> TypertGatewayDispatcher {
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         Arc::new(backend.settings.clone());
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index edd2c7f38..c3eb55360 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -9,5 +9,4 @@ use std::collections::HashMap;
+ use std::sync::Arc;
+ 
+-use super::presets::{PRESET_ROUTING_SCOPE_SERVICE, PresetRoutingScope};
+ use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
+ use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
+@@ -20,5 +19,8 @@ use dsh_client_modules::units::u137b::{
+     BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
+ };
+-use dsh_cordis::{Context, Plugin};
++use dsh_cordis::{
++    Context, Plugin,
++    js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade},
++};
+ use dsh_core_agent::{Agent, LiveAgentRegistry};
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+@@ -37,9 +39,10 @@ use dsh_core_system_prompt::units::u042a::{
+ };
+ use dsh_core_scope::units::u041a::ScopeKey;
+-use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
++use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistration, ToolRegistry};
+ use dsh_core_tools::units::u022b::{HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext};
+ use dsh_extensions_tool_cordis::units::u101a::{
+-    AbortSignal, AgentHandle, CordisInspectTool, CordisToolsFacade, CordisToolsHandle,
+-    RegistrationDisposer, ToolExecutionContext,
++    AbortSignal, AgentHandle, CordisInspectFacade, CordisInspectHandle, CordisInspectProviderView,
++    CordisInspectTool, CordisToolsFacade, CordisToolsHandle, HostCordisInspectProviderRegistration,
++    InspectPlatform, InspectQueryFailure, RegistrationDisposer, ToolExecutionContext,
+ };
+ use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
+@@ -62,5 +65,5 @@ use dsh_prelude::{
+     anyhow::{Result, anyhow},
+     async_trait,
+-    serde_json::{self, Value},
++    serde_json::{self, Value, json},
+ };
+ use dsh_session_session_checkpoint_policy::units::u038a::SessionCheckpointPolicyPlugin;
+@@ -715,8 +718,112 @@ impl Plugin for NativeToolCordisPlugin {
+         let registry = ctx.get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow!("tool-cordis requires injected service tools"))?;
+-        let scope = ctx.get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
+-            .map(|routing| ScopeKey::from_routing_id(routing.key()));
++        let scope = ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE).as_deref().copied();
+         let tools = CordisToolsHandle::new(Arc::new(CordisToolRegistry { registry, scope }));
+-        ToolCordisPlugin::new().apply_with_tools(ctx, &tools).await
++        let inspect = match ctx.get::<CordisInspectHandle>("cordisInspect") {
++            Some(inspect) => (*inspect).clone(),
++            None => {
++                let bridge = ctx.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY)
++                    .ok_or_else(|| anyhow!("tool-cordis requires injected service cordisInspect"))?;
++                let inspect = BridgeCordisInspect { bridge: bridge.bridge().clone(), scope };
++                inspect.list().await?;
++                CordisInspectHandle::new(Arc::new(inspect))
++            }
++        };
++        ToolCordisPlugin::new().apply_with_services(ctx, &tools, &inspect).await
++    }
++}
++
++struct BridgeCordisInspect {
++    bridge: Arc<dyn JsBridge>,
++    scope: Option<ScopeKey>,
++}
++
++struct CordisInspectInvocation {
++    bridge: Arc<dyn JsBridge>,
++    id: String,
++    pending: bool,
++}
++
++impl Drop for CordisInspectInvocation {
++    fn drop(&mut self) {
++        if self.pending {
++            let bridge = self.bridge.clone();
++            let id = self.id.clone();
++            if let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() {
++                runtime.spawn(async move {
++                    if let Err(error) = bridge.abort_invocation(&id, None).await {
++                        dsh_prelude::tracing::debug!(%error, "Cordis inspect cancellation failed");
++                    }
++                });
++            }
++        }
++    }
++}
++
++fn inspect_bridge_failure(error: impl std::fmt::Display) -> InspectQueryFailure {
++    InspectQueryFailure::new(error.to_string(), Some("INSPECT_FAILED".into()))
++}
++
++impl BridgeCordisInspect {
++    async fn invoke(&self, request: Value) -> Result<Value, InspectQueryFailure> {
++        let mut invocation = CordisInspectInvocation {
++            bridge: self.bridge.clone(),
++            id: dsh_prelude::uuid::Uuid::new_v4().to_string(),
++            pending: request["kind"] == "query",
++        };
++        let result = self.bridge.invoke_cordis_inspect(&invocation.id, request).await
++            .map_err(inspect_bridge_failure)?;
++        invocation.pending = false;
++        if let Some(error) = result.get("error") {
++            return Err(InspectQueryFailure {
++                message: error["message"].as_str().unwrap_or("Cordis inspection failed").to_owned(),
++                code: error["code"].as_str().map(str::to_owned),
++                name: error["name"].as_str().map(str::to_owned),
++            });
++        }
++        result.get("data").cloned().ok_or_else(|| inspect_bridge_failure("missing Cordis inspection result"))
++    }
++}
++
++#[async_trait]
++impl CordisInspectFacade for BridgeCordisInspect {
++    fn register(
++        &self,
++        _: HostCordisInspectProviderRegistration,
++    ) -> Result<Box<dyn RegistrationDisposer>, String> {
++        Err("Cordis inspect providers are owned by the Host worker".into())
++    }
++
++    async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
++        serde_json::from_value(self.invoke(json!({"kind": "list"})).await?)
++            .map_err(inspect_bridge_failure)
++    }
++
++    async fn query(
++        &self,
++        platform: InspectPlatform,
++        provider: &str,
++        method: &str,
++        input: Option<Value>,
++        agent: AgentHandle,
++        signal: AbortSignal,
++    ) -> Result<Value, InspectQueryFailure> {
++        if signal.is_aborted() {
++            return Err(InspectQueryFailure::new("Cordis inspection aborted", Some("TOOL_ABORTED".into())));
++        }
++        let agent = agent.downcast_ref::<Agent>().ok_or_else(|| {
++            inspect_bridge_failure("Cordis inspection requires a native Agent")
++        })?;
++        let mut request = json!({
++            "kind": "query",
++            "platform": platform,
++            "provider": provider,
++            "method": method,
++            "agent": { "id": agent.id().as_str(), "routingKey": self.scope.map(ScopeKey::id) },
++        });
++        if let Some(input) = input {
++            request["input"] = input;
++        }
++        self.invoke(request).await
+     }
+ }
+@@ -1058,7 +1165,5 @@ impl NativeFactory for SystemPromptFactory {
+ }
+ 
+-struct ToolsPlugin {
+-    registry: Arc<ToolRegistry>,
+-}
++struct ToolsPlugin;
+ 
+ #[async_trait]
+@@ -1069,5 +1174,9 @@ impl Plugin for ToolsPlugin {
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+-        ctx.provide("tools", self.registry.clone())?;
++        let prompt = ctx
++            .get::<SystemPrompt>("systemPrompt")
++            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
++        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
++        ctx.provide("tools", Arc::new(registry.clone()))?;
+         // Captured legacy-JS tool registrations commit into this exact native
+         // registry, just as the oracle's `ctx.tools.register` commits inside
+@@ -1075,5 +1184,5 @@ impl Plugin for ToolsPlugin {
+         let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+             dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+-                (*self.registry).clone(),
++                registry,
+             );
+         ctx.provide(
+@@ -1171,7 +1280,5 @@ impl NativeFactory for ToolsFactory {
+ 
+     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+-        Ok(Arc::new(ToolsPlugin {
+-            registry: Arc::new(ToolRegistry::new()),
+-        }))
++        Ok(Arc::new(ToolsPlugin))
+     }
+ }
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index 63c518e44..e7bd54c87 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -62,4 +62,5 @@ pub struct NodeJsBridgeConfig {
+     /// hooks for workspace resolution in source checkouts.
+     pub node_args: Vec<String>,
++    pub config_eval_anchor: Option<PathBuf>,
+ }
+ 
+@@ -70,4 +71,5 @@ impl Default for NodeJsBridgeConfig {
+             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+             node_args: Vec::new(),
++            config_eval_anchor: None,
+         }
+     }
+@@ -191,5 +193,11 @@ impl NodeJsBridge {
+         let shim_json =
+             serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+-        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
++        let eval_anchor = serde_json::to_string(&self.config.config_eval_anchor)
++            .map_err(|error| JsBridgeError::BridgeUnavailable {
++                operation: "spawn_node_worker",
++                reason: error.to_string(),
++            })?;
++        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
++            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
+         cmd.args(&self.config.node_args)
+             .args(["--input-type=module", "-e", &worker_script])
+@@ -878,6 +886,11 @@ impl JsBridge for NodeJsBridge {
+         &self,
+         invocation: crate::js_bridge::JsPreStepInvocation,
++        host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
++        self.invocation_hosts
++            .lock()
++            .await
++            .insert(invocation_id.clone(), host);
+         let response = self
+             .call_worker_with_timeout(
+@@ -886,4 +899,7 @@ impl JsBridge for NodeJsBridge {
+                     "invocationId": invocation_id,
+                     "agentId": invocation.agent_id,
++                    "sessionCwd": invocation.session_cwd,
++                    "parentSessionId": invocation.parent_session_id,
++                    "nextStepInbox": invocation.next_step_inbox,
+                     "turn": invocation.turn,
+                     "step": invocation.step,
+@@ -897,5 +913,7 @@ impl JsBridge for NodeJsBridge {
+                 Duration::from_secs(120),
+             )
+-            .await?;
++            .await;
++        self.invocation_hosts.lock().await.remove(&invocation_id);
++        let response = response?;
+         if !response.ok {
+             return Err(JsBridgeError::RuntimeTransport {
+@@ -911,4 +929,17 @@ impl JsBridge for NodeJsBridge {
+     }
+ 
++    async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
++        let response = self.call_worker("setWebAppUrl", json!({ "url": url })).await?;
++        if !response.ok {
++            return Err(JsBridgeError::RuntimeTransport {
++                message: response.error.map_or_else(
++                    || "Web App URL projection failed".to_owned(),
++                    |error| error.message,
++                ),
++            });
++        }
++        Ok(())
++    }
++
+     async fn invoke_tool(
+         &self,
+@@ -964,4 +995,23 @@ impl JsBridge for NodeJsBridge {
+     }
+ 
++    async fn invoke_cordis_inspect(
++        &self,
++        invocation_id: &str,
++        request: Value,
++    ) -> Result<Value, JsBridgeError> {
++        let response = self.call_worker_with_timeout(
++            "invokeCordisInspect",
++            json!({ "invocationId": invocation_id, "request": request }),
++            Duration::from_secs(120),
++        ).await?;
++        if !response.ok {
++            return Err(JsBridgeError::RuntimeTransport {
++                message: response.error.map(|error| error.message)
++                    .unwrap_or_else(|| "Cordis inspection failed".to_owned()),
++            });
++        }
++        Ok(response.result)
++    }
++
+     async fn invoke_command(
+         &self,
+@@ -1558,4 +1608,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { Duplex, Readable } from 'node:stream';
+ 
++const configEvalAnchor = __DSH_CONFIG_EVAL_ANCHOR_JSON__;
++
+ const writeRaw = process.stdout.write.bind(process.stdout);
+ const writeErr = (...args) => {
+@@ -1951,4 +2003,24 @@ const serviceOwners = new Map();
+ // labels and entries are removed when their owning activation is disposed.
+ const scopedServiceRegistry = new Map();
++const presetScopeContext = Symbol('presetScopeContext');
++const presetScopes = new Map();
++
++function presetScopeOf(ctx) {
++  return ctx?.[presetScopeContext];
++}
++
++function retainPresetScope(key, activation) {
++  if (key === undefined) return undefined;
++  let scope = presetScopes.get(key);
++  if (scope === undefined) {
++    scope = { key, users: 0, services: new Map(), isolatedServices: new Map(), oracleKey: {} };
++    presetScopes.set(key, scope);
++  }
++  scope.users++;
++  activation.disposers.push(() => {
++    if (--scope.users === 0) presetScopes.delete(key);
++  });
++  return scope;
++}
+ const contextProps = Object.create(null);
+ // Runtime records are retained only while at least one fiber is live;
+@@ -1964,18 +2036,4 @@ const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+ const CORDIS_SHADOW_SYMBOL = Symbol.for('cordis.shadow');
+ const CORDIS_TRACKER_SYMBOL = Symbol.for('cordis.tracker');
+-const presetScopeKeys = new Map();
+-
+-function acquirePresetScopeKey(id, registerDisposer) {
+-  let entry = presetScopeKeys.get(id);
+-  if (!entry) {
+-    entry = { key: {}, users: 0 };
+-    presetScopeKeys.set(id, entry);
+-  }
+-  entry.users++;
+-  registerDisposer(() => {
+-    if (--entry.users === 0) presetScopeKeys.delete(id);
+-  });
+-  return entry.key;
+-}
+ 
+ function tracePresetService(ctx, value) {
+@@ -2009,16 +2067,49 @@ function hasIsolationBoundary(ctx, name) {
+ }
+ 
+-function scopedLabelStore(label) {
+-  let store = scopedServiceRegistry.get(label);
++function scopedLabelStore(registry, label) {
++  let store = registry.get(label);
+   if (!store) {
+     store = new Map();
+-    scopedServiceRegistry.set(label, store);
++    registry.set(label, store);
+   }
+   return store;
+ }
+ 
++function scopedServiceStore(ctx, name, create = false) {
++  const label = isolationLabel(ctx, name, create);
++  const rootLabel = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL][name];
++  if (hasIsolationBoundary(ctx, name) || label !== rootLabel) {
++    if (label === undefined) return undefined;
++    const registry = presetScopeOf(ctx)?.isolatedServices ?? scopedServiceRegistry;
++    return create ? scopedLabelStore(registry, label) : registry.get(label);
++  }
++  return presetScopeOf(ctx)?.services;
++}
++
++function serviceForCaller(ctx, name, value) {
++  if (name !== 'skills' || !value?.[Symbol.for('cordis.tracker')]) return value;
++  const scope = presetScopeOf(ctx);
++  if (scope === undefined) return value;
++  return new Proxy(value, {
++    get(target, prop, receiver) {
++      if (prop === 'ctx') return ctx;
++      const member = Reflect.get(target, prop, receiver);
++      if (typeof member !== 'function' || !['list', 'snapshot', 'get'].includes(prop)) return member;
++      return (...args) => {
++        const offset = prop === 'get' ? 1 : 0;
++        const options = args[offset] ?? {};
++        const subject = options.scope;
++        const key = subject && 'routingKey' in subject
++          ? presetScopes.get(subject.routingKey)?.oracleKey
++          : subject ?? scope.oracleKey;
++        args[offset] = { ...options, scope: key };
++        return Reflect.apply(member, receiver, args);
++      };
++    },
++  });
++}
++
+ function serviceRecordInScope(ctx, name) {
+-  const label = isolationLabel(ctx, name);
+-  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
++  const scoped = scopedServiceStore(ctx, name)?.get(name);
+   if (scoped) return { present: true, value: scoped.value, scoped: true };
+   if (hasIsolationBoundary(ctx, name)) return { present: false, value: undefined, scoped: true };
+@@ -2028,6 +2119,5 @@ function serviceRecordInScope(ctx, name) {
+ 
+ function lookupScopedService(ctx, name) {
+-  const label = isolationLabel(ctx, name);
+-  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
++  const scoped = scopedServiceStore(ctx, name)?.get(name);
+   if (scoped) return scoped.value;
+   // An own isolate entry is a hard lookup boundary in cordis: even when the
+@@ -2039,16 +2129,17 @@ function lookupScopedService(ctx, name) {
+ 
+ function publishScopedService(ctx, name, value, owner) {
+-  const label = isolationLabel(ctx, name, true);
+-  const rootLabel = getWorkerRootContext()[CORDIS_ISOLATE_SYMBOL][name];
+-  if (hasIsolationBoundary(ctx, name) || label !== rootLabel) {
+-    const store = scopedLabelStore(label);
++  const store = scopedServiceStore(ctx, name, true);
++  if (store !== undefined) {
+     if (store.has(name)) throw new Error(`service "${name}" has been registered`);
+     store.set(name, { value, owner });
+     const unpublish = () => {
+-      const store = scopedServiceRegistry.get(label);
+       const current = store?.get(name);
+       if (current?.owner !== owner) return false;
+       store.delete(name);
+-      if (store.size === 0) scopedServiceRegistry.delete(label);
++      if (store.size === 0) {
++        const label = isolationLabel(ctx, name);
++        const registry = presetScopeOf(ctx)?.isolatedServices ?? scopedServiceRegistry;
++        if (registry.get(label) === store) registry.delete(label);
++      }
+       return true;
+     };
+@@ -2070,6 +2161,5 @@ function publishScopedService(ctx, name, value, owner) {
+ 
+ function writeServiceValue(ctx, name, value, owner) {
+-  const label = isolationLabel(ctx, name);
+-  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
++  const scoped = scopedServiceStore(ctx, name)?.get(name);
+   if (scoped) {
+     if (scoped.owner !== owner) throw new Error(`cannot set property "${name}" in multiple fibers`);
+@@ -2084,6 +2174,5 @@ function writeServiceValue(ctx, name, value, owner) {
+ 
+ function serviceOwnerInScope(ctx, name) {
+-  const label = isolationLabel(ctx, name);
+-  const scoped = label === undefined ? undefined : scopedServiceRegistry.get(label)?.get(name);
++  const scoped = scopedServiceStore(ctx, name)?.get(name);
+   if (scoped) return scoped.owner;
+   return serviceOwners.get(name);
+@@ -2247,6 +2336,21 @@ const workerEvents = {
+   },
+   waterfall(...args) {
+-    const [thisArg, callbacks] = resolveEventDispatch('waterfall', args);
+-    const inner = args.pop() ?? (() => undefined);
++    const [thisArg, callbacks, name] = resolveEventDispatch('waterfall', args);
++    const fallback = args.pop() ?? (() => undefined);
++    let inner = fallback;
++    const invocation = invocationContext.getStore();
++    const request = args[0];
++    if (name === 'user-questions/request' && invocation?.invocationId
++        && request?.agent && request.agent === invocation.exec?.agent) {
++      const { agent, signal, ...payload } = request;
++      inner = async () => {
++        signal?.throwIfAborted();
++        const outcome = await hostInvoke('waterfall', name, { ...payload, callId: invocation.exec.callId });
++        if (outcome?.error) {
++          throw Object.assign(new Error(outcome.error.message), outcome.error);
++        }
++        return outcome?.value ?? fallback();
++      };
++    }
+     const pending = [...callbacks];
+     const dispatch = () => {
+@@ -2411,5 +2515,9 @@ function mirrorSessionFacts(agentId, invocation) {
+   }
+   const facts = agentFactsById.get(agentId) ?? {};
+-  session.header = { ...session.header, parentSession: facts.parentSessionId, cwd: facts.cwd };
++  session.header = {
++    ...session.header,
++    parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
++    cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
++  };
+   return { agent, session };
+ }
+@@ -2461,4 +2569,5 @@ function mirrorAgent(id) {
+         parentSession: facts.parentSessionId,
+         cwd: facts.cwd,
++        origin: facts.isSubagent ? 'subagent' : undefined,
+       },
+       inheritedEventCount: 0,
+@@ -2472,4 +2581,11 @@ function mirrorAgent(id) {
+         return this.events.slice(from, to);
+       },
++      append(kind, data) {
++        const invocation = invocationContext.getStore();
++        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
++          throw new Error('session append is only available during its mirrored pre-step');
++        }
++        invocation.appendSessionEvent(kind, data);
++      },
+     },
+     followup(message) {
+@@ -2486,5 +2602,13 @@ function mirrorAgent(id) {
+     },
+   };
++  Object.defineProperty(agent, 'inbox', { get() {
++    const invocation = invocationContext.getStore();
++    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
++      throw new Error('agent inbox is only available during its mirrored pre-step');
++    }
++    return invocation.inbox;
++  } });
+   agent.ctx = {
++    fiber: { uid: id, assertActive: assertBridgeFiberActive },
+     effect(disposer) {
+       if (typeof disposer === 'function') disposers.add(disposer);
+@@ -2512,4 +2636,5 @@ function mirrorAgent(id) {
+     },
+     __dispose() {
++      this.fiber.uid = null;
+       for (const dispose of [...disposers]) {
+         try { dispose(); } catch { /* disposal containment */ }
+@@ -2524,4 +2649,9 @@ function mirrorAgent(id) {
+ 
+ function applyAgentFacts(facts) {
++  const previous = agentFactsById.get(facts.id);
++  if (previous?.scopeKey !== facts.scopeKey) {
++    agentMirror.get(facts.id)?.ctx.__dispose();
++    agentMirror.delete(facts.id);
++  }
+   agentFactsById.set(facts.id, facts);
+   const agent = agentMirror.get(facts.id);
+@@ -2529,4 +2659,5 @@ function applyAgentFacts(facts) {
+     agent.session.header.parentSession = facts.parentSessionId;
+     agent.session.header.cwd = facts.cwd;
++    agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
+   }
+ }
+@@ -2698,5 +2829,16 @@ function makeSubagentsProjection() {
+     },
+     namesOf(agent) {
+-      return hostServiceCall('subagents/namesOf', { agentId: agentIdOf(agent) });
++      const unavailable = () => Object.assign(new Error('subagent tree access requires the exact live caller'), {
++        name: 'SubagentError',
++        code: 'UNAUTHORIZED',
++      });
++      if (agentMirror.get(agent?.id) !== agent || agent === undefined) throw unavailable();
++      const link = subagentMirror.links.get(agent.id);
++      if (link === undefined) {
++        if (agentFactsById.get(agent.id)?.isSubagent || agent.session.header.parentSession) throw unavailable();
++        return { self: 'lead' };
++      }
++      if (!agentMirror.has(link.rootId)) throw unavailable();
++      return { self: agent.id, parent: link.parentId === link.rootId ? 'lead' : link.parentId };
+     },
+     list() {
+@@ -2856,4 +2998,7 @@ function makeToolsProjection() {
+       return definitions(scope).has(name);
+     },
++    getAll(scope) {
++      return [...definitions(scope).values()].map(record => record.definition);
++    },
+     *entries(scope) {
+       for (const [name, record] of definitions(scope)) {
+@@ -2947,5 +3092,5 @@ function makeCommandsProjection() {
+       }
+       const callbackId = `command-cb-${nextCallbackId++}`;
+-      commandCallbacks.set(callbackId, definition);
++      commandCallbacks.set(callbackId, { definition, activation });
+       registrations.set(definition.name, { definition, callbackId });
+       if (routingKey !== undefined) scoped.set(routingKey, registrations);
+@@ -3392,4 +3537,9 @@ function makeSystemPromptProjection() {
+   const sections = new Map();
+   const contexts = new Map();
++  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
++  const visibleNamed = (layers, scope) => new Map([
++    ...(layers.get(undefined) ?? []),
++    ...(layers.get(scopeOf(scope)) ?? []),
++  ]);
+   const variables = new Map();
+   const suppressed = new Set();
+@@ -3400,5 +3550,5 @@ function makeSystemPromptProjection() {
+     for (const listener of [...listeners]) listener(version);
+   };
+-  const registerNamed = (map, kind, item) => {
++  const registerNamed = (layers, kind, item) => {
+     if (!item || typeof item !== 'object') {
+       throw new TypeError(`systemPrompt.${kind} expects an object`);
+@@ -3410,4 +3560,11 @@ function makeSystemPromptProjection() {
+       throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+     }
++    const activation = activationContext.getStore();
++    const key = activation?.commandScope;
++    let map = layers.get(key);
++    if (!map) {
++      map = new Map();
++      layers.set(key, map);
++    }
+     if (map.has(item.name)) {
+       throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+@@ -3420,7 +3577,8 @@ function makeSystemPromptProjection() {
+       disposed = true;
+       if (map.get(item.name) === item) map.delete(item.name);
++      if (map.size === 0) layers.delete(key);
+       changed();
+     };
+-    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
++    activation?.disposers.push(dispose);
+     return dispose;
+   };
+@@ -3502,10 +3660,11 @@ function makeSystemPromptProjection() {
+     },
+     refreshContext(name) {
++      const visible = visibleNamed(contexts);
+       if (name !== undefined) {
+-        const context = contexts.get(name);
++        const context = visible.get(name);
+         if (context === undefined) throw new Error(`prompt context "${name}" is not registered`);
+         context.refreshAt = Date.now();
+       } else {
+-        for (const context of contexts.values()) context.refreshAt = Date.now();
++        for (const context of visible.values()) context.refreshAt = Date.now();
+       }
+       changed();
+@@ -3530,10 +3689,11 @@ function makeSystemPromptProjection() {
+         else completeSections.push(spec);
+       };
+-      for (const spec of sections.values()) addSpec('section', spec);
+-      for (const spec of contexts.values()) addSpec('context', spec);
++      for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
++      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
+       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+       completeSections.sort(byOrder);
+       runtimeContexts.sort(byOrder);
+       const blocks = [];
++      const assembledSections = [];
+       const assembledContexts = [];
+       const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
+@@ -3542,4 +3702,13 @@ function makeSystemPromptProjection() {
+         let text = await resolveText(spec.text, inputWithContext);
+         text = spec.interpolate === false ? text : interpolate(text, contextValues);
++        assembledSections.push({
++          name: spec.name,
++          order: spec.order,
++          text,
++          interpolate: false,
++          complete: spec.complete,
++          replacement: spec.replacement,
++          retire: spec.retire,
++        });
+         if (text.length > 0) blocks.push(text);
+       }
+@@ -3555,5 +3724,5 @@ function makeSystemPromptProjection() {
+         if (next !== undefined) tools = next;
+       }
+-      return { text: blocks.join('\n\n'), tools, contexts: assembledContexts, variables: contextValues };
++      return { text: blocks.join('\n\n'), tools, sections: assembledSections, contexts: assembledContexts, variables: contextValues };
+     },
+     tools(callback) {
+@@ -4544,4 +4713,10 @@ const FIBER_STATE = Object.freeze({
+   UNLOADING: 5,
+ });
++
++function assertBridgeFiberActive() {
++  if (this.uid !== null) return;
++  throw Object.assign(new Error('cannot create effect on inactive context'), { code: 'INACTIVE_EFFECT' });
++}
++
+ const loaderEntries = new Map();
+ const activationLoaderEntries = new Map();
+@@ -4638,4 +4813,5 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
+     uid: nextLoaderFiberUid++,
+     state: FIBER_STATE.ACTIVE,
++    parent: getWorkerRootContext(),
+     runtime: {
+       name: entry.options.name,
+@@ -4649,4 +4825,5 @@ function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, c
+     entry,
+     inject: Object.create(null),
++    assertActive: assertBridgeFiberActive,
+     resolveConfig(candidate) {
+       if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
+@@ -4769,4 +4946,5 @@ function getWorkerRootContext() {
+   });
+   Object.assign(root, {
++    fiber: { uid: 0, state: FIBER_STATE.ACTIVE, parent: root, ctx: root, assertActive: assertBridgeFiberActive },
+     loader: makeBridgeLoaderProjection(),
+     logger: rootLogger,
+@@ -4831,4 +5009,13 @@ function installBridgeProjections(scope, scopeServices) {
+     serviceOwners.set('webServer', 'bridge-projection');
+   }
++  if (names.includes('webApp') && serviceRegistry.webApp === undefined) {
++    serviceRegistry.webApp = {
++      getAdvertisedUrl() {
++        if (webAppUrl === undefined) throw new Error('Web App listener is not ready');
++        return webAppUrl;
++      },
++    };
++    serviceOwners.set('webApp', 'bridge-projection');
++  }
+   if (names.includes('connection') && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+@@ -4920,4 +5107,5 @@ function handleEval(params) {
+   configureBridgeLoaderBaseUrl(scope);
+   const { ctxObj } = makeContextView(scope, effectiveEnv);
++  if (configEvalAnchor !== null) ctxObj.baseUrl = pathToFileURL(configEvalAnchor).href;
+   const evalCtx = new Proxy(ctxObj, {
+     get(target, prop) {
+@@ -5218,5 +5406,6 @@ async function handleActivate(params) {
+   const isolationRealms = Object.assign(Object.create(null), scope?.isolationRealms);
+   const shouldCaptureService = (ctx, key, scoped) =>
+-    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key]);
++    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])
++    || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));
+   const activation = {
+     disposers: [],
+@@ -5320,5 +5509,9 @@ async function handleActivate(params) {
+       const scoped = lookupScopedService(this, name);
+       const value = scoped !== undefined || hasIsolationBoundary(this, name) ? scoped : lookup(name);
+-      return activation.commandScope === undefined ? value : tracePresetService(this, value);
++      const invocation = invocationContext.getStore();
++      if (name === 'workingDirectory' && value !== undefined && invocation?.workingDirectory) {
++        return invocation.workingDirectory;
++      }
++      return activation.commandScope === undefined ? value : tracePresetService(this, serviceForCaller(this, name, value));
+     },
+     set(name, value) {
+@@ -5591,4 +5784,5 @@ async function handleActivate(params) {
+         entry: pluginCtx.fiber?.entry,
+         inject: Object.create(null),
++        assertActive: assertBridgeFiberActive,
+         async await() { return childReady; },
+         async dispose() { await disposeChild(); },
+@@ -5605,5 +5799,5 @@ async function handleActivate(params) {
+             }
+             const scoped = lookupScopedService(receiver, prop);
+-            if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) return scoped;
++            if (scoped !== undefined || hasIsolationBoundary(receiver, prop)) return serviceForCaller(receiver, prop, scoped);
+             if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+           }
+@@ -5635,4 +5829,5 @@ async function handleActivate(params) {
+         childActivation.active = false;
+         childFiber.state = FIBER_STATE.DISPOSED;
++        childFiber.uid = null;
+         unregisterChildRuntime?.();
+         await runDisposers(childActivation);
+@@ -5890,4 +6085,6 @@ async function handleActivate(params) {
+   }
+ 
++  const presetScope = retainPresetScope(activation.commandScope, activation);
++  pluginCtx[presetScopeContext] = presetScope;
+   const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+   activation.loaderEntry = loaderEntry;
+@@ -5898,6 +6095,6 @@ async function handleActivate(params) {
+   try {
+     let applyCtx = proxiedCtx;
+-    if (activation.commandScope !== undefined) {
+-      const target = resolveSpecifier(specifier, baseUrl);
++    const target = presetScope === undefined ? undefined : resolveSpecifier(specifier, baseUrl);
++    if (target?.startsWith('file:')) {
+       let scopeTarget;
+       try {
+@@ -5908,6 +6105,5 @@ async function handleActivate(params) {
+       if (scopeTarget) {
+         const { createScope } = await import(pathToFileURL(scopeTarget).href);
+-        const key = acquirePresetScopeKey(activation.commandScope, registerDisposer);
+-        applyCtx = createScope(proxiedCtx, key).ctx;
++        applyCtx = createScope(proxiedCtx, presetScope.oracleKey).ctx;
+         serviceHostCtx = applyCtx;
+         loaderEntry.ctx = loaderEntry.fiber.ctx = applyCtx;
+@@ -5940,5 +6136,8 @@ async function handleActivate(params) {
+   } catch (error) {
+     activation.active = false;
+-    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
++    if (loaderEntry.fiber) {
++      loaderEntry.fiber.state = FIBER_STATE.FAILED;
++      loaderEntry.fiber.uid = null;
++    }
+     await runDisposers(activation);
+     activationLoaderEntries.delete(activationId);
+@@ -5987,4 +6186,21 @@ async function handleDispose(params) {
+ const activeInvocations = new Map();
+ 
++async function handleInvokeCordisInspect({ invocationId, request }) {
++  const inspect = serviceRegistry.cordisInspect;
++  if (!inspect) throw new Error('Cordis inspection is unavailable');
++  if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
++  if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
++  const controller = new AbortController();
++  activeInvocations.set(invocationId, controller);
++  try {
++    const { platform, provider, method, input, agent } = request;
++    const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
++    return { data: sanitizeJson(result) };
++  } catch (error) {
++    return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
++  } finally {
++    activeInvocations.delete(invocationId);
++  }
++}
+ async function handleInvoke(params) {
+   const { callbackId, invocationId, kind, args, exec, value } = params;
+@@ -6012,19 +6228,7 @@ async function handleInvoke(params) {
+   const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+   const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+-  const agentFacts = facts.agent ?? undefined;
+-  let agent = agentFacts;
+-  if (agentFacts && typeof agentFacts === 'object') {
+-    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
+-    const session = Object.assign({}, sessionFacts, {
+-      requestHeader() {
+-        return sessionFacts.requestHeader ?? null;
+-      },
+-    });
+-    agent = Object.assign({}, agentFacts, { session });
+-  }
+   const execShim = Object.assign({}, facts, {
+     rootCallId: facts.rootCallId ?? facts.callId,
+     arguments: args,
+-    agent,
+     token,
+     parent,
+@@ -6041,5 +6245,32 @@ async function handleInvoke(params) {
+   const invokeBody = async () => {
+     try {
+-      const result = await definition.execute(args, execShim);
++      const agentFacts = facts.agent ?? undefined;
++      let agent;
++      if (agentFacts && typeof agentFacts === 'object') {
++        const sessionFacts = agentFacts.session ?? {};
++        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
++          const live = await hostServiceCall('agents/resolveToolAgent', {
++            agentId: agentFacts.id,
++            scopeKey: agentFacts.scopeKey,
++          });
++          if (!live) throw new Error('the calling agent is no longer live');
++          applyAgentFacts(live);
++          agent = mirrorAgent(live.id);
++          agent.session.id = sessionFacts.id;
++          agent.session.workingDirectory = sessionFacts.workingDirectory;
++          agent.session.header.id = sessionFacts.header?.id;
++        } else {
++          const session = Object.assign({}, sessionFacts);
++          agent = Object.assign({}, agentFacts, { session });
++        }
++        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
++      }
++      controller.signal.throwIfAborted();
++      execShim.agent = agent;
++      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
++      const result = await invocationContext.run(
++        { invocationId, exec: execShim, workingDirectory },
++        () => definition.execute(args, execShim),
++      );
+       return {
+         value: sanitizeJson(result),
+@@ -6053,13 +6284,14 @@ async function handleInvoke(params) {
+     }
+   };
+-  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
++  return await invokeBody();
+ }
+ 
+ async function handleInvokeCommand(params) {
+   const { callbackId, invocationId, facts } = params;
+-  const definition = commandCallbacks.get(callbackId);
+-  if (!definition) {
++  const record = commandCallbacks.get(callbackId);
++  if (!record || record.activation?.active === false) {
+     throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+   }
++  const { definition } = record;
+   if (typeof definition.handler !== 'function') {
+     throw new Error(`command callback ${callbackId} has no handler`);
+@@ -6076,5 +6308,5 @@ async function handleInvokeCommand(params) {
+       signal: controller.signal,
+     };
+-    const result = await definition.handler(invocation);
++    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+     return sanitizeJson(result);
+   } finally {
+@@ -6126,4 +6358,5 @@ async function serializeWebRouteResponse(response) {
+ // this default in installBridgeProjections.
+ let bridgeBindHost = '127.0.0.1';
++let webAppUrl;
+ 
+ function isLoopbackBindHost(host) {
+@@ -6733,9 +6966,51 @@ function projectRuntimeContextMessage(session, sections) {
+ }
+ 
++function preStepInbox(nextStep, edits) {
++  return {
++    nextStep,
++    prepend(target, message) {
++      if (target !== 'next-step') throw new Error(`unsupported pre-step inbox target ${target}`);
++      nextStep.unshift(message);
++      edits.push({ kind: 'prepend', message });
++    },
++    replace(id, message) {
++      const index = nextStep.findIndex((pending) => pending.id === id);
++      if (index < 0) return false;
++      nextStep[index] = message;
++      edits.push({ kind: 'replace', id, message });
++      return true;
++    },
++    remove(id) {
++      const index = nextStep.findIndex((pending) => pending.id === id);
++      if (index < 0) return false;
++      nextStep.splice(index, 1);
++      edits.push({ kind: 'remove', id });
++      return true;
++    },
++  };
++}
++
+ async function handleInvokePreStep(params) {
+   const session = applySessionEventsToMirror(params.agentId, params);
+   const agent = mirrorAgent(params.agentId);
++  agent.routingKey = params.routingKey ?? undefined;
+   const controller = new AbortController();
+   const invocationId = params.invocationId;
++  let appends = Promise.resolve();
++  const inboxEdits = [];
++  const inbox = preStepInbox(params.nextStepInbox ?? [], inboxEdits);
++  const invocation = {
++    agentId: agent.id,
++    invocationId,
++    inbox,
++    appendSessionEvent(kind, data) {
++      const eventData = sanitizeJson(data);
++      appends = appends.then(async () => {
++        const sessionEvents = await hostInvoke('session', 'append', { kind, data: eventData, from: session.seq });
++        applySessionEventsToMirror(agent.id, { sessionEvents });
++      });
++      void appends.catch(() => undefined);
++    },
++  };
+   if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
+   try {
+@@ -6752,7 +7027,7 @@ async function handleInvokePreStep(params) {
+     // callback exactly as the oracle's agent loop constructs it.
+     let fallbackMessages = [...(params.fallbackMessages ?? [])];
+-    if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')
+-        && serviceRegistry.systemPrompt !== undefined) {
+-      const assembly = await serviceRegistry.systemPrompt.assemble({
++    let promptSections = [];
++    if (serviceRegistry.systemPrompt !== undefined) {
++      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+         agent,
+         session,
+@@ -6760,7 +7035,12 @@ async function handleInvokePreStep(params) {
+         signal: controller.signal,
+         modelSelection: params.modelSelection,
+-      });
+-      const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+-      if (runtime !== undefined) fallbackMessages.push(runtime);
++        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
++      }));
++      await appends;
++      promptSections = assembly.sections;
++      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
++        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
++        if (runtime !== undefined) fallbackMessages.push(runtime);
++      }
+     }
+     const fallback = () => ({
+@@ -6769,5 +7049,12 @@ async function handleInvokePreStep(params) {
+       startsRequestSeries: false,
+     });
+-    const decision = await workerEvents.waterfall({}, 'agent/pre-step', payload, fallback);
++    const receiver = {
++      [CORDIS_FILTER_SYMBOL](ctx) {
++        const scope = presetScopeOf(ctx);
++        return scope === undefined || scope.key === agent.routingKey;
++      },
++    };
++    const decision = await invocationContext.run(invocation, () =>
++      workerEvents.waterfall(receiver, 'agent/pre-step', payload, fallback));
+     if (session?.seq !== undefined) {
+       // Ensure worker session projections observed the complete suffix before
+@@ -6775,7 +7062,11 @@ async function handleInvokePreStep(params) {
+       session.seq = Math.max(session.seq, session.events.length);
+     }
+-    return { decision: sanitizeJson(decision) };
++    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+   } finally {
+-    if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
++    try {
++      await appends;
++    } finally {
++      if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
++    }
+   }
+ }
+@@ -6844,6 +7135,11 @@ rl.on('line', async (line) => {
+     } else if (method === 'invokePreStep') {
+       result = await handleInvokePreStep(params);
++    } else if (method === 'setWebAppUrl') {
++      webAppUrl = params.url;
++      result = null;
+     } else if (method === 'invoke') {
+       result = await handleInvoke(params);
++    } else if (method === 'invokeCordisInspect') {
++      result = await handleInvokeCordisInspect(params);
+     } else if (method === 'invokeCommand') {
+       result = await handleInvokeCommand(params);
+@@ -6888,4 +7184,54 @@ mod tests {
+     use std::time::{SystemTime, UNIX_EPOCH};
+ 
++    #[tokio::test]
++    async fn cordis_inspect_calls_the_live_worker_registry() {
++        let bridge = NodeJsBridge::default();
++        let directory = probe_dir("inspect");
++        let plugin = directory.join("inspect.mjs");
++        fs::write(&plugin, r#"
++export function apply(ctx) {
++  ctx.provide('cordisInspect', {
++    list() { return [{ id: 'live-provider' }]; },
++    async query(platform, provider, method, input, agent, signal) {
++      signal.throwIfAborted();
++      if (method !== 'read') {
++        throw Object.assign(new Error('Unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
++      }
++      return { platform, provider, input, agentId: agent.id };
++    },
++  });
++}
++"#).unwrap();
++        let activation = bridge.activate_plugin(
++            &JsPluginSpec::new("inspect", plugin.to_string_lossy().into_owned()),
++            &EvalScope::default(),
++        ).await.unwrap();
++        assert_eq!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.unwrap()["data"], json!([{ "id": "live-provider" }]));
++        let mut request = json!({
++            "kind": "query", "platform": "host", "provider": "live-provider", "method": "read", "input": 42,
++            "agent": { "id": "agent" },
++        });
++        let result = bridge.invoke_cordis_inspect("inspect-test", request.clone()).await.unwrap();
++        assert_eq!(result["data"], json!({ "platform": "host", "provider": "live-provider", "input": 42, "agentId": "agent" }));
++        request["method"] = json!("missing");
++        let result = bridge.invoke_cordis_inspect("inspect-test", request).await.unwrap();
++        assert_eq!(result["error"]["code"], "INSPECT_METHOD_NOT_FOUND");
++        bridge.dispose_plugin(&activation.activation_id).await.unwrap();
++        assert!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.is_err());
++        let _ = fs::remove_dir_all(directory);
++    }
++
++    #[tokio::test]
++    async fn web_app_advertises_the_listener_url_to_plugins() {
++        let bridge = NodeJsBridge::default();
++        let scope = EvalScope {
++            service_names: vec!["webApp".to_owned()],
++            ..EvalScope::default()
++        };
++        bridge.set_web_app_url("https://example.test:8943/web/").await.unwrap();
++        let value = bridge.eval_expression("ctx.webApp.getAdvertisedUrl()", &scope).await.unwrap();
++        assert_eq!(value, EvalValue::Value(json!("https://example.test:8943/web/")));
++    }
++
+     #[tokio::test]
+     async fn eval_installs_session_projection_listeners_without_an_activation() {
+@@ -7217,4 +7563,76 @@ export async function apply(ctx) {
+ const scope = { services: {}, serviceNames: [], env: {} };
+ try {
++  const scopedPlugin = 'data:text/javascript,' + encodeURIComponent(`
++    export function apply(ctx, config) {
++      ctx.fiber.assertActive();
++      ctx.provide('presetService', config.value);
++      ctx.commands.register({
++        name: 'preset-test',
++        description: config.value,
++        handler: () => config.value,
++      });
++    }
++  `);
++  const scopedConsumer = 'data:text/javascript,' + encodeURIComponent(`
++    export function apply(ctx, config) {
++      if (ctx.presetService !== config.value || ctx.get('presetService') !== config.value)
++        throw new Error('consumer observed another preset service');
++      if (ctx.commands.find(undefined, 'preset-test')?.description !== config.value)
++        throw new Error('consumer observed another preset command');
++    }
++  `);
++  const publish = (id, specifier, key, value) => handleActivate({
++    activationId: id, id, specifier, config: { value },
++    scope: {
++      ...scope,
++      services: key === undefined ? {} : { agentPresetRoutingScope: key },
++      serviceNames: ['commands'],
++    },
++  });
++  await publish('global-test', scopedPlugin, undefined, 'global');
++  const firstPreset = await publish('preset-first', scopedPlugin, 1, 'first');
++  const firstFiber = activations.get('preset-first').loaderEntry.fiber;
++  const rootFiber = firstFiber.parent.fiber;
++  if (rootFiber.parent.fiber !== rootFiber) throw new Error('bridge fiber ancestry has no root');
++  await publish('preset-second', scopedPlugin, 2, 'second');
++  await publish('preset-consumer', scopedConsumer, 2, 'second');
++  const callbackId = firstPreset.commandCaptures[0].callbackId;
++  if (await handleInvokeCommand({ callbackId }) !== 'first') throw new Error('wrong preset callback');
++  await handleDispose({ activationId: 'preset-first' });
++  try {
++    firstFiber.assertActive();
++    throw new Error('disposed fiber remained active');
++  } catch (error) {
++    if (error.code !== 'INACTIVE_EFFECT') throw error;
++  }
++  if (commandCallbacks.has(callbackId) || presetScopes.has(1)) throw new Error('disposed preset leaked');
++  applyAgentSnapshot([{ id: 'agent-fiber-test' }]);
++  const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
++  agentFiber.assertActive();
++  const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
++  if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
++  mirrorSessionFacts('agent-fiber-test', {});
++  if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
++  applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
++  applySubagentSnapshot({ children: [{
++    childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
++  }] });
++  const subagents = makeSubagentsProjection();
++  if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
++      || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
++    throw new Error('subagent names must be resolved synchronously from the mirror');
++  }
++  applySubagentSnapshot({});
++  applyAgentSnapshot([]);
++  try {
++    agentFiber.assertActive();
++    throw new Error('removed agent fiber remained active');
++  } catch (error) {
++    if (error.code !== 'INACTIVE_EFFECT') throw error;
++  }
++  await publish('preset-consumer-after-disposal', scopedConsumer, 2, 'second');
++  await handleDispose({ activationId: 'preset-second' });
++  await publish('preset-consumer-global-fallback', scopedConsumer, 2, 'global');
++
+   await handleActivate({
+     activationId: 'activation-memory-test',
+@@ -7271,4 +7689,105 @@ try {
+     throw new Error('unknown context order allocated a dynamic cache entry');
+   }
++  const addPrompt = (text) => {
++    prompt.section({ name: 'tool:read', order: 1000, text });
++    prompt.context({ name: 'subagent:identity', order: 100, text });
++  };
++  addPrompt('root');
++  const first = { commandScope: 11, disposers: [], promptSectionCaptures: [] };
++  const second = { commandScope: 12, disposers: [], promptSectionCaptures: [] };
++  activationContext.run(first, () => addPrompt('first'));
++  activationContext.run(second, () => addPrompt('second'));
++  let sameScopeRejected = false;
++  try {
++    activationContext.run(first, () => addPrompt('duplicate'));
++  } catch (error) {
++    sameScopeRejected = error.message.includes('prompt section name conflict');
++  }
++  if (!sameScopeRejected
++      || (await prompt.assemble({ scope: 11 })).text !== 'first\n\nfirst'
++      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond'
++      || (await prompt.assemble()).text !== 'root\n\nroot') {
++    throw new Error('prompt registrations did not isolate by preset scope');
++  }
++  for (const dispose of first.disposers.reverse()) dispose();
++  if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
++      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
++    throw new Error('disposed prompt registrations leaked across preset scopes');
++  }
++  serviceRegistry.cordisInspect = {
++    list: () => [{ id: 'tools', platform: 'host' }],
++    async query(platform, provider, method, input, agent, signal) {
++      if (method === 'unknown') throw Object.assign(new Error('unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
++      return { platform, provider, method, input, agent, aborted: signal.aborted };
++    },
++  };
++  const directory = await handleInvokeCordisInspect({ request: { kind: 'list' } });
++  const query = { kind: 'query', platform: 'host', provider: 'tools', method: 'list', input: null, agent: { id: 'agent', routingKey: 12 } };
++  const result = await handleInvokeCordisInspect({ invocationId: 'inspect-test', request: query });
++  const failure = await handleInvokeCordisInspect({ invocationId: 'inspect-test-error', request: { ...query, method: 'unknown' } });
++  if (directory.data[0].id !== 'tools' || result.data.agent.routingKey !== 12
++      || result.data.aborted || failure.error.code !== 'INSPECT_METHOD_NOT_FOUND'
++      || activeInvocations.size !== 0) {
++    throw new Error('Cordis inspection bridge lost provider, agent, or error facts');
++  }
++
++  serviceRegistry.agents = makeAgentsProjection();
++  serviceOwners.set('agents', 'bridge-projection');
++  const live = { id: 'live-agent', scopeKey: '1', isSubagent: true };
++  hostServiceCall = async (service, params) =>
++    service === 'agents/resolveToolAgent' && params.agentId === live.id && params.scopeKey === live.scopeKey
++      ? { ...live } : null;
++  toolCallbacks.set('agent-identity-test', {
++    execute(_args, exec) {
++      return exec.agent === serviceRegistry.agents.get(live.id) && exec.agent.session.header.origin === 'subagent';
++    },
++  });
++  const invocation = {
++    callbackId: 'agent-identity-test',
++    invocationId: 'agent-identity-invocation',
++    exec: { agent: { id: live.id, scopeKey: live.scopeKey } },
++  };
++  if (!(await handleInvoke(invocation)).value) throw new Error('tool agent did not match the roster');
++  const previousAgent = serviceRegistry.agents.get(live.id);
++  live.scopeKey = '2';
++  let staleRejected = false;
++  try {
++    await handleInvoke(invocation);
++  } catch (error) {
++    staleRejected = error.message.includes('no longer live');
++  }
++  invocation.exec.agent.scopeKey = live.scopeKey;
++  if (!staleRejected || !(await handleInvoke(invocation)).value
++      || previousAgent === serviceRegistry.agents.get(live.id) || activeInvocations.size !== 0) {
++    throw new Error('tool agent identity survived its generation');
++  }
++  const answer = { answers: [{ id: 'pick', selected: ['Alpha'] }] };
++  hostInvoke = async (service, name, request) => {
++    if (service !== 'waterfall' || name !== 'user-questions/request'
++        || request.agent || request.signal || request.callId !== 'test-call') {
++      throw new Error('invalid scoped waterfall projection');
++    }
++    return { value: answer };
++  };
++  const localCalls = [];
++  const remove = registerEventListener('user-questions/request', (_request, next) => {
++    localCalls.push('before-forwarding');
++    return next();
++  });
++  toolCallbacks.set('question-waterfall-test', {
++    async execute(_args, exec) {
++      return await workerEvents.waterfall({}, 'user-questions/request', {
++        agent: exec.agent, signal: exec.signal, questions: [{ id: 'pick', question: 'Pick one' }],
++      }, () => { throw new Error('unexpected delegation'); });
++    },
++  });
++  const question = await handleInvoke({
++    ...invocation, callbackId: 'question-waterfall-test',
++    exec: { ...invocation.exec, callId: 'test-call' },
++  });
++  remove();
++  if (question.value.answers?.[0]?.selected?.[0] !== 'Alpha' || localCalls.length !== 1) {
++    throw new Error('scoped Host waterfall did not settle after local listeners');
++  }
+   console.log('worker-memory-assertions-passed');
+   process.exit(0);
+@@ -7283,5 +7802,6 @@ try {
+             serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+         let script = format!("{WORKER_SCRIPT}\n{driver}")
+-            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
++            .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
++            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", "null");
+         let output = std::process::Command::new("node")
+             .args(["--input-type=module", "-e", &script])

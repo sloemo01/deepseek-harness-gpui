@@ -1,0 +1,459 @@
+## packages/client/ui-commands/src/client/service.ts around 'await this.directory.ensureReady(session.sessionId, signal)' (line 292)
+285: 
+286:   /**
+287:    * Restore column: the space column's answer once the session's catalog is
+288:    * ready (a warmup failure rejects). It only resolves; nothing is invoked or
+289:    * executed.
+290:    */
+291:   private async matchClaim(session: ClientSessionContext, token: string, signal: AbortSignal): Promise<CommandClaim | undefined> {
+292:     await this.directory.ensureReady(session.sessionId, signal)
+293:     return this.claimOf(session, token)
+294:   }
+295: 
+296:   /** The host leadingInput claim a token names in the hot catalog; popup and action kinds never claim. */
+297:   private claimOf(session: ClientSessionContext, token: string): CommandClaim | undefined {
+298:     if (!token.startsWith('/')) return undefined
+299:     if (this.live.contributions.has(token.slice(1))) return undefined
+
+## packages/client/ui-commands/src/client/service.ts around 'this.runDetached(desc, session, canonical)' (line 366)
+359:     if (desc.input !== undefined) {
+360:       if (envelope.attachments > 0 && desc.input.attachments !== true) refuseAttachments()
+361:       return { claim: this.leadingClaim(desc, session, token.slice(1)) }
+362:     }
+363:     if (!bare) return undefined
+364:     if (envelope.attachments > 0) refuseAttachments()
+365:     this.consumeVia(session.sessionId, { via: 'enter', token })
+366:     this.runDetached(desc, session, canonical)
+367:     return 'handled'
+368:   }
+369: 
+370:   /**
+371:    * Invoke one contribution or decoration (menu pick / bare enter): open the
+372:    * session's popup, or consume the token and run the action.
+373:    */
+
+## packages/client/ui-commands/src/client/service.ts around "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }" (line 427)
+420:   private async execute(
+421:     session: ClientSessionContext,
+422:     line: string,
+423:     attachments: readonly SubmitAttachment[] = [],
+424:   ): Promise<SubmitOutcome> {
+425:     const result = await this.ctx.remote.commands.execute(session.sessionId, line, attachments)
+426:     if (!result.ok) throw new Error(`command.execute failed: ${result.error.code}: ${result.error.message}`)
+427:     if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }
+428:     this.notifyExecuted(session.sessionId, submittedCommandName(line), result.value.result)
+429:     // A submission consumes its attachments only after handler success; an
+430:     // error outcome keeps the draft and attachments in the composer.
+431:     if (attachments.length > 0 && result.value.result.kind === 'error') {
+432:       return { kind: 'error', text: result.value.result.text }
+433:     }
+434:     return { kind: 'success' }
+
+## packages/client/ui-commands/src/client/service.ts around 'private runDetached' (line 468)
+461:    * Fire-and-forget execute for the internal ('handled') paths. Outcomes are
+462:    * NOT surfaced here: the host executor durably logs the command lifecycle
+463:    * (`command/run`/`command/done`), and the mux-broadcast events render as a
+464:    * persistent flow node on every tab. Only an admission failure — which never
+465:    * entered a handler and therefore never logged — falls back to the composer
+466:    * notice as immediate feedback.
+467:    */
+468:   private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+469:     void this.execute(session, line).then(
+470:       (outcome) => {
+471:         // matched:false maps to an error outcome with no logged lifecycle.
+472:         if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+473:       },
+474:       (error: unknown) => {
+475:         this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+
+## packages/client/ui-commands/src/client/service.ts around "if (outcome.kind === 'error') this.noticeFor" (line 472)
+465:    * entered a handler and therefore never logged — falls back to the composer
+466:    * notice as immediate feedback.
+467:    */
+468:   private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+469:     void this.execute(session, line).then(
+470:       (outcome) => {
+471:         // matched:false maps to an error outcome with no logged lifecycle.
+472:         if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+473:       },
+474:       (error: unknown) => {
+475:         this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+476:       },
+477:     )
+478:   }
+479: 
+
+## packages/client/ui-commands/src/client/service.ts around 'submit: (args, _actx, attachments) => this.execute(session, line + args, attachments)' (line 405)
+398:     const token = `/${shown} `
+399:     const line = `/${desc.name} `
+400:     return {
+401:       name: desc.name,
+402:       token,
+403:       ...(desc.input !== undefined ? { hint: desc.input.hint } : {}),
+404:       ...(desc.input?.attachments === true ? { attachments: true } : {}),
+405:       submit: (args, _actx, attachments) => this.execute(session, line + args, attachments),
+406:     }
+407:   }
+408: 
+409:   /**
+410:    * The command.execute transaction, addressed to the session's agent — pure
+411:    * admission semantics. An unmatched line reports an error outcome (the
+412:    * composer's immediate admission feedback); an admitted command reports
+
+## packages/client/ui-commands/src/client/directory.ts around 'async ensureReady' (line 136)
+129:    * adjudication "directory must be reached" rule): ready returns at once;
+130:    * cold/failed launch a fresh pull; pending joins the flying one. Rejects
+131:    * when the awaited pull fails or the signal aborts.
+132:    * @param sessionId - session key.
+133:    * @param signal - attempt-scoped abort (the SubmitAttempt signal).
+134:    * @returns the hot command snapshot.
+135:    */
+136:   async ensureReady(sessionId: SessionId, signal: AbortSignal): Promise<readonly CommandDescriptor[]> {
+137:     const entry = this.entry(sessionId)
+138:     while (true) {
+139:       if (entry.state === 'ready') return entry.commands
+140:       if (entry.state !== 'pending') void this.refresh(sessionId)
+141:       await settled(entry, signal)
+142:       if (entry.state === 'failed') {
+143:         throw new Error(`command directory warmup failed: ${entry.lastError instanceof Error ? entry.lastError.message : String(entry.lastError)}`)
+
+## packages/client/ui-commands/src/client/directory.ts around 'void this.refresh(sessionId)' (line 75)
+68:    * @param sessionId - Session whose effective command composition changed.
+69:    */
+70:   resetSession(sessionId: SessionId): void {
+71:     const entry = this.entry(sessionId)
+72:     entry.state = 'cold'
+73:     entry.commands = []
+74:     entry.lastError = undefined
+75:     void this.refresh(sessionId)
+76:   }
+77: 
+78:   /**
+79:    * Hard reset on reconnect: every entry drops its snapshot (the agent world
+80:    * may have changed shape across the generation) and prewarms.
+81:    */
+82:   resetConnected(): void {
+
+## packages/client/ui-commands/src/client/directory.ts around 'throw new Error(`command directory warmup failed' (line 143)
+136:   async ensureReady(sessionId: SessionId, signal: AbortSignal): Promise<readonly CommandDescriptor[]> {
+137:     const entry = this.entry(sessionId)
+138:     while (true) {
+139:       if (entry.state === 'ready') return entry.commands
+140:       if (entry.state !== 'pending') void this.refresh(sessionId)
+141:       await settled(entry, signal)
+142:       if (entry.state === 'failed') {
+143:         throw new Error(`command directory warmup failed: ${entry.lastError instanceof Error ? entry.lastError.message : String(entry.lastError)}`)
+144:       }
+145:       // Still pending (the awaited pull was superseded) → wait for the winner.
+146:     }
+147:   }
+148: 
+149:   private entry(sessionId: SessionId): Entry {
+150:     let entry = this.entries.get(sessionId)
+
+## packages/client/ui-conversation/src/client/input/machine.ts around "if (trimmed.startsWith('/'))" (line 149)
+142:       const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+143:       this.phase = 'submitting'
+144:       return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+145:     }
+146:     const trimmed = draft.trim()
+147:     if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+148:     const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+149:     if (trimmed.startsWith('/')) {
+150:       this.phase = 'adjudicating'
+151:       return [{ type: 'adjudicate', attempt, draft }]
+152:     }
+153:     return this.send(attempt)
+154:   }
+155: 
+156:   private onAdjudicated(
+
+## packages/client/ui-conversation/src/client/input/machine.ts around "return [{ type: 'adjudicate', attempt, draft }]" (line 151)
+144:       return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+145:     }
+146:     const trimmed = draft.trim()
+147:     if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+148:     const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+149:     if (trimmed.startsWith('/')) {
+150:       this.phase = 'adjudicating'
+151:       return [{ type: 'adjudicate', attempt, draft }]
+152:     }
+153:     return this.send(attempt)
+154:   }
+155: 
+156:   private onAdjudicated(
+157:     attempt: SubmitAttempt,
+158:     outcome: Extract<InputEvent, { type: 'adjudicated' }>['outcome'],
+
+## packages/client/ui-conversation/src/client/input/machine.ts around 'private onAdjudicationFailed' (line 178)
+171:     }
+172:     if (outcome === undefined) return this.send(attempt)
+173:     this.inflight = undefined
+174:     this.phase = 'plain'
+175:     return []
+176:   }
+177: 
+178:   private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+179:     if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+180:     this.inflight = undefined
+181:     this.phase = 'plain'
+182:     return [{ type: 'notice', level: 'error', text: message }]
+183:   }
+184: 
+185:   /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+
+## packages/client/ui-conversation/src/client/input/machine.ts around "return [{ type: 'notice', level: 'error', text: message }]" (line 182)
+175:     return []
+176:   }
+177: 
+178:   private onAdjudicationFailed(attempt: SubmitAttempt, message: string): readonly InputEffect[] {
+179:     if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+180:     this.inflight = undefined
+181:     this.phase = 'plain'
+182:     return [{ type: 'notice', level: 'error', text: message }]
+183:   }
+184: 
+185:   /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+186:   private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+187:     const flight = this.inflight
+188:     if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+189:     this.inflight = undefined
+
+## packages/client/ui-conversation/src/client/input/machine.ts around 'private onSubmitSettled' (line 186)
+179:     if (this.phase !== 'adjudicating' || this.inflight?.attempt.seq !== attempt.seq) return []
+180:     this.inflight = undefined
+181:     this.phase = 'plain'
+182:     return [{ type: 'notice', level: 'error', text: message }]
+183:   }
+184: 
+185:   /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+186:   private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+187:     const flight = this.inflight
+188:     if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+189:     this.inflight = undefined
+190:     if (ev.ok) {
+191:       this.phase = 'plain'
+192:       this.claim = undefined
+193:       const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+
+## packages/client/ui-conversation/src/client/input/machine.ts around "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []" (line 139)
+132:   private send(attempt: SubmitAttempt): readonly InputEffect[] {
+133:     this.claim = undefined
+134:     this.phase = 'sending'
+135:     return [{ type: 'default-sink', attempt, draft: attempt.draftSnapshot, mode: attempt.mode }]
+136:   }
+137: 
+138:   private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+139:     if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+140:     const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+141:     if (this.phase === 'claimed' && this.claim !== undefined) {
+142:       const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+143:       this.phase = 'submitting'
+144:       return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+145:     }
+146:     const trimmed = draft.trim()
+
+## packages/client/ui-conversation/src/client/input/machine.ts around "this.phase = 'submitting'" (line 143)
+136:   }
+137: 
+138:   private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+139:     if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+140:     const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+141:     if (this.phase === 'claimed' && this.claim !== undefined) {
+142:       const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+143:       this.phase = 'submitting'
+144:       return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+145:     }
+146:     const trimmed = draft.trim()
+147:     if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+148:     const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+149:     if (trimmed.startsWith('/')) {
+150:       this.phase = 'adjudicating'
+
+## packages/client/ui-conversation/src/client/input/facade.ts around "case 'claimed': return 'claimed'" (line 100)
+93:   }
+94: }
+95: 
+96: /** Guard tier from the machine phase. */
+97: function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+98:   switch (phase) {
+99:     case 'plain': return 'plain'
+100:     case 'claimed': return 'claimed'
+101:     default: return 'frozen' // adjudicating / submitting / sending
+102:   }
+103: }
+104: 
+105: /** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+106: function frozen(phase: InputState['phase']): boolean {
+107:   return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+
+## packages/client/ui-conversation/src/client/input/facade.ts around 'this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev' (line 259)
+252:     if (projectionContentChanged(prev, this.projection)) {
+253:       this.rev += 1
+254:       this.dispatchRun(({ type: 'draft-changed', command: this.projection.command }))
+255:     }
+256:     const caret = this.projection.caret
+257:     if (caret !== null) {
+258:       this.deps.inputTriggers?.()?.track(
+259:         this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+260:       )
+261:     }
+262:   }
+263: 
+264:   // ---- SessionInput face ----
+265: 
+266:   /**
+
+## packages/client/ui-input-trigger/src/client/controller.ts around "if (!state.open) return 'pass'" (line 268)
+261:    * the key without a settling pick (move, close, drill descent, or a
+262:    * pending-refinement no-op), or `pick-highlighted` when the highlighted
+263:    * candidate settled and the menu closed.
+264:    */
+265:   arbitrate(key: ArbitrateKey, composing: boolean): ArbitrateOutcome {
+266:     if (composing || this.disposed) return 'pass'
+267:     const state = this.menu.getSnapshot()
+268:     if (!state.open) return 'pass'
+269:     switch (key) {
+270:       case 'up': {
+271:         this.reduce({ type: 'move', dir: -1 })
+272:         return 'consumed'
+273:       }
+274:       case 'down': {
+275:         this.reduce({ type: 'move', dir: 1 })
+
+## packages/client/ui-input-trigger/src/client/controller.ts around "if (state.highlight === null) return 'pass'" (line 288)
+281:         // settles a candidate, so it cannot consume or rewrite the draft.
+282:         this.rememberDismissed()
+283:         this.stopFetch()
+284:         this.reduce({ type: 'close' })
+285:         return 'consumed'
+286:       }
+287:       case 'enter': {
+288:         if (state.highlight === null) return 'pass'
+289:         // Refinement keeps the previous rows and highlight visible while the
+290:         // next fetch is pending; Enter then neither picks the stale row nor
+291:         // falls through to submit — an explicit no-op until the group is ready.
+292:         const group = state.groups.find(g => g.source === state.highlight?.source)
+293:         if (group === undefined || group.status !== 'ready') return 'consumed'
+294:         this.pick(state.highlight.source, state.highlight.index)
+295:         return 'pick-highlighted'
+
+## packages/client/ui-input-trigger/src/client/controller.ts around "if (group === undefined || group.status !== 'ready') return 'consumed'" (line 293)
+286:       }
+287:       case 'enter': {
+288:         if (state.highlight === null) return 'pass'
+289:         // Refinement keeps the previous rows and highlight visible while the
+290:         // next fetch is pending; Enter then neither picks the stale row nor
+291:         // falls through to submit — an explicit no-op until the group is ready.
+292:         const group = state.groups.find(g => g.source === state.highlight?.source)
+293:         if (group === undefined || group.status !== 'ready') return 'consumed'
+294:         this.pick(state.highlight.source, state.highlight.index)
+295:         return 'pick-highlighted'
+296:       }
+297:       case 'tab': {
+298:         if (state.highlight === null) return 'pass'
+299:         const group = state.groups.find(g => g.source === state.highlight?.source)
+300:         // Pending refinement keeps the stale highlight visible: consume the
+
+## packages/client/ui-input-trigger/src/client/controller.ts around 'this.pick(state.highlight.source, state.highlight.index)' (line 294)
+287:       case 'enter': {
+288:         if (state.highlight === null) return 'pass'
+289:         // Refinement keeps the previous rows and highlight visible while the
+290:         // next fetch is pending; Enter then neither picks the stale row nor
+291:         // falls through to submit — an explicit no-op until the group is ready.
+292:         const group = state.groups.find(g => g.source === state.highlight?.source)
+293:         if (group === undefined || group.status !== 'ready') return 'consumed'
+294:         this.pick(state.highlight.source, state.highlight.index)
+295:         return 'pick-highlighted'
+296:       }
+297:       case 'tab': {
+298:         if (state.highlight === null) return 'pass'
+299:         const group = state.groups.find(g => g.source === state.highlight?.source)
+300:         // Pending refinement keeps the stale highlight visible: consume the
+301:         // gesture rather than pick a stale row or let Tab move focus away.
+
+## packages/client/ui-input-trigger/src/core/menu.ts around 'const allReadyEmpty' (line 78)
+71:     if (g.status !== 'ready') continue
+72:     for (let i = 0; i < g.items.length; i++) out.push({ source: g.source, index: i })
+73:   }
+74:   return out
+75: }
+76: 
+77: /** True when every group is ready with zero items (the auto-close condition). */
+78: const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+79:   groups.every(g => g.status === 'ready' && g.items.length === 0)
+80: 
+81: /**
+82:  * Pure menu reducer. `hit` opens a new generation over the seeded roster
+83:  * (null hit closes); `source-settled` outside the current generation, the
+84:  * open menu, or the roster is dropped; a settlement or failure leaving every
+85:  * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+
+## packages/client/ui-input-trigger/src/core/menu.ts around 'if (allReadyEmpty(groups)) return closed(state)' (line 118)
+111:     case 'source-settled': {
+112:       if (!state.open || ev.generation !== state.generation) return state
+113:       const idx = state.groups.findIndex(g => g.source === ev.source)
+114:       if (idx < 0) return state
+115:       const items: readonly InputTriggerCandidate[] = ev.items ?? []
+116:       const groups = state.groups.map((g, i) =>
+117:         i === idx ? { ...g, status: 'ready' as const, items } : g)
+118:       if (allReadyEmpty(groups)) return closed(state)
+119:       const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+120:       return { ...state, groups, highlight }
+121:     }
+122:     case 'source-failed': {
+123:       if (!state.open || ev.generation !== state.generation) return state
+124:       if (!state.groups.some(g => g.source === ev.source)) return state
+125:       const groups = state.groups.filter(g => g.source !== ev.source)
+
+## packages/client/ui-input-trigger/src/core/menu.ts around 'if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)' (line 126)
+119:       const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+120:       return { ...state, groups, highlight }
+121:     }
+122:     case 'source-failed': {
+123:       if (!state.open || ev.generation !== state.generation) return state
+124:       if (!state.groups.some(g => g.source === ev.source)) return state
+125:       const groups = state.groups.filter(g => g.source !== ev.source)
+126:       if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+127:       const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+128:       return { ...state, groups, highlight }
+129:     }
+130:     case 'move': {
+131:       if (!state.open) return state
+132:       const pos = positions(state.groups)
+133:       if (pos.length === 0) return state
+
+## packages/client/ui-conversation/src/client/input/editor/keymap.ts around "if (handlers.arbitrate('enter', false) !== 'pass')" (line 332)
+325:       if (event !== null && isComposingEvent(event, recentlyComposing)) {
+326:         // The IME consumes this Enter (candidate pick); neither submit nor
+327:         // break the line. No preventDefault: the browser owns the gesture.
+328:         return true
+329:       }
+330:       // Menu-open Enter picks the highlight through arbitration; a
+331:       // no-highlight menu passes down to the submit gesture.
+332:       if (handlers.arbitrate('enter', false) !== 'pass') {
+333:         event?.preventDefault()
+334:         return true
+335:       }
+336:       event?.preventDefault()
+337:       if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+338:       if (!handlers.canSubmit()) return true
+339:       handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+
+## packages/client/ui-conversation/src/client/input/editor/keymap.ts around 'handlers.submit(event?.ctrlKey === true || event?.metaKey === true)' (line 339)
+332:       if (handlers.arbitrate('enter', false) !== 'pass') {
+333:         event?.preventDefault()
+334:         return true
+335:       }
+336:       event?.preventDefault()
+337:       if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+338:       if (!handlers.canSubmit()) return true
+339:       handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+340:       return true
+341:     }, COMMAND_PRIORITY_CRITICAL),
+342:     editor.registerCommand(PASTE_COMMAND, (event) => {
+343:       // Duck-typed: the payload union includes InputEvent, and test engines
+344:       // deliver clipboardData on plain events.
+345:       const clipboardData = (event as ClipboardEvent).clipboardData ?? null
+346:       if (clipboardData === null) return false
+

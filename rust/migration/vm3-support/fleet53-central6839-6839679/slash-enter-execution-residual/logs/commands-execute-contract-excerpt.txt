@@ -1,0 +1,78 @@
+# gpui desktop backend contract exact-candidate excerpt
+$ git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/migration/validation/gpui-desktop-backend-contract.md
+    32	### Commands and interaction
+    33	
+    34	- `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+    35	- `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+    36	- `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+    37	- `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+    38	- `productAnalytics/report` `{event}` is composed.
+    56	## Shell-consumed unary surfaces with no desktop implementation
+    57	
+    58	These are real consumption gaps, not wire-shape defects:
+    59	
+    60	| ID | Endpoint(s) | shell call shape | vm5 implementation requirement |
+    61	|---|---|---|---|
+    62	| GPUI-BC-001 | `account/getNotifications`, `account/getNotificationContent`, `account/reportNotificationEvent` | `{client}` or `{id,client}` / `{id,event,client}` | Implement oracle DeepSeek-account notification validation, polling/content cache lifecycle, locale/client metadata, unauthorized behavior, and reporting semantics. This is substantial, not a route alias. |
+    63	| GPUI-BC-002 | `subagents/prompt` | `{request}` | Implement a live subagent controller and preserve child-session/task event ownership. |
+    64	| GPUI-BC-003 | `subagents/interruptByUser` | `{childSessionId}` | Same live subagent controller. |
+    65	| GPUI-BC-004 | `commands/execute` | `{agentId,line,submittedAttachments}` | Compose a production `CommandAgent` adapter over a live session/agent; do not register a placeholder. |
+    66	| GPUI-BC-005 | `permissionPresets/set` | `{request}` | Bridge real `LiveSession` objects to `PermissionSession` and compose `PermissionPresetService::set_preset` so durable `permission/preset`, sandbox, and approval events are appended exactly once. |
+    67	| GPUI-BC-006 | `agentPresets/select` | `{agent,agentPreset}` | Compose the live-agent lookup resolver and session projection integration documented in `session-controller/src/units/u002/presets.rs`. |
+    68	| GPUI-BC-007 | `skills/list` | `{sessionId}` | Compose `SessionSkillCatalog` with the real skill service/provider. The catalog implementation exists, but backend composition does not wire it. |
+    69	| GPUI-BC-008 | `fileReferences/list` | `{agentId,query}` | Compose a production filesystem/file-reference provider; do not return empty results as a substitute. |
+
+# gpui commands/execute client consumption exact-candidate excerpt
+   340	            #[serde(rename = "agentId")]
+   341	            agent_id: SessionId,
+   342	            line: String,
+   343	            #[serde(rename = "submittedAttachments")]
+   344	            submitted_attachments: Vec<Value>,
+   345	        }
+   346	        // The generated positional wire object names each argument directly; it
+   347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+   348	        // generic unary helper object-shaped without changing the wire contract.
+   349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+   350	        let endpoint = "commands/execute";
+   351	        let body = json!({
+   352	            "type": "client-request",
+   353	            "rpcId": rpc_id,
+   354	            "method": endpoint,
+   355	            "payload": { "args": {
+   356	                "agentId": session_id,
+   357	                "line": line,
+   358	                "submittedAttachments": args,
+   359	            } },
+   360	        });
+   361	        let url = format!(
+   362	            "{}/api/{endpoint}",
+   363	            self.client.base_url().trim_end_matches('/')
+   364	        );
+   365	        let response = self
+   366	            .client
+   367	            .client
+   368	            .post(url)
+   369	            .header(reqwest::header::COOKIE, self.client.cookie())
+   370	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   371	            .json(&body)
+   372	            .send()
+   373	            .await
+   374	            .map_err(transport_error)?;
+   375	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   376	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   377	        match result.get("ok").and_then(Value::as_bool) {
+   378	            Some(true) => Ok(result
+   379	                .get("value")
+   380	                .cloned()
+   381	                .filter(|value| !value.is_null())),
+   382	            Some(false) => {
+   383	                let server_failure: RemoteFailure =
+   384	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   385	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   386	                Err(server_failure)
+   387	            }
+   388	            _ => Err(failure(
+   389	                "gateway/internal",
+   390	                "commands/execute returned an invalid result",
+   391	            )),
+   392	        }

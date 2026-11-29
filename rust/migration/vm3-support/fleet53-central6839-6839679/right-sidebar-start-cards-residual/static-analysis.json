@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-11-29T10:58:23Z",
+  "candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "regions": {
+    "open_dock_page": {
+      "6839679c8d6163bd9a392e397c242a1b385b661f": {
+        "start_line": 14057,
+        "sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c",
+        "bytes": 1341
+      },
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 13902,
+        "sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c",
+        "bytes": 1341
+      },
+      "byte_identical": true
+    },
+    "guide_composition": {
+      "6839679c8d6163bd9a392e397c242a1b385b661f": {
+        "start_line": 16335,
+        "sha256": "359d5b802778680a52676b824823d3a77fece67c7f920a92a434a10562d256f4",
+        "bytes": 19072
+      },
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 16182,
+        "sha256": "a1d87e5f63e5022df85070ab7efacbb76449e4887df89fa564fc1f35273fed27",
+        "bytes": 19148
+      },
+      "byte_identical": false
+    },
+    "post_more_tail": {
+      "6839679c8d6163bd9a392e397c242a1b385b661f": {
+        "start_line": 16763,
+        "sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+        "bytes": 273
+      },
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 16613,
+        "sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+        "bytes": 273
+      },
+      "byte_identical": true
+    },
+    "more_menu_empty_entries": {
+      "6839679c8d6163bd9a392e397c242a1b385b661f": {
+        "start_line": 16695,
+        "sha256": "ce0f9f080ffdea1c56fdfc3c3f8409fa825fb242ee5ad3944fe538329cccd9d0",
+        "bytes": 2298
+      },
+      "94dca89161d346718661593dcac0d0b06be36273": {
+        "start_line": 16545,
+        "sha256": "ce0f9f080ffdea1c56fdfc3c3f8409fa825fb242ee5ad3944fe538329cccd9d0",
+        "bytes": 2298
+      },
+      "byte_identical": true
+    }
+  },
+  "observations": {
+    "fixed_card_ids_in_order": [
+      "guide-entry-files-workspace",
+      "terminal-guide-entry",
+      "guide-entry-more-tools"
+    ],
+    "browser_fixed_card_id_present": false,
+    "files_shortcut_hardcoded_mac": true,
+    "plain_justify_center": true,
+    "oracle_requires_safe_center": true,
+    "open_dock_existing_early_return_before_guide_close": true,
+    "browser_locale_copy_present": true,
+    "browser_locale_en_copy": true,
+    "guide_composition_fleet45_delta_summary": "only icon helper/artwork invocation refactor and added sync_workspace_watch(cx) on files click; fixed card order, hardcoded shortcut chips, empty more entries, unsafe centering unchanged"
+  }
+}

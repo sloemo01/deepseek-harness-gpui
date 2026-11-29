@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary)",
+    "status": "pass",
+    "evidence": "u141b/mod.rs byte-identical to fleet52; GPUI uses detect_trigger at main.rs:18851-18857. No slash-boundary regression identified; defect is guard tier, not token detection."
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass",
+    "evidence": "main.rs:12922-12925 filters input-bearing rows outside leading position, matching oracle service.ts:250 structurally."
+  },
+  {
+    "surface": "empty-query usage ordering",
+    "status": "partial",
+    "evidence": "main.rs:12967-12983 has ordering keys, but file/model rows can never be produced (001) and renamed built-ins do not use canonical identity (003)."
+  },
+  {
+    "surface": "typed query keys name/label, not description",
+    "status": "partial",
+    "evidence": "main.rs:12957-12965 uses fuzzy keys name/label structurally, but ranking algorithm mismatches fuzzysort (006)."
+  },
+  {
+    "surface": "empty/no-match menu closure",
+    "status": "pass-with-residual",
+    "evidence": "main.rs:19140-19142 closes when not loading and combined rows are empty; independent source semantics remain wrong (010)."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "main.rs:13000-13010 renders two skeleton bars only when combined rows are empty; no per-source pending group (010)."
+  },
+  {
+    "surface": "catalog contents host+skill+client contributions",
+    "status": "fail",
+    "evidence": "001 and 005: file/model absent; skills merged and same-name dropped."
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "fail",
+    "evidence": "003: backend supplies definitionId but GPUI drops it and exact-name matches everywhere."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "008."
+  },
+  {
+    "surface": "popupSelect product integration",
+    "status": "fail",
+    "evidence": "002: no ui-commands dependency/references in GPUI; hand-rolled picker executes/claims instead."
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "011 fixed structurally in u144b/mod.rs:225-242 using shared TextSearchIndex over fuzzy label + substring detail, but unreachable in GPUI; shared ranking mismatch remains 006."
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "009."
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "004."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "blocked-lock",
+    "evidence": "Fresh exact-candidate binary hashes verified, but /tmp/dsh53-runtime-lock was continuously owned by other lanes at acquisition attempts; no process launched and no lock stolen. Static exact-source evidence is decisive because the GPUI slash files are byte-identical to fleet52 and defects are structural absences/wiring gaps."
+  }
+]

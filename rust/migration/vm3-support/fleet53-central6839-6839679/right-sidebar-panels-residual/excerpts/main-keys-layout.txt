@@ -1,0 +1,711 @@
+ 20590	            0.0
+ 20591	        };
+ 20592	        let collapsed = if drawer {
+ 20593	            0.0
+ 20594	        } else {
+ 20595	            layout::SIDEBAR_COLLAPSED
+ 20596	        };
+ 20597	        let session_present = self.runtime.read(cx).active_session_id.is_some();
+ 20598	        let right_layout = self.right_sidebar.read(cx).controller.layout.clone();
+ 20599	        self.right_dockkit.sync(&right_layout);
+ 20600	        let right_dockkit = self.right_dockkit.controller.snapshot();
+ 20601	        let (right_sidebar_requested, right_fullscreen) = {
+ 20602	            let controller = &self.right_sidebar.read(cx).controller;
+ 20603	            let expanded = session_present && right_dockkit.state.expanded;
+ 20604	            (
+ 20605	                if expanded {
+ 20606	                    controller.layout.width
+ 20607	                } else {
+ 20608	                    0.0
+ 20609	                },
+ 20610	                expanded && (right_dockkit.state.mode == DockMode::Fullscreen || viewport < 768.0),
+ 20611	            )
+ 20612	        };
+ 20613	        let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+ 20614	        let terminal_fullscreen =
+ 20615	            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+ 20616	        let terminal_requested = if terminal_expanded {
+ 20617	            if self.terminal_sidebar.layout.width_customized {
+ 20618	                self.terminal_sidebar.layout.width
+ 20619	            } else {
+ 20620	                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+ 20621	            }
+ 20622	        } else {
+ 20623	            0.0
+ 20624	        };
+ 20625	        // Workspace files are hosted in the unified right dock, so they do not
+ 20626	        // allocate a separate right-panel track here.
+ 20627	        let rightbar = right_sidebar_requested + terminal_requested;
+ 20628	        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+ 20629	        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+ 20630	            [right_sidebar_requested, terminal_requested, 0.0],
+ 20631	            columns.rightbar,
+ 20632	        );
+ 20633	        let terminal_draw_width = if terminal_fullscreen {
+ 20634	            viewport + 1.0
+ 20635	        } else {
+ 20636	            terminal_width
+ 20637	        };
+ 20638	        self.right_sidebar.update(cx, |view, _| {
+ 20639	            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+ 20640	        });
+ 20641	        let theme = cx.theme();
+ 20642	        let p = theme.palette;
+ 20643	        let background = theme.window_background();
+ 20644	        let mut root = div()
+ 20645	            .id("harness-shell")
+ 20646	            .relative()
+ 20647	            .flex()
+ 20648	            .size_full()
+ 20649	            .bg(background)
+ 20650	            .key_context("HarnessShell")
+ 20651	            .on_action(cx.listener(Self::toggle_sidebar))
+ 20652	            .on_action(cx.listener(Self::new_session))
+ 20653	            .on_action(cx.listener(Self::close_drawer))
+ 20654	            .on_action(cx.listener(Self::toggle_terminal))
+ 20655	            .on_action(cx.listener(Self::new_terminal))
+ 20656	            .on_action(cx.listener(Self::toggle_files))
+ 20657	            .on_action(cx.listener(Self::open_settings))
+ 20658	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20659	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20660	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20661	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20662	                    cx.notify();
+ 20663	                }
+ 20664	                if !this.settings_writable {
+ 20665	                    return;
+ 20666	                }
+ 20667	                let modifiers = event.keystroke.modifiers;
+ 20668	                if modifiers.function {
+ 20669	                    return;
+ 20670	                }
+ 20671	                let code = match event.keystroke.key.as_str() {
+ 20672	                    "=" => "Equal",
+ 20673	                    "-" => "Minus",
+ 20674	                    _ => return,
+ 20675	                };
+ 20676	                let gesture = FontSizeGesture {
+ 20677	                    code,
+ 20678	                    control: modifiers.control,
+ 20679	                    alt: modifiers.alt,
+ 20680	                    shift: modifiers.shift,
+ 20681	                    meta: modifiers.platform,
+ 20682	                    repeat: event.is_held,
+ 20683	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20684	                    ..FontSizeGesture::default()
+ 20685	                };
+ 20686	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20687	                else {
+ 20688	                    return;
+ 20689	                };
+ 20690	                this.theme_runtime.adjust_font_sizes(delta);
+ 20691	                this.theme_rows_changed(cx);
+ 20692	                cx.stop_propagation();
+ 20693	            }))
+ 20694	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20695	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20696	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20697	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20698	                if InputModality::set(cx, InputModality::Pointer) {
+ 20699	                    cx.notify();
+ 20700	                }
+ 20701	            }))
+ 20702	            .on_mouse_down(
+ 20703	                MouseButton::Left,
+ 20704	                cx.listener(|this, _, _, cx| {
+ 20705	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20706	                        cx.notify();
+ 20707	                    }
+ 20708	                    if this.language_menu_open {
+ 20709	                        this.language_menu_open = false;
+ 20710	                        cx.notify();
+ 20711	                    }
+ 20712	                }),
+ 20713	            )
+ 20714	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+ 20715	            .on_mouse_up(
+ 20716	                MouseButton::Left,
+ 20717	                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+ 20718	                    this.sidebar_drag = None;
+ 20719	                    this.right_split_drag = None;
+ 20720	                    this.right_float_drag = None;
+ 20721	                    if let Some(drag) = this.right_tab_drag.take() {
+ 20722	                        let x = f32::from(event.position.x);
+ 20723	                        let y = f32::from(event.position.y);
+ 20724	                        let moved = (x - drag.origin_x).abs() + (y - drag.origin_y).abs();
+ 20725	                        if moved >= 6.0 {
+ 20726	                            let viewport = f32::from(window.viewport_size().width);
+ 20727	                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {
+ 20728	                                viewport + 1.0
+ 20729	                            } else {
+ 20730	                                this.terminal_sidebar.layout.width
+ 20731	                            };
+ 20732	                            let start = (viewport - terminal_width).min(viewport).max(0.0);
+ 20733	                            let local_x = x - start;
+ 20734	                            let ratio = clamp_split_ratio(this.terminal_sidebar.layout.split_ratio);
+ 20735	                            let primary_width = if this.terminal_sidebar.layout.secondary.is_some()
+ 20736	                            {
+ 20737	                                terminal_width * ratio
+ 20738	                            } else {
+ 20739	                                terminal_width
+ 20740	                            };
+ 20741	                            let target_pane = if this.terminal_sidebar.layout.secondary.is_some()
+ 20742	                                && local_x >= primary_width
+ 20743	                            {
+ 20744	                                "secondary"
+ 20745	                            } else {
+ 20746	                                "primary"
+ 20747	                            };
+ 20748	                            if y <= 38.0 {
+ 20749	                                let target_start = if target_pane == "secondary" {
+ 20750	                                    primary_width
+ 20751	                                } else {
+ 20752	                                    0.0
+ 20753	                                };
+ 20754	                                let width_estimate = 90.0;
+ 20755	                                let index = ((local_x - target_start - 10.0) / width_estimate)
+ 20756	                                    .floor()
+ 20757	                                    .max(0.0) as usize;
+ 20758	                                let _ = this.terminal_sidebar.place(&drag.key, target_pane, index);
+ 20759	                            } else if target_pane != drag.pane_id {
+ 20760	                                let index = if target_pane == "secondary" {
+ 20761	                                    this.terminal_sidebar
+ 20762	                                        .layout
+ 20763	                                        .secondary
+ 20764	                                        .as_ref()
+ 20765	                                        .map(|pane| pane.tabs.len())
+ 20766	                                        .unwrap_or(0)
+ 20767	                                } else {
+ 20768	                                    this.terminal_sidebar.layout.primary.tabs.len()
+ 20769	                                };
+ 20770	                                let _ = this.terminal_sidebar.place(&drag.key, target_pane, index);
+ 20771	                            } else if this.terminal_sidebar.layout.secondary.is_none()
+ 20772	                                && local_x > terminal_width * 0.6
+ 20773	                            {
+ 20774	                                let _ = this.terminal_sidebar.split(&drag.key);
+ 20775	                            }
+ 20776	                            cx.notify();
+ 20777	                        }
+ 20778	                    }
+ 20779	                }),
+ 20780	            )
+ 20781	            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+ 20782	                if !event.dragging() {
+ 20783	                    this.sidebar_drag = None;
+ 20784	                    this.right_split_drag = None;
+ 20785	                    this.right_float_drag = None;
+ 20786	                    this.right_tab_drag = None;
+ 20787	                    return;
+ 20788	                }
+ 20789	                let x = f32::from(event.position.x);
+ 20790	                let y = f32::from(event.position.y);
+ 20791	                if let Some(drag) = this.right_tab_drag.as_mut() {
+ 20792	                    drag.x = x;
+ 20793	                    drag.y = y;
+ 20794	                    cx.notify();
+ 20795	                }
+ 20796	                if let Some((origin, width)) = this.sidebar_drag {
+ 20797	                    this.sidebar_width = layout::clamp_width(
+ 20798	                        width + x - origin,
+ 20799	                        layout::SIDEBAR_MIN,
+ 20800	                        layout::SIDEBAR_MAX,
+ 20801	                    );
+ 20802	                    cx.notify();
+ 20803	                }
+ 20804	                if let Some((origin, start_ratio)) = this.right_split_drag {
+ 20805	                    let width = this.terminal_sidebar.layout.width.max(1.0);
+ 20806	                    this.terminal_sidebar
+ 20807	                        .resize_split(start_ratio + (x - origin) / width);
+ 20808	                    cx.notify();
+ 20809	                }
+ 20810	                if let Some(drag) = this.right_float_drag.clone() {
+ 20811	                    let viewport_width = f32::from(window.viewport_size().width);
+ 20812	                    let viewport_height = f32::from(window.viewport_size().height);
+ 20813	                    if drag.resize {
+ 20814	                        let width = drag.width + x - drag.origin_x;
+ 20815	                        let height = drag.height + y - drag.origin_y;
+ 20816	                        this.terminal_sidebar
+ 20817	                            .resize_floating(&drag.pane_id, width, height);
+ 20818	                    } else {
+ 20819	                        let width = drag.width;
+ 20820	                        let height = drag.height;
+ 20821	                        let (next_x, next_y) = clamp_floating_position(
+ 20822	                            drag.x + x - drag.origin_x,
+ 20823	                            drag.y + y - drag.origin_y,
+ 20824	                            width,
+ 20825	                            height,
+ 20826	                            viewport_width,
+ 20827	                            viewport_height,
+ 20828	                        );
+ 20829	                        this.terminal_sidebar
+ 20830	                            .move_floating(&drag.pane_id, next_x, next_y);
+ 20831	                    }
+ 20832	                    cx.notify();
+ 20833	                }
+ 20834	            }));
+ 20835	        if columns.sidebar > 0.0 {
+ 20836	            root = root.child(self.sidebar(columns.sidebar, false, window, cx));
+ 20837	        }
+ 20838	        if let Some(panel_id) = self.sidebar_state.active_panel_id.clone()
+ 20839	            && let Some(panel) = self.main_panel(&panel_id, cx)
+ 20840	        {
+ 20841	            root = root.child(panel);
+ 20842	        } else {
+ 20843	            root = root.child(self.conversation(columns.center, window, cx));
+ 20844	        }
+ 20845	        if right_sidebar_width > 0.0 && !right_fullscreen {
+ 20846	            root = root.child(self.right_sidebar.clone());
+ 20847	        }
+ 20848	        if terminal_draw_width > 0.0 && !terminal_fullscreen {
+ 20849	            let height = f32::from(window.viewport_size().height);
+ 20850	            root = root.child(self.terminal_sidebar(terminal_draw_width, height, window, cx));
+ 20851	        }
+ 20852	        // Workspace files render as a tab inside the unified right dock surface.
+ 20853	        if !drawer && self.sidebar_open {
+ 20854	            let width = self.sidebar_width;
+ 20855	            root = root.child(
+ 20856	                div()
+ 20857	                    .id("left-panel-resize")
+ 20858	                    .absolute()
+ 20859	                    .top_0()
+ 20860	                    .bottom_0()
+ 20861	                    .left(px(columns.sidebar - 4.0))
+ 20862	                    .w(px(8.0))
+ 20863	                    .cursor(CursorStyle::ResizeLeftRight)
+ 20864	                    .focusable()
+ 20865	                    .tab_index(0)
+ 20866	                    .focus_ring_inset(cx)
+ 20867	                    .on_mouse_down(
+ 20868	                        MouseButton::Left,
+ 20869	                        cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+ 20870	                            this.sidebar_drag = Some((f32::from(event.position.x), width));
+ 20871	                            cx.stop_propagation();
+ 20872	                        }),
+ 20873	                    )
+ 20874	                    .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+ 20875	                        let distance = match event.keystroke.key.as_str() {
+ 20876	                            "left" => -16.0,
+ 20877	                            "right" => 16.0,
+ 20878	                            _ => return,
+ 20879	                        };
+ 20880	                        this.sidebar_width = layout::clamp_width(
+ 20881	                            width + distance,
+ 20882	                            layout::SIDEBAR_MIN,
+ 20883	                            layout::SIDEBAR_MAX,
+ 20884	                        );
+ 20885	                        cx.stop_propagation();
+ 20886	                        cx.notify();
+ 20887	                    })),
+ 20888	            );
+ 20889	        }
+ 20890	        if right_fullscreen {
+ 20891	            root = root.child(
+ 20892	                div()
+ 20893	                    .absolute()
+ 20894	                    .top_0()
+ 20895	                    .right_0()
+ 20896	                    .bottom_0()
+ 20897	                    .w(px(viewport + 1.0))
+ 20898	                    .child(self.right_sidebar.clone()),
+ 20899	            );
+ 20900	        }
+ 20901	        if terminal_fullscreen {
+ 20902	            let height = f32::from(window.viewport_size().height);
+ 20903	            root = root.child(
+ 20904	                div()
+ 20905	                    .id("right-dock-fullscreen-layer")
+ 20906	                    .absolute()
+ 20907	                    .top_0()
+ 20908	                    .right_0()
+ 20909	                    .bottom_0()
+ 20910	                    .w(px(viewport + 1.0))
+ 20911	                    .child(self.terminal_sidebar(terminal_draw_width, height, window, cx)),
+ 20912	            );
+ 20913	        }
+ 20914	        root = root.child(self.open_toast.clone());
+ 20915	        root = root.child(self.workspace_toast.clone());
+ 20916	        root = root.child(self.session_rename_dialog.clone());
+ 20917	        root = root.child(self.workspace_dialogs.clone());
+ 20918	        root = root.child(self.archive_confirm_dialog.clone());
+ 20919	        if self.settings_state.open {
+ 20920	            let rows = self.settings_rows(cx);
+ 20921	            self.settings_panel_focus.sync_rows(&rows, cx);
+ 20922	            let active = self
+ 20923	                .settings_state
+ 20924	                .resolved_active(rows.as_slice())
+ 20925	                .map(str::to_owned);
+ 20926	            let initial_focus = self
+ 20927	                .settings_panel_focus
+ 20928	                .initial_focus(active.as_deref())
+ 20929	                .clone();
+ 20930	            let body = self.settings_section_body(active.as_deref(), window, cx);
+ 20931	            let settings_sections = self.settings_sections.clone();
+ 20932	            let focus_panel = self.settings_focus_pending;
+ 20933	            if focus_panel && self.settings_previous_focus.is_none() {
+ 20934	                self.settings_previous_focus = window.focused(cx);
+ 20935	            }
+ 20936	            self.settings_focus_pending = false;
+ 20937	            if focus_panel {
+ 20938	                initial_focus.focus(window);
+ 20939	            }
+ 20940	            self.settings_panel_focus
+ 20941	                .scroll_to_new_focus(&rows, &self.settings_nav_scroll, window);
+ 20942	            root = root.child(render_settings_panel(
+ 20943	                &self.settings_sections,
+ 20944	                &rows,
+ 20945	                active.as_deref(),
+ 20946	                Some(&self.settings_document),
+ 20947	                &self.settings_nav_scroll,
+ 20948	                &self.settings_options_scroll,
+ 20949	                body,
+ 20950	                f32::from(window.viewport_size().width),
+ 20951	                f32::from(window.viewport_size().height),
+ 20952	                window.is_fullscreen(),
+ 20953	                &self.settings_panel_focus,
+ 20954	                cx.global::<Catalog>().locale(),
+ 20955	                &self.settings_dispatch,
+ 20956	                cx,
+ 20957	            ));
+ 20958	        }
+ 20959	        if let Some(mount) = &self.onboarding_mount {
+ 20960	            match mount {
+ 20961	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20962	                    root = root.child(entity.clone());
+ 20963	                }
+ 20964	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20965	                    root = root.child(entity.clone());
+ 20966	                }
+ 20967	            }
+ 20968	        }
+ 20969	        root = root.child(
+ 20970	            self.account_ui
+ 20971	                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+ 20972	        );
+ 20973	        if drawer && self.sidebar_open {
+ 20974	            let width = layout::SIDEBAR_DEFAULT.min(viewport);
+ 20975	            root = root
+ 20976	                .child(
+ 20977	                    div()
+ 20978	                        .id("drawer-mask")
+ 20979	                        .absolute()
+ 20980	                        .inset_0()
+ 20981	                        .bg(p.alias_bg_mask_1)
+ 20982	                        .on_click(cx.listener(|this, _, _, cx| {
+ 20983	                            this.sidebar_open = false;
+ 20984	                            cx.notify();
+ 20985	                        })),
+ 20986	                )
+ 20987	                .child(
+ 20988	                    div()
+ 20989	                        .absolute()
+ 20990	                        .top_0()
+ 20991	                        .left_0()
+ 20992	                        .h_full()
+ 20993	                        .shadow(cx.theme().elevation_prominent(p.alias_border_l2))
+ 20994	                        .child(self.sidebar(width, true, window, cx)),
+ 20995	                );
+ 20996	        }
+ 20997	        let account_overlay = self
+ 20998	            .account_ui
+ 20999	            .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
+ 21000	        root.child(account_overlay)
+ 21001	    }
+ 21002	}
+ 21003	
+ 21004	#[cfg(test)]
+ 21005	mod settings_composition_tests {
+ 21006	    use super::*;
+ 21007	
+ 21008	    #[test]
+ 21009	    fn product_sections_project_the_oracle_roster_order() {
+ 21010	        let registry = SettingsSectionRegistry::new();
+ 21011	        let _registrations = register_product_settings_sections(&registry);
+ 21012	        let rows = registry.rows(Locale::En);
+ 21013	        assert_eq!(
+ 21014	            rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+ 21015	            ["general", "models", "plugins", "agent-presets"]
+ 21016	        );
+ 21017	        assert_eq!(
+ 21018	            rows.iter().map(|row| row.order).collect::<Vec<_>>(),
+ 21019	            [0, 10, 15, 20]
+ 21020	        );
+ 21021	    }
+ 21022	
+ 21023	    #[test]
+ 21024	    fn account_registration_is_conditional_and_dropped_on_sign_out() {
+ 21025	        let registry = SettingsSectionRegistry::new();
+ 21026	        let _registrations = register_product_settings_sections(&registry);
+ 21027	        assert!(
+ 21028	            !registry
+ 21029	                .rows(Locale::En)
+ 21030	                .iter()
+ 21031	                .any(|row| row.id == "account")
+ 21032	        );
+ 21033	        let account = register_account_settings_section(&registry);
+ 21034	        let rows = registry.rows(Locale::En);
+ 21035	        assert_eq!(rows.first().map(|row| row.id.as_str()), Some("account"));
+ 21036	        assert_eq!(rows.first().map(|row| row.order), Some(-10));
+ 21037	        drop(account);
+ 21038	        assert!(
+ 21039	            !registry
+ 21040	                .rows(Locale::En)
+ 21041	                .iter()
+ 21042	                .any(|row| row.id == "account")
+ 21043	        );
+ 21044	    }
+ 21045	}
+ 21046	
+ 21047	struct ShortcutTooltip {
+ 21048	    label: SharedString,
+ 21049	    keys: Vec<String>,
+ 21050	}
+ 21051	
+ 21052	impl Render for ShortcutTooltip {
+ 21053	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+ 21054	        let p = cx.theme().palette;
+ 21055	        let mut root = div()
+ 21056	            .px(px(8.0))
+ 21057	            .py(px(4.0))
+ 21058	            .rounded(px(radius::SM))
+ 21059	            .bg(p.alias_tooltip_bg)
+ 21060	            .text_color(p.alias_tooltip_label)
+ 21061	            .text_size(px(12.0))
+ 21062	            .line_height(px(18.0))
+ 21063	            .flex()
+ 21064	            .items_center()
+ 21065	            .gap(px(5.0))
+ 21066	            .child(self.label.clone());
+ 21067	        for key in &self.keys {
+ 21068	            root = root.child(
+ 21069	                div()
+ 21070	                    .min_w(px(18.0))
+ 21071	                    .h(px(18.0))
+ 21072	                    .px(px(4.0))
+ 21073	                    .rounded(px(4.0))
+ 21074	                    .border(px(0.5))
+ 21075	                    .border_color(p.alias_border_l2)
+ 21076	                    .flex()
+ 21077	                    .items_center()
+ 21078	                    .justify_center()
+ 21079	                    .text_size(px(11.0))
+ 21080	                    .line_height(px(14.0))
+ 21081	                    .child(key.clone()),
+ 21082	            );
+ 21083	        }
+ 21084	        root
+ 21085	    }
+ 21086	}
+ 21087	
+ 21088	struct Tooltip(SharedString);
+ 21089	
+ 21090	impl Render for Tooltip {
+ 21091	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+ 21092	        let p = cx.theme().palette;
+ 21093	        div()
+ 21094	            .px(px(8.0))
+ 21095	            .py(px(4.0))
+ 21096	            .rounded(px(radius::SM))
+ 21097	            .bg(p.alias_tooltip_bg)
+ 21098	            .text_color(p.alias_tooltip_label)
+ 21099	            .text_size(px(12.0))
+ 21100	            .line_height(px(18.0))
+ 21101	            .child(self.0.clone())
+ 21102	    }
+ 21103	}
+ 21104	
+ 21105	#[cfg(target_os = "macos")]
+ 21106	fn apply_sidebar_vibrancy_material() {
+ 21107	    use cocoa::appkit::{NSVisualEffectMaterial, NSVisualEffectView, NSWindow};
+ 21108	    use cocoa::base::id;
+ 21109	    use objc::{class, msg_send, sel, sel_impl};
+ 21110	
+ 21111	    unsafe {
+ 21112	        let app: id = msg_send![class!(NSApplication), sharedApplication];
+ 21113	        let windows: id = msg_send![app, windows];
+ 21114	        let window_count: usize = msg_send![windows, count];
+ 21115	        for window_index in 0..window_count {
+ 21116	            let window: id = msg_send![windows, objectAtIndex: window_index];
+ 21117	            let content: id = window.contentView();
+ 21118	            if content.is_null() {
+ 21119	                continue;
+ 21120	            }
+ 21121	            let subviews: id = msg_send![content, subviews];
+ 21122	            let view_count: usize = msg_send![subviews, count];
+ 21123	            for view_index in 0..view_count {
+ 21124	                let view: id = msg_send![subviews, objectAtIndex: view_index];
+ 21125	                let is_effect_view: bool =
+ 21126	                    msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+ 21127	                if is_effect_view {
+ 21128	                    // gpui's generic blurred window uses Selection; Electron's
+ 21129	                    // `vibrancy: "sidebar"` contract requires Sidebar.
+ 21130	                    view.setMaterial_(NSVisualEffectMaterial::Sidebar);
+ 21131	                }
+ 21132	            }
+ 21133	        }
+ 21134	    }
+ 21135	}
+ 21136	
+ 21137	#[cfg(not(target_os = "macos"))]
+ 21138	fn apply_sidebar_vibrancy_material() {}
+ 21139	
+ 21140	fn open_main_window(runtime: Entity<ChatRuntime>, host_bridge: HostBridge, cx: &mut App) {
+ 21141	    let platform = Platform::current();
+ 21142	    let title = cx.t(ns::COMMON, "brand.localBuild");
+ 21143	    let options = main_window_options(cx, platform, title);
+ 21144	    cx.open_window(options, |window, cx| {
+ 21145	        cx.new(|cx| HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone()))
+ 21146	    })
+ 21147	    .expect("open main window");
+ 21148	    apply_sidebar_vibrancy_material();
+ 21149	}
+ 21150	
+ 21151	/// Re-execute this binary after the current process exits. A direct child
+ 21152	/// spawned before quit would forward to the still-running single-instance
+ 21153	/// owner and exit, losing the restart, so on Unix a detached shell waits for
+ 21154	/// this process id to disappear before exec-ing the binary again; elsewhere
+ 21155	/// the child is spawned directly as a best-effort fallback. All streams are
+ 21156	/// detached and the trampoline holds no state beyond the exit wait.
+ 21157	fn spawn_relaunch_trampoline() {
+ 21158	    let Ok(exe) = std::env::current_exe() else {
+ 21159	        return;
+ 21160	    };
+ 21161	    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+ 21162	    #[cfg(unix)]
+ 21163	    let spawned = {
+ 21164	        let script = format!(
+ 21165	            "while kill -0 {} 2>/dev/null; do sleep 0.2; done; exec \"$0\" \"$@\"",
+ 21166	            std::process::id()
+ 21167	        );
+ 21168	        std::process::Command::new("/bin/sh")
+ 21169	            .arg("-c")
+ 21170	            .arg(script)
+ 21171	            .arg(exe.as_os_str())
+ 21172	            .args(&args)
+ 21173	            .stdin(std::process::Stdio::null())
+ 21174	            .stdout(std::process::Stdio::null())
+ 21175	            .stderr(std::process::Stdio::null())
+ 21176	            .spawn()
+ 21177	    };
+ 21178	    #[cfg(not(unix))]
+ 21179	    let spawned = std::process::Command::new(exe.as_os_str())
+ 21180	        .args(&args)
+ 21181	        .stdin(std::process::Stdio::null())
+ 21182	        .stdout(std::process::Stdio::null())
+ 21183	        .stderr(std::process::Stdio::null())
+ 21184	        .spawn();
+ 21185	    if let Err(error) = spawned {
+ 21186	        eprintln!("dsh-gpui: relaunch trampoline spawn failed: {error}");
+ 21187	    }
+ 21188	}
+ 21189	
+ 21190	/// Focus or recreate the primary window, never during quit.
+ 21191	fn focus_primary_window(
+ 21192	    launch: &launch::Launch,
+ 21193	    runtime: Entity<ChatRuntime>,
+ 21194	    host_bridge: HostBridge,
+ 21195	    cx: &mut App,
+ 21196	) {
+ 21197	    if launch.is_quitting() {
+ 21198	        return;
+ 21199	    }
+ 21200	    match cx.windows().first().copied() {
+ 21201	        Some(window) => {
+ 21202	            let _ = window.update(cx, |_, window, _| window.activate_window());
+ 21203	        }
+ 21204	        None => open_main_window(runtime, host_bridge, cx),
+ 21205	    }
+ 21206	    cx.activate(true);
+ 21207	}
+ 21208	
+ 21209	fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+ 21210	    let mut bindings = Vec::new();
+ 21211	    if command_keys {
+ 21212	        bindings.extend([
+ 21213	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21214	            KeyBinding::new("secondary-n", NewSession, None),
+ 21215	        ]);
+ 21216	    }
+ 21217	    bindings.extend([
+ 21218	        KeyBinding::new("tab", FocusNext, None),
+ 21219	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21220	    ]);
+ 21221	    if command_keys {
+ 21222	        bindings.extend([
+ 21223	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21224	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21225	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21226	        ]);
+ 21227	    }
+ 21228	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21229	    bindings
+ 21230	}
+ 21231	
+ 21232	fn main() {
+ 21233	    let mut launch = match launch::Launch::claim() {
+ 21234	        launch::Startup::Owner(launch) => launch,
+ 21235	        launch::Startup::Forwarded => return,
+ 21236	    };
+ 21237	    let activations = launch.activations();
+ 21238	    let backend_states = launch.backend_states();
+ 21239	    let launch = std::rc::Rc::new(launch);
+ 21240	    let host_bridge = HostBridge {
+ 21241	        backend: launch.backend(),
+ 21242	        backend_error: launch.backend_error(),
+ 21243	        runtime: launch.runtime_handle(),
+ 21244	        http: reqwest::Client::new(),
+ 21245	    };
+ 21246	    // Client services (session controller, composer, streams) spawn tokio
+ 21247	    // tasks from synchronous gpui main-thread calls. Entering the launch
+ 21248	    // runtime gives those spawns a reactor; the tasks still run on the
+ 21249	    // runtime's worker threads, never on the main thread itself.
+ 21250	    let _runtime_context = host_bridge.runtime.enter();
+ 21251	    let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
+ 21252	    let application = Application::new().with_assets(DshAssets::new());
+ 21253	    {
+ 21254	        let launch = launch.clone();
+ 21255	        application.on_open_urls(move |urls| launch.open_urls(urls));
+ 21256	    }
+ 21257	    {
+ 21258	        let launch = launch.clone();
+ 21259	        let runtime_slot = runtime_slot.clone();
+ 21260	        let host_bridge = host_bridge.clone();
+ 21261	        application.on_reopen(move |cx| {
+ 21262	            if cx.windows().is_empty()
+ 21263	                && let Some(runtime) = runtime_slot.borrow().clone()
+ 21264	            {
+ 21265	                focus_primary_window(&launch, runtime, host_bridge.clone(), cx);
+ 21266	            }
+ 21267	        });
+ 21268	    }
+ 21269	    application.run(move |cx: &mut App| {
+ 21270	        let runtime = cx.new(|_| ChatRuntime::default());
+ 21271	        *runtime_slot.borrow_mut() = Some(runtime.clone());
+ 21272	        let system = appearance_from_window(cx.window_appearance());
+ 21273	        dsh_ui_prelude::init(cx, system, Locale::detect());
+ 21274	        cx.bind_keys([
+ 21275	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21276	            KeyBinding::new("secondary-n", NewSession, None),
+ 21277	            KeyBinding::new("tab", FocusNext, None),
+ 21278	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21279	            KeyBinding::new("escape", CloseDrawer, None),
+ 21280	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21281	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21282	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21283	            KeyBinding::new("cmd-q", Quit, None),
+ 21284	        ]);
+ 21285	        cx.bind_keys(shell_key_bindings(true));
+ 21286	        {
+ 21287	            let launch = launch.clone();
+ 21288	            cx.on_action(move |_: &Quit, cx| {
+ 21289	                let stopped = launch.quit();
+ 21290	                cx.spawn(async move |cx| {
+ 21291	                    stopped.await;
+ 21292	                    let _ = cx.update(|cx| cx.quit());
+ 21293	                })
+ 21294	                .detach();
+ 21295	            });
+ 21296	        }
+ 21297	        if let Some(mut activations) = activations {
+ 21298	            let launch = launch.clone();
+ 21299	            let runtime = runtime.clone();
+ 21300	            let host_bridge = host_bridge.clone();

@@ -1,0 +1,18 @@
+{
+  "04-settled-preview-modal.png": {
+    "detected": false
+  },
+  "09-after-modal-scroll.png": {
+    "candidate_count": 1,
+    "center_x": 849,
+    "center_y": 469,
+    "detected": true,
+    "max_fill_pixels": 120,
+    "rows": 36,
+    "x0": 802,
+    "x1": 897,
+    "y0": 452,
+    "y1": 487
+  },
+  "interpretation": "The settled first-view capture has no detectable primary action; after wheel-scrolling the same modal, the Continue button is detected."
+}

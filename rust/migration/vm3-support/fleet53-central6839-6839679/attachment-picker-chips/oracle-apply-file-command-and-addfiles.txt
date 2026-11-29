@@ -1,0 +1,249 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# path packages/client/ui-conversation/src/client/apply.ts lines 290-535
+
+  290	      const command: ShortcutFixedCommand = {
+  291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+  292	      }
+  293	      const dispose = scope.shortcuts.registerFixed(command)
+  294	      stopShortcut.set(command.keys)
+  295	      return () => { stopShortcut.set([]); dispose() }
+  296	    }, 'ui-conversation: fixed stop reference')
+  297	  })
+  298	
+  299	  const inputHub = new InputHub(ctx, t)
+  300	  const composerBlocks = new ComposerBlockRegistry()
+  301	
+  302	  ctx.inject(['commandUi'], (scope) => {
+  303	    const commands = scope.get('commandUi') as FileCommandRegistry
+  304	    scope.effect(() => commands.register({
+  305	      name: 'file',
+  306	      label: () => t('input.file'),
+  307	      icon: IconPaperclipOutlineRegular,
+  308	      available: session => inputHub.canPickFiles(session.sessionId),
+  309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+  310	    }), 'ui-conversation: File action')
+  311	  })
+  312	
+  313	  // Conversation assembly and input share the Session binding lifecycle. The
+  314	  // source roster is installed before any consuming Slot entry.
+  315	  ctx.uiSession.provide({
+  316	    hooks: ['conversation', 'input'],
+  317	    props: ['inputActions'],
+  318	    resolve: (binding) => {
+  319	      trackBinding(binding)
+  320	      const shell = inputHub.shellFor(binding)
+  321	      const conversation = uiConversation.binding(binding)
+  322	      restoreView(binding.sessionId)
+  323	      return {
+  324	        hooks: {
+  325	          conversation: conversation.snapshot,
+  326	          input: shell.state,
+  327	        },
+  328	        props: { inputActions: shell.actions },
+  329	      }
+  330	    },
+  331	  })
+  332	
+  333	  const shellInjected: ConversationShellInjected = {
+  334	    openWorkspace: (workspaceId, adopt) => workspaceNavigation.openWorkspace(workspaceId, adopt),
+  335	  }
+  336	
+  337	  const registerConversationRoot = () => slots.register({
+  338	    name: 'main.conversation',
+  339	    children: {
+  340	      'conversation.header': { kind: 'single', scope: 'session-maybe' },
+  341	    },
+  342	  }, ConversationRoot)
+  343	
+  344	  const registerConversationContent = () => slots.registerFactory({
+  345	    name: 'conversation.content',
+  346	    scope: 'session-maybe',
+  347	    locale: NS,
+  348	    children: {
+  349	      'conversation.session': { kind: 'single', scope: 'session' },
+  350	      'conversation.composer': { kind: 'chain', scope: 'session' },
+  351	      'conversation.composer.bar': { kind: 'single', scope: 'session-maybe' },
+  352	      'conversation.input.dock': { kind: 'list', scope: 'session' },
+  353	      'conversation.hero.frame': { kind: 'hoc', scope: 'root' },
+  354	      'conversation.hero.brand.mark': { kind: 'single', scope: 'root' },
+  355	      'conversation.hero.workspace': { kind: 'single', scope: 'root' },
+  356	      'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
+  357	      'conversation.hero.options': { kind: 'list', scope: 'session' },
+  358	    },
+  359	    slots: {
+  360	      views: { scope: 'session' },
+  361	      widthControls: { scope: 'root' },
+  362	    },
+  363	    inject: (sessionId: SessionId | undefined): ConversationInjected => ({
+  364	      hooks: {
+  365	        composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
+  366	      },
+  367	      moveDraft: (nextId) => {
+  368	        if (sessionId !== undefined && nextId !== sessionId) {
+  369	          const from = inputHub.shell(sessionId)
+  370	          // A draft with a submission in flight stays with the Session that is admitting it.
+  371	          if (from.snapshot.phase !== 'plain' && from.snapshot.phase !== 'claimed') return
+  372	          const draft = from.draftSnapshot
+  373	          const attachmentIds = from.snapshot.attachmentIds
+  374	          const next = inputHub.shell(nextId)
+  375	          if (attachmentIds.length === 0 || next.addAttachments(attachmentIds)) {
+  376	            const binding = sessions.binding(nextId)
+  377	            if (binding === undefined) {
+  378	              throw new Error(`ui-conversation: session "${nextId}" resolved no binding`)
+  379	            }
+  380	            // The same rule as intake: only an ordinary Session stages image uploads.
+  381	            const ordinary = binding.session.getSnapshot().subagent === null
+  382	            concreteConversation(ctx).rebindDraftFiles(nextId, attachmentIds, ordinary)
+  383	            if (draft.text !== '') {
+  384	              next.setDraft(draft)
+  385	              from.setDraft('')
+  386	            }
+  387	            if (attachmentIds.length > 0) {
+  388	              for (const id of attachmentIds) from.removeAttachment(id)
+  389	            }
+  390	          }
+  391	        }
+  392	      },
+  393	    }),
+  394	  }, ConversationContent)
+  395	
+  396	  const registerConversationSession = () => slots.register({
+  397	    name: 'conversation.session',
+  398	    children: {
+  399	      'conversation.view': { kind: 'list', scope: 'session' },
+  400	    },
+  401	    store: conversationStore,
+  402	    inject: (sessionId: SessionId, actions: BoundActions<typeof conversationStore>): ConversationSessionInjected => {
+  403	      const openView = (view: string, focus: string): void => {
+  404	        if (!viewTabs().some(tab => tab.id === view)) return
+  405	        activateView(sessionId, view)
+  406	        actions.openView(view, focus)
+  407	      }
+  408	      const inspectionTarget = () => uiConversation.views.entries().find(definition =>
+  409	        definition.toolCallFocus !== undefined
+  410	        && conversationViews.getSnapshot().some(view => view.id === definition.target),
+  411	      )
+  412	      const inspectCall = (callId: string): void => {
+  413	        const target = inspectionTarget()
+  414	        if (target?.toolCallFocus !== undefined) openView(target.target, target.toolCallFocus(callId))
+  415	      }
+  416	      return {
+  417	        hooks: {
+  418	          conversationViews,
+  419	          inspectCall: {
+  420	            getSnapshot: () => inspectionTarget() === undefined ? undefined : inspectCall,
+  421	            subscribe: (listener) => {
+  422	              const disposeViews = conversationViews.subscribe(listener)
+  423	              const disposeDefinitions = uiConversation.views.subscribe(listener)
+  424	              return () => { disposeViews(); disposeDefinitions() }
+  425	            },
+  426	          },
+  427	        },
+  428	        bindDraftPersistence: write => inputHub.shell(sessionId).bindDraftPersistence(write),
+  429	        openView,
+  430	      }
+  431	    },
+  432	  }, ConversationSession)
+  433	
+  434	  const registerHeader = () => slots.register({
+  435	    name: 'conversation.header',
+  436	    children: {
+  437	      'conversation.header.leading': { kind: 'single', scope: 'root' },
+  438	      'conversation.session.header': { kind: 'single', scope: 'session' },
+  439	    },
+  440	  }, ConversationHeader)
+  441	
+  442	  const registerSessionHeader = () => slots.register({
+  443	    name: 'conversation.session.header',
+  444	    locale: NS,
+  445	    children: {
+  446	      'conversation.session.header.lineage': { kind: 'single', scope: 'session' },
+  447	      'conversation.session.header.actions': { kind: 'list', scope: 'session' },
+  448	      'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
+  449	      'conversation.session.header.corner': { kind: 'single', scope: 'session' },
+  450	      'conversation.session.header.views.actions': { kind: 'list', scope: 'root' },
+  451	    },
+  452	    store: conversationStore,
+  453	    inject: (sessionId: SessionId, actions: BoundActions<typeof conversationStore>): ConversationSessionHeaderInjected => ({
+  454	      hooks: { conversationViews, entryPins: viewPins.unpinned, entryActions: viewActions },
+  455	      setPinned: viewPins.setPinned,
+  456	      open: (id) => { workspaceNavigation.openSession(id) },
+  457	      selectView: (view) => {
+  458	        activateView(sessionId, view)
+  459	        actions.setView(view)
+  460	      },
+  461	    }),
+  462	  }, ConversationSessionHeader)
+  463	
+  464	  const fileIntake = createComposerFileIntake()
+  465	  const registerComposerBar = () => slots.register({
+  466	    name: 'conversation.composer.bar',
+  467	    locale: NS,
+  468	    children: inputBarChildren,
+  469	    inject: (sessionId: SessionId | undefined): ComposerBarInjected => {
+  470	      if (sessionId === undefined) {
+  471	        return {
+  472	          registerFileIntake: fileIntake,
+  473	          keyboard: undefined,
+  474	          addFiles: undefined,
+  475	          removeAttachment: undefined,
+  476	          resolveDraftAttachments: undefined,
+  477	          retryFileUpload: undefined,
+  478	          toggleCommandMenu: undefined,
+  479	          stop: undefined,
+  480	          retry: undefined,
+  481	          hooks: {
+  482	            stopShortcut,
+  483	            busyEnter: submissionPolicy.busyEnter,
+  484	            fileUploads: ABSENT_FILE_UPLOADS,
+  485	            notices: ABSENT_NOTICES,
+  486	            lexicon: ABSENT_LEXICON,
+  487	            menuLauncher: ABSENT_MENU_LAUNCHER,
+  488	          },
+  489	        }
+  490	      }
+  491	      const conversation = concreteConversation(ctx)
+  492	      const shell = inputHub.shell(sessionId)
+  493	      const inputTriggers = inputHub.inputTriggers(sessionId)
+  494	      const bridge = hostPathBridge()
+  495	      return {
+  496	        registerFileIntake: fileIntake,
+  497	        keyboard: shell,
+  498	        addFiles: (files, directories = new Set()) => {
+  499	          if (sessions.binding(sessionId) === undefined) return t('file.sessionUnavailable')
+  500	          const { phase } = shell.snapshot
+  501	          if (phase === 'adjudicating' || phase === 'submitting' || phase === 'sending') {
+  502	            return t('attachment.dropBlocked')
+  503	          }
+  504	          const uploads: File[] = []
+  505	          const references: ReferenceInsert[] = []
+  506	          for (const file of files) {
+  507	            const directory = directories.has(file)
+  508	            if (bridge === undefined && directory) return t('attachment.directoryDesktopOnly')
+  509	            const path = bridge?.pathFor(file) ?? ''
+  510	            if (directory && path === '') return t('attachment.pathUnavailable')
+  511	            if (path === '' || (!directory && isImageMediaType(file.type))) {
+  512	              uploads.push(file)
+  513	              continue
+  514	            }
+  515	            // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
+  516	            // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
+  517	            const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
+  518	            if (mention === undefined) return t('attachment.pathUnsupported')
+  519	            const label = workspaceTitleOf(path) || file.name
+  520	            references.push({
+  521	              source: 'reference', ref: mention, label: directory ? `${label}/` : label,
+  522	              appearance: directory ? 'folder' : 'file', clipboardText: mention,
+  523	            })
+  524	          }
+  525	          try {
+  526	            // The Host stages uploads for ordinary Sessions only; a subagent continuation's images travel inline.
+  527	            const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null
+  528	            const drafts = conversation.createDrafts(sessionId, uploads, ordinary)
+  529	            if (!shell.addFiles(references, drafts.map(draft => draft.id))) {
+  530	              conversation.releaseDraftAttachments(drafts)
+  531	              return t('attachment.dropBlocked')
+  532	            }
+  533	            return null
+  534	          } catch (error: unknown) {
+  535	            if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')

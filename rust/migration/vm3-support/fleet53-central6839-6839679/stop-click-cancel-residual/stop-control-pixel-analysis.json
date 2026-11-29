@@ -1,0 +1,69 @@
+{
+  "click_screen_xy": [
+    1258,
+    960
+  ],
+  "height": 820,
+  "image": "03-after-queue-submit-streaming.png",
+  "pale_blue_control_pixels": {
+    "bbox": [
+      1084,
+      748,
+      1115,
+      779
+    ],
+    "center": [
+      1099.5,
+      763.5
+    ],
+    "count": 788
+  },
+  "points": {
+    "actual_click_window_relative": {
+      "rgb": [
+        179,
+        200,
+        245
+      ],
+      "xy": [
+        1098,
+        770
+      ]
+    },
+    "composer_white": {
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "xy": [
+        1000,
+        764
+      ]
+    },
+    "visual_send_center_est": {
+      "rgb": [
+        146,
+        161,
+        190
+      ],
+      "xy": [
+        1099,
+        764
+      ]
+    }
+  },
+  "saturated_blue_detection": {
+    "circular": [],
+    "components": [],
+    "height": 820,
+    "width": 1280
+  },
+  "width": 1280,
+  "window": [
+    160,
+    190,
+    1280,
+    820
+  ]
+}

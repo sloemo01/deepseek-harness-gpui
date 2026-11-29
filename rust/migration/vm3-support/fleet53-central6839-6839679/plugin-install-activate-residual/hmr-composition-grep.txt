@@ -1,0 +1,60 @@
+== inventory dsh-hmr admission ==
+   426	    LegacyAdmission {
+   427	        name: "@deepseek-ai/dsh-headless",
+   428	        reason: "first-party product compatibility admission pending native factory implementation",
+   429	    },
+   430	    LegacyAdmission {
+   431	        name: "@deepseek-ai/dsh-headless/startup",
+   432	        reason: "first-party product compatibility admission pending native factory implementation",
+   433	    },
+   434	    LegacyAdmission {
+   435	        name: "@deepseek-ai/dsh-hmr",
+   436	        reason: "first-party product compatibility admission pending native factory implementation",
+   437	    },
+   438	    LegacyAdmission {
+   439	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+   440	        reason: "host integration compatibility admission pending its owning migration unit",
+   441	    },
+   442	    LegacyAdmission {
+== builtin factory registration ==
+    93	/// Register every factory shipped by the composition root. Registrations are
+    94	/// defaults so an embedding launcher can install a narrower test double first.
+    95	pub fn register_builtin_factories(registry: &mut Registry) {
+    96	    register_preset_declarations(registry);
+    97	    register_persistence_backends(registry);
+    98	    register_core_factories(registry);
+    99	    jobs_factories::register_jobs_factories(registry);
+   100	    register_host_factories(registry);
+   101	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   102	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   103	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   104	}
+   105	
+== search HmrPlugin production composition ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:435:        name: "@deepseek-ai/dsh-hmr",
+== plugin manager concrete HMR lookup ==
+  2279	    async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
+  2280	        let profile = ctx
+  2281	            .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
+  2282	            .ok_or_else(|| {
+  2283	                dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
+  2284	            })?;
+  2285	        let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
+  2286	        let hmr =
+  2287	            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+  2288	        let events: Arc<dyn PluginManagerEventSink> = ctx
+  2289	            .get::<EventPlane>(EVENT_PLANE_SERVICE_KEY)
+  2290	            .map(|plane| {
+  2291	                Arc::new(CordisPluginManagerEvents::new(plane)) as Arc<dyn PluginManagerEventSink>
+  2292	            })
+  2293	            .unwrap_or_else(|| Arc::new(NullPluginManagerEvents));
+  2294	        let mut manager = PluginManager::new(self.config.manager_config(
+  2295	            &profile,
+  2296	            hmr.is_some(),
+  2297	            self.catalog.as_ref(),
+  2298	        ))
+  2299	        .with_events(events);
+  2300	        if let Some(hmr) = hmr {
+  2301	            manager = manager.with_hmr(hmr);
+  2302	        }
+  2303	        if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {

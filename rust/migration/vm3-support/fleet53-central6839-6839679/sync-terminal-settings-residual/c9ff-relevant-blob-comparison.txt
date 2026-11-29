@@ -1,0 +1,34 @@
+# Mechanical blob comparison: fleet52 c9ff5b7565c004d124b2c523119c712b01256938 vs fleet53 candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# Relevant blobs are identical, so fleet52 residual classifications are expected to carry forward; each was still independently rechecked at 6839679c.
+rust/apps/dsh-gpui/src/remote.rs
+  c9ff=3959d17a23977bc097f5b113131bdd0982f20dfa
+  6839=3959d17a23977bc097f5b113131bdd0982f20dfa
+  identical
+rust/apps/dsh-gpui/src/main.rs
+  c9ff=ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+  6839=ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+  identical
+rust/apps/dsh-gpui/src/models_host.rs
+  c9ff=53c87b7597a65c04caf781d1c2cb3f8f36d07bbe
+  6839=53c87b7597a65c04caf781d1c2cb3f8f36d07bbe
+  identical
+rust/crates/api/terminal-controller/src/units/u004c/model.rs
+  c9ff=2386c0e1cadc295ba92fb035c9ca73c140035971
+  6839=2386c0e1cadc295ba92fb035c9ca73c140035971
+  identical
+rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+  c9ff=82133660cf63e82668b6978e8a8961c4d2bebfa0
+  6839=82133660cf63e82668b6978e8a8961c4d2bebfa0
+  identical
+rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+  c9ff=eab04e47b0b988bee5d0ac646cf7bac06313ec6f
+  6839=eab04e47b0b988bee5d0ac646cf7bac06313ec6f
+  identical
+rust/crates/api/session-controller/src/units/u003/session.rs
+  c9ff=dfd57c353bd19342c9e35c36e1d3ac628546c486
+  6839=dfd57c353bd19342c9e35c36e1d3ac628546c486
+  identical
+rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+  c9ff=1d45fd7592e43c7ffb4481f5f11b6651fbc3f067
+  6839=1d45fd7592e43c7ffb4481f5f11b6651fbc3f067
+  identical

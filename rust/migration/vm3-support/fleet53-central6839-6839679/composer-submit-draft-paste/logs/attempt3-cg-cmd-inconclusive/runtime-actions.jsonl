@@ -1,0 +1,21 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T11:14:57.817556Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui", "launch_utc": "2026-11-29T11:14:57.818129Z", "pid": 87406, "utc": "2026-11-29T11:14:57.820148Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T11:14:58.121903Z"}
+{"action": "screenshot", "bytes": 1497624, "file": "screenshots/00-boot.png", "sha256": "005279cf734e2ff248b48d3e251184757592a15c846a11d7df9385bf5fb9ea39", "taken_utc": "2026-11-29T11:14:59.372030Z", "utc": "2026-11-29T11:14:59.372161Z"}
+{"action": "screenshot", "bytes": 1498563, "file": "screenshots/01-hero.png", "sha256": "814bcd73cb013fc092c3b95dd37676b4243d16b52d9e96dcf5b85c979f288738", "taken_utc": "2026-11-29T11:14:59.898778Z", "utc": "2026-11-29T11:14:59.898879Z"}
+{"action": "click", "label": "hero-composer", "rx": 0.6, "ry": 0.53, "utc": "2026-11-29T11:15:00.050183Z", "x": 928, "y": 625}
+{"action": "set_clipboard", "chars": 35, "label": "line-ending-paste", "returncode": 0, "utc": "2026-11-29T11:15:00.807677Z", "utf8_hex": "70617374655f616c7068610d0a70617374655f626574610d70617374655f67616d6d61"}
+{"action": "cmdkey", "code": 9, "label": "paste", "utc": "2026-11-29T11:15:00.807906Z"}
+{"action": "screenshot", "bytes": 1500840, "file": "screenshots/02-paste-line-endings.png", "sha256": "fef70a9dac3f99597fe0a94269dddac2b95590c7d07ed699cecff94a5fa17dec", "taken_utc": "2026-11-29T11:15:01.510051Z", "utc": "2026-11-29T11:15:01.510158Z"}
+{"action": "cmdkey", "code": 0, "label": "select-all", "utc": "2026-11-29T11:15:01.510292Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T11:15:01.550909Z"}
+{"action": "click", "label": "hero-composer-unicode", "rx": 0.6, "ry": 0.53, "utc": "2026-11-29T11:15:02.040541Z", "x": 928, "y": 625}
+{"action": "set_clipboard", "chars": 7, "label": "unicode-placeholder-paste", "returncode": 0, "utc": "2026-11-29T11:15:02.766548Z", "utf8_hex": "46533341efbfbcee848042"}
+{"action": "cmdkey", "code": 9, "label": "unicode-paste", "utc": "2026-11-29T11:15:02.766707Z"}
+{"action": "screenshot", "bytes": 1501480, "file": "screenshots/03-unicode-before-submit.png", "sha256": "c74285a083e586822e85fd704026c6f3d1b31181c9cb8c25b0fc3ae63487c7d6", "taken_utc": "2026-11-29T11:15:03.202001Z", "utc": "2026-11-29T11:15:03.202093Z"}
+{"action": "freeze_probe_submit_then_type", "utc": "2026-11-29T11:15:03.202231Z"}
+{"action": "screenshot", "bytes": 1505260, "file": "screenshots/04-unicode-after-submit-180ms.png", "sha256": "da93afec9a8086059fa3af39e4b4ba73f7c37371392d47452c73eeea87787a78", "taken_utc": "2026-11-29T11:15:03.566247Z", "utc": "2026-11-29T11:15:03.566351Z"}
+{"action": "screenshot", "bytes": 1505220, "file": "screenshots/05-freeze-980ms.png", "sha256": "da9a1fcd45b5e68d8e3b5e7f416bb6ea04e0fa3ec5301c0737ec7cfafa70028a", "taken_utc": "2026-11-29T11:15:04.516001Z", "utc": "2026-11-29T11:15:04.516103Z"}
+{"action": "screenshot", "bytes": 1505220, "file": "screenshots/06-freeze-2380ms.png", "sha256": "da9a1fcd45b5e68d8e3b5e7f416bb6ea04e0fa3ec5301c0737ec7cfafa70028a", "taken_utc": "2026-11-29T11:15:06.065959Z", "utc": "2026-11-29T11:15:06.066061Z"}
+{"action": "session_summary", "copied_raw": true, "event_count": 1, "source_in_temporary_profile": "/tmp/dsh53-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh53-composer-submit-draft-paste-runtime-workspace--/session-f39ee826-ade5-4334-8ec8-9b44779dec86/session.v4.jsonl.zstd", "user_texts": [], "user_texts_hex": [], "utc": "2026-11-29T11:15:06.070824Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:15:07.108313Z"}

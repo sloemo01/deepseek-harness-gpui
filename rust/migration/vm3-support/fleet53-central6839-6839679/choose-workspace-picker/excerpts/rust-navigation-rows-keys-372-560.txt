@@ -1,0 +1,189 @@
+   372	fn keyboard_command(
+   373	    rows: &[NavigationRow],
+   374	    index: usize,
+   375	    mode: NavigationMode,
+   376	    key: &str,
+   377	) -> Option<KeyboardCommand> {
+   378	    use KeyboardCommand::{Emit, Focus};
+   379	
+   380	    let row = rows.get(index)?;
+   381	    match key {
+   382	        "up" if mode == NavigationMode::WorkspacePicker => {
+   383	            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+   384	        }
+   385	        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+   386	        "up" => index.checked_sub(1).map(Focus),
+   387	        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+   388	        "home" => Some(Focus(0)),
+   389	        "end" => Some(Focus(rows.len() - 1)),
+   390	        "enter" | "space" => Some(Emit(row.activation())),
+   391	        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+   392	        "left" if mode == NavigationMode::Tree => match row {
+   393	            NavigationRow::WorkspaceGroup { expanded: true, .. } => Some(Emit(row.activation())),
+   394	            _ => parent_index(rows, index).map(Focus),
+   395	        },
+   396	        "right" if mode == NavigationMode::Tree => match row {
+   397	            NavigationRow::WorkspaceGroup {
+   398	                expanded: false, ..
+   399	            } => Some(Emit(row.activation())),
+   400	            NavigationRow::WorkspaceGroup { expanded: true, .. } => rows
+   401	                .get(index + 1)
+   402	                .filter(|child| child.depth() > row.depth())
+   403	                .map(|_| Focus(index + 1)),
+   404	            _ => None,
+   405	        },
+   406	        _ => None,
+   407	    }
+   408	}
+   409	
+   410	fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+   411	    let p = cx.theme().palette;
+   412	    let id = match row.id() {
+   413	        NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
+   414	        NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+   415	    };
+   416	    let (padding_left, padding_right, text_size) = match mode {
+   417	        NavigationMode::Tree => (
+   418	            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+   419	                + TREE_INDENT * row.depth() as f32,
+   420	            9.0,
+   421	            sidebar::FONT_SIZE,
+   422	        ),
+   423	        NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
+   424	    };
+   425	    let mut root = div()
+   426	        .id(id)
+   427	        .flex()
+   428	        .flex_none()
+   429	        .w_full()
+   430	        .h(px(mode.row_height()))
+   431	        .items_center()
+   432	        .min_w_0()
+   433	        .rounded(px(radius::MD))
+   434	        .cursor_pointer()
+   435	        .pl(px(padding_left))
+   436	        .pr(px(padding_right))
+   437	        .gap(px(sidebar::LABEL_GAP))
+   438	        .text_color(p.alias_label_primary)
+   439	        .text_size(px(text_size))
+   440	        .line_height(px(20.0))
+   441	        .hover(move |style| style.bg(p.alias_interactive_bg_hover));
+   442	    if row.selected() && mode == NavigationMode::Tree {
+   443	        root = root.bg(p.alias_interactive_bg_hover);
+   444	    }
+   445	
+   446	    match row {
+   447	        NavigationRow::WorkspaceGroup {
+   448	            title,
+   449	            expanded,
+   450	            contains_current,
+   451	            ..
+   452	        } => {
+   453	            let glyph = if *expanded {
+   454	                "folder-open"
+   455	            } else {
+   456	                "folder-close"
+   457	            };
+   458	            let color = if *contains_current {
+   459	                p.alias_state_business_primary
+   460	            } else {
+   461	                p.alias_label_tertiary
+   462	            };
+   463	            let triangle = svg()
+   464	                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+   465	                .size(px(SLOT_WIDTH))
+   466	                .text_color(p.alias_label_tertiary)
+   467	                .with_transformation(Transformation::rotate(radians(if *expanded {
+   468	                    TAU / 4.0
+   469	                } else {
+   470	                    0.0
+   471	                })));
+   472	            let group = "workspace-row";
+   473	            root.group(group)
+   474	                .child(
+   475	                    leading_slot()
+   476	                        .relative()
+   477	                        .child(
+   478	                            div()
+   479	                                .group_hover(group, |style| style.hidden())
+   480	                                .child(icon(glyph).color(color)),
+   481	                        )
+   482	                        .child(
+   483	                            div()
+   484	                                .absolute()
+   485	                                .inset_0()
+   486	                                .flex()
+   487	                                .items_center()
+   488	                                .justify_center()
+   489	                                .hidden()
+   490	                                .group_hover(group, |mut style| {
+   491	                                    style.visibility = Some(Visibility::Visible);
+   492	                                    style
+   493	                                })
+   494	                                .child(triangle),
+   495	                        ),
+   496	                )
+   497	                .child(truncated(title.clone()).flex_1())
+   498	        }
+   499	        NavigationRow::WorkspaceChoice {
+   500	            title,
+   501	            detail,
+   502	            selected,
+   503	            ..
+   504	        } => root
+   505	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+   506	            .child(
+   507	                div()
+   508	                    .flex()
+   509	                    .flex_1()
+   510	                    .min_w_0()
+   511	                    .items_center()
+   512	                    .gap(px(4.0))
+   513	                    .child(truncated(title.clone()))
+   514	                    .children(detail.clone().map(|detail| {
+   515	                        truncated(detail)
+   516	                            .max_w(relative(0.5))
+   517	                            .text_color(p.alias_label_tertiary)
+   518	                    })),
+   519	            )
+   520	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+   521	        NavigationRow::Session { title, row, .. } => root
+   522	            .child(
+   523	                leading_slot().children(
+   524	                    (!row.blank && !row.archived)
+   525	                        .then(|| activity_marker(row.activity, cx))
+   526	                        .flatten(),
+   527	                ),
+   528	            )
+   529	            .child(
+   530	                truncated(title.clone())
+   531	                    .flex_1()
+   532	                    .mr(px(6.0))
+   533	                    .text_color(if row.archived {
+   534	                        p.alias_label_caption
+   535	                    } else {
+   536	                        p.alias_label_primary
+   537	                    }),
+   538	            )
+   539	            .when(!row.blank, |root| {
+   540	                root.children(row.trailing.clone().map(|label| {
+   541	                    truncated(label)
+   542	                        .max_w(relative(0.4))
+   543	                        .text_size(px(10.0))
+   544	                        .line_height(px(16.0))
+   545	                        .text_color(p.alias_label_tertiary)
+   546	                }))
+   547	                .children((row.pinned && !row.archived).then(|| {
+   548	                    leading_slot().child(icon("pin-fill").size(14.0).color(p.alias_label_caption))
+   549	                }))
+   550	            }),
+   551	    }
+   552	}
+   553	
+   554	fn leading_slot() -> Div {
+   555	    div()
+   556	        .flex()
+   557	        .flex_none()
+   558	        .w(px(SLOT_WIDTH))
+   559	        .h(px(SLOT_HEIGHT))
+   560	        .items_center()

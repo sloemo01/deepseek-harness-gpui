@@ -1,0 +1,24 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# path packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 515-535
+
+  515	                disabled={locked || toggleCommandMenu === undefined}
+  516	                onMouseDown={keepFocus}
+  517	                onClick={onToggleCommandMenu}
+  518	              >
+  519	                <IconPlusOutlineMedium size={14} />
+  520	              </button>
+  521	            </Tooltip>
+  522	            <input
+  523	              ref={fileInputRef}
+  524	              type="file"
+  525	              multiple
+  526	              disabled={!canAcceptDrop || subagent !== null}
+  527	              hidden
+  528	              onChange={onPickFiles}
+  529	            />
+  530	            <div className={css.modes}>
+  531	              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
+  532	              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+  533	            </div>
+  534	            {input === undefined || sessionId === undefined
+  535	              ? null

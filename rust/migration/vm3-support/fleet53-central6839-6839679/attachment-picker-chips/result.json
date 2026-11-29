@@ -1,0 +1,78 @@
+{
+  "backend_ready": true,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "binary_sha256_matches": true,
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "fixed_revalidated": [
+    {
+      "evidence": "main.rs:13292-13310 ordinary_session + inline selection; main.rs:13446-13467 inline prompt part",
+      "id": "APC-003"
+    },
+    {
+      "evidence": "main.rs:6633-6650 50ms drain and cx.notify; main.rs:7327-7369 mutation/view sync",
+      "id": "APC-004"
+    },
+    {
+      "evidence": "main.rs:13446-13467 filters ready(); main.rs:13563-13570 blocks pending uploads",
+      "id": "APC-006"
+    },
+    {
+      "evidence": "main.rs:13235-13249 non-continuable owner refusal; input_bar.rs:339-345 continuable-child type rejection",
+      "id": "APC-013"
+    }
+  ],
+  "fleet45_classification_summary": {
+    "fixed": [
+      "APC-003",
+      "APC-004",
+      "APC-006",
+      "APC-013"
+    ],
+    "new": [
+      "APC-014",
+      "APC-015"
+    ],
+    "residual_or_changed": [
+      "APC-001",
+      "APC-002",
+      "APC-005",
+      "APC-007",
+      "APC-008",
+      "APC-009",
+      "APC-010",
+      "APC-011",
+      "APC-012"
+    ],
+    "stale": []
+  },
+  "generated_utc": "2026-11-29T11:19:59.135383+00:00",
+  "key_artifacts": {
+    "actions": "logs/runtime-actions.jsonl",
+    "commands": "commands.txt",
+    "defects": "defects.json",
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "mechanical_comparison": "mechanical-comparison.json",
+    "runtime": "runtime-results.json"
+  },
+  "lane": "attachment-picker-chips",
+  "launch_utc": "2026-11-29T11:17:27.281413Z",
+  "open_defect_count": 11,
+  "open_defects": [
+    "APC-001",
+    "APC-002",
+    "APC-005",
+    "APC-007",
+    "APC-008",
+    "APC-009",
+    "APC-010",
+    "APC-011",
+    "APC-012",
+    "APC-014",
+    "APC-015"
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_limitation": "GUI text injection did not produce visible text or slash-menu output despite direct Unicode CGEvent and AppleScript attempts; runtime screenshots are retained as automation evidence, while pass/fail findings rely on exact-source mechanical comparison.",
+  "status": "fail"
+}

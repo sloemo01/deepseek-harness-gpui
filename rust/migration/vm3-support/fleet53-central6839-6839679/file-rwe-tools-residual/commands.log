@@ -1,0 +1,10 @@
+# exact commands (run from validation lane; no product source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/file-rwe-tools-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 6839679c8d6163bd9a392e397c242a1b385b661f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- <relevant rust files>
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+# runtime (only after mkdir /tmp/dsh53-runtime-lock succeeds):
+python3 drive_desktop_host.py

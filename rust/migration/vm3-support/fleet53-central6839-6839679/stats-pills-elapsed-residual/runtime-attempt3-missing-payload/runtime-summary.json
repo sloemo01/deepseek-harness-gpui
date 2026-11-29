@@ -1,0 +1,49 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T11:11:52.061379Z",
+  "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T10:56:56.553267+00:00",
+    "mtime_ns": 1795949816553266687,
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "size_bytes": 59335328,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:11:18.200178Z"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": null,
+  "drive_error": "OCR did not locate bottom activity stats pill",
+  "finished_at": "2026-11-29T11:11:59.331368Z",
+  "launched_at": "2026-11-29T11:11:50.957739Z",
+  "ocr_detected": {
+    "activity": null,
+    "context": null,
+    "usage": null
+  },
+  "pid": 83539,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 77532,
+      "captured_at": "2026-11-29T11:11:52.321278Z",
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "7f8b8f811ef01c7578ee3414e72355ab4d11fa4d844943d326e833652ea87129",
+      "window_id": "1704"
+    },
+    {
+      "bytes": 236281,
+      "captured_at": "2026-11-29T11:11:56.408003Z",
+      "file": "screenshots/01-seeded-session.png",
+      "sha256": "0d3def0ce2f4d0b6d1af92cf2818e5c081950b8d66da64904e984155b6126aed",
+      "window_id": "1704"
+    }
+  ],
+  "status": "runtime-completed"
+}

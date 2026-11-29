@@ -1,0 +1,172 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# path packages/client/ui-attachment/src/client/ComposerAttachments.tsx lines 1-180
+
+    1	import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+    2	import type {
+    3	  ComposerAttachment, ComposerAttachmentsProps, ComposerImageAttachment,
+    4	} from '@deepseek-ai/dsh-client-ui-conversation/client'
+    5	import {
+    6	  IconCloseFillRegular, IconRefreshOutlineRegular, IconWarningOutlineRegular, Tooltip,
+    7	} from '@deepseek-ai/dsh-client-ui-primitives'
+    8	import { AttachmentRail } from '../AttachmentRail.tsx'
+    9	import type { AttachmentRailItem } from '../AttachmentRail.tsx'
+   10	import { DropOverlay } from '../DropOverlay.tsx'
+   11	import { FileCard } from '../FileCard.tsx'
+   12	import { ImageLightbox } from '@deepseek-ai/dsh-client-ui-primitives'
+   13	import { attachmentRailLabels, dropOverlayLabels, fileCardLabels, lightboxLabels } from './labels.ts'
+   14	import { installDocumentDropEvents } from './drop-events.ts'
+   15	import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
+   16	import css from './ComposerAttachments.module.css'
+   17	
+   18	/** Rail item retaining its browser-owned attachment for callbacks. */
+   19	interface ComposerRailItem extends AttachmentRailItem {
+   20	  attachment: ComposerAttachment
+   21	}
+   22	
+   23	/** File transfer lookup injected by this attachment implementation. */
+   24	export interface ComposerAttachmentsInjected {
+   25	  readonly readFileDrag: (transfer: DataTransfer) => File | undefined
+   26	}
+   27	
+   28	/** The owner share and locale seat the attachment rail reads from its slot props. */
+   29	type ComposerAttachmentsInput = Pick<ComposerAttachmentsProps,
+   30	  | 'attachments' | 'canAcceptDrop' | 'onAddFiles' | 'onRemoveAttachment' | 'uploads' | 'onRetryFile'
+   31	  | 'uploadFailureText' | 'dropLimits' | 't'>
+   32	
+   33	/** Draft image previews, pending-file cards, drop target, and original-image preview. */
+   34	export function ComposerAttachments({
+   35	  attachments, canAcceptDrop, onAddFiles, onRemoveAttachment, uploads, onRetryFile, uploadFailureText, dropLimits, t, readFileDrag,
+   36	}: ComposerAttachmentsInput & InjectFace<ComposerAttachmentsInjected>) {
+   37	  const [preview, setPreview] = useState<ComposerImageAttachment | null>(null)
+   38	  const [dragActive, setDragActive] = useState(false)
+   39	  const dragDepth = useRef(0)
+   40	  const closePreview = useCallback(() => { setPreview(null) }, [])
+   41	  useEffect(() => {
+   42	    if (preview !== null && !attachments.some(attachment => attachment.id === preview.id)) setPreview(null)
+   43	  }, [attachments, preview])
+   44	
+   45	  useEffect(() => {
+   46	    return installDocumentDropEvents(canAcceptDrop, onAddFiles, dragDepth, setDragActive, readFileDrag)
+   47	  }, [canAcceptDrop, onAddFiles, readFileDrag])
+   48	
+   49	  const railItems = useMemo<ComposerRailItem[]>(() => attachments.map(attachment => ({
+   50	    id: attachment.id,
+   51	    attachment,
+   52	  })), [attachments])
+   53	
+   54	  return (
+   55	    <>
+   56	      {dragActive && (
+   57	        <DropOverlay
+   58	          disabled={!canAcceptDrop}
+   59	          labels={dropOverlayLabels(t, canAcceptDrop, dropLimits)}
+   60	        />
+   61	      )}
+   62	      {railItems.length > 0 && (
+   63	        <div className={css.rail}>
+   64	          <AttachmentRail
+   65	            items={railItems}
+   66	            labels={attachmentRailLabels(t)}
+   67	            renderItem={(item) => {
+   68	              const attachment = item.attachment
+   69	              if (attachment.kind === 'file') {
+   70	                const upload = uploads[attachment.id]
+   71	                return (
+   72	                  <FileCard
+   73	                    name={attachment.file.name || t('file.label')}
+   74	                    bytes={attachment.file.size}
+   75	                    state={upload === undefined || upload.status === 'uploading'
+   76	                      ? 'uploading'
+   77	                      : upload.status === 'ready' ? 'ready' : 'error'}
+   78	                    {...upload?.status === 'uploading' && upload.total !== undefined && upload.total > 0
+   79	                      ? { progress: upload.loaded / upload.total }
+   80	                      : {}}
+   81	                    labels={fileCardLabels(t, attachment.file.name)}
+   82	                    onRemove={() => { onRemoveAttachment(attachment.id) }}
+   83	                    onRetry={() => { onRetryFile(attachment.id) }}
+   84	                  />
+   85	                )
+   86	              }
+   87	              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+   88	              // control, except one the Host refused, which explains why and leaves removal as the way out.
+   89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+   90	              const upload = uploads[attachment.id]
+   91	              const name = attachment.file.name || t('image.pending')
+   92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+   93	                ? uploadFailureText(upload.reason)
+   94	                : undefined
+   95	              return (
+   96	                <div className={css.imageItem}>
+   97	                  {refusal !== undefined
+   98	                    ? (
+   99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+  100	                        <button
+  101	                          type="button"
+  102	                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+  103	                          aria-label={refusal}
+  104	                        >
+  105	                          <img src={attachment.previewUrl} alt="" />
+  106	                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+  107	                        </button>
+  108	                      </Tooltip>
+  109	                    )
+  110	                    : upload?.status === 'error'
+  111	                      ? (
+  112	                        <Tooltip label={t('file.uploadFailed')} side="top" delayMs={300} portal>
+  113	                          <button
+  114	                            type="button"
+  115	                            className={`${css.thumbnail} ${css.thumbnailFailed}`}
+  116	                            aria-label={t('file.retry', { name })}
+  117	                            onClick={() => { onRetryFile(attachment.id) }}
+  118	                          >
+  119	                            <img src={attachment.previewUrl} alt="" />
+  120	                            <span className={css.failureGlyph} aria-hidden><IconRefreshOutlineRegular size={16} /></span>
+  121	                          </button>
+  122	                        </Tooltip>
+  123	                      )
+  124	                      : (
+  125	                        <button
+  126	                          type="button"
+  127	                          className={css.thumbnail}
+  128	                          title={t('image.openOriginal')}
+  129	                          aria-busy={upload?.status === 'uploading'}
+  130	                          onClick={() => { setPreview(attachment) }}
+  131	                        >
+  132	                          <img src={attachment.previewUrl} alt={name} />
+  133	                        </button>
+  134	                      )}
+  135	                  {upload?.status === 'uploading' && (
+  136	                    <span className={css.progressTrack} aria-hidden>
+  137	                      <span
+  138	                        className={css.progressBar}
+  139	                        style={upload.total === undefined || upload.total <= 0
+  140	                          ? undefined
+  141	                          : { width: `${String(Math.min(1, upload.loaded / upload.total) * 100)}%` }}
+  142	                      />
+  143	                    </span>
+  144	                  )}
+  145	                  <button
+  146	                    type="button"
+  147	                    className={css.remove}
+  148	                    aria-label={t('image.remove', { name })}
+  149	                    onClick={() => { onRemoveAttachment(attachment.id) }}
+  150	                  >
+  151	                    <IconCloseFillRegular size={12} />
+  152	                  </button>
+  153	                </div>
+  154	              )
+  155	            }}
+  156	          />
+  157	        </div>
+  158	      )}
+  159	      {preview !== null && (
+  160	        <ImageLightbox
+  161	          src={preview.previewUrl}
+  162	          alt={preview.file.name || t('image.original')}
+  163	          labels={lightboxLabels(t)}
+  164	          onClose={closePreview}
+  165	        />
+  166	      )}
+  167	    </>
+  168	  )
+  169	}

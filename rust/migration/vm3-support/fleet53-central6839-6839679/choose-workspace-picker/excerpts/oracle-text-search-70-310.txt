@@ -1,0 +1,208 @@
+    70	/**
+    71	 * Whether the code point at UTF-16 offset `index` of `text` starts a word: after a separator,
+    72	 * at a camel-case hump, or in an unspaced script.
+    73	 */
+    74	function wordStart(text: string, index: number): boolean {
+    75	  if (index === 0) return true
+    76	  const char = codePointAt(text, index)
+    77	  const previous = codePointBefore(text, index)
+    78	  return !WORD_CHAR.test(previous) || UNSPACED.test(char) || (UPPER.test(char) && LOWER.test(previous))
+    79	}
+    80	
+    81	const PRINTABLE_ASCII = /^[\x20-\x7e]*$/
+    82	
+    83	/** Combining diacritical marks; other scripts' combining marks, such as kana voicing or Indic vowel signs, change the letter and stay. */
+    84	const DIACRITIC = /[\u0300-\u036f]/gu
+    85	
+    86	/** Letters with a built-in stroke that decomposition leaves intact, mapped to their base letter. */
+    87	const STROKED: Readonly<Record<string, string>> = {
+    88	  'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'ı': 'i', 'ħ': 'h', 'Ħ': 'H', 'ŧ': 't', 'Ŧ': 'T',
+    89	}
+    90	const STROKED_CHAR = /[øØłŁđĐðÐıħĦŧŦ]/gu
+    91	
+    92	/** Width- and diacritic-insensitive form that keeps case, so camel-case humps survive for word starts. */
+    93	function strip(value: string): string {
+    94	  // Printable ASCII has no width forms or combining marks, and most keys are ASCII.
+    95	  if (PRINTABLE_ASCII.test(value)) return value
+    96	  return value.normalize('NFKD').replace(DIACRITIC, '').normalize('NFKC').replace(STROKED_CHAR, char => STROKED[char] as string)
+    97	}
+    98	
+    99	/** Case-, width-, and diacritic-insensitive form used for substring tests. */
+   100	function fold(value: string): string {
+   101	  return strip(value).toLowerCase()
+   102	}
+   103	
+   104	/** One fuzzy key prepared at build; word starts and fuzzysort targets fill in on first fuzzy attempt. */
+   105	interface PreparedName {
+   106	  readonly stripped: string
+   107	  readonly folded: string
+   108	  /** Word-start positions of `stripped`, computed on the first fuzzy attempt. */
+   109	  starts: readonly number[] | undefined
+   110	  /** fuzzysort targets of `stripped` from one word start onward, prepared on first use. */
+   111	  readonly tails: Map<number, Prepared>
+   112	}
+   113	
+   114	/** One item's keys prepared at build. */
+   115	interface PreparedKeys {
+   116	  readonly fuzzy: readonly PreparedName[]
+   117	  readonly substring: readonly string[]
+   118	}
+   119	
+   120	/** One query term in the two forms the tiers compare. */
+   121	interface Term {
+   122	  readonly stripped: string
+   123	  readonly folded: string
+   124	}
+   125	
+   126	/** Prepared key strings of one index, by original string; an update reuses the entries its items still use. */
+   127	interface Preparations {
+   128	  readonly fuzzy: Map<string, PreparedName>
+   129	  readonly substring: Map<string, string>
+   130	}
+   131	
+   132	/**
+   133	 * Prepare one item's keys, reusing an earlier index's preparation of the same string.
+   134	 * @param keys - the item's search text.
+   135	 * @param reuse - preparations of the index being updated, if any.
+   136	 * @param into - preparations of the index being built; receives every string this item uses.
+   137	 */
+   138	function prepareKeys(keys: SearchKeys, reuse: Preparations | undefined, into: Preparations): PreparedKeys {
+   139	  const fuzzy = (keys.fuzzy ?? []).flatMap((value) => {
+   140	    if (value === undefined || value === '') return []
+   141	    let name = into.fuzzy.get(value) ?? reuse?.fuzzy.get(value)
+   142	    if (name === undefined) {
+   143	      const stripped = strip(value)
+   144	      name = { stripped, folded: stripped.toLowerCase(), starts: undefined, tails: new Map() }
+   145	    }
+   146	    into.fuzzy.set(value, name)
+   147	    return [name]
+   148	  })
+   149	  const substring = (keys.substring ?? []).flatMap((value) => {
+   150	    if (value === undefined || value === '') return []
+   151	    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? fold(value)
+   152	    into.substring.set(value, folded)
+   153	    return [folded]
+   154	  })
+   155	  return { fuzzy, substring }
+   156	}
+   157	
+   158	/** Prepare every item's keys. */
+   159	function build<T>(items: readonly T[], keys: (item: T) => SearchKeys, reuse: Preparations | undefined): {
+   160	  readonly keys: readonly PreparedKeys[]
+   161	  readonly preparations: Preparations
+   162	} {
+   163	  const preparations: Preparations = { fuzzy: new Map(), substring: new Map() }
+   164	  return { keys: items.map(item => prepareKeys(keys(item), reuse, preparations)), preparations }
+   165	}
+   166	
+   167	/** Whether every character of `term` occurs in `text` in order; a cheap filter before fuzzysort. */
+   168	function inOrder(term: string, text: string): boolean {
+   169	  let at = 0
+   170	  for (const char of term) {
+   171	    at = text.indexOf(char, at)
+   172	    if (at === -1) return false
+   173	    at += char.length
+   174	  }
+   175	  return true
+   176	}
+   177	
+   178	/**
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+   240	export class TextSearchIndex<T> {
+   241	  #items: readonly T[]
+   242	  #keys: readonly PreparedKeys[]
+   243	  #preparations: Preparations
+   244	
+   245	  /**
+   246	   * Prepare every key of every item.
+   247	   * @param items - candidates in their display order, which ties keep.
+   248	   * @param keys - the search text of one item, called once per item here.
+   249	   */
+   250	  constructor(items: readonly T[], keys: (item: T) => SearchKeys) {
+   251	    const built = build(items, keys, undefined)
+   252	    this.#items = items
+   253	    this.#keys = built.keys
+   254	    this.#preparations = built.preparations
+   255	  }
+   256	
+   257	  /**
+   258	   * Build the index of a changed list. Items added, removed, reordered, or
+   259	   * changed are all expressed by the complete new list; a key string that this
+   260	   * index already prepared is reused instead of prepared again, and strings no
+   261	   * item uses any more are not carried over. This index stays valid.
+   262	   * @param items - the complete new list in display order.
+   263	   * @param keys - the search text of one item, called once per item here.
+   264	   * @returns a new index over `items`.
+   265	   */
+   266	  update(items: readonly T[], keys: (item: T) => SearchKeys): TextSearchIndex<T> {
+   267	    const next = new TextSearchIndex<T>([], keys)
+   268	    const built = build(items, keys, this.#preparations)
+   269	    next.#items = items
+   270	    next.#keys = built.keys
+   271	    next.#preparations = built.preparations
+   272	    return next
+   273	  }
+   274	
+   275	  /**
+   276	   * Filter and rank the indexed items by a query.
+   277	   * @param query - the user's search text.
+   278	   * @returns the build list itself when the query is blank or holds only
+   279	   * combining marks; otherwise the items matching every query term, best total
+   280	   * score first and build order on ties.
+   281	   */
+   282	  search(query: string): readonly T[] {
+   283	    // A term made only of combining marks folds to nothing and constrains nothing.
+   284	    const terms = query.trim().split(/\s+/u)
+   285	      .map((term): Term => ({ stripped: strip(term), folded: fold(term) }))
+   286	      .filter(term => term.folded !== '')
+   287	    if (terms.length === 0) return this.#items
+   288	    const ranked: { readonly index: number; readonly score: number }[] = []
+   289	    this.#keys.forEach((itemKeys, index) => {
+   290	      let score = 0
+   291	      for (const term of terms) {
+   292	        const hit = termScore(term, itemKeys)
+   293	        if (hit === undefined) return
+   294	        score += hit
+   295	      }
+   296	      ranked.push({ index, score })
+   297	    })
+   298	    ranked.sort((left, right) => right.score - left.score || left.index - right.index)
+   299	    return ranked.map(entry => this.#items[entry.index] as T)
+   300	  }
+   301	}

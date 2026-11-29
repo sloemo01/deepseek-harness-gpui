@@ -1,0 +1,22 @@
+ 12295	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12296	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12297	            return;
+ 12298	        };
+ 12299	        if clear_draft {
+ 12300	            self.composer.update(cx, |bar, cx| {
+ 12301	                bar.editor().update(cx, |input, cx| {
+ 12302	                    input.set_draft(Draft::new(""), cx);
+ 12303	                });
+ 12304	            });
+ 12305	        }
+ 12306	        let runtime_entity = self.runtime.clone();
+ 12307	        cx.spawn(async move |_, cx| {
+ 12308	            if let Err(error) = session.command(line).await {
+ 12309	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12310	                    runtime.error = Some(error.to_string());
+ 12311	                    cx.notify();
+ 12312	                });
+ 12313	            }
+ 12314	        })
+ 12315	        .detach();
+ 12316	    }

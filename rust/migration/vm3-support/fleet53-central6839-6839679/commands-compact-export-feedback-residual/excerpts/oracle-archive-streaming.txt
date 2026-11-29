@@ -1,0 +1,125 @@
+   496	/** How many code units of Session-log text one zip push carries (bounded encode memory). */
+   497	const PUSH_CHUNK_CODE_UNITS = 1 << 16
+   498	
+   499	/** How many bytes of media one zip push carries (bounded memory; images are already size-capped). */
+   500	const PUSH_CHUNK_BYTES = 1 << 16
+   501	
+   502	/** Byte capacity retained by the response stream before ZIP production waits for pull. */
+   503	const RESPONSE_HIGH_WATER_MARK_BYTES = 1 << 16
+   504	
+   505	/** One producer waiter released only when ReadableStream pull restores capacity. */
+   506	class ResponseCapacityGate {
+   507	  private releasePending: (() => void) | undefined
+   508	
+   509	  /**
+   510	   * Wait until the response queue has positive byte capacity or cancellation wins.
+   511	   * @param controller - response controller whose desired size owns capacity.
+   512	   * @param signal - combined request/consumer cancellation.
+   513	   */
+   514	  async wait(
+   515	    controller: ReadableStreamDefaultController<Uint8Array>,
+   516	    signal: AbortSignal,
+   517	  ): Promise<void> {
+   518	    signal.throwIfAborted()
+   519	    if (controller.desiredSize === null || controller.desiredSize > 0) return
+   520	    await new Promise<void>((resolve) => {
+   521	      const release = (): void => {
+   522	        this.releasePending = undefined
+   523	        signal.removeEventListener('abort', release)
+   524	        resolve()
+   525	      }
+   526	      this.releasePending = release
+   527	      signal.addEventListener('abort', release, { once: true })
+   528	    })
+   529	    signal.throwIfAborted()
+   530	  }
+   531	
+   532	  /** Release the current producer waiter after a consumer pull. */
+   533	  pulled(): void {
+   534	    this.releasePending?.()
+   535	  }
+   536	}
+   537	
+   538	/**
+   539	 * Push one media object's bytes into a deflate stream in bounded chunks,
+   540	 * waiting for consumer capacity between chunks like the artifact path does.
+   541	 * @param deflate - the zip entry's deflate stream.
+   542	 * @param data - the stored image bytes.
+   543	 * @param controller - response queue controller.
+   544	 * @param capacity - pull-driven response-capacity gate.
+   545	 * @param signal - cancellation; throws when aborted.
+   546	 */
+   547	async function pushBinaryChunks(
+   548	  deflate: ZipDeflate,
+   549	  data: Uint8Array,
+   550	  controller: ReadableStreamDefaultController<Uint8Array>,
+   551	  capacity: ResponseCapacityGate,
+   552	  signal: AbortSignal,
+   553	): Promise<void> {
+   554	  let offset = 0
+   555	  do {
+   556	    signal.throwIfAborted()
+   557	    const end = Math.min(offset + PUSH_CHUNK_BYTES, data.byteLength)
+   558	    const finalChunk = end >= data.byteLength
+   559	    deflate.push(data.subarray(offset, end), finalChunk)
+   560	    offset = end
+   561	    await capacity.wait(controller, signal)
+   562	  } while (offset < data.byteLength)
+   563	}
+   564	
+   565	/** Push one streamed file entry without retaining its complete byte sequence. */
+   566	async function pushStreamChunks(
+   567	  deflate: ZipDeflate,
+   568	  chunks: AsyncIterable<Uint8Array>,
+   569	  controller: ReadableStreamDefaultController<Uint8Array>,
+   570	  capacity: ResponseCapacityGate,
+   571	  signal: AbortSignal,
+   572	): Promise<void> {
+   573	  for await (const chunk of chunks) {
+   574	    signal.throwIfAborted()
+   575	    if (chunk.byteLength === 0) continue
+   576	    deflate.push(chunk, false)
+   577	    await capacity.wait(controller, signal)
+   578	  }
+   579	  signal.throwIfAborted()
+   580	  deflate.push(new Uint8Array(), true)
+   581	  await capacity.wait(controller, signal)
+   582	}
+   583	
+   584	/**
+   585	 * Push one artifact's text into a deflate stream in bounded chunks, never
+   586	 * splitting a surrogate pair across a chunk boundary (a lone high surrogate
+   587	 * re-encodes as U+FFFD and would silently corrupt the exported artifact).
+   588	 * @param deflate - the zip entry's deflate stream.
+   589	 * @param content - the canonical Session-log text.
+   590	 * @param controller - response queue controller.
+   591	 * @param capacity - pull-driven response-capacity gate.
+   592	 * @param signal - cancellation; throws when aborted.
+   593	 */
+   594	async function pushArtifactChunks(
+   595	  deflate: ZipDeflate,
+   596	  content: string,
+   597	  controller: ReadableStreamDefaultController<Uint8Array>,
+   598	  capacity: ResponseCapacityGate,
+   599	  signal: AbortSignal,
+   600	): Promise<void> {
+   601	  const encoder = new TextEncoder()
+   602	  let offset = 0
+   603	  let finalChunk: boolean
+   604	  do {
+   605	    signal.throwIfAborted()
+   606	    let end = Math.min(offset + PUSH_CHUNK_CODE_UNITS, content.length)
+   607	    if (end < content.length && end - offset > 1) {
+   608	      // Back off one code unit when the boundary lands inside a surrogate
+   609	      // pair: the pair then starts the next chunk whole.
+   610	      const last = content.charCodeAt(end - 1)
+   611	      if (last >= 0xd800 && last <= 0xdbff) end -= 1
+   612	    }
+   613	    finalChunk = end >= content.length
+   614	    deflate.push(encoder.encode(content.slice(offset, end)), finalChunk)
+   615	    offset = end
+   616	    await capacity.wait(controller, signal)
+   617	  } while (!finalChunk)
+   618	}
+   619	
+   620	/**

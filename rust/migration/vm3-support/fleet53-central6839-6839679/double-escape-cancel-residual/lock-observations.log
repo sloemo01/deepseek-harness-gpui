@@ -1,0 +1,24 @@
+2026-11-29T11:06:34Z lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:37Z lane=workspace-ownership-race pid=91372 acquired=2026-11-29T11:06:36Z 
+2026-11-29T11:06:41Z lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:55Z lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:27Z lane=composer-icons-geometry-residual pid=49926 acquired=2026-11-29T11:07:26.656161Z 
+2026-11-29T11:07:41Z lane=commands-compact-export-feedback-residual pid=50330 acquired_at=2026-11-29T11:07:41Z 
+2026-11-29T11:07:58Z lane=workspace-relaunch-autoselect-rpc pid=64437 acquired=2026-11-29T11:07:58.308084Z 
+2026-11-29T11:08:52Z lane=stats-pills-elapsed-residual pid=64766 acquired=2026-11-29T11:08:51.703620Z 
+2026-11-29T11:09:00Z lane=composer-submit-draft-paste pid=49264 acquired=2026-11-29T11:09:00.249454Z 
+2026-11-29T11:09:14Z lane=runtime-smoke-version-preview pid=69613 acquired=2026-11-29T11:09:14.275802Z 
+2026-11-29T11:09:29Z lane=right-sidebar-panels-residual pid=53901 acquired_at=2026-11-29T11:09:29Z 
+2026-11-29T11:10:24Z lane=terminal-basic-lifecycle-residual pid=49471 acquired=2026-11-29T11:10:23Z 
+2026-11-29T11:10:43Z lane=stats-pills-elapsed-residual pid=73340 acquired=2026-11-29T11:10:43.352889Z 
+2026-11-29T11:10:51Z lane=tool-rows-residual pid=74658 acquired=2026-11-29T11:10:51.734571Z 
+2026-11-29T11:11:51Z lane=stats-pills-elapsed-residual pid=79193 acquired=2026-11-29T11:11:50.957323Z 
+2026-11-29T11:11:59Z lane=commands-catalog-residual pid=73677 acquired=2026-11-29T11:11:59Z token=73677-commands-catalog 
+2026-11-29T11:12:09Z lane=composer-submit-draft-paste pid=73451 acquired=2026-11-29T11:12:08.815324Z 
+2026-11-29T11:12:20Z lane=tool-rows-residual pid=84917 acquired=2026-11-29T11:12:20.665323Z 
+2026-11-29T11:12:34Z lane=bash-foreground-env-cwd pid=65484 acquired_at=2026-11-29T11:12:34.357158Z 
+2026-11-29T11:12:37Z lane=attachment-picker-chips pid=17357 acquired=2026-11-29T11:12:37.400646Z 
+2026-11-29T11:12:49Z lane=composer-icons-geometry-residual pid=85090 acquired=2026-11-29T11:12:48.585119Z 
+2026-11-29T11:13:02Z lane=slash-enter-execution-residual pid=55456 acquired=2026-11-29T11:13:01.631969Z 
+2026-11-29T11:13:03Z lane=composer-icons-geometry-residual pid=85982 acquired=2026-11-29T11:13:02.723757Z 
+2026-11-29T11:13:16Z lane=stats-pills-elapsed-residual pid=86183 acquired=2026-11-29T11:13:15.450225Z 

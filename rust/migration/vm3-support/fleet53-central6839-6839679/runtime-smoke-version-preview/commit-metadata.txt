@@ -1,0 +1,30 @@
+commit=6839679c8d6163bd9a392e397c242a1b385b661f
+parents=d99b546ba493e4d52eb09191f126c48d341cdec1
+subject=Assemble the Standard prompt in its preset scope
+author_date=2026-11-29T02:48:40-08:00
+committer_date=2026-11-29T02:48:41-08:00
+
+ancestry:
+c9ff5b7565c004d124b2c523119c712b01256938 is ancestor of candidate
+
+relevant blob continuity:
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+  94dca89 1fde3a9bc706b9fdcc19c23c0e220676d41434b9
+  c9ff5b7 1fde3a9bc706b9fdcc19c23c0e220676d41434b9
+  6839679 1fde3a9bc706b9fdcc19c23c0e220676d41434b9
+rust/crates/client/ui-settings-models/src/units/u155c/copy.rs
+  94dca89 8314d096a7ed6bff6a7136769025d188b3df78e9
+  c9ff5b7 8314d096a7ed6bff6a7136769025d188b3df78e9
+  6839679 8314d096a7ed6bff6a7136769025d188b3df78e9
+rust/apps/dsh-gpui/src/main.rs
+  94dca89 2029d100da008ff61b9ecdc3b2544d224c0dc71d
+  c9ff5b7 ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+  6839679 ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+rust/apps/dsh/src/config.rs
+  94dca89 753a82481efc11a36e9706b7f05999d2597f6d48
+  c9ff5b7 a154a4a4e99fa8b63267b17bbb35044799b2b3f7
+  6839679 a154a4a4e99fa8b63267b17bbb35044799b2b3f7
+rust/apps/dsh/src/main.rs
+  94dca89 b99060ae9ad0cc2cf64d9b8989f7682e6ed1d971
+  c9ff5b7 84882b7c1f7e7ab404d96ec20ff114663c75c97b
+  6839679 84882b7c1f7e7ab404d96ec20ff114663c75c97b

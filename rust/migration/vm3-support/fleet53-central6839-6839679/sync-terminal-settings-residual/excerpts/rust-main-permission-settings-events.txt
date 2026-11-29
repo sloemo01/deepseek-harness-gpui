@@ -1,0 +1,141 @@
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+
+## lines 3520,3657
+  3520	async fn permission_event_generation(
+  3521	    bridge: &HostBridge,
+  3522	    events: &mpsc::Sender<HostEvent>,
+  3523	    invalidation_pending: &Arc<AtomicBool>,
+  3524	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3525	) -> Result<(), HostRpcError> {
+  3526	    use tokio_tungstenite::tungstenite::Message;
+  3527	
+  3528	    let backend = bridge
+  3529	        .backend
+  3530	        .clone()
+  3531	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3532	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3533	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3534	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3535	    })?;
+  3536	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3537	        .read_buffer_size(16 * 1024)
+  3538	        .write_buffer_size(8 * 1024)
+  3539	        .max_write_buffer_size(64 * 1024)
+  3540	        .max_message_size(Some(64 * 1024))
+  3541	        .max_frame_size(Some(16 * 1024));
+  3542	    let (socket, _) =
+  3543	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3544	            .await
+  3545	            .map_err(|error| {
+  3546	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3547	            })?;
+  3548	    let (mut writer, mut reader) = socket.split();
+  3549	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3550	    let open = json!({
+  3551	        "type": "open",
+  3552	        "streamId": stream_id.clone(),
+  3553	        "endpoint": "$events",
+  3554	        "payload": { "args": {} },
+  3555	    });
+  3556	    writer
+  3557	        .send(Message::Text(open.to_string().into()))
+  3558	        .await
+  3559	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3560	    let mut ready = false;
+  3561	    while let Some(message) = reader.next().await {
+  3562	        let message = message.map_err(|error| {
+  3563	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3564	        })?;
+  3565	        let Message::Text(text) = message else {
+  3566	            if matches!(message, Message::Close(_)) {
+  3567	                break;
+  3568	            }
+  3569	            continue;
+  3570	        };
+  3571	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3572	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3573	        })?;
+  3574	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3575	            continue;
+  3576	        }
+  3577	        match frame.get("type").and_then(Value::as_str) {
+  3578	            Some("item") => {
+  3579	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3580	                if !ready {
+  3581	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+  3582	                        return Err(HostRpcError::transport(
+  3583	                            "Remote event stream did not begin with ready",
+  3584	                        ));
+  3585	                    }
+  3586	                    ready = true;
+  3587	                    let _ = events.send(HostEvent {
+  3588	                        method: "permissionPresets/events-ready",
+  3589	                        result: Ok(Value::Null),
+  3590	                    });
+  3591	                    continue;
+  3592	                }
+  3593	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+  3594	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+  3595	                        Some("permission-presets/catalog-changed") => {
+  3596	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3597	                        }
+  3598	                        Some("settings/document-updated") => {
+  3599	                            ("settings/document-updated", settings_invalidation_pending)
+  3600	                        }
+  3601	                        _ => continue,
+  3602	                    };
+  3603	                    if !pending.swap(true, Ordering::SeqCst)
+  3604	                        && events
+  3605	                            .send(HostEvent {
+  3606	                                method,
+  3607	                                result: Ok(Value::Null),
+  3608	                            })
+  3609	                            .is_err()
+  3610	                    {
+  3611	                        pending.store(false, Ordering::SeqCst);
+  3612	                        return Err(HostRpcError::transport(
+  3613	                            "Remote event listener receiver is closed",
+  3614	                        ));
+  3615	                    }
+  3616	                }
+  3617	            }
+  3618	            Some("error") => {
+  3619	                let message = frame
+  3620	                    .get("error")
+  3621	                    .and_then(|error| error.get("message"))
+  3622	                    .and_then(Value::as_str)
+  3623	                    .unwrap_or("Remote event stream failed");
+  3624	                return Err(HostRpcError::transport(message.to_owned()));
+  3625	            }
+  3626	            Some("end") => {
+  3627	                return Err(HostRpcError::transport(
+  3628	                    "Remote event stream ended unexpectedly",
+  3629	                ));
+  3630	            }
+  3631	            _ => {}
+  3632	        }
+  3633	    }
+  3634	    Err(HostRpcError::transport(
+  3635	        "Remote event stream carrier disconnected",
+  3636	    ))
+  3637	}
+  3638	
+  3639	fn start_permission_event_listener(
+  3640	    bridge: HostBridge,
+  3641	    events: mpsc::Sender<HostEvent>,
+  3642	    invalidation_pending: Arc<AtomicBool>,
+  3643	    settings_invalidation_pending: Arc<AtomicBool>,
+  3644	) {
+  3645	    let runtime = bridge.runtime.clone();
+  3646	    runtime.spawn(async move {
+  3647	        loop {
+  3648	            let _ = permission_event_generation(
+  3649	                &bridge,
+  3650	                &events,
+  3651	                &invalidation_pending,
+  3652	                &settings_invalidation_pending,
+  3653	            )
+  3654	            .await;
+  3655	            tokio::time::sleep(Duration::from_millis(500)).await;
+  3656	        }
+  3657	    });

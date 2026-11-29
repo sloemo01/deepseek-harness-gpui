@@ -1,0 +1,71 @@
+2026-11-29T11:04:52.514135Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:04:54.539970Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:04:56.543822Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:04:58.550582Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:00.551872Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:02.561323Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:04.589214Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:06.604306Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:08.628792Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:10.679532Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:12.701158Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:14.711335Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:16.728649Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:18.750965Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:20.802070Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:22.820980Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:24.828347Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:26.838367Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:28.846487Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:30.855233Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:32.896933Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:34.945743Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:36.963127Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:39.003983Z locked: lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z 
+2026-11-29T11:05:41.030158Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:43.044794Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:45.046861Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:47.084869Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:49.122658Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:51.127306Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:53.140313Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:55.157805Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:57.180412Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:05:59.226398Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:01.244992Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:03.278314Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:05.330075Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:07.342919Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:09.392809Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:11.443929Z locked: lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z 
+2026-11-29T11:06:13.479547Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:15.487595Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:17.496493Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:19.498988Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:21.537260Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:23.545632Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:25.573201Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:27.597621Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:29.603332Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:31.630287Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:33.659516Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:35.704509Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z 
+2026-11-29T11:06:37.729875Z locked: lane=workspace-ownership-race pid=91372 acquired=2026-11-29T11:06:36Z 
+2026-11-29T11:06:39.790931Z locked: lane=workspace-ownership-race pid=91372 acquired=2026-11-29T11:06:36Z 
+2026-11-29T11:06:41.821595Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:43.870842Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:45.876047Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:47.887319Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:49.905411Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:51.909751Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:53.951963Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z 
+2026-11-29T11:06:56.002667Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:06:58.017614Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:00.063429Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:02.085660Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:04.132503Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:06.137633Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:09.101474Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:11.122024Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:13.159241Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 
+2026-11-29T11:07:15.098210Z lane stopped waiting; runtime blocked without stealing lock; last_owner=lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z 

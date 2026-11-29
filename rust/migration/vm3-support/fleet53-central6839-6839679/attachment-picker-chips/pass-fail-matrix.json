@@ -1,0 +1,182 @@
+{
+  "lane": "attachment-picker-chips",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "generated_utc": "2026-11-29T11:09:24.346382Z",
+  "matrix": [
+    {
+      "check": "pathful non-image picked/dropped file becomes @/path reference mention",
+      "oracle": "apply.ts:506-528",
+      "candidate": "main.rs:13298-13334",
+      "result": "fail",
+      "defect": "APC-001"
+    },
+    {
+      "check": "dropped directory becomes folder reference mention or visible refusal",
+      "oracle": "apply.ts:508-524",
+      "candidate": "main.rs:13298-13301 silent continue",
+      "result": "fail",
+      "defect": "APC-001"
+    },
+    {
+      "check": "File slash row exists with localized label, paperclip icon, picker action",
+      "oracle": "apply.ts:302-311; InputBar.tsx:522-529",
+      "candidate": "commands/list-only catalog main.rs:12200-12238; no picker symbols",
+      "result": "fail-absent-feature",
+      "defect": "APC-002/APC-009"
+    },
+    {
+      "check": "picker availability follows live canPickFiles/canAcceptDrop/subagent state",
+      "oracle": "apply.ts:308; facade.ts:749-760; InputBar.tsx:277",
+      "candidate": "no composer picker path",
+      "result": "fail-absent-feature",
+      "defect": "APC-002/APC-012"
+    },
+    {
+      "check": "continuable subagent images inline rather than uploaded",
+      "oracle": "apply.ts:526-528",
+      "candidate": "main.rs:13292-13310,13451-13459",
+      "result": "pass-static",
+      "defect": "APC-003 fixed"
+    },
+    {
+      "check": "upload progress/ready/error repaints without unrelated invalidation",
+      "oracle": "React observable upload store",
+      "candidate": "main.rs:6633-6650 drains every 50ms and cx.notify; 7327-7369 applies events",
+      "result": "pass-static",
+      "defect": "APC-004 fixed"
+    },
+    {
+      "check": "stale progress/settled events ignored; removal/retry aborts prior upload",
+      "oracle": "service.ts:382-443,514-529",
+      "candidate": "main.rs:13351-13378,1540-1560,7327-7369",
+      "result": "fail",
+      "defect": "APC-005"
+    },
+    {
+      "check": "non-ready image upload never falls back to inline content",
+      "oracle": "service.ts:251-264,276-283",
+      "candidate": "main.rs:13446-13467,13563-13570",
+      "result": "pass-static",
+      "defect": "APC-006 fixed"
+    },
+    {
+      "check": "echo registered before serialization",
+      "oracle": "service.ts:285-308",
+      "candidate": "main.rs:13579-13620",
+      "result": "pass-static",
+      "defect": "part of APC-007"
+    },
+    {
+      "check": "next-paint wait before attachment serialization",
+      "oracle": "service.ts:101-121,305",
+      "candidate": "no next_paint in GPUI submit path",
+      "result": "fail",
+      "defect": "APC-007"
+    },
+    {
+      "check": "pre-prompt serialization failure abandons pending echo",
+      "oracle": "service.ts:303-310 submission.abandon()",
+      "candidate": "main.rs:1798-1840 read can fail before prompt; session.rs:449-452 handle dropped/no abandon",
+      "result": "fail",
+      "defect": "APC-007"
+    },
+    {
+      "check": "onRetire settlement lifecycle observed/unobserved",
+      "oracle": "service.ts:296-302,597-617",
+      "candidate": "main.rs:1757-1763 on_retire None; 13673-13684 only clears ready rows",
+      "result": "fail",
+      "defect": "APC-007"
+    },
+    {
+      "check": "session/prompt and session/cancel access projected into Send/Stop chrome",
+      "oracle": "InputBar.tsx:60-66",
+      "candidate": "main.rs:19076-19077 hardcoded false",
+      "result": "fail",
+      "defect": "APC-008"
+    },
+    {
+      "check": "host refusal/failure copy projected into chip",
+      "oracle": "service.ts:423-428; ComposerAttachments.tsx:87-109",
+      "candidate": "main.rs:13167 refusal None; constructors refusal None",
+      "result": "fail",
+      "defect": "APC-010"
+    },
+    {
+      "check": "refusal explanation click-to-pin",
+      "oracle": "ComposerAttachments.tsx:97-109",
+      "candidate": "u146a/view.rs:695-713 hover/focus tooltip only",
+      "result": "fail",
+      "defect": "APC-010"
+    },
+    {
+      "check": "host-refused upload non-retryable",
+      "oracle": "service.ts:423-428; ComposerAttachments.tsx:87-90",
+      "candidate": "main.rs:1465-1470 every failure retryable true",
+      "result": "fail",
+      "defect": "APC-010"
+    },
+    {
+      "check": "failed upload hold copy names failure/refusal rather than stillUploading",
+      "oracle": "InputBar.tsx:118-122",
+      "candidate": "main.rs:13563-13565 always file.stillUploading when pending",
+      "result": "fail",
+      "defect": "APC-010"
+    },
+    {
+      "check": "lightbox close-control initial focus + Tab trap",
+      "oracle": "ImageLightbox.tsx:40-72",
+      "candidate": "u146a/view.rs:319-323,1399-1408",
+      "result": "fail",
+      "defect": "APC-011"
+    },
+    {
+      "check": "lightbox Escape/backdrop close + opener focus restore",
+      "oracle": "ImageLightbox.tsx:46-72",
+      "candidate": "u146a/view.rs:326-335,1399-1408",
+      "result": "pass-static",
+      "defect": ""
+    },
+    {
+      "check": "fileUploads/upload Session-scope access gates intake",
+      "oracle": "InputBar.tsx:63-65,277",
+      "candidate": "main.rs:19078-19079; no GPUI fileUploads/upload use",
+      "result": "fail",
+      "defect": "APC-012"
+    },
+    {
+      "check": "non-continuable subagent intake refused at owner boundary",
+      "oracle": "InputBar.tsx/apply.ts subagent rules",
+      "candidate": "main.rs:13235-13249; input_bar.rs:339-345",
+      "result": "pass-static",
+      "defect": "APC-013 fixed"
+    },
+    {
+      "check": "image upload limits pre-check tooMany/fileTooLarge/totalTooLarge",
+      "oracle": "InputBar.tsx intake pre-check",
+      "candidate": "u119c/input_bar.rs:330-377",
+      "result": "pass-static",
+      "defect": ""
+    },
+    {
+      "check": "chip Remove and Retry events wire to owner methods",
+      "oracle": "ComposerAttachments controls",
+      "candidate": "main.rs:5154-5159 remove/retry; cancellation defect separately",
+      "result": "pass-static-with-cancellation-defect",
+      "defect": "APC-005 affects exact semantics"
+    },
+    {
+      "check": "external drop owner admission honors locked/machineBusy/upload gate",
+      "oracle": "InputBar.tsx:247-277",
+      "candidate": "ExternalPaths handlers main.rs:19757-19761/20292-20296 unconditional; intake lacks gate",
+      "result": "fail",
+      "defect": "APC-014"
+    },
+    {
+      "check": "upload concurrency follows maxConcurrentFileUploads/default 2",
+      "oracle": "service.ts:152-168,441-462",
+      "candidate": "main.rs:13324-13333 starts one spawned upload per path; u119a queue unused",
+      "result": "fail",
+      "defect": "APC-015"
+    }
+  ]
+}

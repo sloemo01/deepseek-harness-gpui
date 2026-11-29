@@ -1,0 +1,82 @@
+{
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "rows": [
+    {
+      "row": "FG-CWD-01",
+      "surface": "cwd fallback/current projection/ensure",
+      "status": "fail-static",
+      "classification": "residual",
+      "defect": "BASH-CWD-PROJECTION"
+    },
+    {
+      "row": "FG-CWD-02",
+      "surface": "relative workdir join mechanics for fixed cwd",
+      "status": "pass-static",
+      "classification": "unchanged pass",
+      "defect": null
+    },
+    {
+      "row": "FG-ENV-01",
+      "surface": "DSH_HOME/DSH_SHELL/DSH_SESSION_ID",
+      "status": "pass-static-with-residuals",
+      "classification": "partial pass",
+      "defect": null
+    },
+    {
+      "row": "FG-ENV-02",
+      "surface": "profile/install/Node managed facts",
+      "status": "fail-static",
+      "classification": "residual",
+      "defect": "BASH-ENV-BUILTINS"
+    },
+    {
+      "row": "FG-SPILL-01",
+      "surface": "bounded tail truncation mechanics",
+      "status": "pass-static-with-residuals",
+      "classification": "partial pass",
+      "defect": null
+    },
+    {
+      "row": "FG-SPILL-02",
+      "surface": "complete-output spill path/file",
+      "status": "fail-static",
+      "classification": "residual",
+      "defect": "BASH-SPILL-LOSS"
+    },
+    {
+      "row": "FG-TEXT-01",
+      "surface": "ordinary stdout/stderr/no-output/marker order",
+      "status": "pass-static-with-residuals",
+      "classification": "unchanged pass except null edge",
+      "defect": null
+    },
+    {
+      "row": "FG-TEXT-02",
+      "surface": "timeout/background/output schema oracle text",
+      "status": "fail-static",
+      "classification": "residual",
+      "defect": "BASH-TIMEOUT-SCHEMA-TEXT"
+    },
+    {
+      "row": "FG-TEXT-03",
+      "surface": "null exitCode oracle text",
+      "status": "fail-static",
+      "classification": "residual",
+      "defect": "BASH-NULL-EXIT-TEXT"
+    },
+    {
+      "row": "FG-PROMOTE-01",
+      "surface": "timeout promotion control flow",
+      "status": "pass-static-with-residuals",
+      "classification": "unchanged pass with schema/text residuals",
+      "defect": null
+    },
+    {
+      "row": "FG-RUNTIME-01",
+      "surface": "foreground bash end-to-end runtime probe",
+      "status": "inconclusive-runtime-auth",
+      "classification": "runtime blocked before tool use by provider authentication; static defects remain decisive",
+      "defect": null
+    }
+  ]
+}

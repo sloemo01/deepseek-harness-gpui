@@ -1,0 +1,13 @@
+# Runtime lock observations, lane slash-catalog-residual
+# Observation times are exact UTC when prefixed with `observed_at`; owner acquisition timestamps are quoted verbatim from owner files.
+
+Owner-reported acquisitions observed during static validation:
+- lane=commands-goal-plan-permission-residual pid=96307 acquired_at=2026-11-29T10:59:24Z (owner file also said stale_dead_pid_85948_removed=yes)
+- lane=memory-payload-node-attribution pid=4442 acquired=2026-11-29T11:01:18Z
+- lane=prompt-error-cancel-surface pid=14191 acquired_at=2026-11-29T11:03:44.593111Z
+- lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z
+- lane=runtime-smoke-version-preview pid=69613 acquired=2026-11-29T11:09:14.275802Z
+
+observed_at=2026-11-29T11:09:35Z lock acquisition attempt failed; owner=lane=right-sidebar-panels-residual pid=53901 acquired_at=2026-11-29T11:09:29Z
+
+This lane never removed or stole the lock and launched no app process.

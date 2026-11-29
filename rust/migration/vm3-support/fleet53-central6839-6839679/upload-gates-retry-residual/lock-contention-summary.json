@@ -1,0 +1,130 @@
+{
+  "note": "Lane never acquired /tmp/dsh53-runtime-lock. Early entries were observed in terminal output before the first 2-second waiter was replaced with the atomic 50ms waiter; later entries are verbatim in lock-wait.log.",
+  "observed_owner_chronology": [
+    {
+      "utc": "2026-11-29T10:57:22Z",
+      "owner": "bash-jobs-lifecycle-residual",
+      "pid": 85948,
+      "source": "initial manual lock check"
+    },
+    {
+      "utc": "2026-11-29T10:59:04Z",
+      "owner": "commands-goal-plan-permission-residual",
+      "pid": 96307,
+      "source": "manual/ps/lock owner observation"
+    },
+    {
+      "utc": "2026-11-29T11:01:18Z",
+      "owner": "memory-payload-node-attribution",
+      "pid": 4442,
+      "source": "manual/ps/lock owner observation"
+    },
+    {
+      "utc": "2026-11-29T11:03:44Z",
+      "owner": "prompt-error-cancel-surface",
+      "pid": 14191,
+      "source": "manual/ps/lock owner observation"
+    },
+    {
+      "utc": "2026-11-29T11:04:17Z",
+      "owner": "workspace-relaunch-autoselect-rpc",
+      "pid": 49318,
+      "source": "manual lock owner observation"
+    },
+    {
+      "utc": "2026-11-29T11:04:47Z",
+      "owner": "right-sidebar-start-cards-residual",
+      "pid": 50074,
+      "source": "lock-wait.log"
+    },
+    {
+      "utc": "2026-11-29T11:06:12Z",
+      "owner": "hero-session-list-visual",
+      "pid": 56643,
+      "source": "lock-wait.log"
+    },
+    {
+      "utc": "2026-11-29T11:06:36Z",
+      "owner": "workspace-ownership-race",
+      "pid": 91372,
+      "source": "lock-wait.log"
+    },
+    {
+      "utc": "2026-11-29T11:06:40Z",
+      "owner": "runtime-smoke-version-preview",
+      "pid": 58125,
+      "source": "lock-wait.log"
+    },
+    {
+      "utc": "2026-11-29T11:06:55Z",
+      "owner": "double-escape-cancel-residual",
+      "pid": 47293,
+      "source": "lock-wait.log"
+    }
+  ],
+  "final_wait_stopped": "2026-11-29T11:07:15Z",
+  "lock_stolen": false,
+  "atomic_mkdir_success": false,
+  "verbatim_tail_entries": [
+    {
+      "raw": "2026-11-29T11:06:35.704509Z locked: lane=hero-session-list-visual pid=56643 token=1795950360186927000 acquired=2026-11-29T11:06:12.618653Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:37.729875Z locked: lane=workspace-ownership-race pid=91372 acquired=2026-11-29T11:06:36Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:39.790931Z locked: lane=workspace-ownership-race pid=91372 acquired=2026-11-29T11:06:36Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:41.821595Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:43.870842Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:45.876047Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:47.887319Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:49.905411Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:51.909751Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:53.951963Z locked: lane=runtime-smoke-version-preview pid=58125 acquired=2026-11-29T11:06:40.115249Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:56.002667Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:06:58.017614Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:00.063429Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:02.085660Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:04.132503Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:06.137633Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:09.101474Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:11.122024Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:13.159241Z locked: lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    },
+    {
+      "raw": "2026-11-29T11:07:15.098210Z lane stopped waiting; runtime blocked without stealing lock; last_owner=lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z "
+    }
+  ]
+}

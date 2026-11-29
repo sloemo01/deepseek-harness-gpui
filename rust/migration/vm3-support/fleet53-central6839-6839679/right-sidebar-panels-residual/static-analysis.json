@@ -1,0 +1,79 @@
+{
+  "lane": "right-sidebar-panels-residual",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "exact-candidate git-show static inspection compared mechanically with the TypeScript/React oracle; no mutable parent-branch source was used",
+  "oracle_refs": {
+    "browser_registration": [
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:23-24 Browser guide entry command browser.new",
+      "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+    ],
+    "guide_behavior": [
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142 opening a guide entry replaces the guide and then closes the guide",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-170 visible entries and More menu entry list",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/guide-pins.ts:6 fixed guide kind files",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 guide uses 14px gap, safe center, 14px/24px padding, and 10% collapsible trailing spacer"
+    ],
+    "browser_rendering": [
+      "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129 live viewport, restore card, and loading/start placeholders",
+      "packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts:84-89 every navigation request is shown through the presentation carrier",
+      "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:52-86 desktop webview attach/load implementation"
+    ],
+    "files_shortcut": [
+      "packages/client/ui-sidebar-files/src/client/index.ts:130-139 workspace.files desktop primary+KeyP; web primary+alt+KeyP"
+    ],
+    "terminal_missing_state": [
+      "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal renders centered 36px artwork, alert copy, and a New terminal action"
+    ],
+    "terminal_lifecycle": [
+      "packages/api/terminal-controller/src/client/model.ts:124-152 refresh shares creation/loading and uses shell inventory/preferred shell",
+      "packages/api/terminal-controller/src/terminal.ts:85-121 attach creates per-view attachments and broadcasts control state"
+    ],
+    "layout": [
+      "packages/client/ui-layout/src/client/columns.ts:11-31 center/sidebar/rightbar constants; columns.ts:55-63 computeColumns; stores.ts:134 first-open rightbar preference",
+      "packages/client/ui-layout/src/client/AppFrame.tsx:184 rightbar preference projection; AppFrame.tsx:296 right column maximum track projection"
+    ]
+  },
+  "candidate_refs": {
+    "guide": [
+      "rust/apps/dsh-gpui/src/main.rs:16320-16332 browser branch exists but all non-browser/non-files/non-terminal kinds fall to the Start guide",
+      "rust/apps/dsh-gpui/src/main.rs:16335-16340 guide uses plain justify_center, not safe center",
+      "rust/apps/dsh-gpui/src/main.rs:16542-16545 hardcoded macOS files glyph run is option+command+P",
+      "rust/apps/dsh-gpui/src/main.rs:16551-16609 only fixed Workspace files card",
+      "rust/apps/dsh-gpui/src/main.rs:16610-16642 New terminal card",
+      "rust/apps/dsh-gpui/src/main.rs:16643-16767 More tools card/menu",
+      "rust/apps/dsh-gpui/src/main.rs:16696 menu_entries is a zero-length array",
+      "rust/apps/dsh-gpui/src/main.rs:16764-16766 collapsible 10% trailing spacer is implemented"
+    ],
+    "browser": [
+      "rust/apps/dsh-gpui/src/main.rs:14096-14098 open_browser_page delegates to open_dock_page",
+      "rust/apps/dsh-gpui/src/main.rs:14057-14088 open_dock_page deduplicates by kind across primary/secondary/floating panes before creating content",
+      "rust/apps/dsh-gpui/src/main.rs:14100-14113 ensure_browser_view constructs BrowserController/BrowserTabView",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69 MemoryBrowserFrame deliberately does not render web content",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121-123 and 214-222 pending render requests are only stored",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:43-47 controller concretely owns MemoryBrowserFrame",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303 browser-native-viewport renders only loading text or an empty string"
+    ],
+    "terminal": [
+      "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327 TerminalBodyView implements missingTerminal artwork/copy/action",
+      "rust/apps/dsh-gpui/src/main.rs:16159-16173 integrated path appends bottom error text for failed terminal state instead of using TerminalBodyView",
+      "rust/apps/dsh-gpui/src/main.rs:16382-16489 shell chooser implements error/retry, loading, empty, 34px rows, selected check, and outside dismissal",
+      "rust/apps/dsh-gpui/src/main.rs:13809-13859 shell inventory request uses generation/cancellation and resets terminal_shells_requested"
+    ],
+    "keys_and_layout": [
+      "rust/apps/dsh-gpui/src/main.rs:21224 secondary-t is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:21225 and 21282 secondary-shift-f is ToggleFiles",
+      "rust/apps/dsh-gpui/src/main.rs:21281 ctrl-backquote is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:20620 right default width uses RIGHTBAR_MIN.max(viewport*RIGHTBAR_DEFAULT_RATIO)",
+      "rust/crates/client/ui-core/src/layout/mod.rs:12-21 constants match oracle center/sidebar/rightbar values",
+      "rust/crates/client/ui-core/src/layout/mod.rs:37-66 compute_columns matches oracle clamping algorithm"
+    ]
+  },
+  "mechanical_negative_checks": {
+    "browser_new_in_integrated_keybindings": "not found",
+    "NewBrowser_action_in_integrated_keybindings": "not found",
+    "TerminalBodyView_reference_in_integrated_main_rs": "not found",
+    "production_consumer_of_browser_pending_requests": "not found"
+  }
+}

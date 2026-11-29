@@ -1,0 +1,35 @@
+2026-11-29T10:57:33Z mkdir artifact dir
+2026-11-29T10:57:33Z cat fleet53 build-manifest.json
+2026-11-29T10:57:33Z inspect fleet45 prior stats-pills result/defects/evidence
+2026-11-29T10:57:33Z verify exact candidate commit and oracle HEAD
+2026-11-29T11:00:57Z write mechanical_compare.py adapted to exact 6839679c candidate
+2026-11-29T11:01:44Z copy/adapt fleet45 runtime driver to fleet53 paths, manifest files schema, candidate commit, lock
+2026-11-29T11:02:03Z launch runtime_validate.py background with 600s lock wait
+2026-11-29T11:02:20Z fix comparator argument ordering and rerun
+2026-11-29T11:03:08Z execute pure TypeScript oracle probe through existing node_modules/tsx (no install)
+2026-11-29T11:03:41Z add token formatting matrix and rerun comparator
+2026-11-29T11:04:29Z generate exact-candidate rust excerpts and oracle excerpts
+2026-11-29T11:05:05Z generate pass-fail matrix and detailed defects.json
+2026-11-29T11:05:14Z isolate decode defect reproduction from nested-tool reproduction and rerun comparator
+2026-11-29T11:06:29Z record focused fleet45-to-candidate regression diff hunks
+2026-11-29T11:07:15Z replace runtime driver with fleet47 OCR driver; correct seeded row click; clean pre-lock temp
+2026-11-29T11:07:39Z patch runtime driver OCR seeded-row selection and context-none guard; py_compile ok
+2026-11-29T11:07:57Z relaunch OCR-capable runtime_validate.py background with 600s lock wait
+2026-11-29T11:09:31Z execute oracle sessionStats projection probe
+2026-11-29T11:09:55Z compare executable oracle sessionStats projection rows with Rust fold transcription
+2026-11-29T11:10:20Z runtime attempt1 selected session but seed validation failed: request/header seq12 must omit empty tools; fix seed normalization
+2026-11-29T11:10:26Z relaunch runtime_validate.py after seed fix
+2026-11-29T11:10:50Z append backend sessionStats projection exact excerpts
+2026-11-29T11:11:11Z runtime attempt2 still seed-invalid because tools placeholder remained string "[]"; broaden normalization and prepare retry
+2026-11-29T11:11:18Z relaunch runtime_validate.py after tools placeholder normalization confirmed in seed artifact
+2026-11-29T11:13:10Z runtime attempt3 loaded session but legacy product plugins unresolved because DSH_RUNTIME_DIR pointed at empty temp runtime; point DSH_RUNTIME_DIR at oracle repo install root for support payload
+2026-11-29T11:13:14Z relaunch runtime_validate.py with oracle repo as legacy support runtime root
+2026-11-29T11:13:25Z update defects mechanical values and matrix with backend projection pass
+2026-11-29T11:13:34Z update defects mechanical values and matrix with backend projection pass
+2026-11-29T11:14:32Z runtime attempt4 valid session: usage pill OCR 19K tok / Cache hit 942026-11-29T11:14:37Z runtime attempt4 valid session: usage pill OCR 19K tok / Cache hit 94 percent, activity+context absent and transcript blank; use usage pill fallback for shared popover interactions
+2026-11-29T11:14:37Z relaunch runtime_validate.py using visible usage pill as shared StatsPill interaction target
+2026-11-29T11:15:10Z runtime attempt5 hit session/projection load race and no stats pill OCR; increase post-selection wait to 5s
+2026-11-29T11:15:18Z final relaunch runtime_validate.py with 5s projection wait
+2026-11-29T11:17:16Z write final evidence.md
+2026-11-29T11:17:29Z write final result.json
+2026-11-29T11:17:38Z final artifact validation: required files present, JSON parse clean, lane temp removed

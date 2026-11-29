@@ -1,0 +1,97 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "evidence": "build-manifest-copy.json candidate_commit=6839679c8d6163bd9a392e397c242a1b385b661f",
+    "result": "pass"
+  },
+  {
+    "check": "binary sha256/size/mtime freshness",
+    "evidence": "binary-verification.json and runtime-summary.json: both sha256 and sizes exact; built_at=2026-11-29T10:56:56.692688+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "evidence": "logs/lock-owner.txt lane=runtime-smoke-version-preview pid=69613 acquired=2026-11-29T11:09:14.275802Z; released after cleanup",
+    "result": "pass"
+  },
+  {
+    "check": "dsh --version exact oracle output",
+    "evidence": "logs/dsh-version.stdout exact 0.2.3-alpha.2\\n; stderr empty; exit 0",
+    "result": "pass"
+  },
+  {
+    "check": "dsh -V exact oracle output",
+    "evidence": "logs/dsh-version-short-V.stdout exact 0.2.3-alpha.2\\n; stderr empty; exit 0",
+    "result": "pass"
+  },
+  {
+    "check": "profile-shorthand launcher-position --version",
+    "evidence": "dsh custom --version exits 0 with exact launcher version",
+    "result": "pass"
+  },
+  {
+    "check": "--version does not load project .env",
+    "evidence": "cwd contained .env PATH=/project-only-path; output remained exact",
+    "result": "pass"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "evidence": "pid 69703 launched 2026-11-29T11:09:14.352061Z; stderr exactly backend Starting/Ready; process alive through interactions; no panic",
+    "result": "pass"
+  },
+  {
+    "check": "window geometry and macOS chrome",
+    "evidence": "pid-owned window 1674 x=160 y=190 w=1280 h=820 in every window capture",
+    "result": "pass"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "evidence": "first pid-owned capture 00a at +0.539s is coherently composed; no blank frame, torn text, black/white flash, or partial layout",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "evidence": "00a directly samples the oracle-style opacity fade: card geometry and rendered content are uniformly composited with no torn/partial layout; 00b onward is stable, fully opaque, and byte-identical through 07",
+    "result": "pass"
+  },
+  {
+    "check": "preview copy exactness in source",
+    "evidence": "static-analysis.json copy_compare exact_literal_match=true for title/body/Continue/error",
+    "result": "pass-static"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "evidence": "04 settled capture clips second paragraph and Continue; modal-button-detection.json settled detected=false",
+    "result": "fail (RSVP-001)"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "evidence": "05-after-escape.png and 06-after-backdrop-click.png are byte-identical to settled modal",
+    "result": "pass"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "evidence": "07-after-tab.png unchanged; 08-after-enter.png shows the sidebar collapsed while modal remains",
+    "result": "fail (RSVP-002)"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "evidence": "09 reveals Continue after wheel scroll; detected-coordinate click dismisses by 10; keyboard path remains failed under RSVP-002",
+    "result": "pass-only-after-scroll-with-mouse"
+  },
+  {
+    "check": "normal enter-motion oracle parity",
+    "evidence": "oracle and Rust both specify a 200ms opacity enter; 00a shows coherent intermediate opacity rather than garbled compositing",
+    "result": "pass"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "evidence": "static exact oracle mismatch: main.rs:8822 hardcodes reduce_motion=false",
+    "result": "fail (RSVP-003)"
+  },
+  {
+    "check": "runtime cleanup",
+    "evidence": "runtime_state_removed=true; final child exit -15 after SIGTERM; lane-private /tmp state removed",
+    "result": "pass"
+  }
+]

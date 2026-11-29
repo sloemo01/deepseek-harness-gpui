@@ -1,0 +1,57 @@
+[
+  {
+    "pid": 15883,
+    "ppid": 15880,
+    "first_seen": "2026-11-29T11:01:18.900238Z",
+    "class": "dsh-gpui",
+    "argv_prefix": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "uses_legacy_materializer": false,
+    "uses_npm_cli": false,
+    "uses_resolution_loader": false,
+    "config_eval_anchor_present": false
+  },
+  {
+    "pid": 15912,
+    "ppid": 15883,
+    "first_seen": "2026-11-29T11:01:19.932736Z",
+    "class": "dsh-host",
+    "argv_prefix": "/Users/devin/dsh-fleet53-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh53-memory-payload-node-attribution-profile/dsh-home/profiles/desktop",
+    "uses_legacy_materializer": false,
+    "uses_npm_cli": false,
+    "uses_resolution_loader": false,
+    "config_eval_anchor_present": false
+  },
+  {
+    "pid": 15921,
+    "ppid": 15912,
+    "first_seen": "2026-11-29T11:01:19.932736Z",
+    "class": "node-materializer",
+    "argv_prefix": "node /tmp/dsh53-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh53-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.config.json",
+    "uses_legacy_materializer": true,
+    "uses_npm_cli": false,
+    "uses_resolution_loader": false,
+    "config_eval_anchor_present": false
+  },
+  {
+    "pid": 16214,
+    "ppid": 15921,
+    "first_seen": "2026-11-29T11:01:20.971186Z",
+    "class": "npm-install",
+    "argv_prefix": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown",
+    "uses_legacy_materializer": false,
+    "uses_npm_cli": false,
+    "uses_resolution_loader": false,
+    "config_eval_anchor_present": false
+  },
+  {
+    "pid": 19854,
+    "ppid": 15912,
+    "first_seen": "2026-11-29T11:01:42.724263Z",
+    "class": "node-worker",
+    "argv_prefix": "node --import /tmp/dsh53-memory-payload-node-attribution-profile/dsh-home/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from '",
+    "uses_legacy_materializer": false,
+    "uses_npm_cli": false,
+    "uses_resolution_loader": true,
+    "config_eval_anchor_present": true
+  }
+]

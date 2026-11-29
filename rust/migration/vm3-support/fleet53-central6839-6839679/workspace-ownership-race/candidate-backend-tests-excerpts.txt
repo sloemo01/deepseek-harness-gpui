@@ -1,0 +1,282 @@
+  7368	                .iter()
+  7369	                .any(|row| row["id"] == terminal_id)
+  7370	        );
+  7371	
+  7372	        let _ = std::fs::remove_dir_all(root);
+  7373	    }
+  7374	
+  7375	    #[tokio::test]
+  7376	    async fn session_create_reuses_named_blank_workspace_member() {
+  7377	        let root = test_root();
+  7378	        let project = root.join("project");
+  7379	        std::fs::create_dir_all(&project).expect("project directory");
+  7380	        let backend = BrowserBackend::open(&root).await.expect("open backend");
+  7381	        let workspace = backend
+  7382	            .workspace_create(WorkspaceCreateRequest {
+  7383	                path: project.display().to_string(),
+  7384	            })
+  7385	            .await
+  7386	            .expect("create workspace");
+  7387	        let workspace_id = workspace["workspace"]["workspaceId"]
+  7388	            .as_str()
+  7389	            .expect("workspace id")
+  7390	            .to_owned();
+  7391	        let created = backend
+  7392	            .session_create(SessionCreateRequest {
+  7393	                workspace_id: Some(workspace_id.as_str().into()),
+  7394	                cwd: None,
+  7395	                session_id: None,
+  7396	                agent_preset: None,
+  7397	            })
+  7398	            .await
+  7399	            .expect("create blank session");
+  7400	        let blank_id = created["sessionId"].as_str().expect("blank id").to_owned();
+  7401	
+  7402	        let reused = backend
+  7403	            .session_create(SessionCreateRequest {
+  7404	                workspace_id: Some(workspace_id.as_str().into()),
+  7405	                cwd: None,
+  7406	                session_id: Some(blank_id.as_str().into()),
+  7407	                agent_preset: None,
+  7408	            })
+  7409	            .await
+  7410	            .expect("explicit blank id is reused, not treated as a persistence collision");
+  7411	
+  7412	        assert_eq!(reused["sessionId"], json!(blank_id));
+  7413	
+  7414	        backend
+  7415	            .workspace_archive(
+  7416	                WorkspaceArchiveSessionRequest {
+  7417	                    session_id: blank_id.as_str().into(),
+  7418	                    stop_activity: None,
+  7419	                },
+  7420	                true,
+  7421	            )
+  7422	            .await
+  7423	            .expect("archive reused blank");
+  7424	        let replacement = backend
+  7425	            .session_create(SessionCreateRequest {
+  7426	                workspace_id: Some(workspace_id.as_str().into()),
+  7427	                cwd: None,
+  7428	                session_id: Some(blank_id.as_str().into()),
+  7429	                agent_preset: None,
+  7430	            })
+  7431	            .await
+  7432	            .expect("archived blank is not reusable but also is not a persistence collision");
+  7433	        assert_ne!(replacement["sessionId"], json!(blank_id));
+  7434	        let _ = std::fs::remove_dir_all(root);
+  7435	    }
+  7436	
+  7437	    #[tokio::test]
+  7438	    async fn session_create_mints_when_named_session_has_started_work() {
+  7439	        let (backend, session_id, root) = backend_with_session().await;
+  7440	        let started = event("turn/start", 0, json!({"turn": 1})).expect("turn start event");
+  7441	        backend
+  7442	            .append_events(&session_id, vec![started])
+  7443	            .await
+  7444	            .expect("append turn start");
+  7445	
+  7446	        let replacement = backend
+  7447	            .session_create(SessionCreateRequest {
+  7448	                workspace_id: None,
+  7449	                cwd: Some(std::env::temp_dir().display().to_string()),
+  7450	                session_id: Some(session_id.as_str().into()),
+  7451	                agent_preset: None,
+  7452	            })
+  7453	            .await
+  7454	            .expect("started named session mints a replacement instead of colliding");
+  7455	
+  7456	        assert_ne!(replacement["sessionId"], json!(session_id));
+  7457	        let (_header, events) = backend.read_session(&session_id).await.expect("original");
+  7458	        assert_eq!(events.len(), 1);
+  7459	        let _ = std::fs::remove_dir_all(root);
+  7460	    }
+  7461	
+  7462	    #[tokio::test]
+  7463	    async fn projections_read_serves_exact_registered_units() {
+  7464	        let (backend, session_id, root) = backend_with_session().await;
+  7465	        backend
+  7466	            .session_rename(SessionRenameRequest {
+  7467	                session_id: session_id.as_str().into(),
+  7468	                title: "titled".into(),
+  7469	            })
+  7470	            .await
+  7471	            .expect("rename");
+  7472	        let value = backend
+  7473	            .session_projections(SessionProjectionsRequest {
+  7474	                session_id: session_id.as_str().into(),
+  7475	            })
+  7476	            .await
+  7477	            .expect("projections read");
+  7478	        assert_eq!(value["kind"], json!("sequenced"));
+  7479	        assert_eq!(value["asOfSeq"], json!(0));
+  7480	        let values = value["values"].as_object().expect("values object");
+  7481	        for key in [
+  7482	            "workingDirectory",
+  7483	            "todos",
+  7484	            "turnOutline",
+  7485	            "sessionStats",
+  7486	            "timeline",
+  7487	            "modelSelection",
+  7488	        ] {
+  7489	            assert!(values.contains_key(key), "missing projection key {key}");
+  7490	        }
+  7491	        let _ = std::fs::remove_dir_all(root);
+  7492	    }
+  7493	
+  7494	    #[tokio::test]
+  7495	    async fn follow_snapshot_carries_real_projection_baseline() {
+  8065	                !hints["values"]
+  8066	                    .as_object()
+  8067	                    .expect("hint values")
+  8068	                    .contains_key("todos")
+  8069	            );
+  8070	        }
+  8071	        let _ = std::fs::remove_dir_all(root);
+  8072	    }
+  8073	    #[tokio::test]
+  8074	    async fn session_create_reuses_blank_after_restart_and_mints_after_turn_start() {
+  8075	        let root = test_root();
+  8076	        let backend = BrowserBackend::open(&root).await.expect("open backend");
+  8077	        let workspace = backend
+  8078	            .workspace_create(WorkspaceCreateRequest {
+  8079	                path: root.display().to_string(),
+  8080	            })
+  8081	            .await
+  8082	            .expect("create workspace");
+  8083	        let workspace_id = workspace["workspace"]["workspaceId"]
+  8084	            .as_str()
+  8085	            .expect("workspace id")
+  8086	            .to_owned();
+  8087	        let first = backend
+  8088	            .session_create(SessionCreateRequest {
+  8089	                workspace_id: Some(workspace_id.as_str().into()),
+  8090	                cwd: None,
+  8091	                session_id: None,
+  8092	                agent_preset: None,
+  8093	            })
+  8094	            .await
+  8095	            .expect("create first session");
+  8096	        let first_id = first["sessionId"].as_str().expect("first id").to_owned();
+  8097	        assert!(first_id.starts_with("session-"));
+  8098	        backend
+  8099	            .runtime
+  8100	            .close_all()
+  8101	            .await
+  8102	            .expect("close first backend sessions");
+  8103	        drop(backend);
+  8104	
+  8105	        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+  8106	        let named_request = |session_id: &str| SessionCreateRequest {
+  8107	            workspace_id: Some(workspace_id.as_str().into()),
+  8108	            cwd: None,
+  8109	            session_id: Some(session_id.into()),
+  8110	            agent_preset: None,
+  8111	        };
+  8112	        let reused = backend
+  8113	            .session_create(named_request(&first_id))
+  8114	            .await
+  8115	            .expect("reuse cold blank session");
+  8116	        assert_eq!(reused["sessionId"], json!(first_id.as_str()));
+  8117	
+  8118	        let adopted = backend
+  8119	            .session_create(named_request("adopted-exact"))
+  8120	            .await
+  8121	            .expect("adopt an absent exact session id");
+  8122	        assert_eq!(adopted["sessionId"], json!("adopted-exact"));
+  8123	
+  8124	        let (_, events) = backend.read_session(&first_id).await.expect("read blank");
+  8125	        let started =
+  8126	            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+  8127	        backend
+  8128	            .append_events(&first_id, vec![started])
+  8129	            .await
+  8130	            .expect("append turn start");
+  8131	        let minted = backend
+  8132	            .session_create(named_request(&first_id))
+  8133	            .await
+  8134	            .expect("started named session mints a fresh id");
+  8135	        let minted_id = minted["sessionId"].as_str().expect("minted id");
+  8136	        assert_ne!(minted_id, first_id);
+  8137	        assert!(minted_id.starts_with("session-"));
+  8138	        backend
+  8139	            .runtime
+  8140	            .close_all()
+  8141	            .await
+  8142	            .expect("close reopened backend sessions");
+  8143	        drop(backend);
+  8144	        let _ = std::fs::remove_dir_all(root);
+  8145	    }
+  8146	
+  8147	    struct RecordingPort {
+  8148	        prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
+  8149	        selections: SyncMutex<Vec<(String, String, String)>>,
+  8150	        forked: SyncMutex<Vec<String>>,
+  9438	            json!(expected)
+  9439	        );
+  9440	        std::fs::remove_dir_all(root).unwrap();
+  9441	    }
+  9442	
+  9443	    #[tokio::test]
+  9444	    async fn session_create_validates_input_defaults_cwd_and_reuses_blank_named_session() {
+  9445	        let root = labeled_root("session-create");
+  9446	        let backend = browse_backend(&root.join("state"), None).await;
+  9447	        let workspace_path = root.join("workspace");
+  9448	        std::fs::create_dir_all(&workspace_path).unwrap();
+  9449	        let workspace = backend
+  9450	            .workspace_create(WorkspaceCreateRequest {
+  9451	                path: workspace_path.display().to_string(),
+  9452	            })
+  9453	            .await
+  9454	            .unwrap();
+  9455	        let workspace_id = workspace["workspace"]["workspaceId"]
+  9456	            .as_str()
+  9457	            .unwrap()
+  9458	            .to_owned();
+  9459	        let error = backend
+  9460	            .session_create(SessionCreateRequest {
+  9461	                workspace_id: Some(workspace_id.clone().into()),
+  9462	                cwd: Some(workspace_path.display().to_string()),
+  9463	                session_id: None,
+  9464	                agent_preset: None,
+  9465	            })
+  9466	            .await
+  9467	            .unwrap_err();
+  9468	        assert_eq!(error.code, "gateway/bad-request");
+  9469	        assert_eq!(
+  9470	            error.message,
+  9471	            "session.create accepts workspaceId or cwd, not both"
+  9472	        );
+  9473	
+  9474	        let defaulted = backend
+  9475	            .session_create(SessionCreateRequest {
+  9476	                workspace_id: None,
+  9477	                cwd: None,
+  9478	                session_id: Some("session-default-cwd".into()),
+  9479	                agent_preset: None,
+  9480	            })
+  9481	            .await
+  9482	            .unwrap();
+  9483	        assert_eq!(defaulted["sessionId"], json!("session-default-cwd"));
+  9484	
+  9485	        let request = SessionCreateRequest {
+  9486	            workspace_id: Some(workspace_id.into()),
+  9487	            cwd: None,
+  9488	            session_id: Some("session-blank".into()),
+  9489	            agent_preset: None,
+  9490	        };
+  9491	        let first = backend.session_create(request.clone()).await.unwrap();
+  9492	        let second = backend.session_create(request).await.unwrap();
+  9493	        assert_eq!(first["sessionId"], json!("session-blank"));
+  9494	        assert_eq!(second, first);
+  9495	        let sessions = backend.session_list().await.unwrap();
+  9496	        assert_eq!(
+  9497	            sessions["items"]
+  9498	                .as_array()
+  9499	                .unwrap()
+  9500	                .iter()
+  9501	                .filter(|row| row["sessionId"] == json!("session-blank"))
+  9502	                .count(),
+  9503	            1
+  9504	        );
+  9505	        std::fs::remove_dir_all(root).unwrap();

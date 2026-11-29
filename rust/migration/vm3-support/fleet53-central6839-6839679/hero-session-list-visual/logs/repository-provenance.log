@@ -1,0 +1,13 @@
+captured_at=2026-11-29T11:04:19Z
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+candidate_commit=6839679c8d6163bd9a392e397c242a1b385b661f
+candidate_log:
+6839679c8 Assemble the Standard prompt in its preset scope
+d99b546ba Forward desktop questions for the exact live tool agent
+f376d035b Serialize concurrent session event publication
+3e2ebf32d Resolve native persona variables from the live model selection
+cfe3da881 Boot the app profile in standalone dsh-web
+035068c87 Share canonical profile package resolution with native hosts
+fd27c13a3 Route mirrored pre-step writes through the live agent
+a28aca9e4 Cover the live Cordis inspection bridge
+relevant_diff_c9ff_to_candidate:

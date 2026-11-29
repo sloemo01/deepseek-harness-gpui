@@ -1,0 +1,23 @@
+--- launcher supplies profileContext service lines 490-510 ---
+   490	    let profile_context_provider = PluginManagerProfileContextProvider {
+   491	        context: PluginManagerProfileContext {
+   492	            name: options.profile_name.clone(),
+   493	            dir: composition.directory.clone(),
+   494	            patch_path: resolution_profile.patch_path.clone(),
+   495	            install_anchor: install_anchor.clone(),
+   496	            started_bundles: resolution_profile
+   497	                .layers
+   498	                .iter()
+   499	                .map(|layer| layer.package_name.clone())
+   500	                .collect(),
+   501	            cwd: options.cwd.clone(),
+   502	            home: options.home.clone(),
+   503	            overlay_paths: options
+   504	                .overlays
+   505	                .iter()
+   506	                .map(|path| options.cwd.join(path))
+   507	                .collect(),
+   508	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+   509	        },
+   510	    };
+

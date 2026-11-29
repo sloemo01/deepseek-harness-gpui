@@ -1,0 +1,10 @@
+{
+  "dsh.sessions.current_or_client-local-storage_matches": [],
+  "restoration_plan_or_UiWorkspaceNavigator_matches": [
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank("
+  ]
+}

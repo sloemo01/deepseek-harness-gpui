@@ -1,0 +1,75 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_validation_head": null,
+    "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "manifest_dsh_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "actual_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "actual_size": 59119360,
+    "actual_mtime_epoch": 1795949816.4489248,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T11:07:41.134882Z",
+  "ready_at": "2026-11-29T11:07:55.904348Z",
+  "measurement_finished_at": "2026-11-29T11:07:56.029326Z",
+  "runtime": {
+    "session_create_status": 200,
+    "commands_execute_statuses": {
+      "compact-bare": 404,
+      "export-bare": 404,
+      "export-args": 404,
+      "feedback-empty": 404,
+      "feedback-text": 404,
+      "unmatched": 404
+    },
+    "feedback_event_kinds": [],
+    "export_desktop_cookie": {
+      "head_status": 401,
+      "get_status": 401
+    },
+    "export_browser_auth_cookie": {
+      "head_status": 500,
+      "get_status": 500,
+      "zip_valid": false
+    },
+    "shutdown_returncode": 0
+  },
+  "overlap_classification": {
+    "fixed": [],
+    "new": [
+      "CEF53-01"
+    ],
+    "stale": [
+      "fleet45 direct command_handlers.rs evidence",
+      "fleet45 inactive-native-archive-as-active evidence",
+      "fleet45 exact wrong-feedback-event runtime observation"
+    ],
+    "residual": [
+      "CEF53-02",
+      "CEF53-03",
+      "CEF53-04",
+      "CEF53-05",
+      "CEF53-06",
+      "CEF53-07",
+      "CEF53-08"
+    ]
+  },
+  "summary": "Fresh exact-candidate runtime revalidates failure: all six compact/export/feedback/unmatched commands/execute probes return HTTP 404, no command or feedback events are appended, private desktop-cookie export is 401, and browser-authenticated export is 500/no ZIP. Static exact-source comparison confirms eight defects: missing commands/execute composition, hollow compact/feedback hybrid invocation, dropped unmatched admission, no export download hook, fixed JSON menu overwrite, non-streaming/failing archive path, and missing desktop authentication composition.",
+  "key_files": {
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "runtime_summary": "runtime-summary.json",
+    "commands": "commands.log"
+  },
+  "generated_at": "2026-11-29T11:11:20Z"
+}

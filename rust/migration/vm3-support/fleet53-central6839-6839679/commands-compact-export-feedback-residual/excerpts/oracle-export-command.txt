@@ -1,0 +1,45 @@
+    70	const REQUESTED: CommandResult = {
+    71	  kind: 'success',
+    72	  text: 'Session log download requested.',
+    73	}
+    74	
+    75	/**
+    76	 * Register the `/export` command and authenticated ZIP download and Markdown copy routes.
+    77	 * @param ctx - Host context carrying the human-command registry.
+    78	 * @param config - resolved compression policy.
+    79	 */
+    80	export function apply(ctx: Context, config: Config = {}): void {
+    81	  ctx.effect(() => ctx.commands.register({
+    82	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+    83	    name: 'export',
+    84	    description: 'Download this Session log as a ZIP archive',
+    85	    handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+    86	      ? REQUESTED
+    87	      : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+    88	  }), 'session-log-download: command')
+    89	  connectionOf(ctx).fetch.register({
+    90	    path: SESSION_LOG_EXPORT_PATH,
+    91	    methods: ['GET', 'HEAD'],
+    92	    requestBody: 'buffered',
+    93	    fetch: async (request) => {
+    94	      const response = await sessionLogExportResponse(
+    95	        ctx,
+    96	        request,
+    97	        config.compressionLevel ?? DEFAULT_SESSION_LOG_COMPRESSION_LEVEL,
+    98	      )
+    99	      if (request.method === 'GET') return response
+   100	      await response.body?.cancel()
+   101	      return new Response(null, { status: response.status, headers: response.headers })
+   102	    },
+   103	  })
+   104	  connectionOf(ctx).fetch.register({
+   105	    path: SESSION_MARKDOWN_EXPORT_PATH,
+   106	    methods: ['GET', 'HEAD'],
+   107	    requestBody: 'buffered',
+   108	    fetch: async (request) => {
+   109	      const response = await sessionMarkdownResponse(ctx, request)
+   110	      if (request.method === 'GET') return response
+   111	      await response.body?.cancel()
+   112	      return new Response(null, { status: response.status, headers: response.headers })
+   113	    },
+   114	  })

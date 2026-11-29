@@ -1,0 +1,883 @@
+--- rust/apps/web/src/backend.rs:2458-2503 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 2458	        let projections = SessionProjectionRuntime::new();
+ 2459	        projections
+ 2460	            .register_ready_units()
+ 2461	            .map_err(|error| format!("projection unit registration failed: {error}"))?;
+ 2462	        projections
+ 2463	            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+ 2464	            .map_err(|error| format!("continuation projection registration failed: {error}"))?;
+ 2465	        projections
+ 2466	            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
+ 2467	            .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+ 2468	        let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
+ 2469	            Arc::new(SyncMutex::new(HashMap::new()));
+ 2470	        {
+ 2471	            let control_sender = control_events.clone();
+ 2472	            let ids = Arc::clone(&projection_session_ids);
+ 2473	            let projections_for_control = projections.clone();
+ 2474	            projections
+ 2475	                .registry()
+ 2476	                .on_event_change(Box::new(move |token, changes, seq| {
+ 2477	                    let session_id = projections_for_control
+ 2478	                        .session_id_for_token(token)
+ 2479	                        .or_else(|| {
+ 2480	                            ids.lock()
+ 2481	                                .expect("poisoned")
+ 2482	                                .get(&token)
+ 2483	                                .cloned()
+ 2484	                                .map(CoreSessionId::from)
+ 2485	                        });
+ 2486	                    let Some(session_id) = session_id else {
+ 2487	                        return;
+ 2488	                    };
+ 2489	                    // A lagging or absent receiver drops the frame here; the
+ 2490	                    // control stream's next baseline realigns it, matching the
+ 2491	                    // follow streams' lagged-frame policy.
+ 2492	                    let _ = control_sender.send(SessionControlFrame::Projection {
+ 2493	                        session_id: session_id.as_str().into(),
+ 2494	                        seq,
+ 2495	                        changes: changes
+ 2496	                            .iter()
+ 2497	                            .map(|(key, value)| SessionProjectionChangeValue {
+ 2498	                                key: key.clone(),
+ 2499	                                val: value.clone(),
+ 2500	                            })
+ 2501	                            .collect(),
+ 2502	                    });
+ 2503	                }));
+--- rust/apps/web/src/backend.rs:2776-2824 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 2776	    /// Stable runtime token for one session id. Tokens are never reused across
+ 2777	    /// distinct sessions, so watermark cells of different sessions cannot
+ 2778	    /// alias; the maps grow only with the number of distinct sessions served,
+ 2779	    /// which the durable session set already bounds.
+ 2780	    fn projection_token(&self, session_id: &str) -> u64 {
+ 2781	        let mut tokens = self.projection_tokens.lock().expect("poisoned");
+ 2782	        if let Some(token) = tokens.get(session_id) {
+ 2783	            return *token;
+ 2784	        }
+ 2785	        let token = self.next_projection_token.fetch_add(1, Ordering::Relaxed);
+ 2786	        tokens.insert(session_id.to_owned(), token);
+ 2787	        self.projection_session_ids
+ 2788	            .lock()
+ 2789	            .expect("poisoned")
+ 2790	            .insert(token, session_id.to_owned());
+ 2791	        token
+ 2792	    }
+ 2793	
+ 2794	    /// One cold projection facade over a session's already-read events.
+ 2795	    fn projection_facade(
+ 2796	        &self,
+ 2797	        session_id: &str,
+ 2798	        header: &CoreSessionHeader,
+ 2799	        events: Arc<Vec<EventEnvelope>>,
+ 2800	    ) -> BackendProjectionSession {
+ 2801	        BackendProjectionSession {
+ 2802	            token: self.projection_token(session_id),
+ 2803	            header_json: serde_json::to_value(header).unwrap_or(Value::Null),
+ 2804	            inherited: find_inherited_event_count(&events).get(),
+ 2805	            events,
+ 2806	        }
+ 2807	    }
+ 2808	
+ 2809	    /// Exact projection baseline for one Session, preferring the live
+ 2810	    /// attachment facade so baseline reads and event-driven updates share one
+ 2811	    /// watermark cell. Cold Sessions keep the backend-owned stable facade;
+ 2812	    /// live Sessions never duplicate projection state under a second token.
+ 2813	    fn projection_baseline_for_session(
+ 2814	        &self,
+ 2815	        session_id: &str,
+ 2816	        header: &CoreSessionHeader,
+ 2817	        events: Arc<Vec<EventEnvelope>>,
+ 2818	    ) -> SessionProjectionBaseline {
+ 2819	        let id = CoreSessionId::from(session_id);
+ 2820	        if let Some(facade) = self.projections.facade_of(&id) {
+ 2821	            return self.projection_baseline(facade.as_ref());
+ 2822	        }
+ 2823	        let facade = self.projection_facade(session_id, header, events);
+ 2824	        self.projection_baseline(&facade)
+--- rust/apps/web/src/backend.rs:2921-2947 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 2921	    /// Forward committed events of the exact materialized Session object into
+ 2922	    /// the Host follow stream. The object id guard survives cold close/resume:
+ 2923	    /// a replacement object receives one fresh observer while the live object
+ 2924	    /// never duplicates its forwarding.
+ 2925	    fn forward_live_session_events(&self, session_id: &str) {
+ 2926	        let id = CoreSessionId::from(session_id);
+ 2927	        let Some(session) = self.runtime.materialized_session(&id) else {
+ 2928	            return;
+ 2929	        };
+ 2930	        self.observe_live_session(session);
+ 2931	    }
+ 2932	
+ 2933	    fn observe_live_session(&self, session: LiveSession) {
+ 2934	        let session_id = session.id().to_string();
+ 2935	        let object_id = session.object_id();
+ 2936	        let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+ 2937	        if forwarded.get(&session_id).is_some_and(|(id, _)| *id == object_id) {
+ 2938	            return;
+ 2939	        }
+ 2940	        let sender = self.session_events.clone();
+ 2941	        let key = session_id.to_owned();
+ 2942	        let _observer = session.observe(Arc::new(move |event| {
+ 2943	            let _ = sender.send((key.clone(), wire_event(event)));
+ 2944	        }));
+ 2945	        let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
+ 2946	        forwarded.insert(session_id, (object_id, reading));
+ 2947	    }
+--- rust/apps/web/src/backend.rs:3156-3221 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 3156	    async fn append_events(
+ 3157	        &self,
+ 3158	        session_id: &str,
+ 3159	        events: Vec<EventEnvelope>,
+ 3160	    ) -> Result<Vec<EventEnvelope>, RemoteFailure> {
+ 3161	        if events.is_empty() {
+ 3162	            return Ok(Vec::new());
+ 3163	        }
+ 3164	        let id = CoreSessionId::from(session_id);
+ 3165	        let session = match self.runtime.materialized_session(&id) {
+ 3166	            Some(session) => session,
+ 3167	            None => self
+ 3168	                .runtime
+ 3169	                .resume_session(&id)
+ 3170	                .await
+ 3171	                .map_err(|error| failure("session/unavailable", error.to_string()))?,
+ 3172	        };
+ 3173	        self.forward_live_session_events(session_id);
+ 3174	        let inputs = events
+ 3175	            .iter()
+ 3176	            .map(|event| SessionEventInput {
+ 3177	                kind: event.kind.clone(),
+ 3178	                data: event.data.clone(),
+ 3179	                surface_op: event.surface_op.clone(),
+ 3180	                source_event_seqs: event.source_event_seqs.clone(),
+ 3181	                ignorable: event.ignorable,
+ 3182	                time: Some(event.time),
+ 3183	            })
+ 3184	            .collect::<Vec<_>>();
+ 3185	        let committed = session
+ 3186	            .append_many(&inputs)
+ 3187	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+ 3188	        self.runtime
+ 3189	            .flush_session(&session)
+ 3190	            .await
+ 3191	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+ 3192	        // Drive the projection registry synchronously at the commit point so
+ 3193	        // per-event control frames reflect every committed event. The facade
+ 3194	        // re-reads the durable log because a cold cell must fold the full
+ 3195	        // prefix before the new event; a warm cell advances incrementally and
+ 3196	        // the prefix read serves only its watermark catch-up. Appends are
+ 3197	        // rare host operations (rename today), so the re-read is bounded by
+ 3198	        // the session's own size.
+ 3199	        if let Ok((header, full)) = self.read_session(session_id).await {
+ 3200	            // A retained live attachment already observes `append_many` and
+ 3201	            // drives its own facade synchronously. This manual drive is only
+ 3202	            // for the un-attached stable facade; driving the live facade here
+ 3203	            // would duplicate the observer's work.
+ 3204	            if self
+ 3205	                .projections
+ 3206	                .facade_of(&CoreSessionId::from(session_id))
+ 3207	                .is_none()
+ 3208	            {
+ 3209	                let facade = self.projection_facade(session_id, &header, Arc::new(full));
+ 3210	                for item in &committed {
+ 3211	                    self.projections
+ 3212	                        .registry()
+ 3213	                        .drive(&facade, &projection_event(item));
+ 3214	                }
+ 3215	            }
+ 3216	        }
+ 3217	        // Observers registered by forward_live_session_events publish the same
+ 3218	        // committed envelopes. Do not echo the caller's provisional inputs here:
+ 3219	        // that both duplicates every live append and can expose a stale seq when
+ 3220	        // another writer wins the intervening append lock.
+ 3221	        Ok(committed)
+--- rust/apps/web/src/backend.rs:3244-3258 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 3244	    /// One non-activating projection read: the exact sequenced baseline at
+ 3245	    /// the session's current cursor. The oracle's migration-required arm has
+ 3246	    /// no analogue here because this host folds exactly rather than serving
+ 3247	    /// persisted-cache hints.
+ 3248	    async fn session_projections(
+ 3249	        &self,
+ 3250	        request: SessionProjectionsRequest,
+ 3251	    ) -> Result<Value, RemoteFailure> {
+ 3252	        let session_id = request.session_id.as_str().to_owned();
+ 3253	        let (header, events) = self.read_session(&session_id).await?;
+ 3254	        let baseline = self.projection_baseline_for_session(&session_id, &header, Arc::new(events));
+ 3255	        encode(Some(SessionProjectionsValue::Sequenced {
+ 3256	            as_of_seq: baseline.as_of_seq,
+ 3257	            values: baseline.values,
+ 3258	        }))
+--- rust/apps/web/src/backend.rs:4325-4357 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 4325	    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+ 4326	        // The web bundle composes session-title with maxTitleBytes: 80. Naming
+ 4327	        // that deployment value here keeps the host append on the same wire
+ 4328	        // contract while append_many remains the single ordering authority.
+ 4329	        const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+ 4330	        let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+ 4331	        if title.is_empty() {
+ 4332	            return Err(failure_with_details(
+ 4333	                "session/title-invalid",
+ 4334	                "session title must contain visible characters",
+ 4335	                json!({ "sessionId": request.session_id.as_str() }),
+ 4336	            ));
+ 4337	        }
+ 4338	        let item = event(
+ 4339	            "session/title",
+ 4340	            0,
+ 4341	            json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
+ 4342	        )?;
+ 4343	        // Never derive the response seq by reading the log first: a concurrent
+ 4344	        // rename or other writer can append in that gap. `append_many` assigns
+ 4345	        // authoritative sequence numbers under the session write lock and
+ 4346	        // returns the exact committed envelope.
+ 4347	        let committed = self
+ 4348	            .append_events(request.session_id.as_str(), vec![item])
+ 4349	            .await?;
+ 4350	        let item = committed
+ 4351	            .first()
+ 4352	            .ok_or_else(|| internal("session rename committed no title event"))?;
+ 4353	        encode(SessionRenameValue {
+ 4354	            title,
+ 4355	            seq: item.seq.get() as i64,
+ 4356	        })
+ 4357	    }
+--- rust/apps/web/src/backend.rs:4549-4579 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 4549	        // Oracle opening order (`WebController.follow`): the committed-event
+ 4550	        // subscription and the assistant-stream binding both exist before the
+ 4551	        // opening read, so nothing committed or streamed in between is lost.
+ 4552	        let mut receiver = self.session_events.subscribe();
+ 4553	        if request.activate == Some(true) {
+ 4554	            self.agent_host
+ 4555	                .resolve_agent(session_id.as_str())
+ 4556	                .await
+ 4557	                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+ 4558	        }
+ 4559	        self.forward_live_session_events(session_id.as_str());
+ 4560	        let assistant_binding = if request.assistant_stream == Some(true) {
+ 4561	            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+ 4562	            self.agent_host
+ 4563	                .assistant_streams()
+ 4564	                .bind(session_id.clone(), signal.clone())
+ 4565	                .ok()
+ 4566	                .map(|listener| (listener, signal))
+ 4567	        } else {
+ 4568	            None
+ 4569	        };
+ 4570	        let core_id = CoreSessionId::from(session_id.as_str());
+ 4571	        let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
+ 4572	            (agent.header(), agent.events())
+ 4573	        } else {
+ 4574	            self.read_session(session_id.as_str()).await?
+ 4575	        };
+ 4576	        let cursor = events
+ 4577	            .last()
+ 4578	            .map(|event| event.seq.get() as i64)
+ 4579	            .unwrap_or(-1);
+--- rust/apps/web/src/backend.rs:4655-4661 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 4655	                match selected {
+ 4656	                    Follow::Event(id, event) => {
+ 4657	                        if id != session_key || event.seq <= cursor {
+ 4658	                            continue;
+ 4659	                        }
+ 4660	                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+ 4661	                    }
+--- rust/apps/web/src/backend.rs:4719-4722 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 4719	                    Follow::Lagged => {
+ 4720	                        yield Err(failure("gateway/internal", "session follow stream lagged"));
+ 4721	                        break;
+ 4722	                    }
+--- rust/apps/web/src/backend.rs:5444-5454 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 5444	    );
+ 5445	    register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+ 5446	        let backend = backend.clone();
+ 5447	        Arc::new(move |args, _invocation| {
+ 5448	            let backend = backend.clone();
+ 5449	            Box::pin(async move {
+ 5450	                let request = decode(&args, 0, "session/rename request")?;
+ 5451	                backend.session_rename(request).await
+ 5452	            })
+ 5453	        })
+ 5454	    });
+--- rust/crates/session/session-projection/src/integration.rs:166-181 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  166	/// The integration owner: one registry, token allocation, live-session
+  167	/// attachments, and the registration records of every wired unit.
+  168	pub struct SessionProjectionRuntime {
+  169	    registry: Arc<SessionProjectionRegistry>,
+  170	    next_token: AtomicU64,
+  171	    sessions: Mutex<HashMap<SessionId, Weak<LiveProjectionSession>>>,
+  172	    attachments: Mutex<HashMap<SessionId, AttachedSession>>,
+  173	    registrations: Mutex<Vec<ProjectionRegistration>>,
+  174	}
+  175	
+  176	impl SessionProjectionRuntime {
+  177	    /// A runtime over a fresh registry with nothing registered yet.
+  178	    pub fn new() -> Arc<Self> {
+  179	        Arc::new(Self {
+  180	            registry: SessionProjectionRegistry::new(),
+  181	            next_token: AtomicU64::new(1),
+--- rust/crates/session/session-projection/src/integration.rs:223-249 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  223	    /// Register every implementation-ready projection unit: `workingDirectory`
+  224	    /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+  225	    /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
+  226	    /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+  227	    /// breakdown units, `sessionListMetadata` (session-query), and
+  228	    /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+  229	    /// registration order.
+  230	    pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
+  231	        let mut keys = Vec::new();
+  232	        for definition in [
+  233	            working_directory_definition(),
+  234	            todos_definition(),
+  235	            turn_outline_definition(),
+  236	            session_stats_definition(),
+  237	            timeline_definition(),
+  238	            token_measurement_definition(),
+  239	            token_usage_definition(),
+  240	            context_pressure_definition(),
+  241	            context_breakdown_definition(),
+  242	            session_list_metadata_definition(),
+  243	            title_definition(),
+  244	            model_selection_definition(),
+  245	        ] {
+  246	            keys.push(self.register(definition)?.key);
+  247	        }
+  248	        Ok(keys)
+  249	    }
+--- rust/crates/session/session-projection/src/integration.rs:259-276 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  259	    pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
+  260	        let token = self.next_token.fetch_add(1, Ordering::Relaxed);
+  261	        let facade = Arc::new(LiveProjectionSession {
+  262	            token,
+  263	            session: session.clone(),
+  264	        });
+  265	        self.sessions
+  266	            .lock()
+  267	            .expect("poisoned")
+  268	            .insert(session.id(), Arc::downgrade(&facade));
+  269	        self.registry.session_created(facade.as_ref());
+  270	        let registry = Arc::clone(&self.registry);
+  271	        let weak = Arc::downgrade(&facade);
+  272	        let observer_id = session.observe(Arc::new(move |event: &EventEnvelope| {
+  273	            if let Some(facade) = weak.upgrade() {
+  274	                registry.drive(facade.as_ref(), &projection_event(event));
+  275	            }
+  276	        }));
+--- rust/crates/session/session-projection/src/integration.rs:288-298 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  288	    pub fn attach_retained(self: &Arc<Self>, session: &LiveSession) {
+  289	        let attachment = self.attach(session);
+  290	        self.attachments
+  291	            .lock()
+  292	            .expect("poisoned")
+  293	            .insert(session.id(), attachment);
+  294	        self.sessions
+  295	            .lock()
+  296	            .expect("poisoned")
+  297	            .retain(|_, facade| facade.upgrade().is_some());
+  298	    }
+--- rust/crates/session/session-projection/src/integration.rs:323-345 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  323	    /// The live projection facade for one attached session id, when the
+  324	    /// session is still attached.
+  325	    pub fn facade_of(&self, id: &SessionId) -> Option<Arc<LiveProjectionSession>> {
+  326	        self.sessions
+  327	            .lock()
+  328	            .expect("poisoned")
+  329	            .get(id)
+  330	            .and_then(Weak::upgrade)
+  331	    }
+  332	
+  333	    /// Resolve a live attachment token back to its Session id. Projection
+  334	    /// change listeners receive only the opaque token; this reverse lookup is
+  335	    /// bounded by the live-session set and retains no additional state.
+  336	    pub fn session_id_for_token(&self, token: u64) -> Option<SessionId> {
+  337	        let mut sessions = self.sessions.lock().expect("poisoned");
+  338	        sessions.retain(|_, facade| facade.upgrade().is_some());
+  339	        sessions.iter().find_map(|(id, facade)| {
+  340	            facade
+  341	                .upgrade()
+  342	                .filter(|facade| facade.token() == token)
+  343	                .map(|_| id.clone())
+  344	        })
+  345	    }
+--- rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 1278	/// Narrow session facade used by integration adapters.
+ 1279	///
+ 1280	/// Implementations key sessions by an opaque runtime token. The compatibility
+ 1281	/// registry converts that token to the canonical registry's string session
+ 1282	/// key at the facade boundary.
+ 1283	pub trait ProjectionSession: Send + Sync {
+ 1284	    fn token(&self) -> u64;
+ 1285	    fn header(&self) -> Value;
+ 1286	    fn inherited_event_count(&self) -> u64;
+ 1287	    /// Current log length.
+ 1288	    fn seq(&self) -> u64;
+ 1289	    /// Committed events in `[from, seq)` order.
+ 1290	    fn events_since(&self, from: u64) -> Vec<ProjectionEvent>;
+ 1291	}
+ 1292	
+ 1293	struct ProjectionSessionView<'a> {
+ 1294	    session: &'a dyn ProjectionSession,
+ 1295	    key: String,
+ 1296	}
+ 1297	
+ 1298	impl<'a> ProjectionSessionView<'a> {
+ 1299	    fn new(session: &'a dyn ProjectionSession) -> Self {
+ 1300	        Self {
+ 1301	            session,
+ 1302	            key: session.token().to_string(),
+ 1303	        }
+ 1304	    }
+--- rust/crates/session/session-projection/src/units/u038a/mod.rs:1429-1459 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 1429	    /// Drive one committed event through every registered unit.
+ 1430	    pub fn drive(&self, session: &dyn ProjectionSession, event: &ProjectionEvent) {
+ 1431	        self.inner
+ 1432	            .drive(&Self::view(session), event)
+ 1433	            .expect("closure projection views are total");
+ 1434	    }
+ 1435	
+ 1436	    /// Subscribe to per-key change notifications.
+ 1437	    pub fn on_change(&self, listener: Box<dyn Fn(u64, &str, &Value, i64) + Send + Sync>) {
+ 1438	        self.inner.on_changed(move |session_key, key, value, seq| {
+ 1439	            let token = session_key
+ 1440	                .parse::<u64>()
+ 1441	                .expect("compatibility projection sessions use integer tokens");
+ 1442	            listener(token, key, value, seq as i64);
+ 1443	        });
+ 1444	    }
+ 1445	
+ 1446	    /// Subscribe to event-level change notifications. The returned token is
+ 1447	    /// the exact unsubscription identity used by `remove_on_event_change`.
+ 1448	    pub fn on_event_change(
+ 1449	        &self,
+ 1450	        listener: Box<dyn Fn(u64, &[(String, Value)], i64) + Send + Sync>,
+ 1451	    ) -> usize {
+ 1452	        self.inner
+ 1453	            .on_event_changed(move |session_key, changes, seq| {
+ 1454	                let token = session_key
+ 1455	                    .parse::<u64>()
+ 1456	                    .expect("compatibility projection sessions use integer tokens");
+ 1457	                listener(token, changes, seq as i64);
+ 1458	            })
+ 1459	    }
+--- rust/crates/session/session-persistence/src/runtime.rs:404-424 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  404	    fn attach_projections(&self, session: &LiveSession) {
+  405	        if let Some(projections) = self
+  406	            .inner
+  407	            .projections
+  408	            .lock()
+  409	            .expect("projection slot poisoned")
+  410	            .clone()
+  411	        {
+  412	            projections.attach_retained(session);
+  413	        }
+  414	    }
+  415	
+  416	    fn detach_projections(&self, id: &SessionId) {
+  417	        if let Some(projections) = self
+  418	            .inner
+  419	            .projections
+  420	            .lock()
+  421	            .expect("projection slot poisoned")
+  422	            .clone()
+  423	        {
+  424	            projections.detach(id);
+--- rust/crates/session/session-persistence/src/runtime.rs:593-624 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  593	    pub async fn resume_session(&self, id: &SessionId) -> IoResult<LiveSession> {
+  594	        if self.inner.sessions.get(id).is_some() || self.inner.agents.get(id).is_some() {
+  595	            return Err(SessionPersistenceRuntimeError::AlreadyOwned(id.clone()));
+  596	        }
+  597	        let handle = self.inner.backend.open(id, SessionAccess::Write).await?;
+  598	        let result = async {
+  599	            let cold = handle.read(0, None).await?;
+  600	            let persisted = cold.events;
+  601	            let closers = open_turn_closers(&persisted, OpenTurnCloseCause::Interrupted);
+  602	            if !closers.is_empty() {
+  603	                handle.append(&closers).await?;
+  604	            }
+  605	            let mut events = persisted;
+  606	            events.extend(closers);
+  607	            let session = LiveSession::new(handle.header().clone(), events)
+  608	                .map_err(|error| SessionPersistenceError::InvalidArgument(error.to_string()))?;
+  609	            Ok::<LiveSession, SessionPersistenceError>(session)
+  610	        }
+  611	        .await;
+  612	        let session = match result {
+  613	            Ok(session) => session,
+  614	            Err(error) => {
+  615	                let _ = handle.close().await;
+  616	                return Err(error.into());
+  617	            }
+  618	        };
+  619	        self.attach_projections(&session);
+  620	        let attachment = self.attach(session.clone(), handle);
+  621	        if let Err(error) = self.inner.sessions.register(session.clone()) {
+  622	            self.detach_projections(&session.id());
+  623	            self.detach_without_close(&attachment);
+  624	            return Err(error.into());
+--- rust/apps/dsh-gpui/src/remote.rs:681-710 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  681	/// One event-stream generation. It owns exactly one logical Remote stream and
+  682	/// publishes the Session journal changes consumed by the object layer.
+  683	pub struct NativeSessionEventStream {
+  684	    client: HostUnaryClient,
+  685	    address: SessionAddress,
+  686	    publish: JournalListener,
+  687	    failed: StreamFailureListener,
+  688	    options: Mutex<Option<SessionPageOptions>>,
+  689	    stop: watch::Sender<bool>,
+  690	    task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+  691	}
+  692	
+  693	impl NativeSessionEventStream {
+  694	    fn new(
+  695	        client: HostUnaryClient,
+  696	        address: SessionAddress,
+  697	        publish: JournalListener,
+  698	        failed: StreamFailureListener,
+  699	    ) -> Arc<Self> {
+  700	        let (stop, _) = watch::channel(false);
+  701	        Arc::new(Self {
+  702	            client,
+  703	            address,
+  704	            publish,
+  705	            failed,
+  706	            options: Mutex::new(None),
+  707	            stop,
+  708	            task: Mutex::new(None),
+  709	        })
+  710	    }
+--- rust/apps/dsh-gpui/src/remote.rs:749-765 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  749	    async fn follow(
+  750	        client: HostUnaryClient,
+  751	        address: SessionAddress,
+  752	        options: SessionPageOptions,
+  753	        publish: JournalListener,
+  754	        mut stop: watch::Receiver<bool>,
+  755	        ready: oneshot::Sender<RemoteResult<()>>,
+  756	    ) {
+  757	        let mut ready = Some(ready);
+  758	        macro_rules! finish_ready {
+  759	            ($value:expr) => {
+  760	                if let Some(ready) = ready.take() {
+  761	                    let _ = ready.send($value);
+  762	                }
+  763	            };
+  764	        }
+  765	        let result: RemoteResult<()> = async {
+--- rust/apps/dsh-gpui/src/remote.rs:857-888 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  857	            let error = failure("gateway/internal", "session/follow carrier disconnected");
+  858	            finish_ready!(Err(error.clone()));
+  859	            Err(error)
+  860	        }
+  861	        .await;
+  862	        if let Err(error) = result {
+  863	            finish_ready!(Err(error));
+  864	        }
+  865	    }
+  866	}
+  867	
+  868	#[async_trait]
+  869	impl SessionEventStream for NativeSessionEventStream {
+  870	    async fn open(&self, options: SessionPageOptions) -> RemoteResult<()> {
+  871	        if let Ok(mut slot) = self.options.lock() {
+  872	            *slot = Some(options.clone());
+  873	        }
+  874	        let (ready, wait) = oneshot::channel();
+  875	        let task = tokio::spawn(Self::follow(
+  876	            self.client.clone(),
+  877	            self.address.clone(),
+  878	            options,
+  879	            self.publish.clone(),
+  880	            self.stop.subscribe(),
+  881	            ready,
+  882	        ));
+  883	        if let Ok(mut slot) = self.task.lock() {
+  884	            *slot = Some(task);
+  885	        }
+  886	        wait.await
+  887	            .map_err(|_| failure("gateway/internal", "session/follow startup was dropped"))?
+  888	    }
+--- rust/apps/dsh-gpui/src/remote.rs:900-927 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  900	    fn restart(&self) {
+  901	        let options = self.options.lock().ok().and_then(|slot| slot.clone());
+  902	        let Some(options) = options else { return };
+  903	        self.stop.send_replace(true);
+  904	        let (stop, _) = watch::channel(false);
+  905	        // `stop` is immutable in the struct because close semantics are owned
+  906	        // by dispose; a restarted generation replaces the task but shares the
+  907	        // original lifetime. The next iteration of Host supervision owns full
+  908	        // reconnect generation replacement.
+  909	        let _ = stop;
+  910	        let (ready, wait) = oneshot::channel();
+  911	        let task = tokio::spawn(Self::follow(
+  912	            self.client.clone(),
+  913	            self.address.clone(),
+  914	            options,
+  915	            self.publish.clone(),
+  916	            self.stop.subscribe(),
+  917	            ready,
+  918	        ));
+  919	        if let Ok(mut slot) = self.task.lock() {
+  920	            *slot = Some(task);
+  921	        }
+  922	        tokio::spawn(async move {
+  923	            if let Ok(Err(error)) = wait.await {
+  924	                let _ = error;
+  925	            }
+  926	        });
+  927	    }
+--- rust/apps/dsh-gpui/src/remote.rs:1678-1704 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 1678	/// Owns the reconnecting `session/control` stream generation chain feeding
+ 1679	/// Host projection frames into the Client Session state. Each carrier
+ 1680	/// generation reinstalls the client state exactly as the oracle's connection
+ 1681	/// generation does: `handle_connected` realigns sequence spaces before the
+ 1682	/// opening baseline arrives, then frames apply in order. Dropping the control
+ 1683	/// aborts the carrier.
+ 1684	pub struct NativeSessionControl {
+ 1685	    stop: watch::Sender<bool>,
+ 1686	    task: tokio::task::JoinHandle<()>,
+ 1687	}
+ 1688	
+ 1689	impl NativeSessionControl {
+ 1690	    pub fn start(client: HostUnaryClient, sessions: Arc<ClientSessions>) -> Self {
+ 1691	        let (stop, stop_rx) = watch::channel(false);
+ 1692	        let task = tokio::spawn(async move {
+ 1693	            loop {
+ 1694	                if *stop_rx.borrow() {
+ 1695	                    break;
+ 1696	                }
+ 1697	                session_control_generation(client.clone(), sessions.clone()).await;
+ 1698	                if *stop_rx.borrow() {
+ 1699	                    break;
+ 1700	                }
+ 1701	                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+ 1702	            }
+ 1703	        });
+ 1704	        Self { stop, task }
+--- rust/apps/dsh-gpui/src/remote.rs:1715-1737 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 1715	async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
+ 1716	    let result: RemoteResult<()> = async {
+ 1717	        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+ 1718	        let (socket, _) = tokio_tungstenite::connect_async(request)
+ 1719	            .await
+ 1720	            .map_err(transport_error)?;
+ 1721	        let (mut writer, mut reader) = socket.split();
+ 1722	        let stream_id = uuid::Uuid::new_v4().to_string();
+ 1723	        let open = json!({
+ 1724	            "type": "open",
+ 1725	            "streamId": stream_id,
+ 1726	            "endpoint": "session/control",
+ 1727	            "payload": { "args": {} },
+ 1728	        });
+ 1729	        writer
+ 1730	            .send(Message::Text(open.to_string().into()))
+ 1731	            .await
+ 1732	            .map_err(transport_error)?;
+ 1733	        // The carrier is open: realign every projection sequence space before
+ 1734	        // the generation's opening baseline, mirroring the oracle's
+ 1735	        // connection-generation `handleConnected` ordering.
+ 1736	        sessions.handle_connected();
+ 1737	        let mut baseline = false;
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:392-420 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  392	        let store = ProjectionValueStore::new();
+  393	        let weak = Arc::downgrade(self);
+  394	        let watched = session_id.clone();
+  395	        let projections = store.clone();
+  396	        let subscription = store.subscribe_any(Arc::new(move || {
+  397	            let Some(manager) = weak.upgrade() else {
+  398	                return;
+  399	            };
+  400	            let blank_false = projections
+  401	                .values()
+  402	                .get("sessionListMetadata")
+  403	                .and_then(|metadata| metadata.get("blank"))
+  404	                .and_then(Value::as_bool)
+  405	                == Some(false);
+  406	            if blank_false {
+  407	                if let Some(session) = manager.lock().sessions.get(&watched).cloned() {
+  408	                    session.handle_blank(false);
+  409	                }
+  410	            }
+  411	            manager.mark_dirty();
+  412	        }));
+  413	        let mut state = self.lock();
+  414	        state
+  415	            .projection_stores
+  416	            .insert(session_id.clone(), store.clone());
+  417	        state
+  418	            .projection_subscriptions
+  419	            .insert(session_id.clone(), subscription);
+  420	        store
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:879-907 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  879	    /// Repair one re-established Host-event generation with queryable baselines.
+  880	    pub fn handle_connected(self: &Arc<Self>) {
+  881	        let parents = {
+  882	            let mut state = self.lock();
+  883	            for store in state.projection_stores.values() {
+  884	                store.clear();
+  885	            }
+  886	            state.list_mutations = None;
+  887	            state.list_generation += 1;
+  888	            for token in state.projection_cancel.values() {
+  889	                token.cancel();
+  890	            }
+  891	            state.projection_cancel.clear();
+  892	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+  893	            for id in state.sessions.keys() {
+  894	                if let Some(address) = state.addresses.get(id) {
+  895	                    parents.insert(address.parent_session_id.clone());
+  896	                }
+  897	            }
+  898	            state.projection_loads.clear();
+  899	            parents.into_iter().collect::<Vec<_>>()
+  900	        };
+  901	        let manager = Arc::clone(self);
+  902	        tokio::spawn(async move { manager.refresh_list().await });
+  903	        for parent in parents {
+  904	            let manager = Arc::clone(self);
+  905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+  906	        }
+  907	    }
+--- rust/crates/api/session-controller/src/units/u003/projections.rs:221-245 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  221	    /// Discard one Host generation's values and watermarks while preserving subscribers.
+  222	    pub fn clear(&self) {
+  223	        let keys = {
+  224	            let mut inner = self.inner.write().expect("projection lock poisoned");
+  225	            let keys: Vec<String> = inner.rows.keys().cloned().collect();
+  226	            inner.rows.clear();
+  227	            keys
+  228	        };
+  229	        for key in keys {
+  230	            self.changed(&key);
+  231	        }
+  232	    }
+  233	
+  234	    fn changed(&self, key: &str) {
+  235	        let (key_listeners, any_listeners) = {
+  236	            let inner = self.inner.read().expect("projection lock poisoned");
+  237	            (
+  238	                inner.key_listeners.get(key).cloned().unwrap_or_default(),
+  239	                inner.any_listeners.clone(),
+  240	            )
+  241	        };
+  242	        for listener in key_listeners.into_iter().chain(any_listeners) {
+  243	            listener();
+  244	        }
+  245	    }
+--- rust/apps/web/src/title_plane.rs:498-509 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  498	pub fn install_title_plane(
+  499	    projections: &SessionProjectionRuntime,
+  500	    registry: LiveAgentRegistry,
+  501	    api_keys: Arc<BackendModelApiKeyResolver>,
+  502	) -> Result<TitlePlane, String> {
+  503	    projections
+  504	        .register(title_projection_definition())
+  505	        .map_err(|error| format!("title projection registration failed: {error}"))?;
+  506	    projections
+  507	        .register(title_input_projection_definition())
+  508	        .map_err(|error| format!("titleInput projection registration failed: {error}"))?;
+  509	
+--- rust/apps/web/src/title_plane.rs:559-595 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  559	/// Command-plane rename facade over the composed service, resolving the exact
+  560	/// live agent per request exactly as the oracle resolves `ctx.sessions`.
+  561	pub struct ServiceTitleFacade {
+  562	    service: Arc<SessionTitleService>,
+  563	    registry: LiveAgentRegistry,
+  564	}
+  565	
+  566	impl ServiceTitleFacade {
+  567	    pub fn new(service: Arc<SessionTitleService>, registry: LiveAgentRegistry) -> Self {
+  568	        Self { service, registry }
+  569	    }
+  570	}
+  571	
+  572	impl dsh_api_session_controller::units::u002::commands::SessionTitleFacade for ServiceTitleFacade {
+  573	    fn rename(
+  574	        &self,
+  575	        session_id: &str,
+  576	        title: &str,
+  577	    ) -> Result<(String, i64), dsh_api_session_controller::units::u002::commands::TitleFailure>
+  578	    {
+  579	        use dsh_api_session_controller::units::u002::commands::TitleFailure;
+  580	        let Some(agent) = self.registry.get(&SessionId::from(session_id.to_owned())) else {
+  581	            return Err(TitleFailure::Internal(format!(
+  582	                "session \"{session_id}\" is not live in this store"
+  583	            )));
+  584	        };
+  585	        let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+  586	        let snapshot = self.service.rename(&session, title).map_err(|error| {
+  587	            if error.0.contains("visible characters") {
+  588	                TitleFailure::Invalid(error.0)
+  589	            } else {
+  590	                TitleFailure::Internal(error.0)
+  591	            }
+  592	        })?;
+  593	        Ok((snapshot.title, snapshot.event_seq as i64))
+  594	    }
+  595	}
+--- rust/crates/session/session-title/src/units/u037c/mod.rs:429-458 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  429	    /// Accept an explicit user title. Appends a `session/title` event with the
+  430	    /// `user` source, which pins the title: in-flight automatic generation is
+  431	    /// superseded and later user messages schedule none.
+  432	    pub fn rename(
+  433	        &self,
+  434	        session: &Arc<dyn TitleSession>,
+  435	        title: &str,
+  436	    ) -> Result<SessionTitleSnapshot, SessionTitleError> {
+  437	        self.assert_service_active()?;
+  438	        if !self.store.is_live(session) {
+  439	            return Err(SessionTitleError(format!(
+  440	                "session \"{}\" is not live in this store",
+  441	                session.id()
+  442	            )));
+  443	        }
+  444	        let normalized = normalize_session_title(title, self.config.max_title_bytes);
+  445	        if normalized.is_empty() {
+  446	            return Err(SessionTitleError(
+  447	                "session title must contain visible characters".to_string(),
+  448	            ));
+  449	        }
+  450	        self.supersede(&session.id());
+  451	        session.append_title(SessionTitleEventData {
+  452	            title: normalized,
+  453	            message_seqs: Vec::new(),
+  454	            source: SessionTitleSource::User,
+  455	        })?;
+  456	        self.get(session)
+  457	            .ok_or_else(|| SessionTitleError("renamed title failed to fold".to_string()))
+  458	    }
+--- rust/crates/api/session-controller/src/units/u002/commands.rs:397-415 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  397	        let agent = self.resolve_agent(&request.session_id).await?;
+  398	        let Some(titles) = &self.titles else {
+  399	            return Err(RemoteError::internal(
+  400	                "renaming is unavailable: this deployment mounts no session-title service",
+  401	            ));
+  402	        };
+  403	        match titles.rename(&agent.id(), &request.title) {
+  404	            Ok((title, seq)) => Ok(SessionRenameValue { title, seq }),
+  405	            Err(TitleFailure::Invalid(message)) => Err(RemoteError::new(
+  406	                "session/title-invalid",
+  407	                message,
+  408	                json!({ "sessionId": request.session_id }),
+  409	            )),
+  410	            Err(TitleFailure::Internal(message)) => Err(RemoteError::internal(format!(
+  411	                "failed to rename session \"{}\": {message}",
+  412	                request.session_id
+  413	            ))),
+  414	        }
+  415	    }
+--- rust/crates/api/session-controller/src/units/u003/service.rs:309-320 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  309	        let weak = Arc::downgrade(&this);
+  310	        let subscription = this.manager.subscribe(Arc::new(move || {
+  311	            if let Some(service) = weak.upgrade() {
+  312	                service.project_list();
+  313	            }
+  314	        }));
+  315	        *this
+  316	            .manager_subscription
+  317	            .lock()
+  318	            .expect("sessions manager subscription lock poisoned") = Some(subscription);
+  319	        this.project_list();
+  320	        this
+--- rust/crates/api/session-controller/src/units/u003/service.rs:767-770 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  767	    /// Project the manager list snapshot into the service store; titles are display-only derivations.
+  768	    fn project_list(&self) {
+  769	        let manager_snapshot = self.manager.list_snapshot();
+  770	        let mut ids = Vec::new();

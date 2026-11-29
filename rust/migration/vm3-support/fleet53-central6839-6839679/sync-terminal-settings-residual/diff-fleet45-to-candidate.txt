@@ -1,0 +1,160 @@
+# scoped fleet45-central028 (94dca89161d346718661593dcac0d0b06be36273) -> candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+
+## diff stat
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ rust/apps/dsh-gpui/src/models_host.rs              |    3 +-
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ .../session-controller/src/units/u003/events.rs    |   85 +-
+ .../api/session-controller/src/units/u003/host.rs  |    8 +
+ .../session-controller/src/units/u003/manager.rs   |  201 +-
+ .../src/units/u003/projections.rs                  |   14 -
+ .../session-controller/src/units/u003/remote.rs    |   31 +-
+ .../session-controller/src/units/u003/session.rs   |  221 +-
+ .../api/session-controller/src/units/u003/wire.rs  |   28 +
+ .../src/units/u004b/terminal.rs                    |  273 +-
+ .../terminal-controller/src/units/u004c/client.rs  |   81 +-
+ .../terminal-controller/src/units/u004c/model.rs   |    4 +
+ .../src/units/u004c/retention.rs                   |   10 +-
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 15 files changed, 3477 insertions(+), 3155 deletions(-)
+
+## terminal u004c close diff
+
+## main model/settings diff grep context
+                         result: Ok(json!({
+                             "event": "plugin-manager/changed",
+                             "args": [{ "reason": "connection-replaced" }],
+                         })),
+                     });
++                    let _ = events.send(HostEvent {
++                        method: "$events",
++                        result: Ok(json!({
++                            "event": "connection/reset",
++                            "args": [],
++                        })),
++                    });
+                     while let Some(message) = reader.next().await {
+                         let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+                         else {
+                             continue;
+                         };
+--
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+     }
+ 
++    /// Load the host-generation model catalog once it has an endpoint. The
++    /// snapshot is one catalog per shell, not one per Session, and provider
++    /// catalog sizes are already host-bounded.
++    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
++        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
++            return;
++        }
++        self.composer_model_catalog_loading = true;
++        let bridge = self.host_bridge.clone();
++        cx.spawn(async move |entity, cx| {
++            let result = bridge
++                .rpc_local_object("session/modelCatalog", json!({}))
+--
+             }
+             Some(launch::BackendState::Ready) => {
+                 self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                 self.request_settings_describe(cx);
+                 self.refresh_account_data(cx);
++                // A ready backend is a new Host generation; oracle clients
++                // clear Host-specific catalog state before loading its replacement.
++                self.composer_model_catalog = None;
++                self.ensure_model_catalog(cx);
+             }
+             Some(launch::BackendState::Error { message }) => {
+                 self.settings_loading = false;
+                 self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                 self.settings_error = Some(message.clone());
+@@ -6404,17 +6764,55 @@ impl HarnessShell {
+         if retained_nodes.saturating_add(new_nodes) > 20_000
+             || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+--
+         if event.method == "$events" {
+             if let Ok(value) = event.result {
+                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+-                if name.starts_with("plugin-manager/") {
++                if matches!(
++                    name,
++                    "llm/adapters-updated"
++                        | "llm/models-updated"
++                        | "settings/document-updated"
++                        | "credentials/record-updated"
++                        | "credentials/reference-updated"
++                ) {
++                    self.model_catalog = None;
++                    self.composer_model_catalog = None;
++                    self.ensure_model_catalog(cx);
++                }
++                if name == "goal/activation-changed" {
++                    let event = args.as_array().and_then(|args| args.first());
++                    let session_matches = event
++                        .and_then(|event| event.get("sessionId"))
++                        .and_then(Value::as_str)
++                        .is_some_and(|session_id| {
++                            session_id == self.goal_session_id.borrow().as_str()
+--
++                                    activation: serde_json::from_value(
++                                        goal.get("activation")?.clone(),
++                                    )
++                                    .ok()?,
++                                })
++                            });
++                        self.goal_activation_bus.notify_activation(activation);
++                    }
++                } else if name == "connection/reset" {
++                    self.goal_activation_bus.notify_reset();
++                } else if name.starts_with("plugin-manager/") {
+                     self.plugin_manager_surface.update(cx, |surface, cx| {
+                         surface.host_event(name, &args, cx);
+                     });
+                 } else if name == "web/providers-changed" {
+                     self.plugin_manager_surface.update(cx, |surface, cx| {
+@@ -6882,55 +7318,57 @@ impl HarnessShell {
+
+## exact terminal close diff
+diff --git a/rust/crates/api/terminal-controller/src/units/u004c/model.rs b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+index 073f0c280..2386c0e1c 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004c/model.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+@@ -691,30 +691,34 @@ impl TerminalView {
+ 
+     /// Explicitly terminate this view's process independently of its UI lifetime.
+     pub async fn close(&self) -> Result<(), String> {
+         let _close_operation = self.close_lock.lock().await;
+         if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+             return Ok(());
+         }
+         self.patch(TerminalViewState {
+             phase: TerminalViewPhase::Closing,
+             writable: false,
+             error: None,
+             issue: None,
+             ..self.state.get_snapshot()
+         });
+         self.detach();
++        // Even a refused or lost creation response may leave an allocation to
++        // close. Join the refresh/create critical section before issuing close,
++        // matching the oracle's `await this.creation` ordering.
++        let _creation = self.operation_lock.lock().await;
+         match self.remote.close(&self.session_id, &self.id).await {
+             Ok(()) => {
+                 self.inventory.remove(&self.id);
+                 self.patch(TerminalViewState {
+                     phase: TerminalViewPhase::Closed,
+                     writable: false,
+                     ..self.state.get_snapshot()
+                 });
+                 Ok(())
+             }
+             Err(error) => {
+                 self.fail(&error);
+                 Err(error)
+             }
+         }

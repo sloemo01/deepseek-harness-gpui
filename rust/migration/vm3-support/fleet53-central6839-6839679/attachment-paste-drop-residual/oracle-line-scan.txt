@@ -1,0 +1,793 @@
+--- oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:335-360
+335:      }
+336:      event?.preventDefault()
+337:      if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+338:      if (!handlers.canSubmit()) return true
+339:      handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+340:      return true
+341:    }, COMMAND_PRIORITY_CRITICAL),
+342:    editor.registerCommand(PASTE_COMMAND, (event) => {
+343:      // Duck-typed: the payload union includes InputEvent, and test engines
+344:      // deliver clipboardData on plain events.
+345:      const clipboardData = (event as ClipboardEvent).clipboardData ?? null
+346:      if (clipboardData === null) return false
+347:      const { files, directories } = clipboardFiles(clipboardData)
+348:      if (files.length > 0) handlers.intakeFiles(files, directories.size === 0 ? undefined : directories)
+349:      const text = clipboardData.getData('text/plain')
+350:      if (text === '') {
+351:        if (files.length === 0) return false
+352:        event.preventDefault()
+353:        return true
+354:      }
+355:      event.preventDefault()
+356:      handlers.pasteText(text)
+357:      return true
+358:    }, COMMAND_PRIORITY_CRITICAL),
+359:  )
+360:}
+
+--- oracle packages/client/ui-conversation/src/client/input/file-intake.ts:1-105
+1:/**
+2: * Document-level paste routing across every mounted composer.
+3: *
+4: * A file paste outside an editable control addresses at most one composer:
+5: * the one that most recently held focus while it can accept files, otherwise
+6: * the main Conversation's composer while it can. A composer inside a hidden or
+7: * inert subtree, or behind the foreground modal dialog or menu, is never
+8: * addressed.
+9: */
+10:import { modalSelector } from '@deepseek-ai/dsh-client-ui-primitives'
+11:import type { ComposerFileIntake, ComposerFileIntakeTarget } from '../contract/slots.ts'
+12:
+13:/** Controls that own their own paste; the document-level route never takes it from them. */
+14:const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+15:
+16:/**
+17: * Clipboard files in clipboard order, with members the entry API reports as directories.
+18: * @param transfer - clipboard payload of one paste event.
+19: * @returns the pasted files and their directory members; empty when the payload has no file item.
+20: */
+21:export function clipboardFiles(transfer: DataTransfer): { files: File[]; directories: Set<File> } {
+22:  const files: File[] = []
+23:  const directories = new Set<File>()
+24:  for (const item of transfer.items) {
+25:    if (item.kind !== 'file') continue
+26:    const file = item.getAsFile()
+27:    if (file === null) continue
+28:    files.push(file)
+29:    if (typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true) {
+30:      directories.add(file)
+31:    }
+32:  }
+33:  return { files, directories }
+34:}
+35:
+36:/**
+37: * Create the paste router shared by the composers of one plugin instance.
+38: * Its document listeners exist only while at least one composer is registered.
+39: * @returns the registration callback injected into each composer.
+40: */
+41:export function createComposerFileIntake(): ComposerFileIntake {
+42:  const targets = new Set<ComposerFileIntakeTarget>()
+43:  let focused: ComposerFileIntakeTarget | undefined
+44:  let uninstall: (() => void) | undefined
+45:
+46:  const addressable = (document: Document): ComposerFileIntakeTarget[] => {
+47:    const foreground = [...document.querySelectorAll(modalSelector)].at(-1)
+48:    return [...targets].filter(target => target.card.isConnected
+49:      && target.card.closest('[inert], [hidden]') === null
+50:      && (foreground === undefined || foreground.contains(target.card)))
+51:  }
+52:  const pasteTarget = (document: Document): ComposerFileIntakeTarget | undefined => {
+53:    const candidates = addressable(document).filter(target => target.accepts())
+54:    if (focused !== undefined && candidates.includes(focused)) return focused
+55:    return candidates.find(target => target.occurrence === 'main')
+56:  }
+57:
+58:  const install = (document: Document): () => void => {
+59:    const focusin = (event: FocusEvent): void => {
+60:      // Document focusin events always target a node of this document.
+61:      const node = event.target as Node
+62:      const target = [...targets].find(candidate => candidate.card.contains(node))
+63:      if (target !== undefined) focused = target
+64:    }
+65:    const paste = (event: ClipboardEvent): void => {
+66:      // A focused composer editor consumes its own paste before bubbling here.
+67:      if (event.defaultPrevented || event.clipboardData === null) return
+68:      // The first path element sees through shadow roots, which retarget event.target to their host.
+69:      const origin = event.composedPath().find(value => value instanceof Element)
+70:      if (origin instanceof Element && origin.closest(EDITABLE) !== null) return
+71:      const { files, directories } = clipboardFiles(event.clipboardData)
+72:      if (files.length === 0) return
+73:      const target = pasteTarget(document)
+74:      if (target === undefined) return
+75:      event.preventDefault()
+76:      target.add(files, directories.size === 0 ? undefined : directories)
+77:    }
+78:    document.addEventListener('focusin', focusin, true)
+79:    document.addEventListener('paste', paste)
+80:    return () => {
+81:      document.removeEventListener('focusin', focusin, true)
+82:      document.removeEventListener('paste', paste)
+83:    }
+84:  }
+85:
+86:  return (target) => {
+87:    targets.add(target)
+88:    const document = target.card.ownerDocument
+89:    if (target.card.contains(document.activeElement)) focused = target
+90:    uninstall ??= install(document)
+91:    return () => {
+92:      targets.delete(target)
+93:      if (focused === target) focused = undefined
+94:      if (targets.size > 0) return
+95:      uninstall?.()
+96:      uninstall = undefined
+97:    }
+98:  }
+99:}
+
+--- oracle packages/client/ui-attachment/src/client/drop-events.ts:1-100
+1:/** Document drag-and-drop listeners owned by one mounted attachment view. */
+2:import { FILE_DRAG_TOKEN_TYPE } from '@deepseek-ai/dsh-util-file-drag'
+3:import type { ComposerAttachmentsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+4:
+5:/**
+6: * Members of a drop that are directories. The `File` a directory drop yields
+7: * is indistinguishable from an empty file, so the entry API is the only
+8: * source of that fact; browsers without it report no directories.
+9: */
+10:function droppedDirectories(dataTransfer: DataTransfer, files: readonly File[]): ReadonlySet<File> {
+11:  const directories = new Set<File>()
+12:  let fileIndex = 0
+13:  for (const item of dataTransfer.items) {
+14:    if (item.kind !== 'file') continue
+15:    const file = files[fileIndex++]
+16:    if (typeof item.webkitGetAsEntry !== 'function') continue
+17:    if (item.webkitGetAsEntry()?.isDirectory !== true) continue
+18:    if (file !== undefined) directories.add(file)
+19:  }
+20:  return directories
+21:}
+22:
+23:/**
+24: * Install one attachment view's file-drop listeners.
+25: * @param canAcceptDrop - whether this view accepts the dropped files.
+26: * @param onAddFiles - attachment intake callback.
+27: * @param dragDepth - the view's retained nested-drag counter.
+28: * @param setDragActive - publish whether a file drag is active.
+29: * @param readFileDrag - resolve an original image retained by this application during a browser drag.
+30: * @returns cleanup for exactly these listeners.
+31: */
+32:export function installDocumentDropEvents(
+33:  canAcceptDrop: ComposerAttachmentsProps['canAcceptDrop'],
+34:  onAddFiles: ComposerAttachmentsProps['onAddFiles'],
+35:  dragDepth: { current: number },
+36:  setDragActive: (active: boolean) => void,
+37:  readFileDrag: (transfer: DataTransfer) => File | undefined,
+38:): () => void {
+39:  const fileTransfer = (event: globalThis.DragEvent): DataTransfer | null => {
+40:    const dataTransfer = event.dataTransfer
+41:    if (dataTransfer === null || (!dataTransfer.types.includes('Files') && !dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE))) return null
+42:    if (dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE)
+43:      && (!(event.target instanceof Element) || event.target.closest('[data-composer-card]') === null)) return null
+44:    return dataTransfer
+45:  }
+46:  const reset = (): void => {
+47:    dragDepth.current = 0
+48:    setDragActive(false)
+49:  }
+50:  const onDragEnter = (event: globalThis.DragEvent): void => {
+51:    const dataTransfer = fileTransfer(event)
+52:    if (dataTransfer === null) return
+53:    event.preventDefault()
+54:    dragDepth.current += 1
+55:    if (!dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE)) setDragActive(true)
+56:  }
+57:  const onDragOver = (event: globalThis.DragEvent): void => {
+58:    const dataTransfer = fileTransfer(event)
+59:    if (dataTransfer === null) return
+60:    event.preventDefault()
+61:    dataTransfer.dropEffect = canAcceptDrop ? 'copy' : 'none'
+62:  }
+63:  const onDragLeave = (event: globalThis.DragEvent): void => {
+64:    if (fileTransfer(event) === null) return
+65:    dragDepth.current = Math.max(0, dragDepth.current - 1)
+66:    if (dragDepth.current === 0) setDragActive(false)
+67:    const leftViewport = event.clientX <= 0 || event.clientY <= 0
+68:      || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight
+69:    if ((event.target === document.documentElement || event.target === document.body) && leftViewport) reset()
+70:  }
+71:  const onDrop = (event: globalThis.DragEvent): void => {
+72:    const dataTransfer = fileTransfer(event)
+73:    if (dataTransfer === null) return
+74:    event.preventDefault()
+75:    reset()
+76:    if (canAcceptDrop) {
+77:      const image = dataTransfer.types.includes(FILE_DRAG_TOKEN_TYPE) ? readFileDrag(dataTransfer) : undefined
+78:      const files = image === undefined ? [...dataTransfer.files] : [image]
+79:      if (files.length > 0) onAddFiles(files, droppedDirectories(dataTransfer, files))
+80:    }
+81:  }
+82:  document.addEventListener('dragenter', onDragEnter)
+83:  document.addEventListener('dragover', onDragOver)
+84:  document.addEventListener('dragleave', onDragLeave)
+85:  document.addEventListener('drop', onDrop)
+86:  window.addEventListener('dragend', reset)
+87:  return () => {
+88:    document.removeEventListener('dragenter', onDragEnter)
+89:    document.removeEventListener('dragover', onDragOver)
+90:    document.removeEventListener('dragleave', onDragLeave)
+91:    document.removeEventListener('drop', onDrop)
+92:    window.removeEventListener('dragend', reset)
+93:  }
+94:}
+
+--- oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:35-115
+35:  attachments, canAcceptDrop, onAddFiles, onRemoveAttachment, uploads, onRetryFile, uploadFailureText, dropLimits, t, readFileDrag,
+36:}: ComposerAttachmentsInput & InjectFace<ComposerAttachmentsInjected>) {
+37:  const [preview, setPreview] = useState<ComposerImageAttachment | null>(null)
+38:  const [dragActive, setDragActive] = useState(false)
+39:  const dragDepth = useRef(0)
+40:  const closePreview = useCallback(() => { setPreview(null) }, [])
+41:  useEffect(() => {
+42:    if (preview !== null && !attachments.some(attachment => attachment.id === preview.id)) setPreview(null)
+43:  }, [attachments, preview])
+44:
+45:  useEffect(() => {
+46:    return installDocumentDropEvents(canAcceptDrop, onAddFiles, dragDepth, setDragActive, readFileDrag)
+47:  }, [canAcceptDrop, onAddFiles, readFileDrag])
+48:
+49:  const railItems = useMemo<ComposerRailItem[]>(() => attachments.map(attachment => ({
+50:    id: attachment.id,
+51:    attachment,
+52:  })), [attachments])
+53:
+54:  return (
+55:    <>
+56:      {dragActive && (
+57:        <DropOverlay
+58:          disabled={!canAcceptDrop}
+59:          labels={dropOverlayLabels(t, canAcceptDrop, dropLimits)}
+60:        />
+61:      )}
+62:      {railItems.length > 0 && (
+63:        <div className={css.rail}>
+64:          <AttachmentRail
+65:            items={railItems}
+66:            labels={attachmentRailLabels(t)}
+67:            renderItem={(item) => {
+68:              const attachment = item.attachment
+69:              if (attachment.kind === 'file') {
+70:                const upload = uploads[attachment.id]
+71:                return (
+72:                  <FileCard
+73:                    name={attachment.file.name || t('file.label')}
+74:                    bytes={attachment.file.size}
+75:                    state={upload === undefined || upload.status === 'uploading'
+76:                      ? 'uploading'
+77:                      : upload.status === 'ready' ? 'ready' : 'error'}
+78:                    {...upload?.status === 'uploading' && upload.total !== undefined && upload.total > 0
+79:                      ? { progress: upload.loaded / upload.total }
+80:                      : {}}
+81:                    labels={fileCardLabels(t, attachment.file.name)}
+82:                    onRemove={() => { onRemoveAttachment(attachment.id) }}
+83:                    onRetry={() => { onRetryFile(attachment.id) }}
+84:                  />
+85:                )
+86:              }
+87:              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+88:              // control, except one the Host refused, which explains why and leaves removal as the way out.
+89:              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+90:              const upload = uploads[attachment.id]
+91:              const name = attachment.file.name || t('image.pending')
+92:              const refusal = upload?.status === 'error' && upload.reason !== undefined
+93:                ? uploadFailureText(upload.reason)
+94:                : undefined
+95:              return (
+96:                <div className={css.imageItem}>
+97:                  {refusal !== undefined
+98:                    ? (
+99:                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+100:                        <button
+101:                          type="button"
+102:                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+103:                          aria-label={refusal}
+104:                        >
+105:                          <img src={attachment.previewUrl} alt="" />
+106:                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+107:                        </button>
+108:                      </Tooltip>
+109:                    )
+110:                    : upload?.status === 'error'
+111:                      ? (
+112:                        <Tooltip label={t('file.uploadFailed')} side="top" delayMs={300} portal>
+113:                          <button
+114:                            type="button"
+115:                            className={`${css.thumbnail} ${css.thumbnailFailed}`}
+
+--- oracle packages/client/ui-conversation/src/client/apply.ts:490-540
+490:      }
+491:      const conversation = concreteConversation(ctx)
+492:      const shell = inputHub.shell(sessionId)
+493:      const inputTriggers = inputHub.inputTriggers(sessionId)
+494:      const bridge = hostPathBridge()
+495:      return {
+496:        registerFileIntake: fileIntake,
+497:        keyboard: shell,
+498:        addFiles: (files, directories = new Set()) => {
+499:          if (sessions.binding(sessionId) === undefined) return t('file.sessionUnavailable')
+500:          const { phase } = shell.snapshot
+501:          if (phase === 'adjudicating' || phase === 'submitting' || phase === 'sending') {
+502:            return t('attachment.dropBlocked')
+503:          }
+504:          const uploads: File[] = []
+505:          const references: ReferenceInsert[] = []
+506:          for (const file of files) {
+507:            const directory = directories.has(file)
+508:            if (bridge === undefined && directory) return t('attachment.directoryDesktopOnly')
+509:            const path = bridge?.pathFor(file) ?? ''
+510:            if (directory && path === '') return t('attachment.pathUnavailable')
+511:            if (path === '' || (!directory && isImageMediaType(file.type))) {
+512:              uploads.push(file)
+513:              continue
+514:            }
+515:            // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
+516:            // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
+517:            const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
+518:            if (mention === undefined) return t('attachment.pathUnsupported')
+519:            const label = workspaceTitleOf(path) || file.name
+520:            references.push({
+521:              source: 'reference', ref: mention, label: directory ? `${label}/` : label,
+522:              appearance: directory ? 'folder' : 'file', clipboardText: mention,
+523:            })
+524:          }
+525:          try {
+526:            // The Host stages uploads for ordinary Sessions only; a subagent continuation's images travel inline.
+527:            const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null
+528:            const drafts = conversation.createDrafts(sessionId, uploads, ordinary)
+529:            if (!shell.addFiles(references, drafts.map(draft => draft.id))) {
+530:              conversation.releaseDraftAttachments(drafts)
+531:              return t('attachment.dropBlocked')
+532:            }
+533:            return null
+534:          } catch (error: unknown) {
+535:            if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')
+536:            return error instanceof Error ? error.message : String(error)
+537:          }
+538:        },
+539:        removeAttachment: (id) => {
+540:          if (shell.removeAttachment(id)) conversation.releaseDraftAttachment(id)
+
+--- oracle packages/attachment/attachment-local/src/file-store.ts:40-145
+40: * ordinary character, so path.basename would keep a Windows client's full
+41: * local path and leak it into the reference and the session log. Characters
+42: * Windows refuses in file names become `_` so one reference stays valid on
+43: * every supported host.
+44: * @param value - caller-declared display name, possibly a full client path.
+45: * @returns a non-empty leaf name safe to store on every supported filesystem.
+46: */
+47:export function fileLeafName(value: string | undefined): string {
+48:  if (value === undefined) return 'file'
+49:  const leaf = value.slice(Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\')) + 1)
+50:  let clean = leaf
+51:    .replace(/[\u0000-\u001f\u007f]/g, '')
+52:    .replace(/[<>:"|?*]/g, '_')
+53:    .trim()
+54:    .replace(/[. ]+$/u, '')
+55:  if (isWindowsDeviceName(clean)) clean = `_${clean}`
+56:  clean = utf8Prefix(clean, 255).replace(/[. ]+$/u, '')
+57:  return clean === '' || clean === '.' || clean === '..' ? 'file' : clean
+58:}
+59:
+60:function ensureFileReference(ref: FileAttachmentRef): string {
+61:  const match = FILE_ID_PATTERN.exec(String(ref.attachmentId))
+62:  if (match?.[1] === undefined || ref.name !== fileLeafName(ref.name)) {
+63:    throw new AttachmentError('File attachment reference is invalid.', 'INVALID_ATTACHMENT_REF')
+64:  }
+65:  return match[1]
+66:}
+67:
+68:/**
+69: * Derive the absolute immutable-object path for one stored file. The digest
+70: * names a directory so the sanitized display name stays the stored leaf name,
+71: * giving models and users a path that ends in the real filename.
+72: * @param root - absolute `DSH_HOME/attachments/v1` root.
+73: * @param ref - durable file reference from the session log or an upload receipt.
+74: * @returns provider-local path without reading the object.
+75: * @throws an AttachmentError when the reference digest or name is invalid.
+76: */
+77:export function storedFilePath(root: string, ref: FileAttachmentRef): string {
+78:  const sha256 = ensureFileReference(ref)
+79:  return join(root, 'files', sha256.slice(0, 2), sha256, ref.name)
+80:}
+81:
+82:/** Canonical object path shared by every display name for one digest. */
+83:function storedFileObjectPath(root: string, sha256: string): string {
+84:  return join(root, 'file-objects', sha256.slice(0, 2), sha256)
+85:}
+86:
+87:/**
+88: * Commit one file byte-for-byte below a versioned attachment root.
+89: * @param root - absolute `DSH_HOME/attachments/v1` root.
+90: * @param input - exact bytes and optional display name.
+91: * @returns the durable content-addressed file reference.
+92: */
+93:export async function saveFileVerbatim(
+94:  root: string,
+95:  input: SaveFileAttachment,
+96:): Promise<FileAttachmentRef> {
+97:  const sha256 = createHash('sha256').update(input.data).digest('hex')
+98:  const ref: FileAttachmentRef = {
+99:    attachmentId: brandString<AttachmentId>(`sha256:${sha256}`),
+100:    name: fileLeafName(input.name),
+101:    bytes: input.data.byteLength,
+102:  }
+103:  const objectPath = storedFileObjectPath(root, sha256)
+104:  await publishImmutableObject(root, objectPath, input.data, sha256)
+105:  await publishImmutableAlias(root, objectPath, storedFilePath(root, ref), sha256)
+106:  return ref
+107:}
+108:
+109:/**
+110: * Commit one file byte-for-byte from bounded chunks below a versioned attachment root.
+111: * @param root - absolute `DSH_HOME/attachments/v1` root.
+112: * @param input - ordered exact bytes, optional cancellation, and display name.
+113: * @returns the durable content-addressed file reference.
+114: */
+115:export async function saveFileStreamVerbatim(
+116:  root: string,
+117:  input: SaveFileStreamAttachment,
+118:): Promise<FileAttachmentRef> {
+119:  const name = fileLeafName(input.name)
+120:  const stored = await publishImmutableObjectStream(
+121:    root,
+122:    input.data,
+123:    sha256 => storedFileObjectPath(root, sha256),
+124:    input.signal,
+125:  )
+126:  const ref: FileAttachmentRef = {
+127:    attachmentId: brandString<AttachmentId>(`sha256:${stored.sha256}`),
+128:    name,
+129:    bytes: stored.bytes,
+130:  }
+131:  input.signal?.throwIfAborted()
+132:  await publishImmutableAlias(
+133:    root,
+134:    storedFileObjectPath(root, stored.sha256),
+135:    storedFilePath(root, ref),
+136:    stored.sha256,
+137:  )
+138:  input.signal?.throwIfAborted()
+139:  return ref
+140:}
+141:
+142:/**
+143: * Read one stored file in bounded chunks and verify its byte count and digest.
+144: * @param root - absolute `DSH_HOME/attachments/v1` root.
+145: * @param ref - durable file reference from the session log.
+
+--- oracle packages/attachment/attachment-local/src/store.ts:120-185
+120:      ...downscaled ? { originalDimensions: { width: detected.width, height: detected.height } } : {},
+121:    },
+122:  }
+123:}
+124:
+125:/**
+126: * Make a directory's entries durable (fsync on a read-only directory handle).
+127: * A synced file alone does not survive a crash when its directory entry never
+128: * reached storage, so the publication directory is synced before a durable
+129: * reference is reported.
+130: */
+131:async function syncDirectory(path: string): Promise<void> {
+132:  /* v8 ignore next -- Windows cannot open directory handles; NTFS metadata journaling owns entry durability there. */
+133:  if (process.platform === 'win32') return
+134:  /* v8 ignore start -- Windows cannot exercise directory fsync; POSIX behavior tests enforce this peer. */
+135:  const handle = await open(path, constants.O_RDONLY)
+136:  try {
+137:    await handle.sync()
+138:  } finally {
+139:    await handle.close()
+140:  }
+141:  /* v8 ignore stop */
+142:}
+143:
+144:/**
+145: * Create one private directory tree and persist every ancestor entry up to a
+146: * caller-vouched durable boundary. The walk deliberately ignores what mkdir
+147: * reports as newly created: a concurrent first save can create a level this
+148: * process then merely observes, so "already existed" is not "already durable"
+149: * — the entry may still be unsynced in the creator, and a crash would drop a
+150: * directory the session checkpoint already references. Re-syncing a durable
+151: * entry is harmless; skipping an unsynced one is not.
+152: * @param path - absolute directory to create.
+153: * @param boundary - absolute ancestor the caller vouches is already durable.
+154: */
+155:async function ensureDurableDirectory(path: string, boundary: string): Promise<void> {
+156:  const target = resolve(path)
+157:  const stop = resolve(boundary)
+158:  await mkdir(target, { recursive: true, mode: 0o700 })
+159:  await chmod(target, 0o700)
+160:  let level = target
+161:  while (level !== stop) {
+162:    const parent = dirname(level)
+163:    await syncDirectory(parent)
+164:    /* v8 ignore next -- filesystem-root guard: callers pass a boundary that is an ancestor of path, so the walk reaches it first. */
+165:    if (parent === level) return
+166:    level = parent
+167:  }
+168:}
+169:
+170:/**
+171: * Establish this process's proof that one DSH_HOME entry and every ancestor
+172: * below the filesystem root are durable. Mere existence is insufficient: a
+173: * concurrent process may have created the directory but not synced its parent.
+174: */
+175:async function ensureDurableHome(path: string): Promise<string> {
+176:  const home = resolve(path)
+177:  if (!durableHomes.has(home)) {
+178:    await ensureDurableDirectory(home, parse(home).root)
+179:    durableHomes.add(home)
+180:  }
+181:  return home
+182:}
+183:
+184:/**
+185: * Publish one already verified normalized image below a versioned attachment root.
+--- oracle packages/attachment/attachment-local/src/store.ts:200-230
+200:  return prepared.ref
+201:}
+202:
+203:/**
+204: * Publish one immutable content-addressed object below a versioned attachment
+205: * root: staged write, fsync, hard-link into place, digest-verified EEXIST
+206: * deduplication, read-only mode, and durable directory entries from the
+207: * target's parent up to (excluding) `root`.
+208: * @param root - absolute `DSH_HOME/attachments/v1` root.
+209: * @param target - absolute final object path below `root`.
+210: * @param data - exact object bytes whose digest is `sha256`.
+211: * @param sha256 - hex digest the stored bytes must match on deduplication.
+212: */
+213:export async function publishImmutableObject(
+214:  root: string,
+215:  target: string,
+216:  data: Uint8Array,
+217:  sha256: string,
+218:): Promise<void> {
+219:  const staged = await stageImmutableObject(root, (function* (): Iterable<Uint8Array> {
+220:    yield data
+221:  })())
+222:  if (staged.sha256 !== sha256) {
+223:    await removeTemporary(staged.path)
+224:    throw new AttachmentError('Attachment bytes do not match their publication digest.', 'ATTACHMENT_CORRUPT')
+225:  }
+226:  await publishStagedObject(root, target, staged)
+227:}
+228:
+229:/** Digest and byte count produced while streaming one immutable object to disk. */
+230:export interface StreamedImmutableObject {
+--- oracle packages/attachment/attachment-local/src/store.ts:260-305
+260:  await publishStagedObject(root, target, staged)
+261:  return { sha256: staged.sha256, bytes: staged.bytes }
+262:}
+263:
+264:/**
+265: * Publish another durable hard-link name for an existing immutable object.
+266: * @param root - absolute versioned attachment root.
+267: * @param source - existing content-addressed object below `root`.
+268: * @param target - new alias below `root`.
+269: * @param sha256 - expected object digest for an existing-target race.
+270: */
+271:export async function publishImmutableAlias(
+272:  root: string,
+273:  source: string,
+274:  target: string,
+275:  sha256: string,
+276:): Promise<void> {
+277:  const parent = dirname(target)
+278:  try {
+279:    const boundary = await ensureDurableHome(dirname(dirname(resolve(root))))
+280:    await ensureDurableDirectory(parent, boundary)
+281:    try {
+282:      await link(source, target)
+283:    } catch (error) {
+284:      /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+285:      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+286:      if (await digestFile(target) !== sha256) {
+287:        throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
+288:      }
+289:    }
+290:    await chmod(target, 0o400)
+291:    const stop = resolve(root)
+292:    for (let level = parent; level !== stop; level = dirname(level)) {
+293:      await syncDirectory(level)
+294:      /* v8 ignore next -- filesystem-root guard: targets sit below root, so the walk reaches `stop` first. */
+295:      if (dirname(level) === level) break
+296:    }
+297:  } catch (error) {
+298:    if (error instanceof AttachmentError) throw error
+299:    throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })
+300:  }
+301:}
+302:
+303:interface StagedImmutableObject extends StreamedImmutableObject {
+304:  readonly path: string
+305:  readonly boundary: string
+--- oracle packages/attachment/attachment-local/src/store.ts:345-385
+345:    throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })
+346:  }
+347:}
+348:
+349:async function publishStagedObject(
+350:  root: string,
+351:  target: string,
+352:  staged: StagedImmutableObject,
+353:): Promise<void> {
+354:  const parent = dirname(target)
+355:  try {
+356:    await ensureDurableDirectory(parent, staged.boundary)
+357:    try {
+358:      await link(staged.path, target)
+359:    } catch (error) {
+360:      /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+361:      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+362:      if (await digestFile(target) !== staged.sha256) {
+363:        throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
+364:      }
+365:    }
+366:    // Windows shares the read-only attribute across hard links and refuses to
+367:    // unlink either name once it is set, so discard the staging name first.
+368:    await unlink(staged.path)
+369:    // The target remains the sole link for a new object; this also restores
+370:    // read-only mode when the deduplication path observes an existing object.
+371:    await chmod(target, 0o400)
+372:    // Persist the target entry and close every concurrent parent-creation
+373:    // window before the reference can reach a session checkpoint. The dedup
+374:    // path repeats these syncs because it may observe another writer's link
+375:    // before that writer reaches its own durability boundary.
+376:    const stop = resolve(root)
+377:    for (let level = parent; level !== stop; level = dirname(level)) {
+378:      await syncDirectory(level)
+379:      /* v8 ignore next -- filesystem-root guard: targets sit below root, so the walk reaches `stop` first. */
+380:      if (dirname(level) === level) break
+381:    }
+382:  } catch (error) {
+383:    await removeTemporary(staged.path)
+384:    if (error instanceof AttachmentError) throw error
+385:    throw new AttachmentError('Unable to persist attachment.', 'ATTACHMENT_WRITE_FAILED', { cause: error })
+
+--- oracle packages/client/ui-attachment/src/AttachmentRail.tsx:95-125
+95:    if (typeof ResizeObserver !== 'undefined') {
+96:      const observer = new ResizeObserver(updateEdges)
+97:      observer.observe(el)
+98:      disconnect = () => { observer.disconnect() }
+99:    }
+100:    // The rail scrolls horizontally ONLY: any wheel tick with a vertical
+101:    // component is consumed — without preventDefault it would also scroll the
+102:    // conversation behind the composer, and React's root wheel listener is
+103:    // passive, so the exclusion needs this manually attached non-passive
+104:    // listener. A diagonal trackpad pan keeps its horizontal intent; a pure
+105:    // vertical wheel converts to a horizontal step, with LINE and PAGE deltas
+106:    // (Firefox notch wheels) normalized to pixels before the per-tick clamp
+107:    // that keeps a fast wheel followable. A purely horizontal pan stays
+108:    // native.
+109:    const onWheel = (event: globalThis.WheelEvent): void => {
+110:      if (event.deltaY === 0) return
+111:      const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+112:        ? WHEEL_LINE_PX
+113:        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? el.clientWidth : 1
+114:      event.preventDefault()
+115:      el.scrollBy({
+116:        left: event.deltaX !== 0
+117:          ? event.deltaX * scale
+118:          : Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * scale, 60),
+119:        behavior: 'auto',
+120:      })
+121:    }
+122:    el.addEventListener('wheel', onWheel, { passive: false })
+123:    return () => {
+124:      disconnect()
+125:      el.removeEventListener('wheel', onWheel)
+
+--- oracle packages/client/ui-conversation/src/client/service.ts:250-280
+250:    }
+251:    const uploads = this.fileUploads.getSnapshot()
+252:    const uploadFor = (attachment: ComposerAttachment): Extract<DraftFileUpload, { status: 'ready' }> => {
+253:      const upload = uploads[attachment.id]
+254:      if (upload === undefined || upload.status !== 'ready') {
+255:        throw new Error('conversation.sendSession: one or more files have not finished uploading')
+256:      }
+257:      return upload
+258:    }
+259:    // A file draft's upload always stores a file; only image drafts store an image.
+260:    const storedFileOf = (attachment: ComposerFileAttachment): FileAttachmentRef =>
+261:      (uploadFor(attachment) as Extract<DraftFileUpload, { readonly file: FileAttachmentRef }>).file
+262:    // An image draft without an upload, such as a subagent continuation's, sends its bytes inline.
+263:    const imageReceipts = new Map(attachments.flatMap(attachment => attachment.kind === 'image'
+264:      && uploads[attachment.id] !== undefined ? [[attachment.id, uploadFor(attachment).receiptId] as const] : []))
+265:    const pendingAttachments = attachments.map(attachment => attachment.kind === 'image'
+266:      ? {
+267:        type: 'image' as const,
+268:        value: {
+269:          previewUrl: attachment.previewUrl,
+270:          ...(attachment.file.name === '' ? {} : { name: attachment.file.name }),
+271:          ...(attachment.width === undefined ? {} : { width: attachment.width }),
+272:          ...(attachment.height === undefined ? {} : { height: attachment.height }),
+273:        },
+274:      }
+275:      : { type: 'file' as const, value: storedFileOf(attachment) })
+276:    const serializeAttachments = (): Promise<Parameters<SessionFace['prompt']>[0]> => Promise.all(
+277:      attachments.map(async (attachment) => {
+278:        if (attachment.kind === 'file') return { type: 'file' as const, receiptId: uploadFor(attachment).receiptId }
+279:        const receiptId = imageReceipts.get(attachment.id)
+280:        return receiptId === undefined
+--- oracle packages/client/ui-conversation/src/client/service.ts:400-430
+400:          loaded: progress.loaded,
+401:          ...(progress.total === undefined ? {} : { total: progress.total }),
+402:        }
+403:      })
+404:    }
+405:    const run = async (): Promise<void> => {
+406:      try {
+407:        if (controller.signal.aborted
+408:          || this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+409:        const result = attachment.kind === 'image'
+410:          ? await this.ctx.fileUpload.uploadImage(
+411:            sessionId, attachment.file, imageMediaType(attachment.file.type), name, controller.signal, onProgress,
+412:          )
+413:          : await this.ctx.fileUpload.upload(sessionId, attachment.file, name, controller.signal, onProgress)
+414:        if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+415:        this.fileUploads.update((draft) => {
+416:          if (!(attachment.id in draft)) return
+417:          if (result.ok) {
+418:            draft[attachment.id] = 'file' in result.value
+419:              ? { status: 'ready', receiptId: result.value.receiptId, file: result.value.file }
+420:              : { status: 'ready', receiptId: result.value.receiptId }
+421:            return
+422:          }
+423:          const { error } = result
+424:          // A Host refusal keeps its reason: retrying the same bytes cannot succeed.
+425:          draft[attachment.id] = error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+426:            ? { status: 'error', message: error.message, reason: error.details.reason }
+427:            : { status: 'error', message: error.message }
+428:        })
+429:      } catch (error) {
+430:        if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+
+--- oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:110-145
+110:  const showToast = useCallback((text: string) => {
+111:    toastSeq.current += 1
+112:    setToast({ seq: toastSeq.current, text })
+113:  }, [])
+114:  const dismissToast = useCallback(() => { setToast(null) }, [])
+115:  // The deployment's image-intake limits (absent while no attachment service
+116:  // is composed — the pre-check below then defers entirely to the host).
+117:  const imageLimits = useProjection('imageLimits')
+118:  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+119:  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+120:  const uploadsHeldText = failedUpload?.status !== 'error'
+121:    ? t('file.stillUploading')
+122:    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+123:  // Prompt failures are ordinary failures (no create/attach transaction exists
+124:  // anymore): the toast announces promptError, the draft stays in the machine,
+125:  // and the user resubmits. A remount over a session whose machine still holds
+126:  // an unresolved promptError deliberately re-announces it once — the failure
+127:  // is still pending, and a transient banner is its only surface. Attachment
+128:  // rejections show product copy keyed by the wire reason — whichever domain
+129:  // refused them. Writer contention has localized recovery guidance; other
+130:  // failures retain the diagnostic message and code.
+131:  useEffect(() => {
+132:    if (promptError === null) return
+133:    const { error } = promptError
+134:    if (error.code === 'session/writer-held') {
+135:      showToast(t('error.sessionInUse'))
+136:      return
+137:    }
+138:    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+139:      ? attachmentErrorText(t, error.details.reason, imageLimits)
+140:      : `${error.message} (${error.code})`)
+141:  }, [promptError, showToast, t, imageLimits])
+142:  useEffect(() => {
+143:    if (notice?.level === 'error') showToast(notice.text)
+144:  }, [notice, showToast])
+145:  const rowRef = useRef<HTMLDivElement | null>(null)

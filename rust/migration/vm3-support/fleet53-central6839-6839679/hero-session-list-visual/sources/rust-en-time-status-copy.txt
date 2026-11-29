@@ -1,0 +1,21 @@
+   360	    ("menu.markUnread", "Mark as unread"),
+   361	    (
+   362	        "toast.readingFailed",
+   363	        "Could not confirm reading state. Try again.",
+   364	    ),
+   365	    ("hover.created", "Created {time}"),
+   366	    ("hover.copied", "Copied"),
+   367	    ("date.ymd", "{y}-{m}-{d}"),
+   368	    ("time.now", "now"),
+   369	    ("time.minutes", "{n}min"),
+   370	    ("time.hours", "{n}h"),
+   371	    ("time.days", "{n}d"),
+   372	    ("time.months", "{n}mo"),
+   373	    ("time.years", "{n}y"),
+   374	    ("time.ago", "{t} ago"),
+   375	];
+   376	
+   377	pub const JA: &[(&str, &str)] = &[
+   378	    (
+   379	        "defaultWorkspace.failed",
+   380	        "デフォルトのワークスペースを作成できません。ワークスペースを選択してフォルダーを選んでください。",

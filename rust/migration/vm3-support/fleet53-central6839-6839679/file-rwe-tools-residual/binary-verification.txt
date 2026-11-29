@@ -1,0 +1,29 @@
+verified_at=2026-11-29T11:05:35Z
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_branch": "gpui-rust-rewrite",
+  "built_at": "2026-11-29T10:56:56.692688+00:00",
+  "source_worktree": "/Users/devin/dsh-central-baea",
+  "target_dir": "/tmp/dshcentralrel-target",
+  "build_log": "/Users/devin/dsh-central6839-release.log",
+  "build_exit": 0,
+  "post_candidate_central_at_copy": "539db56c5",
+  "files": {
+    "dsh": {
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "size": 59119360,
+      "mtime": "2026-11-29T10:56:56.448925+00:00"
+    },
+    "dsh-gpui": {
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "size": 59335328,
+      "mtime": "2026-11-29T10:56:56.553267+00:00"
+    }
+  }
+}
+--- sha256 actual
+b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0  /Users/devin/dsh-fleet53-runtime/dsh
+c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed  /Users/devin/dsh-fleet53-runtime/dsh-gpui
+--- stat
+/Users/devin/dsh-fleet53-runtime/dsh Nov 29 02:56:56 2026 59119360
+/Users/devin/dsh-fleet53-runtime/dsh-gpui Nov 29 02:56:56 2026 59335328

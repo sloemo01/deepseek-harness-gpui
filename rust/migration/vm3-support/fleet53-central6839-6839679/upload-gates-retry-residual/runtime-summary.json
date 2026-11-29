@@ -1,0 +1,13 @@
+{
+  "binary_launched": false,
+  "binary_verified": true,
+  "blocked_reason": "/tmp/dsh53-runtime-lock continuously owned by other lanes during validation window",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "finished_at": "2026-11-29T11:07:15.098210Z",
+  "last_observed_owner": "lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z ",
+  "launch_time": null,
+  "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "runtime_state_removed": true,
+  "screenshot_times": [],
+  "status": "blocked-lock-contention"
+}

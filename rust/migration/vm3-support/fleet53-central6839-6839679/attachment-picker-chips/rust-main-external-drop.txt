@@ -1,0 +1,574 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/apps/dsh-gpui/src/main.rs lines 19740-20310
+
+19740	                                .pl(px(20.0))
+19741	                                .pr(px(16.0))
+19742	                                .child(workspace_chip)
+19743	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19744	                                    row.child(
+19745	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19746	                                    )
+19747	                                }),
+19748	                        )
+19749	                        .child(self.agent_preset_seat.clone())
+19750	                        .child({
+19751	                            let shell = cx.weak_entity();
+19752	                            div()
+19753	                                .size_full()
+19754	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19755	                                    style.bg(gpui::blue().opacity(0.08))
+19756	                                })
+19757	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+19758	                                    let paths = paths.paths().to_vec();
+19759	                                    let _ = shell.update(cx, |this, cx| {
+19760	                                        this.intake_composer_paths(&paths, cx);
+19761	                                    });
+19762	                                })
+19763	                                .child(self.composer(true, column, &snapshot, window, cx))
+19764	                        }),
+19765	                )
+19766	                .into_any_element()
+19767	        } else if self.session_view == NativeSessionView::Trajectory {
+19768	            div()
+19769	                .flex()
+19770	                .flex_1()
+19771	                .min_h_0()
+19772	                .min_w_0()
+19773	                .child(self.trajectory_table.clone())
+19774	                .into_any_element()
+19775	        } else {
+19776	            let width = conv::chat_content_width(column);
+19777	            let mut terminal_rows =
+19778	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+19779	            for row in &mut terminal_rows {
+19780	                if let Row::TurnStatus { seq, .. } = row {
+19781	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+19782	                }
+19783	            }
+19784	            let browser_rows = browser_rows_tail_within(
+19785	                &snapshot,
+19786	                chat_language,
+19787	                self.transcript_limits.max_item_bytes,
+19788	                self.transcript_limits.max_items,
+19789	                self.transcript_limits.max_bytes,
+19790	            );
+19791	            let mut base_rows = browser_rows;
+19792	            base_rows.extend(terminal_rows);
+19793	            base_rows.sort_by_key(Row::seq);
+19794	            if !turn_statuses.is_empty() {
+19795	                let session = compaction_session
+19796	                    .as_ref()
+19797	                    .map_or("offline", |session| session.as_str());
+19798	                base_rows = completed_process_rows(
+19799	                    base_rows,
+19800	                    &turn_statuses,
+19801	                    session,
+19802	                    &self.process_open_rows.borrow(),
+19803	                    chat_locale,
+19804	                );
+19805	            }
+19806	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+19807	            if live_open_state == Some(api::OpenState::Loading)
+19808	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+19809	            {
+19810	                transcript_rows.insert(
+19811	                    0,
+19812	                    Row::Notice {
+19813	                        seq: 0,
+19814	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+19815	                    },
+19816	                );
+19817	            }
+19818	            if session_running || running_turn_start_ms.is_some() {
+19819	                transcript_rows.push(Row::RunningStatus {
+19820	                    start_time_ms: running_turn_start_ms,
+19821	                    now_ms: chrono::Utc::now().timestamp_millis(),
+19822	                    holding: !session_running && running_turn_start_ms.is_some(),
+19823	                });
+19824	            }
+19825	            retain_rows_tail_within(
+19826	                &mut transcript_rows,
+19827	                self.transcript_limits.max_items,
+19828	                self.transcript_limits.max_bytes,
+19829	            );
+19830	            let transcript_session_key_for_skills = compaction_session
+19831	                .as_ref()
+19832	                .map(|session| session.as_str().to_owned())
+19833	                .unwrap_or_else(|| "offline".to_owned());
+19834	            let mut active_skill_keys = BTreeSet::new();
+19835	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+19836	            for row in &transcript_rows {
+19837	                let mut item = None;
+19838	                if let Row::Tool {
+19839	                    call_id,
+19840	                    name,
+19841	                    depth,
+19842	                    ..
+19843	                } = row
+19844	                {
+19845	                    if name == "skill" {
+19846	                        if let Some(call) = skill_call_from_tool_row(row) {
+19847	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+19848	                            active_skill_keys.insert(key.clone());
+19849	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+19850	                            {
+19851	                                let _ = existing.update(cx, |skill_row, cx| {
+19852	                                    skill_row.update(&call, None, cx);
+19853	                                });
+19854	                                existing
+19855	                            } else {
+19856	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+19857	                                self.skill_rows.insert(key, entity.clone());
+19858	                                entity
+19859	                            };
+19860	                            item = Some((entity, *depth));
+19861	                        }
+19862	                    }
+19863	                }
+19864	                skill_row_entities.push(item);
+19865	            }
+19866	            self.skill_rows
+19867	                .retain(|key, _| active_skill_keys.contains(key));
+19868	            let compaction_available = session_connected && compaction_session.is_some();
+19869	            if let Some(session) = compaction_session.as_ref() {
+19870	                let prefix = format!("{}:", session.as_str());
+19871	                let mut retired = Vec::new();
+19872	                {
+19873	                    let mut states = self.compaction_interactions.borrow_mut();
+19874	                    for (row_seq, state) in states.iter_mut() {
+19875	                        if !state.identity.starts_with(&prefix)
+19876	                            && let Some(epoch) = state.cancel()
+19877	                        {
+19878	                            retired.push((*row_seq, epoch));
+19879	                        }
+19880	                    }
+19881	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+19882	                }
+19883	                if !retired.is_empty() {
+19884	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+19885	                    for key in retired {
+19886	                        if let Some(cancellation) = cancellations.remove(&key) {
+19887	                            cancellation.cancel();
+19888	                        }
+19889	                    }
+19890	                }
+19891	            }
+19892	            let shell_weak = cx.weak_entity();
+19893	            let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();
+19894	            for row in &transcript_rows {
+19895	                let Row::Compaction {
+19896	                    seq,
+19897	                    summary_event_seq,
+19898	                    ..
+19899	                } = row
+19900	                else {
+19901	                    compaction_bindings.push(None);
+19902	                    continue;
+19903	                };
+19904	                let available = compaction_available && summary_event_seq.is_some();
+19905	                let identity = format!(
+19906	                    "{}:{seq}:{}",
+19907	                    compaction_session
+19908	                        .as_ref()
+19909	                        .map(|session| session.as_str())
+19910	                        .unwrap_or("offline"),
+19911	                    summary_event_seq
+19912	                        .map(|summary_seq| summary_seq.to_string())
+19913	                        .unwrap_or_else(|| "none".into())
+19914	                );
+19915	                let interaction = {
+19916	                    let mut states = self.compaction_interactions.borrow_mut();
+19917	                    while states.len() >= 128 && !states.contains_key(seq) {
+19918	                        let Some(oldest) = states.keys().next().copied() else {
+19919	                            break;
+19920	                        };
+19921	                        states.remove(&oldest);
+19922	                    }
+19923	                    let state = states
+19924	                        .entry(*seq)
+19925	                        .or_insert_with(|| CompactionInteractionState::new(identity.clone()));
+19926	                    if let Some(retired) = state.reset_identity(identity) {
+19927	                        if let Some(cancellation) = self
+19928	                            .compaction_cancellations
+19929	                            .borrow_mut()
+19930	                            .remove(&(*seq, retired))
+19931	                        {
+19932	                            cancellation.cancel();
+19933	                        }
+19934	                    }
+19935	                    state.clone()
+19936	                };
+19937	                let open = if let (true, Some(summary_seq)) = (available, *summary_event_seq) {
+19938	                    let weak = shell_weak.clone();
+19939	                    let row_seq = *seq;
+19940	                    std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+19941	                        let _ = weak.update(cx, |this, cx| {
+19942	                            this.open_compaction(row_seq, summary_seq, cx);
+19943	                        });
+19944	                    })
+19945	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+19946	                } else {
+19947	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+19948	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+19949	                };
+19950	                compaction_bindings.push(Some(CompactionRowBinding {
+19951	                    available,
+19952	                    interaction,
+19953	                    open,
+19954	                }));
+19955	            }
+19956	            if let Some(error) = runtime_error {
+19957	                transcript_rows.push(Row::Error {
+19958	                    seq: 0,
+19959	                    text: error,
+19960	                });
+19961	                compaction_bindings.push(None);
+19962	            }
+19963	            let workflow_rows: Vec<_> = workflow_nodes
+19964	                .iter()
+19965	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+19966	                .collect();
+19967	            let chat_row_count = transcript_rows.len();
+19968	            let workflow_row_count = workflow_rows.len();
+19969	            // The session-level running indicator is already the final
+19970	            // transcript row above, so it participates in tail retention and
+19971	            // memory budgeting. Do not add a second copy outside that window.
+19972	            let row_count = chat_row_count + workflow_row_count;
+19973	            if self.transcript_list.item_count() != row_count {
+19974	                self.transcript_list.reset(row_count);
+19975	            }
+19976	            let detailed_usage = self
+19977	                .setting("ui-chat", "performanceUsage")
+19978	                .and_then(Value::as_str)
+19979	                .and_then(PerformanceUsageMode::parse)
+19980	                .unwrap_or_default()
+19981	                == PerformanceUsageMode::Detailed;
+19982	            let usage_open_turns = self.usage_open_turns.clone();
+19983	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+19984	            let shell_entity = cx.entity();
+19985	            let transcript_session_key = compaction_session
+19986	                .as_ref()
+19987	                .map(|session| session.as_str().to_owned())
+19988	                .unwrap_or_else(|| "offline".to_owned());
+19989	            let now_ms = chrono::Utc::now().timestamp_millis();
+19990	            let latest_tail_turn = transcript_rows
+19991	                .iter()
+19992	                .filter_map(|row| match row {
+19993	                    Row::TurnTail { data, .. } => Some(data.turn),
+19994	                    _ => None,
+19995	                })
+19996	                .max();
+19997	            let transcript_scroll_entity = cx.entity();
+19998	            self.transcript_list
+19999	                .set_scroll_handler(move |event, _, cx| {
+20000	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+20001	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+20002	                        if this.transcript_scrolled_up != scrolled_up {
+20003	                            this.transcript_scrolled_up = scrolled_up;
+20004	                            cx.notify();
+20005	                        }
+20006	                    });
+20007	                });
+20008	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+20009	                let turn_tail_interaction;
+20010	                let system_prompt_interaction;
+20011	                let process_interaction;
+20012	                let row = if index < chat_row_count {
+20013	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+20014	                        let key = format!("{transcript_session_key}:{seq}");
+20015	                        let open = shell_entity
+20016	                            .read(cx)
+20017	                            .system_prompt_open_rows
+20018	                            .borrow()
+20019	                            .contains(&key);
+20020	                        let entity = shell_entity.clone();
+20021	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+20022	                            let _ = entity.update(cx, |this, cx| {
+20023	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+20024	                                if !rows.insert(key.clone()) {
+20025	                                    rows.remove(&key);
+20026	                                }
+20027	                                while rows.len() > 128 {
+20028	                                    let Some(oldest) = rows.iter().next().cloned() else {
+20029	                                        break;
+20030	                                    };
+20031	                                    rows.remove(&oldest);
+20032	                                }
+20033	                                drop(rows);
+20034	                                cx.notify();
+20035	                            });
+20036	                        })
+20037	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+20038	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+20039	                    } else {
+20040	                        system_prompt_interaction = None;
+20041	                    }
+20042	                    let process_key = match &transcript_rows[index] {
+20043	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+20044	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+20045	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+20046	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+20047	                        _ => None,
+20048	                    };
+20049	                    if let Some(identity) = process_key {
+20050	                        let key = format!("{transcript_session_key}:{identity}");
+20051	                        let open = shell_entity
+20052	                            .read(cx)
+20053	                            .process_open_rows
+20054	                            .borrow()
+20055	                            .contains(&key);
+20056	                        let entity = shell_entity.clone();
+20057	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+20058	                            let _ = entity.update(cx, |this, cx| {
+20059	                                let mut rows = this.process_open_rows.borrow_mut();
+20060	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+20061	                                    rows.remove(index);
+20062	                                } else {
+20063	                                    rows.push_back(key.clone());
+20064	                                }
+20065	                                while rows.len() > 128 {
+20066	                                    rows.pop_front();
+20067	                                }
+20068	                                drop(rows);
+20069	                                cx.notify();
+20070	                            });
+20071	                        })
+20072	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+20073	                        let inspect = match &transcript_rows[index] {
+20074	                            Row::Tool { call_id, .. } => {
+20075	                                let call_id = call_id.clone();
+20076	                                let entity = shell_entity.clone();
+20077	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+20078	                                    let _ = entity.update(cx, |this, cx| {
+20079	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+20080	                                    });
+20081	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+20082	                            }
+20083	                            _ => None,
+20084	                        };
+20085	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+20086	                    } else {
+20087	                        process_interaction = None;
+20088	                    }
+20089	                    if let Row::TurnTail {
+20090	                        data,
+20091	                        has_later_chat_node,
+20092	                        ..
+20093	                    } = &transcript_rows[index]
+20094	                    {
+20095	                        let turn = data.turn;
+20096	                        let at_seq = data.seq;
+20097	                        let parent_message_id = data
+20098	                            .closing
+20099	                            .as_ref()
+20100	                            .and_then(|closing| closing.final_node.as_ref())
+20101	                            .and_then(|final_node| final_node.message_id.clone());
+20102	                        let copy_text = data
+20103	                            .closing
+20104	                            .as_ref()
+20105	                            .map(|closing| {
+20106	                                dsh_client_ui_chat::units::u116b::turn_tail::assistant_text(
+20107	                                    &closing.blocks,
+20108	                                )
+20109	                            })
+20110	                            .unwrap_or_default();
+20111	                        let copy_action = {
+20112	                            let entity = shell_entity.clone();
+20113	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20114	                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+20115	                                let mut epoch = 0_u64;
+20116	                                let _ = entity.update(cx, |this, cx| {
+20117	                                    epoch = this
+20118	                                        .copied_turn
+20119	                                        .map(|(_, epoch)| epoch.wrapping_add(1))
+20120	                                        .unwrap_or(0);
+20121	                                    this.copied_turn = Some((turn, epoch));
+20122	                                    cx.notify();
+20123	                                });
+20124	                                let entity = entity.clone();
+20125	                                cx.spawn(async move |cx| {
+20126	                                    Timer::after(Duration::from_secs(1)).await;
+20127	                                    let _ = entity.update(cx, |this, cx| {
+20128	                                        if this.copied_turn == Some((turn, epoch)) {
+20129	                                            this.copied_turn = None;
+20130	                                            cx.notify();
+20131	                                        }
+20132	                                    });
+20133	                                })
+20134	                                .detach();
+20135	                            })
+20136	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20137	                        };
+20138	                        let usage_toggle = {
+20139	                            let entity = shell_entity.clone();
+20140	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20141	                                let _ = entity.update(cx, |this, cx| {
+20142	                                    if !this.usage_open_turns.insert(turn) {
+20143	                                        this.usage_open_turns.remove(&turn);
+20144	                                    }
+20145	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+20146	                                        && let Some(oldest) =
+20147	                                            this.usage_open_turns.iter().next().copied()
+20148	                                    {
+20149	                                        this.usage_open_turns.remove(&oldest);
+20150	                                    }
+20151	                                    cx.notify();
+20152	                                });
+20153	                            })
+20154	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20155	                        };
+20156	                        let branch_action = {
+20157	                            let entity = shell_entity.clone();
+20158	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20159	                                let _ = entity.update(cx, |this, cx| {
+20160	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+20161	                                });
+20162	                            })
+20163	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20164	                        };
+20165	                        turn_tail_interaction = Some(TurnTailInteraction {
+20166	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+20167	                                detailed_usage,
+20168	                                fork_allowed: session_connected,
+20169	                                has_later_chat_node: *has_later_chat_node,
+20170	                                ends_with_response: latest_tail_turn == Some(turn)
+20171	                                    && data.closing.is_some(),
+20172	                                usage_open: usage_open_turns.contains(&turn),
+20173	                                copied: copied_turn == Some(turn),
+20174	                                now_ms,
+20175	                            },
+20176	                            copy_action,
+20177	                            branch_action,
+20178	                            usage_toggle,
+20179	                            locale: chat_locale,
+20180	                        });
+20181	                    } else {
+20182	                        turn_tail_interaction = None;
+20183	                    }
+20184	                    if let Some((skill_entity, depth)) =
+20185	                        skill_row_entities.get(index).cloned().flatten()
+20186	                    {
+20187	                        div()
+20188	                            .pl(px((depth as f32) * 16.0))
+20189	                            .child(skill_entity)
+20190	                            .into_any_element()
+20191	                    } else {
+20192	                        render_row_with_interactions(
+20193	                            &transcript_rows[index],
+20194	                            compaction_bindings[index].as_ref(),
+20195	                            turn_tail_interaction.as_ref(),
+20196	                            system_prompt_interaction.as_ref(),
+20197	                            process_interaction.as_ref(),
+20198	                            cx,
+20199	                        )
+20200	                    }
+20201	                } else if index - chat_row_count < workflow_row_count {
+20202	                    div()
+20203	                        .flex()
+20204	                        .flex_col()
+20205	                        .w_full()
+20206	                        .child(workflow_rows[index - chat_row_count].clone())
+20207	                        .into_any_element()
+20208	                } else {
+20209	                    div().into_any_element()
+20210	                };
+20211	                div()
+20212	                    .flex()
+20213	                    .justify_center()
+20214	                    .w_full()
+20215	                    .pt(px(if index == 0 { 16.0 } else { 8.0 }))
+20216	                    .pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))
+20217	                    .child(
+20218	                        div()
+20219	                            .flex()
+20220	                            .flex_col()
+20221	                            .w(px(width))
+20222	                            .max_w(relative(1.0))
+20223	                            .child(row),
+20224	                    )
+20225	                    .into_any_element()
+20226	            })
+20227	            .w_full()
+20228	            .h_full();
+20229	            div()
+20230	                .flex()
+20231	                .flex_col()
+20232	                .flex_1()
+20233	                .min_h_0()
+20234	                .child(
+20235	                    div()
+20236	                        .relative()
+20237	                        .flex()
+20238	                        .flex_col()
+20239	                        .flex_1()
+20240	                        .min_h_0()
+20241	                        .child(list_scroll_area(
+20242	                            &self.transcript_list,
+20243	                            Elevation::L1,
+20244	                            transcript_list,
+20245	                            cx,
+20246	                        ))
+20247	                        .when(self.transcript_scrolled_up, |container| {
+20248	                            container.child(
+20249	                                div()
+20250	                                    .id("conversation-scroll-to-bottom")
+20251	                                    .absolute()
+20252	                                    .right(px(24.0))
+20253	                                    .bottom(px(16.0))
+20254	                                    .flex()
+20255	                                    .items_center()
+20256	                                    .justify_center()
+20257	                                    .size(px(34.0))
+20258	                                    .rounded(px(17.0))
+20259	                                    .bg(p.alias_button_floating_fill)
+20260	                                    .shadow_lg()
+20261	                                    .cursor_pointer()
+20262	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+20263	                                    .on_click(cx.listener(move |this, _, _, cx| {
+20264	                                        if row_count > 0 {
+20265	                                            this.transcript_list
+20266	                                                .scroll_to_reveal_item(row_count - 1);
+20267	                                        }
+20268	                                        this.transcript_scrolled_up = false;
+20269	                                        cx.stop_propagation();
+20270	                                        cx.notify();
+20271	                                    }))
+20272	                                    .child(
+20273	                                        icon("chevron-down-outline")
+20274	                                            .size(16.0)
+20275	                                            .color(p.alias_label_primary),
+20276	                                    ),
+20277	                            )
+20278	                        }),
+20279	                )
+20280	                .child(
+20281	                    div()
+20282	                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+20283	                            seat.invisible()
+20284	                        })
+20285	                        .child({
+20286	                            let shell = cx.weak_entity();
+20287	                            div()
+20288	                                .size_full()
+20289	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20290	                                    style.bg(gpui::blue().opacity(0.08))
+20291	                                })
+20292	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20293	                                    let paths = paths.paths().to_vec();
+20294	                                    let _ = shell.update(cx, |this, cx| {
+20295	                                        this.intake_composer_paths(&paths, cx);
+20296	                                    });
+20297	                                })
+20298	                                .child(self.composer(false, column, &snapshot, window, cx))
+20299	                        }),
+20300	                )
+20301	                .into_any_element()
+20302	        };
+20303	        let menu_overlay = self.header_menu.and_then(|menu| {
+20304	            if blank || !session_present {
+20305	                return None;
+20306	            }
+20307	            let entity = cx.weak_entity();
+20308	            let close = move |cx: &mut App| {
+20309	                let _ = entity.update(cx, |this, cx| {
+20310	                    this.header_menu = None;

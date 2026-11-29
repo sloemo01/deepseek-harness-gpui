@@ -1,0 +1,170 @@
+{
+  "generated_at": "2026-11-29T11:06:52Z",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "rows": [
+    {
+      "row": "required fixed-card order",
+      "oracle": "Workspace files order 10 -> New terminal order 20 -> Browser order 30 -> More tools",
+      "candidate_static": "Workspace files -> New terminal -> More tools; no Browser fixed card",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412",
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38",
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16547-16610",
+        "rust/apps/dsh-gpui/src/main.rs:16610-16642",
+        "rust/apps/dsh-gpui/src/main.rs:16643-16763"
+      ],
+      "runtime_refs": [
+        "runtime/11-start-guide.png",
+        "runtime/11-cards-zoom.png",
+        "runtime/11-files-chip-zoom.png",
+        "runtime/runtime-summary.json"
+      ]
+    },
+    {
+      "row": "Browser card content",
+      "oracle": "Browser / Browse web pages, browser artwork, browser.new shortcut entry order 30",
+      "candidate_static": "English copy exists in browser locale table but no guide composition consumes it",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/locales.ts:37-38"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:46-50"
+      ],
+      "runtime_refs": [
+        "runtime/11-start-guide.png",
+        "runtime/11-cards-zoom.png",
+        "runtime/11-files-chip-zoom.png",
+        "runtime/runtime-summary.json"
+      ]
+    },
+    {
+      "row": "Workspace files copy",
+      "oracle": "Workspace files / Browse files in this session workspace",
+      "candidate_static": "uses files guide.title/guide.description locale copy",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/locales.ts:85-86"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16590-16605"
+      ]
+    },
+    {
+      "row": "New terminal copy/order position after files",
+      "oracle": "terminal guide entry order 20",
+      "candidate_static": "terminal card immediately follows files when files is pinned",
+      "status": "pass_with_upstream_order_failure",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16610-16642"
+      ]
+    },
+    {
+      "row": "More tools placement",
+      "oracle": "after all visible ordered guide entries including Browser",
+      "candidate_static": "immediately after New terminal because Browser is absent",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16610-16643"
+      ],
+      "runtime_refs": [
+        "runtime/11-start-guide.png",
+        "runtime/11-cards-zoom.png",
+        "runtime/11-files-chip-zoom.png",
+        "runtime/runtime-summary.json"
+      ]
+    },
+    {
+      "row": "card geometry",
+      "oracle": "width 380 max-width full min-height 56 padding 14x20 gap 14 border .5 radius XL layer bg icon box 26",
+      "candidate_static": "same numeric chain on Workspace files/New terminal/More tools cards",
+      "status": "pass",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-84"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16551-16581",
+        "rust/apps/dsh-gpui/src/main.rs:16610-16638",
+        "rust/apps/dsh-gpui/src/main.rs:16643-16678"
+      ]
+    },
+    {
+      "row": "guide column geometry",
+      "oracle": "flex column flex1, safe center, gap 14, padding 14x24, vertical scroll, trailing collapsible 10%, 56px hero with 16px margin",
+      "candidate_static": "numerics match except plain justify_center rather than safe center",
+      "status": "fail",
+      "defect": "D3-unsafe-overflow-centering",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-39"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16335-16349",
+        "rust/apps/dsh-gpui/src/main.rs:16763-16766"
+      ]
+    },
+    {
+      "row": "Workspace files shortcut source",
+      "oracle": "shortcut chip comes from live useShortcuts catalog; desktop macOS default KeyP+primary (\u2318P)",
+      "candidate_static": "hardcoded \u2325\u2318P on macOS / Ctrl+Alt+P otherwise",
+      "status": "fail",
+      "defect": "D2-shortcut-chip-hardcoded-web-binding",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156",
+        "packages/client/ui-sidebar-files/src/client/index.ts:131-139"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16537-16546",
+        "rust/apps/dsh-gpui/src/main.rs:16607"
+      ],
+      "runtime_refs": [
+        "runtime/11-start-guide.png",
+        "runtime/11-cards-zoom.png",
+        "runtime/11-files-chip-zoom.png",
+        "runtime/runtime-summary.json"
+      ]
+    },
+    {
+      "row": "open/reveal guide-close behavior",
+      "oracle": "openTab replaceTab then close guide unconditionally",
+      "candidate_static": "existing files/browser page early-return reveals it and returns before guide close",
+      "status": "fail",
+      "defect": "D4-existing-files-page-leaves-guide-open",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:14057-14088",
+        "rust/apps/dsh-gpui/src/main.rs:14065-14070"
+      ]
+    }
+  ],
+  "counts": {
+    "pass": 2,
+    "fail": 6,
+    "pass_with_upstream_order_failure": 1
+  },
+  "runtime_confirmation": {
+    "screenshot": "runtime/11-start-guide.png",
+    "screenshot_at": "2026-11-29T11:05:37Z",
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "browser_card_visible": false,
+    "workspace_files_chip_visible": "\u2325 \u2318 P",
+    "summary": "runtime confirms D1 and D2; D3/D4 are static control-flow confirmations"
+  }
+}

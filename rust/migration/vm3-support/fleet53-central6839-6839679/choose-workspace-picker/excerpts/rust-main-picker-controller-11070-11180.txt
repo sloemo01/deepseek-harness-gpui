@@ -1,0 +1,111 @@
+ 11070	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+ 11071	        self.workspace_picker_open = false;
+ 11072	        self.workspace_picker = None;
+ 11073	        self.workspace_picker_subscription = None;
+ 11074	        cx.notify();
+ 11075	    }
+ 11076	
+ 11077	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+ 11078	        let runtime = self.runtime.read(cx);
+ 11079	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+ 11080	        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+ 11081	        let active = runtime.active_session_id.clone();
+ 11082	        let selected = self.pending_workspace_id.clone().or_else(|| {
+ 11083	            workspaces.as_ref().and_then(|snapshot| {
+ 11084	                sessions.as_ref().and_then(|list| {
+ 11085	                    active.as_ref().and_then(|session| {
+ 11086	                        workspace_location_for_session(snapshot, list, session)
+ 11087	                            .map(|(workspace_id, _)| workspace_id)
+ 11088	                    })
+ 11089	                })
+ 11090	            })
+ 11091	        });
+ 11092	        let choices = workspaces
+ 11093	            .map(|snapshot| {
+ 11094	                snapshot
+ 11095	                    .items
+ 11096	                    .iter()
+ 11097	                    .map(|workspace| WorkspaceChoice {
+ 11098	                        id: workspace.workspace_id.clone(),
+ 11099	                        title: workspace.title.clone(),
+ 11100	                        path: workspace.path.clone(),
+ 11101	                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+ 11102	                    })
+ 11103	                    .collect()
+ 11104	            })
+ 11105	            .unwrap_or_default();
+ 11106	        (choices, selected)
+ 11107	    }
+ 11108	
+ 11109	    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 11110	        if self.workspace_picker_open {
+ 11111	            self.close_workspace_picker(cx);
+ 11112	            return;
+ 11113	        }
+ 11114	        let (choices, selected) = self.workspace_choice_projection(cx);
+ 11115	        let picker = cx
+ 11116	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+ 11117	        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+ 11118	            match event {
+ 11119	                WorkspacePickerEvent::Pick(workspace_id) => {
+ 11120	                    let workspace_id = workspace_id.clone();
+ 11121	                    this.pending_workspace_id = Some(workspace_id.clone());
+ 11122	                    this.close_workspace_picker(cx);
+ 11123	                    this.start_workspace_session(workspace_id, cx);
+ 11124	                }
+ 11125	                WorkspacePickerEvent::AddWorkspace => {
+ 11126	                    this.close_workspace_picker(cx);
+ 11127	                    this.add_workspace(cx);
+ 11128	                }
+ 11129	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+ 11130	            }
+ 11131	            cx.notify();
+ 11132	        });
+ 11133	        self.workspace_picker = Some(picker);
+ 11134	        self.workspace_picker_subscription = Some(subscription);
+ 11135	        self.workspace_picker_open = true;
+ 11136	        cx.notify();
+ 11137	    }
+ 11138	
+ 11139	    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+ 11140	        if self.workspace_action_busy {
+ 11141	            return;
+ 11142	        }
+ 11143	        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+ 11144	            return;
+ 11145	        };
+ 11146	        self.workspace_action_busy = true;
+ 11147	        let picker = self.directory_picker.clone();
+ 11148	        cx.spawn(async move |this, cx| {
+ 11149	            let picked = picker.pick(cx.clone()).await;
+ 11150	            let outcome = match picked {
+ 11151	                Ok(Some(path)) => {
+ 11152	                    match workspaces
+ 11153	                        .create(workspace_api::WorkspaceCreateRequest { path })
+ 11154	                        .await
+ 11155	                    {
+ 11156	                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+ 11157	                        workspace_api::RemoteResult::Err(error) => {
+ 11158	                            Err(format!("{}: {}", error.code, error.message))
+ 11159	                        }
+ 11160	                    }
+ 11161	                }
+ 11162	                Ok(None) => Ok(String::new()),
+ 11163	                Err(error) => Err(error),
+ 11164	            };
+ 11165	            let _ = this.update(cx, |this, cx| {
+ 11166	                this.workspace_action_busy = false;
+ 11167	                match outcome {
+ 11168	                    Ok(workspace_id) if !workspace_id.is_empty() => {
+ 11169	                        this.start_workspace_session(workspace_id, cx);
+ 11170	                    }
+ 11171	                    Ok(_) => {}
+ 11172	                    Err(error) => {
+ 11173	                        this.show_workspace_message(error, cx);
+ 11174	                    }
+ 11175	                }
+ 11176	                cx.notify();
+ 11177	            });
+ 11178	        })
+ 11179	        .detach();
+ 11180	    }

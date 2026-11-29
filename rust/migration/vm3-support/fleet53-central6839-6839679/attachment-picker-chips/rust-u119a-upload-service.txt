@@ -1,0 +1,239 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/crates/client/ui-conversation/src/units/u119a/service.rs lines 380-430, 500-590, 760-850
+
+## lines 380-430
+  380	    }
+  381	}
+  382	
+  383	/// Scope-addressed conversation controller.  Scope resolution itself belongs
+  384	/// to the embedding application; methods that operate on a Session accept the
+  385	/// resolved native session face explicitly rather than hiding that boundary.
+  386	#[derive(Clone)]
+  387	pub struct ConversationController {
+  388	    inner: Arc<ControllerInner>,
+  389	}
+  390	
+  391	impl ConversationController {
+  392	    pub fn new(
+  393	        max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+  394	        provider: Option<Arc<dyn FileUploadProvider>>,
+  395	    ) -> Self {
+  396	        let inner = Arc::new(ControllerInner {
+  397	            draft_attachments: Mutex::new(HashMap::new()),
+  398	            file_uploads: SnapshotStore::new(DraftFileUploads::new()),
+  399	            operations: Mutex::new(HashMap::new()),
+  400	            queue: Mutex::new(VecDeque::new()),
+  401	            active_file_uploads: AtomicUsize::new(0),
+  402	            max_concurrent_file_uploads,
+  403	            provider,
+  404	            subscriptions: Mutex::new(Vec::new()),
+  405	        });
+  406	        let controller = Self { inner };
+  407	        let weak = Arc::downgrade(&controller.inner);
+  408	        let subscription = controller
+  409	            .inner
+  410	            .max_concurrent_file_uploads
+  411	            .subscribe(move || {
+  412	                if let Some(inner) = weak.upgrade() {
+  413	                    pump_file_uploads(&inner);
+  414	                }
+  415	            });
+  416	        controller
+  417	            .inner
+  418	            .subscriptions
+  419	            .lock()
+  420	            .expect("upload subscriptions lock")
+  421	            .push(subscription);
+  422	        controller
+  423	    }
+  424	
+  425	    /// Live upload state per draft that uploads when added.
+  426	    pub fn file_uploads(&self) -> SnapshotStore<DraftFileUploads> {
+  427	        self.inner.file_uploads.clone()
+  428	    }
+  429	
+  430	    /// Send prompt text verbatim as one text block.
+## lines 500-590
+  500	                text: text.to_owned(),
+  501	            });
+  502	        }
+  503	        match session.prompt(content, mode, request_id).await {
+  504	            Ok(()) => Ok(SubmitOutcome::Success),
+  505	            Err(_) => Ok(SubmitOutcome::Error),
+  506	        }
+  507	    }
+  508	
+  509	    /// Create runtime-only draft attachments. Images use an internal preview
+  510	    /// identity; generic files and accepted images start background upload.
+  511	    pub fn create_drafts(
+  512	        &self,
+  513	        session_id: &str,
+  514	        files: &[DraftFile],
+  515	        upload_images: bool,
+  516	    ) -> Vec<ComposerAttachment> {
+  517	        let mut created = Vec::with_capacity(files.len());
+  518	        for file in files {
+  519	            let attachment = if is_image_media_type(&file.media_type) {
+  520	                let mut image = browser_draft_attachment(file.clone());
+  521	                probe_dimensions(&mut image);
+  522	                ComposerAttachment::Image(image)
+  523	            } else {
+  524	                ComposerAttachment::File(ComposerFileAttachment {
+  525	                    id: Uuid::new_v4().to_string(),
+  526	                    file: file.clone(),
+  527	                })
+  528	            };
+  529	            self.inner
+  530	                .draft_attachments
+  531	                .lock()
+  532	                .expect("draft attachments lock")
+  533	                .insert(attachment.id().to_owned(), attachment.clone());
+  534	            let should_upload = match &attachment {
+  535	                ComposerAttachment::Image(_) => upload_images,
+  536	                ComposerAttachment::File(_) => true,
+  537	            };
+  538	            if should_upload {
+  539	                self.begin_file_upload(session_id, &attachment);
+  540	            }
+  541	            created.push(attachment);
+  542	        }
+  543	        created
+  544	    }
+  545	
+  546	    /// Restart one failed file or image upload.
+  547	    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+  548	        let attachment = self
+  549	            .inner
+  550	            .draft_attachments
+  551	            .lock()
+  552	            .expect("draft attachments lock")
+  553	            .get(id)
+  554	            .cloned();
+  555	        let Some(attachment) = attachment else { return };
+  556	        if !matches!(
+  557	            self.inner.file_uploads.snapshot().get(id),
+  558	            Some(DraftFileUpload::Error { .. })
+  559	        ) {
+  560	            return;
+  561	        }
+  562	        self.begin_file_upload(session_id, &attachment);
+  563	    }
+  564	
+  565	    /// Stage carried drafts again for a new Session.
+  566	    pub fn rebind_draft_files(&self, session_id: &str, ids: &[String], upload_images: bool) {
+  567	        for id in ids {
+  568	            let attachment = self
+  569	                .inner
+  570	                .draft_attachments
+  571	                .lock()
+  572	                .expect("draft attachments lock")
+  573	                .get(id)
+  574	                .cloned();
+  575	            let Some(attachment) = attachment else {
+  576	                continue;
+  577	            };
+  578	            if attachment.is_image() && !upload_images {
+  579	                self.drop_upload(id);
+  580	            } else {
+  581	                self.begin_file_upload(session_id, &attachment);
+  582	            }
+  583	        }
+  584	    }
+  585	
+  586	    /// Resolve ordered input-state ids to runtime-owned draft attachments.
+  587	    pub fn resolve_draft_attachments(&self, ids: &[String]) -> Vec<ComposerAttachment> {
+  588	        let attachments = self
+  589	            .inner
+  590	            .draft_attachments
+## lines 760-850
+  760	        self.forget_upload(id);
+  761	    }
+  762	
+  763	    fn forget_upload(&self, id: &str) {
+  764	        let mut uploads = self.inner.file_uploads.snapshot();
+  765	        if uploads.remove(id).is_some() {
+  766	            self.inner.file_uploads.set(uploads);
+  767	        }
+  768	    }
+  769	}
+  770	
+  771	fn pump_file_uploads(inner: &Arc<ControllerInner>) {
+  772	    loop {
+  773	        let limit = inner
+  774	            .max_concurrent_file_uploads
+  775	            .snapshot()
+  776	            .unwrap_or(ABSENT_UPLOAD_LIMIT);
+  777	        if inner.active_file_uploads.load(AtomicOrdering::Relaxed) >= limit {
+  778	            return;
+  779	        }
+  780	        let task = inner.queue.lock().expect("upload queue lock").pop_front();
+  781	        let Some(task) = task else { return };
+  782	        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+  783	            inner
+  784	                .queue
+  785	                .lock()
+  786	                .expect("upload queue lock")
+  787	                .push_front(task);
+  788	            return;
+  789	        };
+  790	        inner
+  791	            .active_file_uploads
+  792	            .fetch_add(1, AtomicOrdering::Relaxed);
+  793	        let inner_clone = Arc::clone(inner);
+  794	        handle.spawn(async move {
+  795	            perform_upload(inner_clone.clone(), task).await;
+  796	        });
+  797	    }
+  798	}
+  799	
+  800	async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+  801	    let attachment = task.attachment;
+  802	    let id = attachment.id().to_owned();
+  803	    let current = inner
+  804	        .operations
+  805	        .lock()
+  806	        .expect("upload operations lock")
+  807	        .get(&id)
+  808	        .is_some_and(|current| current.same_token(&task.cancellation));
+  809	    if !current || task.cancellation.aborted() {
+  810	        inner.finish_upload(&id, &task.cancellation);
+  811	        return;
+  812	    }
+  813	    let Some(provider) = inner.provider.clone() else {
+  814	        inner.file_uploads.update(|uploads| {
+  815	            uploads.insert(
+  816	                id.clone(),
+  817	                DraftFileUpload::Error {
+  818	                    message: "conversation file upload provider unavailable".into(),
+  819	                    reason: None,
+  820	                },
+  821	            );
+  822	        });
+  823	        inner.finish_upload(&id, &task.cancellation);
+  824	        return;
+  825	    };
+  826	    let session_id = task.session_id.clone();
+  827	    let progress_id = id.clone();
+  828	    let progress_uploads = inner.file_uploads.clone();
+  829	    let progress: UploadProgress = Arc::new(move |loaded, total| {
+  830	        let progress_id = progress_id.clone();
+  831	        progress_uploads.update(|uploads| {
+  832	            if uploads.contains_key(&progress_id) {
+  833	                uploads.insert(
+  834	                    progress_id.clone(),
+  835	                    DraftFileUpload::Uploading { loaded, total },
+  836	                );
+  837	            }
+  838	        });
+  839	    });
+  840	    let file = attachment.file().clone();
+  841	    let name = (!file.name.is_empty()).then(|| file.name.clone());
+  842	    let outcome = match &attachment {
+  843	        ComposerAttachment::Image(_) => {
+  844	            let media_type = match image_media_type(&file.media_type) {
+  845	                Ok(media_type) => media_type,
+  846	                Err(error) => {
+  847	                    inner.file_uploads.update(|uploads| {
+  848	                        uploads.insert(
+  849	                            id.clone(),
+  850	                            DraftFileUpload::Error {

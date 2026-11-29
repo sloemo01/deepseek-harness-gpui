@@ -1,0 +1,195 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/file-glob-grep-tools-residual",
+  "generated_at": "2026-11-29T11:11:32.620176Z",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "verified_exact_manifest_match": true
+  },
+  "runtime": {
+    "status": "blocked_by_fleet_runtime_lock_no_launch",
+    "lock": "/tmp/dsh53-runtime-lock",
+    "first_attempt_at": "2026-11-29T11:05:05Z",
+    "first_attempt_exit": 3,
+    "launch_at": null,
+    "screenshot_at": null,
+    "retry_attempts": "11:08:44Z, 11:09:44Z, 11:10:44Z (plus continuous 11:11:10Z inspection): lock continuously held by other lanes; watcher stopped to avoid unbounded waiting"
+  },
+  "mechanical_comparison_all_equal": false,
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "D1",
+      "title": "JS tool mirror drops presentationMeta, presenters, and concurrency metadata",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2979-2989",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919"
+      ],
+      "impact": "glob/grep results cannot carry oracle search-card metadata or presenter/concurrency behavior"
+    },
+    {
+      "id": "D2",
+      "title": "worker tools/post-execute listeners isolated from native waterfall",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2285-2302",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2337-2398",
+        "rust/apps/dsh/src/desktop_remote.rs:853-898"
+      ],
+      "impact": "over-cap glob/grep cannot write oracle spill files or recovery locators"
+    },
+    {
+      "id": "D3",
+      "title": "native glob/grep remains outside production registry; former narrow web registration removed",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:622-625",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:95-104",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660",
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692"
+      ],
+      "impact": "production depends on defective legacy mirror; native implementation has no production caller"
+    },
+    {
+      "id": "D4",
+      "title": "native over-cap glob sample order contradicts oracle",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:204-242",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:185-216"
+      ],
+      "impact": "sample ordering is interleaved rather than grouped by top-level entry"
+    },
+    {
+      "id": "D5",
+      "title": "native process execution drops timeout/abort/capture/package-binary semantics",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652",
+        "oracle packages/fs/tool-fs-search/src/search-core.ts:203-258",
+        "oracle packages/util/ripgrep/src/index.ts:14-40"
+      ],
+      "impact": "blocking unbounded host-rg execution; no SEARCH_ABORTED or packaged binary seam"
+    },
+    {
+      "id": "D6",
+      "title": "Unicode literal directory prefixes produce different rg argv",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125",
+        "oracle packages/fs/tool-fs-search/src/glob.ts:93-103"
+      ],
+      "impact": "é/*.ts receives directory pruning in Rust but not oracle"
+    },
+    {
+      "id": "D7",
+      "title": "malformed rg --json edge behavior differs",
+      "severity": "minor",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403",
+        "oracle packages/fs/tool-fs-search/src/grep.ts:136-153"
+      ],
+      "impact": "scalar records skipped; fractional/negative line numbers rejected contrary to oracle"
+    },
+    {
+      "id": "D8",
+      "title": "GPUI search-card presentation lacks oracle interactions and counts",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509",
+        "oracle packages/client/ui-primitives/src/SearchBlock.tsx:98-280"
+      ],
+      "impact": "missing copy/collapse/expand/head-tail/summary behavior and grep shown count is wrong"
+    },
+    {
+      "id": "D9",
+      "title": "legacy worker has no functional subprocess projection",
+      "severity": "critical",
+      "fleet45_classification": "residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4973-5060",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5084-5087",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:93-132",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:200-223"
+      ],
+      "impact": "oracle glob/grep execute closure cannot call subprocess.spawn and fails before ripgrep"
+    },
+    {
+      "id": "D10",
+      "title": "working-directory access bypasses worktree coordination and cancellation",
+      "severity": "major",
+      "fleet45_classification": "changed/residual",
+      "status": "residual",
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:55-74",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:111-127",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3746-3768",
+        "rust/crates/session/working-directory/src/units/u030c/service.rs:227-318"
+      ],
+      "impact": "private mirror service cannot include worker-local worktree access listener and drops cancellation signal"
+    }
+  ],
+  "pass_fail_matrix": {
+    "fail_surfaces": [
+      "production execution",
+      "presentationMeta",
+      "presenters/concurrency",
+      "over-cap spill recovery",
+      "native registration",
+      "sample order",
+      "timeout/cancellation/package binary",
+      "Unicode argv",
+      "malformed JSON edges",
+      "worktree coordination",
+      "search card presentation"
+    ],
+    "pass_static_surfaces": [
+      "existing tool result meta wire preservation",
+      "search metadata narrowing"
+    ],
+    "partial_static_surfaces": [
+      "basic cwd display projection"
+    ],
+    "runtime": "blocked by continuous fleet runtime-lock ownership; no stale binary used"
+  },
+  "evidence_files": [
+    "evidence.md",
+    "commands.log",
+    "candidate-excerpts.txt",
+    "oracle-excerpts.txt",
+    "candidate-file-hashes.txt",
+    "static-grep-proofs.txt",
+    "mechanical-comparison.json",
+    "oracle-probe-output.json",
+    "rust-static-model-output.json",
+    "runtime-summary-blocked-first-attempt.json",
+    "runtime-evidence-blocked-first-attempt.jsonl"
+  ],
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "summary": "Exact-candidate glob/grep validation found 10 defects: no fleet45 defect fixed. Critical residual defects include missing subprocess projection, dropped presentationMeta/presenters, isolated post-execute spill listeners, non-equivalent GPUI search cards, and unregistered native implementation; runtime launch itself was blocked by continuous fleet lock ownership, but mechanical/static evidence is decisive."
+}

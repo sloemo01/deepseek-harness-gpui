@@ -1,0 +1,11 @@
+6839679c8 Assemble the Standard prompt in its preset scope
+ .../session-controller/src/units/u002/composer.rs  | 62 ++++++++++++++++++++--
+ .../src/units/u002/composition.rs                  | 11 ++++
+ .../boot/app-boot/src/units/u093a/factories.rs     | 16 +++---
+ .../boot/app-boot/src/units/u093a/presets.rs       |  7 ++-
+ rust/crates/cordis/src/js_bridge/mod.rs            |  2 +
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 26 ++++++---
+ rust/crates/core/scope/src/units/u041a/mod.rs      |  2 +
+ rust/crates/core/tools/src/units/u022a/mod.rs      |  2 +-
+ rust/crates/preset/persona/src/units/u103b/mod.rs  | 34 +++++++++---
+ 9 files changed, 132 insertions(+), 30 deletions(-)

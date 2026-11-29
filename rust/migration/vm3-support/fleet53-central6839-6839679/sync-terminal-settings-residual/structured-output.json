@@ -1,0 +1,9 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "summary": "8 open defects at exact candidate 6839679c: critical stale per-session session/follow reconnect, critical poisoned restart/rebaseline regression, critical missing journal transport validation/repair, critical unanswered owner $events waterfalls, residual terminal dispose/drop synchronization defects, unfenced model catalog/settings invalidation, and reasoningEffort:null selectModel wire mismatch. Fleet45 STS-005 terminal close/create race is fixed. Validation was static-only because the mandatory runtime lock stayed owned by other lanes; binaries were hash-verified but not launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/sync-terminal-settings-residual",
+  "defect_count": 8,
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "binary_built_at": ""
+}

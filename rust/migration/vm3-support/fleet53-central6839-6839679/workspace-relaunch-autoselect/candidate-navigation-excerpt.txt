@@ -1,0 +1,116 @@
+//! Workspace archive, directory, selection-restoration, and navigation policy.
+//!
+//! Controller references and RPC calls stay behind narrow traits. This module
+//! owns the externally visible ordering, supersession, reusable-blank, archive,
+//! pin-order, draft-routing, and startup-restoration decisions from
+//! `client/navigation.ts` without depending on a JavaScript service container.
+
+use std::collections::HashMap;
+
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+
+use crate::workspace::model::{
+    SessionId, SessionListState, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
+};
+use crate::workspace::recent_views::RecentSessionViews;
+use crate::workspace::stores::{SessionOrderSource, pin_order_accounts, pin_order_source};
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(crate = "serde", default, rename_all = "camelCase")]
+pub struct MainSelection {
+    pub session_id: Option<SessionId>,
+    /// Durable direct-parent subagent address. Kept as its wire string because
+    /// selection restoration must never interpret it.
+    pub subagent_address: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StartSessionOptions {
+    pub agent_preset: Option<String>,
+    pub prompt: Option<String>,
+    pub clear_previous_draft: Option<bool>,
+    /// `keep`, `replace`, or host-defined extension values. Draft ownership is
+    /// in conversation UI; navigation passes it through uninterpreted.
+    pub when_draft_exists: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum SessionTarget {
+    Session(SessionId),
+    Subagent(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SessionReference {
+    pub session_id: SessionId,
+    pub subagent_address: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreateSessionRequest {
+    pub workspace_id: WorkspaceId,
+    pub session_id: Option<SessionId>,
+    pub agent_preset: Option<String>,
+}
+                self.create_named(request).await
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Selection restoration decision for one ready pair of snapshots.
+    pub fn restoration_plan(
+        &self,
+        workspaces: &WorkspaceSnapshot,
+        sessions: &SessionListState,
+    ) -> RestorationPlan {
+        if let Some(address) = &self.selection.subagent_address {
+            return RestorationPlan::RestoreSubagent(address.clone());
+        }
+        let summary = self
+            .selection
+            .session_id
+            .as_ref()
+            .and_then(|id| sessions.by_id.get(id));
+        let workspace = summary.and_then(|summary| {
+            workspaces
+                .items
+                .iter()
+                .find(|item| item.session_ids.contains(&summary.id))
+        });
+        if let Some(summary) = summary {
+            if !summary.blank || workspace.is_none() {
+                return RestorationPlan::RestoreSession(summary.id.clone());
+            }
+        }
+        let blank = match (summary, workspace) {
+            (Some(summary), Some(workspace))
+                if summary.cwd.as_deref() == Some(workspace.path.as_str())
+                    && !workspaces.archived_session_ids.contains(&summary.id) =>
+            {
+                Some((workspace.workspace_id.clone(), summary.id.clone()))
+            }
+            _ => None,
+        };
+        let target_workspace = workspace
+            .map(|w| w.workspace_id.clone())
+            .or_else(|| recent_workspace(&workspaces.items, sessions));
+        let initialize_default =
+            target_workspace.is_none() && workspaces.items.is_empty() && sessions.ids.is_empty();
+        RestorationPlan::ConnectWorkspace {
+            blank,
+            target_workspace,
+            initialize_default,
+        }
+    }
+
+    pub fn archived_current_cleared(&mut self, workspaces: &WorkspaceSnapshot) -> bool {
+        let Some(current) = self.main_reference.as_ref().map(|r| r.session_id.clone()) else {
+            return false;
+        };
+        if !workspaces.archived_session_ids.contains(&current) {
+            return false;
+        }
+        self.clear_main();
+        true

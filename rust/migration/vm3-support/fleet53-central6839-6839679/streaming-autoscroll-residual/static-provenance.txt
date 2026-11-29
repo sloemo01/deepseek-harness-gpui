@@ -1,0 +1,8 @@
+generated_at=2026-11-29T10:58:47.919829Z
+candidate_commit=6839679c8d6163bd9a392e397c242a1b385b661f
+candidate_object=commit
+fleet45_comparison_commit=94dca89161d346718661593dcac0d0b06be36273
+oracle_repo=/Users/devin/repos/deepseek-harness
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+rust_source_access=git show exact candidate; mutable checkout not used
+gpui_dependency_source=/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2 selected by exact candidate Cargo.lock

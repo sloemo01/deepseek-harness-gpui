@@ -1,0 +1,102 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "defect_count": 6,
+  "summary": {
+    "pass": 12,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "binary": {
+    "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "launched_at": "2026-11-29T11:15:18.608405Z",
+    "backend_ready_at": "2026-11-29T11:15:29.753362Z",
+    "process_exit": 0
+  },
+  "runtime": {
+    "status": "completed-with-context-inconclusive",
+    "interaction_completed_at": "2026-11-29T11:15:43.064160Z",
+    "usage_pill_text": "9 19K tok \u2022 Cache hit 94%",
+    "activity_detected": false,
+    "context_detected": false,
+    "stats_interaction_basis": "usage-fallback",
+    "usage_open_visible": true,
+    "after_same_trigger_visible": true,
+    "after_tab_escape_visible": true,
+    "same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+    "escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+    "runtime_state_removed": true,
+    "scope_note": "Seeded usage tokenUsage projection rendered; activity and context meters were not OCR-detected and transcript rows were blank in this isolated mixed-runtime harness, so runtime interaction used the visible usage pill for shared StatsPill trigger/Escape behavior. ContextMeter runtime remains inconclusive; static exact wiring defects are counted."
+  },
+  "backend_projection": {
+    "status": "pass",
+    "normal_projection_rows_equal": true,
+    "fractional_usage_equal": false
+  },
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback decode accounting when stepStartTime is absent",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219; rust/apps/dsh-gpui/src/main.rs:19001"
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback recursive nested tool time",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:232"
+    },
+    {
+      "id": "defect.stats-popover-trigger-toggle",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/StatsPills.tsx:206-218",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703"
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479"
+    },
+    {
+      "id": "defect.stats-popover-escape-scope",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-51",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7807; rust/apps/dsh-gpui/src/main.rs:9727; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788"
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1198"
+    }
+  ],
+  "fleet45_overlap": {
+    "residual": [
+      "defect.fallback-decode-missing-start",
+      "defect.fallback-recursive-tool-time",
+      "defect.context-popover-trigger-toggle",
+      "defect.context-popover-escape-scope"
+    ],
+    "new_regression_after_fleet45_fix": [
+      "defect.stats-popover-trigger-toggle",
+      "defect.stats-popover-escape-scope"
+    ]
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/stats-pills-elapsed-residual",
+  "generated_at": "2026-11-29T11:18:00Z"
+}

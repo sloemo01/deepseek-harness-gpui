@@ -1,0 +1,9 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "summary": "11 open defects (8 major, 1 medium, 2 minor): picker/File action absent, pathful files upload instead of references, upload cancellation/access/refusal/echo/drop-gate defects, lightbox focus gap, and unconstrained concurrency. Four fleet45 findings fixed/revalidated; zero stale; two new defects APC-014/APC-015. Fresh exact binary probe ran under serialized lock, but GUI keyboard injection was an automation limitation, so conclusions rest on exact-source mechanical oracle comparison.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips",
+  "defect_count": 11,
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00"
+}

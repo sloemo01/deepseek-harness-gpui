@@ -1,0 +1,656 @@
+  2440	            }
+  2441	        }
+  2442	        let catalog = Arc::new(MemorySessionCatalog::new(stored));
+  2443	        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+  2444	            .map_err(|error| error.to_string())?;
+  2445	        let workspace_persistence = Arc::new(FileWorkspacePersistence {
+  2446	            root: workspace_root,
+  2447	        });
+  2448	        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+  2449	            catalog.clone() as Arc<dyn SessionCatalog>,
+  2450	            snapshot,
+  2451	            workspace_persistence,
+  2452	        );
+  2453	        workspace.start().await.map_err(|error| error.to_string())?;
+  2454	        let (workspace_events, _) = broadcast::channel(256);
+  2455	        let (session_events, _) = broadcast::channel(1024);
+  2456	        let (control_events, _) = broadcast::channel(256);
+  2457	        let account = AccountBackend::open(state_root).await?;
+  2458	        let projections = SessionProjectionRuntime::new();
+  2459	        projections
+  2460	            .register_ready_units()
+  2461	            .map_err(|error| format!("projection unit registration failed: {error}"))?;
+  2462	        projections
+  2463	            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+  2464	            .map_err(|error| format!("continuation projection registration failed: {error}"))?;
+  2465	        projections
+  2466	            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
+  2467	            .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+  2468	        let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
+  2469	            Arc::new(SyncMutex::new(HashMap::new()));
+  2470	        {
+  2471	            let control_sender = control_events.clone();
+  2472	            let ids = Arc::clone(&projection_session_ids);
+  2473	            let projections_for_control = projections.clone();
+  2474	            projections
+  2475	                .registry()
+  2476	                .on_event_change(Box::new(move |token, changes, seq| {
+  2477	                    let session_id = projections_for_control
+  2478	                        .session_id_for_token(token)
+  2479	                        .or_else(|| {
+  2480	                            ids.lock()
+  2481	                                .expect("poisoned")
+  2482	                                .get(&token)
+  2483	                                .cloned()
+  2484	                                .map(CoreSessionId::from)
+  2485	                        });
+  2815	        session_id: &str,
+  2816	        header: &CoreSessionHeader,
+  2817	        events: Arc<Vec<EventEnvelope>>,
+  2818	    ) -> SessionProjectionBaseline {
+  2819	        let id = CoreSessionId::from(session_id);
+  2820	        if let Some(facade) = self.projections.facade_of(&id) {
+  2821	            return self.projection_baseline(facade.as_ref());
+  2822	        }
+  2823	        let facade = self.projection_facade(session_id, header, events);
+  2824	        self.projection_baseline(&facade)
+  2825	    }
+  2826	
+  2827	    /// Exact projection baseline at the session's current cursor. The
+  2828	    /// registry's watermark cells advance incrementally across calls, so a
+  2829	    /// repeated read folds only events committed since the previous read.
+  2830	    fn projection_baseline(&self, facade: &dyn ProjectionSession) -> SessionProjectionBaseline {
+  2831	        let snapshot = self.projections.registry().snapshot(facade, None);
+  2832	        SessionProjectionBaseline {
+  2833	            as_of_seq: snapshot.as_of_seq,
+  2834	            values: snapshot.values.into_iter().collect(),
+  2835	        }
+  2836	    }
+  2837	
+  2838	    /// Summary hints prefer the live facade for the same single-watermark
+  2839	    /// reason as exact baselines; cold Sessions retain the backend-owned
+  2840	    /// stable facade.
+  2841	    fn projection_hints_for_session(
+  2842	        &self,
+  2843	        session_id: &str,
+  2844	        header: &CoreSessionHeader,
+  2845	        events: Arc<Vec<EventEnvelope>>,
+  2846	    ) -> Option<SessionProjectionHints> {
+  2847	        let id = CoreSessionId::from(session_id);
+  2848	        if let Some(facade) = self.projections.facade_of(&id) {
+  2849	            return self.projection_hints(facade.as_ref());
+  2850	        }
+  2851	        let facade = self.projection_facade(session_id, header, events);
+  2852	        self.projection_hints(&facade)
+  2853	    }
+  2854	
+  2855	    /// Summary-scoped projection hints for one list row, or `None` when no
+  2856	    /// summary key carries a value — the oracle's `hintsOf` empty-block rule.
+  2857	    /// The fold is exact rather than cache-served, so the watermark is in the
+  2858	    /// session's own sequence space and the kind is `sequenced`.
+  2859	    fn projection_hints(&self, facade: &dyn ProjectionSession) -> Option<SessionProjectionHints> {
+  2860	        let keys = self.projections.registry().summary_keys();
+  2861	        let snapshot = self.projections.registry().snapshot(facade, Some(&keys));
+  2862	        if snapshot.values.is_empty() {
+  2863	            return None;
+  2864	        }
+  2865	        Some(SessionProjectionHints {
+  2866	            kind: SessionProjectionHintsKind::Sequenced,
+  2867	            as_of_seq: snapshot.as_of_seq,
+  2868	            values: snapshot.values.into_iter().collect(),
+  2869	        })
+  2870	    }
+  2871	
+  2872	    fn baseline(&self) -> WorkspaceBaseline {
+  2873	        WorkspaceBaseline {
+  2874	            items: self.workspace.list().iter().map(workspace_view).collect(),
+  2875	            archived_session_ids: self
+  2876	                .workspace
+  2877	                .archived_session_ids()
+  2878	                .into_iter()
+  2879	                .map(|id| id.as_str().to_owned())
+  2880	                .collect(),
+  2881	            pinned_session_ids: self
+  2882	                .workspace
+  2883	                .pinned_session_ids()
+  2884	                .into_iter()
+  2885	                .map(|id| id.as_str().to_owned())
+  2886	                .collect(),
+  2887	        }
+  2888	    }
+  2889	
+  2890	    fn emit_workspace(&self, frame: WorkspaceFollowFrame) {
+  2891	        let _ = self.workspace_events.send(frame);
+  2892	    }
+  2893	
+  2894	    fn emit_workspace_upsert(&self, workspace: &dsh_workspace_workspace::units::u036b::Workspace) {
+  2895	        self.emit_workspace(WorkspaceFollowFrame::Upsert {
+  2896	            workspace: Box::new(workspace_view(workspace)),
+  2897	        });
+  2898	    }
+  2899	
+  2900	    fn emit_workspace_order(&self) {
+  2901	        self.emit_workspace(WorkspaceFollowFrame::Order {
+  2902	            workspace_ids: self
+  2903	                .workspace
+  2904	                .list()
+  2905	                .iter()
+  2906	                .map(|workspace| workspace.id.as_str().to_owned())
+  2907	                .collect(),
+  2908	        });
+  2909	    }
+  2910	
+  2911	    fn emit_archive_pin(&self) {
+  2912	        let baseline = self.baseline();
+  2913	        self.emit_workspace(WorkspaceFollowFrame::Archived {
+  2914	            archived_session_ids: baseline.archived_session_ids.clone(),
+  2915	        });
+  2916	        self.emit_workspace(WorkspaceFollowFrame::Pinned {
+  2917	            pinned_session_ids: baseline.pinned_session_ids,
+  2918	        });
+  2919	    }
+  2920	
+  2921	    /// Forward committed events of the exact materialized Session object into
+  2922	    /// the Host follow stream. The object id guard survives cold close/resume:
+  2923	    /// a replacement object receives one fresh observer while the live object
+  2924	    /// never duplicates its forwarding.
+  2925	    fn forward_live_session_events(&self, session_id: &str) {
+  2926	        let id = CoreSessionId::from(session_id);
+  2927	        let Some(session) = self.runtime.materialized_session(&id) else {
+  2928	            return;
+  2929	        };
+  2930	        self.observe_live_session(session);
+  2931	    }
+  2932	
+  2933	    fn observe_live_session(&self, session: LiveSession) {
+  2934	        let session_id = session.id().to_string();
+  2935	        let object_id = session.object_id();
+  2936	        let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+  2937	        if forwarded.get(&session_id).is_some_and(|(id, _)| *id == object_id) {
+  2938	            return;
+  2939	        }
+  2940	        let sender = self.session_events.clone();
+  2941	        let key = session_id.to_owned();
+  2942	        let _observer = session.observe(Arc::new(move |event| {
+  2943	            let _ = sender.send((key.clone(), wire_event(event)));
+  2944	        }));
+  2945	        let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
+  2946	        forwarded.insert(session_id, (object_id, reading));
+  2947	    }
+  2948	
+  2949	    async fn mark_session_reading(
+  2950	        &self,
+  2951	        session_id: String,
+  2952	        action: SessionReadAction,
+  2953	    ) -> Result<Value, RemoteFailure> {
+  2954	        let id = CoreSessionId::from(session_id.as_str());
+  2955	        let exists = self.runtime.materialized_session(&id).is_some()
+  3150	        Ok(Some(WorkspaceFileScope {
+  3151	            session_id: session_id.to_owned(),
+  3152	            workspace_root: finish(root, &self.cwd),
+  3153	        }))
+  3154	    }
+  3155	
+  3156	    async fn append_events(
+  3157	        &self,
+  3158	        session_id: &str,
+  3159	        events: Vec<EventEnvelope>,
+  3160	    ) -> Result<Vec<EventEnvelope>, RemoteFailure> {
+  3161	        if events.is_empty() {
+  3162	            return Ok(Vec::new());
+  3163	        }
+  3164	        let id = CoreSessionId::from(session_id);
+  3165	        let session = match self.runtime.materialized_session(&id) {
+  3166	            Some(session) => session,
+  3167	            None => self
+  3168	                .runtime
+  3169	                .resume_session(&id)
+  3170	                .await
+  3171	                .map_err(|error| failure("session/unavailable", error.to_string()))?,
+  3172	        };
+  3173	        self.forward_live_session_events(session_id);
+  3174	        let inputs = events
+  3175	            .iter()
+  3176	            .map(|event| SessionEventInput {
+  3177	                kind: event.kind.clone(),
+  3178	                data: event.data.clone(),
+  3179	                surface_op: event.surface_op.clone(),
+  3180	                source_event_seqs: event.source_event_seqs.clone(),
+  3181	                ignorable: event.ignorable,
+  3182	                time: Some(event.time),
+  3183	            })
+  3184	            .collect::<Vec<_>>();
+  3185	        let committed = session
+  3186	            .append_many(&inputs)
+  3187	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+  3188	        self.runtime
+  3189	            .flush_session(&session)
+  3190	            .await
+  3191	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+  3192	        // Drive the projection registry synchronously at the commit point so
+  3193	        // per-event control frames reflect every committed event. The facade
+  3194	        // re-reads the durable log because a cold cell must fold the full
+  3195	        // prefix before the new event; a warm cell advances incrementally and
+  3196	        // the prefix read serves only its watermark catch-up. Appends are
+  3197	        // rare host operations (rename today), so the re-read is bounded by
+  3198	        // the session's own size.
+  3199	        if let Ok((header, full)) = self.read_session(session_id).await {
+  3200	            // A retained live attachment already observes `append_many` and
+  3201	            // drives its own facade synchronously. This manual drive is only
+  3202	            // for the un-attached stable facade; driving the live facade here
+  3203	            // would duplicate the observer's work.
+  3204	            if self
+  3205	                .projections
+  3206	                .facade_of(&CoreSessionId::from(session_id))
+  3207	                .is_none()
+  3208	            {
+  3209	                let facade = self.projection_facade(session_id, &header, Arc::new(full));
+  3210	                for item in &committed {
+  3211	                    self.projections
+  3212	                        .registry()
+  3213	                        .drive(&facade, &projection_event(item));
+  3214	                }
+  3215	            }
+  3216	        }
+  3217	        // Observers registered by forward_live_session_events publish the same
+  3218	        // committed envelopes. Do not echo the caller's provisional inputs here:
+  3219	        // that both duplicates every live append and can expose a stale seq when
+  3220	        // another writer wins the intervening append lock.
+  3221	        Ok(committed)
+  3222	    }
+  3223	
+  3224	    async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
+  3225	        let session_id = request
+  3226	            .get("address")
+  3227	            .and_then(|address| address.get("sessionId"))
+  3228	            .and_then(Value::as_str)
+  3229	            .ok_or_else(|| bad_request("session/events requires address.sessionId"))?;
+  3230	        let max_messages = request
+  4280	                    .expect("terminal session cwd map poisoned")
+  4281	                    .insert(id.as_str().to_owned(), cwd.clone());
+  4282	            }
+  4283	            header
+  4284	                .validate(Some(&id))
+  4285	                .map_err(|error| bad_request(error.to_string()))?;
+  4286	            let session = self
+  4287	                .runtime
+  4288	                .create_session(header.clone())
+  4289	                .await
+  4290	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4291	            self.runtime
+  4292	                .flush_session(&session)
+  4293	                .await
+  4294	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4295	            self.forward_live_session_events(id.as_str());
+  4296	            self.remember_stored_header(&header);
+  4297	        }
+  4298	
+  4299	        if let Some(workspace) = &workspace {
+  4300	            workspace
+  4301	                .attach_session(WorkspaceSessionId::from(id.as_str()))
+  4302	                .await
+  4303	                .map_err(|error| {
+  4304	                    let mut details = serde_json::Map::new();
+  4305	                    details.insert("sessionId".into(), json!(id.as_str()));
+  4306	                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+  4307	                    RemoteFailure::with_details(
+  4308	                        "session/workspace-attach-failed",
+  4309	                        format!(
+  4310	                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+  4311	                            id.as_str(),
+  4312	                            workspace.id.as_str()
+  4313	                        ),
+  4314	                        details,
+  4315	                    )
+  4316	                })?;
+  4317	            self.emit_workspace_upsert(workspace);
+  4318	        }
+  4319	        encode(SessionCreateValue {
+  4320	            session_id: id.as_str().into(),
+  4321	            agent_preset: response_agent_preset,
+  4322	        })
+  4323	    }
+  4324	
+  4325	    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+  4326	        // The web bundle composes session-title with maxTitleBytes: 80. Naming
+  4327	        // that deployment value here keeps the host append on the same wire
+  4328	        // contract while append_many remains the single ordering authority.
+  4329	        const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+  4330	        let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+  4331	        if title.is_empty() {
+  4332	            return Err(failure_with_details(
+  4333	                "session/title-invalid",
+  4334	                "session title must contain visible characters",
+  4335	                json!({ "sessionId": request.session_id.as_str() }),
+  4336	            ));
+  4337	        }
+  4338	        let item = event(
+  4339	            "session/title",
+  4340	            0,
+  4341	            json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
+  4342	        )?;
+  4343	        // Never derive the response seq by reading the log first: a concurrent
+  4344	        // rename or other writer can append in that gap. `append_many` assigns
+  4345	        // authoritative sequence numbers under the session write lock and
+  4346	        // returns the exact committed envelope.
+  4347	        let committed = self
+  4348	            .append_events(request.session_id.as_str(), vec![item])
+  4349	            .await?;
+  4350	        let item = committed
+  4351	            .first()
+  4352	            .ok_or_else(|| internal("session rename committed no title event"))?;
+  4353	        encode(SessionRenameValue {
+  4354	            title,
+  4355	            seq: item.seq.get() as i64,
+  4356	        })
+  4357	    }
+  4358	
+  4359	    /// `session/selectModel` through the oracle command plane. Validation,
+  4360	    /// durable `model/selection` admission, and background default persistence
+  4361	    /// all remain in the Session command controller; this adapter only carries
+  4362	    /// the committed result or typed refusal across the wire.
+  4363	    async fn session_select_model(
+  4364	        &self,
+  4365	        request: SessionSelectModelRequest,
+  4366	    ) -> Result<Value, RemoteFailure> {
+  4367	        let Some(serving) = self.command_serving() else {
+  4368	            return Err(failure(
+  4369	                "session/agent-unavailable",
+  4370	                "no production agent runtime is composed for browser model selection yet",
+  4371	            ));
+  4372	        };
+  4373	        let session_id = request.session_id.as_str().to_owned();
+  4374	        let value = serving
+  4375	            .select_model(request)
+  4376	            .await
+  4377	            .map_err(serving_failure)?;
+  4378	        self.forward_live_session_events(&session_id);
+  4379	        encode(value)
+  4380	    }
+  4381	
+  4382	    async fn session_prompt(
+  4383	        &self,
+  4384	        request: SessionPromptRequest,
+  4385	        invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+  4386	    ) -> Result<Value, RemoteFailure> {
+  4387	        if let Some(serving) = self.command_serving() {
+  4388	            // The command plane carries no cancellation token of its own, so
+  4389	            // the carrier signal propagates as the admission-time cancellation
+  4390	            // bit exactly where the oracle performs its `throwIfAborted` gate.
+  4391	            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+  4392	            let principal = match invocation {
+  4393	                Some(invocation) => {
+  4394	                    if invocation.signal.is_cancelled() {
+  4395	                        signal.cancel();
+  4396	                    }
+  4397	                    principal_of(invocation)
+  4398	                }
+  4399	                None => None,
+  4400	            };
+  4401	            let session_id = request.session_id.as_str().to_owned();
+  4402	            let value = serving
+  4403	                .prompt(request, &signal, principal)
+  4404	                .await
+  4405	                .map_err(serving_failure)?;
+  4406	            self.forward_live_session_events(&session_id);
+  4407	            return encode(value);
+  4408	        }
+  4409	        let text = request
+  4410	            .content
+  4411	            .iter()
+  4412	            .filter_map(|part| match part {
+  4413	                dsh_api_session_controller::units::u003::wire::PromptContentPart::Text { text } => {
+  4414	                    Some(text.clone())
+  4415	                }
+  4416	                _ => None,
+  4417	            })
+  4418	            .collect::<Vec<_>>()
+  4419	            .join("\n");
+  4420	        if text.trim().is_empty() {
+  4421	            return Err(failure(
+  4422	                "session/prompt-rejected",
+  4423	                "only text prompt content is supported by the Rust browser backend composition so far",
+  4424	            ));
+  4425	        }
+  4426	        self.read_session(request.session_id.as_str()).await?;
+  4427	        let agent = self
+  4428	            .agent_host
+  4429	            .resolve_agent(request.session_id.as_str())
+  4430	            .await
+  4431	            .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+  4432	        self.forward_live_session_events(request.session_id.as_str());
+  4433	        let content = request
+  4434	            .content
+  4435	            .iter()
+  4436	            .filter_map(|part| match part {
+  4437	                dsh_api_session_controller::units::u003::wire::PromptContentPart::Text { text } => {
+  4438	                    Some(json!({ "type": "text", "text": text }))
+  4439	                }
+  4440	                _ => None,
+  4441	            })
+  4442	            .collect::<Vec<_>>();
+  4443	        let raw = json!({
+  4444	            "id": uuid::Uuid::new_v4().to_string(),
+  4445	            "role": "user",
+  4446	            "content": content,
+  4447	            "source": {
+  4448	                "kind": "user",
+  4449	                "rpcId": request.request_id.as_str(),
+  4450	                "clientTimeZone": request.client_time_zone,
+  4451	            },
+  4452	        });
+  4453	        let delivery =
+  4454	            if request.mode == dsh_api_session_controller::units::u003::wire::PromptMode::Steer {
+  4455	                agent.steer(raw)
+  4456	            } else {
+  4457	                agent.followup(raw)
+  4458	            };
+  4459	        delivery.map_err(|reason| {
+  4460	            failure("session/agent-busy", format!("prompt rejected: {reason}"))
+  4461	        })?;
+  4462	        encode(json!({ "accepted": true }))
+  4463	    }
+  4464	
+  4465	    async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
+  4545	                    "subagent follow is not composed by the Rust browser backend yet",
+  4546	                ));
+  4547	            }
+  4548	        };
+  4549	        // Oracle opening order (`WebController.follow`): the committed-event
+  4550	        // subscription and the assistant-stream binding both exist before the
+  4551	        // opening read, so nothing committed or streamed in between is lost.
+  4552	        let mut receiver = self.session_events.subscribe();
+  4553	        if request.activate == Some(true) {
+  4554	            self.agent_host
+  4555	                .resolve_agent(session_id.as_str())
+  4556	                .await
+  4557	                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+  4558	        }
+  4559	        self.forward_live_session_events(session_id.as_str());
+  4560	        let assistant_binding = if request.assistant_stream == Some(true) {
+  4561	            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+  4562	            self.agent_host
+  4563	                .assistant_streams()
+  4564	                .bind(session_id.clone(), signal.clone())
+  4565	                .ok()
+  4566	                .map(|listener| (listener, signal))
+  4567	        } else {
+  4568	            None
+  4569	        };
+  4570	        let core_id = CoreSessionId::from(session_id.as_str());
+  4571	        let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
+  4572	            (agent.header(), agent.events())
+  4573	        } else {
+  4574	            self.read_session(session_id.as_str()).await?
+  4575	        };
+  4576	        let cursor = events
+  4577	            .last()
+  4578	            .map(|event| event.seq.get() as i64)
+  4579	            .unwrap_or(-1);
+  4580	        let events = Arc::new(events);
+  4581	        let projections =
+  4582	            self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
+  4583	        let records = events
+  4584	            .iter()
+  4585	            .map(
+  4586	                |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
+  4587	                    event: wire_event(event),
+  4588	                },
+  4589	            )
+  4590	            .collect::<Vec<_>>();
+  4591	        let mut assistant_stream = None;
+  4592	        if let Some((listener, _)) = &assistant_binding {
+  4593	            let (baseline, ordinal) = listener.snapshot();
+  4594	            assistant_stream = Some(baseline);
+  4595	            listener.set_ordinal_cut(ordinal);
+  4596	        }
+  4597	        let snapshot = SessionFollowFrame::Snapshot {
+  4598	            header: wire_header(&header),
+  4599	            cursor,
+  4600	            records,
+  4601	            has_more: false,
+  4602	            projections,
+  4603	            assistant_stream,
+  4604	        };
+  4605	        let session_key = session_id.as_str().to_owned();
+  4606	        Ok(stream! {
+  4607	            yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
+  4608	            // Dropping the stream cancels the binding signal, completing the
+  4609	            // hub's cancellation watcher instead of leaking it per connection.
+  4610	            let _assistant = assistant_binding.map(|(listener, signal)| {
+  4611	                struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
+  4612	                impl Drop for CancelOnDrop {
+  4613	                    fn drop(&mut self) {
+  4614	                        self.0.cancel();
+  4615	                    }
+  4616	                }
+  4617	                (listener, CancelOnDrop(signal))
+  4618	            });
+  4619	            let listener = _assistant.as_ref().map(|(listener, _)| listener);
+  4620	            let mut assistant_open = listener.is_some();
+  4621	            enum Follow {
+  4622	                Event(String, dsh_api_session_controller::units::u003::wire::SessionWireEvent),
+  4623	                Assistant(dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry),
+  4624	                Lagged,
+  4625	                AssistantClosed,
+  4626	                Closed,
+  4627	            }
+  4628	            // Events drained past a settlement point wait here; being older
+  4629	            // than anything that can still arrive, they always flush first.
+  4630	            let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
+  4631	            loop {
+  4632	                while let Some(pending) = pending_events.pop_front() {
+  4633	                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
+  4634	                }
+  4635	                let selected = tokio::select! {
+  4636	                    received = receiver.recv() => {
+  4637	                        match received {
+  4638	                            Ok((id, event)) => Follow::Event(id, event),
+  4639	                            Err(broadcast::error::RecvError::Lagged(_)) => Follow::Lagged,
+  4640	                            Err(broadcast::error::RecvError::Closed) => Follow::Closed,
+  4641	                        }
+  4642	                    }
+  4643	                    frame = async {
+  4644	                        match listener {
+  4645	                            Some(listener) if assistant_open => listener.next().await,
+  4646	                            _ => std::future::pending().await,
+  4647	                        }
+  4648	                    } => {
+  4649	                        match frame {
+  4650	                            Some(entry) => Follow::Assistant(entry),
+  4651	                            None => Follow::AssistantClosed,
+  4652	                        }
+  4653	                    }
+  4654	                };
+  4655	                match selected {
+  4656	                    Follow::Event(id, event) => {
+  4657	                        if id != session_key || event.seq <= cursor {
+  4658	                            continue;
+  4659	                        }
+  4660	                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+  4661	                    }
+  4662	                    Follow::Assistant(entry) => {
+  4663	                        // A terminal frame is published only after its durable
+  4664	                        // settlement commit returns, and both sends are
+  4665	                        // synchronous in the one producer task, so the committed
+  4666	                        // event is already buffered in the broadcast channel
+  4667	                        // whenever the end frame exists. Draining up to that
+  4668	                        // settlement seq first preserves the oracle's
+  4669	                        // single-queue commit-before-end invariant across the
+  4670	                        // two transport channels; anything newer stays pending.
+  4671	                        let settlement_seq = match &entry.frame {
+  4672	                            dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
+  4673	                                outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
+  4674	                                ..
+  4675	                            } => Some(*seq),
+  4676	                            _ => None,
+  4677	                        };
+  4678	                        if let Some(settlement_seq) = settlement_seq {
+  4679	                            let mut lagged = false;
+  4680	                            let mut settled = false;
+  4681	                            while !settled {
+  4682	                                match receiver.try_recv() {
+  4683	                                    Ok((id, event)) => {
+  4684	                                        if id == session_key && event.seq <= cursor {
+  4685	                                            settled = event.seq == settlement_seq;
+  4686	                                            continue;
+  4687	                                        }
+  4688	                                        if id != session_key {
+  4689	                                            continue;
+  4690	                                        }
+  4691	                                        settled = event.seq == settlement_seq;
+  4692	                                        pending_events.push_back(event);
+  4693	                                    }
+  4694	                                    Err(broadcast::error::TryRecvError::Empty) => break,
+  4695	                                    Err(broadcast::error::TryRecvError::Lagged(_)) => {
+  4696	                                        lagged = true;
+  4697	                                        break;
+  4698	                                    }
+  4699	                                    Err(broadcast::error::TryRecvError::Closed) => break,
+  4700	                                }
+  4701	                            }
+  4702	                            if lagged {
+  4703	                                yield Err(failure("gateway/internal", "session follow stream lagged"));
+  4704	                                break;
+  4705	                            }
+  6195	                    item.data["title"].as_str().expect("event title").to_owned(),
+  6196	                )
+  6197	            })
+  6198	            .collect::<HashMap<_, _>>();
+  6199	        assert_eq!(
+  6200	            seq_to_title.get(&first["seq"].as_i64().expect("first seq")),
+  6201	            Some(&"first writer".to_owned())
+  6202	        );
+  6203	        assert_eq!(
+  6204	            seq_to_title.get(&second["seq"].as_i64().expect("second seq")),
+  6205	            Some(&"second writer".to_owned())
+  6206	        );
+  6207	
+  6208	        // The live observer is the single publication path and broadcasts the
+  6209	        // authoritative committed seqs, never the caller's provisional values.
+  6210	        let mut broadcast_seqs = Vec::new();
+  6211	        for _ in 0..2 {
+  6212	            let (id, item) = broadcasts.recv().await.expect("title broadcast");
+  6213	            assert_eq!(id, session_id);
+  6214	            assert_eq!(item.event_type, "session/title");
+  6215	            broadcast_seqs.push(item.seq);
+  6216	        }
+  6217	        broadcast_seqs.sort_unstable();
+  6218	        assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+  6219	        let _ = std::fs::remove_dir_all(root);
+  6220	    }
+  6221	
+  6222	    #[tokio::test]
+  6223	    async fn message_feedback_mutations_append_to_the_session_log() {
+  6224	        let (backend, id, root) = backend_with_session().await;
+  6225	        let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
+  6226	        session.append(SessionEventInput {
+  6227	            kind: "assistant/message".into(),
+  6228	            data: json!({
+  6229	                "turn": 1, "step": 1, "stream": [],
+  6230	                "message": {"id":"target","role":"assistant","content":[{"type":"text","text":"result"}],
+  6231	                    "source":{"kind":"model","provider":"fixture","model":"fixture"}}
+  6232	            }),
+  6233	            surface_op: Some(json!("append")), source_event_seqs: None, ignorable: None, time: None,
+  6234	        }).unwrap();
+  6235	        let dispatcher = compose_dispatcher_with_backend(backend);

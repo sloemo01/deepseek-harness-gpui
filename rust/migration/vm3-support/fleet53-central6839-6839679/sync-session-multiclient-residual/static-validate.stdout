@@ -1,0 +1,32 @@
+{
+  "wrote": [
+    "static-results.json",
+    "candidate-static-excerpts.txt"
+  ],
+  "verdicts": {
+    "SMC-001": {
+      "verdict": "fixed-static",
+      "why": "single object-guarded live observer publishes authoritative committed envelopes; manual input echo removed; broadcast lag yields terminal error"
+    },
+    "SMC-002": {
+      "verdict": "residual-static",
+      "why": "live runtime and BrowserBackend still allocate overlapping numeric tokens from independent counters starting at 1 while registry cell identity is token().to_string(); live-first resolution does not disjoint the cell key spaces"
+    },
+    "SMC-003": {
+      "verdict": "residual-static",
+      "why": "session/follow remains one task with terminal carrier disconnect and no failed-listener invocation; restart now reuses the same stop channel after setting it true"
+    },
+    "SMC-004": {
+      "verdict": "residual-static",
+      "why": "handle_connected holds the non-reentrant manager state mutex across store.clear; clear synchronously reaches manager.mark_dirty, the shipped ClientSessions project_list listener, list_snapshot, and build_list_snapshot, which reenters the same mutex"
+    },
+    "SMC-007": {
+      "verdict": "fixed-static",
+      "why": "host composition registers title and titleInput in install_title_plane; title is also included in ready units"
+    },
+    "SMC-008": {
+      "verdict": "residual-static-changed",
+      "why": "normalization is now present, but shipped session/rename still bypasses SessionTitleService/SessionTitleFacade, so liveness ownership and supersede of automatic generation are not enforced"
+    }
+  }
+}

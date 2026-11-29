@@ -1,0 +1,4 @@
+stopped_before_acquisition_at=2026-11-29T11:09:48Z
+observed_owner_after_stop: lane=right-sidebar-panels-residual
+observed_owner_after_stop: pid=53901
+observed_owner_after_stop: acquired_at=2026-11-29T11:09:29Z

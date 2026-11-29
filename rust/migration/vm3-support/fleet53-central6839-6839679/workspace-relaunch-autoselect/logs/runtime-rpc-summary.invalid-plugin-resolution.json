@@ -1,0 +1,246 @@
+{
+  "binaries": {
+    "dsh": {
+      "matches": true,
+      "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "size": 59119360
+    },
+    "dsh-gpui": {
+      "matches": true,
+      "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "size": 59335328
+    }
+  },
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verified": true,
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "finished_at": "2026-11-29T11:04:47.002866Z",
+  "round1_backend_ready_at": "2026-11-29T11:04:22.165033Z",
+  "round1_launched_at": "2026-11-29T11:04:21.851598Z",
+  "round1_selection_before_quit": {
+    "exists": false,
+    "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+  },
+  "round1_state": {
+    "captured_at": "2026-11-29T11:04:28.349255Z",
+    "round": "round1-after-quit",
+    "selection": {
+      "exists": false,
+      "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+    },
+    "sessions": [
+      {
+        "contains_probe": false,
+        "event_lines": 2,
+        "session_id": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6",
+        "sha256": "f2c6c9e7c7c44db6f9d044e9c2497e2a6560e66d5c40135fd95e847095dfb8c5",
+        "size": 320
+      }
+    ]
+  },
+  "round2_backend_ready_at": "2026-11-29T11:04:29.077627Z",
+  "round2_launched_at": "2026-11-29T11:04:28.763837Z",
+  "round2_selection_before_click": {
+    "exists": true,
+    "parsed": {
+      "sessionId": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6"
+    },
+    "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+    "raw": {
+      "dsh.sessions.current": "{\"sessionId\":\"session-fa7a94f2-55ec-4132-b5b0-999f413a9de6\"}"
+    }
+  },
+  "round2_state": {
+    "captured_at": "2026-11-29T11:04:46.579882Z",
+    "round": "round2-after-quit",
+    "selection": {
+      "exists": true,
+      "parsed": {
+        "sessionId": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6"
+      },
+      "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+      "raw": {
+        "dsh.sessions.current": "{\"sessionId\":\"session-fa7a94f2-55ec-4132-b5b0-999f413a9de6\"}"
+      }
+    },
+    "sessions": [
+      {
+        "contains_probe": false,
+        "event_lines": 2,
+        "session_id": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6",
+        "sha256": "f2c6c9e7c7c44db6f9d044e9c2497e2a6560e66d5c40135fd95e847095dfb8c5",
+        "size": 320
+      }
+    ]
+  },
+  "round2_state_before_click": {
+    "captured_at": "2026-11-29T11:04:38.084955Z",
+    "round": "round2-before-click",
+    "selection": {
+      "exists": true,
+      "parsed": {
+        "sessionId": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6"
+      },
+      "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+      "raw": {
+        "dsh.sessions.current": "{\"sessionId\":\"session-fa7a94f2-55ec-4132-b5b0-999f413a9de6\"}"
+      }
+    },
+    "sessions": [
+      {
+        "contains_probe": false,
+        "event_lines": 2,
+        "session_id": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6",
+        "sha256": "f2c6c9e7c7c44db6f9d044e9c2497e2a6560e66d5c40135fd95e847095dfb8c5",
+        "size": 320
+      }
+    ]
+  },
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:22.478953Z",
+      "file": "screenshots/10-round1-unseeded-ready.png",
+      "raw": "1568|49961|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1568"
+    },
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:24.756263Z",
+      "file": "screenshots/11-round1-unseeded-settled.png",
+      "raw": "1568|49961|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1568"
+    },
+    {
+      "bytes": 71398,
+      "captured_at": "2026-11-29T11:04:28.344608Z",
+      "file": "screenshots/12-round1-manual-nonblank-hydration.png",
+      "raw": "1568|49961|dsh-gpui|160|190|1280|820",
+      "sha256": "e6f2647e21fecfe9876d1c14de1e69b789ea6f25035cf2123e23b8247b7a51ef",
+      "window_id": "1568"
+    },
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:29.344599Z",
+      "file": "screenshots/13-round2-seeded-at-ready.png",
+      "raw": "1579|50529|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1579"
+    },
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:30.816951Z",
+      "file": "screenshots/14-round2-seeded-early.png",
+      "raw": "1579|50529|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1579"
+    },
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:38.081430Z",
+      "file": "screenshots/15-round2-seeded-settled.png",
+      "raw": "1579|50529|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1579"
+    },
+    {
+      "bytes": 71862,
+      "captured_at": "2026-11-29T11:04:46.575192Z",
+      "file": "screenshots/16-round2-manual-nonblank-hydration.png",
+      "raw": "1579|50529|dsh-gpui|160|190|1280|820",
+      "sha256": "600b36e73f982a509519c569907aeb3f6854813a746505e066996a9bea8a8290",
+      "window_id": "1579"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "c114d900-cdea-4799-a43d-76e452d16d55",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:58280"
+    }
+  ],
+  "seed_rpc": {
+    "session/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6"
+        }
+      },
+      "rpcId": "seed-session",
+      "type": "server-response"
+    },
+    "session/prompt": {
+      "result": {
+        "error": {
+          "code": "gateway/internal",
+          "details": {},
+          "message": "resume failed for session \"session-fa7a94f2-55ec-4132-b5b0-999f413a9de6\": Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): cannot resolve product plugin package \"@deepseek-ai/dsh-agent-instructions\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntime-context (@deepseek-ai/dsh-time-context): cannot resolve product plugin package \"@deepseek-ai/dsh-time-context\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-fs (@deepseek-ai/dsh-tool-fs): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-fs\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-fs-search\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-schedule (@deepseek-ai/dsh-tool-schedule): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-schedule\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): cannot resolve product plugin package \"@deepseek-ai/dsh-skill-filesystem\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-skill (@deepseek-ai/dsh-tool-skill): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-skill\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ncommand-goal (@deepseek-ai/dsh-command-goal): cannot resolve product plugin package \"@deepseek-ai/dsh-command-goal\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-goal (@deepseek-ai/dsh-tool-goal): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-goal\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-ask-user\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-todo (@deepseek-ai/dsh-tool-todo): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-todo\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-web (@deepseek-ai/dsh-tool-web): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-web\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\npresent (@deepseek-ai/dsh-tool-present): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-present\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-office (@deepseek-ai/dsh-tool-office): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-office\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\nplan-mode (@deepseek-ai/dsh-plan-mode): cannot resolve product plugin package \"@deepseek-ai/dsh-plan-mode\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): cannot resolve product plugin package \"@deepseek-ai/dsh-compaction-basic\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ncommand-compact (@deepseek-ai/dsh-command-compact): cannot resolve product plugin package \"@deepseek-ai/dsh-command-compact\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): cannot resolve product plugin package \"@deepseek-ai/dsh-compaction-tool-result-pruner\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-subagent-control\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-subagent (@deepseek-ai/dsh-tool-subagent): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-subagent\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-subagent\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): cannot resolve product plugin package \"@deepseek-ai/dsh-workflow-ptc\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project\ntool-workflow (@deepseek-ai/dsh-tool-workflow): cannot resolve product plugin package \"@deepseek-ai/dsh-tool-workflow\" from /tmp/dsh53-workspace-relaunch-rpc-runtime/runtime or /tmp/dsh53-workspace-relaunch-rpc-runtime/project"
+        },
+        "ok": false
+      },
+      "rpcId": "seed-prompt",
+      "type": "server-response"
+    },
+    "session/rename": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 0,
+          "title": "fleet53 relaunch probe row"
+        }
+      },
+      "rpcId": "seed-rename",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T11:04:17.495Z",
+            "path": "/private/tmp/dsh53-workspace-relaunch-rpc-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T11:04:17.495Z",
+            "workspaceId": "da74ed3c-5023-48c9-885a-f7192172b273"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:58280",
+  "seeded_state": {
+    "captured_at": "2026-11-29T11:04:21.851126Z",
+    "round": "seeded",
+    "selection": {
+      "exists": false,
+      "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+    },
+    "sessions": [
+      {
+        "contains_probe": false,
+        "event_lines": 2,
+        "session_id": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6",
+        "sha256": "f2c6c9e7c7c44db6f9d044e9c2497e2a6560e66d5c40135fd95e847095dfb8c5",
+        "size": 320
+      }
+    ]
+  },
+  "started_at": "2026-11-29T11:04:12.051088Z",
+  "status": "runtime-complete",
+  "targetSessionId": "session-fa7a94f2-55ec-4132-b5b0-999f413a9de6",
+  "workspaceId": "da74ed3c-5023-48c9-885a-f7192172b273"
+}

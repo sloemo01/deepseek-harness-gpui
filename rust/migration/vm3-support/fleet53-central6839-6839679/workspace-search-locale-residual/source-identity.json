@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-11-29T11:04:47.084685Z",
+  "old_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet48_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "byte_identical_to_fleet48": false,
+      "fleet48_bytes": 955351,
+      "candidate_bytes": 946737
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+      "fleet48_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "candidate_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "byte_identical_to_fleet48": true,
+      "fleet48_bytes": 40790,
+      "candidate_bytes": 40790
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+      "fleet48_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "byte_identical_to_fleet48": true,
+      "fleet48_bytes": 40307,
+      "candidate_bytes": 40307
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+      "fleet48_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "byte_identical_to_fleet48": true,
+      "fleet48_bytes": 14581,
+      "candidate_bytes": 14581
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+      "fleet48_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "byte_identical_to_fleet48": true,
+      "fleet48_bytes": 15476,
+      "candidate_bytes": 15476
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+      "fleet48_sha256": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "candidate_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "byte_identical_to_fleet48": false,
+      "fleet48_bytes": 39149,
+      "candidate_bytes": 38384
+    },
+    {
+      "path": "rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+      "fleet48_sha256": "4308a34d7e9b3832837356a2b00a2b3977da4dd7d6f97b1177176a2ae841d139",
+      "candidate_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "byte_identical_to_fleet48": false,
+      "fleet48_bytes": 15908,
+      "candidate_bytes": 17039
+    }
+  ],
+  "interpretation": "view/model/controller/workspace_files are byte-identical to fleet48; locales differs only by removed unit-test module (27 lines); api workspace-files differs in watch wire shape/error text, not search behavior; main.rs changed broadly after visual parity merge, so all host integration conclusions were rescanned rather than copied."
+}

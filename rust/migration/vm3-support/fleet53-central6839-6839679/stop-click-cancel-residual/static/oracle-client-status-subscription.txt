@@ -1,0 +1,14 @@
+# exact source: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/api/session-controller/src/client/index.ts
+   120	 */
+   121	export function apply(ctx: Context): void {
+   122	  const remotes = ctx.remote as unknown as SessionRemotes
+   123	  const connection = ctx.get('connection') as ConnectionHandle
+   124	  const sessions = new ClientSessions(ctx, remotes)
+   125	  ctx.remote.$on('api-session/added', (summary) => { sessions.handleSessionAdded(summary) })
+   126	  ctx.remote.$on('api-session/removed', (sessionId) => { sessions.handleSessionRemoved(sessionId) })
+   127	  ctx.remote.$on('api-session/status', (sessionId, running) => {
+   128	    sessions.handleSessionStatus(sessionId, running)
+   129	  })
+   130	  ctx.remote.$on('api-session/activity', (sessionId, updatedAt) => {
+   131	    sessions.handleSessionActivity(sessionId, updatedAt)
+   132	  })

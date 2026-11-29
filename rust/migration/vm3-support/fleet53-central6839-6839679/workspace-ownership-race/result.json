@@ -1,0 +1,311 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-ownership-race",
+  "artifacts": {
+    "backend_test_excerpts": "candidate-backend-tests-excerpts.txt",
+    "binary_verification": "binary-verification.json",
+    "build_manifest_copy": "build-manifest-copy.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "host_logs": [
+      "host-a.stderr.log",
+      "host-b.stderr.log",
+      "host-c.stderr.log"
+    ],
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_harness": "runtime_validate.py",
+    "runtime_result": "runtime-result.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "commit_matches": true,
+    "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "manifest_size": 59119360,
+    "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "sha256_matches": true,
+    "size": 59119360,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:00:24.458798Z"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 6,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2631-2644",
+        "rust/apps/web/src/backend.rs:2691-2709",
+        "rust/apps/web/src/backend.rs:4182-4297",
+        "rust/apps/web/src/backend.rs:5419-5428",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:97-136",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:281-337",
+        "rust/crates/api/session-controller/src/units/u003/host.rs:35-42"
+      ],
+      "classification_evidence": "Exact direct session_create and resolve_session_create function bodies are byte-identical to the fleet45 validation merge; the exact create registration still awaits backend.session_create. The correct command plane remains assembled but is not called.",
+      "fleet45_classification": "residual",
+      "id": "WOR-CAND-001",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:213-233",
+        "packages/api/session-controller/src/agent.ts:332-380",
+        "packages/api/session-controller/src/commands.ts:120-158"
+      ],
+      "reproduction": "Inspect the exact unary registration or invoke session/create: the endpoint decodes the request and awaits backend.session_create; that method resolves/reuses or creates through runtime.create_session plus flush_session directly rather than the installed command port/controller.",
+      "runtime_evidence": "No-fault create/duplicate probes pass externally, but exact production wiring remains direct rather than the ownership-aware oracle command plane.",
+      "severity": "high",
+      "title": "Production session/create bypasses the assembled Agent-ownership command plane"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3156-3191",
+        "rust/apps/web/src/backend.rs:4325-4357",
+        "rust/apps/web/src/backend.rs:5445-5454",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:396-414",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:751-762"
+      ],
+      "classification_evidence": "Rename and append implementations changed for title normalization/authoritative seq ordering, so stale fleet45 line evidence was not copied; the ownership path is unchanged and the same wrong error was dynamically reobserved at the exact fleet53 binary.",
+      "fleet45_classification": "residual",
+      "id": "WOR-CAND-002",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-210",
+        "packages/api/session-controller/src/agent.ts:194-201"
+      ],
+      "reproduction": "With Host A holding wo-held-1795950396, Host B called session/rename for that session. Observed remote error session/unavailable with details {}; oracle expects owner resolution and session/writer-held with sessionId. Foreign write was rejected and not committed.",
+      "runtime_evidence": {
+        "error_code": "session/unavailable",
+        "oracle_expected_error_code": "session/writer-held",
+        "succeeded": false
+      },
+      "severity": "high",
+      "title": "Production session/rename bypasses owner resolution and returns the wrong writer-ownership error"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4286-4294",
+        "rust/crates/session/session-persistence/src/runtime.rs:190-240",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-490",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-905"
+      ],
+      "classification_evidence": "rust/crates/session/session-persistence/src/runtime.rs is byte-identical to fleet45 (same sha256); no rollback fix landed at exact central candidate.",
+      "fleet45_classification": "residual",
+      "id": "WOR-CAND-003",
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557",
+        "packages/session/session-persistence-jsonl/src/lease.ts:118-134"
+      ],
+      "reproduction": "Interleave failure after writer acquisition/materialization but before ownership transfer: fail explicit flush after direct create, live registration, preset binding, or activation. Registration failure calls detach_without_close; dropping the queue makes the worker break without QueueItem::Close, so handle.close/lease/in-process claim rollback is not completed before the failure is visible. Direct create likewise propagates flush failure after publication without rollback.",
+      "runtime_evidence": "Not forceable through no-fault public probes; exact-source static race/fault defect.",
+      "severity": "high",
+      "title": "Write-handle rollback is incomplete on creation/resume/activation failure"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:582-602",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-905",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1097-1120"
+      ],
+      "classification_evidence": "The exact ordering remains even though u002 files differ from the fleet45 validation merge: claim awaits host.resume_agent and only then calls host.is_blank; LiveAgentHost resume activates/publishes before returning. Production session/create currently bypasses this controller (WOR-CAND-001), so this remains latent for create but present in the assembled plane.",
+      "fleet45_classification": "residual-latent",
+      "id": "WOR-CAND-004",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:367-372",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "reproduction": "Observe a blank cold session; before resume acquisition a prior owner appends turn/start and closes. Oracle vetoes inside pre-publication reuseSetup and rolls back. Rust resume_agent activates/publishes first and only then uses is_blank to mint a replacement, with no explicit rollback of the wrongly activated Agent before minting.",
+      "runtime_evidence": "Not forceable through no-fault public probes; exact-source static race defect.",
+      "severity": "medium-high",
+      "title": "Blankness recheck occurs after Agent activation/publication in the assembled Rust controller"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:275-303",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:751-762",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:180-206",
+        "rust/apps/web/src/backend.rs:4382-4407"
+      ],
+      "classification_evidence": "fleet45/fleet47/fleet48 validation merges contain c090dac21/3a4fc0a79; exact direct central 6839679c does not (merge-base 028c2cb85b1ba5c96cf2d330b1a6189f4fbe397d). Exact candidate has no raced_agent_result or equivalent error-path live-Agent recheck.",
+      "fleet45_classification": "new-at-direct-central; fleet45 evidence stale because its validation merge carried the missing fix",
+      "id": "WOR-CAND-005",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:181-201"
+      ],
+      "reproduction": "Interleave a cold resolve with another same-process activation that publishes the session while the first resume is in flight. The first resume fails AlreadyOwned; oracle catches the failure, re-reads liveAgent and returns the winner before considering writer-held. Exact Rust maps the error directly to session/writer-held at agent.rs:302 without that re-read.",
+      "runtime_evidence": "Not forceable through the serialized no-fault loopback probe; exact-source static race defect. Production prompt/selectModel do use the assembled command plane even though create/rename bypass it.",
+      "severity": "high",
+      "title": "Resume failure does not re-check for the concurrently published winning Agent before returning writer-held"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2274-2276",
+        "rust/apps/web/src/backend.rs:2665-2668",
+        "rust/apps/web/src/backend.rs:2780-2807",
+        "rust/crates/session/session-projection/src/integration.rs:168-182",
+        "rust/crates/session/session-projection/src/integration.rs:259-270",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1479-1489"
+      ],
+      "classification_evidence": "Not present in fleet47/fleet48 runtime output: their minted replacement row had title null/absent at asOfSeq -1. Exact fleet53 runtime shows owner rename on the eventless replacement. Static token inspection mechanically explains the collision.",
+      "fleet45_classification": "new",
+      "id": "WOR-CAND-006",
+      "oracle_refs": [
+        "packages/session/session-title/src/index.ts:267-279",
+        "packages/session/session-title/tests/projection.spec.ts:35-39"
+      ],
+      "reproduction": "Run the lane probe: Host A holds wo-held-1795950396; Host B mints replacement session-f1b57a8d-700f-4ea1-ba83-65c206868e4c; Host A renames only the held session to \"owner rename\"; after SIGKILL/relaunch Host C calls session/list. Observed replacement row has asOfSeq -1 but title \"owner rename\". Oracle title projection initializes to null before the first title event.",
+      "runtime_evidence": {
+        "expectedTitleBeforeFirstTitleEvent": null,
+        "heldSessionId": "wo-held-1795950396",
+        "observedAsOfSeq": -1,
+        "observedTitle": "owner rename",
+        "replacementSessionId": "session-f1b57a8d-700f-4ea1-ba83-65c206868e4c"
+      },
+      "severity": "high",
+      "static_cause": "Backend cold facades and SessionProjectionRuntime live facades allocate independent u64 token spaces both starting at 1, while SessionProjectionRegistry keys cells only by token.to_string(); token 1 can refer to two different sessions in one process.",
+      "title": "Cold and live projection token spaces collide, contaminating the minted replacement session list row with another session title"
+    }
+  ],
+  "generated_at": "2026-11-29T11:08:57Z",
+  "lane": "workspace-ownership-race",
+  "notes": "No screenshots: this is a loopback endpoint/process-race lane, not a visual surface. Runtime support path passed to desktop-host was /Users/devin/repos/deepseek-harness; measured binary was exact manifest dsh. No product source edited, no commits/pushes/PRs, no branch switches.",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "blankness_recheck_timing": "fail-static-latent",
+    "create_command_plane_wiring": "fail-static",
+    "cross_process_create_writer_held": "pass-limited",
+    "cross_process_rename_writer_held": "fail",
+    "foreign_write_not_committed": "pass",
+    "generated_at": "2026-11-29T11:08:15.851276Z",
+    "kernel_lease_primitive": "pass-runtime-limited-and-static",
+    "notes": "Runtime endpoint passes are limited no-fault evidence: host logs contain stale shared legacy-plugin-payload warnings, but native session/create/rename/events/list endpoints completed.",
+    "owner_rename": "pass",
+    "projection_token_collision": "fail-runtime-and-static-new",
+    "relaunch_after_sigkill_reuses_blank": "pass",
+    "rename_command_plane_wiring": "fail-static",
+    "resume_race_winner_recheck": "fail-static-new-at-direct-central",
+    "runtime_projection_contamination_observed": [
+      {
+        "asOfSeq": -1,
+        "sessionId": "session-f1b57a8d-700f-4ea1-ba83-65c206868e4c",
+        "title": "owner rename"
+      }
+    ],
+    "runtime_serialization": "pass",
+    "same_process_concurrent_create": "pass",
+    "session_list_id_duplication": "pass",
+    "session_list_projection_isolation": "fail",
+    "write_handle_rollback": "fail-static"
+  },
+  "runtime": {
+    "assessments": {
+      "cross_process_create_assessment": {
+        "error_code": null,
+        "is_error": false,
+        "minted_replacement_expected": true,
+        "returned_session_id": "session-f1b57a8d-700f-4ea1-ba83-65c206868e4c",
+        "reused_held_session": false
+      },
+      "cross_process_rename_assessment": {
+        "error_code": "session/unavailable",
+        "oracle_expected_error_code": "session/writer-held",
+        "succeeded": false
+      },
+      "events_assessment": {
+        "cross_process_rename_occurrences": 0,
+        "owner_rename_occurrences": 1,
+        "turn_start_occurrences": 0
+      },
+      "relaunch_reclaim_assessment": {
+        "error_code": null,
+        "is_error": false,
+        "returned_session_id": "wo-held-1795950396",
+        "reused_prior_blank": true
+      },
+      "same_process_concurrent_create": {
+        "all_initial_id": true,
+        "distinct_ids": [
+          "wo-held-1795950396"
+        ],
+        "errors": [],
+        "ids": [
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396",
+          "wo-held-1795950396"
+        ],
+        "response_count": 8
+      },
+      "session_list_assessment": {
+        "held_occurrences": 1,
+        "ids_containing_suffix": [
+          "wo-held-1795950396"
+        ]
+      }
+    },
+    "environment_caveat": "Host logs contain stale shared legacy-plugin-payload warnings referencing a deleted fleet50 temp root plus missing optional typert services. The measured native session/create/rename/events/list endpoints completed; runtime passes are limited no-fault endpoint evidence, not full-profile agent execution evidence.",
+    "finished_at": "2026-11-29T11:06:40Z",
+    "launch_times": {
+      "host_a": {
+        "launched_at": "2026-11-29T11:06:36Z",
+        "ready_at": "2026-11-29T11:06:37Z",
+        "url": "http://127.0.0.1:58939"
+      },
+      "host_a_killed_at": "2026-11-29T11:06:38Z",
+      "host_b": {
+        "launched_at": "2026-11-29T11:06:37Z",
+        "ready_at": "2026-11-29T11:06:38Z",
+        "url": "http://127.0.0.1:58949"
+      },
+      "host_c": {
+        "launched_at": "2026-11-29T11:06:38Z",
+        "ready_at": "2026-11-29T11:06:40Z",
+        "url": "http://127.0.0.1:58953"
+      }
+    },
+    "projection_contamination": [
+      {
+        "asOfSeq": -1,
+        "sessionId": "session-f1b57a8d-700f-4ea1-ba83-65c206868e4c",
+        "title": "owner rename"
+      }
+    ],
+    "runtime_lock": {
+      "acquired": true,
+      "checked_at": "2026-11-29T11:06:36Z",
+      "owner_observed_or_written": "lane=workspace-ownership-race\npid=91372\nacquired=2026-11-29T11:06:36Z\n",
+      "path": "/tmp/dsh53-runtime-lock",
+      "waited_seconds": 495.1139929294586
+    },
+    "started_at": "2026-11-29T10:58:20Z",
+    "status": "completed",
+    "temp_state": "/tmp/dsh53-workspace-ownership-race-runtime absent after cleanup"
+  },
+  "static_revalidation": {
+    "details": "static-analysis.json",
+    "fleet45_candidate_is_ancestor": false,
+    "key_ancestry": "c090dac21/3a4fc0a79 present in fleet45-family validation merges but absent in exact direct central candidate",
+    "merge_base": "028c2cb85b1ba5c96cf2d330b1a6189f4fbe397d",
+    "method": "git show exact candidate; mechanical byte/diff and ancestry comparison against fleet45 validation merge; exact TypeScript oracle line comparison"
+  },
+  "status": "fail",
+  "working_at_candidate": [
+    "same-process concurrent duplicate prevention by session id",
+    "cross-process contender mints replacement while writer held",
+    "foreign rename is rejected and not committed",
+    "owner rename persists once",
+    "SIGKILLed owner relaunch reuses prior blank without duplicating the session id",
+    "kernel lease primitive mechanically close to oracle and passes relaunch probe"
+  ]
+}

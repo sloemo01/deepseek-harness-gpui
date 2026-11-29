@@ -1,0 +1,27 @@
+Runtime serialization observations for /tmp/dsh53-runtime-lock (lane never stole the lock):
+
+2026-11-29T10:59:xxZ initial mkdir acquisition attempt failed.
+owner file then read:
+lane=commands-goal-plan-permission-residual
+pid=96307
+acquired_at=2026-11-29T10:59:24Z
+stale_dead_pid_85948_removed=yes
+
+2026-11-29T11:03:xxZ acquisition check still locked.
+owner file then read:
+lane=prompt-error-cancel-surface
+pid=14191
+acquired_at=2026-11-29T11:03:44.593111Z
+ps showed pid 14191 alive at that time.
+
+observed_at=2026-11-29T11:05:53Z
+owner:
+lane=stop-click-cancel-residual
+pid=18931
+acquired_at=2026-11-29T11:05:39.700881Z
+
+No dsh/dsh-gpui/app process was launched by this lane. Exact-source static defects are decisive; runtime interaction was omitted rather than contaminating concurrent fleet measurements.
+observed_at=2026-11-29T11:10:07Z still locked
+lane=right-sidebar-panels-residual
+pid=53901
+acquired_at=2026-11-29T11:09:29Z

@@ -1,0 +1,14 @@
+# exact commands/operations log
+# all timestamps UTC; lane artifact only
+
+date -u +%Y-%m-%dT%H:%M:%SZ
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat /Users/devin/dsh-fleet53-runtime/dsh
+# static exact-source inspection used git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>, never mutable checkout
+./run_when_lock_free.sh
+# which acquired /tmp/dsh53-runtime-lock then ran:
+python3 validate_runtime.py
+# validate_runtime.py internally launched:
+/Users/devin/dsh-fleet53-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temporary-validation-project>
+# then POSTed unary session/create, commands/execute, session/events and raw HEAD/GET /api/session.export as recorded in runtime-evidence.jsonl

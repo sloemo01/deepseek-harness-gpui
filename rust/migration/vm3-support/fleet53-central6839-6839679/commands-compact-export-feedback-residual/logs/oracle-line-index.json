@@ -1,0 +1,130 @@
+{
+  "packages/compaction/command-compact/src/index.ts": {
+    "No compactable history yet": [
+      69
+    ],
+    "ctx.commands.register": [
+      102
+    ],
+    "executeCompact": [
+      60,
+      89
+    ]
+  },
+  "packages/feedback/command-feedback/src/index.ts": {
+    "feedback/record": [
+      2,
+      61,
+      69
+    ],
+    "getOrCreateAnonymousUserId": [
+      16,
+      81
+    ],
+    "recordInput": [
+      125
+    ]
+  },
+  "packages/session-query/session-log-export/src/index.ts": {
+    "Session log download requested": [
+      72
+    ],
+    "does not accept a path": [
+      87
+    ],
+    "session.export": [],
+    "ctx.commands.register": [
+      81
+    ]
+  },
+  "packages/session-query/session-log-export/src/client/index.ts": {
+    "command/executed": [
+      82
+    ],
+    "session-log-download": [
+      27,
+      44,
+      45,
+      46,
+      52,
+      57,
+      58,
+      59,
+      63,
+      66
+    ],
+    "download": [
+      1,
+      27,
+      36,
+      44,
+      45,
+      46,
+      52,
+      57,
+      58,
+      59
+    ]
+  },
+  "packages/session-query/session-log-export/src/client/controller.ts": {
+    "includeDescendants": [
+      116
+    ],
+    "HEAD": [
+      118
+    ],
+    "download": [
+      1,
+      8,
+      10,
+      19,
+      32,
+      33,
+      40,
+      42,
+      43,
+      45
+    ]
+  },
+  "packages/session-query/session-log-export/src/archive.ts": {
+    "attachments-missing.txt": [
+      428
+    ],
+    "compression": [
+      39,
+      631,
+      640,
+      673
+    ]
+  },
+  "packages/client/ui-commands/src/client/service.ts": {
+    "unknown or malformed command": [
+      427
+    ],
+    "executeCommandLine": []
+  },
+  "apps/desktop-host/src/index.ts": {
+    "DesktopAuthentication": [
+      18,
+      19,
+      36,
+      159
+    ],
+    "ctx.plugin": [
+      159
+    ]
+  },
+  "packages/host/authentication-desktop/src/index.ts": {
+    "dsh-desktop-session": [
+      33
+    ],
+    "authenticate": [
+      27
+    ],
+    "owner": [
+      11,
+      21,
+      25
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T11:13:28.598352Z",
+  "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T10:56:56.553267+00:00",
+    "mtime_ns": 1795949816553266687,
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "size_bytes": 59335328,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:13:14.125846Z"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": null,
+  "drive_error": "OCR did not locate bottom activity stats pill",
+  "finished_at": "2026-11-29T11:13:38.790211Z",
+  "launched_at": "2026-11-29T11:13:15.450717Z",
+  "ocr_detected": {
+    "activity": null,
+    "context": null,
+    "usage": {
+      "h": 14.000000000000012,
+      "lower": "9 19k tok \u2022 cache hit 94%",
+      "relx": 700.0000016399999,
+      "rely": 797.99999994,
+      "screen_x": 942.0000016399999,
+      "screen_y": 994.99999994,
+      "text": "9 19K tok \u2022 Cache hit 94%",
+      "w": 163.99999999999991,
+      "x": 700.0000016399999,
+      "y": 797.99999994
+    }
+  },
+  "pid": 86208,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 74327,
+      "captured_at": "2026-11-29T11:13:28.840042Z",
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "1c6b8771b4351a939c021cd3f3d7892f47542fd9657317cfa5aed309b3da7021",
+      "window_id": "1750"
+    },
+    {
+      "bytes": 74327,
+      "captured_at": "2026-11-29T11:13:32.970195Z",
+      "file": "screenshots/01-seeded-session.png",
+      "sha256": "1c6b8771b4351a939c021cd3f3d7892f47542fd9657317cfa5aed309b3da7021",
+      "window_id": "1750"
+    }
+  ],
+  "status": "runtime-completed"
+}

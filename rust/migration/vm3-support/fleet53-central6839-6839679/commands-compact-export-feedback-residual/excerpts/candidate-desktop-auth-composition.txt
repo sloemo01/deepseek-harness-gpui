@@ -1,0 +1,113 @@
+160:         Err(code) => return Ok(code),
+161:     };
+162:     for warning in &runtime.warnings {
+163:         tracing::warn!("{warning}");
+164:     }
+165:     runtime.log_composition_diff();
+166: 
+167:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+168:     let mut router = RpcRouter::new(Arc::new(admission));
+169:     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+170:     let default_model = runtime
+171:         .booted
+172:         .runtime
+173:         .get::<AgentDefaultModelConfig>("agentDefaultModel");
+174:     let agent_presets =
+175:         runtime
+176:             .booted
+177:             .runtime
+178:             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+179:     let permission_presets = runtime.permission_presets.clone();
+180:     let plugin_manager = runtime
+181:         .booted
+182:         .runtime
+183:         .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+184:         dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+185:     );
+186:     let gateway = match async {
+187:         let tools = runtime
+188:             .booted
+189:             .runtime
+190:             .get::<ToolRegistry>("tools")
+191:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+192:         let agents = runtime
+193:             .booted
+194:             .runtime
+195:             .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+196:             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+197:         install_desktop_remote(
+198:             &mut router,
+199:             &backend_state_root,
+200:             llm_runtime,
+201:             default_model,
+202:             agent_presets,
+203:             permission_presets,
+204:             plugin_manager,
+205:             Some((tools, (*agents).clone())),
+206:         )
+207:         .await
+208:     }
+209:     .await
+210:     {
+211:         Ok(gateway) => gateway,
+212:         Err(error) => {
+213:             runtime.mark_transport_failed();
+214:             let message = format!("dsh desktop host Remote composition failed: {error:#}");
+215:             runtime.shutdown().await;
+216:             events
+217:                 .send(HostEvent::Fatal {
+218:                     message,
+219:                     diagnostic: None,
+220:                 })
+221:                 .await?;
+222:             return Ok(ExitCode::FAILURE);
+223:         }
+224:     };
+225:     if let Some(authorization) = runtime
+226:         .booted
+227:         .runtime
+228:         .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+229:         "authorization",
+230:     ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+231:     {
+232:         runtime.mark_transport_failed();
+233:         let message = format!("dsh desktop host authorization composition failed: {error:#}");
+234:         runtime.shutdown().await;
+235:         events
+236:             .send(HostEvent::Fatal {
+237:                 message,
+238:                 diagnostic: None,
+239:             })
+240:             .await?;
+241:         return Ok(ExitCode::FAILURE);
+242:     }
+243:     // The booted profile owns the plugin-manager service; the Host exposes its
+244:     // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+245:     // subscribed clients before the transport opens.
+246:     let plugin_composition =
+247:         compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+248:     if let Err(error) = plugin_composition {
+249:         runtime.mark_transport_failed();
+250:         let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+251:         runtime.shutdown().await;
+252:         events
+253:             .send(HostEvent::Fatal {
+254:                 message,
+255:                 diagnostic: None,
+256:             })
+257:             .await?;
+258:         return Ok(ExitCode::FAILURE);
+259:     }
+260:     let router = router.with_gateway(gateway);
+261:     // Plugin routes registered on the composition's `webServer` service serve
+262:     // through the same listener, exactly as the oracle's single node server.
+263:     let host_webserver = runtime
+264:         .booted
+265:         .runtime
+266:         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+267:     let state = Arc::new(match host_webserver.clone() {
+268:         Some(webserver) => HostState::new(router).with_webserver(webserver),
+269:         None => HostState::new(router),
+270:     });
+271:     let (stop, stopped) = oneshot::channel::<()>();
+272:     let server = tokio::spawn(serve_until(

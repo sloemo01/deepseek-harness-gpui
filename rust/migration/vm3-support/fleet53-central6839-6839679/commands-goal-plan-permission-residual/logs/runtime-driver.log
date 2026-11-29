@@ -1,0 +1,5 @@
+probe_start=2026-11-29T10:59:50Z
+{"pid": 98392, "launch_at": "2026-11-29T10:59:50Z"}
+{"events": [{"type": "starting", "runId": "4cde57b4-1291-40f2-bddc-0df1e990b9a6"}, {"type": "ready", "url": "http://127.0.0.1:57221"}], "url": "http://127.0.0.1:57221", "poll": null, "ready_at": "2026-11-29T11:00:08Z"}
+{"done": true, "pid": 98392, "poll": 0, "end_at": "2026-11-29T11:00:09Z"}
+probe_end=2026-11-29T11:00:10Z rc=0

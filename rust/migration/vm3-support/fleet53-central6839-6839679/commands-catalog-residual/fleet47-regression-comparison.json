@@ -1,0 +1,53 @@
+{
+  "comparison_generated_for": "fleet47-pass-to-fleet53-candidate regression context; older evidence is contextual only",
+  "fleet47_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "fleet47_command_runtime_lines": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2788:    command_runtime: Arc<CommandRuntime>,",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3266:        let command_runtime = Arc::new(CommandRuntime::new());",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3271:            &command_runtime,",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3301:            command_runtime,",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3459:            .command_runtime",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3474:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3475:        self.command_runtime.clone()",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:5669:                encode(backend.command_runtime().list(Some(&scope)))",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1187:            let no_command_runtime = runtime_with(",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1192:            no_command_runtime.start(\"check\").unwrap();",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1193:            let view = settled(&no_command_runtime).await;",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1200:            no_command_runtime.dispose().await;",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:314:        let command_runtime = Arc::new(CommandRuntime::new());",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let mirror = CommandRuntimeMirror::new(command_runtime.clone());",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:341:        let execution = command_runtime"
+  ],
+  "candidate_command_runtime_lines": [
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2283:    command_runtime: Arc<CommandRuntime>,",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2672:            command_runtime: Arc::new(CommandRuntime::new()),",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2772:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2773:        self.command_runtime.clone()",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:5415:                encode(backend.command_runtime().list(Some(&scope)))",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1187:            let no_command_runtime = runtime_with(",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1192:            no_command_runtime.start(\"check\").unwrap();",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1193:            let view = settled(&no_command_runtime).await;",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/connector/cli-account/src/units/u028a/runtime.rs:1200:            no_command_runtime.dispose().await;",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let command_runtime = Arc::new(CommandRuntime::new());",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:316:        let mirror = CommandRuntimeMirror::new(command_runtime.clone());",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:342:        let execution = command_runtime",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:369:            assert_eq!(command_runtime.list(Some(&ScopeKey::preset(key))).len(), 1);",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:372:        assert!(command_runtime.list(None).is_empty());",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:373:        assert!(command_runtime.list(Some(&ScopeKey::preset(1))).is_empty());",
+    "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:374:        assert!(command_runtime.list(Some(&ScopeKey::preset(2))).is_empty());"
+  ],
+  "fleet47_register_oracle_command_catalog_lines": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3270:        let command_registrations = crate::command_handlers::register_oracle_command_catalog(",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/command_handlers.rs:763:pub fn register_oracle_command_catalog("
+  ],
+  "candidate_register_oracle_command_catalog_lines": [],
+  "candidate_command_handlers_exists": false,
+  "fleet47_command_handlers_exists": true,
+  "interpretation": "fleet47/fleet48 populated the backend-owned registry through register_oracle_command_catalog before endpoint exposure. Candidate 6839679c (and its parent d99b546b) removed that handwritten registration module but did not inject the booted profile commands service into BrowserBackend/install_desktop_remote, leaving the endpoint registry empty.",
+  "fleet48_commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "fleet48_register_oracle_command_catalog_lines": [
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/backend.rs:3278:        let command_registrations = crate::command_handlers::register_oracle_command_catalog(",
+    "95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/web/src/command_handlers.rs:763:pub fn register_oracle_command_catalog("
+  ]
+}

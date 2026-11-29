@@ -1,0 +1,260 @@
+     1	//! Browser tab controller and Session-scoped persisted state.
+     2	
+     3	use std::cell::RefCell;
+     4	use std::collections::BTreeMap;
+     5	use std::rc::Rc;
+     6	
+     7	use super::frame::{BrowserFrameState, MemoryBrowserFrame, empty_browser_frame};
+     8	use super::model::{
+     9	    BrowserAddressFailure, BrowserTabState, BrowserTarget, current_browser_target,
+    10	    parse_browser_address,
+    11	};
+    12	
+    13	/// Live tab state; navigation comes from its provider and draft validation stays local.
+    14	#[derive(Clone, Debug, PartialEq, Eq)]
+    15	pub struct BrowserControllerState {
+    16	    pub frame: BrowserFrameState,
+    17	    /// Saved address offered for explicit restoration before any page has been requested.
+    18	    pub restore_target: Option<BrowserTarget>,
+    19	    pub address_failure: Option<BrowserAddressFailure>,
+    20	    pub address_revision: u64,
+    21	}
+    22	
+    23	/// Serializable per-tab browser snapshots.
+    24	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+    25	pub struct BrowserState {
+    26	    pub by_tab: BTreeMap<String, BrowserTabState>,
+    27	}
+    28	
+    29	impl BrowserState {
+    30	    pub fn replace(&mut self, tab_id: &str, state: BrowserTabState) {
+    31	        self.by_tab.insert(tab_id.to_owned(), state);
+    32	    }
+    33	
+    34	    pub fn forget(&mut self, tab_id: &str) {
+    35	        self.by_tab.remove(tab_id);
+    36	    }
+    37	}
+    38	
+    39	/// Shared store handle used while the slot-store migration seam is assembled.
+    40	pub type SharedBrowserStore = Rc<RefCell<BrowserState>>;
+    41	
+    42	/// Owns input validation, restore behavior, persistence checkpoints and page lifetime.
+    43	pub struct BrowserController {
+    44	    tab_id: String,
+    45	    application_origin: String,
+    46	    frame: MemoryBrowserFrame,
+    47	    store: SharedBrowserStore,
+    48	    checkpoint: Option<BrowserTabState>,
+    49	    restore_target: Option<BrowserTarget>,
+    50	    address_failure: Option<BrowserAddressFailure>,
+    51	    address_revision: u64,
+    52	    started: bool,
+    53	    disposed: bool,
+    54	}
+    55	
+    56	impl BrowserController {
+    57	    pub fn new(
+    58	        tab_id: impl Into<String>,
+    59	        application_origin: impl Into<String>,
+    60	        initial: Option<BrowserTabState>,
+    61	        store: SharedBrowserStore,
+    62	    ) -> Self {
+    63	        let checkpoint = initial.clone();
+    64	        Self {
+    65	            tab_id: tab_id.into(),
+    66	            application_origin: application_origin.into(),
+    67	            frame: MemoryBrowserFrame::new(initial),
+    68	            store,
+    69	            restore_target: current_browser_target(checkpoint.as_ref()).cloned(),
+    70	            checkpoint,
+    71	            address_failure: None,
+    72	            address_revision: 0,
+    73	            started: false,
+    74	            disposed: false,
+    75	        }
+    76	    }
+    77	
+    78	    pub fn state(&self) -> BrowserControllerState {
+    79	        BrowserControllerState {
+    80	            frame: if self.disposed {
+    81	                empty_browser_frame()
+    82	            } else {
+    83	                self.frame.state()
+    84	            },
+    85	            restore_target: self.restore_target.clone(),
+    86	            address_failure: self.address_failure,
+    87	            address_revision: self.address_revision,
+    88	        }
+    89	    }
+    90	
+    91	    /// Persist the restored checkpoint when the body mounts, even before navigation starts.
+    92	    pub fn mount(&mut self) {
+    93	        self.publish_checkpoint();
+    94	    }
+    95	
+    96	    /// Consume initial navigation once; a saved checkpoint alone never starts a page.
+    97	    pub fn start(&mut self, initial_url: Option<&str>) {
+    98	        if self.started || self.disposed {
+    99	            return;
+   100	        }
+   101	        self.started = true;
+   102	        if let Some(initial_url) = initial_url {
+   103	            self.load_url(initial_url);
+   104	        }
+   105	    }
+   106	
+   107	    /// Validate an address before navigation, publishing invalid input for correction.
+   108	    pub fn load_url(&mut self, value: &str) {
+   109	        if self.disposed {
+   110	            return;
+   111	        }
+   112	        match parse_browser_address(value, Some(&self.application_origin)) {
+   113	            Ok(target) => {
+   114	                self.command();
+   115	                self.frame.load_url(target);
+   116	                self.after_frame_change(true);
+   117	            }
+   118	            Err(reason) => self.address_failed(reason),
+   119	        }
+   120	    }
+   121	
+   122	    /// Load the saved address only after an explicit restore action.
+   123	    pub fn restore(&mut self) {
+   124	        if let Some(target) = self.restore_target.clone() {
+   125	            self.load_url(&target.url);
+   126	        }
+   127	    }
+   128	
+   129	    pub fn go_back(&mut self) {
+   130	        if self.disposed {
+   131	            return;
+   132	        }
+   133	        self.command();
+   134	        self.frame.go_back();
+   135	        self.after_frame_change(true);
+   136	    }
+   137	
+   138	    pub fn go_forward(&mut self) {
+   139	        if self.disposed {
+   140	            return;
+   141	        }
+   142	        self.command();
+   143	        self.frame.go_forward();
+   144	        self.after_frame_change(true);
+   145	    }
+   146	
+   147	    /// Restore a saved address, or reload the already requested page.
+   148	    pub fn reload(&mut self) {
+   149	        if self.restore_target.is_some() {
+   150	            self.restore();
+   151	            return;
+   152	        }
+   153	        if self.disposed {
+   154	            return;
+   155	        }
+   156	        self.command();
+   157	        self.frame.reload();
+   158	        self.after_frame_change(true);
+   159	    }
+   160	
+   161	    pub fn set_sandbox(&mut self, enabled: bool) {
+   162	        if self.disposed {
+   163	            return;
+   164	        }
+   165	        self.command();
+   166	        self.frame.set_sandbox(enabled);
+   167	        self.after_frame_change(false);
+   168	    }
+   169	
+   170	    /// Carrier load observation, accepted by generation inside the frame.
+   171	    pub fn handle_loaded(&mut self, revision: u64) {
+   172	        self.frame.handle_loaded(revision);
+   173	        self.after_frame_change(false);
+   174	    }
+   175	
+   176	    /// Carrier failure observation, carrying its native diagnostic when available.
+   177	    pub fn handle_load_failed(
+   178	        &mut self,
+   179	        revision: u64,
+   180	        code: Option<i32>,
+   181	        description: Option<String>,
+   182	    ) {
+   183	        self.frame.handle_load_failed(revision, code, description);
+   184	        self.after_frame_change(false);
+   185	    }
+   186	
+   187	    /// Open requests emitted by a page are validated through the same allowlist.
+   188	    /// A valid URL is returned for the caller/sidebar to open as a new tab.
+   189	    pub fn open_requested(&mut self, value: &str) -> Option<String> {
+   190	        match parse_browser_address(value, Some(&self.application_origin)) {
+   191	            Ok(target) => Some(target.url),
+   192	            Err(reason) => {
+   193	                self.address_failed(reason);
+   194	                None
+   195	            }
+   196	        }
+   197	    }
+   198	
+   199	    pub fn dispose(&mut self) {
+   200	        if self.disposed {
+   201	            return;
+   202	        }
+   203	        self.disposed = true;
+   204	        self.frame.dispose();
+   205	    }
+   206	
+   207	    pub fn tab_id(&self) -> &str {
+   208	        &self.tab_id
+   209	    }
+   210	
+   211	    pub fn frame(&self) -> &MemoryBrowserFrame {
+   212	        &self.frame
+   213	    }
+   214	
+   215	    fn command(&mut self) {
+   216	        self.address_failure = None;
+   217	        self.address_revision += 1;
+   218	    }
+   219	
+   220	    fn address_failed(&mut self, reason: BrowserAddressFailure) {
+   221	        self.address_failure = Some(reason);
+   222	    }
+   223	
+   224	    fn after_frame_change(&mut self, clear_restore: bool) {
+   225	        let frame = self.frame.state();
+   226	        if frame.target.is_some() {
+   227	            if clear_restore || self.restore_target.is_some() {
+   228	                self.restore_target = None;
+   229	            }
+   230	        } else {
+   231	            self.restore_target = current_browser_target(self.checkpoint.as_ref()).cloned();
+   232	        }
+   233	        let snapshot = self.frame.navigation_state();
+   234	        self.checkpoint = Some(snapshot.clone());
+   235	        self.store.borrow_mut().replace(&self.tab_id, snapshot);
+   236	    }
+   237	
+   238	    fn publish_checkpoint(&mut self) {
+   239	        if let Some(checkpoint) = self.checkpoint.clone() {
+   240	            self.store.borrow_mut().replace(&self.tab_id, checkpoint);
+   241	        }
+   242	    }
+   243	}
+   244	
+   245	/// Own tab-occurrence controllers behind Session-scoped callbacks.
+   246	#[derive(Default)]
+   247	pub struct BrowserControllers {
+   248	    controllers: BTreeMap<String, BrowserController>,
+   249	}
+   250	
+   251	impl BrowserControllers {
+   252	    pub fn mount(
+   253	        &mut self,
+   254	        tab_id: &str,
+   255	        application_origin: &str,
+   256	        initial: Option<BrowserTabState>,
+   257	        store: SharedBrowserStore,
+   258	        initial_url: Option<&str>,
+   259	    ) -> &mut BrowserController {
+   260	        let controller = self

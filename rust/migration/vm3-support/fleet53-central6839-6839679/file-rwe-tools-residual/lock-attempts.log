@@ -1,0 +1,6 @@
+2026-11-29T11:01Z busy lane=memory-payload-node-attribution pid=4442
+2026-11-29T11:04Z busy lane=workspace-relaunch-autoselect-rpc pid=49318
+2026-11-29T11:04:58Z busy lane=right-sidebar-start-cards-residual pid=50074
+2026-11-29T11:05Z busy lane=stop-click-cancel-residual pid=18931
+2026-11-29T11:06:40Z busy lane=runtime-smoke-version-preview pid=58125
+No foreign lock was removed or stolen. This lane never launched its own dsh/dsh-gui process. Runtime wire evidence is exact-candidate cross-lane serialized evidence from stop-click-cancel-residual (same lock owner pid 18931, acquired 2026-11-29T11:05:39.700881Z, launched exact verified dsh-gpui at 2026-11-29T11:05:39.702328Z).

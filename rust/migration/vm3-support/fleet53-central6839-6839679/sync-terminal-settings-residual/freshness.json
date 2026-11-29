@@ -1,0 +1,38 @@
+{
+  "checked_at": "2026-11-29T11:04:55.491717+00:00",
+  "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_commit_matches": true,
+  "built_at": "2026-11-29T10:56:56.692688+00:00",
+  "build_exit": 0,
+  "files": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "sha256_matches_manifest": true,
+      "size": 59119360,
+      "size_matches_manifest": true,
+      "mtime_epoch": 1795949658,
+      "mtime_utc": "2026-11-29T10:54:18.657258+00:00",
+      "manifest_mtime": "2026-11-29T10:56:56.448925+00:00",
+      "mtime_exact_string_match": false
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "sha256_matches_manifest": true,
+      "size": 59335328,
+      "size_matches_manifest": true,
+      "mtime_epoch": 1795949663,
+      "mtime_utc": "2026-11-29T10:54:23.669969+00:00",
+      "manifest_mtime": "2026-11-29T10:56:56.553267+00:00",
+      "mtime_exact_string_match": false
+    }
+  },
+  "mtime_note": "sha256 and size match the manifest for both binaries; filesystem mtimes are about 2.5 minutes earlier than manifest mtime strings, so sha256 is treated as the freshness binding and the mismatch is recorded.",
+  "runtime_launch": "not performed; serialized /tmp/dsh53-runtime-lock was occupied by other fleet53 lanes at acquisition attempts through 2026-11-29T11:10:07Z",
+  "runtime_launch_time": null,
+  "screenshot_time": null,
+  "finalized_at": "2026-11-29T11:10:36.372508+00:00",
+  "runtime_note": "No dsh/dsh-gpui/app process was launched; the lock was never stolen. Exact-source static defects are decisive, so status is fail rather than runtime-blocked."
+}

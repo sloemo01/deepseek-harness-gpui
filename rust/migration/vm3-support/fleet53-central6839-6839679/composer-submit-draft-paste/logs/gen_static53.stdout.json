@@ -1,0 +1,13 @@
+{
+  "checks_failed": [],
+  "changed": [],
+  "overlap": {
+    "submit-routing": [],
+    "execute-command": [],
+    "ordinary-admission": [],
+    "input-facts": [],
+    "session-install": [],
+    "new-session-draft": []
+  },
+  "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

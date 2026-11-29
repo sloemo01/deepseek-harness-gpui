@@ -1,0 +1,365 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-icons-geometry-residual",
+  "artifact_files": [
+    {
+      "bytes": 26912,
+      "path": "__pycache__/runtime_probe.cpython-312.pyc",
+      "sha256": "8dabb4488e6d0c505d00cfa4d6637aad74639eba3a282cd0abec6951d9e03c7a"
+    },
+    {
+      "bytes": 497,
+      "path": "binary-verification.json",
+      "sha256": "aab530e2c8377114ec5651406b9b9b5ce959d25a3e2370b7d943283384f93ba2"
+    },
+    {
+      "bytes": 2970,
+      "path": "commands.txt",
+      "sha256": "75caaa10c0658967e87916d8456973f67ca33cff3fabf15a7c7667a210493caa"
+    },
+    {
+      "bytes": 53000,
+      "path": "corroborating-crops/exact-candidate-hero-composer-memory-boot-crop.png",
+      "sha256": "62f3ae950e7be868c130f850f1179c9a058cc8724154e89172263404f2bdc03f"
+    },
+    {
+      "bytes": 22672,
+      "path": "corroborating-crops/exact-candidate-hero-control-row-memory-boot-crop.png",
+      "sha256": "1c784da817c11a04499e7d0bfa070350a450d6203907767f070ac876d6656fee"
+    },
+    {
+      "bytes": 35810,
+      "path": "corroborating-crops/exact-candidate-hero-workspace-area-memory-boot-crop.png",
+      "sha256": "a135580aabef1138c645f3620341c80ea00abd561d2ac6696487c3f2d57fa5f1"
+    },
+    {
+      "bytes": 1965,
+      "path": "corroborating-runtime-provenance.json",
+      "sha256": "94d5b07d5e7a4c60977b64e630fa9b08a2799683e223d3bbd8ed8c4c9ae4a78e"
+    },
+    {
+      "bytes": 15673,
+      "path": "evidence.md",
+      "sha256": "071c83d56fa9fa08d8696f5c3fb0ff3a948ec5dd2a98e833107f770c2d253d1b"
+    },
+    {
+      "bytes": 2311,
+      "path": "excerpts/candidate-control-row-observer.txt",
+      "sha256": "e138810cc352c1bca716eed636f0f2192c030e7bf0a24e64006f4634fb616bae"
+    },
+    {
+      "bytes": 1805,
+      "path": "excerpts/candidate-icon-renderer.txt",
+      "sha256": "78f3001e1a25b3f7e23e2e39fa9127dee56cc98f6d1a96093b12e201eadb8c73"
+    },
+    {
+      "bytes": 8011,
+      "path": "excerpts/candidate-icons-exact-stop-plus-send.txt",
+      "sha256": "c8b0a1b4d89dfc669d916dd248311f97cff940e4db93b669169ec2ef1de46c68"
+    },
+    {
+      "bytes": 8340,
+      "path": "excerpts/candidate-inputbar-facts-buttons.txt",
+      "sha256": "a7e5612c3ac527f3949c5dedd352b5a4617444190d337ea25cc271beda81121c"
+    },
+    {
+      "bytes": 12995,
+      "path": "excerpts/candidate-inputbar-input-layout.txt",
+      "sha256": "5e53152e5a678c848fe7e63f47714cfab82eac61fd31edec35f532a299969ce9"
+    },
+    {
+      "bytes": 1243,
+      "path": "excerpts/candidate-layout-width.txt",
+      "sha256": "7a0186bff755eeef21ab1468c5b5a9f9198fb8966e8bab97059adb7520f1c2ff"
+    },
+    {
+      "bytes": 2861,
+      "path": "excerpts/candidate-main-composer-slots.txt",
+      "sha256": "3f5b21d754861e68244666898dc52a267ecdc3a92d7693d4276f96903458d180"
+    },
+    {
+      "bytes": 5855,
+      "path": "excerpts/candidate-main-hero-row.txt",
+      "sha256": "564ca902622f8e9980aadbf254fa02fdc0af3df0ae3fef7faeee18c4103da5b6"
+    },
+    {
+      "bytes": 835,
+      "path": "excerpts/candidate-main-permission.txt",
+      "sha256": "1f42bcb68fccf86b65ac4240e616ebfe73c4fb16d1940fe78a074b37d0946d56"
+    },
+    {
+      "bytes": 4024,
+      "path": "excerpts/candidate-model-domain-trigger.txt",
+      "sha256": "89c08ae9ee3034c0e958755fe014317858f8b417f5258017b345b0412f42e99d"
+    },
+    {
+      "bytes": 2375,
+      "path": "excerpts/candidate-model-picker-trigger.txt",
+      "sha256": "ab766840d7960f3d2382e9171732b527788b4873315f675df3554e9656a29d3c"
+    },
+    {
+      "bytes": 440,
+      "path": "excerpts/candidate-width-model.txt",
+      "sha256": "47e1d1a1fc69ba41f3c2b348fa69bd86d0521fc51f78d6d622463bbe25a82d48"
+    },
+    {
+      "bytes": 1868,
+      "path": "excerpts/oracle-control-row-layout.txt",
+      "sha256": "43535425ba8fda9084e36b915d2f399e6205cdc26e75eff6da5fe768d488f3b6"
+    },
+    {
+      "bytes": 549,
+      "path": "excerpts/oracle-hero-row-css.txt",
+      "sha256": "91ac65d9ab9ec87a39c239c8ca1142ff3b278ab593506e382507a6d1feeeb31c"
+    },
+    {
+      "bytes": 1176,
+      "path": "excerpts/oracle-hero-row.txt",
+      "sha256": "369e91ce9289cbbd38598955332cdd1bc02592294c0da7f3f5a4cb3308b0a450"
+    },
+    {
+      "bytes": 5907,
+      "path": "excerpts/oracle-inputbar-css.txt",
+      "sha256": "793e69b217f41ca4eb8689b48a7db71683db34a5133bbc4fbb61ab03eaf48440"
+    },
+    {
+      "bytes": 6663,
+      "path": "excerpts/oracle-inputbar.txt",
+      "sha256": "a45404942064b1087c5ded5b3981f33d6096fba027aac67dee9d18bd29385a16"
+    },
+    {
+      "bytes": 491,
+      "path": "excerpts/oracle-model-css.txt",
+      "sha256": "51a225859c4e3ab4640463c62b429a8df24956693c8b53114ccd4fbd53b2d39b"
+    },
+    {
+      "bytes": 597,
+      "path": "excerpts/oracle-model-trigger.txt",
+      "sha256": "7a1d6f9a353283bcd3299849ffcee87feef8d7d8b145624847648a55d3f1ea25"
+    },
+    {
+      "bytes": 624,
+      "path": "excerpts/oracle-permission-css.txt",
+      "sha256": "f50fc1f0d56bab28eee59c9c36104fba158e749f810295088fbd16ce8207a16f"
+    },
+    {
+      "bytes": 19070,
+      "path": "fleet45-to-candidate-relevant-diff.txt",
+      "sha256": "b91c356a0bf33642ec960e7492c103f94c2313d838ec10c94a2ec07827e30910"
+    },
+    {
+      "bytes": 51,
+      "path": "logs/dsh-gpui.stderr.log",
+      "sha256": "8683cce8aa2cc782d455a76290eb2d0fb32bbdd712f52b76773bcbba911a69a1"
+    },
+    {
+      "bytes": 83,
+      "path": "logs/dsh-gpui.stdout.log",
+      "sha256": "86b5fb59403b7750e7951bde7bbba174886d1efc323fae87ea42f1956783bcdf"
+    },
+    {
+      "bytes": 3432,
+      "path": "logs/runtime-actions-pass1-misclick.jsonl",
+      "sha256": "ffbd42a1c3a885b8a2d4030ad3f6b7374a356a1048526a6fb46cf2113e516bdb"
+    },
+    {
+      "bytes": 3521,
+      "path": "logs/runtime-actions.jsonl",
+      "sha256": "5e615536bb4d25ab2c0c993329b8ed550b43cbb2f0833bd1bba6db79b95e1603"
+    },
+    {
+      "bytes": 2974,
+      "path": "macgui.py",
+      "sha256": "fa42358b2c42bfccf74c78973fa9dfc9b15eb98cc031a5b21a2e8e76d76ead2d"
+    },
+    {
+      "bytes": 14934,
+      "path": "oracle-crops/oracle-hero-composer-crop.png",
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "bytes": 18290,
+      "path": "oracle-crops/oracle-hero-control-row-crop.png",
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "bytes": 10975,
+      "path": "oracle-crops/oracle-hero-workspace-row-crop.png",
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "bytes": 91304,
+      "path": "oracle-hero-composer-4b399c39.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "bytes": 11303,
+      "path": "pass-fail-matrix.csv",
+      "sha256": "ae1b83f25091a9ec145ee8d527c080d17ba71cd42ebba2841878ce43d5dd4db5"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2688,
+      "path": "runtime-results-pass1-misclick.json",
+      "sha256": "427efa306a3137b8a5f25acfc80c4d904f30fb842649dc515c2c7ec2e595b5f7"
+    },
+    {
+      "bytes": 2688,
+      "path": "runtime-results.json",
+      "sha256": "5646666ecdaaeadb19925f38ebc1918976d6c0e68d901578466c7c5c11898143"
+    },
+    {
+      "bytes": 15046,
+      "path": "runtime_probe.py",
+      "sha256": "fcd891ec25f9cb7c0c25593bd5b4a20069467b97c5b9552ab71eb594d56c410c"
+    },
+    {
+      "bytes": 171716,
+      "path": "screenshots/00-hero-initial-1440x900.png",
+      "sha256": "21f5927c782ef9bd69c231b46c36bebefea8c0d52f4a355b0712661677a1ad5d"
+    },
+    {
+      "bytes": 171716,
+      "path": "screenshots/01-active-docked-composer.png",
+      "sha256": "21f5927c782ef9bd69c231b46c36bebefea8c0d52f4a355b0712661677a1ad5d"
+    },
+    {
+      "bytes": 168170,
+      "path": "screenshots/02-active-claim-hint.png",
+      "sha256": "c8162ceb8b048210cc026f58c83edfd234ca9822fc638bb17975ec94011289ad"
+    },
+    {
+      "bytes": 41457,
+      "path": "screenshots/03-active-narrow-composer.png",
+      "sha256": "1a2e3f6032c0548be17b19519f8bc2af7695ef4abc727c45e5a2a573047f005e"
+    },
+    {
+      "bytes": 103076,
+      "path": "screenshots/04-new-hero-after-session.png",
+      "sha256": "c9c7c4690ac0ad2fe4be06d9b5ded74943a47f4431e046a70ff4e4a27fd853b5"
+    },
+    {
+      "bytes": 20050,
+      "path": "screenshots/pass1-hero-composer-crop.png",
+      "sha256": "c3b992e0e1035ea39a40594fbf15a71a5b0e7691b00ea63e240db51b3b5ba674"
+    },
+    {
+      "bytes": 171444,
+      "path": "screenshots/pass1-hero-initial-1440x900.png",
+      "sha256": "ffca78f92118a2bf478c4ca76a0deb06eb7476cc5bd920ba58ea8a79ac534f0d"
+    },
+    {
+      "bytes": 15366,
+      "path": "screenshots/pass1-hero-workspace-composer-crop.png",
+      "sha256": "fe17681f1516a9dcc2eac5af5c89e3fc51f5c1b00efc432a165126e64d338655"
+    },
+    {
+      "bytes": 23195,
+      "path": "screenshots/runtime2-hero-composer-crop.png",
+      "sha256": "b395e863e5f78eade1ccf05eba25a16fd51a1c5e574662d6112936d3c96b2e45"
+    },
+    {
+      "bytes": 16077,
+      "path": "screenshots/runtime2-hero-workspace-composer-crop.png",
+      "sha256": "0ea2d63a0047e109ad14025c3722abbd85130c0ebf6afeaef0c440580e060281"
+    },
+    {
+      "bytes": 1646,
+      "path": "seed-settings.json",
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    },
+    {
+      "bytes": 18969,
+      "path": "static-matrix.json",
+      "sha256": "c203fb5bad00a3a0b1169e53156e6bbc1742dfe5e0fc106594a52fdfe649980d"
+    },
+    {
+      "bytes": 213,
+      "path": "static-validate.log",
+      "sha256": "22f5924ac852477a9f2dbb13cb3f37abfe641178c09ba4bfcbb556d579cd46e8"
+    },
+    {
+      "bytes": 24118,
+      "path": "validate_static.py",
+      "sha256": "36c7bf03b69b906a4f7741b0d2b485ebdba1816c5e1a50c2f5b5d09c02cade2e"
+    }
+  ],
+  "binary": {
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "mtime_utc": "2026-11-29T10:56:56.553267Z",
+    "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true
+  },
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 12,
+  "defect_ids": [
+    "defect-sending-progress-cursor-residual",
+    "defect-spinner-reduced-motion-residual",
+    "defect-compact-row-gap-container-residual",
+    "defect-empty-hero-dock-height",
+    "defect-claim-hint-placement",
+    "defect-plan-seat-unwired",
+    "defect-hero-agent-preset-row-split",
+    "defect-control-row-model-compaction-not-driven",
+    "defect-permission-compact-hardcoded-off",
+    "defect-model-trigger-icon-seat-visible-always-present",
+    "defect-stop-glyph-wrong-asset",
+    "defect-stop-primary-keepfocus-regression"
+  ],
+  "evidence": {
+    "commands": "commands.txt",
+    "corroborating_runtime": "corroborating-runtime-provenance.json",
+    "csv_matrix": "pass-fail-matrix.csv",
+    "evidence_md": "evidence.md",
+    "oracle_screenshot_sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+    "runtime_results": "runtime-results.json",
+    "static_matrix": "static-matrix.json"
+  },
+  "fixed_or_stale_notes": [
+    "model trigger invalid blank key fixed to valid data-outline, but unconditional visible normal-state icon remains a defect",
+    "fleet45 hardcoded reduced-motion false citation is stale after refactor; no reduced-motion fact/branch exists and spinner remains 800ms",
+    "model seat wiring remains fixed"
+  ],
+  "fleet45_counts": {
+    "fixed_remains_pass": 10,
+    "new_regression": 1,
+    "residual": 10,
+    "residual_changed": 1,
+    "unchanged_pass": 3
+  },
+  "generated_at": "2026-11-29T11:16:38.007265Z",
+  "headline": "FAIL: 10 fleet45 composer geometry/icon/mode-row defects remain residual, one model-trigger defect is residual-changed (valid visible data glyph rather than blank seat), and one stop/primary keepFocus regression is new at 6839679c.",
+  "lane": "composer-icons-geometry-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 13,
+  "runtime": {
+    "corroborating_runtime": "memory-payload-node-attribution exact binary launch 2026-11-29T11:01:18.736628Z, screenshot 2026-11-29T11:01:54.418950Z; crop visibly shows leading data glyph before Select model",
+    "interaction_caveat": "early blank hero remained workspace-trigger/inert during the short probe, so submission/claim-hint interactions are not used as proof; hero screenshots remain exact-candidate runtime evidence",
+    "launch_utc": "2026-11-29T11:13:02.727910Z",
+    "lock_acquired_utc": "2026-11-29T11:13:02.723896Z",
+    "lock_released_utc": "2026-11-29T11:13:15.449354Z",
+    "own_probe_status": "completed",
+    "own_process_launched": true,
+    "pid": 85983,
+    "screenshot_times": [
+      "2026-11-29T11:13:04.843705Z",
+      "2026-11-29T11:13:08.810543Z",
+      "2026-11-29T11:13:10.431953Z",
+      "2026-11-29T11:13:11.964599Z",
+      "2026-11-29T11:13:14.419717Z"
+    ]
+  },
+  "status": "fail"
+}

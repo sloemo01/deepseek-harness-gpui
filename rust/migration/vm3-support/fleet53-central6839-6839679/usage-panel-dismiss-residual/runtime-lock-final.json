@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-11-29T11:00:35.198685Z",
+  "decision": "runtime GUI/app probe not launched; lock is owned by another lane and this lane never steals it",
+  "entries": [
+    "owner",
+    "pid"
+  ],
+  "owner_raw_utf8": "lane=commands-goal-plan-permission-residual\npid=96307\nacquired_at=2026-11-29T10:59:24Z\nstale_dead_pid_85948_removed=yes\n",
+  "path": "/tmp/dsh53-runtime-lock",
+  "pid_process_alive": true,
+  "pid_raw_utf8": "96307\n",
+  "present": true
+}

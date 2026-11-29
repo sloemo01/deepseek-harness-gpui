@@ -1,0 +1,258 @@
+{
+  "lane": "slash-catalog-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/slash-catalog-residual",
+  "defect_count": 10,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "generated_at": "2026-11-29T11:10:37.316Z",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": "Fail: all 10 fleet45 slash-catalog defects remain residual at exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f; no new slash-catalog defect identified. The exact GPUI slash surface is byte-identical to fleet52 c9ff5b75 (main.rs, Cargo.toml, u078a, u141b, and u144b hashes unchanged), so central6839 backend/visual-parity work did not wire the oracle catalog into GPUI. /file and /model remain absent, popupSelect remains unintegrated, backend-supplied definitionId is dropped, catalogs remain fetch-once/permanently empty after first failure, skills are merged/deduped, fuzzy ranking mechanically mismatches fuzzysort, icons/canonical presentation are exact-name based, guard state is Plain/blocked:false, plus mutates drafts, and loading is aggregate. SLASH-CATALOG-011 remains fixed structurally but unreachable. Runtime GUI probing was blocked by external ownership of the mandatory runtime lock at every acquisition attempt; fresh binary hashes were verified and static exact-source evidence is decisive.",
+  "authority": "git show/git grep/git diff at exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f; oracle source read at recorded oracle head; fleet45 conclusions mechanically revalidated. Restricted surface diff fleet52 c9ff5b7565c004d124b2c523119c712b01256938..candidate is empty; see unit-hashes.txt.",
+  "defects": [
+    {
+      "id": "SLASH-CATALOG-001",
+      "fleet45": "SLASH-CATALOG-001",
+      "classification": "residual",
+      "fleet45_evolution": "changed/worsened since fleet45: the partial hard-coded /file row that existed at central028 was removed before fleet52 and remains absent",
+      "severity": "high",
+      "surface": "catalog contributions and coverage",
+      "title": "Client contribution semantics remain absent in GPUI: /model is missing and /file is entirely absent",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:238-248 appends available registered contributions with label/description/icon; packages/client/ui-conversation/src/client/apply.ts:302-310 registers /file with IconPaperclipOutlineRegular and inputHub.canPickFiles availability; packages/client/ui-model-selection/src/client/index.ts:124-164 registers /model popupSelect with IconDataOutlineRegular.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs rows come only from commands/list plus converted skills (19111-19143). Exact-candidate grep finds no name:\"file\" or name:\"model\" synthesis and no IconPaperclip/IconDataOutline reference; the only NativeCommandDescriptor construction site after the struct declaration is the skill conversion at 19130. Stale ordering keys for file/model remain at 12970/12976 but can never fire. Contrast: the separate Rust web client browser_app.rs:9409-9440 synthesizes file/model rows; GPUI does not.",
+      "impact": "The GPUI slash catalog lacks two oracle client contributions. Users cannot discover or invoke file picking or model selection through slash commands.",
+      "reproduction": "Open a session composer in dsh-gpui and type `/` with an empty query. Oracle shows file (when file picking is available) and model rows; GPUI shows neither."
+    },
+    {
+      "id": "SLASH-CATALOG-002",
+      "fleet45": "SLASH-CATALOG-002",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual; the oracle-ported library remains unwired",
+      "severity": "high",
+      "surface": "popupSelect integration",
+      "title": "popupSelect commands remain unintegrated in the GPUI slash composer despite the ui-commands library surface",
+      "oracle": "packages/client/ui-model-selection/src/client/index.ts:124-164 registers /model as kind popupSelect; packages/client/ui-commands/src/client/popup.ts implements grouped options, loading, error, confirmation, and selection semantics; permission presets use the same contribution path in the oracle composition.",
+      "rust": "Exact-candidate git grep over rust/apps/dsh-gpui finds no u144b, InputTriggerController, popupSelect/popup_select, dsh_client_ui_commands, or dsh-client-ui-commands. rust/apps/dsh-gpui/Cargo.toml has no dsh-client-ui-commands dependency. main.rs keeps hand-rolled command_menu_overlay (12911) and pick_command_candidate (12388-12408), which either rewrites an input claim token or immediately execute_command_line for a bare command.",
+      "impact": "Bare popup-backed commands cannot open their picker in GPUI; /model is absent and /permission can only follow the hand-rolled claim/execute path. All popup pending/ready/failed/retry/confirmation states are unreachable in the product.",
+      "reproduction": "Type or pick `/permission` in GPUI. Oracle opens the permission preset picker; GPUI rewrites/executes the command line through pick_command_candidate, with no popup shell."
+    },
+    {
+      "id": "SLASH-CATALOG-003",
+      "fleet45": "SLASH-CATALOG-003",
+      "classification": "residual",
+      "fleet45_evolution": "changed/worsened since fleet45: central028 definitionId/alias resolution was removed and is still absent",
+      "severity": "medium",
+      "surface": "canonical built-in identity and presentation",
+      "title": "Canonical built-in identity resolution remains removed in GPUI: definitionId is dropped and every behavior keys off exact command names",
+      "oracle": "packages/interaction/commands/src/types.ts:56-64 carries definitionId; builtin.ts:27-30 resolves canonical identity by definitionId and builtin.ts:43-49 resolves aliases without overriding exact scoped names; client presentation derives canonical labels/icons from that identity.",
+      "rust": "The backend does now expose definitionId: rust/crates/interaction/commands/src/units/u007c/types.rs:179-190 serializes definition_id camelCase, and backend.rs:5408-5416 serves the live command_runtime list. GPUI nevertheless deserializes into NativeCommandDescriptor at main.rs:1423-1428 with only name/description/input, silently discarding the wire field. Localization (12927-12942), sections/ordering (12943-12983), icons (13038-13046), exact submission matching (5173-5208), and pick tokens (12394-12407) all match only the six hard-coded English built-in names.",
+      "impact": "Renamed or scoped first-party commands lose canonical localization, ordering, artwork, typed-alias resolution, and claim spelling even though the backend already supplies the stable identity needed to implement them.",
+      "reproduction": "Serve a first-party goal command under a renamed/scoped spelling with definitionId @deepseek-ai/dsh-command-goal. Oracle recognizes canonical goal behavior through definitionId; GPUI treats the row as an unknown custom command."
+    },
+    {
+      "id": "SLASH-CATALOG-004",
+      "fleet45": "SLASH-CATALOG-004",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "high",
+      "surface": "catalog freshness and stale failure semantics",
+      "title": "Command and skill catalogs remain fetch-once-per-session caches; first failure permanently becomes an empty catalog",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:127-132 invalidates on commands/change, agent-preset/selected, and connection/reset; packages/client/ui-skill/src/client/index.ts:151-160 evicts/aborts failed entries and 250-255 invalidates on preset/plugin/connection changes.",
+      "rust": "main.rs:12209-12210 returns whenever a command entry exists; 12226-12227 inserts Vec::new() on commands/list error. Skill loading has the same shape at 12249-12261 with unwrap_or_default. Exact-source grep finds zero command_catalog.remove/clear, skill_catalog.remove/clear, commands/change, or agent-preset/selected in main.rs; the connection/reset branch at 7294-7295 only notifies goal_activation_bus. The backend now forwards commands/change events, but GPUI has no listener.",
+      "impact": "A transient first RPC failure leaves a permanently empty slash catalog after recovery. Commands or skills installed/removed, preset changes, plugin changes, and reconnects never refresh the in-session menu.",
+      "reproduction": "Make the first commands/list RPC fail, restore the backend, and reopen `/` in the same GPUI session: the cached empty vector is returned forever. Alternatively install a command or skill mid-session; it never appears."
+    },
+    {
+      "id": "SLASH-CATALOG-005",
+      "fleet45": "SLASH-CATALOG-005",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "medium",
+      "surface": "skill grouping and duplicate semantics",
+      "title": "Skills remain merged into the command vector and same-name skills are dropped instead of forming an independent source group",
+      "oracle": "packages/client/ui-skill/src/client/index.ts:167-177 registers an independent slash source named skill with order 2; ui-input-trigger core/menu.ts keeps one generation-gated group per source.",
+      "rust": "main.rs:19115-19138 appends converted skills into the same commands vector, and 19118-19119 explicitly skips a skill when any command has the same name. The oracle-ported independent skill_menu.rs exists under the unwired ui-commands crate but is unreachable from GPUI.",
+      "impact": "Commands/Skills grouping and duplicate visibility diverge. A user-invocable skill sharing a command name is invisible in GPUI.",
+      "reproduction": "Define a user-invocable skill whose name equals a host command and type `/`. Oracle renders command and skill source rows independently; GPUI keeps only the command."
+    },
+    {
+      "id": "SLASH-CATALOG-006",
+      "fleet45": "SLASH-CATALOG-006",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "high",
+      "surface": "typed-query fuzzy filtering/ranking",
+      "title": "Typed-query fuzzy ranking still differs mechanically from oracle fuzzysort",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:250-251 uses TextSearchIndex fuzzy keys [name,label]; packages/util/text-search/src/index.ts:183-230 delegates subsequence scoring to fuzzysort.",
+      "rust": "main.rs:12957-12965 uses dsh_util_text_search u078a. u078a/mod.rs is byte-identical between fleet52 c9ff5b75 and exact candidate 6839679c (sha256 26ff4699acc3e99e...) and explicitly says it approximates oracle fuzzysort with dynamic-programming sequence alignment at lines 141-147 rather than using fuzzysort. Fresh mechanical comparison artifact textsearch-comparison.json found mismatchCount=1.",
+      "impact": "The first highlighted row and ordering can differ, so Enter/Tab or mouse preselection can choose a different command than oracle for the same typed query.",
+      "reproduction": "For names [model,big-model,model-list,mxoxdxexl], query `mdl`: oracle order is [model,big-model,model-list,mxoxdxexl], Rust u078a order is [model-list,model,big-model,mxoxdxexl] (textsearch-comparison.json)."
+    },
+    {
+      "id": "SLASH-CATALOG-007",
+      "fleet45": "SLASH-CATALOG-007",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "medium",
+      "surface": "icons/artwork",
+      "title": "Slash-row icons remain incomplete: exact-name-only branches, permission still shield-outline, and no file/model glyphs",
+      "oracle": "packages/client/ui-commands/src/client/presentation.ts:40-48 maps built-ins by canonical identity, including permission PermissionIconFullAccessRegular; apply.ts:304-309 gives file IconPaperclipOutlineRegular; ui-model-selection/index.ts:129-136 gives model IconDataOutlineRegular.",
+      "rust": "main.rs:13038-13046 hard-codes exact-name string glyphs for goal/plan/feedback/compact/permission/export; permission is shield-outline rather than the oracle full-access artwork. There are no file/model branches, and renamed built-ins fall to None because canonical identity is discarded (003).",
+      "impact": "Visible artwork diverges even for rows that exist; contribution rows have no chance to use their oracle glyphs.",
+      "reproduction": "Open `/` and inspect the permission row. Oracle uses the permission full-access icon; GPUI uses shield-outline. File/model rows are absent entirely under 001."
+    },
+    {
+      "id": "SLASH-CATALOG-008",
+      "fleet45": "SLASH-CATALOG-008",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "high",
+      "surface": "blocked/frozen composer state handling",
+      "title": "Slash-trigger tracking still always runs as Plain and composer blocked is hard-coded false",
+      "oracle": "packages/client/ui-conversation/src/client/input/facade.ts:96-102 maps adjudicating/submitting/sending to frozen and tracks trigger text with that guard tier; submission force-tracks frozen state.",
+      "rust": "main.rs:18851-18857 always calls detect_trigger with GuardTier::Plain. InputBarFacts at main.rs:19050-19059 computes InputPhase::Sending/Claimed/Plain but still hard-codes blocked:false. toggle_composer_command_menu also uses Plain at 13715-13720.",
+      "impact": "The slash menu can remain or reopen during submission states that oracle freezes, and owner-blocked composer states are invisible to the trigger/input bar.",
+      "reproduction": "Open the slash menu, then submit a prompt. Oracle force-tracks frozen and dismisses/prevents trigger interaction; GPUI continues slash detection as Plain."
+    },
+    {
+      "id": "SLASH-CATALOG-009",
+      "fleet45": "SLASH-CATALOG-009",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "medium",
+      "surface": "plus/command-menu launcher behavior",
+      "title": "Plus/command-menu launcher still mutates the draft instead of opening a synthetic menu over the current selection",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:546-558 calls inputTriggers.toggleSource with a synthetic `/` hit whose span is the existing selection; it does not insert text.",
+      "rust": "main.rs:13713-13738 toggle_composer_command_menu reads the draft, appends whitespace if needed, appends `/`, and calls input.set_draft(Draft::new(&next)).",
+      "impact": "Clicking the plus/command-menu launcher dirties user text and caret/selection state; the added slash can later be submitted accidentally.",
+      "reproduction": "Enter a nonempty draft not ending in whitespace and click the plus command-menu launcher. Oracle opens the menu without editing; GPUI inserts ` /` into the draft."
+    },
+    {
+      "id": "SLASH-CATALOG-010",
+      "fleet45": "SLASH-CATALOG-010",
+      "classification": "residual",
+      "fleet45_evolution": "unchanged residual",
+      "severity": "medium",
+      "surface": "independent loading/empty generations",
+      "title": "Loading/empty remain one aggregate state instead of independent source generations",
+      "oracle": "packages/client/ui-input-trigger/src/core/menu.ts:1-15 and 82-124 keep one generation-gated group per source, settle/fail groups independently, stale-while-revalidate, and show skeletons only for pending groups with no items.",
+      "rust": "main.rs:19113-19114 ORs command_catalog_loading and skill_catalog_loading into one bool; skills are premerged into commands at 19115-19138; command_menu_overlay shows skeletons only when the combined row vector is empty at 13000-13010 and closes when the combined vector is empty at 19140-19142.",
+      "impact": "A ready command catalog cannot be shown with an independent pending Skills group; one source failure/pending state contaminates or disappears into aggregate menu state.",
+      "reproduction": "Delay only skills/list while commands/list is ready and type `/`. Oracle shows ready Commands plus a pending Skills group; GPUI shows one combined partial roster/loading state."
+    }
+  ],
+  "fixed_or_closed": [
+    {
+      "id": "SLASH-CATALOG-011",
+      "fleet45": "SLASH-CATALOG-011",
+      "classification": "fixed",
+      "fleet45_evolution": "remains fixed structurally but unreachable in GPUI",
+      "surface": "popupSelect filtering core",
+      "title": "popupSelect filtering core uses the shared text-search contract",
+      "evidence": "Exact candidate u144b/mod.rs:225-242 groups options then uses TextSearchIndex with fuzzy label keys and substring detail keys, structurally matching oracle popup.ts:99-101. u144b/mod.rs hash d858c3d8fa90e5778e68ec9352a3f892b2838f1c7da2758d0a9d608a7f5b1edb is unchanged from fleet52. It remains unreachable in GPUI because SLASH-CATALOG-002 is residual; u078a ranking mismatch remains SLASH-CATALOG-006."
+    }
+  ],
+  "new_defects": [],
+  "pass_fail_matrix": [
+    {
+      "surface": "trigger token detection (slash boundary)",
+      "status": "pass",
+      "evidence": "u141b/mod.rs byte-identical to fleet52; GPUI uses detect_trigger at main.rs:18851-18857. No slash-boundary regression identified; defect is guard tier, not token detection."
+    },
+    {
+      "surface": "inline position hides input/claim commands",
+      "status": "pass",
+      "evidence": "main.rs:12922-12925 filters input-bearing rows outside leading position, matching oracle service.ts:250 structurally."
+    },
+    {
+      "surface": "empty-query usage ordering",
+      "status": "partial",
+      "evidence": "main.rs:12967-12983 has ordering keys, but file/model rows can never be produced (001) and renamed built-ins do not use canonical identity (003)."
+    },
+    {
+      "surface": "typed query keys name/label, not description",
+      "status": "partial",
+      "evidence": "main.rs:12957-12965 uses fuzzy keys name/label structurally, but ranking algorithm mismatches fuzzysort (006)."
+    },
+    {
+      "surface": "empty/no-match menu closure",
+      "status": "pass-with-residual",
+      "evidence": "main.rs:19140-19142 closes when not loading and combined rows are empty; independent source semantics remain wrong (010)."
+    },
+    {
+      "surface": "loading skeleton presence",
+      "status": "partial",
+      "evidence": "main.rs:13000-13010 renders two skeleton bars only when combined rows are empty; no per-source pending group (010)."
+    },
+    {
+      "surface": "catalog contents host+skill+client contributions",
+      "status": "fail",
+      "evidence": "001 and 005: file/model absent; skills merged and same-name dropped."
+    },
+    {
+      "surface": "canonical built-in recognition",
+      "status": "fail",
+      "evidence": "003: backend supplies definitionId but GPUI drops it and exact-name matches everywhere."
+    },
+    {
+      "surface": "icons",
+      "status": "fail",
+      "evidence": "007."
+    },
+    {
+      "surface": "blocked/frozen state handling",
+      "status": "fail",
+      "evidence": "008."
+    },
+    {
+      "surface": "popupSelect product integration",
+      "status": "fail",
+      "evidence": "002: no ui-commands dependency/references in GPUI; hand-rolled picker executes/claims instead."
+    },
+    {
+      "surface": "popupSelect filtering core algorithm shape",
+      "status": "pass-unused",
+      "evidence": "011 fixed structurally in u144b/mod.rs:225-242 using shared TextSearchIndex over fuzzy label + substring detail, but unreachable in GPUI; shared ranking mismatch remains 006."
+    },
+    {
+      "surface": "plus launcher draft preservation",
+      "status": "fail",
+      "evidence": "009."
+    },
+    {
+      "surface": "stale/failure cache semantics",
+      "status": "fail",
+      "evidence": "004."
+    },
+    {
+      "surface": "runtime visual comparison",
+      "status": "blocked-lock",
+      "evidence": "Fresh exact-candidate binary hashes verified, but /tmp/dsh53-runtime-lock was continuously owned by other lanes at acquisition attempts; no process launched and no lock stolen. Static exact-source evidence is decisive because the GPUI slash files are byte-identical to fleet52 and defects are structural absences/wiring gaps."
+    }
+  ],
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "binary_sha256_verified": true,
+    "binary_verification_artifact": "binary-verification.json",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "runtime_status": "not-run/blocked-lock: /tmp/dsh53-runtime-lock owned by other active lanes at each acquisition attempt; lock never stolen and no dsh process launched. See runtime-lock-observations.txt. Static evidence decisive.",
+    "lock_observations_artifact": "runtime-lock-observations.txt"
+  },
+  "key_artifacts": [
+    "candidate-main-excerpts.txt",
+    "candidate-backend-web-excerpts.txt",
+    "candidate-library-excerpts.txt",
+    "oracle-excerpts.txt",
+    "exact-source-grep.txt",
+    "contribution-grep.txt",
+    "gpui-popup-grep.txt",
+    "unit-hashes.txt",
+    "fleet45-to-candidate-relevant.diffgrep",
+    "textsearch-comparison.json",
+    "binary-verification.json",
+    "runtime-lock-observations.txt"
+  ]
+}

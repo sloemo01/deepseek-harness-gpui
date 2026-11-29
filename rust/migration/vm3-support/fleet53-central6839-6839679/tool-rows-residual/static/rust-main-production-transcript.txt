@@ -1,0 +1,86 @@
+ 19767	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19768	            div()
+ 19769	                .flex()
+ 19770	                .flex_1()
+ 19771	                .min_h_0()
+ 19772	                .min_w_0()
+ 19773	                .child(self.trajectory_table.clone())
+ 19774	                .into_any_element()
+ 19775	        } else {
+ 19776	            let width = conv::chat_content_width(column);
+ 19777	            let mut terminal_rows =
+ 19778	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19779	            for row in &mut terminal_rows {
+ 19780	                if let Row::TurnStatus { seq, .. } = row {
+ 19781	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19782	                }
+ 19783	            }
+ 19784	            let browser_rows = browser_rows_tail_within(
+ 19785	                &snapshot,
+ 19786	                chat_language,
+ 19787	                self.transcript_limits.max_item_bytes,
+ 19788	                self.transcript_limits.max_items,
+ 19789	                self.transcript_limits.max_bytes,
+ 19790	            );
+ 19791	            let mut base_rows = browser_rows;
+ 19792	            base_rows.extend(terminal_rows);
+ 19793	            base_rows.sort_by_key(Row::seq);
+ 19794	            if !turn_statuses.is_empty() {
+ 19795	                let session = compaction_session
+ 19796	                    .as_ref()
+ 19797	                    .map_or("offline", |session| session.as_str());
+ 19798	                base_rows = completed_process_rows(
+ 19799	                    base_rows,
+ 19800	                    &turn_statuses,
+ 19801	                    session,
+ 19802	                    &self.process_open_rows.borrow(),
+ 19803	                    chat_locale,
+ 19804	                );
+ 19805	            }
+ 19806	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+
+ 20042	                    let process_key = match &transcript_rows[index] {
+ 20043	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20044	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20045	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20046	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20047	                        _ => None,
+ 20048	                    };
+ 20049	                    if let Some(identity) = process_key {
+ 20050	                        let key = format!("{transcript_session_key}:{identity}");
+ 20051	                        let open = shell_entity
+ 20052	                            .read(cx)
+ 20053	                            .process_open_rows
+ 20054	                            .borrow()
+ 20055	                            .contains(&key);
+ 20056	                        let entity = shell_entity.clone();
+ 20057	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20058	                            let _ = entity.update(cx, |this, cx| {
+ 20059	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20060	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20061	                                    rows.remove(index);
+ 20062	                                } else {
+ 20063	                                    rows.push_back(key.clone());
+ 20064	                                }
+ 20065	                                while rows.len() > 128 {
+ 20066	                                    rows.pop_front();
+ 20067	                                }
+ 20068	                                drop(rows);
+ 20069	                                cx.notify();
+ 20070	                            });
+ 20071	                        })
+ 20072	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20073	                        let inspect = match &transcript_rows[index] {
+ 20074	                            Row::Tool { call_id, .. } => {
+ 20075	                                let call_id = call_id.clone();
+ 20076	                                let entity = shell_entity.clone();
+ 20077	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20078	                                    let _ = entity.update(cx, |this, cx| {
+ 20079	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20080	                                    });
+ 20081	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20082	                            }
+ 20083	                            _ => None,
+ 20084	                        };
+ 20085	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20086	                    } else {

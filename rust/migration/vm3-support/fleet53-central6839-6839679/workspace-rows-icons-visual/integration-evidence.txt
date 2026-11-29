@@ -1,0 +1,18 @@
+imports/workspace construction refs in exact candidate rust/apps/dsh-gpui/src/main.rs
+   334	use dsh_client_ui_workspace::units::u165c::ordering::{
+   338	use dsh_client_ui_workspace::units::u165c::{
+   339	    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+  4692	    workspace_browser: Entity<WorkspaceBrowser>,
+  5284	        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+  5338	        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+  5339	            this.handle_workspace_browser_event(event.clone(), cx);
+ 11824	    fn handle_workspace_browser_event(
+ 11830	            WorkspaceBrowserEvent::OpenSession(session) => {
+ 11836	            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+ 11881	            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+ 11884	            WorkspaceBrowserEvent::PinSession(session_id) => {
+
+candidate commit
+6839679c8d6163bd9a392e397c242a1b385b661f
+2026-11-29T02:48:41-08:00
+Assemble the Standard prompt in its preset scope

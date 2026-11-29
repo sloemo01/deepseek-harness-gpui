@@ -1,0 +1,433 @@
+{
+  "lane": "commands-catalog-residual",
+  "status": "fail",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/commands-catalog-residual",
+  "generated_at": "2026-11-29T11:15:37.817241Z",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "defect_count": 1,
+  "summary": "Fresh exact-candidate runtime commands/list is HTTP 200 (no 404) with result.ok=true, but value=[] instead of the exact six-command oracle catalog. Exact-source inspection proves the endpoint reads a disconnected BrowserBackend-private empty CommandRuntime while composed legacy command plugins mirror into a separate profile commands runtime. New regression relative to passing fleet45/fleet47 and fleet48 source shape.",
+  "runtime": {
+    "status": "fail",
+    "binary_facts": {
+      "type": "binary_facts",
+      "at": "2026-11-29T11:11:59.622061Z",
+      "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+      "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+      "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+      "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+      "manifest_dsh_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "manifest_dsh_size": 59119360,
+      "manifest_dsh_mtime": "2026-11-29T10:56:56.448925+00:00",
+      "actual_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "actual_size": 59119360,
+      "actual_mtime_epoch": 1795949816.4489248,
+      "verified_exact_manifest_match": true,
+      "runtime_source_root": "/Users/devin/dsh-central-baea",
+      "runtime_source_root_head": "6839679c8d6163bd9a392e397c242a1b385b661f",
+      "runtime_source_root_clean": true
+    },
+    "launch_at": "2026-11-29T11:11:59.623600Z",
+    "ready_at": "2026-11-29T11:12:00.705765Z",
+    "host_url_redacted_port_present": true,
+    "session_create_status": 200,
+    "commands_list_status": 200,
+    "commands_list_result_ok": true,
+    "commands_list_not_404": true,
+    "commands_list_actual_names": [],
+    "exact_oracle_catalog_equal": false,
+    "session_id_redacted": true,
+    "shutdown_returncode": null,
+    "shutdown_note": "runner artifact-path typo occurred after both HTTP responses were captured; finally-block killed the process tree. process 84723 verified absent and temp root /tmp/dsh53-commands-catalog-u11uziil verified removed afterward.",
+    "process_84723_verified_not_running": true,
+    "temp_root_verified_removed": true,
+    "lock_acquired_at": "2026-11-29T11:11:59Z",
+    "lock_released_at": "2026-11-29T11:12:08Z",
+    "finished_at": "2026-11-29T11:14:08.258365Z"
+  },
+  "http_measurements": {
+    "session_create_status": 200,
+    "commands_list_status": 200,
+    "commands_list_not_404": true,
+    "commands_list_result_ok": true,
+    "exact_oracle_catalog_equal": false,
+    "actual_names": [],
+    "expected_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ]
+  },
+  "expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "expected": "manifest candidate 6839679c8d6163bd9a392e397c242a1b385b661f with exact sha256/size for dsh and dsh-gpui",
+      "actual": "manifest built_at 2026-11-29T10:56:56.692688+00:00; both binary hashes/sizes verified in binary-verification.json; runtime source root exact clean candidate",
+      "status": "pass"
+    },
+    {
+      "surface": "candidate embedded oracle payloads",
+      "expected": "six oracle command registrations and command registry/bundle files mechanically match the TypeScript oracle",
+      "actual": "all 9 relevant candidate embedded TypeScript/package files are byte-identical to the oracle; see candidate-oracle-file-comparison.json",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle catalog metadata",
+      "expected": "exact six registrations with oracle input normalization",
+      "actual": "all six oracle literals present and ordered compact/export/feedback/goal/permission/plan",
+      "status": "pass"
+    },
+    {
+      "surface": "candidate descriptor sort/wire shape",
+      "expected": "name-sorting and camelCase optional-field omission mirror oracle",
+      "actual": "CommandRuntime.list sorts by name; descriptor/input optional fields skip absent values",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list no-404 control flow",
+      "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+      "actual": "endpoint implemented and inventory-derived route registration present; 404 remains only for unregistered endpoint",
+      "status": "pass"
+    },
+    {
+      "surface": "profile command registration seam",
+      "expected": "legacy command plugin captures register into the profile commands service runtime",
+      "actual": "CommandsPlugin provides one runtime and CommandRuntimeMirror registers captures into that same runtime",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list exact six-command catalog",
+      "expected": "endpoint reads the same commands service runtime populated by composed legacy command plugins",
+      "actual": "BrowserBackend constructs Arc<CommandRuntime::new()> at backend.rs:2672; desktop.rs extracts tools/agents but never commands; install_desktop_remote/ProfileTooling have no commands input; the only command_runtime() call in the tree is the endpoint read, so the endpoint registry is disconnected and remains empty",
+      "status": "fail"
+    },
+    {
+      "surface": "commands/list runtime no-404",
+      "expected": "HTTP 2xx, specifically not 404",
+      "actual": "HTTP 200 OK at 2026-11-29T11:12:00.715420Z; result.ok=true",
+      "status": "pass"
+    },
+    {
+      "surface": "runtime HTTP measurement",
+      "expected": "commands/list returns HTTP 2xx (not 404) and exact oracle catalog",
+      "actual": "fresh manifest-verified dsh desktop-host launched at 2026-11-29T11:11:59.623600Z; ready 2026-11-29T11:12:00.705765Z; session/create HTTP 200; commands/list HTTP 200 (not 404) result.ok=true but value=[] instead of exact six rows",
+      "status": "fail"
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 103,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 121,
+        "name": 122,
+        "description": 123
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 194,
+        "name": 195,
+        "description": 196
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 251,
+        "name": 252,
+        "description": 253
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "input_true_only_projection": 207,
+        "descriptor": 218
+      }
+    }
+  },
+  "rust_references": {
+    "backend_endpoint": {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": {
+        "oracle_anchor": 5405,
+        "register_commands_list": 5408,
+        "live_registry_read": 5415,
+        "backend_private_empty_registry_constructed": 2672,
+        "command_runtime_getter": 2772
+      }
+    },
+    "profile_commands_service": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "lines": {
+        "provides_commands_service": 1207,
+        "creates_profile_registry": 1227,
+        "mirror_bound_to_same_profile_registry": 1209
+      }
+    },
+    "js_mirror": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "lines": {
+        "purpose": 1,
+        "mirror_command": 122,
+        "registers_into_bound_runtime": 149
+      }
+    },
+    "desktop_missing_injection": {
+      "file": "rust/apps/dsh/src/desktop.rs",
+      "lines": {
+        "gets_tools": 190,
+        "gets_agents": 195,
+        "passes_profile_tools_only": 205,
+        "install_call": 197
+      }
+    },
+    "desktop_router": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": {
+        "inventory_loop": 831,
+        "route_register": 839,
+        "missing_route_defect_comment": 826,
+        "runtime_test_only_checks_array": 2612
+      }
+    },
+    "runtime_sort": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "lines": {
+        "constructor_empty": 563,
+        "list": 669,
+        "sort_by_name": 676
+      }
+    },
+    "wire_shape": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "lines": {
+        "input_attachments_skip_none": 141,
+        "descriptor_struct": 179,
+        "descriptor_rename_camel_case": 178
+      }
+    },
+    "router_404": {
+      "file": "rust/crates/host/src/rpc.rs",
+      "lines": {
+        "lookup": 251,
+        "not_found": 254
+      }
+    },
+    "gpui_caller": {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": {
+        "commands_list_literal": 12216
+      }
+    },
+    "fallback_catalog": {
+      "file": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "lines": {
+        "shipped_host_catalog": 83,
+        "compact_row": 93,
+        "plan_row": 125
+      }
+    },
+    "bundle_activation": {
+      "file": "rust/crates/bundle/base/oracle/cordis.patch.yml and rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+      "lines": {
+        "base_command_feedback": 336,
+        "base_command_goal": 345,
+        "base_plan_mode": 348,
+        "base_command_compact": 372,
+        "base_permission_presets": 271,
+        "web_session_log_export": 68
+      }
+    },
+    "legacy_admission": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "lines": {
+        "compact": 343,
+        "feedback": 347,
+        "goal": 351,
+        "permission": 479,
+        "plan": 483,
+        "export": 519
+      }
+    }
+  },
+  "defects": [
+    {
+      "id": "commands-list-empty-disconnected-registry",
+      "status": "fail",
+      "classification": "new",
+      "fleet45_overlap": "new-regression-not-present-in-passing-fleet45-or-fleet47/fleet48-catalog-lanes",
+      "severity": "critical",
+      "surface": "commands/list exact oracle catalog ordering and metadata",
+      "expected": "HTTP 2xx result.value must equal oracle-catalog.expected.json exactly: compact, export, feedback, goal, permission, plan, with exact definitionId/description/input.hint and input.attachments normalization.",
+      "actual_static": "The endpoint reads a BrowserBackend-private CommandRuntime constructed empty at rust/apps/web/src/backend.rs:2672. The only command_runtime() call in the exact candidate tree is the endpoint read at backend.rs:5415. Production desktop composition extracts tools and agents but never the booted profile's commands service (rust/apps/dsh/src/desktop.rs:186-206); install_desktop_remote and ProfileTooling have no commands input. Meanwhile legacy command registrations are mirrored into the separate profile CommandsPlugin runtime (rust/crates/boot/app-boot/src/units/u093a/factories.rs:1207-1228 and rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-150). Therefore the registry read by commands/list is disconnected and remains empty.",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:315-319 list returns name-sorted effective descriptors",
+        "packages/interaction/commands/src/index.ts:205-208 input attachments serializes only true",
+        "packages/compaction/command-compact/src/index.ts:102-106",
+        "packages/session-query/session-log-export/src/index.ts:81-85",
+        "packages/feedback/command-feedback/src/index.ts:120-127",
+        "packages/goal/command-goal/src/index.ts:193-198",
+        "packages/interaction/permission-presets/src/index.ts:263-268",
+        "packages/plan/plan-mode/src/index.ts:250-255"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2672 private empty registry construction",
+        "rust/apps/web/src/backend.rs:5408-5416 commands/list implementation reads that registry",
+        "rust/apps/dsh/src/desktop.rs:186-206 production composition passes tools/agents but no commands service",
+        "rust/apps/dsh/src/desktop_remote.rs:757-766 install_desktop_remote parameters contain no commands runtime",
+        "rust/apps/web/src/backend.rs:1855-1859 ProfileTooling fields contain no commands runtime",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1206-1213 and 1225-1228 profile commands service uses a different runtime",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:563-584 CommandRuntime::new starts empty"
+      ],
+      "regression_context": "fleet47 a70f8725 and fleet48 95f4830 populated the same backend registry through rust/apps/web/src/command_handlers.rs register_oracle_command_catalog. Candidate 6839679c removed that module/path but did not wire the replacement live profile service. See fleet47-regression-comparison.json.",
+      "reproduction_steps": [
+        "Launch the exact manifest-verified /Users/devin/dsh-fleet53-runtime/dsh binary in production desktop-host mode with the inherited fd-3 control socket and private Desktop credential.",
+        "Create a session through POST /api/session/create with payload {\"type\":\"client-request\",\"rpcId\":\"commands-catalog-create-1\",\"method\":\"session/create\",\"payload\":{\"args\":{\"request\":{\"cwd\":\"<temp workspace>\"}}}} and the Desktop cookie.",
+        "Call POST /api/commands/list with payload {\"type\":\"client-request\",\"rpcId\":\"commands-catalog-list-1\",\"method\":\"commands/list\",\"payload\":{\"args\":{\"agentId\":\"<sessionId>\"}}}.",
+        "Compare result.value byte-for-byte as decoded JSON with oracle-catalog.expected.json. Static control flow proves the candidate value is the empty array rather than the six oracle rows."
+      ],
+      "actual_runtime": "Fresh exact-binary runtime measurement at 2026-11-29T11:12:00.715102Z/11:12:00.715420Z returned HTTP 200 with result.ok=true and result.value=[] for commands/list. session/create returned HTTP 200 immediately before it. Thus the no-404 route defect is fixed, but the exact six-command catalog is absent.",
+      "actual": "Runtime: HTTP 200 result.ok=true value=[]; static root cause: the endpoint reads a BrowserBackend-private CommandRuntime constructed empty at rust/apps/web/src/backend.rs:2672 rather than the booted profile commands service populated by legacy command mirroring.",
+      "runtime_refs": [
+        "runtime-evidence.jsonl launch at 2026-11-29T11:11:59.623600Z, ready at 2026-11-29T11:12:00.705765Z",
+        "session-create-response.json HTTP 200 at 2026-11-29T11:12:00.714857Z",
+        "commands-list-response.json HTTP 200 content-length 92 at 2026-11-29T11:12:00.715420Z with {\"ok\":true,\"value\":[]}",
+        "commands-list-comparison.json exact_oracle_catalog_equal=false actual_names=[]"
+      ]
+    }
+  ],
+  "fleet45_overlap": "no fleet45 defect residual; fleet45 exact-catalog/no-404 pass remains fixed for 404, while exact catalog is a new post-fleet48 regression",
+  "artifact_notes": {
+    "product_source_edited": false,
+    "commits_or_prs": false,
+    "cargo_builds_or_dependency_installs": false,
+    "temp_state_cleaned": true,
+    "large_runtime_state_copied": false,
+    "runner_path_issue": "The first runner inherited an artifact-path typo and created /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central028-94dca89/commands-catalog-residual after capturing the HTTP evidence. Evidence was copied into this assigned artifact directory unchanged; the accidental directory was not deleted because it is outside this lane artifact scope and should be cleaned by the parent/coordinator.",
+    "runtime_environment_note": "host.stderr.log contains cross-lane shared legacy-payload cache warnings; not counted as a product defect. The exact-source disconnected-registry proof is independent of payload materialization."
+  }
+}

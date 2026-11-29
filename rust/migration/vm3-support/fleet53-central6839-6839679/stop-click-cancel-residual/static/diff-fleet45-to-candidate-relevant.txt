@@ -1,0 +1,173 @@
+# diff stat
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ .../session-controller/src/units/u002/commands.rs  |   81 +-
+ .../api/session-controller/src/units/u002/live.rs  |  218 +-
+ .../session-controller/src/units/u003/manager.rs   |  201 +-
+ .../session-controller/src/units/u003/session.rs   |  221 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ .../src/units/u119c/prompt_error.rs                |   72 -
+ rust/crates/core/agent/src/live.rs                 |  103 +-
+ 9 files changed, 3212 insertions(+), 3591 deletions(-)
+
+# main.rs hunks containing cancellation/error/toast tokens
+@@ -5999,8 +6321,9 @@ impl HarnessShell {
+             workspace_picker_open: false,
+             pending_workspace_id: None,
+             hero_dispatch,
+             right_sidebar,
++            right_dockkit: NativeDockkitAdapter::new(),
+             workspace_snapshot,
+             workspace_view_store,
+             workspace_dirty: false,
+             workspace_notice: None,
+@@ -13474,107 +13673,63 @@ impl HarnessShell {
+             let _ = this.update(cx, |this, cx| {
+                 this.composer_submitting = false;
+                 this.composer_submit_gate.set(true);
+                 if admitted && this.composer_draft_text(cx) == draft_text {
++                    this.clear_ready_composer_attachments(cx);
+                     this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+                     composer.update(cx, |bar, cx| {
+                         bar.editor().update(cx, |input, cx| {
+                             input.set_draft(Draft::new(""), cx);
+                         });
+                     });
+                 }
+-                if admitted {
+-                    for id in &submitted_attachment_ids {
+-                        this.remove_composer_attachment(id, cx);
+-                    }
+-                    this.composer_claim = None;
+-                }
+                 cx.notify();
+             });
+         })
+         .detach();
+     }
+ 
+-    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
++    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+         let Some(session) = self.runtime.read(cx).session.clone() else {
+-            stop_trace("cancel dropped: no installed session");
+             return;
+         };
+-        if !self.runtime.read(cx).owns_session_generation(generation) {
+-            stop_trace(format!(
+-                "cancel dropped: stale generation={generation} current={}",
+-                self.runtime.read(cx).session_generation
+-            ));
+-            return;
+-        }
+-        stop_trace(format!("invoking session.cancel generation={generation}"));
+-        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+-        self.runtime_handle.spawn(async move {
+-            let _ = done_tx.send(session.cancel().await);
+-        });
+         let runtime_entity = self.runtime.clone();
+         cx.spawn(async move |_, cx| {
+-            let outcome = done_rx.await;
+-            let _ = runtime_entity.update(cx, |runtime, cx| {
+-                if !runtime.owns_session_generation(generation) {
+-                    return;
+-                }
+-                let failure = match outcome {
+-                    Ok(Ok(value)) if value.accepted => None,
+-                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+-                    Ok(Err(error)) => Some(error.to_string()),
+-                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+-                };
+-                if let Some(failure) = failure {
+-                    stop_trace(format!("session.cancel failed: {failure}"));
+-                    runtime.error = Some(failure);
++            if let Err(error) = session.cancel().await {
++                let _ = runtime_entity.update(cx, |runtime, cx| {
++                    runtime.error = Some(error.to_string());
+                     cx.notify();
+-                } else {
+-                    stop_trace("session.cancel accepted");
+-                }
+-            });
++                });
++            }
+         })
+         .detach();
+     }
+ 
+-    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+-        let generation = self.runtime.read(cx).session_generation;
+-        stop_trace(format!(
+-            "composer Stop event received generation={generation}"
+-        ));
+-        self.cancel_active_session(generation, cx);
+-    }
+-
+     fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+         // Exact retry is owned by the input object model's empty submission path.
+         // Until that shell is installed the native bar does not advertise retry
+         // (`retry_available` remains false), so this event is unreachable.
+     }
+ 
+     fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+         let draft = self.composer_draft_text(cx);
+-        if let Some(hit) = detect_trigger(
++        if detect_trigger(
+             &draft,
+             draft.len(),
+             TriggerGuard {
+                 tier: GuardTier::Plain,
+             },
+-        ) {
+-            let key = (hit.span.start, hit.query.clone());
+-            if self.command_menu_dismissed.as_ref() == Some(&key) {
+-                self.command_menu_dismissed = None;
+-            } else {
+-                self.command_menu_dismissed = Some(key);
+-            }
++        )
++        .is_some()
++        {
+             cx.notify();
+             return;
+         }
+         let mut next = draft;
+         if !next.is_empty() && !next.ends_with([' ', '\n']) {
+             next.push(' ');
+         }
+         next.push('/');
+-        self.command_menu_dismissed = None;
+         self.composer.update(cx, |bar, cx| {
+             bar.editor().update(cx, |input, cx| {
+                 input.set_draft(Draft::new(&next), cx);
+             });
+@@ -19027,25 +19068,18 @@ impl HarnessShell {
+             continuable_subagent,
+             plan_active,
+             has_goal,
+             command_menu_open: slash_trigger_open || reference_trigger_open,
+-            enter_claimed: (slash_trigger_open
+-                && !self.command_menu_candidates.borrow().is_empty()
+-                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+-                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+-                    !menu.loading
+-                        && !menu.rows.is_empty()
+-                        && self.reference_menu_highlight < menu.rows.len()
+-                }),
++            enter_claimed: slash_trigger_open || reference_trigger_open,
+             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+             workspace_trigger_available: true,
+             workspace_picker_open: self.workspace_picker_open,
+             prompt_denied: false,
+             cancel_denied: false,
+-            upload_denied: self.composer_upload_denied,
+-            file_intake_available: session_present && self.composer_controller.is_some(),
+-            uploads_pending,
+-            uploads_held_text: uploads_held_text.into(),
++            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
++            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
++            uploads_pending: composer_uploads_pending,
++            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+             notice: None,
+             toast: None,
+             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+             session_present,

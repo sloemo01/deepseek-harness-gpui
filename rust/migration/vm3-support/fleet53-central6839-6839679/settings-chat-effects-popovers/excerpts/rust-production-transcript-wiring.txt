@@ -1,0 +1,251 @@
+-- rust/apps/dsh-gpui/src/main.rs:90-124 at 6839679c8d6163bd9a392e397c242a1b385b661f
+    90	    BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+    91	};
+    92	use dsh_client_ui_chat::units::u115a::compaction::{
+    93	    CompactionCancellation, CompactionEventRecord, CompactionEventsFailure,
+    94	    CompactionInteractionState, CompactionPreviewBackend, CompactionSessionAddress,
+    95	    SubagentSessionAddress, open_compaction_summary,
+    96	};
+    97	use dsh_client_ui_chat::units::u115a::format::format_run_duration;
+    98	use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+    99	use dsh_client_ui_chat::units::u115a::model::ProcessActivity;
+   100	use dsh_client_ui_chat::units::u115a::settings::{
+   101	    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+   102	};
+   103	use dsh_client_ui_chat::units::u115a::stats_pills::{
+   104	    self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+   105	    StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+   106	    activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+   107	    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+   108	    stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+   109	};
+   110	use dsh_client_ui_chat::units::u115a::transcript::{
+   111	    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+   112	    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+   113	    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+   114	};
+   115	use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+   116	use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+   117	use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+   118	    TranscriptPreferenceSelection, TranscriptViewRowView,
+   119	};
+   120	use dsh_client_ui_chat::units::u120a::{
+   121	    builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+   122	};
+   123	use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+   124	use dsh_client_ui_conversation::units::u117a::assembler::{
+
+-- rust/apps/dsh-gpui/src/main.rs:7717-7753 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  7717	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7718	            self.setting("ui-chat", "transcriptView")
+  7719	                .and_then(Value::as_str),
+  7720	            TranscriptViewMode::Standard,
+  7721	        );
+  7722	        let collapse_timing = self
+  7723	            .setting("ui-chat", "collapseTiming")
+  7724	            .and_then(Value::as_str)
+  7725	            .and_then(CollapseTiming::parse)
+  7726	            .unwrap_or_default();
+  7727	        let folded_replies = self
+  7728	            .setting("ui-chat", "foldedReplies")
+  7729	            .and_then(Value::as_str)
+  7730	            .and_then(FoldedReplies::parse)
+  7731	            .unwrap_or_default();
+  7732	        self.transcript_settings.update(cx, |view, cx| {
+  7733	            view.mode = transcript_mode;
+  7734	            view.collapse_timing = collapse_timing;
+  7735	            view.folded_replies = folded_replies;
+  7736	            view.width = self.last_viewport;
+  7737	            cx.notify();
+  7738	        });
+  7739	        if let Some(behavior) = self
+  7740	            .setting("ui-conversation", "busyEnter")
+  7741	            .and_then(Value::as_str)
+  7742	        {
+  7743	            let behavior = match behavior {
+  7744	                "steer" => Some(InputSubmitMode::Steer),
+  7745	                "queue" => Some(InputSubmitMode::Queue),
+  7746	                _ => None,
+  7747	            };
+  7748	            if let Some(behavior) = behavior {
+  7749	                self.enter_behavior_row.update(cx, |row, cx| {
+  7750	                    row.sync(behavior, cx);
+  7751	                });
+  7752	            }
+  7753	        }
+
+-- rust/apps/dsh-gpui/src/main.rs:7826-7874 at 6839679c8d6163bd9a392e397c242a1b385b661f
+  7826	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7827	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7828	    /// preference uses Standard rather than the Web client's Detailed default.
+  7829	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7830	        let mode = TranscriptViewMode::parse_saved(
+  7831	            self.setting("ui-chat", "transcriptView")
+  7832	                .and_then(Value::as_str),
+  7833	            TranscriptViewMode::Standard,
+  7834	        );
+  7835	        let timing = self
+  7836	            .setting("ui-chat", "collapseTiming")
+  7837	            .and_then(Value::as_str)
+  7838	            .and_then(CollapseTiming::parse)
+  7839	            .unwrap_or_default();
+  7840	        let replies = self
+  7841	            .setting("ui-chat", "foldedReplies")
+  7842	            .and_then(Value::as_str)
+  7843	            .and_then(FoldedReplies::parse)
+  7844	            .unwrap_or_default();
+  7845	        let width = self.last_viewport;
+  7846	        self.transcript_settings.update(cx, |row, cx| {
+  7847	            row.mode = mode;
+  7848	            row.collapse_timing = timing;
+  7849	            row.folded_replies = replies;
+  7850	            row.width = width;
+  7851	            cx.notify();
+  7852	        });
+  7853	    }
+  7854	
+  7855	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7856	        self.persist_settings_ops(
+  7857	            ns,
+  7858	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7859	        );
+  7860	    }
+  7861	
+  7862	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7863	        if ops.is_empty() {
+  7864	            return;
+  7865	        }
+  7866	        let revision = self
+  7867	            .settings_values
+  7868	            .get(ns)
+  7869	            .and_then(|namespace| namespace.get("revision"))
+  7870	            .and_then(Value::as_u64);
+  7871	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7872	        self.host_bridge
+  7873	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7874	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:19776-19830 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 19776	            let width = conv::chat_content_width(column);
+ 19777	            let mut terminal_rows =
+ 19778	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19779	            for row in &mut terminal_rows {
+ 19780	                if let Row::TurnStatus { seq, .. } = row {
+ 19781	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19782	                }
+ 19783	            }
+ 19784	            let browser_rows = browser_rows_tail_within(
+ 19785	                &snapshot,
+ 19786	                chat_language,
+ 19787	                self.transcript_limits.max_item_bytes,
+ 19788	                self.transcript_limits.max_items,
+ 19789	                self.transcript_limits.max_bytes,
+ 19790	            );
+ 19791	            let mut base_rows = browser_rows;
+ 19792	            base_rows.extend(terminal_rows);
+ 19793	            base_rows.sort_by_key(Row::seq);
+ 19794	            if !turn_statuses.is_empty() {
+ 19795	                let session = compaction_session
+ 19796	                    .as_ref()
+ 19797	                    .map_or("offline", |session| session.as_str());
+ 19798	                base_rows = completed_process_rows(
+ 19799	                    base_rows,
+ 19800	                    &turn_statuses,
+ 19801	                    session,
+ 19802	                    &self.process_open_rows.borrow(),
+ 19803	                    chat_locale,
+ 19804	                );
+ 19805	            }
+ 19806	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19807	            if live_open_state == Some(api::OpenState::Loading)
+ 19808	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19809	            {
+ 19810	                transcript_rows.insert(
+ 19811	                    0,
+ 19812	                    Row::Notice {
+ 19813	                        seq: 0,
+ 19814	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19815	                    },
+ 19816	                );
+ 19817	            }
+ 19818	            if session_running || running_turn_start_ms.is_some() {
+ 19819	                transcript_rows.push(Row::RunningStatus {
+ 19820	                    start_time_ms: running_turn_start_ms,
+ 19821	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19822	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19823	                });
+ 19824	            }
+ 19825	            retain_rows_tail_within(
+ 19826	                &mut transcript_rows,
+ 19827	                self.transcript_limits.max_items,
+ 19828	                self.transcript_limits.max_bytes,
+ 19829	            );
+ 19830	            let transcript_session_key_for_skills = compaction_session
+
+-- rust/apps/dsh-gpui/src/main.rs:20042-20088 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 20042	                    let process_key = match &transcript_rows[index] {
+ 20043	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20044	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20045	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20046	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20047	                        _ => None,
+ 20048	                    };
+ 20049	                    if let Some(identity) = process_key {
+ 20050	                        let key = format!("{transcript_session_key}:{identity}");
+ 20051	                        let open = shell_entity
+ 20052	                            .read(cx)
+ 20053	                            .process_open_rows
+ 20054	                            .borrow()
+ 20055	                            .contains(&key);
+ 20056	                        let entity = shell_entity.clone();
+ 20057	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20058	                            let _ = entity.update(cx, |this, cx| {
+ 20059	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20060	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20061	                                    rows.remove(index);
+ 20062	                                } else {
+ 20063	                                    rows.push_back(key.clone());
+ 20064	                                }
+ 20065	                                while rows.len() > 128 {
+ 20066	                                    rows.pop_front();
+ 20067	                                }
+ 20068	                                drop(rows);
+ 20069	                                cx.notify();
+ 20070	                            });
+ 20071	                        })
+ 20072	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20073	                        let inspect = match &transcript_rows[index] {
+ 20074	                            Row::Tool { call_id, .. } => {
+ 20075	                                let call_id = call_id.clone();
+ 20076	                                let entity = shell_entity.clone();
+ 20077	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20078	                                    let _ = entity.update(cx, |this, cx| {
+ 20079	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20080	                                    });
+ 20081	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20082	                            }
+ 20083	                            _ => None,
+ 20084	                        };
+ 20085	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20086	                    } else {
+ 20087	                        process_interaction = None;
+ 20088	                    }
+
+-- rust/apps/dsh-gpui/src/main.rs:20184-20200 at 6839679c8d6163bd9a392e397c242a1b385b661f
+ 20184	                    if let Some((skill_entity, depth)) =
+ 20185	                        skill_row_entities.get(index).cloned().flatten()
+ 20186	                    {
+ 20187	                        div()
+ 20188	                            .pl(px((depth as f32) * 16.0))
+ 20189	                            .child(skill_entity)
+ 20190	                            .into_any_element()
+ 20191	                    } else {
+ 20192	                        render_row_with_interactions(
+ 20193	                            &transcript_rows[index],
+ 20194	                            compaction_bindings[index].as_ref(),
+ 20195	                            turn_tail_interaction.as_ref(),
+ 20196	                            system_prompt_interaction.as_ref(),
+ 20197	                            process_interaction.as_ref(),
+ 20198	                            cx,
+ 20199	                        )
+ 20200	                    }

@@ -1,0 +1,93 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "mtime_epoch": 1795949816.5532668,
+    "mtime_utc": "2026-11-29T10:56:56.553267Z",
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T11:13:02.722594Z"
+  },
+  "finished_utc": "2026-11-29T11:13:14.419938Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T11:13:02.727910Z",
+    "pid": 85983
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 171716,
+      "file": "screenshots/00-hero-initial-1440x900.png",
+      "region": "40,40,1440,900",
+      "sha256": "21f5927c782ef9bd69c231b46c36bebefea8c0d52f4a355b0712661677a1ad5d",
+      "taken_utc": "2026-11-29T11:13:04.843705Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 171716,
+      "file": "screenshots/01-active-docked-composer.png",
+      "region": "40,40,1440,900",
+      "sha256": "21f5927c782ef9bd69c231b46c36bebefea8c0d52f4a355b0712661677a1ad5d",
+      "taken_utc": "2026-11-29T11:13:08.810543Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 168170,
+      "file": "screenshots/02-active-claim-hint.png",
+      "region": "40,40,1440,900",
+      "sha256": "c8162ceb8b048210cc026f58c83edfd234ca9822fc638bb17975ec94011289ad",
+      "taken_utc": "2026-11-29T11:13:10.431953Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 41457,
+      "file": "screenshots/03-active-narrow-composer.png",
+      "region": "120,80,640,820",
+      "sha256": "1a2e3f6032c0548be17b19519f8bc2af7695ef4abc727c45e5a2a573047f005e",
+      "taken_utc": "2026-11-29T11:13:11.964599Z",
+      "window_geometry": [
+        120,
+        80,
+        640,
+        820
+      ]
+    },
+    {
+      "bytes": 103076,
+      "file": "screenshots/04-new-hero-after-session.png",
+      "region": "40,40,1440,900",
+      "sha256": "c9c7c4690ac0ad2fe4be06d9b5ded74943a47f4431e046a70ff4e4a27fd853b5",
+      "taken_utc": "2026-11-29T11:13:14.419717Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    }
+  ],
+  "started_utc": "2026-11-29T11:13:02.678521Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_actions": true,
+    "process_exit_after_boot": null
+  }
+}

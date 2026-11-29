@@ -1,0 +1,14 @@
+mkdir -p artifact directory
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f ... /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs > artifact/rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/generated/icons.rs > artifact/rust-generated-icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u163b/styles.rs > artifact/rust-u163b-styles.rs
+cp oracle Rows.tsx Rows.module.css WorkspaceBrowser.tsx WorkspaceBrowser.module.css artwork.ts into artifact/oracle/
+python3 artifact/compare_icons.py > artifact/icon-artwork-comparison.txt
+python3 artifact/static_compare.py > artifact/static_compare_stdout.json
+git diff --stat c9ff5b75..6839679c -- rust/crates/client/ui-workspace rust/crates/ui-prelude/src/generated/icons.rs
+diff -u fleet52 rust-u165c-view.rs fleet53 rust-u165c-view.rs
+observed /tmp/dsh53-runtime-lock three times without mkdir acquisition; no app process launched
+diff -u fleet45 rust-u165c-view.rs fleet53 rust-u165c-view.rs (263 diff lines: 89 additions, 107 deletions)

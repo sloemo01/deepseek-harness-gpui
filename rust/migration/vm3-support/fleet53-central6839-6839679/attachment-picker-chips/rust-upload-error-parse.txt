@@ -1,0 +1,41 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/crates/client/file-upload/src/units/u167a/client.rs lines 360-397
+
+  360	        .join("&")
+  361	}
+  362	
+  363	fn parse_upload_result<T>(body: &str) -> Result<RemoteResult<T>, FileUploadClientError>
+  364	where
+  365	    T: UploadValueParse,
+  366	{
+  367	    let value: Value = serde_json::from_str(body)
+  368	        .map_err(|error| FileUploadClientError::Transport(error.to_string()))?;
+  369	    let Some(object) = value.as_object() else {
+  370	        return Err(invalid("file upload transport returned an invalid result"));
+  371	    };
+  372	    let Some(ok) = object.get("ok").and_then(Value::as_bool) else {
+  373	        return Err(invalid("file upload transport returned an invalid result"));
+  374	    };
+  375	    if !ok {
+  376	        let error = object
+  377	            .get("error")
+  378	            .and_then(Value::as_object)
+  379	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+  380	        let code = error
+  381	            .get("code")
+  382	            .and_then(Value::as_str)
+  383	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+  384	        let message = error
+  385	            .get("message")
+  386	            .and_then(Value::as_str)
+  387	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+  388	        let details = error
+  389	            .get("details")
+  390	            .and_then(Value::as_object)
+  391	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+  392	        return Ok(Err(RemoteError::new(code, message, details.clone())));
+  393	    }
+  394	    let value = object
+  395	        .get("value")
+  396	        .ok_or_else(|| invalid(T::INVALID_MESSAGE))?;
+  397	    T::parse(value).map(Ok)

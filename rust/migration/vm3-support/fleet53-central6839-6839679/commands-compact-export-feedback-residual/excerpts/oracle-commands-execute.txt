@@ -1,0 +1,56 @@
+   350	   * for deferred collection.
+   351	   *
+   352	   * @param agent - exact receiving agent.
+   353	   * @param line - complete slash-command line.
+   354	   * @param submittedAttachments - encoded images and staged file receipts accompanying the line,
+   355	   *   in submission order; empty for a plain invocation.
+   356	   * @param signal - cancellation signal owned by the UI request.
+   357	   * @returns the settled execution (result + lifecycle pairing id), or
+   358	   *   `undefined` when syntax or name does not resolve.
+   359	   */
+   360	  @Remote
+   361	  async execute(
+   362	    agent: Agent,
+   363	    line: string,
+   364	    submittedAttachments: readonly CommandSubmitAttachment[],
+   365	    signal: AbortSignal,
+   366	  ): Promise<CommandExecution | undefined> {
+   367	    const parsed = parseCommand(line)
+   368	    if (parsed === undefined) return undefined
+   369	    const command = this.view(agent).get(parsed.name)
+   370	    if (command === undefined) return undefined
+   371	    if (signal.aborted) throw abortError(signal)
+   372	    const commandId = this.mintCommandId()
+   373	    this.appendLifecycle(agent.session, 'command/run', {
+   374	      commandId,
+   375	      name: parsed.name,
+   376	      ...command.definition.recordInput === false ? {} : { args: parsed.rawInput },
+   377	      source: { kind: 'user' },
+   378	    })
+   379	    const settle = (result: CommandResult): CommandExecution => {
+   380	      this.appendLifecycle(agent.session, 'command/done', {
+   381	        commandId, kind: result.kind,
+   382	        ...result.text === undefined ? {} : { text: result.text },
+   383	        ...result.kind === 'success' && result.sourceEventSeq !== undefined
+   384	          ? { sourceEventSeq: result.sourceEventSeq }
+   385	          : {},
+   386	      })
+   387	      return Object.freeze({ commandId, result: Object.freeze(result) })
+   388	    }
+   389	    let attachments: readonly (ImageBlock | FileBlock)[] = NO_ATTACHMENTS
+   390	    if (submittedAttachments.length > 0) {
+   391	      if (command.definition.input?.attachments !== true) {
+   392	        return settle({ kind: 'error', text: `/${parsed.name} does not accept attachments` })
+   393	      }
+   394	      const store = this.ctx.get('attachments')
+   395	      if (store === undefined) {
+   396	        return settle({ kind: 'error', text: `/${parsed.name}: attachments are unavailable because no attachment store is composed` })
+   397	      }
+   398	      try {
+   399	        attachments = await admitCommandAttachments(
+   400	          store,
+   401	          submittedAttachments,
+   402	          receiptId => this.fileReceipts.resolver?.(agent, receiptId),
+   403	        )
+   404	      } catch (error: unknown) {
+   405	        if (error instanceof AttachmentError) {

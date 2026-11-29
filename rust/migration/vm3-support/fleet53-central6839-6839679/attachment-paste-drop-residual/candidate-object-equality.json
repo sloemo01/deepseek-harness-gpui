@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-29T11:02:07.133749+00:00",
+  "note": "Equal git object IDs mean the exact relevant source files did not change between fleet52 c9ff5b75 and this candidate; semantic conclusions were nevertheless rechecked against oracle excerpts in this directory.",
+  "paths": [
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet52_c9ff5b75_object": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+      "candidate_6839679_object": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+      "identical": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet52_c9ff5b75_object": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "candidate_6839679_object": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+      "fleet52_c9ff5b75_object": "69aa44c0e1703436aa80397d63a9a66af0daa95a",
+      "candidate_6839679_object": "69aa44c0e1703436aa80397d63a9a66af0daa95a",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet52_c9ff5b75_object": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "candidate_6839679_object": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet52_c9ff5b75_object": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+      "candidate_6839679_object": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "fleet52_c9ff5b75_object": "8b04ab44b44a5c838bb02fdd8bd04e6603f4426a",
+      "candidate_6839679_object": "8b04ab44b44a5c838bb02fdd8bd04e6603f4426a",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+      "fleet52_c9ff5b75_object": "2aa91c7e641052e888f92d32df4414d537c29507",
+      "candidate_6839679_object": "2aa91c7e641052e888f92d32df4414d537c29507",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/client/file-upload/src/units/u167a/types.rs",
+      "fleet52_c9ff5b75_object": "0ac5e28e7d0c1d4f90bd3eb925068b6517b61591",
+      "candidate_6839679_object": "0ac5e28e7d0c1d4f90bd3eb925068b6517b61591",
+      "identical": true
+    },
+    {
+      "path": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+      "fleet52_c9ff5b75_object": "5ad641419e9a4a7ac621b8b953ee8ec7f39eaf81",
+      "candidate_6839679_object": "5ad641419e9a4a7ac621b8b953ee8ec7f39eaf81",
+      "identical": true
+    }
+  ]
+}

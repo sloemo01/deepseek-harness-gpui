@@ -1,0 +1,81 @@
+   800	    }
+   801	
+   802	    /// Wait for settlement or timeout without cancelling the job.
+   803	    pub async fn wait(
+   804	        &self,
+   805	        id: &JobId,
+   806	        timeout_ms: f64,
+   807	        caller: Option<&SessionId>,
+   808	    ) -> Result<JobView, JobError> {
+   809	        self.wait_with_cancellation(id, timeout_ms, caller, std::future::pending::<()>())
+   810	            .await
+   811	    }
+   812	
+   813	    /// Wait with an explicit cancellation future. Cancellation rejects only
+   814	    /// the wait; after settlement the terminal projection wins.
+   815	    pub async fn wait_with_cancellation<F>(
+   816	        &self,
+   817	        id: &JobId,
+   818	        timeout_ms: f64,
+   819	        caller: Option<&SessionId>,
+   820	        cancellation: F,
+   821	    ) -> Result<JobView, JobError>
+   822	    where
+   823	        F: std::future::Future + Send,
+   824	    {
+   825	        let tracked = self.expect(id, caller)?;
+   826	        if !timeout_ms.is_finite() || timeout_ms <= 0.0 {
+   827	            return Err(JobError::plain(format!(
+   828	                "invalid wait timeout: expected a positive number of milliseconds, got {}",
+   829	                json_number(timeout_ms)
+   830	            )));
+   831	        }
+   832	        if timeout_ms > MAX_TIMER_DELAY_MS {
+   833	            return Err(JobError::plain(
+   834	                "deadline timeoutMs must be a positive finite number no greater than 2147483647",
+   835	            ));
+   836	        }
+   837	        let mut settled_rx = tracked.settled_tx.subscribe();
+   838	        let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+   839	        {
+   840	            let mut job = lock_shared(&tracked.shared);
+   841	            if job.status.is_terminal() {
+   842	                return Ok(job_view(&job));
+   843	            }
+   844	            job.waiter_ids.insert(waiter_id);
+   845	        }
+   846	        let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+   847	        let mut cancellation = cancellation.boxed();
+   848	        enum Wake {
+   849	            Settled,
+   850	            Timeout,
+   851	            Cancelled,
+   852	        }
+   853	        let wake = tokio::select! {
+   854	            biased;
+   855	            _ = &mut cancellation => Wake::Cancelled,
+   856	            result = settled_rx.changed() => {
+   857	                if result.is_ok() { Wake::Settled } else { Wake::Settled }
+   858	            }
+   859	            _ = tokio::time::sleep(duration) => Wake::Timeout,
+   860	        };
+   861	        let terminal = {
+   862	            let mut job = lock_shared(&tracked.shared);
+   863	            job.waiter_ids.remove(&waiter_id);
+   864	            job.status.is_terminal()
+   865	        };
+   866	        match wake {
+   867	            Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+   868	            // The oracle settlement synchronously releases every waiter before
+   869	            // anything else can react, so a wait whose job has already settled
+   870	            // resolves even when the caller's cancellation lands in the same
+   871	            // window; only a genuinely unsettled wait reports the abort.
+   872	            Wake::Cancelled if terminal => Ok(self.view_tracked(&tracked)),
+   873	            Wake::Cancelled => Err(JobError::wait_aborted()),
+   874	        }
+   875	    }
+   876	
+   877	    /// Drop one settled job's record from the visible set and announce removal.
+   878	    pub fn remove(&self, id: &JobId, caller: Option<&SessionId>) -> Result<(), JobError> {
+   879	        let tracked = self.expect(id, caller)?;
+   880	        let status = lock_shared(&tracked.shared).status;

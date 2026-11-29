@@ -1,0 +1,48 @@
+# exact source: 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+
+    52	/// Exact InputBar promptError toast text. Operation identity deliberately
+    53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    54	/// for the caller.
+    55	pub fn prompt_error_text(
+    56	    language: &str,
+    57	    error: &PromptErrorSurface,
+    58	    limits: Option<ImageAttachmentLimits>,
+    59	) -> String {
+    60	    if error.code == "session/writer-held" {
+    61	        return l10n::t(language, "error.sessionInUse", &[]);
+    62	    }
+    63	    if matches!(
+    64	        error.code.as_str(),
+    65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    66	    ) {
+    67	        return attachment_error_text(
+    68	            language,
+    69	            error.attachment_reason.as_deref().unwrap_or(""),
+    70	            limits,
+    71	        );
+    72	    }
+    73	    format!("{} ({})", error.message, error.code)
+    74	}
+    75	
+
+   102	    #[test]
+   103	    fn ordinary_failures_keep_message_and_code() {
+   104	        let error = PromptErrorSurface::send("session/internal", "boom", None);
+   105	        assert_eq!(
+   106	            prompt_error_text("en", &error, None),
+   107	            "boom (session/internal)"
+   108	        );
+   109	        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+   110	        assert_eq!(
+   111	            prompt_error_text("en", &stop, None),
+   112	            "nothing running (session/not-running)"
+   113	        );
+   114	    }

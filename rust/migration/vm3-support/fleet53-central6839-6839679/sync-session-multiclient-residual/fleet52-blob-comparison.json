@@ -1,0 +1,61 @@
+{
+  "candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "fleet52": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "files": {
+    "rust/apps/web/src/backend.rs": {
+      "candidate_blob": "59d829cab87a7e4d554f661ed42a79d19240acab",
+      "fleet52_blob": "fa0cd0255db169b19a537786c69cf267db39a531",
+      "same_as_fleet52": false
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "candidate_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+      "fleet52_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+      "same_as_fleet52": true
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "fleet52_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "same_as_fleet52": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "candidate_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a",
+      "fleet52_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a",
+      "same_as_fleet52": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/service.rs": {
+      "candidate_blob": "caf9ceaa49bf5f3dc91d0fb41306ba86fc1bdb00",
+      "fleet52_blob": "caf9ceaa49bf5f3dc91d0fb41306ba86fc1bdb00",
+      "same_as_fleet52": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "candidate_blob": "58ccbcaf77a2c6a03706e12617cd7aa70d1215b6",
+      "fleet52_blob": "58ccbcaf77a2c6a03706e12617cd7aa70d1215b6",
+      "same_as_fleet52": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_blob": "2f9ea38dd39c472facf93a2a0f6b4ef58f31028c",
+      "fleet52_blob": "2f9ea38dd39c472facf93a2a0f6b4ef58f31028c",
+      "same_as_fleet52": true
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "fleet52_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+      "same_as_fleet52": true
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "candidate_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "fleet52_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "same_as_fleet52": true
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "candidate_blob": "0adad3fc8edf1212dd7beec15c45c3b6987bf2b7",
+      "fleet52_blob": "0adad3fc8edf1212dd7beec15c45c3b6987bf2b7",
+      "same_as_fleet52": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "candidate_blob": "bfd701c93834b633e19f3cc3213135c1178980ce",
+      "fleet52_blob": "bfd701c93834b633e19f3cc3213135c1178980ce",
+      "same_as_fleet52": true
+    }
+  }
+}

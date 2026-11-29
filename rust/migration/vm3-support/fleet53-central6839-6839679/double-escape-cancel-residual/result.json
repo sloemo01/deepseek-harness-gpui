@@ -1,0 +1,135 @@
+{
+  "lane": "double-escape-cancel-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/double-escape-cancel-residual",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "defect_count": 4,
+  "summary": "Fresh runtime and exact-source validation show a critical regression: production GPUI has no wired double-Escape cancellation path at all. Quick double-Escape, an expiry/generation triple-press probe, and a pointer-reset probe left the active model turn without turn/end or interruption. The orphan u121c stop files are uncompiled and still wrong on volatile timing, watcher release, and generation identity. Fleet45 R1/R2/R3/R6 are stale/subsumed by this regression; R4 response.stop metadata and R5 promptError composer toast remain residual.",
+  "runtime": {
+    "status": "completed",
+    "binary_verified_at": "2026-11-29T11:03:31.308281Z",
+    "lock_acquired_at": "2026-11-29T11:06:55.041288Z",
+    "launch_utc": "2026-11-29T11:06:55.042072Z",
+    "backend_ready_utc": "2026-11-29T11:07:13.199815Z",
+    "first_screenshot_utc": "2026-11-29T11:07:17.011114Z",
+    "final_screenshot_utc": "2026-11-29T11:07:25.398091Z",
+    "lock_release_utc": "2026-11-29T11:07:26.650028Z",
+    "driver_exit_code": 0,
+    "result": "turn/start, step/start, and request/header existed; after all Escape probes turn_end_reasons=[] and assistant_interrupted=false",
+    "caveat": "The run proves an active live model turn for a long-output streaming prompt. Durable partial chunks are not written before completion/interruption in this session format, so first-token visibility is not independently claimed."
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "new-critical-regression",
+      "title": "Production double-Escape cancellation is entirely absent/unwired",
+      "reproduction": "Start a long-output live model turn, then press Escape twice within 500 ms. Oracle cancels the active turn; candidate leaves turn 1 without turn/end or interruption. The same occurred for an expiry/generation triple-press probe.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9727-9737 Escape only calls close_drawer_surface and stops propagation",
+        "rust/apps/dsh-gpui/src/main.rs:20694-20695 root key registrations contain no fixed stop input",
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 only exports contracts; stop.rs and shortcut.rs are not compiled",
+        "static-checks.json: no main.rs StopSequence/EscapeShortcut/mod stop_sequence/cancel_active_session/stop_sequence_ms references",
+        "binary-string-checks.json: contains_response_stop=false and contains_double_escape_doc=false"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:286-296",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-64",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52"
+      ],
+      "runtime_evidence": [
+        "runtime-actions.jsonl quick presses at 2026-11-29T11:07:18.063886Z and 11:07:18.291591Z",
+        "runtime-summary.json quick/expiry/pointer turn_end_reasons all empty",
+        "session-analysis.json final turn_end_reasons empty and assistant_interrupted=false"
+      ]
+    },
+    {
+      "id": "D2",
+      "severity": "major",
+      "classification": "new-incomplete-even-if-wired",
+      "title": "Orphan Rust sequence/orchestration fragment does not implement volatile timing, reset release, or generation identity",
+      "reproduction": "Inspect exact candidate u121c sources or attempt to rely on stopSequenceMs timing, watcher invalidation, or binding generation replacement. Even if the orphan files were compiled and wired, interval is captured once, release is empty, and generation is constant zero.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:81-84 fixed Duration converted once and empty release closure",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-121 generation: 0",
+        "rust/apps/dsh-gpui/src/main.rs:20697-20701 pointer capture only updates InputModality",
+        "rust/crates/client/ui-conversation/src/units/u121c/stop.rs:101,124 inclusive endpoint and interval+1 exist only in dead code"
+      ],
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/index.ts:9-12",
+        "packages/client/shortcuts/src/client/index.ts:46-60,84-86",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:20-23,38-52",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:25-30,58-62",
+        "packages/client/shortcuts/src/client/dom.ts:95-101"
+      ]
+    },
+    {
+      "id": "D3",
+      "severity": "major",
+      "classification": "residual-fleet45-R4",
+      "title": "response.stop fixed shortcut reference remains unregistered",
+      "reproduction": "Open shortcut reference/conflict metadata or inspect stop-control shortcut metadata while streaming. Oracle exposes response.stop/Esc Esc; candidate does not.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395-406 dead fixed_stop_shortcut definition",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:240-267 production registry loops only ui::fixed_commands",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-69 only move/select/dismiss",
+        "binary-string-checks.json contains_response_stop=false"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:289-296"
+      ]
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual-fleet45-R5",
+      "title": "Cancellation failure is not surfaced in the oracle composer promptError toast slot",
+      "reproduction": "Force session cancellation or subagent interruption failure while streaming, then use Stop/double-Escape. Oracle announces promptError in composer toast; candidate hardcodes no toast and writes runtime.error instead.",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 lower layer records PromptOperation::Stop prompt_error",
+        "rust/apps/dsh-gpui/src/main.rs:19083 toast: None",
+        "rust/apps/dsh-gpui/src/main.rs:13691-13705 stop_composer writes failure to runtime.error",
+        "static-checks.json main_prompt_error_lines=[]"
+      ],
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ]
+    }
+  ],
+  "fleet45_overlap": {
+    "R1": "stale-subsumed-by-regression",
+    "R2": "stale-subsumed-by-regression",
+    "R3": "stale-subsumed-by-regression",
+    "R6": "stale-subsumed-by-regression",
+    "R4": "residual",
+    "R5": "residual"
+  },
+  "artifacts": [
+    "artifact-hashes.json",
+    "binary-string-checks.json",
+    "binary-verification.json",
+    "candidate-excerpts.txt",
+    "commands.log",
+    "commit-metadata.txt",
+    "evidence.md",
+    "fleet45-overlap-classification.json",
+    "lock-observations.log",
+    "oracle-commit.txt",
+    "oracle-excerpts.txt",
+    "pass-fail-matrix.json",
+    "result.json",
+    "runtime-actions.jsonl",
+    "runtime-summary.json",
+    "session-analysis.json",
+    "session-events-excerpt.txt",
+    "static-checks.json",
+    "01-initial.png",
+    "02-live-stream-before-escape.png",
+    "03-after-quick-double-escape.png",
+    "04-after-expiry-generation-probe.png",
+    "05-after-pointer-reset-probe.png",
+    "06-final.png"
+  ]
+}

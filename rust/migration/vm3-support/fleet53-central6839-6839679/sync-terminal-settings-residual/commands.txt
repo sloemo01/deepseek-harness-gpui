@@ -1,0 +1,49 @@
+# Exact principal commands used by lane sync-terminal-settings-residual
+# All Rust source evidence used exact commit 6839679c8d6163bd9a392e397c242a1b385b661f.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/sync-terminal-settings-residual"
+cat "/Users/devin/dsh-fleet53-runtime/build-manifest.json"
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 6839679c8d6163bd9a392e397c242a1b385b661f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+# Exact-source inspection examples (output stored in excerpts/):
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '681,710p;749,865p;868,936p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '672,710p;1081,1118p;1180,1222p;1308,1381p;1680,1699p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs | nl -ba | sed -n '121,255p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba | sed -n '188,300p;692,766p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs | nl -ba | sed -n '787,849p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '3289,3378p;3520,3657p;6090,6102p;6517,6541p;6952,7073p;7253,7319p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_host.rs | nl -ba | sed -n '243,355p'
+
+# Mechanical negative/positive grep commands (full stdout in negative-grep-evidence.txt):
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'waterfall' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n '\$events/result' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'RemoteEventDownlink|parse_remote_event' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'revision' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'self\.failed|\(self\.failed\)' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/remote.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'resetConnected|resetGeneration|reset_connected|reset_generation' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src
+
+# Fleet45 comparison:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273..6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004b/terminal.rs rust/crates/api/terminal-controller/src/units/u004c rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=15 94dca89161d346718661593dcac0d0b06be36273..6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/api/terminal-controller/src/units/u004c/model.rs
+
+# Oracle line-number reads in /Users/devin/repos/deepseek-harness:
+nl -ba packages/api/gateway/src/client/remote-stream.ts | sed -n '34,60p;98,160p'
+nl -ba packages/api/gateway/src/client/journal-stream.ts | sed -n '222,267p;277,335p'
+nl -ba packages/api/session-controller/src/client/transport.ts | sed -n '192,254p;257,285p'
+nl -ba packages/api/gateway/src/client/remote-events.ts | sed -n '140,168p;186,224p'
+nl -ba packages/api/gateway/src/index.ts | sed -n '474,494p'
+nl -ba packages/api/terminal-controller/src/client/model.ts | sed -n '304,343p'
+nl -ba packages/api/terminal-controller/src/terminal.ts | sed -n '93,121p'
+nl -ba packages/client/ui-model-selection/src/client/service.ts | sed -n '46,59p'
+nl -ba packages/client/ui-model-selection/src/client/catalog.ts | sed -n '47,106p'
+nl -ba packages/client/ui-model-selection/src/client/directory.ts | sed -n '92,143p'
+nl -ba packages/client/ui-model-selection/src/client/ModelSelect.tsx | sed -n '426,438p'
+nl -ba packages/llm/llm/src/index.ts | sed -n '898,922p'
+
+# Runtime-lock attempts (never stolen):
+mkdir /tmp/dsh53-runtime-lock
+cat /tmp/dsh53-runtime-lock/owner

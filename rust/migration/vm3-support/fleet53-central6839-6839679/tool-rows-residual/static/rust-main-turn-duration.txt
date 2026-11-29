@@ -1,0 +1,74 @@
+  1280	    let args_raw = (!args_raw.is_empty()).then(|| args_raw.clone());
+  1281	    match phase.as_str() {
+  1282	        "preparing" => Some(SkillCall::Preparing),
+  1283	        "result" => {
+  1284	            let content = result_content
+  1285	                .iter()
+  1286	                .map(|part| {
+  1287	                    if part.get("type").and_then(Value::as_str) == Some("text") {
+  1288	                        if let Some(text) = part.get("text").and_then(Value::as_str) {
+  1289	                            return SkillResultBlock::Text(text.to_owned());
+  1290	                        }
+  1291	                    }
+  1292	                    SkillResultBlock::StructuredJson(
+  1293	                        serde_json::to_string_pretty(part).unwrap_or_else(|_| "null".into()),
+  1294	                    )
+  1295	                })
+  1296	                .collect();
+  1297	            Some(SkillCall::Settled {
+  1298	                call_id: call_id.clone(),
+  1299	                args_raw,
+  1300	                is_error: *is_error,
+  1301	                error: skill_error_from_metadata(metadata.as_deref()),
+  1302	                content,
+  1303	            })
+  1304	        }
+  1305	        _ => Some(SkillCall::Started {
+  1306	            call_id: call_id.clone(),
+  1307	            args_raw,
+  1308	        }),
+  1309	    }
+  1310	}
+  1311	
+  1312	fn completed_turn_rows(
+  1313	    turns: &[CompletedTurnEvidence],
+  1314	    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+  1315	    locale: Locale,
+  1316	) -> Vec<Row> {
+  1317	    turns
+  1318	        .iter()
+  1319	        .filter_map(|turn| {
+  1320	            let stopped = matches!(
+  1321	                turn.reason,
+  1322	                Some(NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1323	            );
+  1324	            let elapsed = turn
+  1325	                .start_time_ms
+  1326	                .map(|start| (turn.end_time_ms - start).max(1000));
+  1327	            let duration = match (elapsed, stopped, turn.reason) {
+  1328	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+  1329	                    format_run_duration(ms, locale)
+  1330	                }
+  1331	                _ => Vec::new(),
+  1332	            };
+  1333	            let label = if stopped {
+  1334	                chat_t(locale, "message.stopped")
+  1335	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+  1336	                chat_t(locale, "message.turnProcess.failed")
+  1337	            } else if duration.is_empty() {
+  1338	                chat_t(locale, "message.turnProcess.worked")
+  1339	            } else {
+  1340	                chat_t(locale, "message.turnProcess.took")
+  1341	            };
+  1342	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+  1343	            Some(Row::TurnStatus {
+  1344	                seq: turn.process_seq.unwrap_or(turn.seq),
+  1345	                label,
+  1346	                duration,
+  1347	                message_count: facts.map(|facts| facts.message_count),
+  1348	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+  1349	                subagent_count: facts.map(|facts| facts.subagent_count),
+  1350	            })
+  1351	        })
+  1352	        .collect()
+  1353	}

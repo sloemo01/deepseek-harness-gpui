@@ -1,0 +1,156 @@
+{
+  "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/stop-click-cancel-residual/session-events-excerpt.txt",
+  "source_lane": "stop-click-cancel-residual",
+  "source_lock": {
+    "pid": 18931,
+    "acquired_at": "2026-11-29T11:05:39.700881Z",
+    "launch_at": "2026-11-29T11:05:39.702328Z",
+    "collected_at": "2026-11-29T11:06:12.616374Z"
+  },
+  "extracted_at": "2026-11-29T11:08:07.661228Z",
+  "system_message": {
+    "seq": 4,
+    "time": 1795950359739,
+    "source": {
+      "kind": "system-prompt",
+      "sections": []
+    },
+    "content_count": 0,
+    "text": ""
+  },
+  "request_header": {
+    "seq": 7,
+    "time": 1795950359740,
+    "tool_names": [
+      "load_workspace_dependencies",
+      "team_task_create",
+      "team_task_list",
+      "team_task_get",
+      "team_task_update",
+      "bash",
+      "read",
+      "write",
+      "edit",
+      "read_image",
+      "glob",
+      "grep",
+      "job_output",
+      "job_list",
+      "job_kill",
+      "schedule_create",
+      "schedule_list",
+      "schedule_view",
+      "schedule_edit",
+      "skill",
+      "get_goal",
+      "create_goal",
+      "update_goal",
+      "ask_user_question",
+      "todo_write",
+      "web_search",
+      "web_fetch",
+      "cordis_inspect",
+      "present",
+      "office_render",
+      "office_convert",
+      "office_recalculate",
+      "plugin_manager",
+      "exit_plan_mode",
+      "list_agents",
+      "wait_agent",
+      "send_message",
+      "list_subagent_models",
+      "workflow"
+    ],
+    "file_tool_schemas": {
+      "read": {
+        "name": "read",
+        "description": "Read a UTF-8 text file and return line-numbered content.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "file_path": {
+              "type": "string",
+              "description": "Path to read, resolved by the filesystem backend."
+            },
+            "offset": {
+              "type": "number",
+              "description": "1-based first line to return. Defaults to 1."
+            },
+            "limit": {
+              "type": "number",
+              "description": "Maximum number of lines to return. Defaults to 2000."
+            }
+          },
+          "required": [
+            "file_path"
+          ]
+        }
+      },
+      "write": {
+        "name": "write",
+        "description": "Create or fully replace a UTF-8 text file.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "file_path": {
+              "type": "string",
+              "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+            },
+            "content": {
+              "type": "string",
+              "description": "Full UTF-8 text content to write."
+            }
+          },
+          "required": [
+            "file_path",
+            "content"
+          ]
+        }
+      },
+      "edit": {
+        "name": "edit",
+        "description": "Edit an existing UTF-8 text file by replacing literal text.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "file_path": {
+              "type": "string",
+              "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+            },
+            "old_string": {
+              "type": "string",
+              "description": "Literal text to replace."
+            },
+            "new_string": {
+              "type": "string",
+              "description": "Literal replacement text. Use an empty string to delete the match."
+            },
+            "replace_all": {
+              "type": "boolean",
+              "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+            }
+          },
+          "required": [
+            "file_path",
+            "old_string",
+            "new_string"
+          ]
+        }
+      }
+    },
+    "bash_schema_has_escalation": true,
+    "write_edit_escalation_fields": {
+      "write": [
+        "content",
+        "file_path"
+      ],
+      "edit": [
+        "file_path",
+        "new_string",
+        "old_string",
+        "replace_all"
+      ]
+    }
+  }
+}

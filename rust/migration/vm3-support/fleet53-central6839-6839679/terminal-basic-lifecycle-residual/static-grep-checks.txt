@@ -1,0 +1,137 @@
+# exact-candidate grep checks
+2026-11-29T11:03:26Z
+## helper usage in integrated main.rs
+evaluate_terminal_key: NO MATCH
+terminal_paste_data: NO MATCH
+terminal_selection_text: NO MATCH
+terminal_cell_in_selection: NO MATCH
+terminal_word_selection: NO MATCH
+missingTerminal: NO MATCH
+terminal-new-missing: NO MATCH
+TerminalBodyView: NO MATCH
+## drop broadcasts
+NO broadcast_state in Drop
+## list implementation collections
+fn list_from_owners(
+    owners: &Mutex<HashMap<SessionId, Arc<OwnedSession>>>,
+    session: &SessionId,
+) -> Vec<WebTerminalInfo> {
+    let Some(owner) = owners
+        .lock()
+        .expect("terminal controller owners poisoned")
+        .get(session)
+        .cloned()
+    else {
+        return Vec::new();
+    };
+    let mut terminals: Vec<_> = owner
+        .terminals
+        .lock()
+        .expect("terminal session terminals poisoned")
+        .values()
+        .map(|terminal| terminal.info())
+        .collect();
+    terminals.extend(
+        owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .values()
+            .map(|allocation| allocation.info.clone()),
+    );
+    terminals
+## inventory retry parameter
+        let create = *self
+            .create_when_missing
+            .lock()
+            .expect("terminal view creation poisoned");
+        if !create {
+            match self.inventory.read(false).await {
+                Ok(available) => {
+                    if let Some(info) = available.get(&self.id).cloned() {
+                        self.adopt(info);
+                        return Ok(());
+                    }
+                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+                    return Err("missingTerminal".into());
+                }
+                Err(error) => {
+                    self.fail(&error);
+                    return Err(error);
+                }
+            }
+## close operation lock evidence
+    /// Explicitly terminate this view's process independently of its UI lifetime.
+    pub async fn close(&self) -> Result<(), String> {
+        let _close_operation = self.close_lock.lock().await;
+        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+            return Ok(());
+        }
+        self.patch(TerminalViewState {
+            phase: TerminalViewPhase::Closing,
+            writable: false,
+            error: None,
+            issue: None,
+            ..self.state.get_snapshot()
+        });
+        self.detach();
+        // Even a refused or lost creation response may leave an allocation to
+        // close. Join the refresh/create critical section before issuing close,
+        // matching the oracle's `await this.creation` ordering.
+        let _creation = self.operation_lock.lock().await;
+        match self.remote.close(&self.session_id, &self.id).await {
+            Ok(()) => {
+                self.inventory.remove(&self.id);
+                self.patch(TerminalViewState {
+                    phase: TerminalViewPhase::Closed,
+                    writable: false,
+                    ..self.state.get_snapshot()
+                });
+                Ok(())
+            }
+            Err(error) => {
+                self.fail(&error);
+                Err(error)
+            }
+        }
+## dispose evidence
+    /// Stop Client work on plugin unload without closing Host terminals.
+    pub async fn dispose(&self) {
+        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+        self.lifetime.abort("Terminal view disposed");
+        self.detach();
+    }
+
+    fn detach(&self) {
+        if let Some(connection) = self
+            .connection
+            .lock()
+            .expect("terminal view connection poisoned")
+            .take()
+        {
+            connection.abort("Terminal attachment detached");
+        }
+        if let Some(task) = self
+            .connector
+            .lock()
+            .expect("terminal view connector poisoned")
+            .take()
+        {
+            task.abort();
+        }
+        if let Some(attachment) = self
+            .attachment
+            .lock()
+            .expect("terminal view attachment poisoned")
+            .take()
+        {
+            attachment
+                .cancellation
+                .abort("Terminal attachment detached");
+        }
+        self.pending_render
+            .lock()
+            .expect("terminal view render poisoned")
+            .take();
+        self.render_acknowledged.notify_waiters();
+    }

@@ -1,0 +1,33 @@
+6320: // Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+6321: // `Request` whose URL is the request target resolved against a placeholder
+6322: // origin, and the resource's Fetch `Response` is serialized back. Raw handler
+6323: // routes run against a synthetic node request/response pair whose buffered
+6324: // completion is the exchange outcome; streaming responses never finish and
+6325: // therefore cannot cross the bridge, exactly the migration host facade's
+6326: // buffered-response shape.
+6327: // ---------------------------------------------------------------------------
+6328: 
+6329: async function serializeWebRouteResponse(response) {
+6330:   const headers = [];
+6331:   if (response.headers && typeof response.headers.forEach === 'function') {
+6332:     response.headers.forEach((value, name) => {
+6333:       // Fetch Headers join set-cookie; the oracle keeps each line separate.
+6334:       if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+6335:       headers.push([name, value]);
+6336:     });
+6337:     if (typeof response.headers.getSetCookie === 'function') {
+6338:       for (const cookie of response.headers.getSetCookie()) {
+6339:         headers.push(['set-cookie', cookie]);
+6340:       }
+6341:     }
+6342:   }
+6343:   let bodyBase64;
+6344:   if (response.body !== null && response.body !== undefined) {
+6345:     const buffer = Buffer.from(await response.arrayBuffer());
+6346:     if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+6347:   }
+6348:   return {
+6349:     status: response.status ?? 200,
+6350:     statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+6351:     headers,
+6352:     bodyBase64,

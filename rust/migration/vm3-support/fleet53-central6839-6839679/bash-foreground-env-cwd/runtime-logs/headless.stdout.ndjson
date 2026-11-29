@@ -1,0 +1,6 @@
+{"type":"session","sessionId":"session-af88adb3-f881-43bb-a30a-dbacd552eddb","cwd":"/private/tmp/dsh53-bash-foreground-env-cwd-runtime/work"}
+{"type":"status","phase":"turn_start","turn":1}
+{"type":"status","phase":"step_start","turn":1,"step":1}
+{"type":"status","phase":"step_end","turn":1,"step":1}
+{"type":"status","phase":"turn_end","turn":1,"reason":{"kind":"error","error":{"code":"AUTH","message":"Authentication Fails, Your api key: ****U3bO is invalid (request_id: e311d662-30fc-4b50-9b74-e057342ff410)","status":401}}}
+{"type":"final","sessionId":"session-af88adb3-f881-43bb-a30a-dbacd552eddb","reason":{"kind":"error","error":{"code":"AUTH","message":"Authentication Fails, Your api key: ****U3bO is invalid (request_id: e311d662-30fc-4b50-9b74-e057342ff410)","status":401}},"text":""}

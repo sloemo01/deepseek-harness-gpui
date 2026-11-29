@@ -1,0 +1,106 @@
+--- packages/compaction/command-compact/src/index.ts:registration around line 104 ---
+99:     // Yield drain before registration: composite teardown is LIFO, so no new
+100:     // invocation can enter while already-started handler promises quiesce.
+101:     yield async () => { await Promise.allSettled(active) }
+102:     yield ctx.commands.register({
+103:       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+104:       name: 'compact',
+105:       description: 'Compact older conversation history',
+106:       handler,
+107:     })
+108:   }, 'command-compact lifecycle')
+109: }
+
+--- packages/session-query/session-log-export/src/index.ts:registration around line 83 ---
+78:  * @param config - resolved compression policy.
+79:  */
+80: export function apply(ctx: Context, config: Config = {}): void {
+81:   ctx.effect(() => ctx.commands.register({
+82:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+83:     name: 'export',
+84:     description: 'Download this Session log as a ZIP archive',
+85:     handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+86:       ? REQUESTED
+87:       : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+88:   }), 'session-log-download: command')
+
+--- packages/feedback/command-feedback/src/index.ts:registration around line 122 ---
+117:  */
+118: export function apply(ctx: Context): void {
+119:   ctx.plugin(SessionFeedbackService)
+120:   ctx.commands.register({
+121:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+122:     name: 'feedback',
+123:     description: 'Record feedback about this session',
+124:     input: { hint: '<text>' },
+125:     recordInput: false,
+126:     handler: executeFeedbackCommand,
+127:   })
+
+--- packages/goal/command-goal/src/index.ts:registration around line 195 ---
+190: 
+191: /** Register the Codex-shaped `/goal` command for every composed command adapter. */
+192: export function apply(ctx: Context): void {
+193:   ctx.commands.register({
+194:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+195:     name: 'goal',
+196:     description: 'Set or view the goal for a long-running task',
+197:     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+198:     handler: invocation => executeGoalCommand(ctx, invocation),
+199:   })
+200: }
+
+--- packages/interaction/permission-presets/src/index.ts:registration around line 265 ---
+260:     // popup contribution submits the picked preset as this line). The child
+261:     // activates only when a command registry is composed.
+262:     ctx.inject(['commands'], (commandCtx) => {
+263:       commandCtx.commands.register({
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+268:         // No settlement text labels its value with this command's own name: a
+269:         // surface that renders `name · text` (the web command row) would
+270:         // otherwise read `permission · Permission preset: workspace-write.`
+
+--- packages/plan/plan-mode/src/index.ts:registration around line 252 ---
+247: 
+248:     // The command child activates only when a command registry is composed.
+249:     ctx.inject(['commands'], (commandCtx) => {
+250:       commandCtx.commands.register({
+251:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+252:         name: 'plan',
+253:         description: 'Enter or leave plan mode',
+254:         input: { hint: '[off|message]', attachments: true },
+255:         handler: ({ agent, rawInput, attachments }) => {
+256:           const message = rawInput.trim()
+257:           if (message === 'off' && attachments.length > 0) {
+
+--- packages/interaction/commands/src/index.ts:input normalization around line 207 ---
+201:     }
+202:     if ('attachments' in rawInput && rawInput.attachments !== undefined && typeof rawInput.attachments !== 'boolean') {
+203:       throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`)
+204:     }
+205:     input = Object.freeze({
+206:       hint: rawInput.hint,
+207:       ...('attachments' in rawInput && rawInput.attachments === true) ? { attachments: true } : {},
+208:     })
+209:   }
+210:   const normalized = Object.freeze({
+211:     ...definition.definitionId === undefined ? {} : { definitionId: definition.definitionId },
+212:     name: definition.name,
+213:     description: definition.description,
+--- packages/interaction/commands/src/index.ts:list sorting around line 319 ---
+313:    */
+314:   @Remote
+315:   list(agent: Agent): readonly CommandDescriptor[] {
+316:     return Object.freeze([...this.view(agent).values()]
+317:       .map(command => command.descriptor)
+318:       // Names are unique in the effective view, so equality is impossible.
+319:       .sort((left, right) => left.name < right.name ? -1 : 1))
+320:   }
+321: 
+322:   /**
+323:    * Resolve one effective command definition.
+324:    * @param agent - exact receiving agent and scoped-layer key.
+325:    * @param name - command name without a slash.

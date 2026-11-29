@@ -1,0 +1,38 @@
+## popupSelect
+(no matches)
+## command\.decorate
+(no matches)
+## markdown_document\(text, None
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1926:            .child(markdown_document(text, None, cx))
+## compact: false
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:6084:                    compact: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:6930:                    compact: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116c/turn_trigger.rs:124:        compact: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u126a/turn_trigger.rs:131:        compact: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:363:            compact: false,
+## split\(','\)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:8014:            .split(',')
+## ChatPresentationPolicy
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:29:    ChatPresentationPolicy, CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:160:    pub presentation: ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:569:    policy: &ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1023:    policy: &ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1093:    policy: &ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1407:    policy: &ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1448:    policy: &ChatPresentationPolicy,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/client_index.rs:31:pub use crate::units::u116a::presentation_policy::ChatPresentationPolicy;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:9:    ChatPresentationPolicy, StepGrouping, presentation_policy_for,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:37:impl ObservableSnapshot<ChatPresentationPolicy> for DerivedPresentationPolicy {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:38:    fn get_snapshot(&self) -> ChatPresentationPolicy {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:21:use crate::units::u115a::settings::{ChatPresentationPolicy, PerformanceUsageMode};
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:509:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:559:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u120c/slots.rs:576:    pub presentation: ObservableSnapshot<ChatPresentationPolicy>,
+## presentation_policy_for
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:30:    StepGrouping, TranscriptViewMode, presentation_policy_for,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:175:            presentation: presentation_policy_for(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:1461:        &presentation_policy_for(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:2205:        let policy = presentation_policy_for(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs:2233:        let policy = presentation_policy_for(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:9:    ChatPresentationPolicy, StepGrouping, presentation_policy_for,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116a/presentation_policy.rs:39:        presentation_policy_for(

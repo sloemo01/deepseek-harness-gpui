@@ -1,0 +1,33 @@
+# Exact command classes used by fleet53 workspace-ownership-race
+# No product source edited; all candidate reads use git show at 6839679c8d6163bd9a392e397c242a1b385b661f.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-ownership-race
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%Sm %z' /Users/devin/dsh-fleet53-runtime/dsh
+python3 - <<'PY'
+# verified manifest candidate_commit, files.dsh/files.dsh-gpui sha256+size+mtime;
+# wrote binary-verification.json and build-manifest-copy.json
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u002/agent.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u002/live.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-persistence/src/runtime.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --numstat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- <ownership files>
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor c090dac21 6839679c8d6163bd9a392e397c242a1b385b661f
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/agent.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/core/agent/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/session/session-persistence-jsonl/src/index.ts
+
+# Runtime probe, serialized by mkdir /tmp/dsh53-runtime-lock inside runtime_validate.py:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-ownership-race/runtime_validate.py \
+  > runtime-validate.stdout.log 2> runtime-validate.stderr.log
+
+# Runtime probe process classes launched only after lock acquisition:
+/Users/devin/dsh-fleet53-runtime/dsh desktop-host /Users/devin/repos/deepseek-harness /tmp/dsh53-workspace-ownership-race-runtime/profile-desktop
+# loopback unary POSTs: session/create, session/rename, session/events, session/list
+# Host A process group is SIGKILLed to test kernel-lease relaunch recovery; Hosts B/C shut down through the control channel.

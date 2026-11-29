@@ -1,0 +1,20 @@
+# exact principal commands run by fleet53 plugin-install-activate-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/plugin-install-activate-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual -maxdepth 2 -type f -print
+sed -n '1,260p' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual/evidence.md
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 6839679c8d6163bd9a392e397c242a1b385b661f^{commit} && git show -s --format='%H %ci %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+cd /Users/devin/repos/deepseek-harness && git show -s --format='%H %ci %s' HEAD
+cd /Users/devin/repos/deepseek-harness-gpui && C=6839679c8d6163bd9a392e397c242a1b385b661f; git grep -n -E 'dsh[-_]client[-_]ui[-_]plugin[-_]market|PluginMarket|Market' $C -- 'rust/apps/dsh-gpui/**' 'rust/crates/client/**'
+cd /Users/devin/repos/deepseek-harness-gpui && C=6839679c8d6163bd9a392e397c242a1b385b661f; git show $C:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs > /tmp/dsh53-plugin-static/manager.rs
+cd /Users/devin/repos/deepseek-harness-gpui && C=6839679c8d6163bd9a392e397c242a1b385b661f; git show $C:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs > /tmp/dsh53-plugin-static/operations.rs
+cd /Users/devin/repos/deepseek-harness-gpui && C=6839679c8d6163bd9a392e397c242a1b385b661f; git show $C:rust/crates/boot/app-boot/src/units/u093a/inventory.rs > /tmp/dsh53-plugin-static/inventory.rs
+cd /Users/devin/repos/deepseek-harness-gpui && C=6839679c8d6163bd9a392e397c242a1b385b661f; git show $C:rust/apps/dsh-gpui/src/plugin_manager.rs > /tmp/dsh53-plugin-static/plugin_manager.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/boot/plugin-manager rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs rust/apps/dsh-gpui/Cargo.toml
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/boot/plugin-manager/src/index.ts | sed -n '640,770p;850,950p;990,1265p;1270,1375p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-plugin-manager/src/client/config-ledger.ts | sed -n '1,120p'
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+if [ -d /tmp/dsh53-runtime-lock ]; then cat /tmp/dsh53-runtime-lock/*; fi
+# accidental one-shot probe, not validation evidence and never repeated after lock review:
+/tmp/dshcentralrel-target/release/dsh --version

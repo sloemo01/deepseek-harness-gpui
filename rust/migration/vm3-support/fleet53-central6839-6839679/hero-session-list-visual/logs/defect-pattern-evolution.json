@@ -1,0 +1,52 @@
+{
+  "preset_outside_row": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "session_hidden_visibility": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "more16": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "loading10": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "triangle16_radians": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "ring_inset_padding": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "unconditional_mt": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "workspace_active_ungated": {
+    "94dca89161d346718661593dcac0d0b06be36273": true,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "residual"
+  },
+  "workspace_chevron_hidden_display_none_regression": {
+    "94dca89161d346718661593dcac0d0b06be36273": false,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "new_changed_regression"
+  },
+  "workspace_actions_hidden_display_none_regression": {
+    "94dca89161d346718661593dcac0d0b06be36273": false,
+    "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+    "classification_vs_fleet45": "new_changed_regression"
+  }
+}

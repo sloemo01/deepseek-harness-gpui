@@ -1,0 +1,30 @@
+gpui-0.2.2 src/elements/div.rs:680-690 group_hover registration
+    fn group_hover(
+        mut self,
+        group_name: impl Into<SharedString>,
+        f: impl FnOnce(StyleRefinement) -> StyleRefinement,
+    ) -> Self {
+        self.interactivity().group_hover_style = Some(GroupStyle {
+            group: group_name.into(),
+            style: Box::new(f(StyleRefinement::default())),
+        });
+        self
+    }
+
+gpui-0.2.2 src/elements/div.rs:2499-2504 hover refinement
+                if let Some(group_hover) = self.group_hover_style.as_ref()
+                    && let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx)
+                    && group_hitbox_id.is_hovered(window)
+                {
+                    style.refine(&group_hover.style);
+                }
+
+gpui-0.2.2 src/style.rs:144-151 display/visibility are distinct style properties
+pub struct Style {
+    /// What layout strategy should be used?
+    pub display: Display,
+
+    /// Should the element be painted on screen?
+    pub visibility: Visibility,
+
+    // Overflow properties

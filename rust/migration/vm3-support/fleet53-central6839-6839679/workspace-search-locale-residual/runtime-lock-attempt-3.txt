@@ -1,0 +1,5 @@
+observation utc: 2026-11-29T11:11:53.428333Z
+result: LOCKED (directory presence check; no mkdir steal attempt)
+lane=stats-pills-elapsed-residual
+pid=79193
+acquired=2026-11-29T11:11:50.957323Z

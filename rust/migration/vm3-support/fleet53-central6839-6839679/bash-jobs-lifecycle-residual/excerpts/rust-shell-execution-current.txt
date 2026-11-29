@@ -1,0 +1,161 @@
+  1925	        if requested_mode != policy.mode {
+  1926	            let controller = AbortController::new();
+  1927	            let approval_signal = controller.signal();
+  1928	            let tool_signal = exec.signal();
+  1929	            let forward_tool_signal = tool_signal.clone();
+  1930	            let forward = dsh_prelude::tokio::spawn(async move {
+  1931	                forward_tool_signal.wait().await;
+  1932	                let reason = forward_tool_signal.reason().unwrap_or_else(|| {
+  1933	                    HarnessError::abort(
+  1934	                        "tool call aborted",
+  1935	                        dsh_core_tools::units::u022b::TOOL_ABORTED,
+  1936	                    )
+  1937	                });
+  1938	                controller.abort(AbortReason::new(reason));
+  1939	            });
+  1940	            let approved = approve_escalation(
+  1941	                EscalationRequest {
+  1942	                    requested_mode: requested.to_owned(),
+  1943	                    justification: justification.unwrap_or_default().to_owned(),
+  1944	                    effective_mode: policy.mode,
+  1945	                    subject: kind.subject().into(),
+  1946	                },
+  1947	                EscalationApproval {
+  1948	                    approver: services
+  1949	                        .get::<UserApprovalService>("approval")
+  1950	                        .map(|service| {
+  1951	                            Arc::new(ComposedEscalationApprover { service })
+  1952	                                as Arc<dyn EscalationApprover<Arc<Agent>, String>>
+  1953	                        }),
+  1954	                    agent: exec.agent.clone(),
+  1955	                    call_id: exec.call_id.clone(),
+  1956	                    tool_name: kind.tool_name().into(),
+  1957	                    signal: Some(approval_signal),
+  1958	                },
+  1959	            )
+  1960	            .await;
+  1961	            forward.abort();
+  1962	            let approved = approved.map_err(escalation_failure_to_harness)?;
+  1963	            debug_assert_eq!(approved, requested_mode);
+  1964	            let mut escalated = policy;
+  1965	            escalated.mode = approved;
+  1966	            policy = escalated;
+  1967	        }
+  1968	    }
+  1969	
+  1970	    let session_cwd = exec
+  1971	        .agent
+  1972	        .as_ref()
+  1973	        .and_then(|agent| agent.header().cwd.clone())
+  1974	        .map(PathBuf::from)
+  1975	        .unwrap_or_else(|| policy.workspace_root.clone());
+  1976	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+  1977	    let facts = shell_env::ExecutionFacts {
+  1978	        session_id: policy.session_id.as_deref(),
+  1979	        profile: None,
+  1980	        node_executable: None,
+  1981	    };
+  1982	    let managed_env = shell_env
+  1983	        .collect(&facts)
+  1984	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+  1985	    let timeout = args
+  1986	        .get("timeoutMs")
+  1987	        .and_then(Value::as_f64)
+  1988	        .map(|milliseconds| Duration::from_secs_f64(milliseconds / 1000.0));
+  1989	    let cancellation = CancellationToken::default();
+  1990	    let forward_cancellation = cancellation.clone();
+  1991	    let signal = exec.signal();
+  1992	    let forward = dsh_prelude::tokio::spawn(async move {
+  1993	        signal.wait().await;
+  1994	        forward_cancellation.cancel();
+  1995	    });
+  1996	
+  1997	    let result = match (kind, shell.as_ref()) {
+  1998	        (ShellToolKind::Bash, ComposedShell::Bash(executor)) => {
+  1999	            if run_in_background {
+  2000	                if exec.signal().aborted() {
+  2001	                    forward.abort();
+  2002	                    return Err(exec.signal().reason().unwrap_or_else(|| {
+  2003	                        HarnessError::abort(
+  2004	                            "tool call aborted",
+  2005	                            dsh_core_tools::units::u022b::TOOL_ABORTED,
+  2006	                        )
+  2007	                    }));
+  2008	                }
+  2009	                let request = BashExecRequest {
+  2010	                    command,
+  2011	                    workdir: Some(cwd.clone()),
+  2012	                    timeout,
+  2013	                    on_expiry: ExpiryPolicy::None,
+  2014	                    cancellation,
+  2015	                    dsh_env: managed_env,
+  2016	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+  2017	                    ..Default::default()
+  2018	                };
+  2019	                let spec = executor
+  2020	                    .resolve(request)
+  2021	                    .map_err(|error| bash_execution_error(&error))?;
+  2022	                let attached = start_bash_job(
+  2023	                    jobs.clone()
+  2024	                        .expect("background jobs checked before dispatch"),
+  2025	                    executor.clone(),
+  2026	                    spec,
+  2027	                    &exec,
+  2028	                )
+  2029	                .map_err(job_error_harness)?;
+  2030	                forward.abort();
+  2031	                return Ok(json!({
+  2032	                    "kind":"background",
+  2033	                    "jobId":attached.id.as_str(),
+  2034	                    "cwd":cwd.to_string_lossy(),
+  2035	                }));
+  2036	            }
+  2037	            let promote = tool_config.promote_on_timeout && jobs.is_some();
+  2038	            if promote {
+  2039	                let request = BashExecRequest {
+  2040	                    command: command.clone(),
+  2041	                    workdir: Some(cwd.clone()),
+  2042	                    timeout,
+  2043	                    on_expiry: ExpiryPolicy::None,
+  2044	                    cancellation: cancellation.clone(),
+  2045	                    dsh_env: managed_env.clone(),
+  2046	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+  2047	                    ..Default::default()
+  2048	                };
+  2049	                let spec = executor
+  2050	                    .resolve(request)
+  2051	                    .map_err(|error| bash_execution_error(&error))?;
+  2052	                let timeout = spec.timeout;
+  2053	                let sandbox_mode = spec.sandbox_policy.mode;
+  2054	                if let Ok(attached) = start_bash_job(
+  2055	                    jobs.clone()
+  2056	                        .expect("promotion jobs checked before dispatch"),
+  2057	                    executor.clone(),
+  2058	                    spec,
+  2059	                    &exec,
+  2060	                ) {
+  2061	                    forward.abort();
+  2062	                    return wait_on_bash_job(
+  2063	                        jobs.clone()
+  2064	                            .expect("promotion jobs checked before dispatch"),
+  2065	                        attached,
+  2066	                        &exec,
+  2067	                        cwd,
+  2068	                        timeout,
+  2069	                        sandbox_mode,
+  2070	                    )
+  2071	                    .await;
+  2072	                }
+  2073	            }
+  2074	            let request = BashExecRequest {
+  2075	                command,
+  2076	                workdir: Some(cwd.clone()),
+  2077	                timeout,
+  2078	                cancellation,
+  2079	                dsh_env: managed_env,
+  2080	                sandbox_policy: Some(bash_execution_policy(&policy)),
+  2081	                ..Default::default()
+  2082	            };
+  2083	            let spec = executor
+  2084	                .resolve(request)
+  2085	                .map_err(|error| bash_execution_error(&error))?;

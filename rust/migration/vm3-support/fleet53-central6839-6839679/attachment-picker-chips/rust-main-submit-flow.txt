@@ -1,0 +1,83 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/apps/dsh-gpui/src/main.rs lines 1786-1865
+
+  1786	/// registered but whose Host admission round-trip has not completed yet.
+  1787	struct ComposerPromptSubmission {
+  1788	    session: Arc<api::Session>,
+  1789	    request_id: api::SessionRequestId,
+  1790	    generation: u64,
+  1791	    mode: PromptMode,
+  1792	    text: String,
+  1793	    attachment_parts: Vec<NativePromptAttachmentPart>,
+  1794	}
+  1795	
+  1796	/// Admit one registered composer echo through the same Session object operation
+  1797	/// as the browser oracle: local echo first, Host prompt round-trip second.
+  1798	async fn submit_composer_prompt(
+  1799	    submission: &ComposerPromptSubmission,
+  1800	) -> api::RemoteResult<api::SessionPromptValue> {
+  1801	    let mut content = Vec::new();
+  1802	    for attachment in &submission.attachment_parts {
+  1803	        match attachment {
+  1804	            NativePromptAttachmentPart::Receipt(receipt_id) => {
+  1805	                content.push(api::PromptContentPart::File {
+  1806	                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+  1807	                });
+  1808	            }
+  1809	            NativePromptAttachmentPart::InlineImage {
+  1810	                path,
+  1811	                media_type,
+  1812	                name,
+  1813	            } => {
+  1814	                let bytes = tokio::fs::read(path).await.map_err(|error| {
+  1815	                    api::RemoteFailure::internal(format!("File read failed: {error}"))
+  1816	                })?;
+  1817	                use base64::Engine as _;
+  1818	                content.push(api::PromptContentPart::Image {
+  1819	                    media_type: media_type.clone(),
+  1820	                    data: base64::engine::general_purpose::STANDARD.encode(bytes),
+  1821	                    name: name.clone(),
+  1822	                });
+  1823	            }
+  1824	        }
+  1825	    }
+  1826	    if !submission.text.is_empty() {
+  1827	        content.push(api::PromptContentPart::Text {
+  1828	            text: submission.text.clone(),
+  1829	        });
+  1830	    }
+  1831	    submission
+  1832	        .session
+  1833	        .prompt(
+  1834	            content,
+  1835	            submission.mode,
+  1836	            None,
+  1837	            Some(submission.request_id.clone()),
+  1838	        )
+  1839	        .await
+  1840	}
+  1841	
+  1842	fn retain_recent_session_view(
+  1843	    sessions: &Arc<ClientSessions>,
+  1844	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+  1845	    session_id: &api::SessionId,
+  1846	) -> Option<RetainedRecentSession> {
+  1847	    let listed_nonblank = sessions
+  1848	        .list_snapshot()
+  1849	        .by_id
+  1850	        .get(session_id)
+  1851	        .is_some_and(|summary| !summary.blank);
+  1852	    let archived = workspaces.is_some_and(|workspaces| {
+  1853	        workspaces
+  1854	            .snapshot()
+  1855	            .archived_session_ids
+  1856	            .iter()
+  1857	            .any(|archived| archived == session_id.as_str())
+  1858	    });
+  1859	    if !listed_nonblank || archived {
+  1860	        return None;
+  1861	    }
+  1862	    let target = sessions
+  1863	        .subagent_address(session_id)
+  1864	        .map(SessionTarget::Subagent)
+  1865	        .unwrap_or_else(|| SessionTarget::Session(session_id.clone()));

@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/stop-click-cancel-residual",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 2,
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "FAIL with 2 defects. SCC-2 is a new regression since fleet45: rust/apps/dsh-gpui has no api-session/status/handle_session_status consumer, so the streaming composer never receives running=true, renders a pale inert send control instead of Stop, and an accurate click caused no cancellation; turn1 had no turn/end after 10.991s, the seq12 queued prompt never started, and UI reset was unreachable. SCC-1 remains residual: cancellation failures still bypass promptError toast because main.rs routes them to runtime.error/Row::Error and hardcodes InputBarFacts toast=None."
+}

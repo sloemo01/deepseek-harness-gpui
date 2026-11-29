@@ -1,0 +1,121 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "case": "over-cap sample [a/1,a/2,a/3,b/1], max 3",
+      "oracle": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "exact_candidate_rust_static_model": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "equal": false
+    },
+    {
+      "case": "glob é/*.ts argv",
+      "oracle": [
+        "--files",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "exact_candidate_rust_static_model": [
+        "--files",
+        "--glob=!**",
+        "--glob={é}/",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "equal": false
+    },
+    {
+      "case": "malformed scalar NDJSON 42",
+      "oracle": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a record is not an object)"
+      },
+      "exact_candidate_rust_static_model": {
+        "ok": true,
+        "value": []
+      },
+      "equal": false
+    },
+    {
+      "case": "line number 1.5",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": 1.5,
+            "line": "x"
+          }
+        ]
+      },
+      "exact_candidate_rust_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    },
+    {
+      "case": "line number -2",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": -2,
+            "line": "x"
+          }
+        ]
+      },
+      "exact_candidate_rust_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    }
+  ],
+  "all_equal": false
+}

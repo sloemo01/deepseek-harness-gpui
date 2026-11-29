@@ -1,0 +1,212 @@
+== market composition ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:31:    "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45140:    ("pluginMarket", "en", "title", "Discover"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45141:    ("pluginMarket", "en", "refresh", "Refresh"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45142:    ("pluginMarket", "en", "loading", "Reading the index"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45143:    ("pluginMarket", "en", "retry", "Retry"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45144:    ("pluginMarket", "en", "close", "Close"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45145:    ("pluginMarket", "en", "cancel", "Cancel"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45146:    ("pluginMarket", "en", "emptyTitle", "No plugin indexes yet"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45148:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45153:    ("pluginMarket", "en", "addFirstSource", "Add index source"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45155:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45161:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45167:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45172:    ("pluginMarket", "en", "sourcesTitle", "Index sources"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45174:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45179:    ("pluginMarket", "en", "sourcesLabel", "Added index sources"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45180:    ("pluginMarket", "en", "sourceUrl", "Source address"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45181:    ("pluginMarket", "en", "sourcePath", "Index file path"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45182:    ("pluginMarket", "en", "sourceRef", "Git ref"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45183:    ("pluginMarket", "en", "sourceDefaultRef", "Default branch"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45185:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45191:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45196:    ("pluginMarket", "en", "sourcePathPlaceholder", "index.json"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45198:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45203:    ("pluginMarket", "en", "addSource", "Add"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45204:    ("pluginMarket", "en", "removeSource", "Remove"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45205:    ("pluginMarket", "en", "removeSourceNamed", "Remove {url}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45207:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45213:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45219:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45225:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45231:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45237:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45243:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45249:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45254:    ("pluginMarket", "en", "search", "Search plugins"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45255:    ("pluginMarket", "en", "filter", "Labels"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45256:    ("pluginMarket", "en", "filterCount", "Labels · {count}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45257:    ("pluginMarket", "en", "sortBy", "Sort: {sort}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45258:    ("pluginMarket", "en", "sortRelevance", "Best match"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45259:    ("pluginMarket", "en", "sortDefault", "Default order"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45260:    ("pluginMarket", "en", "sortPublished", "Publish date"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45261:    ("pluginMarket", "en", "switchToAscending", "Sort ascending"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45263:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45268:    ("pluginMarket", "en", "categoriesLabel", "Categories"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45269:    ("pluginMarket", "en", "allCategories", "All"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45271:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45276:    ("pluginMarket", "en", "noMatches", "No plugins match."),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45277:    ("pluginMarket", "en", "showMore", "Show more"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45278:    ("pluginMarket", "en", "entryMeta", "{version} · {date}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45280:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45285:    ("pluginMarket", "en", "openEntry", "View {name}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45286:    ("pluginMarket", "en", "install", "Install"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45287:    ("pluginMarket", "en", "installTitle", "Install {name}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45289:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45294:    ("pluginMarket", "en", "update", "Update"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45296:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45302:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45307:    ("pluginMarket", "en", "statusInstalled", "Installed"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45308:    ("pluginMarket", "en", "statusUpdate", "Update available"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45309:    ("pluginMarket", "en", "statusProvided", "Provided by DSH"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45311:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45317:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45323:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45328:    ("pluginMarket", "en", "backToList", "Discover"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45329:    ("pluginMarket", "en", "factSource", "Source"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45330:    ("pluginMarket", "en", "factPackage", "Package"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45331:    ("pluginMarket", "en", "factRegistry", "Registry"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45332:    ("pluginMarket", "en", "factRepository", "Repository"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45333:    ("pluginMarket", "en", "factCommit", "Commit"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45334:    ("pluginMarket", "en", "factDirectory", "Directory"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45335:    ("pluginMarket", "en", "factPublished", "Published"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45336:    ("pluginMarket", "en", "factAuthor", "Author"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45337:    ("pluginMarket", "en", "factHomepage", "Homepage"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45338:    ("pluginMarket", "en", "factSourceCode", "Source code"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45339:    ("pluginMarket", "en", "factCategory", "Category"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45340:    ("pluginMarket", "en", "factLabels", "Labels"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45341:    ("pluginMarket", "en", "factMarket", "Plugin index"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45342:    ("pluginMarket", "en", "versionsTitle", "Versions"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45343:    ("pluginMarket", "en", "versionsLabel", "Versions of {name}"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45344:    ("pluginMarket", "en", "versionDefault", "Recommended"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45345:    ("pluginMarket", "en", "versionInstalled", "Installed"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45346:    ("pluginMarket", "en", "versionIncompatible", "Incompatible"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45347:    ("pluginMarket", "en", "versionExempted", "Exempted"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45348:    ("pluginMarket", "en", "versionPrerelease", "Prerelease"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45349:    ("pluginMarket", "en", "confirmTitle", "Install \"{name}\"?"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45351:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45356:    ("pluginMarket", "en", "detailTitle", "Details"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45357:    ("pluginMarket", "en", "detailLoading", "Reading details"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45359:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45365:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45371:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45377:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45383:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45389:        "pluginMarket",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45394:    ("pluginMarket", "en", "footnotes", "Footnotes"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45395:    ("pluginMarket", "zh", "title", "发现"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45396:    ("pluginMarket", "zh", "refresh", "刷新"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45397:    ("pluginMarket", "zh", "loading", "正在读取索引"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/locale/generated.rs:45398:    ("pluginMarket", "zh", "retry", "重试"),
+== events ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:187:                PLUGIN_MANAGER_CHANGED_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:316:            PLUGIN_MANAGER_CHANGED_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1089:                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1330:            PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1905:pub const PLUGIN_MANAGER_CHANGED_EVENT: &str = "plugin-manager/changed";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1907:pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+== cancel/applying ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094a/types.rs:435:    TooLate,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:110:    applying: bool,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1097:                        applying: false,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1317:    pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1321:                .map(|control| (control.cancellation.clone(), control.applying))
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1323:        let Some((cancellation, applying)) = control else {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1326:        if applying {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1327:            return PluginInstallCancellation::TooLate;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2534:                serde_json::to_value(manager.cancel_install(&id)).unwrap_or(Value::Null)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:588:    TooLate,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:709:        let cancellation = PluginInstallCancellation::TooLate;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:712:            json!({"status":"too-late"})
+== hmr composition ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:79:        name: "@deepseek-ai/dsh-client-hmr",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:435:        name: "@deepseek-ai/dsh-hmr",
+== config ledger ==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_settings.rs:2658:            .filter(|row| !row.configured)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/models_settings.rs:2815:        let configured: Vec<_> = rows.into_iter().filter(|row| row.configured).collect();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/plugin_manager.rs:19:        config_ledger::{ConfigLedger, OfficialItem},
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/plugin_manager.rs:422:    ledger: ConfigLedger,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/plugin_manager.rs:485:            ledger: ConfigLedger::default(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/plugin_manager.rs:826:        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/plugin_manager.rs:1417:        for item in &self.ledger.items {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/modules/src/units/u137a/entries.rs:216:            let values = row.config.clone().unwrap_or_default();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/modules/src/units/u137b/config_sync.rs:113:                row.config = state.values.get(&row.id).cloned().flatten();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/modules/src/units/u137b/config_sync.rs:130:                row.config = state.defaults.get(&row.id).cloned().flatten();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/modules/src/units/u137c/entries.rs:388:            let values = row.config.clone().unwrap_or_default();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-agent-preset/src/units/u154b/plugin.rs:60:    pub const SETTINGS_SECTION: &str = "settings.section";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-connector-account/src/units/u139c/client.rs:328:    /// Synchronize `plugins.bundle.config` and `plugins.bundle.activation` ownership exactly:
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-connector-account/src/units/u139c/render.rs:260:/// Render the `plugins.bundle.config` entry: title, status line, buttons, detail, notes,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/mod.rs:19:pub mod config_ledger {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/mod.rs:20:    pub use crate::units::u153a::config_ledger::*;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:31:    u153a::config_ledger::{ConfigLedger, OfficialItem, row_config_key},
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:99:    pub ledger: &'a ConfigLedger,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:1403:    ledger: &ConfigLedger,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:2596:            && let Some(item) = input.ledger.items.iter().find(|item| &item.id == id)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:21:use super::super::u153a::config_ledger::{
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:22:    ConfigLedger, OfficialItem, SettingsSectionItem, row_config_key,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:83:    /// `renderSlot('plugins.row.config', { view: 'summary' }, { entryKey })`.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:85:    /// `renderSlot('plugins.row.config', { view: 'page', form }, { entryKey })`.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:87:    /// `renderSlot('plugins.bundle.config', { view: 'page' }, { entryKey: name })`.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:101:    /// `renderFactory('settings.section.view', { id, close })`.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:154:    pub ledger: &'a ConfigLedger,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:1045:    ledger: &ConfigLedger,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2506:        View::Item { id } => input.ledger.items.iter().find(|item| item.id == *id),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2896:        if input.ledger.items.is_empty()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/README.md:3:The native client creates one `PluginsIntegration` for the lifetime of the client plugin. Implement `PluginsRuntime` with the client slot, layout, access, locale and Remote services. Selection of the global `plugins` panel leaves the active Session in place. Settings registers `settings.section` using `settingsEntry` as its label. The sidebar registers `sidebar.panellist` using `panel` and `plugins_panel_icon`. Mount `RefreshToast` in `shell.overlay` and feed it the shared refresh-failed notice sequence and its sequence-checked dismiss action.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/README.md:5:Implement `PluginManager` with the sibling manager controller and the client entry module owner. The manager reads the configuration registrations through `ConfigLedgerSource` and invalidates details on Host changes and reconnect. Observe client module synchronization independently of bundle reads. Send the module owner's failure order and retry action to `client_sync_notice`. The page owns the main body contents and renders each registration declared in `ROOT_SLOTS` with the shared navigation state. The locale registration uses the full Plugin Manager catalog from `u159a`.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:9:    "plugins.bundle.config",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:10:    "plugins.row.config",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:11:    "settings.section",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:46:pub struct ConfigLedger {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:61:pub struct ConfigLedgerSource {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:63:    cached: RefCell<Option<(Revision, Rc<ConfigLedger>)>>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:66:impl ConfigLedgerSource {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:74:    pub fn snapshot(&self) -> Rc<ConfigLedger> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:87:        let ledger = Rc::new(ConfigLedger {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:41:    ("plugins.bundle.config", SlotKind::Keyed),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:42:    ("plugins.row.config", SlotKind::Keyed),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153a/mod.rs:3:pub mod config_ledger;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:11:    ("plugins.bundle.config", SlotKind::Keyed),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:12:    ("plugins.row.config", SlotKind::Keyed),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-account/src/units/u152c/README.md:15:`settings.section` with ID `account`, order −10, and localized `nav` only
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/composition.rs:3://! This registry is the native counterpart of the `settings.section` list slot:
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158b/composition.rs:105:/// One `settings.section` contribution. `order` and `label` use the list-slot
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158c/shell_contract.rs:15:/// One nav row projected from a `settings.section` registration's options.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158c/shell_contract.rs:77:    /// `settings.section` ledger projected into ordered nav rows.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-general/src/units/u158c/shell_contract.rs:90:/// Owner props for one `settings.section.view` factory render.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:162:                    .filter(|row| !row.configured)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:736:            .provider_card(&row.entry, row.configured, key_configured, window, cx);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:951:                        .filter(|row| !row.configured)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:1121:                    row.configured,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:1271:            rows.iter().filter(|row| row.configured).cloned().collect();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u150b/section.rs:1282:            .filter(|row| !row.configured)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/binding.rs:53:    parent: "settings.section",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/binding.rs:126:            configured: row.configured,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/section.rs:727:            .filter(|row| row.configured)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/section.rs:740:                !row.configured
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/section.rs:917:                                !row.configured
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings-models/src/units/u155c/section.rs:934:                                            !row.configured
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/README.md:9:Map `slots` to the shared GPUI registry as root outlets. The section view factory accepts a section ID and close callback and only renders its `settings.section` child. Section icon registrations match the section ID, render inline and only receive size and active state. Keep each returned subscription in the owner whose registration lifetime it represents.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/composition.rs:4://! `settings.section` list ledger, its priority/order projection, modal open
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/composition.rs:5://! state, active-section fallback, and `settings.section.view` invocation data.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/slots.rs:44:    Slot::new("settings.section", SlotKind::List, false);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/slots.rs:46:    Slot::new("settings.section.icon", SlotKind::List, true);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-settings/src/units/u155a/slots.rs:53:pub const SETTINGS_SECTION_VIEW: &str = "settings.section.view";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/boot_adapter.rs:59:            static_row.config = row.config.clone();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/composition.rs:754:        let result = module.activate(&ctx, row.config.clone()).await;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/composition.rs:955:        .any(|slot| slot.name == "settings.section")
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/composition.rs:958:            name: "settings.section".into(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/composition.rs:972:            parent: Some("settings.section".into()),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/composition.rs:984:            provides_slots: vec!["shell.overlay".into(), "settings.section".into()],
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/manifest.rs:30:                config: row.config.as_ref().map(synced_config_value),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/manifest.rs:51:                static_row.config = row.config.as_ref().map(synced_config_value);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/manifest.rs:71:                static_row.config = row.config.clone();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:494:pub const SETTINGS_SECTIONS_SLOT: &str = "settings.sections";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:495:pub const SETTINGS_ACCOUNT_PANEL_SLOT: &str = "settings.section.account";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:496:pub const SETTINGS_GENERAL_PANEL_SLOT: &str = "settings.section.general";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:497:pub const SETTINGS_MODELS_PANEL_SLOT: &str = "settings.section.models";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:500:pub const SETTINGS_AGENT_PRESETS_PANEL_SLOT: &str = "settings.section.agent-presets";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/units/u143c/composition.rs:501:pub const SETTINGS_PLUGINS_PANEL_SLOT: &str = "settings.section.plugins";

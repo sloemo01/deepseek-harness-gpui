@@ -1,0 +1,86 @@
+   630	    })
+   631	}
+   632	
+   633	fn output_tool_error(error: tj::ToolArgsError) -> HarnessError {
+   634	    tool_args_error(&error.0)
+   635	}
+   636	
+   637	fn job_output_tool(
+   638	    jobs: ComposedJobsFacade,
+   639	    controller: tj::SharedController,
+   640	    config: ResolvedConfig,
+   641	) -> std::result::Result<ToolDefinition, HarnessError> {
+   642	    let finalize = finalize_with_output_limit(tj::JOB_OUTPUT, jobs.clone());
+   643	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+   644	        name: tj::JOB_OUTPUT.into(),
+   645	        description: tj::JOB_OUTPUT_DESCRIPTION.into(),
+   646	        parameters: tj::job_output_parameters(),
+   647	        output_schema: tj::job_output_output_schema(),
+   648	        render: Arc::new(|_args, value| {
+   649	            let text = value["text"].as_str().unwrap_or_default();
+   650	            let job: tj::PublicJobSnapshot =
+   651	                dsh_prelude::serde_json::from_value(value["job"].clone())
+   652	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+   653	            blocks(tj::render_job_output_output(text, &job))
+   654	        }),
+   655	        presentation_meta: None,
+   656	        defer_loading: None,
+   657	        timeout_ms: None,
+   658	        is_concurrency_safe: Some(Arc::new(|_| true)),
+   659	        execute: Arc::new(move |args, exec| {
+   660	            let jobs = jobs.clone();
+   661	            let controller = controller.clone();
+   662	            Box::pin(async move {
+   663	                let parsed = tj::parse_job_output_args(&args).map_err(output_tool_error)?;
+   664	                let caller = caller(&exec);
+   665	                let mut release = tj::WaitRelease::Uninterrupted;
+   666	                if parsed.wait {
+   667	                    let timeout = tj::clamp_timeout(&config, parsed.timeout_ms);
+   668	                    let signal = exec.signal();
+   669	                    let agent = exec.agent.clone();
+   670	                    let wait = tj::run_job_output_wait(
+   671	                        &jobs,
+   672	                        &controller,
+   673	                        &parsed.job_id,
+   674	                        timeout,
+   675	                        caller.as_deref(),
+   676	                        move || {
+   677	                            agent.as_ref().is_some_and(|agent| {
+   678	                                agent.inbox_state().next_step.iter().any(|message| {
+   679	                                    message.as_value()["source"]["kind"].as_str() == Some("user")
+   680	                                })
+   681	                            })
+   682	                        },
+   683	                    );
+   684	                    tokio::pin!(wait);
+   685	                    release = tokio::select! {
+   686	                        result = &mut wait => result.map_err(|message| HarnessError::type_error(message))?,
+   687	                        () = signal.wait() => return Err(HarnessError::named("AbortError", "aborted", "ABORTED")),
+   688	                    };
+   689	                }
+   690	                let read = jobs
+   691	                    .read(&parsed.job_id, caller.as_deref())
+   692	                    .await
+   693	                    .map_err(HarnessError::type_error)?;
+   694	                let (value, withdrawal, suppressed) = {
+   695	                    let mut guard = controller.lock().expect("jobs controller poisoned");
+   696	                    tj::finish_job_output(&mut guard, &read, release)
+   697	                };
+   698	                if let Some((owner, message_id)) = withdrawal
+   699	                    && let Some(agent) = &exec.agent
+   700	                    && agent.session().id().as_str() == owner
+   701	                {
+   702	                    let _ = agent.remove_inbox_message(&message_id);
+   703	                }
+   704	                if let Some(settled) = suppressed {
+   705	                    tokio::spawn(deliver_settlement(
+   706	                        jobs.0.clone(),
+   707	                        controller.clone(),
+   708	                        settled,
+   709	                    ));
+   710	                }
+   711	                dsh_prelude::serde_json::to_value(json!({"text": value.text, "job": value.job}))
+   712	                    .map_err(|error| HarnessError::type_error(error.to_string()))
+   713	            })
+   714	        }),
+   715	        project_content: None,

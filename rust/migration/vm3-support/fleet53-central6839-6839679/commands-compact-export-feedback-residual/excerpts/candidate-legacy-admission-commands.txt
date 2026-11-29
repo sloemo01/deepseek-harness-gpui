@@ -1,0 +1,8 @@
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-compact",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-feedback",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },

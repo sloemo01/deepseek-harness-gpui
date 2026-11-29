@@ -1,0 +1,907 @@
+TypeScript oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 exact working-tree excerpts; generated 2026-11-29T11:01:08.437741Z
+
+===== packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
+-- lines 12-33
+    12	function firstLine(text: string): string {
+    13	  const newline = text.indexOf('\n')
+    14	  return newline === -1 ? text : text.slice(0, newline)
+    15	}
+    16	
+    17	function latestCompletedParagraphFirstLine(text: string): string {
+    18	  let summary = ''
+    19	  let paragraphStart = 0
+    20	  const separator = /\r?\n(?:[\t ]*\r?\n)+/g
+    21	  while (true) {
+    22	    const nextParagraph = separator.exec(text)
+    23	    const paragraphEnd = nextParagraph === null ? text.length
+    24	      : nextParagraph.index + nextParagraph[0].indexOf('\n')
+    25	    const newline = text.indexOf('\n', paragraphStart)
+    26	    if (newline !== -1 && newline <= paragraphEnd) {
+    27	      const candidate = text.slice(paragraphStart, newline).trim()
+    28	      if (candidate !== '') summary = candidate
+    29	    }
+    30	    if (nextParagraph === null) return summary
+    31	    paragraphStart = nextParagraph.index + nextParagraph[0].length
+    32	  }
+    33	}
+
+-- lines 49-112
+    49	export const ReasoningRow = memo(function ReasoningRow({
+    50	  text: rawText, running, textInteractionSource = false, usePresentation, useDisclosure, renderSlot, t,
+    51	}: {
+    52	  text: string
+    53	  running: boolean
+    54	  textInteractionSource?: boolean
+    55	  useDisclosure: UseDisclosure
+    56	  usePresentation: UsePresentation
+    57	  t: ChatViewSlotProps['t']
+    58	} & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
+    59	  const { expanded, toggle } = useDisclosure()
+    60	  const { text, hidden } = useMemo(() => {
+    61	    const text = reasoningText(rawText)
+    62	    return { text, hidden: text !== rawText && text.trim() === '' }
+    63	  }, [rawText])
+    64	  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+    65	  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+    66	  const preview = usePresentation(policy => !expanded && summary !== ''
+    67	    && (running || policy.settledReasoningPreview))
+    68	  const collapsedContent = useMemo(() => (
+    69	    <>
+    70	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    71	      <span className={css.summary} data-streaming={running || undefined}>
+    72	        <span className={css.summaryText}>
+    73	          <TextShimmer>{summary}</TextShimmer>
+    74	        </span>
+    75	      </span>
+    76	    </>
+    77	  ), [running, summary])
+    78	  const content = useMemo(() => expanded ? (
+    79	    <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
+    80	      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+    81	    </div>
+    82	  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+    83	
+    84	  if (hidden) return null
+    85	
+    86	  return (
+    87	    <div
+    88	      className={css.root}
+    89	      data-variant="think"
+    90	      data-state={running ? 'running' : 'ok'}
+    91	      data-expanded={expanded || undefined}
+    92	      data-preview={preview || undefined}
+    93	    >
+    94	      {running && <span className={a11yCss.visuallyHidden}>{t('row.running')}</span>}
+    95	      <DisclosureRow
+    96	        rowClassName={css.row}
+    97	        leadingClassName={css.leading}
+    98	        titleClassName={css.title}
+    99	        icon={THINK_ICON}
+   100	        title={t('message.think')}
+   101	        running={running}
+   102	        open={expanded}
+   103	        expandable
+   104	        expandOnRowClick
+   105	        onToggle={toggle}
+   106	        collapsedContent={collapsedContent}
+   107	      >
+   108	        {content}
+   109	      </DisclosureRow>
+   110	    </div>
+   111	  )
+   112	})
+
+===== packages/client/ui-chat/src/client/chat/ReasoningRow.module.css
+-- lines 1-77
+     1	.root {
+     2	  display: flex;
+     3	  flex-direction: column;
+     4	}
+     5	
+     6	.root:not([data-expanded]) {
+     7	  contain: size layout;
+     8	  height: calc(24px + var(--dsh-content-font-delta, 0px));
+     9	}
+    10	
+    11	.row {
+    12	  overflow: hidden;
+    13	}
+    14	
+    15	/* The uncapped body scrolls with the conversation; keep its collapse toggle
+    16	   reachable. Compact Markdown code banners stay in flow below this header. */
+    17	.root[data-expanded] [data-open] [data-disclosure-header] {
+    18	  position: sticky;
+    19	  top: 0;
+    20	  z-index: 1;
+    21	  background: var(--dsw-alias-bg-base);
+    22	}
+    23	
+    24	.leading {
+    25	  flex-shrink: 0;
+    26	}
+    27	
+    28	.title {
+    29	  font-weight: 400;
+    30	}
+    31	
+    32	.separator {
+    33	  flex: none;
+    34	  width: 2px;
+    35	  height: 2px;
+    36	  margin: 0 8px;
+    37	  border-radius: 1px;
+    38	  background: var(--dsw-alias-label-caption);
+    39	}
+    40	
+    41	/* Think text reads the secondary tier — one step under the body size
+    42	   (setting −1 at ≤14, setting −2 above), shared with every flow-row title
+    43	   and summary. */
+    44	.summary {
+    45	  min-width: 0;
+    46	  overflow: hidden;
+    47	  flex: 1 1 auto;
+    48	  font-size: var(--dsh-content-font-size-secondary, 13px);
+    49	  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
+    50	  white-space: nowrap;
+    51	}
+    52	
+    53	.summaryText {
+    54	  display: block;
+    55	  overflow: hidden;
+    56	  text-overflow: ellipsis;
+    57	}
+    58	
+    59	.summary[data-streaming] {
+    60	  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+    61	}
+    62	
+    63	.summary[data-streaming] .summaryText {
+    64	  overflow: visible;
+    65	  text-overflow: clip;
+    66	}
+    67	
+    68	.root:not([data-preview]) .separator,
+    69	.root:not([data-preview]) .summary {
+    70	  display: none;
+    71	}
+    72	
+    73	.thinkBody {
+    74	  /* Indent under the title, which starts at leading (16 + delta) + gap 6. */
+    75	  padding: 4px 0 4px calc(22px + var(--dsh-content-font-delta, 0px));
+    76	  min-width: 0;
+    77	}
+
+===== packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
+-- lines 97-108
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+
+===== packages/client/ui-primitives/src/DisclosureRow.tsx
+-- lines 74-117
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+
+===== packages/client/ui-primitives/src/DisclosureRow.module.css
+-- lines 30-115
+    30	.row {
+    31	  flex: 1 1 auto;
+    32	  position: relative;
+    33	  overflow: hidden;
+    34	  display: flex;
+    35	  align-items: center;
+    36	  height: calc(24px + var(--dsh-content-font-delta, 0px));
+    37	  min-width: 0;
+    38	  color: var(--dsw-alias-label-tertiary);
+    39	  transition: color 100ms ease;
+    40	}
+    41	
+    42	.row[data-expandable] {
+    43	  cursor: pointer;
+    44	}
+    45	
+    46	@media (hover: hover) {
+    47	  .row:hover {
+    48	    color: var(--dsw-alias-label-secondary);
+    49	  }
+    50	}
+    51	
+    52	.leading {
+    53	  position: relative;
+    54	  flex: none;
+    55	  width: calc(16px + var(--dsh-content-font-delta, 0px));
+    56	  height: calc(16px + var(--dsh-content-font-delta, 0px));
+    57	  display: inline-flex;
+    58	  align-items: center;
+    59	  justify-content: center;
+    60	  margin-right: 6px;
+    61	  padding: 0;
+    62	  border: none;
+    63	  background: none;
+    64	  color: inherit;
+    65	}
+    66	
+    67	/* Flow-row glyphs render at 14px inside the 16px box; the CSS edge overrides
+    68	   each svg's own width/height attributes so every registered icon scales
+    69	   without a per-callsite size prop. StateDot (its svg carries data-state)
+    70	   stays at its fixed figma size — it is a status mark, not text furniture. */
+    71	.leading svg:not([data-state]) {
+    72	  width: calc(14px + var(--dsh-content-font-delta, 0px));
+    73	  height: calc(14px + var(--dsh-content-font-delta, 0px));
+    74	}
+    75	
+    76	button.leading {
+    77	  cursor: pointer;
+    78	}
+    79	
+    80	.iconIdle {
+    81	  display: inline-flex;
+    82	  opacity: 1;
+    83	  transition: opacity 100ms ease;
+    84	}
+    85	
+    86	.chevronHover {
+    87	  position: absolute;
+    88	  inset: 0;
+    89	  margin: auto;
+    90	  opacity: 0;
+    91	  transition: opacity 100ms ease;
+    92	}
+    93	
+    94	@media (hover: hover) {
+    95	  .row:hover .iconIdle {
+    96	    opacity: 0;
+    97	  }
+    98	
+    99	  .row:hover .chevronHover {
+   100	    opacity: 1;
+   101	  }
+   102	}
+   103	
+   104	.title {
+   105	  flex: none;
+   106	  font-size: var(--dsh-content-font-size-secondary, 13px);
+   107	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+   108	  color: inherit;
+   109	}
+   110	
+   111	@media (prefers-reduced-motion: reduce) {
+   112	  .row {
+   113	    transition: none;
+   114	  }
+   115	}
+
+===== packages/client/ui-primitives/src/TextShimmer.tsx
+-- lines 37-55
+    37	export const TextShimmer = memo(function TextShimmer({ children, active = false, className, contentClassName }: TextShimmerProps) {
+    38	  const decorative = useContext(DecorativeCopy)
+    39	  if (decorative !== undefined) return <TextContent className={className}>{children}</TextContent>
+    40	  const content = typeof children === 'string' ? <TextContent>{children}</TextContent> : children
+    41	  return (
+    42	    <span className={clsx(css.root, className)} data-shimmer={active || undefined}>
+    43	      <DecorativeCopy.Provider value={false}>
+    44	        <span className={clsx(css.content, contentClassName)}>{content}</span>
+    45	      </DecorativeCopy.Provider>
+    46	      {active && (
+    47	        // React 18 forwards inert as an empty string; a boolean is dropped.
+    48	        <span className={css.decoration} aria-hidden="true" {...{ inert: '' }}>
+    49	          <span className={css.sweep}>
+    50	            <DecorativeCopy.Provider value>
+    51	              <span className={clsx(css.content, css.highlight, contentClassName)}>{content}</span>
+    52	            </DecorativeCopy.Provider>
+    53	          </span>
+    54	        </span>
+    55	      )}
+
+===== packages/client/ui-primitives/src/TextShimmer.module.css
+-- lines 34-77
+    34	.sweep {
+    35	  position: absolute;
+    36	  inset: 0;
+    37	  overflow: hidden;
+    38	  color: var(--dsw-alias-label-shimmer);
+    39	  mask-image: linear-gradient(105deg, transparent 0%, black 40% 60%, transparent 100%);
+    40	  transform: translateX(-100%);
+    41	  animation-name: dsh-row-shimmer-sweep;
+    42	}
+    43	
+    44	/* Semantic base colors stay on the real content; the overlay supplies one tint. */
+    45	.sweep * {
+    46	  color: inherit !important;
+    47	}
+    48	
+    49	.sweep [data-shimmer-decoration] {
+    50	  background: currentColor;
+    51	}
+    52	
+    53	/* Opposite transforms keep every glyph aligned while their shared mask moves. */
+    54	.highlight {
+    55	  width: 100%;
+    56	  height: 100%;
+    57	  transform: translateX(100%);
+    58	  animation-name: dsh-row-shimmer-highlight;
+    59	}
+    60	
+    61	.sweep,
+    62	.highlight {
+    63	  animation-duration: 1.5s;
+    64	  animation-delay: 0.3s;
+    65	  animation-timing-function: steps(48, end);
+    66	  animation-iteration-count: infinite;
+    67	}
+    68	
+    69	@keyframes dsh-row-shimmer-sweep {
+    70	  0% { transform: translateX(-100%); }
+    71	  66.6667%, 100% { transform: translateX(100%); }
+    72	}
+    73	
+    74	@keyframes dsh-row-shimmer-highlight {
+    75	  0% { transform: translateX(100%); }
+    76	  66.6667%, 100% { transform: translateX(-100%); }
+    77	}
+
+===== packages/client/ui-chat/src/client/chat/RunningStatus.tsx
+-- lines 25-45
+    25	export const RunningStatus = memo(function RunningStatus({ startTime, paused, holding = false, t }: RunningStatusProps) {
+    26	  const [now, setNow] = useState(Date.now)
+    27	  useEffect(() => {
+    28	    if (startTime === undefined || paused || holding) return
+    29	    setNow(Date.now())
+    30	    const timer = setInterval(() => { setNow(Date.now()) }, LIVE_RUN_CLOCK_INTERVAL_MS)
+    31	    return () => { clearInterval(timer) }
+    32	  }, [startTime, paused, holding])
+    33	  const label = startTime === undefined ? t('chat.deepDiving') : t('chat.deepDivingFor', {
+    34	    duration: formatRunDuration(Math.max(1000, now - startTime), t).map(part => part.text).join(''),
+    35	  })
+    36	  return (
+    37	    <div className={css.running} data-chat-running data-holding={holding ? '' : undefined} aria-hidden={holding || undefined}>
+    38	      {holding ? null : (
+    39	        <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{t('chat.deepDiving')}</span>
+    40	      )}
+    41	      <span className={css.runningDivider} aria-hidden="true" />
+    42	      <span className={css.runningContent}>
+    43	        <RunningWhaleTail />
+    44	        <TextShimmer active={!holding} className={css.runningText}>{label}</TextShimmer>
+    45	      </span>
+
+===== packages/client/ui-chat/src/client/chat/ChatFlow.tsx
+-- lines 91-99
+    91	  // Rows enter before the keyed status and echoes after it, so React never moves its DOM node. The
+    92	  // running bit and the Turn's end arrive separately: after the bit clears, an open latest Turn keeps
+    93	  // the status slot (hidden) until its actions row takes the slot in the same commit.
+    94	  return [
+    95	    ...rows, ...leadingRows, ...openingRows,
+    96	    ...running || holding ? [<RunningStatus key="running" startTime={runningStartTime} paused={disconnected}
+    97	      holding={holding} t={t} />] : [],
+    98	    ...pendingRows,
+    99	  ]
+
+===== packages/client/ui-chat/src/client/chat/ChatView.module.css
+-- lines 218-317
+   218	.running {
+   219	  position: relative;
+   220	  display: flex;
+   221	  flex-direction: column;
+   222	  align-items: flex-start;
+   223	  --dsh-chat-flow-gap: 12px;
+   224	  --dsw-alias-label-shimmer: var(--dsw-alias-label-deep-diving-shimmer);
+   225	  color: var(--dsw-alias-label-deep-diving);
+   226	  font-size: calc(var(--dsh-content-font-size, 14px) - 2px);
+   227	  line-height: calc(22px + var(--dsh-content-font-delta, 0px));
+   228	}
+   229	
+   230	/* After the Session stops running and before the Turn's actions row arrives, the status keeps its slot
+   231	   unseen so the tail does not shrink for that interval. */
+   232	.running[data-holding] {
+   233	  visibility: hidden;
+   234	  opacity: 0;
+   235	}
+   236	
+   237	/* The last visible row before the status must contain output, not an input.
+   238	   Hidden and empty seats do not separate a user message from the status, and
+   239	   the steering/Inbox echoes after the status are outside the count. */
+   240	:is(.column, :global([data-slot="conversation.chat.flow"])) > :nth-last-child(2 of :not([hidden]):not([data-pending-steering]):not(.flowItem:is(:empty, :has(> [data-slot="conversation.chat.node"]:empty)))):is(
+   241	  .flowItem:not([data-chat-flow-kind="user"]):not([data-chat-flow-kind="steering"]):not([data-chat-flow-kind="turn-trigger"]),
+   242	  [data-chat-group-key]
+   243	) ~ .running > .runningDivider {
+   244	  opacity: 1;
+   245	}
+   246	
+   247	/* Drawn inside the 16px offset above the status row, so showing or hiding it
+   248	   never changes the tail slot's height. */
+   249	.runningDivider {
+   250	  position: absolute;
+   251	  top: -4px;
+   252	  left: 0;
+   253	  right: 0;
+   254	  height: 0.5px;
+   255	  background: color-mix(in srgb, var(--dsw-alias-border-l1) 75%, var(--dsw-alias-border-l2));
+   256	  opacity: 0;
+   257	  pointer-events: none;
+   258	}
+   259	
+   260	@media (prefers-reduced-motion: no-preference) {
+   261	  .runningDivider {
+   262	    transition: opacity 160ms ease;
+   263	  }
+   264	}
+   265	
+   266	/* Same offset and height as the completed Turn's tail actions row. */
+   267	.runningContent {
+   268	  display: inline-flex;
+   269	  align-items: center;
+   270	  min-width: 0;
+   271	  gap: 6px;
+   272	  margin-top: 4px;
+   273	  height: calc(28px + var(--dsh-content-font-delta, 0px));
+   274	}
+   275	
+   276	.runningText {
+   277	  min-width: 0;
+   278	  font-variant-numeric: tabular-nums;
+   279	}
+   280	
+   281	.runningIcon {
+   282	  position: relative;
+   283	  display: inline-flex;
+   284	  flex: none;
+   285	  width: calc(14px + var(--dsh-content-font-delta, 0px));
+   286	  height: calc(14px + var(--dsh-content-font-delta, 0px));
+   287	  /* The fixed footprint contains the animation's layout and paint. */
+   288	  contain: strict;
+   289	  overflow: hidden;
+   290	}
+   291	
+   292	.runningWhaleAnimated {
+   293	  display: none;
+   294	  position: absolute;
+   295	  inset: 0;
+   296	}
+   297	
+   298	.runningWhaleStill {
+   299	  display: initial;
+   300	}
+   301	
+   302	@supports (mask-mode: alpha) and (mask-image: url('')) {
+   303	  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+   304	    .runningWhaleAnimated {
+   305	      display: block;
+   306	      background: currentColor;
+   307	      mask: url('../assets/running-whale@2x.png') center / 100% 100% no-repeat;
+   308	      mask-mode: alpha;
+   309	      /* Keep animated-mask repaints on an icon-sized composited layer. */
+   310	      will-change: transform;
+   311	    }
+   312	
+   313	    .runningWhaleStill {
+   314	      display: none;
+   315	    }
+   316	  }
+   317	}
+
+===== packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx
+-- lines 1-18
+     1	/** Animated whale mask and static SVG fallback for the running Chat status. */
+     2	import css from './ChatView.module.css'
+     3	
+     4	const REST_PATH = 'M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742'
+     5	
+     6	/**
+     7	 * Render the decorative running icon; the APNG asset owns its animation timing.
+     8	 * @returns mask and static SVG selected by browser capabilities and accessibility preferences.
+     9	 */
+    10	export function RunningWhaleTail() {
+    11	  return (
+    12	    <span className={css.runningIcon} aria-hidden="true">
+    13	      <span className={css.runningWhaleAnimated} />
+    14	      <svg className={css.runningWhaleStill} width="100%" height="100%" viewBox="0 0 16 16" fill="none">
+    15	        <path d={REST_PATH} stroke="currentColor" strokeWidth={1} />
+    16	      </svg>
+    17	    </span>
+    18	  )
+
+===== packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
+-- lines 18-59
+    18	  if (turn?.status !== 'closed') return null
+    19	  const canCollapse = turnProcess.foldable && turnProcess.hasContent && !turnProcessAlwaysOpen(node)
+    20	  const reason = turn.end?.data.reason.kind
+    21	  const stopped = reason === 'aborted' || reason === 'interrupted'
+    22	  const elapsedMs = turn.start === undefined || turn.end === undefined ? undefined
+    23	    : Math.max(1000, turn.end.time - turn.start.time)
+    24	  const duration = elapsedMs === undefined || stopped || reason === 'error' ? undefined
+    25	    : formatRunDuration(elapsedMs, t)
+    26	  // Other end reasons retain elapsed time; only stops and failure replace it.
+    27	  const label = stopped ? t('message.stopped')
+    28	    : reason === 'error' ? t('message.turnProcess.failed')
+    29	      : duration === undefined ? t('message.turnProcess.worked')
+    30	        : t('message.turnProcess.took')
+    31	  const announcement = stopped ? t('message.stopped')
+    32	    : reason === 'error' ? t('message.turnProcess.failed')
+    33	      : t('message.turnProcess.worked')
+    34	  return (
+    35	    <>
+    36	      <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
+    37	      <button
+    38	        type="button"
+    39	        className={css.root}
+    40	        data-open={open || undefined}
+    41	        data-turn-process={node.data.turn}
+    42	        data-turn-process-messages={node.data.messageCount}
+    43	        data-turn-process-tool-calls={node.data.toolCallCount}
+    44	        data-turn-process-subagents={node.data.subagentCount}
+    45	        disabled={!canCollapse}
+    46	        aria-expanded={turnProcess.hasContent ? open : undefined}
+    47	        onClick={(event) => {
+    48	          event.currentTarget.focus()
+    49	          turnProcess.setOpen(!open)
+    50	        }}
+    51	      >
+    52	        <span className={css.label}>
+    53	          {label}
+    54	          {duration?.map((part, index) => (
+    55	            <span key={index} className={part.numeric ? css.durationNumber : undefined}>{part.text}</span>
+    56	          ))}
+    57	        </span>
+    58	        {canCollapse && <IconChevronDownOutlineRegular className={css.chevron} />}
+    59	      </button>
+
+===== packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css
+-- lines 1-61
+     1	.root {
+     2	  box-sizing: border-box;
+     3	  display: flex;
+     4	  align-items: center;
+     5	  width: 100%;
+     6	  min-width: 0;
+     7	  height: calc(33px + var(--dsh-content-font-delta, 0px));
+     8	  padding: 0 0 8px;
+     9	  border: none;
+    10	  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+    11	  background: none;
+    12	  color: var(--dsw-alias-label-tertiary);
+    13	  font: inherit;
+    14	  font-size: var(--dsh-content-font-size, 14px);
+    15	  cursor: pointer;
+    16	  text-align: left;
+    17	  transition: color 100ms ease;
+    18	}
+    19	
+    20	.root:disabled {
+    21	  cursor: default;
+    22	}
+    23	
+    24	@media (hover: hover) {
+    25	  .root:hover:not(:disabled) {
+    26	    color: var(--dsw-alias-label-secondary);
+    27	  }
+    28	}
+    29	
+    30	.chevron {
+    31	  flex: none;
+    32	  width: 14px;
+    33	  height: 14px;
+    34	  margin-left: 4px;
+    35	  color: inherit;
+    36	  transition: transform 100ms ease;
+    37	}
+    38	
+    39	.root[data-open] .chevron {
+    40	  transform: rotate(180deg);
+    41	}
+    42	
+    43	.label {
+    44	  min-width: 0;
+    45	  overflow: hidden;
+    46	  font-size: inherit;
+    47	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    48	  text-overflow: ellipsis;
+    49	  white-space: nowrap;
+    50	}
+    51	
+    52	.durationNumber {
+    53	  font-family: var(--ds-font-family-code);
+    54	  font-variant-numeric: tabular-nums;
+    55	}
+    56	
+    57	@media (prefers-reduced-motion: reduce) {
+    58	  .root,
+    59	  .chevron {
+    60	    transition: none;
+    61	  }
+
+===== packages/client/ui-chat/src/client/chat/message-chrome.ts
+-- lines 47-64
+    47	/**
+    48	 * Build elapsed-time fragments for both live and completed Turn labels.
+    49	 * @param ms - elapsed milliseconds; negatives clamp to zero and fractions floor.
+    50	 * @param t - translate seat supplying units and their trailing spacing.
+    51	 * @returns numbers and localized units in display order, without leading zeros;
+    52	 * minutes start at 60 seconds and hours at 60 minutes.
+    53	 */
+    54	export function formatRunDuration(ms: number, t: RunDurationTranslate): RunDurationPart[] {
+    55	  const total = Math.max(0, Math.floor(ms / 1000))
+    56	  const hours = Math.floor(total / 3600)
+    57	  const minutes = Math.floor(total / 60) % 60
+    58	  const seconds = total % 60
+    59	  const parts: RunDurationPart[] = []
+    60	  if (hours > 0) parts.push({ text: String(hours), numeric: true }, { text: t('duration.hourUnit'), numeric: false })
+    61	  if (total >= 60) parts.push({ text: String(minutes), numeric: true }, { text: t('duration.minuteUnit'), numeric: false })
+    62	  parts.push({ text: String(seconds), numeric: true }, { text: t('duration.secondUnit'), numeric: false })
+    63	  return parts
+    64	}
+
+===== packages/client/ui-chat/src/client/presentation-policy.ts
+-- lines 1-109
+     1	/** Chat presentation derived from Host-backed detail, collapse timing, and folded replies. */
+     2	
+     3	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+     4	import { DEFAULT_FOLDED_REPLIES, type CollapseTiming, type FoldedReplies, type TranscriptViewMode } from '../chat-settings.ts'
+     5	export { COLLAPSE_TIMINGS, FOLDED_REPLIES, type CollapseTiming, type FoldedReplies } from '../chat-settings.ts'
+     6	
+     7	/** Presentation capabilities that one work-details mode enables. */
+     8	export interface ChatPresentationPolicy {
+     9	  /** Preference identity for layout resets and diagnostics; renderers select the capabilities below. */
+    10	  readonly mode: TranscriptViewMode
+    11	  /** Saved collapse timing; completion retains the default immediate folding and scrolling. */
+    12	  readonly collapseTiming: CollapseTiming
+    13	  /** Assistant replies that stay visible while a completed Turn folds: every reply, or only the final answer. */
+    14	  readonly foldedReplies: FoldedReplies
+    15	  /** Whether a normally completed Turn folds its process rows behind the whole-Turn control. */
+    16	  readonly foldCompletedTurns: boolean
+    17	  /** Collapsible group headers for all Turns, historical Turns only, or no Turns. */
+    18	  readonly stepGrouping: 'collapsed' | 'history' | 'none'
+    19	  /** Show the running command, path, query, or reasoning detail in group titles. */
+    20	  readonly liveProcessDetail: boolean
+    21	  /** Whether a settled reasoning row previews its first line beside the Think title. */
+    22	  readonly settledReasoningPreview: boolean
+    23	}
+    24	
+    25	const POLICIES: Readonly<Record<TranscriptViewMode, Omit<ChatPresentationPolicy, 'collapseTiming' | 'foldedReplies'>>> = {
+    26	  compact: {
+    27	    mode: 'compact',
+    28	    foldCompletedTurns: true,
+    29	    stepGrouping: 'collapsed',
+    30	    liveProcessDetail: false,
+    31	    settledReasoningPreview: false,
+    32	  },
+    33	  standard: {
+    34	    mode: 'standard',
+    35	    foldCompletedTurns: true,
+    36	    stepGrouping: 'collapsed',
+    37	    liveProcessDetail: true,
+    38	    settledReasoningPreview: true,
+    39	  },
+    40	  detailed: {
+    41	    mode: 'detailed',
+    42	    foldCompletedTurns: true,
+    43	    stepGrouping: 'history',
+    44	    liveProcessDetail: true,
+    45	    settledReasoningPreview: true,
+    46	  },
+    47	  verbose: {
+    48	    mode: 'verbose',
+    49	    foldCompletedTurns: false,
+    50	    stepGrouping: 'none',
+    51	    liveProcessDetail: false,
+    52	    settledReasoningPreview: true,
+    53	  },
+    54	}
+    55	
+    56	function withTiming(
+    57	  collapseTiming: CollapseTiming,
+    58	  foldedReplies: FoldedReplies,
+    59	): Readonly<Record<TranscriptViewMode, ChatPresentationPolicy>> {
+    60	  return {
+    61	    compact: { ...POLICIES.compact, collapseTiming, foldedReplies },
+    62	    standard: { ...POLICIES.standard, collapseTiming, foldedReplies },
+    63	    detailed: { ...POLICIES.detailed, collapseTiming, foldedReplies },
+    64	    verbose: { ...POLICIES.verbose, collapseTiming, foldedReplies },
+    65	  }
+    66	}
+    67	
+    68	const TIMING_POLICIES = {
+    69	  completion: { all: withTiming('completion', 'all'), final: withTiming('completion', 'final') },
+    70	  'next-input': { all: withTiming('next-input', 'all'), final: withTiming('next-input', 'final') },
+    71	}
+    72	
+    73	/**
+    74	 * Resolve a stable policy for one detail mode, collapse timing, and folded-reply choice.
+    75	 * @param mode - persisted work-details mode.
+    76	 * @param collapseTiming - persisted timing; defaults to immediate completion folding.
+    77	 * @param foldedReplies - persisted folded-reply choice; defaults to keeping every reply visible.
+    78	 * @returns the same policy object for the same choices.
+    79	 */
+    80	export function presentationPolicyFor(
+    81	  mode: TranscriptViewMode,
+    82	  collapseTiming: CollapseTiming = 'completion',
+    83	  foldedReplies: FoldedReplies = DEFAULT_FOLDED_REPLIES,
+    84	): ChatPresentationPolicy {
+    85	  return TIMING_POLICIES[collapseTiming][foldedReplies][mode]
+    86	}
+    87	
+    88	/**
+    89	 * Combine Host-backed detail, persisted timing, and folded replies without owning subscriptions.
+    90	 * @param mode - live work-details mode.
+    91	 * @param collapseTiming - live Host-backed collapse timing.
+    92	 * @param foldedReplies - live Host-backed folded-reply choice.
+    93	 * @returns observable policy whose subscriptions follow all three preferences.
+    94	 */
+    95	export function derivePresentationPolicy(
+    96	  mode: ObservableSnapshot<TranscriptViewMode>,
+    97	  collapseTiming: ObservableSnapshot<CollapseTiming>,
+    98	  foldedReplies: ObservableSnapshot<FoldedReplies>,
+    99	): ObservableSnapshot<ChatPresentationPolicy> {
+   100	  return {
+   101	    getSnapshot: () => presentationPolicyFor(mode.getSnapshot(), collapseTiming.getSnapshot(), foldedReplies.getSnapshot()),
+   102	    subscribe: (listener) => {
+   103	      const unsubscribeMode = mode.subscribe(listener)
+   104	      const unsubscribeTiming = collapseTiming.subscribe(listener)
+   105	      const unsubscribeReplies = foldedReplies.subscribe(listener)
+   106	      return () => { unsubscribeMode(); unsubscribeTiming(); unsubscribeReplies() }
+   107	    },
+   108	  }
+   109	}
+
+===== packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx
+-- lines 55-131
+    55	  const bottom = useChatNodeBottom(nodeKey)
+    56	  const node = useChatNode(nodeKey)
+    57	  const routedNode = node as ChatNode | undefined
+    58	  const turn = turnOf(routedNode)
+    59	  const processPresentation = useChatNodeProcess(nodeKey)
+    60	  const processSpec = processPresentation?.spec
+    61	  const storedOpen = useStore(state => processSpec !== undefined
+    62	    && turnProcessOpen(state, processSpec, bottom === true && deferCollapse))
+    63	  const liveProcess = processPresentation !== undefined && !processPresentation.turnClosed
+    64	  const interleavedInput = processPresentation?.hasInterleavedInput === true
+    65	  const alwaysOpen = liveProcess || interleavedInput || turnProcessAlwaysOpen(routedNode)
+    66	  const processOpen = alwaysOpen || storedOpen
+    67	  const setOpen = useCallback((open: boolean) => {
+    68	    if (processSpec !== undefined && !alwaysOpen) {
+    69	      actions.setTurnProcessOpen(processSpec.turn, processSpec.answerStep ?? 0, open)
+    70	    }
+    71	  }, [actions, processSpec, alwaysOpen])
+    72	  const foldCompleted = usePresentation(policy => policy.foldCompletedTurns)
+    73	  const keepReplies = usePresentation(policy => policy.foldedReplies === 'all')
+    74	  // A loaded end makes a partial historical Turn eligible without its start.
+    75	  const processWindowReady = processSpec !== undefined
+    76	    && processPresentation !== undefined
+    77	    && foldCompleted
+    78	    && processPresentation.turn === processSpec.turn
+    79	    && (processPresentation.turnStarted || processPresentation.turnClosed)
+    80	  // With every reply kept, an Assistant reply stays outside whole-Turn folding; its reasoning remains process content.
+    81	  const replyRow = keepReplies
+    82	    && routedNode?.kind === 'assistant-step'
+    83	    && groupPart !== 'reasoning'
+    84	    && hasAssistantReplyContent(routedNode.data.blocks)
+    85	  const processMember = routedNode !== undefined
+    86	    && processWindowReady
+    87	    && !replyRow
+    88	    && !isAtOrOutside(routedNode, 'turn')
+    89	    && routedNode.anchorSeq >= processSpec.processStartSeq
+    90	    && (liveProcess || processSpec.answerAnchorSeq === null || routedNode.anchorSeq < processSpec.answerAnchorSeq
+    91	      || (groupPart === 'reasoning' && routedNode.kind === 'assistant-step' && routedNode.data.step === processSpec.answerStep))
+    92	  const processAnswer = routedNode !== undefined
+    93	    && processWindowReady
+    94	    && !liveProcess
+    95	    && groupPart !== 'reasoning'
+    96	    && routedNode.kind === 'assistant-step'
+    97	    && routedNode.data.step === processSpec.answerStep
+    98	  const ownsDisclosure = routedNode?.kind === 'turn-process' || processAnswer || replyRow
+    99	  const foldable = processWindowReady
+   100	    && (liveProcess || processMember || ownsDisclosure)
+   101	  const turnProcess = useMemo(() => processSpec === undefined
+   102	    ? undefined
+   103	    : {
+   104	      spec: processSpec,
+   105	      foldable,
+   106	      hasContent: !interleavedInput && (processSpec.inlineReasoning || (keepReplies
+   107	        ? processPresentation?.hasNonReplyProcess === true
+   108	        : processPresentation?.hasExternalProcess === true)),
+   109	      open: processOpen,
+   110	      setOpen,
+   111	    }, [
+   112	    foldable, interleavedInput, keepReplies, processOpen, processSpec,
+   113	    processPresentation?.hasExternalProcess, processPresentation?.hasNonReplyProcess, setOpen,
+   114	  ])
+   115	  const controllerInactive = routedNode?.kind === 'turn-process'
+   116	    && foldCompleted && !foldable
+   117	  const processHidden = controllerInactive || (foldable && processMember && !processOpen)
+   118	  const revealProcess = useCallback(() => {
+   119	    if (processMember) setOpen(true)
+   120	  }, [processMember, setOpen])
+   121	  const wrapperRef = useGroupAction(processHidden, revealProcess)
+   122	  const [disclosureReset] = useState(() => createSnapshotStore(0))
+   123	  const turnData = turnDataOf(routedNode)
+   124	  const hookContext = useMemo<ChatNodeHookContext>(
+   125	    () => ({ turnData, disclosureReset, useGroupAction }), [turnData, disclosureReset, useGroupAction],
+   126	  )
+   127	  useEffect(() => {
+   128	    if (processMember && processHidden && wrapperRef.current !== null && hiddenOrCollapsing(wrapperRef.current)) {
+   129	      disclosureReset.set(disclosureReset.getSnapshot() + 1)
+   130	    }
+   131	  }, [processMember, processHidden, wrapperRef, disclosureReset])
+
+===== packages/client/ui-chat/src/client/stores.ts
+-- lines 28-44
+    28	/**
+    29	 * Whether a foldable Turn's process is open: the reader's choice for the current answer generation
+    30	 * wins; otherwise the latest completed Turn stays open until the next input, and older Turns fold.
+    31	 * @param state - Chat store snapshot.
+    32	 * @param spec - the Turn's process specification.
+    33	 * @param defaultOpen - whether this Turn is exempt from automatic folding.
+    34	 * @returns the effective open state.
+    35	 */
+    36	export function turnProcessOpen(
+    37	  state: Readonly<ChatStoreState>,
+    38	  spec: Pick<TurnProcessSpec, 'turn' | 'answerStep'>,
+    39	  defaultOpen: boolean,
+    40	): boolean {
+    41	  const stored = storedTurnProcessEntry(state, spec.turn)
+    42	  if (stored === undefined || stored.answerStep !== (spec.answerStep ?? 0)) return defaultOpen
+    43	  return stored.collapsed !== true
+    44	}
+
+===== packages/client/ui-chat/src/client/contract/turn-process.ts
+-- lines 49-58
+    49	 * Keep live, stopped, and failed Turns open.
+    50	 * @param node - Node carrying the owning Turn.
+    51	 * @returns whether whole-Turn collapse is unavailable.
+    52	 */
+    53	export function turnProcessAlwaysOpen(node: ChatNode | undefined): boolean {
+    54	  const location = node?.location
+    55	  if (location?.kind !== 'turn' && location?.kind !== 'step') return false
+    56	  const reason = location.turn.end?.data.reason.kind
+    57	  return location.turn.status === 'open' || reason === 'aborted' || reason === 'interrupted' || reason === 'error'
+    58	}

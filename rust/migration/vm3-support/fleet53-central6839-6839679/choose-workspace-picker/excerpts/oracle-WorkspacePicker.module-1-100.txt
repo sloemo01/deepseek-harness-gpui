@@ -1,0 +1,41 @@
+     1	/* The adoption error dialog's footer and message styles; the dialog itself is
+     2	 * the shared Modal (same figma dialog family as the browser's own dialogs). */
+     3	.modalAction {
+     4	  min-width: 72px;
+     5	}
+     6	
+     7	.modalError,
+     8	.menuStatus {
+     9	  margin-top: 8px;
+    10	  font-size: 12px;
+    11	  line-height: 18px;
+    12	}
+    13	
+    14	.modalError {
+    15	  color: var(--dsw-alias-state-error-primary);
+    16	}
+    17	
+    18	.menuStatus,
+    19	.pathSuffix {
+    20	  color: var(--dsw-alias-label-secondary);
+    21	}
+    22	
+    23	/* A same-titled Workspace row: the title shrinks first and the path suffix
+    24	 * keeps at least the leading segments that tell the rows apart. */
+    25	.disambiguated {
+    26	  display: flex;
+    27	  gap: 4px;
+    28	  min-width: 0;
+    29	}
+    30	
+    31	.title,
+    32	.pathSuffix {
+    33	  min-width: 0;
+    34	  overflow: hidden;
+    35	  text-overflow: ellipsis;
+    36	}
+    37	
+    38	.pathSuffix {
+    39	  flex: none;
+    40	  max-width: 75%;
+    41	}

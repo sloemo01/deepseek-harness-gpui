@@ -1,0 +1,33 @@
+Exact principal commands used by lane workspace-relaunch-autoselect (artifact paths abbreviated as $ART; no product source edits):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-relaunch-autoselect
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+
+# Exact immutable candidate static inspection, run in /Users/devin/repos/deepseek-harness-gpui:
+git grep -n 'dsh\.sessions\.current\|client-local-storage\|restoration_plan\|UiWorkspaceNavigator' 6839679c8d6163bd9a392e397c242a1b385b661f -- 'rust/**/*.rs'
+git grep -n 'initialize_startup\|active_session_blank\|event_source\.snapshot\|replace_window' 6839679c8d6163bd9a392e397c242a1b385b661f -- 'rust/apps/dsh-gpui/src/main.rs'
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | sed -n '1905,2045p' > $ART/candidate-hydration-excerpt.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | sed -n '21360,21545p' > $ART/candidate-startup-excerpt.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs | sed -n '1,55p;320,380p' > $ART/candidate-navigation-excerpt.txt
+git diff --stat c9ff5b7565c004d124b2c523119c712b01256938..6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+
+# Oracle inspection, run in /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+git rev-parse HEAD
+nl -ba packages/client/ui-workspace/src/client/navigation.ts | sed -n '168,182p;255,285p;440,515p;533,565p' > $ART/oracle-navigation-excerpt.txt
+nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx | sed -n '203,224p' > $ART/oracle-conversation-excerpt.txt
+
+# Runtime driver. It internally verifies the manifest hashes, acquires /tmp/dsh53-runtime-lock,
+# launches only /Users/devin/dsh-fleet53-runtime/dsh and /Users/devin/dsh-fleet53-runtime/dsh-gpui,
+# uses /Users/devin/dsh-central-baea (exact candidate HEAD) as immutable install anchor for admitted
+# legacy-plugin payload materialization, creates isolated state under /tmp/dsh53-workspace-relaunch-rpc-runtime,
+# captures screenshots, kills its process tree, removes the temp root, and releases the lock.
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-relaunch-autoselect/relaunch_runtime_rpc.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-relaunch-autoselect/relaunch_runtime_rpc.py > $ART/logs/runtime-driver-stdout.json 2> $ART/logs/runtime-driver-stderr.log
+
+# Artifact validation/cleanup checks:
+python3 -m json.tool $ART/result.json >/dev/null
+python3 -m json.tool $ART/pass-fail-matrix.json >/dev/null
+test -e /tmp/dsh53-workspace-relaunch-rpc-runtime || echo temp-removed
+find $ART -type f -size +1M -print

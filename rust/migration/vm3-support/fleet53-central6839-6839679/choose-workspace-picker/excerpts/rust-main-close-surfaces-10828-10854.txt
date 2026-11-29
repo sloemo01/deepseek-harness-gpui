@@ -1,0 +1,27 @@
+ 10828	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10829	        if self.terminal_shell_menu_open {
+ 10830	            self.close_terminal_shell_menu();
+ 10831	            cx.notify();
+ 10832	            return;
+ 10833	        }
+ 10834	        if self.settings_state.open {
+ 10835	            self.settings_state.close();
+ 10836	            cx.notify();
+ 10837	            return;
+ 10838	        }
+ 10839	        if self.sidebar_state.more_open {
+ 10840	            self.sidebar_state.more_open = false;
+ 10841	            window.focus(&self.sidebar_more_focus.anchor);
+ 10842	            cx.notify();
+ 10843	            return;
+ 10844	        }
+ 10845	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 10846	            == SidebarPresentation::Drawer
+ 10847	        {
+ 10848	            self.sidebar_open = false;
+ 10849	            self.sidebar_state.collapsed = true;
+ 10850	            cx.notify();
+ 10851	        }
+ 10852	    }
+ 10853	
+ 10854	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {

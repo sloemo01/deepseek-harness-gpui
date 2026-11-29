@@ -1,0 +1,32 @@
+# oracle packages/client/ui-chat/src/client/transcript-view.ts (checkout 4b399c39a6)
+
+## lines 38,66
+    38	  /**
+    39	   * Publish and persist one explicit user choice.
+    40	   * @param mode - Compact, Standard, Detailed, or Verbose work details.
+    41	   */
+    42	  setMode(mode: TranscriptViewMode): void {
+    43	    if (this.mode.getSnapshot() === mode) return
+    44	    this.mode.set(mode)
+    45	    void this.host.set(TRANSCRIPT_VIEW_FIELD, mode)
+    46	  }
+    47	
+    48	  /**
+    49	   * Publish and persist collapse timing without changing the work-details mode.
+    50	   * @param timing - immediate completion folding or deferred folding at the next input.
+    51	   */
+    52	  setCollapseTiming(timing: CollapseTiming): void {
+    53	    if (this.collapseTiming.getSnapshot() === timing) return
+    54	    this.collapseTiming.set(timing)
+    55	    void this.host.set(COLLAPSE_TIMING_FIELD, timing)
+    56	  }
+    57	
+    58	  /**
+    59	   * Publish and persist which Assistant replies stay visible in a folded Turn.
+    60	   * @param replies - every reply, or only the final answer.
+    61	   */
+    62	  setFoldedReplies(replies: FoldedReplies): void {
+    63	    if (this.foldedReplies.getSnapshot() === replies) return
+    64	    this.foldedReplies.set(replies)
+    65	    void this.host.set(FOLDED_REPLIES_FIELD, replies)
+    66	  }

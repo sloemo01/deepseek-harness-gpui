@@ -1,0 +1,449 @@
+# TypeScript/React oracle excerpts; oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+===== packages/client/ui-commands/src/client/service.ts lines 120-132 =====
+   120	      candidates: (session, req) => this.candidates(session, req),
+   121	      onPick: pick => this.dispatch(pick),
+   122	      matchSpace: (session, token) => this.matchSpace(session, token),
+   123	      matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
+   124	      matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
+   125	      warm: (session) => { this.directory.warm(session.sessionId) },
+   126	    }), 'command: slash source')
+   127	    ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
+   128	    // A preset switch changes which commands one session's agent resolves and
+   129	    // registers nothing globally. Drop that key's old composition before
+   130	    // prewarming so a newly opened menu waits for the replacement catalog.
+   131	    ctx.remote.$on('agent-preset/selected', (sessionId) => { this.directory.resetSession(sessionId) })
+   132	    ctx.on('connection/reset', () => { this.directory.resetConnected() })
+===== packages/client/ui-commands/src/client/service.ts lines 238-252 =====
+   238	    for (const contribution of this.live.contributions.values()) {
+   239	      if (!contribution.available(session)) continue
+   240	      if (seen.has(contribution.name)) {
+   241	        throw new Error(`ui-commands: contribution /${contribution.name} collides with a host command`)
+   242	      }
+   243	      rows.push({
+   244	        name: contribution.name,
+   245	        ...(contribution.label === undefined ? {} : { label: contribution.label() }),
+   246	        ...(contribution.description === undefined ? {} : { description: contribution.description() }),
+   247	        ...(contribution.icon === undefined ? {} : { icon: contribution.icon }),
+   248	      })
+   249	    }
+   250	    const visible = rows.filter(c => req.position === 'leading' || c.hint === undefined)
+   251	    return req.query === '' ? sectionRows(visible, this.t) : new TextSearchIndex(visible, row => ({ fuzzy: [row.name, row.label] })).search(req.query)
+   252	  }
+===== packages/client/ui-conversation/src/client/apply.ts lines 300-312 =====
+   300	  const composerBlocks = new ComposerBlockRegistry()
+   301	
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')
+   311	  })
+   312	
+===== packages/client/ui-conversation/src/client/apply.ts lines 546-559 =====
+   546	        toggleCommandMenu: inputTriggers === undefined
+   547	          ? undefined
+   548	          : (selection) => {
+   549	            shell.dismissPopup()
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+   559	        stop: () => { stop(sessionId) },
+===== packages/client/ui-model-selection/src/client/index.ts lines 124-165 =====
+   124	  // Entry 1: the /model popupSelect over the shared directory.
+   125	  ctx.inject(['commandUi', 'modelDirectories'], (scope: ClientContext) => {
+   126	    const command = scope.get('commandUi') as CommandUiContract
+   127	    const models = scope.modelDirectories
+   128	    const sessions = scope.sessions
+   129	    scope.effect(() => command.register({
+   130	      name: 'model',
+   131	      label: () => t('command.label'),
+   132	      description: () => t('command.description'),
+   133	      icon: IconDataOutlineRegular,
+   134	      available: session => sessions.subagentAddress(session.sessionId) === undefined,
+   135	      ui: {
+   136	        kind: 'popupSelect',
+   137	        searchLabels: () => ({
+   138	          placeholder: t('search.placeholder'),
+   139	          empty: t('empty.models'),
+   140	          noResults: t('search.empty'),
+   141	        }),
+   142	        options: async (session) => {
+   143	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   144	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   145	          }
+   146	          return optionsOf(await models.directoryFor(session.sessionId).load(), t)
+   147	        },
+   148	        onSelect: async (option, session) => {
+   149	          if (sessions.subagentAddress(session.sessionId) !== undefined) {
+   150	            throw new Error('model selection is unavailable for addressed subagent sessions')
+   151	          }
+   152	          const directory = models.directoryFor(session.sessionId)
+   153	          const selection = selectionOf(directory.store.getSnapshot(), option.id)
+   154	          if (selection === undefined) {
+   155	            throw new Error('this provider\'s catalog failed to load — pick a model from a loaded group')
+   156	          }
+   157	          const result = await directory.select(selection)
+   158	          if (!result.ok) {
+   159	            if (result.error.code === 'session/writer-held') throw new Error(t('error.sessionInUse'))
+   160	            throw result.error
+   161	          }
+   162	        },
+   163	      },
+   164	    }), 'ui-model-selection: /model contribution')
+   165	  })
+===== packages/client/ui-conversation/src/client/input/facade.ts lines 96-103 =====
+    96	/** Guard tier from the machine phase. */
+    97	function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+    98	  switch (phase) {
+    99	    case 'plain': return 'plain'
+   100	    case 'claimed': return 'claimed'
+   101	    default: return 'frozen' // adjudicating / submitting / sending
+   102	  }
+   103	}
+===== packages/client/ui-commands/src/client/presentation.ts lines 35-50 =====
+    35	    description: `description.${name}`,
+    36	    icon,
+    37	  }]
+    38	}
+    39	
+    40	/** Built-in Host commands whose client face this package owns. */
+    41	const HOST_FACES: ReadonlyMap<BuiltinCommandName, HostFace> = new Map([
+    42	  hostFace('goal', IconGoalOutlineRegular),
+    43	  hostFace('plan', IconPlanOutlineRegular),
+    44	  hostFace('feedback', IconPaperPlaneOutlineRegular),
+    45	  hostFace('compact', IconCompactOutlineRegular),
+    46	  hostFace('permission', PermissionIconFullAccessRegular),
+    47	  hostFace('export', IconDownloadOutlineRegular),
+    48	])
+    49	
+    50	/**
+===== packages/client/ui-skill/src/client/index.ts lines 145-181 =====
+   145	        if (fetches.get(sessionId) === entry) fetches.delete(sessionId)
+   146	      },
+   147	    )
+   148	    return entry
+   149	  }
+   150	
+   151	  const invalidate = (key: SessionId): void => {
+   152	    const entry = fetches.get(key)
+   153	    if (entry === undefined) return
+   154	    fetches.delete(key)
+   155	    entry.abort.abort()
+   156	    notifyLexicon(key)
+   157	  }
+   158	
+   159	  const clearAll = (): void => {
+   160	    for (const key of [...fetches.keys()]) invalidate(key)
+   161	  }
+   162	
+   163	  // The bound translate resolves against the registered dictionaries with the
+   164	  // locale service's own fallback ladder; candidate-time reads stay plain text.
+   165	  const t = ctx.locale.bind(NS)
+   166	
+   167	  const source = {
+   168	    trigger: '/',
+   169	    name: 'skill',
+   170	    order: 2,
+   171	    async candidates(session, { query, signal }) {
+   172	      if (sessions.subagentAddress(session.sessionId) !== undefined) return []
+   173	      const skills = await fetchCatalog(session.sessionId).promise
+   174	      // Superseded keystroke: the shared fetch stays warm, this caller yields.
+   175	      if (signal.aborted) return []
+   176	      // The same filter as the command group of this menu, over names only.
+   177	      return new TextSearchIndex(skills, skill => ({ fuzzy: [skill.name] })).search(query)
+   178	        .map(skill => ({
+   179	          name: skill.name,
+   180	          // The user-only marker rides the description (the menu's only
+   181	          // secondary text); `hint` is the claim-state ghost text, not a badge.
+===== packages/client/ui-skill/src/client/index.ts lines 244-255 =====
+   244	    }),
+   245	  }, SkillReference))
+   246	
+   247	  const inputTriggers = ctx.get('inputTriggers') as InputTriggerServiceContract
+   248	  // A preset decides which skill providers an agent reads, so a switched
+   249	  // session's cached catalog belongs to the composition it no longer runs.
+   250	  ctx.remote.$on('agent-preset/selected', invalidate)
+   251	  // The Host announces every manager operation after its reload without
+   252	  // naming what changed, and a switched plugin may register providers in the
+   253	  // global layer every session reads, so each one drops every cached catalog.
+   254	  ctx.remote.$on('plugin-manager/changed', clearAll)
+   255	  ctx.on('connection/reset', clearAll)
+===== packages/util/text-search/src/index.ts lines 179-230 =====
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }
+   216	  for (const name of keys.fuzzy) {
+   217	    const at = name.folded.indexOf(term.folded)
+   218	    if (at === 0) take(FUZZY_PREFIX)
+   219	    else if (at > 0) take(FUZZY_SUBSTRING)
+   220	    else {
+   221	      const score = fuzzyNameScore(term, name)
+   222	      // A fuzzysort score of 1 is reserved for exact matches, which the prefix tier already took.
+   223	      if (score !== undefined) take(FUZZY_SUBSEQUENCE + Math.min(score, 0.99))
+   224	    }
+   225	  }
+   226	  for (const text of keys.substring) {
+   227	    if (text.includes(term.folded)) take(SUBSTRING)
+   228	  }
+   229	  return best
+   230	}
+
+===== packages/interaction/commands/src/types.ts lines 52-64 =====
+    52	  /** The handler's normalized outcome. */
+    53	  readonly result: CommandResult
+    54	}
+    55	
+    56	/** Handler-free immutable command view returned to UI adapters. */
+    57	export interface CommandDescriptor {
+    58	  /** Stable plugin-owned identity; absent for definitions without identity-based client behavior. */
+    59	  readonly definitionId?: CommandDefinitionId
+    60	  /** Lowercase command name without the leading slash. */
+    61	  readonly name: string
+    62	  /** Human-readable summary used in discovery UI. */
+    63	  readonly description: string
+    64	  /** Optional free-form input hint advertised to capable clients. */
+
+===== packages/interaction/commands/src/builtin.ts lines 1-52 =====
+     1	/** First-party command identities and input spellings shared by Host and Client adapters. */
+     2	import type { CommandDescriptor } from './types.ts'
+     3	
+     4	const BUILTINS = {
+     5	  goal: '@deepseek-ai/dsh-command-goal',
+     6	  plan: '@deepseek-ai/dsh-plan-mode',
+     7	  feedback: '@deepseek-ai/dsh-command-feedback',
+     8	  compact: '@deepseek-ai/dsh-command-compact',
+     9	  permission: '@deepseek-ai/dsh-permission-presets',
+    10	  export: '@deepseek-ai/dsh-session-log-export',
+    11	} as const
+    12	
+    13	/** Stable first-party capabilities, independent of their registered command names. */
+    14	export type BuiltinCommandName = keyof typeof BUILTINS
+    15	
+    16	/** English and Simplified Chinese spellings recognized by command input. */
+    17	export const builtinCommandTokens = {
+    18	  en: { goal: 'goal', plan: 'plan', feedback: 'feedback', compact: 'compact', permission: 'permission', export: 'export' },
+    19	  zh: { goal: '目标', plan: '计划', feedback: '反馈', compact: '压缩', permission: '权限', export: '导出' },
+    20	} as const satisfies Record<'en' | 'zh', Record<BuiltinCommandName, string>>
+    21	
+    22	/**
+    23	 * Identify a first-party definition after scoped shadowing.
+    24	 * @param descriptor - effective descriptor from the receiving Agent's catalog.
+    25	 * @returns its capability name, or undefined for another definition.
+    26	 */
+    27	export function builtinCommandName(descriptor: CommandDescriptor): BuiltinCommandName | undefined {
+    28	  return (Object.keys(BUILTINS) as BuiltinCommandName[])
+    29	    .find(name => descriptor.definitionId === BUILTINS[name])
+    30	}
+    31	
+    32	const TOKEN_ALIASES = new Map<string, BuiltinCommandName>(
+    33	  (Object.keys(BUILTINS) as BuiltinCommandName[]).flatMap(name =>
+    34	    [builtinCommandTokens.zh[name], builtinCommandTokens.en[name]].map(token => [token, name] as const)),
+    35	)
+    36	
+    37	/**
+    38	 * Resolve typed spelling without overriding an exact scoped command name.
+    39	 * @param token - typed name without its leading slash.
+    40	 * @param descriptors - effective descriptors in the receiving Agent's catalog.
+    41	 * @returns the matching descriptor; aliases only select their first-party definition.
+    42	 */
+    43	export function resolveCommand(token: string, descriptors: readonly CommandDescriptor[]): CommandDescriptor | undefined {
+    44	  const exact = descriptors.find(descriptor => descriptor.name === token)
+    45	  if (exact !== undefined) return exact
+    46	  const name = TOKEN_ALIASES.get(token)
+    47	  if (name === undefined) return undefined
+    48	  return descriptors.find(descriptor => descriptor.definitionId === BUILTINS[name])
+    49	}
+
+===== packages/client/ui-input-trigger/src/core/menu.ts lines 1-135 =====
+     1	/**
+     2	 * Menu reduction pure core. One group per source;
+     3	 * generation-gated settlement; empty ready groups auto-close. Zero React /
+     4	 * DOM / cordis. Stale or no-op events return the same state reference so
+     5	 * store subscribers skip re-renders.
+     6	 *
+     7	 * Roster protocol: the frozen `hit` event carries no source roster, so the
+     8	 * reducer cannot invent groups. Opening from a closed state, the shell seeds
+     9	 * the roster with {@link seedGroups} and then dispatches `hit`; a `hit`
+    10	 * while open (query refinement) resets the existing groups to pending under
+    11	 * a new generation while keeping their items on screen until the new fetch
+    12	 * settles (stale-while-revalidate — the render layer shows skeletons only
+    13	 * for a pending group with no items). Auto-close and explicit close drop
+    14	 * the groups.
+    15	 */
+    16	import type { InputTriggerCandidate, InputTriggerSource } from '../types.ts'
+    17	import type { ExactMatch, MenuReduce, MenuState } from './contract.ts'
+    18	
+    19	/** Closed rest state with generation 0; store initializer and test seed. */
+    20	export const MENU_CLOSED: MenuState = { open: false, hit: null, generation: 0, groups: [], highlight: null }
+    21	
+    22	/**
+    23	 * Replace the group roster with pending groups for `sources`, in order.
+    24	 * Shell-side step before dispatching `hit` on a fresh menu open.
+    25	 *
+    26	 * @param state - Current menu state.
+    27	 * @param sources - Sources registered for the hit trigger, in menu order.
+    28	 * @returns State carrying the new pending roster; highlight cleared.
+    29	 */
+    30	export function seedGroups(
+    31	  state: MenuState,
+    32	  sources: readonly Pick<InputTriggerSource, 'name' | 'showGroupTitle'>[],
+    33	): MenuState {
+    34	  return {
+    35	    ...state,
+    36	    groups: sources.map(source => ({
+    37	      source: source.name,
+    38	      ...(source.showGroupTitle === false ? { showGroupTitle: false } : {}),
+    39	      status: 'pending',
+    40	      items: [],
+    41	    })),
+    42	    highlight: null,
+    43	  }
+    44	}
+    45	
+    46	/** Close, preserving the generation so in-flight settlements stay droppable. */
+    47	const closed = (state: MenuState): MenuState =>
+    48	  state.open || state.hit !== null || state.groups.length > 0 || state.highlight !== null
+    49	    ? { open: false, hit: null, generation: state.generation, groups: [], highlight: null }
+    50	    : state
+    51	
+    52	/** First item of the first non-empty ready group, or null. */
+    53	function firstHighlight(groups: MenuState['groups']): MenuState['highlight'] {
+    54	  for (const g of groups) {
+    55	    if (g.status === 'ready' && g.items.length > 0) return { source: g.source, index: 0 }
+    56	  }
+    57	  return null
+    58	}
+    59	
+    60	/** The highlight itself when it still points at a ready item, else null. */
+    61	function validHighlight(highlight: MenuState['highlight'], groups: MenuState['groups']): MenuState['highlight'] {
+    62	  if (!highlight) return null
+    63	  const g = groups.find(x => x.source === highlight.source)
+    64	  return g && g.status === 'ready' && highlight.index < g.items.length ? highlight : null
+    65	}
+    66	
+    67	/** Flatten ready items into (source, index) positions in group order. */
+    68	function positions(groups: MenuState['groups']): { source: string; index: number }[] {
+    69	  const out: { source: string; index: number }[] = []
+    70	  for (const g of groups) {
+    71	    if (g.status !== 'ready') continue
+    72	    for (let i = 0; i < g.items.length; i++) out.push({ source: g.source, index: i })
+    73	  }
+    74	  return out
+    75	}
+    76	
+    77	/** True when every group is ready with zero items (the auto-close condition). */
+    78	const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+    79	  groups.every(g => g.status === 'ready' && g.items.length === 0)
+    80	
+    81	/**
+    82	 * Pure menu reducer. `hit` opens a new generation over the seeded roster
+    83	 * (null hit closes); `source-settled` outside the current generation, the
+    84	 * open menu, or the roster is dropped; a settlement or failure leaving every
+    85	 * group ready-and-empty (or no groups) auto-closes; `source-failed` silently
+    86	 * removes the group (the shell logs); `move` cycles the highlight across
+    87	 * ready items; `hover` parks it on one ready item (pointer and keyboard
+    88	 * share the single highlight — last input wins).
+    89	 *
+    90	 * @param state - Current menu state.
+    91	 * @param ev - Menu event.
+    92	 * @returns Next state; the same reference when stale or a no-op.
+    93	 */
+    94	export const menuReduce: MenuReduce = (state, ev) => {
+    95	  switch (ev.type) {
+    96	    case 'hit': {
+    97	      if (ev.hit === null) return closed(state)
+    98	      return {
+    99	        open: true,
+   100	        hit: ev.hit,
+   101	        generation: state.generation + 1,
+   102	        // Items and highlight survive the refinement (stale-while-revalidate):
+   103	        // the previous query's candidates stay rendered with the highlight
+   104	        // parked where it was while the new fetch runs, and the settled
+   105	        // generation replaces the items and revalidates the highlight
+   106	        // wholesale. Pending status still fences picks off the stale rows.
+   107	        groups: state.groups.map(g => ({ ...g, status: 'pending' })),
+   108	        highlight: state.highlight,
+   109	      }
+   110	    }
+   111	    case 'source-settled': {
+   112	      if (!state.open || ev.generation !== state.generation) return state
+   113	      const idx = state.groups.findIndex(g => g.source === ev.source)
+   114	      if (idx < 0) return state
+   115	      const items: readonly InputTriggerCandidate[] = ev.items ?? []
+   116	      const groups = state.groups.map((g, i) =>
+   117	        i === idx ? { ...g, status: 'ready' as const, items } : g)
+   118	      if (allReadyEmpty(groups)) return closed(state)
+   119	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   120	      return { ...state, groups, highlight }
+   121	    }
+   122	    case 'source-failed': {
+   123	      if (!state.open || ev.generation !== state.generation) return state
+   124	      if (!state.groups.some(g => g.source === ev.source)) return state
+   125	      const groups = state.groups.filter(g => g.source !== ev.source)
+   126	      if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)
+   127	      const highlight = validHighlight(state.highlight, groups) ?? firstHighlight(groups)
+   128	      return { ...state, groups, highlight }
+   129	    }
+   130	    case 'move': {
+   131	      if (!state.open) return state
+   132	      const pos = positions(state.groups)
+   133	      if (pos.length === 0) return state
+   134	      const hl = state.highlight
+   135	      const at = hl ? pos.findIndex(p => p.source === hl.source && p.index === hl.index) : -1
+
+===== packages/client/ui-commands/src/client/popup.ts lines 92-102 =====
+    92	/**
+    93	 * Filter and rank rows within each group: labels match fuzzily, details as substrings.
+    94	 * Blank search keeps every row; groups keep their order.
+    95	 * @param options - the loaded rows.
+    96	 * @param search - the shell's search text.
+    97	 * @returns the original option objects in the order shown and used for selection.
+    98	 */
+    99	export function filterOptions(options: readonly SelectOption[], search: string): readonly SelectOption[] {
+   100	  return groupOptions(options).flatMap(group =>
+   101	    new TextSearchIndex(group.rows, option => ({ fuzzy: [option.label], substring: [option.detail] })).search(search))
+   102	}

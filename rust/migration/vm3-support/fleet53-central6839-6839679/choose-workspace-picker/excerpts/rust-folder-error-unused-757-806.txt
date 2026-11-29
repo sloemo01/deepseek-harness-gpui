@@ -1,0 +1,50 @@
+   757	/// Pure presentation data for the workspace adoption error dialog.
+   758	#[derive(Clone, Debug, PartialEq)]
+   759	pub struct WorkspaceFolderError {
+   760	    pub message: String,
+   761	    pub retrying: bool,
+   762	}
+   763	
+   764	/// Render the folder error dialog content in the same 360px modal family.
+   765	pub fn workspace_folder_error(
+   766	    error: &WorkspaceFolderError,
+   767	    copy: WorkspaceCopy,
+   768	    cx: &gpui::App,
+   769	) -> impl IntoElement {
+   770	    let p = cx.theme().palette;
+   771	    div()
+   772	        .flex()
+   773	        .flex_col()
+   774	        .w(px(360.0))
+   775	        .rounded(px(16.0))
+   776	        .bg(p.alias_bg_layer_2)
+   777	        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+   778	        .p(px(20.0))
+   779	        .gap(px(12.0))
+   780	        .child(
+   781	            div()
+   782	                .text_size(px(16.0))
+   783	                .font_weight(gpui::FontWeight::SEMIBOLD)
+   784	                .child(copy.t("folderError.title")),
+   785	        )
+   786	        .child(
+   787	            div()
+   788	                .text_size(px(13.0))
+   789	                .line_height(px(20.0))
+   790	                .text_color(p.alias_label_secondary)
+   791	                .child(error.message.clone()),
+   792	        )
+   793	        .child(
+   794	            div()
+   795	                .id("folder-error-retry")
+   796	                .flex()
+   797	                .items_center()
+   798	                .justify_center()
+   799	                .h(px(32.0))
+   800	                .rounded(px(8.0))
+   801	                .bg(p.alias_brand_primary)
+   802	                .text_color(p.alias_label_primary_foreground)
+   803	                .cursor_pointer()
+   804	                .child(copy.t("folderError.retry")),
+   805	        )
+   806	}

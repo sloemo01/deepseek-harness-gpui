@@ -1,0 +1,2 @@
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-chat/src/units/u115a rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/chat/format.rs
+# end of output (empty means no relevant-path changes)

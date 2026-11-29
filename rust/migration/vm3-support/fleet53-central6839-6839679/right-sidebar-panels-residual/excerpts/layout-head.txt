@@ -1,0 +1,130 @@
+     1	//! Native window frame layout and main panel selection.
+     2	
+     3	use dsh_ui_prelude::{
+     4	    ActiveTheme, Platform,
+     5	    gpui::{self, AnyElement, App, ClickEvent, Div, Window, prelude::*},
+     6	    px,
+     7	};
+     8	
+     9	mod shell;
+    10	pub use shell::{LayoutChange, Shell, ShellChrome, ShellSlots, ToggleSidebar};
+    11	
+    12	pub use dsh_ui_prelude::layout::*;
+    13	
+    14	#[derive(Clone, Debug, Eq, PartialEq)]
+    15	pub struct PanelId(String);
+    16	
+    17	impl PanelId {
+    18	    pub fn new(id: impl Into<String>) -> Self {
+    19	        Self(id.into())
+    20	    }
+    21	    pub fn as_str(&self) -> &str {
+    22	        &self.0
+    23	    }
+    24	}
+    25	
+    26	#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+    27	pub enum Rightbar {
+    28	    #[default]
+    29	    Closed,
+    30	    Body {
+    31	        track: bool,
+    32	    },
+    33	    Fullscreen {
+    34	        track: bool,
+    35	    },
+    36	}
+    37	
+    38	impl Rightbar {
+    39	    fn shown(self) -> bool {
+    40	        self != Self::Closed
+    41	    }
+    42	    fn track(self) -> bool {
+    43	        matches!(
+    44	            self,
+    45	            Self::Body { track: true } | Self::Fullscreen { track: true }
+    46	        )
+    47	    }
+    48	    fn fullscreen(self) -> bool {
+    49	        matches!(self, Self::Fullscreen { .. })
+    50	    }
+    51	}
+    52	
+    53	pub struct Layout {
+    54	    viewport: f32,
+    55	    sidebar: f32,
+    56	    narrow_expanded: bool,
+    57	    folded_landscape: bool,
+    58	    platform: Platform,
+    59	    right_width: Option<f32>,
+    60	    rightbar: Rightbar,
+    61	    rightbar_instant: bool,
+    62	    panel: Option<PanelId>,
+    63	}
+    64	
+    65	#[derive(Clone, Copy, Debug, PartialEq)]
+    66	pub struct Frame {
+    67	    pub columns: Columns,
+    68	    pub drawer: bool,
+    69	    pub drawer_open: bool,
+    70	    pub sidebar_width: f32,
+    71	    pub leading: bool,
+    72	    pub available_rightbar: f32,
+    73	    pub rightbar: Rightbar,
+    74	    pub rightbar_instant: bool,
+    75	    pub sidebar_handle: Option<f32>,
+    76	    pub rightbar_handle: Option<f32>,
+    77	}
+    78	
+    79	impl Layout {
+    80	    pub fn new(platform: Platform, viewport: f32) -> Self {
+    81	        Self {
+    82	            viewport,
+    83	            sidebar: SIDEBAR_DEFAULT,
+    84	            narrow_expanded: false,
+    85	            folded_landscape: false,
+    86	            platform,
+    87	            right_width: None,
+    88	            rightbar: Rightbar::Closed,
+    89	            rightbar_instant: false,
+    90	            panel: None,
+    91	        }
+    92	    }
+    93	
+    94	    pub fn active_panel(&self) -> Option<&PanelId> {
+    95	        self.panel.as_ref()
+    96	    }
+    97	
+    98	    pub fn select_panel(&mut self, panel: Option<PanelId>) {
+    99	        self.panel = panel;
+   100	        if self.viewport < SIDEBAR_DRAWER_BREAKPOINT {
+   101	            self.narrow_expanded = false;
+   102	        }
+   103	    }
+   104	
+   105	    pub fn retain_panels(&mut self, panels: &[PanelId]) {
+   106	        if self
+   107	            .panel
+   108	            .as_ref()
+   109	            .is_some_and(|panel| !panels.contains(panel))
+   110	        {
+   111	            self.panel = None;
+   112	        }
+   113	    }
+   114	
+   115	    pub fn resize_viewport(&mut self, viewport: f32) {
+   116	        if !viewport.is_finite() || viewport <= 0. || self.viewport == viewport {
+   117	            return;
+   118	        }
+   119	        for limit in [SIDEBAR_DRAWER_BREAKPOINT, SIDEBAR_AUTO_COLLAPSE] {
+   120	            if (self.viewport < limit) != (viewport < limit) {
+   121	                self.narrow_expanded = false;
+   122	            }
+   123	        }
+   124	        self.viewport = viewport;
+   125	        self.rightbar_instant = false;
+   126	    }
+   127	
+   128	    pub fn set_folded_landscape(&mut self, folded: bool) {
+   129	        self.folded_landscape = folded;
+   130	    }

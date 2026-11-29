@@ -1,0 +1,187 @@
+{
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "exists": true,
+        "expected_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+        "expected_size": 59119360,
+        "manifest_mtime": "2026-11-29T10:56:56.448925+00:00",
+        "mtime_utc": "2026-11-29T10:56:56.448925Z",
+        "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+        "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+        "sha256_match": true,
+        "size": 59119360,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "exists": true,
+        "expected_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+        "expected_size": 59335328,
+        "manifest_mtime": "2026-11-29T10:56:56.553267+00:00",
+        "mtime_utc": "2026-11-29T10:56:56.553267Z",
+        "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+        "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+        "sha256_match": true,
+        "size": 59335328,
+        "size_match": true
+      }
+    },
+    "candidate_commit_match": true,
+    "fresh_exact_candidate": true,
+    "manifest": {
+      "build_exit": 0,
+      "build_log": "/Users/devin/dsh-central6839-release.log",
+      "built_at": "2026-11-29T10:56:56.692688+00:00",
+      "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+      "central_branch": "gpui-rust-rewrite",
+      "files": {
+        "dsh": {
+          "mtime": "2026-11-29T10:56:56.448925+00:00",
+          "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+          "size": 59119360
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T10:56:56.553267+00:00",
+          "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+          "size": 59335328
+        }
+      },
+      "post_candidate_central_at_copy": "539db56c5",
+      "source_worktree": "/Users/devin/dsh-central-baea",
+      "target_dir": "/tmp/dshcentralrel-target"
+    },
+    "manifest_path": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T11:07:20.682833Z"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_standard_patch_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+  "chat_command_visibility": {
+    "correct_u126a_renderer_exists": true,
+    "gpui_live_uses_u115a_render_row_with_interactions": true,
+    "render_command_node_view_reference_count": 1,
+    "state_mapping_present": true,
+    "u115a_body_always_rendered_without_disclosure": true
+  },
+  "command_invocation_mirror_deep_comparison": {
+    "candidate_projects_plain_identity_only": true,
+    "candidate_refs": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6303-6311"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:41-57",
+      "packages/goal/command-goal/src/index.ts:118-174"
+    ],
+    "oracle_requires_exact_agent": true
+  },
+  "command_mirror": {
+    "activation_mirror_present": true,
+    "capture_trait_present": true,
+    "implementation_present": true,
+    "mounted_by_profile_commands_plugin": true,
+    "oracle_semantics_ref": "packages/interaction/commands/src/index.ts:285-291 register commits into the live commands service"
+  },
+  "generated_at": "2026-11-29T11:12:30.160232Z",
+  "line_refs": {
+    "backend_commands_list": 5408,
+    "backend_fresh_command_runtime": 2672,
+    "backend_profile_tools": 2554,
+    "desktop_tools_extraction": 190,
+    "gpui_execute_endpoint": 350,
+    "gpui_live_row": 20192,
+    "pm_auth_absent_error": 445,
+    "runtime_boot_plugin_tool": 450,
+    "u115a_render_command": 1148,
+    "u115a_renderer_body": 1189,
+    "u126a_render_node": 372
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_standard_patch_exact_hash_equal": true,
+  "oracle_standard_patch_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+  "plugin_manager_model_tool": {
+    "authorization_grep_files": [
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs"
+    ],
+    "authorization_provider_implementation_found": false,
+    "authorization_trait_present": true,
+    "factory_registered_in_desktop_boot": true,
+    "factory_registered_in_web_boot": true,
+    "missing_authorization_returns_approval_unavailable": true,
+    "oracle_authorization_ref": "packages/boot/plugin-manager/src/tools.ts:105-112"
+  },
+  "plugin_manager_remote_method_comparison": {
+    "exact_order_equal": true,
+    "oracle_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts @Remote declarations",
+    "rust_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "rust_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2397-2413"
+  },
+  "production_command_plane": {
+    "backend_command_runtime_fresh": true,
+    "command_list_test_asserts_only_array": true,
+    "commands_execute_backend_registration_present": false,
+    "commands_execute_exact_production_grep_lines": 0,
+    "commands_list_reads_backend_command_runtime": true,
+    "contract_declares_execute_not_composed": true,
+    "gpui_client_posts_commands_execute": true,
+    "profile_command_service_extraction_match_count": 0
+  },
+  "tool_invocation_mirror_deep_comparison": {
+    "dropped_function_facets": [
+      "output.presentationMeta",
+      "projectContent",
+      "finalizeContent",
+      "isConcurrencySafe",
+      "presentCall",
+      "presentResult"
+    ],
+    "native_mirror_discards_outcome_effect_fields": true,
+    "native_mirror_reads_only_outcome_value_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:223-237",
+    "oracle_refs": [
+      "packages/core/tools/src/schema.ts:491-545",
+      "packages/core/tools/src/pipeline.ts:100-115",
+      "packages/core/tools/src/pipeline.ts:141-146",
+      "packages/core/tools/src/pipeline.ts:570-581"
+    ],
+    "register_options_capture_ignored": true,
+    "worker_returns_deferred_contexts_and_concludes_turn": true
+  },
+  "tool_mirror": {
+    "backend_uses_profile_tool_registry": true,
+    "desktop_extracts_booted_tools": true,
+    "mounted_by_profile_tools_plugin": true,
+    "production_model_turn_composition_receives_that_registry": true
+  }
+}

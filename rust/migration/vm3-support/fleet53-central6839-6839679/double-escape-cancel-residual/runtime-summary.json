@@ -1,0 +1,112 @@
+{
+  "backend_ready_utc": "2026-11-29T11:07:13.199815Z",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verified_at": "2026-11-29T11:03:31.308577Z",
+  "driver_exit_code": 0,
+  "final_screenshot_utc": "2026-11-29T11:07:25.398091Z",
+  "first_screenshot_utc": "2026-11-29T11:07:17.011114Z",
+  "identical_post_escape_screenshot_sha256": true,
+  "key_present": true,
+  "launch_utc": "2026-11-29T11:06:55.042072Z",
+  "lock_acquired_at": "2026-11-29T11:06:55.041288Z",
+  "lock_release_utc": "2026-11-29T11:07:26.650028Z",
+  "probe": {
+    "expiry_probe_turn_end_reasons": [],
+    "final_assistant_interrupted": false,
+    "final_total_events": 13,
+    "final_turn_end_reasons": [],
+    "pointer_probe_turn_end_reasons": [],
+    "pre_escape_total_events": 11,
+    "prompt_started": true,
+    "quick_escape_assistant_interrupted": false,
+    "quick_escape_interval_ms_range": [
+      142,
+      228
+    ],
+    "quick_escape_turn_end_reasons": [],
+    "request_header_events": 1,
+    "runtime_result": "no cancellation after quick double-Escape, expiry/generation sequence, or pointer-reset probe; turn 1 had no turn/end when the process tree was killed",
+    "streaming caveat": "The session had turn/start, step/start, and request/header for a long-output model request and remained without turn/end throughout the probe. Durable partial chunks are not written before assistant completion/interruption in this format, so the runtime directly proves an active live turn but cannot separately prove first-token visibility from session events."
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 73373,
+      "file": "01-initial.png",
+      "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701",
+      "utc": "2026-11-29T11:07:17.011114Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    },
+    {
+      "bytes": 85456,
+      "file": "02-live-stream-before-escape.png",
+      "sha256": "90c7f3631be072f23b62e2557b147cfd12da2b17f0415bbd679b83fd80edb38c",
+      "utc": "2026-11-29T11:07:18.063632Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    },
+    {
+      "bytes": 79105,
+      "file": "03-after-quick-double-escape.png",
+      "sha256": "40740bf8018c8a3bd0621110919e8156504502c06122e6a57ebf027e45d2a2fd",
+      "utc": "2026-11-29T11:07:20.024761Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    },
+    {
+      "bytes": 79105,
+      "file": "04-after-expiry-generation-probe.png",
+      "sha256": "40740bf8018c8a3bd0621110919e8156504502c06122e6a57ebf027e45d2a2fd",
+      "utc": "2026-11-29T11:07:22.647906Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    },
+    {
+      "bytes": 79105,
+      "file": "05-after-pointer-reset-probe.png",
+      "sha256": "40740bf8018c8a3bd0621110919e8156504502c06122e6a57ebf027e45d2a2fd",
+      "utc": "2026-11-29T11:07:24.350283Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    },
+    {
+      "bytes": 79105,
+      "file": "06-final.png",
+      "sha256": "40740bf8018c8a3bd0621110919e8156504502c06122e6a57ebf027e45d2a2fd",
+      "utc": "2026-11-29T11:07:25.398091Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1626"
+    }
+  ]
+}

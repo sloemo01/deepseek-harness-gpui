@@ -1,0 +1,16 @@
+   570	                detail_object(json!({ "sessionId": session_id.as_str() })),
+   571	            )
+   572	            .into()),
+   573	        }
+   574	    }
+   575	
+   576	    fn assert_ordinary_agent(&self, agent: &Arc<dyn AgentFacade>) -> RemoteResult<()> {
+   577	        if agent.is_subagent() {
+   578	            return Err(RemoteError::new(
+   579	                "subagent/attachment-invalid",
+   580	                "subagent conversations do not accept file uploads",
+   581	                detail_object(json!({ "reason": "SUBAGENT_FILE_UNSUPPORTED" })),
+   582	            ));
+   583	        }
+   584	        Ok(())
+   585	    }

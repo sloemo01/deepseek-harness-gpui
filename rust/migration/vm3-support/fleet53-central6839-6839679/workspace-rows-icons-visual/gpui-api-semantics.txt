@@ -1,0 +1,69 @@
+gpui crate version from exact candidate Cargo.lock: 0.2.2
+--- geometry.rs radians
+  2488	    Deserialize,
+  2489	    Debug,
+  2490	)]
+  2491	#[repr(transparent)]
+  2492	pub struct Radians(pub f32);
+  2493	
+  2494	/// Create a `Radian` from a raw value
+  2495	pub fn radians(value: f32) -> Radians {
+  2496	    Radians(value)
+  2497	}
+  2498	
+  2499	/// A type representing a percentage value.
+  2500	#[derive(
+  2501	    Clone,
+  2502	    Copy,
+  2503	    Default,
+  2504	    Add,
+  2505	    AddAssign,
+--- styled.rs hidden
+    48	
+    49	    /// Sets the display type of the element to `grid`.
+    50	    /// [Docs](https://tailwindcss.com/docs/display)
+    51	    fn grid(mut self) -> Self {
+    52	        self.style().display = Some(Display::Grid);
+    53	        self
+    54	    }
+    55	
+    56	    /// Sets the display type of the element to `none`.
+    57	    /// [Docs](https://tailwindcss.com/docs/display)
+    58	    fn hidden(mut self) -> Self {
+    59	        self.style().display = Some(Display::None);
+    60	        self
+    61	    }
+    62	
+    63	    /// Sets the whitespace of the element to `normal`.
+    64	    /// [Docs](https://tailwindcss.com/docs/whitespace#normal)
+    65	    fn whitespace_normal(mut self) -> Self {
+    66	        self.text_style()
+    67	            .get_or_insert_with(Default::default)
+    68	            .white_space = Some(WhiteSpace::Normal);
+    69	        self
+    70	    }
+--- style display/visibility application refs
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:100:                    // If the image is smaller than or equal to the container, display it at its original size,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:146:    pub display: Display,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:149:    pub visibility: Visibility,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:296:/// The value of the visibility property, similar to the CSS property `visibility`
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:332:    /// Truncate the text when it doesn't fit, and represent this truncation by displaying the
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:397:    /// The number of lines to display before truncating the text
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:734:            display: Display::Block,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:735:            visibility: Visibility::Visible,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/style.rs:1156:/// be displayed anyway, be clipped, or trigger the container to become a scroll container. However it also has secondary effects on layout,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:10:    visibility_style_methods,
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:26:    gpui_macros::visibility_style_methods!();
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:35:    /// Sets the display type of the element to `block`.
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:36:    /// [Docs](https://tailwindcss.com/docs/display)
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:38:        self.style().display = Some(Display::Block);
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:42:    /// Sets the display type of the element to `flex`.
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:43:    /// [Docs](https://tailwindcss.com/docs/display)
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:45:        self.style().display = Some(Display::Flex);
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:49:    /// Sets the display type of the element to `grid`.
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:50:    /// [Docs](https://tailwindcss.com/docs/display)
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:52:        self.style().display = Some(Display::Grid);
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:56:    /// Sets the display type of the element to `none`.
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:57:    /// [Docs](https://tailwindcss.com/docs/display)
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:59:        self.style().display = Some(Display::None);
+/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs:504:    /// [Docs](https://tailwindcss.com/docs/font-style#displaying-text-normally)

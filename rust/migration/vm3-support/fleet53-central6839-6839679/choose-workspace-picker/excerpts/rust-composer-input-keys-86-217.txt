@@ -1,0 +1,132 @@
+    86	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    87	        let key = event.keystroke.key.as_str();
+    88	        let mods = event.keystroke.modifiers;
+    89	        if key == "enter" {
+    90	            let mut gesture = EnterGesture {
+    91	                shift: mods.shift,
+    92	                control: mods.control,
+    93	                command: mods.platform,
+    94	                alt: mods.alt,
+    95	                composing: self.draft.composition_guard(),
+    96	                repeat: event.is_held,
+    97	                ..EnterGesture::default()
+    98	            };
+    99	            if gesture.resolve() == EnterAction::Consume {
+   100	                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+   101	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   102	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   103	                }
+   104	            }
+   105	            match gesture.resolve() {
+   106	                EnterAction::Pass => return,
+   107	                EnterAction::Consume => {}
+   108	                EnterAction::Newline => {
+   109	                    let changed = self.draft.insert("\n");
+   110	                    self.edited(changed, cx);
+   111	                }
+   112	                EnterAction::Submit { modified } => {
+   113	                    cx.emit(ComposerInputEvent::Submit { modified })
+   114	                }
+   115	            }
+   116	        } else {
+   117	            if self.draft.is_composing() {
+   118	                return;
+   119	            }
+   120	            let mac = cfg!(target_os = "macos");
+   121	            let shortcut = if mac {
+   122	                mods.platform && !mods.control
+   123	            } else {
+   124	                mods.control && !mods.platform
+   125	            };
+   126	            let word = if mac {
+   127	                mods.alt && !mods.control && !mods.platform
+   128	            } else {
+   129	                shortcut && !mods.alt
+   130	            };
+   131	            let plain = !mods.alt && !mods.control && !mods.platform;
+   132	            let horizontal = |left| match (left, word, mac && shortcut) {
+   133	                (true, true, _) => Motion::WordLeft,
+   134	                (false, true, _) => Motion::WordRight,
+   135	                (true, _, true) => Motion::LineStart,
+   136	                (false, _, true) => Motion::LineEnd,
+   137	                (true, _, _) => Motion::Left,
+   138	                (false, _, _) => Motion::Right,
+   139	            };
+   140	            let mut changed = false;
+   141	            let vertical = match key {
+   142	                "up" | "down" if plain => {
+   143	                    let Some(layout) = &self.layout else { return };
+   144	                    let Some(mut caret) = layout.position(self.draft.caret()) else {
+   145	                        return;
+   146	                    };
+   147	                    caret.x = *self.preferred_x.get_or_insert(caret.x);
+   148	                    caret.y += if key == "up" {
+   149	                        -layout.line_height
+   150	                    } else {
+   151	                        layout.line_height
+   152	                    };
+   153	                    self.draft.select_to(layout.index(caret), mods.shift);
+   154	                    cx.notify();
+   155	                    true
+   156	                }
+   157	                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+   158	                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+   159	                    false
+   160	                }
+   161	                "home" | "end" if plain || (shortcut && !mods.alt) => {
+   162	                    let motion = match (key, shortcut) {
+   163	                        ("home", true) => Motion::DocumentStart,
+   164	                        ("home", false) => Motion::LineStart,
+   165	                        (_, true) => Motion::DocumentEnd,
+   166	                        _ => Motion::LineEnd,
+   167	                    };
+   168	                    self.draft.move_caret(motion, mods.shift);
+   169	                    false
+   170	                }
+   171	                "backspace" | "delete" if plain || word => {
+   172	                    changed = self.draft.delete(horizontal(key == "backspace"));
+   173	                    false
+   174	                }
+   175	                "a" if shortcut && !mods.alt && !mods.shift => {
+   176	                    self.draft.select_all();
+   177	                    false
+   178	                }
+   179	                "z" if shortcut && !mods.alt => {
+   180	                    changed = if mods.shift {
+   181	                        self.draft.redo()
+   182	                    } else {
+   183	                        self.draft.undo()
+   184	                    };
+   185	                    false
+   186	                }
+   187	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+   188	                    changed = self.draft.redo();
+   189	                    false
+   190	                }
+   191	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   192	                    let selection = self.draft.selection();
+   193	                    if !selection.is_empty() {
+   194	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   195	                            self.draft.text()[selection].to_owned(),
+   196	                        ));
+   197	                        if key == "x" {
+   198	                            changed = self.draft.delete(Motion::Left);
+   199	                        }
+   200	                    }
+   201	                    false
+   202	                }
+   203	                "v" if shortcut && !mods.alt && !mods.shift => {
+   204	                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+   205	                        changed = self.draft.insert(&text);
+   206	                    }
+   207	                    false
+   208	                }
+   209	                _ => return,
+   210	            };
+   211	            if !vertical {
+   212	                self.edited(changed, cx);
+   213	            }
+   214	        }
+   215	        window.prevent_default();
+   216	        cx.stop_propagation();
+   217	    }

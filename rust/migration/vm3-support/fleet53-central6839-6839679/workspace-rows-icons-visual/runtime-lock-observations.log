@@ -1,0 +1,19 @@
+observed_at=2026-11-29T11:02:27Z locked
+lock_owner=lane=memory-payload-node-attribution
+lock_owner=pid=4442
+lock_owner=acquired=2026-11-29T11:01:18Z
+observed_at=2026-11-29T11:02:28Z locked
+lock_owner=lane=memory-payload-node-attribution
+lock_owner=pid=4442
+lock_owner=acquired=2026-11-29T11:01:18Z
+observed_at=2026-11-29T11:02:29Z locked
+lock_owner=lane=memory-payload-node-attribution
+lock_owner=pid=4442
+lock_owner=acquired=2026-11-29T11:01:18Z
+observed_at=2026-11-29T11:04:53Z locked
+lock_owner=lane=right-sidebar-start-cards-residual
+lock_owner=pid=50074
+lock_owner=acquired=2026-11-29T11:04:47Z
+observed_at=2026-11-29T11:06:33Z locked
+lock_owner=lane=hero-session-list-visual pid=56643 token=1795950360186927000
+lock_owner=acquired=2026-11-29T11:06:12.618653Z

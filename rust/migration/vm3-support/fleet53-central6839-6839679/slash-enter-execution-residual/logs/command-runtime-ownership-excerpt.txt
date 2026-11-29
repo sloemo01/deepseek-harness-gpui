@@ -1,0 +1,75 @@
+# exact candidate backend command-runtime ownership scan
+$ git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs relevant lines
+  2278	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2279	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2280	    /// surface. Command plugins register into this one runtime as their
+  2281	    /// migration units land; the endpoint reads the live registry, so the
+  2282	    /// catalog is never a second handwritten copy.
+  2283	    command_runtime: Arc<CommandRuntime>,
+  2284	    skills: crate::skills::BrowserSkills,
+  2670	            command_serving: SyncMutex::new(None),
+  2671	            skills: crate::skills::BrowserSkills::new()?,
+  2672	            command_runtime: Arc::new(CommandRuntime::new()),
+  2673	            plugin_manager: SyncMutex::new(plugin_manager),
+  2674	            agent_host,
+  2770	    /// The backend-owned slash-command registry. Mirrors the oracle
+  2771	    /// `commands` service: one runtime every command plugin registers into.
+  2772	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+  2773	        self.command_runtime.clone()
+  2774	    }
+  5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5406	    // name-sorted effective descriptors of the receiving agent's scope after
+  5407	    // scoped shadowing, read live from the one backend-owned registry.
+  5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5409	        let backend = backend.clone();
+  5410	        Arc::new(move |args, _invocation| {
+  5411	            let backend = backend.clone();
+  5412	            Box::pin(async move {
+  5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5414	                let scope = ScopeKey::new(agent_id);
+  5415	                encode(backend.command_runtime().list(Some(&scope)))
+  5416	            })
+  5417	        })
+
+# exact candidate Cordis CommandsPlugin runtime ownership
+  1196	struct CommandsPlugin {
+  1197	    runtime: Arc<CommandRuntime>,
+  1198	}
+  1199	
+  1200	#[async_trait]
+  1201	impl Plugin for CommandsPlugin {
+  1202	    fn name(&self) -> &'static str {
+  1203	        "commands"
+  1204	    }
+  1205	
+  1206	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  1207	        ctx.provide("commands", self.runtime.clone())?;
+  1208	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+  1209	            CommandRuntimeMirror::new(self.runtime.clone());
+  1210	        ctx.provide(
+  1211	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+  1212	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+  1213	        )?;
+  1214	        Ok(())
+  1215	    }
+  1216	}
+  1217	
+  1218	struct CommandsFactory;
+  1219	
+  1220	impl NativeFactory for CommandsFactory {
+  1221	    fn required_services(&self) -> &[String] {
+  1222	        &[]
+  1223	    }
+  1224	
+  1225	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+  1226	        Ok(Arc::new(CommandsPlugin {
+  1227	            runtime: Arc::new(CommandRuntime::new()),
+  1228	        }))
+  1229	    }
+
+$ git grep command_runtime uses
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2283:    command_runtime: Arc<CommandRuntime>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2672:            command_runtime: Arc::new(CommandRuntime::new()),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2772:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2773:        self.command_runtime.clone()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:5415:                encode(backend.command_runtime().list(Some(&scope)))

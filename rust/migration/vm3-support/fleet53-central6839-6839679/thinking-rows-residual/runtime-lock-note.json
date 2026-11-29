@@ -1,0 +1,5 @@
+{
+  "utc": "2026-11-29T11:07:45.488856Z",
+  "note": "run-runtime.pid55608 is waiting for /tmp/dsh53-runtime-lock; no lock has been stolen; lane-relevant static validation is complete",
+  "wait_started": "2026-11-29T11:05:42.349656Z"
+}

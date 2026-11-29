@@ -1,0 +1,47 @@
+{
+  "session_id": "session-8de471a1-715a-4516-9330-86f25bc9720f",
+  "timing": {
+    "launch_at": "2026-11-29T10:59:50Z",
+    "ready_at": "2026-11-29T11:00:08Z",
+    "probe_end_at": "2026-11-29T11:00:09Z"
+  },
+  "commands_list": {
+    "http_status": 200,
+    "names": [],
+    "raw_count": 0
+  },
+  "command_execute_statuses": {
+    "goal_create": 404,
+    "goal_status": 404,
+    "goal_pause": 404,
+    "goal_resume": 404,
+    "goal_unknown_edit": 404,
+    "goal_clear": 404,
+    "plan_on": 404,
+    "plan_off": 404,
+    "permission_status": 404,
+    "permission_read_only": 404,
+    "permission_feff": 404,
+    "permission_unknown": 404,
+    "unknown_command": 404,
+    "plain_text": 404
+  },
+  "command_execute_bodies": {
+    "goal_create": "not found",
+    "goal_status": "not found",
+    "goal_pause": "not found"
+  },
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "session_event_record_count": 0,
+  "state_effects_observed": {
+    "goal_change": false,
+    "plan_mode": false,
+    "permission_preset": false,
+    "sandbox_mode": false,
+    "command_run_done": false
+  },
+  "interpretation": "commands/list is HTTP 200 but empty; every commands/execute probe is HTTP 404, so no goal/plan/permission command lifecycle or state effect can occur in this runtime. permissionPresets/set is independently HTTP 404."
+}

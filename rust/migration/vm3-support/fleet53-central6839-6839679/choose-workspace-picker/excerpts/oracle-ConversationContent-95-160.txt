@@ -1,0 +1,66 @@
+    95	      setPendingWorkspaceId(undefined)
+    96	    }
+    97	  }, [pendingWorkspaceId, sessionWorkspace?.workspaceId, workspaces.phase, pendingWorkspace])
+    98	
+    99	  const zone: InputZone | undefined =
+   100	    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
+   101	
+   102	  // The chip is a selector; label resolution walks the flow top-down:
+   103	  //   1. a just-picked workspace (pending) → its title;
+   104	  //   2. cold start, no session yet → placeholder ("Choose workspace");
+   105	  //   3. the blank session's workspace is in the list → its title;
+   106	  //   4. list still loading → cwd folder name bridges so the title does not
+   107	  //      flash on refresh (empty cwd → placeholder);
+   108	  //   5. list ready but no owning workspace (deleted from the sidebar) →
+   109	  //      placeholder, never the deleted folder's name via cwd.
+   110	  // A title still automatic reads in the reader's language, matching the
+   111	  // sidebar row the same Workspace has there.
+   112	  const storedChipTitle = pendingWorkspace?.title
+   113	    ?? (sessionId === undefined
+   114	      ? undefined
+   115	      : sessionWorkspace?.title
+   116	        ?? (workspaces.phase === 'ready' || cwd === undefined || cwd === ''
+   117	          ? undefined
+   118	          : workspaceLabel(cwd)))
+   119	  const chipTitle = storedChipTitle === undefined
+   120	    ? undefined
+   121	    : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
+   122	
+   123	  const heroWorkspaceRow = (
+   124	    <div className={css.heroWorkspaceRow}>
+   125	      <WorkspaceChip
+   126	        buttonRef={pickerAnchor}
+   127	        label={chipTitle}
+   128	        menuOpen={pickerOpen}
+   129	        onClick={() => { setPickerOpen(open => !open) }}
+   130	        t={t}
+   131	      />
+   132	      {renderSlot('conversation.hero.workspace', {
+   133	        open: pickerOpen,
+   134	        anchorRef: pickerAnchor,
+   135	        selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+   136	        onPick: (workspaceId) => {
+   137	          setPickerOpen(false)
+   138	          setPendingWorkspaceId(workspaceId)
+   139	          void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+   140	            setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+   141	          })
+   142	        },
+   143	        onClose: () => { setPickerOpen(false) },
+   144	      })}
+   145	      {renderSlot('conversation.hero.agentPreset', {})}
+   146	      {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+   147	    </div>
+   148	  )
+   149	
+   150	  // The placeholder chip ("Choose workspace") and the Workspace-trigger input travel
+   151	  // together: no workspace picked yet (cold start, no session at all), or a
+   152	  // blank session whose workspace vanished (deleted from the sidebar). The
+   153	  // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+   154	  // not a different tree, so the textarea DOM survives the transition.
+   155	  const inert = sessionId === undefined || (hero && chipTitle === undefined)
+   156	  // A raised block is the same inert posture with the blocker's own reason:
+   157	  // one disabled textarea, never a second tree. The no-workspace state wins
+   158	  // when both hold — picking a workspace is the earlier prerequisite.
+   159	  const blocked = !inert && composerBlock !== undefined
+   160	  const inputBar = renderSlot('conversation.composer.bar', {

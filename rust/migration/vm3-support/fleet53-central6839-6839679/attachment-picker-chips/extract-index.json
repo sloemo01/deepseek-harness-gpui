@@ -1,0 +1,134 @@
+{
+  "generated_utc": "2026-11-29T10:59:22.130961+00:00",
+  "extracts": [
+    {
+      "artifact": "rust-main-upload-state.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        1440,
+        1580
+      ]
+    },
+    {
+      "artifact": "rust-main-submission.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        1725,
+        1785
+      ]
+    },
+    {
+      "artifact": "rust-main-host-listener.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        6625,
+        6665
+      ]
+    },
+    {
+      "artifact": "rust-main-upload-events.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        7318,
+        7380
+      ]
+    },
+    {
+      "artifact": "rust-main-intake.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        13190,
+        13590
+      ]
+    },
+    {
+      "artifact": "rust-main-input-facts.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        18860,
+        19100
+      ]
+    },
+    {
+      "artifact": "rust-main-external-drop.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        19740,
+        20310
+      ]
+    },
+    {
+      "artifact": "rust-ui-attachment-view.txt",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "lines": [
+        1,
+        180
+      ]
+    },
+    {
+      "artifact": "rust-ui-attachment-lightbox.txt",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "lines": [
+        300,
+        370
+      ]
+    },
+    {
+      "artifact": "rust-ui-attachment-refusal.txt",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "lines": [
+        660,
+        730
+      ]
+    },
+    {
+      "artifact": "rust-ui-attachment-preview-focus.txt",
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "lines": [
+        1360,
+        1470
+      ]
+    },
+    {
+      "artifact": "rust-input-bar.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": [
+        1,
+        280
+      ]
+    },
+    {
+      "artifact": "rust-input-bar-rejection.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": [
+        315,
+        390
+      ]
+    },
+    {
+      "artifact": "rust-upload-service.txt",
+      "path": "rust/crates/client/file-upload/src/units/u167a/client.rs",
+      "lines": [
+        130,
+        220
+      ]
+    },
+    {
+      "artifact": "rust-main-submit-flow.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        1786,
+        1865
+      ]
+    },
+    {
+      "artifact": "rust-main-submit-owner.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        13580,
+        13695
+      ]
+    }
+  ],
+  "updated_utc": "2026-11-29T11:20:52.977789+00:00"
+}

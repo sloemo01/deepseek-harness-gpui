@@ -1,0 +1,101 @@
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 75-99
+   75	pub trait JsCommandMirror: Send + Sync {
+   76	    /// Mirror one captured registration into the native command registry. The
+   77	    /// returned disposer owns the registration for the activating fiber.
+   78	    fn mirror_command(
+   79	        &self,
+   80	        capture: &JsCommandCapture,
+   81	        bridge: Arc<dyn JsBridge>,
+   82	    ) -> Result<Box<dyn FnOnce() + Send>, String>;
+   83	}
+   84	
+   85	/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+   86	/// [`crate::Context`] (trait objects cannot be provided directly).
+   87	pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+   88	
+   89	/// Canonical Cordis service key under which the native commands composition
+   90	/// mounts its [`JsCommandMirror`].
+   91	pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+   92	
+   93	/// One approval question projected back out of the isolated JavaScript worker.
+   94	///
+   95	/// `agent_id` is the live native Agent/Session identity. `cancellation` is
+   96	/// carried as a worker correlation id rather than as a JavaScript object; the
+   97	/// worker sends a separate cancellation notification when the original tool
+   98	/// signal aborts.
+   99	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 448-477
+  448	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+  449	/// projection the oracle registry validates before committing the registration.
+  450	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  451	#[serde(rename_all = "camelCase")]
+  452	pub struct JsCommandCapture {
+  453	    pub callback_id: String,
+  454	    #[serde(default)]
+  455	    pub routing_key: Option<u64>,
+  456	    #[serde(default)]
+  457	    pub definition_id: Option<String>,
+  458	    pub name: String,
+  459	    pub description: String,
+  460	    #[serde(default)]
+  461	    pub input: Option<Value>,
+  462	    #[serde(default)]
+  463	    pub record_input: Option<bool>,
+  464	}
+  465	
+  466	/// Serializable invocation facts passed to one captured command handler.
+  467	///
+  468	/// The oracle invocation carries the exact live Agent, its admitted attachment
+  469	/// blocks, and an AbortSignal. Live session authority remains native; the
+  470	/// worker receives the identity/header projection plugins read, while the
+  471	/// signal crosses as the invocation correlation id used by `abort_invocation`.
+  472	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+  473	#[serde(rename_all = "camelCase")]
+  474	pub struct JsCommandInvocationFacts {
+  475	    pub command_id: String,
+  476	    pub raw_input: String,
+  477	    #[serde(default)]
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 942-968
+  942	    /// The native commands runtime owns parsing, attachment admission, and
+  943	    /// lifecycle logging. This operation is only the oracle handler callback;
+  944	    /// its return value is the oracle `CommandResult` JSON object.
+  945	    async fn invoke_command(
+  946	        &self,
+  947	        callback_id: &str,
+  948	        invocation_id: &str,
+  949	        facts: JsCommandInvocationFacts,
+  950	    ) -> Result<Value, JsBridgeError> {
+  951	        let _ = (callback_id, invocation_id, facts);
+  952	        Err(JsBridgeError::BridgeUnavailable {
+  953	            operation: "invoke_command",
+  954	            reason: format!(
+  955	                "{} backend does not capture command callbacks",
+  956	                self.backend_name()
+  957	            ),
+  958	        })
+  959	    }
+  960	
+  961	    /// Cooperatively abort one in-flight tool or command invocation.
+  962	    async fn abort_invocation(
+  963	        &self,
+  964	        invocation_id: &str,
+  965	        reason: Option<String>,
+  966	    ) -> Result<(), JsBridgeError> {
+  967	        let _ = (invocation_id, reason);
+  968	        Ok(())
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 1525-1539
+ 1525	        if !activation.command_captures.is_empty()
+ 1526	            && let Some(mirror) =
+ 1527	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+ 1528	        {
+ 1529	            for capture in &activation.command_captures {
+ 1530	                let dispose = mirror
+ 1531	                    .0
+ 1532	                    .mirror_command(capture, facade.bridge().clone())
+ 1533	                    .map_err(anyhow::Error::msg)?;
+ 1534	                ctx.effect(move || async move { dispose() })?;
+ 1535	            }
+ 1536	        }
+ 1537	        if let Some(mirror) =
+ 1538	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+ 1539	        {

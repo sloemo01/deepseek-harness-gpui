@@ -1,0 +1,47 @@
+{
+  "interpretation": "Attempt 4 screenshots were directly inspected: the composer focus ring appears, but no pasted or typed text appears; 04a/05 are byte-identical empty states and the session log contains no user text. The macOS menu bar remains System Settings, a known synthetic activation limitation. Runtime is therefore inconclusive for product input behavior; exact candidate static source is authoritative.",
+  "reviewed_utc": "2026-11-29T11:19:00.931936Z",
+  "runtime_status": "completed",
+  "screenshots": {
+    "00-boot.png": {
+      "bytes": 1497359,
+      "sha256": "20610f0a7b66176d254c61e1ee7cc4f12a16e4eaf29337d582267a4840df0fc0",
+      "taken_utc": "2026-11-29T11:16:57.468242Z"
+    },
+    "01-hero.png": {
+      "bytes": 1497759,
+      "sha256": "02f2903bf1928eaf91988c3426500fe331ef4ea352e72db37c25c8a4653882be",
+      "taken_utc": "2026-11-29T11:16:58.014852Z"
+    },
+    "02-paste-line-endings.png": {
+      "bytes": 1501590,
+      "sha256": "6f14f451472e10ee347c73fc309550c75e212313b6d6a25cb1af345cf0b08c3d",
+      "taken_utc": "2026-11-29T11:16:59.630442Z"
+    },
+    "03-unicode-before-submit.png": {
+      "bytes": 1501649,
+      "sha256": "5345d63ced4f7f17a215f93dbab70a4475775d58653796c63a9507add5008c5f",
+      "taken_utc": "2026-11-29T11:17:01.449175Z"
+    },
+    "04-typed-before-submit.png": {
+      "bytes": 1501809,
+      "sha256": "ea158fe2715d2f66fdd783905293f46c58903a26440f6f1cd652a33891f1ecb6",
+      "taken_utc": "2026-11-29T11:17:02.031405Z"
+    },
+    "04a-submit-180ms.png": {
+      "bytes": 1501154,
+      "sha256": "5cd8ea76f4e50b23a7cbae0a315c8ffce296d3ad758c76e7d5cd99006a0c844b",
+      "taken_utc": "2026-11-29T11:17:02.393911Z"
+    },
+    "05-freeze-980ms.png": {
+      "bytes": 1501154,
+      "sha256": "5cd8ea76f4e50b23a7cbae0a315c8ffce296d3ad758c76e7d5cd99006a0c844b",
+      "taken_utc": "2026-11-29T11:17:03.356186Z"
+    },
+    "06-freeze-2380ms.png": {
+      "bytes": 1501649,
+      "sha256": "5345d63ced4f7f17a215f93dbab70a4475775d58653796c63a9507add5008c5f",
+      "taken_utc": "2026-11-29T11:17:04.900444Z"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+gpui_version=0.2.2
+source=exact candidate rust/Cargo.lock package stanza line 8054

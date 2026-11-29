@@ -1,0 +1,11 @@
+# exact commands performed by lane terminal-basic-lifecycle-residual (timestamps UTC in surrounding logs)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/terminal-basic-lifecycle-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+python3 <binary sha256/size/mtime verification heredoc> > binary-verification.json
+rm -rf /tmp/dsh53-terminal-basic-lifecycle-residual-static && mkdir -p /tmp/dsh53-terminal-basic-lifecycle-residual-static
+cd /Users/devin/repos/deepseek-harness-gpui && git archive 6839679c8d6163bd9a392e397c242a1b385b661f rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/apps/web/src/backend.rs | tar -x -C /tmp/dsh53-terminal-basic-lifecycle-residual-static
+cd /Users/devin/repos/deepseek-harness-gpui && git archive 6839679c8d6163bd9a392e397c242a1b385b661f rust/crates/api/gateway/src/units/u001/stream_server.rs | tar -x -C /tmp/dsh53-terminal-basic-lifecycle-residual-static
+rg/nl/sed exact-candidate static checks captured in static-grep-checks.txt and static-source-extracts.txt
+cp fleet45 probe scripts; deterministic string replacements fleet45->fleet53, central028 artifact path->fleet53 artifact path, /tmp/dsh45-*->/tmp/dsh53-*, /Users/devin/dsh-fleet45-runtime/dsh->/Users/devin/dsh-fleet53-runtime/dsh
+nohup /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/terminal-basic-lifecycle-residual/run-runtime-validation.sh > logs/runner.out 2> logs/runner.err < /dev/null &
+# runtime script itself performs atomic mkdir acquire of /tmp/dsh53-runtime-lock before any dsh launch, writes owner/pid, runs host_supervisor.py, probe_basic.py, probe_attach_abort.py, probe_lifecycle.py main/postrestart, kills its process tree, then removes only its held lock.

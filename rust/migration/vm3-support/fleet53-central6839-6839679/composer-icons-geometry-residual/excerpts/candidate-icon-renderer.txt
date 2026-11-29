@@ -1,0 +1,54 @@
+--- lines 81-132 ---
+   81	/// A product icon painted in `currentColor` (the text colour unless overridden).
+   82	#[derive(IntoElement)]
+   83	pub struct Icon {
+   84	    glyph: &'static str,
+   85	    weight: IconWeight,
+   86	    size: Option<f32>,
+   87	    color: Option<Hsla>,
+   88	}
+   89	
+   90	pub fn icon(glyph: &'static str) -> Icon {
+   91	    debug_assert!(artwork(glyph).is_some(), "unknown icon glyph {glyph}");
+   92	    Icon {
+   93	        glyph,
+   94	        weight: IconWeight::Regular,
+   95	        size: None,
+   96	        color: None,
+   97	    }
+   98	}
+   99	
+  100	impl Icon {
+  101	    pub fn size(mut self, size: f32) -> Self {
+  102	        self.size = Some(size);
+  103	        self
+  104	    }
+  105	    pub fn weight(mut self, weight: IconWeight) -> Self {
+  106	        self.weight = weight;
+  107	        self
+  108	    }
+  109	    pub fn medium(self) -> Self {
+  110	        self.weight(IconWeight::Medium)
+  111	    }
+  112	    pub fn color(mut self, color: impl Into<Hsla>) -> Self {
+  113	        self.color = Some(color.into());
+  114	        self
+  115	    }
+  116	}
+  117	
+  118	impl RenderOnce for Icon {
+  119	    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+  120	        let art = artwork(self.glyph);
+  121	        let height = self.size.or(art.map(|a| a.size as f32)).unwrap_or(16.0);
+  122	        let (w, h) = art.map_or((height, height), |a| a.box_size(height));
+  123	        svg()
+  124	            .path(icon_asset_path(self.glyph, self.weight))
+  125	            .flex_none()
+  126	            .w(px(w))
+  127	            .h(px(h))
+  128	            .text_color(
+  129	                self.color
+  130	                    .unwrap_or_else(|| cx.theme().palette.alias_label_secondary.into()),
+  131	            )
+  132	    }
+

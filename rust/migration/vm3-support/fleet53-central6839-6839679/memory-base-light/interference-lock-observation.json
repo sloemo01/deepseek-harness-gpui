@@ -1,0 +1,35 @@
+{
+ "schema": "fleet53-memory-base-light-interference-v1",
+ "recorded_at": "2026-11-29T11:07:26Z",
+ "lane_lock_acquired_at": "2026-11-29T11:03:24Z",
+ "lane_measurement_launch_at": "2026-11-29T11:03:24Z",
+ "lane_light_use_final_sample_at": "2026-11-29T11:04:58Z",
+ "lane_gate_finished_at": "2026-11-29T11:05:00Z",
+ "foreign_lock_observation": {
+  "observed_at": "2026-11-29T11:05:17Z",
+  "owner_text": "lane=right-sidebar-start-cards-residual pid=50074 acquired=2026-11-29T11:04:47Z",
+  "foreign_lane_artifact_refs": [
+   "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-start-cards-residual/runtime/runtime-summary.json",
+   "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-start-cards-residual/runtime/actions2.jsonl"
+  ],
+  "impact": "foreign lane acquired lock during final 11 seconds of this lane light-use sampling; process-tree RSS sums exclude foreign processes, and failure margin remains intrinsic, but strict serialization was violated outside this lane"
+ },
+ "pre_existing_orphaned_tree": {
+  "evidence_file": "pre-existing-dsh-processes.txt",
+  "rows": [
+   {
+    "pid": 36726,
+    "ppid": 1,
+    "rss_kib": 92640,
+    "comm": "/Users/devin/dsh-fleet53-runtime/dsh-gpui"
+   },
+   {
+    "pid": 36755,
+    "ppid": 36726,
+    "rss_kib": 59392,
+    "comm": "/Users/devin/dsh-fleet53-runtime/dsh"
+   }
+  ],
+  "impact": "outside measured descendants; not counted in RSS samples"
+ }
+}

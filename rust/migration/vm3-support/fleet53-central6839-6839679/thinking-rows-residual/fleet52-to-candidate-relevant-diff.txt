@@ -1,0 +1,14 @@
+# fleet52 c9ff5b75..fleet53 6839679c commit log
+6839679c8 Assemble the Standard prompt in its preset scope
+d99b546ba Forward desktop questions for the exact live tool agent
+f376d035b Serialize concurrent session event publication
+3e2ebf32d Resolve native persona variables from the live model selection
+cfe3da881 Boot the app profile in standalone dsh-web
+035068c87 Share canonical profile package resolution with native hosts
+fd27c13a3 Route mirrored pre-step writes through the live agent
+a28aca9e4 Cover the live Cordis inspection bridge
+ec1b9db13 Preserve preset scopes and Cordis worker compatibility
+7f1f63baf Route desktop tools through the bound profile preset
+01165e9ce Load Standard and Creator with scoped tools and Cordis inspection
+
+# lane-relevant diff names (empty means none)

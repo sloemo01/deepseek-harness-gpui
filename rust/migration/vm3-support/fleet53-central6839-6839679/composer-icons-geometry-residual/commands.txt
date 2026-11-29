@@ -1,0 +1,29 @@
+# Exact command/evidence-generation log (product source was never edited)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh-gpui /Users/devin/dsh-fleet53-runtime/dsh
+
+# Exact-object static reads; no mutable-checkout branch switching
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/model_picker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/apps/dsh-gpui/src/model_picker.rs
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-model-selection/src/client/ModelSelect.tsx
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+python3 validate_static.py | tee static-validate.log
+
+# Runtime lane serialization and launch (runtime_probe.py internally uses mkdir lock
+# /tmp/dsh53-runtime-lock, verifies sha256/mtime before launch, uses an isolated /tmp profile,
+# and kills its process tree before releasing the lock)
+python3 runtime_probe.py > runtime-probe.stdout 2> runtime-probe.stderr
+
+# Small screenshot derivatives only; no binary/runtime payload copied
+ffmpeg -y -loglevel error -i screenshots/pass1-hero-initial-1440x900.png -vf crop=850:180:430:390 screenshots/pass1-hero-composer-crop.png
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution/screenshot-boot.png -vf crop=560:140:900:610 corroborating-crops/exact-candidate-hero-control-row-memory-boot-crop.png

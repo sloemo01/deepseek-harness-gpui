@@ -1,0 +1,1 @@
+{"usage_open_visible": true, "after_same_trigger_visible": true, "after_tab_escape_visible": true, "same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click", "escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away"}

@@ -1,0 +1,21 @@
+{
+  "backend_ready": true,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "coordinate_note": "01 click pair used a wrong y ratio and opened Automation tasks; 02 click pair used workspace-row ratios .105/.405 and .105/.438",
+  "exit": null,
+  "final_launch_screenshot": "screenshots/02-launch-final.png",
+  "final_launch_screenshot_sha256": "9b336201e739646f48f9187f1516190a3b51638baec05de9d45b9ccb3fe41d60",
+  "final_lock": {
+    "checked_at": "2026-11-29T11:17:19.293862Z",
+    "path": "/tmp/dsh53-runtime-lock",
+    "present": false
+  },
+  "hydration_outcome": "inconclusive: corrected 02 clicks selected/hovered the seeded session row, but transcript viewport remained blank; treated as lane fixture hydration limitation, not as a product defect or as evidence against static defects",
+  "launched_at": "2026-11-29T11:15:50.542538Z",
+  "lock": "/tmp/dsh53-runtime-lock",
+  "note": "serialized launch plus seeded-session row clicks; transcript row verdicts remain static-mechanical unless screenshots document hydration",
+  "observed_at": "2026-11-29T11:16:11.851986Z",
+  "process_tree_exit": -15,
+  "process_tree_finished_at": "2026-11-29T11:16:12.057288Z",
+  "status": "fresh-binary launch and seeded-session click probe completed; screenshots document hydration outcome, while row verdicts remain static-mechanical"
+}

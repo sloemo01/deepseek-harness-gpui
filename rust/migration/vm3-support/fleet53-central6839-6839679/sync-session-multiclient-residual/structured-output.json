@@ -1,0 +1,9 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "fail: 4 residual/changed defects at exact candidate 6839679c. Exact-source mechanical comparison shows fleet45 SMC-001 duplicate follow publication, SMC-007 title projection registration, and the normalization portion of SMC-008 are fixed; SMC-005/006 remain fixed statically. Still residual: independent cold/live numeric projection token spaces alias after restart (SMC-002), native session/follow lacks supervised reconnect/failure notification and explicit restart is poisoned (SMC-003), native control reconnect can deadlock through clear -> mark_dirty -> project_list -> list_snapshot mutex reentry (SMC-004), and shipped session/rename still bypasses SessionTitleService ownership/supersession (SMC-008). Runtime was not launched: /tmp/dsh53-runtime-lock remained contended by other lanes for the measurement window and the queued probe was stopped before acquisition; conclusions are exact-candidate static evidence, not copied fleet45/fleet52 conclusions.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/sync-session-multiclient-residual",
+  "defect_count": 4,
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "binary_built_at": ""
+}

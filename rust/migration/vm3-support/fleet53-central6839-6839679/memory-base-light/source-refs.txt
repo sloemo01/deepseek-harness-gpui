@@ -1,0 +1,13 @@
+Exact candidate refs (commit 6839679c8d6163bd9a392e397c242a1b385b661f):
+- rust/migration/validation/memory-rss-harness/src/lib.rs:17-18: DEFAULT_TOTAL_RSS_BUDGET_MIB=150.0; DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB=16.0.
+- rust/migration/validation/README.md:30-36: memory-rss-harness launches real dsh-gpui/dsh, samples complete process tree with ps, enforces 150 MiB base/light-use budget and bounded quiescent growth.
+- rust/apps/cli/src/profile_resolution.rs:24-41: profile boot collects admitted legacy entries and invokes materialize_legacy_payload before activation.
+- rust/apps/cli/src/profile_resolution.rs:275-316: materialize_legacy_payload writes legacy-payload-materializer and invokes node (DSH_NODE_EXECUTABLE or PATH node).
+- rust/apps/cli/src/profile_resolution.rs:413-520 plus 65-73: writes runtime resolution loader, creates NodeJsBridge, and registers RuntimeLegacyResolver.
+- rust/apps/cli/src/legacy-payload-materializer.mjs:136-145: ensureTypescript invokes npm install for TypeScript when absent.
+- rust/apps/cli/src/legacy-payload-materializer.mjs:383-389: invokes npm install for external runtime dependencies.
+TypeScript oracle refs:
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:110: Desktop carries independent Python, Node.js and pnpm distributions.
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:125: application must run without system Node.js or pnpm installation.
+- /Users/devin/repos/deepseek-harness/apps/desktop/README.md:126-127: complete production dependency tree / Desktop exclusively owns executable package-state ownership.
+No TypeScript oracle RSS benchmark found; memory budget is candidate-native validation harness contract.

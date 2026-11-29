@@ -1,0 +1,86 @@
+## command_mirror_all_rust
+command: git grep -n -E 'JsCommandMirror|JS_COMMAND_MIRROR|mirror_command|invoke_command' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/**/*.rs
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1208:        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1211:            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1212:            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:75:pub trait JsCommandMirror: Send + Sync {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:78:    fn mirror_command(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:85:/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:87:pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:90:/// mounts its [`JsCommandMirror`].
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:91:pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:945:    async fn invoke_command(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:953:            operation: "invoke_command",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:1527:                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:1532:                    .mirror_command(capture, facade.bridge().clone())
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:1016:    async fn invoke_command(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:21:    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:102:            .invoke_command(&self.callback_id, &invocation_id, facts);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:121:impl JsCommandMirror for CommandRuntimeMirror {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:122:    fn mirror_command(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:178:            .mirror_command(&capture, bridge.clone())
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:197:        let dispose_first = mirror.mirror_command(&capture, bridge.clone()).unwrap();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:198:        assert!(mirror.mirror_command(&capture, bridge.clone()).is_err());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:201:        let dispose_second = mirror.mirror_command(&capture, bridge).unwrap();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:269:            let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> = self.mirror.clone();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:271:                dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:272:                Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+
+
+## tool_mirror_all_rust
+command: git grep -n -E 'JsToolMirror|JS_TOOL_MIRROR|mirror_tool|invoke_tool' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/boot/app-boot/src rust/crates/core/tools/src rust/crates/cordis/src
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1184:        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1189:            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1190:            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:50:/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:54:pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:62:pub trait JsToolMirror: Send + Sync {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:64:    fn mirror_tool(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:74:/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:140:/// Sized service wrapper publishing one [`JsToolMirror`] on a native
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:142:pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:755:/// this object-safe seam exactly like [`JsToolMirror`].
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:922:    async fn invoke_tool(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:932:            operation: "invoke_tool",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:1515:            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/mod.rs:1520:                    .mirror_tool(capture, facade.bridge().clone())
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:944:    async fn invoke_tool(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:21:    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:139:impl JsToolMirror for ToolRegistryMirror {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:140:    fn mirror_tool(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:223:                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:363:            let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:365:                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:366:                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:1092:            .mirror_tool(&capture, bridge)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022b/pipeline.rs:485:        let outcome = self.invoke_tool_body(exec, &signal).await;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022b/pipeline.rs:491:    async fn invoke_tool_body(&self, exec: &ToolRunContext, signal: &ToolSignal) -> ExecuteOutput {
+
+
+## plugin_manager_authorization_all_rust
+command: git grep -n -E 'PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/**/*.rs
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+## commands_execute_production_backend
+command: git grep -n -E 'commands/execute|"commands", "execute"|"commands",\\s*"execute"' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## profile_command_service_extraction
+command: git grep -n -E 'get::<[^>]*CommandRuntime|get\\("commands"' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## render_command_node_view_references
+command: git grep -n -E 'render_command_node_view' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+

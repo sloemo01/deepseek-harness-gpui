@@ -1,0 +1,53 @@
+# Blob identity fleet52 c9ff5b75 -> fleet53 6839679c
+rust/apps/dsh-gpui/src/main.rs
+  c9ff:    ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+  6839679: ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+rust/crates/client/ui-attachment/src/units/u146a/view.rs
+  c9ff:    8b04ab44b44a5c838bb02fdd8bd04e6603f4426a
+  6839679: 8b04ab44b44a5c838bb02fdd8bd04e6603f4426a
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+  c9ff:    a3e09020d2877d028e9ae078e1d9ee4ad473c92f
+  6839679: a3e09020d2877d028e9ae078e1d9ee4ad473c92f
+rust/crates/client/ui-conversation/src/units/u119a/service.rs
+  c9ff:    f64547fe47df69fbe27aa234d7d50b41ec8b6a2c
+  6839679: f64547fe47df69fbe27aa234d7d50b41ec8b6a2c
+rust/crates/client/file-upload/src/units/u167a/client.rs
+  c9ff:    d720614fe08b2ec662f728bc2e6d22f259b882ca
+  6839679: d720614fe08b2ec662f728bc2e6d22f259b882ca
+rust/crates/client/file-upload/src/units/u167a/types.rs
+  c9ff:    0ac5e28e7d0c1d4f90bd3eb925068b6517b61591
+  6839679: 0ac5e28e7d0c1d4f90bd3eb925068b6517b61591
+
+# rust/crates/client diff names
+
+# overall rust diff stat summary
+ .../src}/legacy-payload-materializer.mjs           |   0
+ rust/apps/cli/src/lib.rs                           |   1 +
+ rust/apps/cli/src/profile_resolution.rs            | 765 ++++++++++++++++++++
+ rust/apps/dsh/Cargo.toml                           |   1 +
+ rust/apps/dsh/src/desktop.rs                       |  44 +-
+ rust/apps/dsh/src/desktop_remote.rs                | 256 ++++++-
+ rust/apps/dsh/src/runtime_boot.rs                  | 774 ++-------------------
+ rust/apps/web/Cargo.toml                           |   4 +
+ rust/apps/web/src/backend.rs                       | 117 +++-
+ rust/apps/web/src/bin/dsh-web.rs                   | 124 +++-
+ .../session-controller/src/units/u002/composer.rs  | 178 ++++-
+ .../src/units/u002/composition.rs                  | 111 ++-
+ .../api/session-controller/src/units/u002/live.rs  |  33 +-
+ .../session-controller/src/units/u002/presets.rs   |  49 +-
+ .../boot/app-boot/src/units/u093a/factories.rs     | 141 +++-
+ .../app-boot/src/units/u093a/jobs_factories.rs     |  18 +-
+ .../boot/app-boot/src/units/u093a/presets.rs       |  30 +-
+ .../app-boot/src/units/u093a/sandbox_factories.rs  |  10 +-
+ .../boot/plugin-manager/src/units/u094c/tools.rs   |   2 +-
+ rust/crates/cordis/src/js_bridge/mod.rs            |  38 +-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 680 +++++++++++++++---
+ rust/crates/core/scope/src/units/u041a/mod.rs      |  85 ++-
+ rust/crates/core/session/src/units/u023a/mod.rs    |  86 ++-
+ .../crates/core/tools/src/units/u022a/js_mirror.rs |  35 +-
+ rust/crates/core/tools/src/units/u022a/mod.rs      |  90 ++-
+ .../tool-cordis/src/units/u101a/facades.rs         |   2 +-
+ .../tool-cordis/src/units/u101a/plugin.rs          |  13 +-
+ .../extensions/tool-cordis/src/units/u101a/tool.rs |   6 +-
+ rust/crates/preset/persona/src/units/u103b/mod.rs  |  34 +-
+ 31 files changed, 2757 insertions(+), 977 deletions(-)

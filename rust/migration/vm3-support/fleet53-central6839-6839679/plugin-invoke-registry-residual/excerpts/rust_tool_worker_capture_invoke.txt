@@ -1,0 +1,123 @@
+--- candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 2955-2992
+  2955	    register(definition, options) {
+  2956	      if (!definition || typeof definition !== 'object') {
+  2957	        throw new TypeError('tools.register expects a tool definition object');
+  2958	      }
+  2959	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2960	        throw new TypeError('tools.register definition requires a name');
+  2961	      }
+  2962	      const activation = activationContext.getStore();
+  2963	      const key = activation?.commandScope;
+  2964	      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+  2965	      if (registrations.has(definition.name)) {
+  2966	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2967	      }
+  2968	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2969	      toolCallbacks.set(callbackId, definition);
+  2970	      registrations.set(definition.name, { definition, callbackId });
+  2971	      if (key !== undefined) scoped.set(key, registrations);
+  2972	      const dispose = () => {
+  2973	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  2974	        toolCallbacks.delete(callbackId);
+  2975	        registrations.delete(definition.name);
+  2976	        if (key !== undefined && !registrations.size) scoped.delete(key);
+  2977	      };
+  2978	      if (activation) {
+  2979	        activation.toolCaptures.push({
+  2980	          callbackId,
+  2981	          routingKey: key,
+  2982	          name: definition.name,
+  2983	          description: typeof definition.description === 'string' ? definition.description : '',
+  2984	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2985	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2986	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2987	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2988	          hasRender: typeof definition.output?.render === 'function',
+  2989	        });
+  2990	        activation.disposers.push(dispose);
+  2991	      }
+  2992	      return dispose;
+--- candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6205-6287
+  6205	async function handleInvoke(params) {
+  6206	  const { callbackId, invocationId, kind, args, exec, value } = params;
+  6207	  const definition = toolCallbacks.get(callbackId);
+  6208	  if (!definition) {
+  6209	    throw new Error(`unknown tool callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6210	  }
+  6211	  if (kind === 'render') {
+  6212	    if (typeof definition.output?.render !== 'function') {
+  6213	      return { content: null };
+  6214	    }
+  6215	    const content = definition.output.render(args, value);
+  6216	    return { content: sanitizeJson(content) };
+  6217	  }
+  6218	  if (typeof definition.execute !== 'function') {
+  6219	    throw new Error(`tool callback ${callbackId} has no execute body`);
+  6220	  }
+  6221	  const controller = new AbortController();
+  6222	  if (invocationId) {
+  6223	    activeInvocations.set(invocationId, controller);
+  6224	  }
+  6225	  const deferredContexts = [];
+  6226	  let concludesTurn = false;
+  6227	  const facts = exec ?? {};
+  6228	  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+  6229	  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+  6230	  const execShim = Object.assign({}, facts, {
+  6231	    rootCallId: facts.rootCallId ?? facts.callId,
+  6232	    arguments: args,
+  6233	    token,
+  6234	    parent,
+  6235	    signal: controller.signal,
+  6236	    deferContext(context) {
+  6237	      deferredContexts.push(sanitizeJson(context));
+  6238	    },
+  6239	    concludeTurn() {
+  6240	      concludesTurn = true;
+  6241	    },
+  6242	  });
+  6243	  delete execShim.sessionId;
+  6244	  delete execShim.cwd;
+  6245	  const invokeBody = async () => {
+  6246	    try {
+  6247	      const agentFacts = facts.agent ?? undefined;
+  6248	      let agent;
+  6249	      if (agentFacts && typeof agentFacts === 'object') {
+  6250	        const sessionFacts = agentFacts.session ?? {};
+  6251	        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+  6252	          const live = await hostServiceCall('agents/resolveToolAgent', {
+  6253	            agentId: agentFacts.id,
+  6254	            scopeKey: agentFacts.scopeKey,
+  6255	          });
+  6256	          if (!live) throw new Error('the calling agent is no longer live');
+  6257	          applyAgentFacts(live);
+  6258	          agent = mirrorAgent(live.id);
+  6259	          agent.session.id = sessionFacts.id;
+  6260	          agent.session.workingDirectory = sessionFacts.workingDirectory;
+  6261	          agent.session.header.id = sessionFacts.header?.id;
+  6262	        } else {
+  6263	          const session = Object.assign({}, sessionFacts);
+  6264	          agent = Object.assign({}, agentFacts, { session });
+  6265	        }
+  6266	        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+  6267	      }
+  6268	      controller.signal.throwIfAborted();
+  6269	      execShim.agent = agent;
+  6270	      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+  6271	      const result = await invocationContext.run(
+  6272	        { invocationId, exec: execShim, workingDirectory },
+  6273	        () => definition.execute(args, execShim),
+  6274	      );
+  6275	      return {
+  6276	        value: sanitizeJson(result),
+  6277	        deferredContexts,
+  6278	        concludesTurn,
+  6279	      };
+  6280	    } finally {
+  6281	      if (invocationId) {
+  6282	        activeInvocations.delete(invocationId);
+  6283	      }
+  6284	    }
+  6285	  };
+  6286	  return await invokeBody();
+  6287	}

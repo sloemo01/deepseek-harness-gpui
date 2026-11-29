@@ -1,0 +1,41 @@
+   190	///
+   191	/// The user-steer release mirrors the TypeScript control flow: when input
+   192	/// releases the wait, the plugin claims the read that follows it so a
+   193	/// settlement landing first is delivered by the result, not a notice.
+   194	pub async fn run_job_output_wait(
+   195	    jobs: &dyn JobsFacade,
+   196	    controller: &SharedController,
+   197	    id: &str,
+   198	    timeout_ms: f64,
+   199	    caller: Option<&str>,
+   200	    mut user_steered: impl FnMut() -> bool + Send,
+   201	) -> Result<WaitRelease, String> {
+   202	    use dsh_prelude::tokio;
+   203	    // Poll the steer fact alongside the wait; the registry's own timeout is
+   204	    // the deadline, matching `jobs.wait` rejecting only for caller abort.
+   205	    let wait = jobs.wait(id, timeout_ms, caller);
+   206	    tokio::pin!(wait);
+   207	    let released = loop {
+   208	        if user_steered() {
+   209	            break true;
+   210	        }
+   211	        match tokio::time::timeout(std::time::Duration::from_millis(25), &mut wait).await {
+   212	            Ok(result) => {
+   213	                result?;
+   214	                break false;
+   215	            }
+   216	            Err(_) => continue,
+   217	        }
+   218	    };
+   219	    if released {
+   220	        controller.lock().unwrap().begin_released_read(id);
+   221	        return Ok(WaitRelease::UserSteered);
+   222	    }
+   223	    Ok(WaitRelease::Uninterrupted)
+   224	}
+   225	
+   226	/// Complete `job_output` execute for the non-async assembly: given the wait
+   227	/// outcome and the read, produce the value. The `end_released_read` claim
+   228	/// close runs in the same call, mirroring the `finally` of the TypeScript
+   229	/// execute; a suppressed settlement surfacing here is returned so
+   230	/// integration delivers it.

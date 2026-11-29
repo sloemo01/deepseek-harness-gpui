@@ -1,0 +1,203 @@
+   400	      // the split streams and classification the foreground result needs.
+   401	      registry.remove(attached.id, owner)
+   402	      const process = attached.process()
+   403	      // No process was published: the starter failed before the spawn. The
+   404	      // original error keeps its class and code, exactly as the foreground
+   405	      // projection would have rejected; a kill before the spawn has only its detail.
+   406	      if (process === undefined) {
+   407	        const failure = attached.failure()
+   408	        throw failure === undefined ? new Error(view.detail) : launchFailure(failure.error, exec.signal)
+   409	      }
+   410	      const result = await process.result().catch((error: unknown) => { throw launchFailure(error, exec.signal) })
+   411	      const stopped = attached.stopped()
+   412	      return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir), ...stopped !== undefined ? { stopped } : {} }
+   413	    }
+   414	    return defineTool({
+   415	      name: 'bash',
+   416	      description: bashDescription(),
+   417	      parameters: {
+   418	        description: {
+   419	          type: 'string',
+   420	          required: true,
+   421	          description: 'Clear, concise description of what this command does in active voice, '
+   422	            + '5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; '
+   423	            + '"git status" → "Show working tree status"; "npm install" → "Install package dependencies".',
+   424	        },
+   425	        command: { type: 'string', required: true, description: 'The bash command to execute.' },
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+   436	        ...escalationModes.length > 0 ? {
+   437	          sandbox_permissions: {
+   438	            type: 'string' as const,
+   439	            enum: [...escalationModes],
+   440	            description: sandboxPermissionsDescription('command'),
+   441	          },
+   442	          justification: {
+   443	            type: 'string' as const,
+   444	            description: 'Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. '
+   445	              + 'Use the language of the user’s current request.',
+   446	          },
+   447	        } : {},
+   448	      },
+   449	      output: {
+   450	        schema: {
+   451	          oneOf: [
+   452	            {
+   453	              type: 'object',
+   454	              additionalProperties: false,
+   455	              properties: BACKGROUND_OUTPUT_PROPERTIES,
+   456	            },
+   457	            {
+   458	              type: 'object',
+   459	              additionalProperties: false,
+   460	              properties: {
+   461	                kind: { type: 'string', required: true, const: 'promoted' },
+   462	                cwd: { type: 'string', required: true },
+   463	                jobId: { type: 'string', required: true },
+   464	                timeoutMs: { type: 'number', required: true },
+   465	                output: { type: 'string', required: true },
+   466	              },
+   467	            },
+   468	            {
+   469	              type: 'object',
+   470	              additionalProperties: false,
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+   476	                timedOut: { type: 'boolean', required: true },
+   477	                aborted: { type: 'boolean', required: true },
+   478	                stopped: { type: 'string' },
+   479	                timeoutMs: { type: 'number', required: true },
+   480	                stdout: {
+   481	                  type: 'object',
+   482	                  additionalProperties: false,
+   483	                  required: true,
+   484	                  properties: {
+   485	                    text: { type: 'string', required: true },
+   486	                    truncated: { type: 'boolean', required: true },
+   487	                    spillPath: { type: 'string' },
+   488	                  },
+   489	                },
+   490	                stderr: {
+   491	                  type: 'object',
+   492	                  additionalProperties: false,
+   493	                  required: true,
+   494	                  properties: {
+   495	                    text: { type: 'string', required: true },
+   496	                    truncated: { type: 'boolean', required: true },
+   497	                    spillPath: { type: 'string' },
+   498	                  },
+   499	                },
+   500	                sandbox: {
+   501	                  type: 'object',
+   502	                  additionalProperties: false,
+   503	                  properties: {
+   504	                    mode: { type: 'string', required: true },
+   505	                    denied: { type: 'boolean', required: true },
+   506	                    enforcement: { type: 'string' },
+   507	                    runnerFailed: { type: 'boolean' },
+   508	                  },
+   509	                },
+   510	              },
+   511	            },
+   512	          ],
+   513	        },
+   514	        render: (_args, value) => [{
+   515	          type: 'text',
+   516	          text: value.kind === 'background'
+   517	            ? `started background job ${value.jobId}`
+   518	            : value.kind === 'promoted'
+   519	              ? renderPromoted(value)
+   520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+   521	        }],
+   522	        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+   523	      },
+   524	      async execute(args: BashToolArgs, exec) {
+   525	        // Description is display metadata; workdir defaults to the caller's session.
+   526	        const standingPolicy = resolveSandboxPolicy(exec)
+   527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+   528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+   529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+   530	          : undefined
+   531	        const policy = approvedMode === undefined
+   532	          ? standingPolicy
+   533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+   534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   535	        const workdir = resolveWorkdir(args.workdir, cwd)
+   536	        const dshEnv = ctx.shellEnv.collect(exec)
+   537	        const request: ShellExecRequest = {
+   538	          command: args.command,
+   539	          ...workdir !== undefined ? { workdir } : {},
+   540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+   541	          dshEnv,
+   542	          ...policy !== undefined ? { sandboxPolicy: policy } : {},
+   543	        }
+   544	        if (args.run_in_background === true) {
+   545	          if (jobs === undefined) {
+   546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+   547	          }
+   548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+   549	          if (exec.signal.aborted) throw toolAborted()
+   550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+   552	        }
+   553	        // A foreground call is a job the tool waits on, so the command is
+   554	        // visible and killable from the moment it starts and outlives the wait
+   555	        // when the timeout passes. Admission refused at the start (the owner's
+   556	        // job limit, no controller) runs the command under the deadline kill
+   557	        // instead, exactly as a composition without a registry does.
+   558	        if (jobs !== undefined && promote) {
+   559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   560	          let attached: StartedJob | undefined
+   561	          try {
+   562	            attached = startJob(jobs, args, exec, spec)
+   563	          } catch (error) {
+   564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+   565	          }
+   566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+   567	        }
+   568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+   569	        let result: ShellRunResult
+   570	        try {
+   571	          result = await (await ctx.shell.execute(spec)).result()
+   572	        } catch (error) {
+   573	          throw launchFailure(error, exec.signal)
+   574	        }
+   575	        if (result.aborted) throw toolAborted()
+   576	        return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir) }
+   577	      },
+   578	      presentCall: presentBashCall,
+   579	      presentResult: presentBashResult,
+   580	    })
+   581	  }
+   582	
+   583	  // The background surface follows the registry. The foreground-only variant
+   584	  // registers now unless a registry is already composed, the job-backed
+   585	  // variant replaces it for as long as `ctx.jobs` is present, and the
+   586	  // foreground-only one returns when the registry unloads while this plugin
+   587	  // stays. Both registrations belong to this plugin's own fiber.
+   588	  if (!backgroundEnabled) {
+   589	    ctx.tools.register(bashTool(undefined))
+   590	    return
+   591	  }
+   592	  let foregroundOnly = ctx.get('jobs') === undefined ? ctx.tools.register(bashTool(undefined)) : undefined
+   593	  ctx.inject(['jobs'], (jobCtx) => {
+   594	    foregroundOnly?.()
+   595	    foregroundOnly = undefined
+   596	    const unregister = ctx.tools.register(bashTool(jobCtx.jobs))
+   597	    jobCtx.effect(() => () => {
+   598	      unregister()
+   599	      if (ctx.fiber.state === FiberState.ACTIVE) foregroundOnly = ctx.tools.register(bashTool(undefined))
+   600	    })
+   601	  })
+   602	}

@@ -1,0 +1,52 @@
+[
+  {
+    "check": "binary manifest exact candidate and sha256/mtime",
+    "result": "pass",
+    "evidence": "binary-verification.txt; dsh/dsh-gpui hashes match build-manifest candidate 6839679c built_at 2026-11-29T10:56:56.692688+00:00"
+  },
+  {
+    "check": "static inspection uses exact candidate git show",
+    "result": "pass",
+    "evidence": "candidate-rwe-excerpts.txt; no branch switch or product edit"
+  },
+  {
+    "check": "production model wire exposes read/write/edit",
+    "result": "pass",
+    "evidence": "cross-lane-runtime-wire-extraction.json tool_names includes read/write/edit at request/header seq 7 time 1795950359740"
+  },
+  {
+    "check": "write/edit escalation wire fields under confining fs composition",
+    "result": "fail",
+    "evidence": "runtime write properties only content/file_path and edit only file_path/old_string/new_string/replace_all; bash does carry sandbox_permissions/justification; oracle sandbox.ts:44-72 plus write.ts:84/edit.ts:98 require fields when ctx.fs confines; base mounts fs-sandbox at base cordis.patch.yml:551-554"
+  },
+  {
+    "check": "file-tool system-prompt guidance reaches model",
+    "result": "fail",
+    "evidence": "runtime system/message sections=[] content_count=0; oracle read.ts:69-76/write.ts:63-72/edit.ts:77-84"
+  },
+  {
+    "check": "durable presentation metadata and presenters survive bridge",
+    "result": "fail-static",
+    "evidence": "oracle read.ts:125-132/write.ts:104-110/edit.ts:114-118 vs worker capture/node_worker.rs:2968-2988 and js_mirror.rs:303-316 dropping presentationMeta/presenters"
+  },
+  {
+    "check": "read concurrency classification survives bridge",
+    "result": "fail-static",
+    "evidence": "oracle read.ts:136-137 vs js_mirror.rs:313 is_concurrency_safe None"
+  },
+  {
+    "check": "ordinary read/write/edit durable filesystem effects",
+    "result": "not-runtime-proven",
+    "evidence": "own runtime blocked by lock contention; cross-lane turn explicitly used no tools. Static bridge executes exact oracle closures, but this lane does not claim end-to-end pass."
+  },
+  {
+    "check": "large-file streaming/byte-cap footer/astral semantics",
+    "result": "changed/not-runtime-proven",
+    "evidence": "fleet45 native implementation is dead code; production wire now uses legacy oracle closures. Execution body is exact JS, but no file-tool runtime turn was obtained."
+  },
+  {
+    "check": "mutation serialization and observation owner identity",
+    "result": "changed/static-improved",
+    "evidence": "fleet45 native provider is dead code; candidate worker maintains stable mirrorAgent/session identity (node_worker.rs:2559-2670) and exact oracle fs-local closure would own locks if composed. Production observation policy row is disabled in both oracle and candidate composition."
+  }
+]

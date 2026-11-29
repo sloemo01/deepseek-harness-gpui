@@ -1,0 +1,43 @@
+--- packages/api/session-controller/tests/session.client.spec.ts:918-927 ---
+   918	  it('lands an interrupt business failure in promptError with op=stop', async ({ mock, start }) => {
+   919	    const session = await sessionBench(mock, start, SID, { address: CHILD })
+   920	    mock.remote.subagents.interruptByUser.mockResolvedValue(err(new RemoteError('remote-access/denied', 'nope', { action: 'subagents/interruptByUser', reason: 'no-allow' })))
+   921	    await session.open()
+   922	    const cancelled = await session.cancel()
+   923	    expect(cancelled).toMatchObject({ ok: false, error: { code: 'remote-access/denied' } })
+   924	    expect(session.getSnapshot().promptError).toMatchObject({
+   925	      op: 'stop', error: { code: 'remote-access/denied' },
+   926	    })
+   927	  })
+
+--- packages/api/session-controller/tests/session.client.spec.ts:1151-1156 ---
+  1151	  it('cancel business error also lands op=stop promptError', async ({ mock, start }) => {
+  1152	    const session = await sessionBench(mock, start, SID)
+  1153	    mock.remote.session.cancel.mockResolvedValue(err(new RemoteError('session/agent-busy', 'nope', { reason: 'r' })))
+  1154	    await session.cancel()
+  1155	    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'session/agent-busy' } })
+  1156	  })
+
+--- packages/api/session-controller/tests/session.client.spec.ts:1312-1319 ---
+  1312	  it('successful cancel leaves no promptError', async ({ mock, start }) => {
+  1313	    const session = await sessionBench(mock, start, SID)
+  1314	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(0), 0, 'a', 'b'))))
+  1315	    await session.open()
+  1316	    const result = await session.cancel()
+  1317	    expect(result.ok).toBe(true)
+  1318	    expect(session.getSnapshot().promptError).toBeNull()
+  1319	  })
+
+--- packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2134 ---
+  2123	  it('announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)', () => {
+  2124	    vi.useFakeTimers()
+  2125	    try {
+  2126	      const send = bench({
+  2127	        promptError: { op: 'send', error: new RemoteError('session/agent-busy', 'boom', { reason: 'boom' }) },
+  2128	      })
+  2129	      // The toast body-portals (transformed ancestors must not trap it), so
+  2130	      // queries go through the view's document-bound helpers.
+  2131	      expect(send.view.getByRole('alert').textContent).toContain('boom (session/agent-busy)')
+  2132	      expect(send.view.queryByRole('button', { name: 'Retry' })).toBeNull()
+  2133	      act(() => { vi.advanceTimersByTime(4000) })
+  2134	      expect(send.view.queryByRole('alert')).toBeNull()

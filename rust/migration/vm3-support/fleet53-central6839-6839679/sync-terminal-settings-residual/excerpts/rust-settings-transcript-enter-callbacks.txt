@@ -1,0 +1,68 @@
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+
+## lines 6003,6045
+  6003	        let transcript_bridge = host_bridge.clone();
+  6004	        let transcript_events = host_events.clone();
+  6005	        let transcript_settings = cx.new(|_| {
+  6006	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  6007	                let (key, value) = match selection {
+  6008	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  6009	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  6010	                        ("collapseTiming", timing.as_str())
+  6011	                    }
+  6012	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  6013	                        ("foldedReplies", replies.as_str())
+  6014	                    }
+  6015	                };
+  6016	                transcript_bridge.spawn_rpc(
+  6017	                    "settings/mutate",
+  6018	                    vec![
+  6019	                        json!("ui-chat"),
+  6020	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  6021	                    ],
+  6022	                    transcript_events.clone(),
+  6023	                );
+  6024	            }))
+  6025	        });
+  6026	        let enter_bridge = host_bridge.clone();
+  6027	        let enter_events = host_events.clone();
+  6028	        let enter_behavior_row = cx.new(|cx| {
+  6029	            EnterBehaviorRow::new(
+  6030	                InputSubmitMode::Queue,
+  6031	                move |behavior| {
+  6032	                    let value = match behavior {
+  6033	                        InputSubmitMode::Queue => "queue",
+  6034	                        InputSubmitMode::Steer => "steer",
+  6035	                    };
+  6036	                    enter_bridge.spawn_rpc(
+  6037	                        "settings/mutate",
+  6038	                        vec![
+  6039	                            json!("ui-conversation"),
+  6040	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  6041	                        ],
+  6042	                        enter_events.clone(),
+  6043	                    );
+  6044	                },
+  6045	                cx,
+
+## lines 7855,7874
+  7855	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7856	        self.persist_settings_ops(
+  7857	            ns,
+  7858	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7859	        );
+  7860	    }
+  7861	
+  7862	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7863	        if ops.is_empty() {
+  7864	            return;
+  7865	        }
+  7866	        let revision = self
+  7867	            .settings_values
+  7868	            .get(ns)
+  7869	            .and_then(|namespace| namespace.get("revision"))
+  7870	            .and_then(Value::as_u64);
+  7871	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7872	        self.host_bridge
+  7873	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7874	    }

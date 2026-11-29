@@ -1,0 +1,305 @@
+{
+  "corpus": {
+    "paragraph_cases": 5911,
+    "reasoning_cases": 14,
+    "duration_cases": 12
+  },
+  "pure_helper_mismatches": [],
+  "duration_checks": [
+    {
+      "ms": -5000,
+      "parts": [
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 0,
+      "parts": [
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 1,
+      "parts": [
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 999,
+      "parts": [
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 1000,
+      "parts": [
+        [
+          "1",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 48000,
+      "parts": [
+        [
+          "48",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 59999,
+      "parts": [
+        [
+          "59",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 60000,
+      "parts": [
+        [
+          "1",
+          true
+        ],
+        [
+          "m",
+          false
+        ],
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 61000,
+      "parts": [
+        [
+          "1",
+          true
+        ],
+        [
+          "m",
+          false
+        ],
+        [
+          "1",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 3599000,
+      "parts": [
+        [
+          "59",
+          true
+        ],
+        [
+          "m",
+          false
+        ],
+        [
+          "59",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 3600000,
+      "parts": [
+        [
+          "1",
+          true
+        ],
+        [
+          "h",
+          false
+        ],
+        [
+          "0",
+          true
+        ],
+        [
+          "m",
+          false
+        ],
+        [
+          "0",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    },
+    {
+      "ms": 3661000,
+      "parts": [
+        [
+          "1",
+          true
+        ],
+        [
+          "h",
+          false
+        ],
+        [
+          "1",
+          true
+        ],
+        [
+          "m",
+          false
+        ],
+        [
+          "1",
+          true
+        ],
+        [
+          "s",
+          false
+        ]
+      ]
+    }
+  ],
+  "footer_decision_checks": [
+    {
+      "reason": "completed",
+      "decision": {
+        "label": "Completed in ",
+        "duration": [
+          [
+            "48",
+            true
+          ],
+          [
+            "s",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "reason": "max-tokens",
+      "decision": {
+        "label": "Completed in ",
+        "duration": [
+          [
+            "48",
+            true
+          ],
+          [
+            "s",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "reason": "aborted",
+      "decision": {
+        "label": "Stopped",
+        "duration": []
+      }
+    },
+    {
+      "reason": "interrupted",
+      "decision": {
+        "label": "Stopped",
+        "duration": []
+      }
+    },
+    {
+      "reason": "error",
+      "decision": {
+        "label": "Failed",
+        "duration": []
+      }
+    },
+    {
+      "reason": null,
+      "decision": {
+        "label": "Completed in ",
+        "duration": [
+          [
+            "48",
+            true
+          ],
+          [
+            "s",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "reason": "completed-open",
+      "decision": null
+    },
+    {
+      "reason": "completed-missing-start",
+      "decision": {
+        "label": "Completed",
+        "duration": []
+      }
+    }
+  ],
+  "conclusion": "pure text/duration helper outputs match over corpus"
+}

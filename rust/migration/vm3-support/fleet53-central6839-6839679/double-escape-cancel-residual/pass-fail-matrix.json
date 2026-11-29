@@ -1,0 +1,111 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "rows": [
+    {
+      "id": "binary-freshness",
+      "status": "pass",
+      "evidence": "binary-verification.json; manifest and both sha256/size values match exactly; dsh-gpui sha256 c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "runtime": true
+    },
+    {
+      "id": "runtime-lock-and-fresh-launch",
+      "status": "pass",
+      "evidence": "runtime-actions.jsonl lock_acquired 2026-11-29T11:06:55.041288Z, launch 11:06:55.042072Z, backend ready 11:07:13.199815Z, lock_release 11:07:26.650028Z",
+      "runtime": true
+    },
+    {
+      "id": "live-turn-established",
+      "status": "pass",
+      "evidence": "session-events-excerpt.txt has turn/start seq 1, step/start seq 3, request/header seq 7; no turn/end through final collection; runtime-summary.json caveat explains chunk persistence limitation",
+      "runtime": true
+    },
+    {
+      "id": "quick-double-escape-cancels-live-turn",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52; packages/client/ui-conversation/src/client/stop-shortcut.ts:55-57",
+      "evidence": "Escape presses at 11:07:18.063886/18.291591 before timestamps (142-228 ms apart); 1.4 s later and at final collection turn_end_reasons=[] and assistant_interrupted=false",
+      "runtime": true,
+      "defect": "D1"
+    },
+    {
+      "id": "expiry-generation-third-press-cancels",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52",
+      "evidence": "first press 11:07:20.029169, second after default interval 11:07:20.835373, third within new interval 11:07:21.081263; expiry_generation_summary turn_end_reasons=[]",
+      "runtime": true,
+      "defect": "D1"
+    },
+    {
+      "id": "pointer-input-reset-semantics",
+      "status": "fail",
+      "oracle": "packages/client/shortcuts/src/client/dom.ts:95-101; packages/client/ui-conversation/src/client/stop-shortcut.ts:30-36",
+      "evidence": "runtime cannot isolate reset because even quick double-Escape never arms/cancels; exact candidate has no production reset machinery and capture_any_mouse_down at main.rs:20697-20701 only sets InputModality",
+      "runtime": true,
+      "defect": "D1/D2"
+    },
+    {
+      "id": "volatile-stopSequenceMs-reread-each-first-press",
+      "status": "fail",
+      "oracle": "packages/client/shortcuts/src/index.ts:9-12; packages/client/shortcuts/src/client/index.ts:46-60,84-86; packages/client/ui-conversation/src/client/stop-sequence.ts:20-23,48-50",
+      "evidence": "production stop_sequence_ms is absent from main.rs; orphan shortcut.rs:81-84 captures interval.as_millis() once into a constant closure",
+      "runtime": false,
+      "defect": "D2"
+    },
+    {
+      "id": "generation-object-identity-invalidates-first-press",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:8-10,41-44; packages/client/ui-conversation/src/client/stop-shortcut.ts:56-62",
+      "evidence": "orphan shortcut.rs:116-121 passes generation: 0 rather than a binding identity; no production adapter exists",
+      "runtime": false,
+      "defect": "D2"
+    },
+    {
+      "id": "watchers-release-and-pending-interaction-invalidation",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/stop-shortcut.ts:25-30,48-62",
+      "evidence": "orphan shortcut.rs:84 constructs StopSequence with Arc::new(|| {}); no watcher installation or production wiring exists",
+      "runtime": false,
+      "defect": "D2"
+    },
+    {
+      "id": "inclusive-deadline-and-interval-plus-one-expiry-in-sequence-core",
+      "status": "pass-static-dead-code-only",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52",
+      "evidence": "orphan stop.rs:101 uses now <= first.deadline and stop.rs:124 sleeps interval_ms.saturating_add(1), but u121c/mod.rs:1-5 does not compile or export stop/shortcut",
+      "runtime": false,
+      "defect": null
+    },
+    {
+      "id": "production-double-escape-code-present-in-binary",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:286-296",
+      "evidence": "exact source has no main.rs StopSequence/EscapeShortcut refs; u121c/mod.rs only pub mod contracts; binary-string-checks.json contains_response_stop=false and contains_double_escape_doc=false",
+      "runtime": false,
+      "defect": "D1"
+    },
+    {
+      "id": "response-stop-shortcut-reference-registration",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:289-296",
+      "evidence": "fixed_stop_shortcut only has its definition at apply.rs:395; create_registry registers ui::fixed_commands at shortcuts.rs:249; fixed.rs:27-69 contains only move/select/dismiss; binary lacks response.stop",
+      "runtime": false,
+      "defect": "D3"
+    },
+    {
+      "id": "lower-layer-stop-failure-records-promptError",
+      "status": "pass",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 records PromptOperation::Stop in prompt_error",
+      "runtime": false,
+      "defect": null
+    },
+    {
+      "id": "composer-toast-projects-stop-failure-promptError",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "evidence": "main.rs:19083 hardcodes toast: None; main.rs has no prompt_error references; stop_composer writes failures to runtime.error at main.rs:13697-13701",
+      "runtime": false,
+      "defect": "D4"
+    }
+  ]
+}

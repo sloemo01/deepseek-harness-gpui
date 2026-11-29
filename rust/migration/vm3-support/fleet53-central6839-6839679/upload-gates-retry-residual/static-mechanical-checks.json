@@ -1,0 +1,211 @@
+{
+  "additional_active_path_file": {
+    "lines": 772,
+    "path": "rust/crates/client/ui-conversation/src/units/u121b/hub.rs",
+    "send_session_call_lines": [
+      249,
+      518
+    ],
+    "sha256": "5475cda66784aa4baae0d4f67aef2dc15749a6cec7eb8fc8c3c4bc363328e407"
+  },
+  "additional_retry_ui_file": {
+    "identical_candidate_to_fleet52": true,
+    "interpretation": "The control offers retry only for Failed rows, but duplicate rapid retry events are not serialized or guarded by retry_composer_attachment; once the first event starts an upload, a second event for the same id can still start another because main.rs has no uploading/error-state guard.",
+    "lines": 1468,
+    "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "retry_enabled_lines": [
+      363,
+      364
+    ],
+    "retry_event_lines": [
+      632,
+      698
+    ],
+    "sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "comparison_commits": {
+    "fleet45": "94dca89161d346718661593dcac0d0b06be36273",
+    "fleet52": "c9ff5b7565c004d124b2c523119c712b01256938"
+  },
+  "files": [
+    {
+      "candidate_lines": 23122,
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "fleet45_lines": 22993,
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet52_lines": 23122,
+      "fleet52_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "identical_candidate_to_fleet45": false,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "candidate_lines": 1085,
+      "candidate_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "fleet45_lines": 1085,
+      "fleet45_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "fleet52_lines": 1085,
+      "fleet52_sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "identical_candidate_to_fleet45": true,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs"
+    },
+    {
+      "candidate_lines": 1451,
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet45_lines": 1672,
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "fleet52_lines": 1451,
+      "fleet52_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "identical_candidate_to_fleet45": false,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    {
+      "candidate_lines": 726,
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet45_lines": 726,
+      "fleet45_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet52_lines": 726,
+      "fleet52_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "identical_candidate_to_fleet45": true,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs"
+    },
+    {
+      "candidate_lines": 687,
+      "candidate_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "fleet45_lines": 687,
+      "fleet45_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "fleet52_lines": 687,
+      "fleet52_sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+      "identical_candidate_to_fleet45": true,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs"
+    },
+    {
+      "candidate_lines": 173,
+      "candidate_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "fleet45_lines": 173,
+      "fleet45_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "fleet52_lines": 173,
+      "fleet52_sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+      "identical_candidate_to_fleet45": true,
+      "identical_candidate_to_fleet52": true,
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs"
+    }
+  ],
+  "focused_diff_stat_fleet52_to_candidate": " rust/apps/dsh/src/desktop_remote.rs | 256 ++++++++++++++++++++++++++++++++++--\n 1 file changed, 244 insertions(+), 12 deletions(-)\n",
+  "generated_at": "2026-11-29T10:59:12.740303Z",
+  "interpretation": "At exact candidate 6839679c every upload/composer-relevant file (main.rs, service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs) is byte-identical to fleet52 candidate c9ff5b7. The only focused delta is desktop_remote.rs profile-tooling/event forwarding; owner invocation semantics are unchanged. Candidate main.rs still has no concurrency limiter, picker implementation, cancellation token, generation-aware retry identity, submission abandon, or echo-retirement ownership. Reusable service and low-level host/http gates remain unchanged.",
+  "main_needles": {
+    ".abandon() occurrences": [],
+    "None cancellation upload exact context line": [
+      1558
+    ],
+    "None cancellation upload_image exact context line": [
+      1547
+    ],
+    "bindFilePicker occurrences": [],
+    "cancel_denied: false,": [
+      19077
+    ],
+    "clear_ready_composer_attachments definition/calls": [
+      13428,
+      13677
+    ],
+    "commands/list": [
+      12216
+    ],
+    "composer-attachment/progress": [
+      7327,
+      13359
+    ],
+    "composer-attachment/settled": [
+      7347,
+      13375
+    ],
+    "fileUploads/upload occurrences": [],
+    "maxConcurrentFileUploads occurrences": [],
+    "max_concurrent_file_uploads occurrences": [],
+    "on_retire: None,": [
+      1762
+    ],
+    "outer on_drop ExternalPaths": [
+      19757,
+      20292
+    ],
+    "prompt_denied: false,": [
+      19076
+    ],
+    "prompt_for_paths occurrences": [],
+    "reconcile clear composer_attachments": [
+      13143
+    ],
+    "remote_access_state occurrences": [],
+    "submission.abandon occurrences": [],
+    "upload_denied:": [
+      19078
+    ]
+  },
+  "owner_principal_evidence": {
+    "candidate_desktop_remote_delta_interpretation": "desktop_remote.rs changed versus fleet52 only in profile-tooling/user-question forwarding and explicit $events/result route composition; PrincipalKind::Owner construction remains at lines 112-118. No upload/composer source file changed.",
+    "desktop_remote_invocation_peer_lines": [
+      112
+    ],
+    "desktop_remote_lines": 2667,
+    "desktop_remote_owner_principal_lines": [
+      115
+    ],
+    "desktop_remote_path": "rust/apps/dsh/src/desktop_remote.rs",
+    "desktop_remote_sha256": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+    "launch_desktop_host_arg_lines": [
+      201
+    ],
+    "launch_lines": 227,
+    "launch_path": "rust/apps/dsh-gpui/src/launch.rs",
+    "launch_sha256": "f46df6772d3a439af64487c2419013df242c31568eed8d8c65480f8ce5c47feb",
+    "launch_sibling_host_lines": [
+      166
+    ],
+    "remote_access_owner_allows_lines": [
+      269,
+      309,
+      323,
+      337,
+      403
+    ],
+    "remote_access_owner_decide_lines": [
+      269
+    ]
+  },
+  "service_needles": {
+    "dispose no await signature": [
+      687
+    ],
+    "encode_image fallback": [
+      492,
+      611,
+      916
+    ],
+    "progress row exists only": [
+      832
+    ],
+    "pump_file_uploads": [
+      350,
+      413,
+      742,
+      746,
+      747,
+      771
+    ],
+    "ready_receipt image branch": [
+      486
+    ],
+    "still_current same_token settlement": [
+      808,
+      882
+    ]
+  }
+}

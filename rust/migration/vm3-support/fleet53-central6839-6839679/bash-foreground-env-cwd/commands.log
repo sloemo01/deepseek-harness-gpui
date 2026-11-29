@@ -1,0 +1,40 @@
+# exact commands and operations for fleet53 bash-foreground-env-cwd
+# all repository access was read-only; writes were confined to this artifact directory and lane temp scope
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+cp /Users/devin/dsh-fleet53-runtime/build-manifest.json <artifact>/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f 'mtime=%Sm size=%z path=%N' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s' 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# exact-candidate static extraction (implemented in artifact script extract_static.py):
+<artifact>/extract_static.py > <artifact>/static-extract.stdout.json 2> <artifact>/static-extract.stderr.log
+# That script uses only:
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse <commit>:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+# plus direct reads of the immutable TypeScript oracle checkout at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+# focused greps used for mechanical validation:
+git grep -n 'workingDirectory\|working_directory' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git grep -n -E 'workingDirectory|working-directory|WorkingDirectory' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/shell rust/crates/boot rust/crates/session
+git grep -n -E 'BashTool::new|dsh_shell_tool_bash' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust
+
+# runtime probe driver (DEEPSEEK_API_KEY was bound by the host secret mechanism and never written):
+<artifact>/runtime_probe.py > <artifact>/runtime-logs/runtime-probe-driver.stdout.log 2> <artifact>/runtime-logs/runtime-probe-driver.stderr.log
+# runtime_probe.py verifies manifest commit/size/sha256, atomically mkdirs /tmp/dsh53-runtime-lock,
+# and only then launches:
+/Users/devin/dsh-fleet53-runtime/dsh headless --patch <lane-temp-patch> --json --permission-mode workspace-write --approval-policy never <probe-task>
+# That first invocation exited before a model turn because `--permission-mode` requires permissionPresets; exact output is preserved as runtime-result-permission-mode-failure.json and headless-permission-mode-failure.*.
+# The corrected measurement invocation is:
+/Users/devin/dsh-fleet53-runtime/dsh headless --patch <lane-temp-patch> --json <probe-task>
+# with cwd <lane-temp>/work, DSH_HOME=<lane-temp>/home, DSH_RUNTIME_DIR=/Users/devin/dsh-central-baea.
+# The patch is exactly recorded in runtime-logs/headless-patch.yml; the task/command are in probe-task.txt/probe-command.txt.
+
+# No cargo build, broad tests, dependency installation, product-source edit, commit, push, PR, branch switch,
+# binary copy, node_modules copy, payload-cache copy, target-dir copy, or large runtime-state copy was performed.

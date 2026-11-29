@@ -1,0 +1,55 @@
+# Exact validation commands and runtime driver actions
+
+All paths are absolute. Product source was never edited; the Rust repository was read only through `git show`/`git rev-parse`/`git diff` at exact commit `6839679c8d6163bd9a392e397c242a1b385b661f`.
+
+## Static/manifest commands executed by this lane
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+cp /Users/devin/dsh-fleet53-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview/build-manifest-copy.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N size=%z mtime_epoch=%m mtime=%Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='commit=%H%nparents=%P%nsubject=%s%nauthor_date=%aI%ncommitter_date=%cI' 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview && python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+```
+
+`static_validate.py` internally uses exact immutable blobs with commands of the form:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+```
+
+Additional read-only continuity checks used `git rev-parse` for the same paths at fleet45 `94dca89161d346718661593dcac0d0b06be36273`, fleet52 `c9ff5b7565c004d124b2c523119c712b01256938`, and candidate `6839679c8d6163bd9a392e397c242a1b385b661f`; results are in `commit-metadata.txt` and `static-continuity.json`.
+
+## Serialized runtime command
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview && python3 run_validation.py > run-validation.stdout.log 2> run-validation.stderr.log
+```
+
+The driver acquired `/tmp/dsh53-runtime-lock` by atomic `os.mkdir` before starting any `dsh`/`dsh-gpui` process or GUI input. While holding that lock it executed:
+
+```sh
+/Users/devin/dsh-fleet53-runtime/dsh --version
+/Users/devin/dsh-fleet53-runtime/dsh -V
+/Users/devin/dsh-fleet53-runtime/dsh custom --version
+cd /tmp/dsh53-runtime-smoke-version-preview/version-project && /Users/devin/dsh-fleet53-runtime/dsh --version
+/Users/devin/dsh-fleet53-runtime/dsh-gpui
+```
+
+The `.env` isolation cwd contained exactly `PATH=/project-only-path\n`. The GUI process environment pointed only at lane-private temporary roots under `/tmp/dsh53-runtime-smoke-version-preview` (`DSH_RUNTIME_DIR`, `DSH_HOME`, `DSH_DESKTOP_INSTANCE_DIR`, `DSH_DESKTOP_PROJECT_DIR`, and `DSH_DESKTOP_USER_DATA_DIR`). The seeded settings/workspace JSON is generated inline in `run_validation.py`.
+
+Exact keyboard/mouse/scroll coordinates and timestamps are machine-recorded in `logs/runtime-actions.jsonl`; screenshot hashes and window ids are in both that file and `runtime-summary.json`. Process termination, temporary-state deletion, and lock release are recorded in the same file.
+
+## Post-processing commands
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview && python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/runtime-smoke-version-preview && python3 compare_prior.py > prior-capture-comparison.stdout.json 2> prior-capture-comparison.stderr.log
+```
+
+Small Python post-processing snippets read only artifact JSON/images and wrote `binary-verification.json`, `runtime-timings.json`, `modal-button-detection.json`, `defects.json`, `pass-fail-matrix.json`, and `result.json`; their inputs and outputs are preserved in this directory.

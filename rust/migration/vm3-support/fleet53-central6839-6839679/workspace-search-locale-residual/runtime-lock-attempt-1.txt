@@ -1,0 +1,4 @@
+LOCKED
+lane=right-sidebar-start-cards-residual
+pid=50074
+acquired=2026-11-29T11:04:47Z

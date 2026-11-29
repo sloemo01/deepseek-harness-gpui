@@ -1,0 +1,269 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T11:12:30.160232Z",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/plugin-invoke-registry-residual",
+  "defect_count": 7,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_fresh_exact_candidate": true,
+  "runtime_performed": false,
+  "runtime_reason": "No dsh/dsh-gpui process was launched: the command endpoint/catalog, authorization absence, and live-renderer wiring are statically decisive at the exact commit. Binary hashes were verified against the fresh fleet53 manifest.",
+  "defects": [
+    {
+      "id": "F53-PIR-D1",
+      "severity": "blocker",
+      "classification": "new regression at 6839679c; fleet45 commands/execute pass is stale",
+      "surface": "commands/execute production endpoint",
+      "status": "residual-open",
+      "finding": "The GPUI shell still posts commands/execute, but the exact candidate has no production backend registration for that endpoint. The candidate\u2019s own backend contract explicitly marks it not composed (GPUI-BC-004). A slash command therefore cannot reach any CommandRuntime through the production Remote plane.",
+      "reproduction": [
+        "Open a GPUI chat session.",
+        "Submit a registered slash command such as /goal or /permission <preset>.",
+        "Session.command() delegates to NativeCommandsNamespace.execute, which POSTs /api/commands/execute.",
+        "The Host gateway has no commands/execute implementation, so the call fails before parse, lifecycle logging, attachment admission, or handler invocation."
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/remote.rs:323-360 posts endpoint commands/execute",
+        "rust/apps/dsh-gpui/src/main.rs:12308 invokes session.command(line) for slash submission",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:35 and :65 state commands/execute is consumed but not composed",
+        "mechanical grep commands_execute_production_backend exit=1 over rust/apps/web/src and rust/apps/dsh/src"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:360-430 @Remote execute parses, logs command/run and command/done, admits attachments, invokes the handler, and returns CommandExecution"
+      ],
+      "evidence": [
+        "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+        "excerpts/rust_contract_command_gap.txt",
+        "oracle_commands.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D2",
+      "severity": "blocker",
+      "classification": "new regression at 6839679c; fleet45 catalog composition conclusion is stale",
+      "surface": "commands/list production catalog / command registry mirroring visibility",
+      "status": "residual-open",
+      "finding": "The booted profile now has real JS command capture/mirror machinery, but BrowserBackend creates a fresh empty CommandRuntime instead of using the booted profile commands service. No production code extracts the profile commands service. commands/list reads only the detached backend runtime, so mirrored oracle/profile commands are not visible in the production catalog.",
+      "reproduction": [
+        "Boot the standard profile; oracle patch entries include command-goal, plan-mode, and command-compact.",
+        "Let the JS bridge mirror their ctx.commands.register captures into the booted profile CommandRuntime.",
+        "Query commands/list for a live session through the desktop/web Host.",
+        "The endpoint reads BrowserBackend.command_runtime, a separate CommandRuntime::new() whose constructor starts with empty global/scoped maps; the response is empty or misses every profile command."
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2672 creates command_runtime: Arc::new(CommandRuntime::new())",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:563-584 constructor initializes empty command maps",
+        "rust/apps/web/src/backend.rs:5408-5418 commands/list reads backend.command_runtime()",
+        "mechanical grep profile_command_service_extraction exit=1 over rust/apps/web/src and rust/apps/dsh/src",
+        "rust/apps/dsh/src/desktop_remote.rs:2609-2665 regression test asserts only that the returned value is an array, so an empty detached catalog passes"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:285-291 register commits into the one live commands service",
+        "packages/interaction/commands/src/index.ts:314-320 list returns the effective name-sorted registry view",
+        "packages/bundle/web-app/presets/standard.patch.yml:47-48,57-58,81-82 standard profile includes goal/plan/compact command plugins"
+      ],
+      "evidence": [
+        "excerpts/rust_backend_command_runtime_isolation.txt",
+        "excerpts/rust_command_runtime_constructor_empty.txt",
+        "excerpts/rust_command_list_test_hollow_assertion.txt",
+        "excerpts/rust_profile_mirror_mounts.txt",
+        "excerpts/rust_command_mirror_capture.txt",
+        "excerpts/rust_command_mirror_impl.txt",
+        "oracle_commands.txt",
+        "oracle_standard_patch.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D3",
+      "severity": "blocker",
+      "classification": "residual fleet45 PIR-D4, changed impact because plugin_manager registration is now fixed and this failure is unmasked",
+      "surface": "plugin_manager authorization/approval behavior",
+      "status": "residual-open",
+      "finding": "PluginManagerToolNativeFactory is now registered in both desktop and web boot, but no production implementation of PluginManagerAuthorization exists. The tool captures authorization=None and every action, including read-only list_plugins/list_bundles, returns APPROVAL_UNAVAILABLE before manager execution.",
+      "reproduction": [
+        "In a profile where plugin_manager is present, invoke the model tool plugin_manager with {\"action\":\"list_plugins\"}.",
+        "PluginManagerToolPlugin reads pluginManagerAuthorization and finds no service.",
+        "Execution takes the None branch and returns APPROVAL_UNAVAILABLE before list pagination or manager access."
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/runtime_boot.rs:449-452 and rust/apps/web/src/bin/dsh-web.rs:365-368 register PluginManagerToolNativeFactory",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382-393 declares the authorization trait/service key",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:445-448 returns APPROVAL_UNAVAILABLE when absent",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:513-516 merely reads the optional service",
+        "mechanical grep plugin_manager_authorization_all_rust finds only u094c/tools.rs"
+      ],
+      "oracle_refs": [
+        "packages/boot/plugin-manager/src/tools.ts:105-112 resolves sandboxPolicy and calls approveEscalation before every action",
+        "packages/bundle/web-app/presets/standard.patch.yml:134-136 includes plugin-manager/tools when profileContext exists"
+      ],
+      "evidence": [
+        "excerpts/rust_plugin_manager_tool_registration.txt",
+        "excerpts/rust_plugin_manager_authorization.txt",
+        "oracle_plugin_manager_tool.txt",
+        "oracle_standard_patch.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D4",
+      "severity": "major",
+      "classification": "residual fleet45 PIR-D5",
+      "surface": "chat-visible multiline command body disclosure/visual parity",
+      "status": "residual-open",
+      "finding": "The oracle-shaped u126a command renderer exists but remains unreferenced. Live GPUI rows still go through u115a render_row_with_interactions/render_command_status_row, which appends multiline body text unconditionally with no collapsed DisclosureRow, chevron, command icon, running shimmer, or oracle state color semantics. Multiline command output is expanded by default and cannot be collapsed.",
+      "reproduction": [
+        "Execute a command that returns multiline text, for example bare /goal with no goal set.",
+        "Observe the chat command row after settlement.",
+        "The full multiline body is visible immediately under the summary and no disclosure control exists, unlike the oracle collapsed-by-default card."
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u126a/commands.rs:71-165 implements expanded/chevron/body semantics",
+        "rust/crates/client/ui-chat/src/units/u126a/commands.rs:372-389 is the only render_command_node_view reference (its definition)",
+        "rust/apps/dsh-gpui/src/main.rs:20192-20199 live list calls u115a render_row_with_interactions",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1148-1199 always appends body when present"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-27 extracts multiline body",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx:23-57 useState(false), DisclosureRow, chevron/icon/shimmer semantics",
+        "packages/client/ui-primitives/src/DisclosureRow.tsx:43-122 disclosure expansion behavior"
+      ],
+      "evidence": [
+        "excerpts/rust_chat_command_live.txt",
+        "excerpts/rust_chat_command_correct_unused.txt",
+        "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+        "oracle_chat_command.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D5",
+      "severity": "blocker",
+      "classification": "changed fleet45 PIR-D1: mirror exists but command invocation is not oracle-compatible; currently masked by F53-PIR-D1/D2",
+      "surface": "mirrored command invocation agent authority",
+      "status": "residual-open",
+      "finding": "CommandRuntimeMirror does not pass the exact live Agent required by the oracle. It synthesizes a plain JSON object containing only id/sessionId/session.id, and the worker passes that object directly to the JS command handler. Oracle handlers can call live Agent and Session methods; first-party /goal passes the agent to ctx.goals and calls agent.followup for attachments, so mirrored command execution is incompatible even after the missing production endpoint/registry wiring is fixed.",
+      "reproduction": [
+        "Compose a legacy command plugin whose handler uses the oracle live Agent, such as /goal with attachments or any goal-domain mutation.",
+        "After connecting commands/execute and the profile registry, invoke the command through the mirror.",
+        "The worker receives only a plain object; agent.followup is not a function and session append/snapshot/seq behavior required by the goals domain is absent."
+      ],
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99 synthesizes id/sessionId/session.id only",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6303-6311 passes commandFacts.agent directly into definition.handler"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:41-57 CommandInvocation.agent is the exact Agent",
+        "packages/goal/command-goal/src/index.ts:118-123 uses invocation.agent.followup",
+        "packages/goal/command-goal/src/index.ts:136-174 passes invocation.agent to ctx.goals mutations"
+      ],
+      "evidence": [
+        "excerpts/rust_command_mirror_agent_projection.txt",
+        "excerpts/oracle_command_invocation_goal.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D6",
+      "severity": "major",
+      "classification": "new at 6839679c validation; latent in the hybrid tool mirror",
+      "surface": "mirrored tool deferContext/concludeTurn execution effects",
+      "status": "residual-open",
+      "finding": "The worker deliberately serializes deferredContexts and concludesTurn out of a JS tool execution, but the native mirror reads only outcome.value and never applies those effects to the native ToolRunContext. Model/user-visible follow-up context and turn termination requested by legacy tools are silently dropped.",
+      "reproduction": [
+        "Register a legacy JS tool whose execute calls exec.deferContext(...) or exec.concludeTurn() (oracle tool-goal does the former).",
+        "Invoke it through the mirrored native ToolRegistry.",
+        "The worker returns those effects in JsToolInvokeOutcome, but js_mirror.rs returns only outcome?.value; the native pipeline sees no deferred context or conclusion."
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6236-6241 collects deferContext/concludeTurn in the worker shim",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6275-6279 returns them in the outcome",
+        "rust/crates/cordis/src/js_bridge/mod.rs:531-536 defines those outcome fields",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:223-237 discards everything except outcome.value"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/pipeline.ts:141-146 deferContext/concludeTurn mutate native execution state",
+        "packages/core/tools/src/pipeline.ts:570-581 concludingExecutions is reflected in the final result",
+        "packages/goal/tool-goal/src/index.ts:301-310 product legacy tool uses exec.deferContext"
+      ],
+      "evidence": [
+        "excerpts/rust_tool_worker_capture_invoke.txt",
+        "excerpts/rust_tool_mirror_invocation.txt",
+        "excerpts/oracle_tool_contract.txt"
+      ]
+    },
+    {
+      "id": "F53-PIR-D7",
+      "severity": "major",
+      "classification": "new at 6839679c validation; latent in the hybrid tool mirror",
+      "surface": "mirrored tool definition facets and registration options",
+      "status": "residual-open",
+      "finding": "The worker capture keeps only scalar discovery metadata plus one execute/render callback id. It ignores tools.register options and never mirrors output.presentationMeta, projectContent, finalizeContent, isConcurrencySafe, presentCall, or presentResult. The native mirror hard-codes all those facets to None. Legacy first-party tools such as web_search/web_fetch and fs read/edit use these exact oracle facets, so scheduling, result post-processing, persisted metadata, and chat cards diverge from the oracle.",
+      "reproduction": [
+        "Boot a profile containing legacy web or filesystem tools.",
+        "Invoke web_search/web_fetch or read/edit through the mirrored registry.",
+        "Compare scheduling/metadata/transcript cards with the oracle: concurrency classifiers are absent, presentationMeta is never projected, and presentCall/presentResult cannot produce oracle web/search/read/diff cards."
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2955-2989 accepts options but captures only scalar metadata/hasRender",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313 sets presentation_meta/project_content/finalize_content/is_concurrency_safe/present_call/present_result to None",
+        "mechanical inspection finds no presentCall/presentResult/presentationMeta/concurrency bridge path in the worker or mirror"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/schema.ts:491-545 DefineToolOptions owns these facets",
+        "packages/core/tools/src/pipeline.ts:100-115 isConcurrencySafe controls parallel scheduling",
+        "packages/core/tools/src/pipeline.ts:570-579 presentationMeta is projected into durable result metadata",
+        "packages/web/tool-web/src/search.ts:402-419 and packages/web/tool-web/src/fetch.ts:497-516 product legacy tools use presentationMeta/concurrency/presenters"
+      ],
+      "evidence": [
+        "excerpts/rust_tool_worker_capture_invoke.txt",
+        "excerpts/rust_tool_mirror_invocation.txt",
+        "excerpts/oracle_tool_contract.txt"
+      ]
+    }
+  ],
+  "passing_or_fixed_surfaces": [
+    {
+      "surface": "JS ctx.commands.register capture/mirror machinery",
+      "classification": "fixed-in-profile fleet45 PIR-D1",
+      "evidence": "JsCommandCapture, JsCommandMirror, worker invoke_command, activation mirroring, CommandRuntimeMirror implementation, and CommandsPlugin service mount all exist; production visibility remains blocked by F53-PIR-D1/D2."
+    },
+    {
+      "surface": "installed/legacy plugin ctx.tools.register reaching production model registry",
+      "classification": "fixed fleet45 PIR-D2",
+      "evidence": "ToolsPlugin mounts the JS tool mirror; desktop extracts the booted ToolRegistry at desktop.rs:187-205; backend uses profile tooling at backend.rs:2552-2568 and passes that registry into TurnCompositionServices at backend.rs:2594-2597."
+    },
+    {
+      "surface": "plugin_manager model tool registration",
+      "classification": "fixed fleet45 PIR-D3",
+      "evidence": "PluginManagerToolNativeFactory registered by desktop runtime_boot.rs:449-452 and web dsh-web.rs:365-368; invocation remains defective because F53-PIR-D3 has no authorization adapter."
+    },
+    {
+      "surface": "pluginManager/* UI remote namespace",
+      "classification": "still-pass",
+      "evidence": "Rust METHODS exactly match all 15 oracle @Remote methods in order (static-analysis.json)."
+    },
+    {
+      "surface": "standard profile command/plugin composition source",
+      "classification": "pass-input-source",
+      "evidence": "candidate rust/crates/bundle/web-app/oracle/presets/standard.patch.yml sha256 exactly equals the TypeScript oracle file."
+    },
+    {
+      "surface": "chat command lifecycle state mapping",
+      "classification": "partial-pass",
+      "evidence": "u115a fold maps absent outcome/success/failure to running/ok/error and extracts multiline body; visual disclosure remains F53-PIR-D4."
+    }
+  ],
+  "artifacts": {
+    "static_analysis": "static-analysis.json",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "mechanical_grep": "mechanical-grep.txt",
+    "binary_verification": "logs/binary-verification.json",
+    "commands": "COMMANDS_AND_TIMESTAMPS.txt",
+    "excerpts": "excerpts/",
+    "runtime_lock": "logs/runtime-lock.json",
+    "structured_output": "fleet53-output.json"
+  }
+}

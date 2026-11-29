@@ -1,0 +1,194 @@
+--- lines 35-92 ---
+   35	/// Reactive facts projected by the owner. They intentionally mirror the
+   36	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+   37	/// pure and testable through [`derive_input_bar`].
+   38	#[derive(Clone, Debug, Default)]
+   39	pub struct InputBarFacts {
+   40	    pub live_input: bool,
+   41	    pub live_keyboard: bool,
+   42	    pub live_actions: bool,
+   43	    pub draft: String,
+   44	    pub draft_rev: u64,
+   45	    pub attachment_count: usize,
+   46	    pub queue_len: usize,
+   47	    pub phase: InputPhase,
+   48	    pub claim: Option<CommandClaim>,
+   49	    pub inert: bool,
+   50	    pub blocked: bool,
+   51	    pub removed: bool,
+   52	    pub running: bool,
+   53	    pub retryable_failure: bool,
+   54	    /// Whether the owner can execute the retry continuation. The oracle tests
+   55	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+   56	    pub retry_available: bool,
+   57	    pub pending_human_input: bool,
+   58	    pub history_open: bool,
+   59	    pub submission_pending: bool,
+   60	    pub subagent: bool,
+   61	    pub continuable_subagent: bool,
+   62	    pub plan_active: bool,
+   63	    pub has_goal: bool,
+   64	    pub command_menu_open: bool,
+   65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+   66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+   67	    pub enter_claimed: bool,
+   68	    pub busy_enter: InputSubmitMode,
+   69	    pub workspace_trigger_available: bool,
+   70	    pub workspace_picker_open: bool,
+   71	    pub prompt_denied: bool,
+   72	    pub cancel_denied: bool,
+   73	    pub upload_denied: bool,
+   74	    /// Whether the owner has an add-files operation. The oracle includes
+   75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+   76	    /// not enough to accept files.
+   77	    pub file_intake_available: bool,
+   78	    pub uploads_pending: bool,
+   79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+   80	    pub uploads_held_text: SharedString,
+   81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+   82	    pub toast: Option<(SharedString, u64)>,
+   83	    pub owner_placeholder: Option<SharedString>,
+   84	    pub session_present: bool,
+   85	    pub column_width: f32,
+   86	    pub user_width: Option<f32>,
+   87	    pub activity_expanded: bool,
+   88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+   89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+   90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+   91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+   92	}
+
+--- lines 654-704 ---
+  654	    fn circular_button(
+  655	        id: &'static str,
+  656	        label: String,
+  657	        disabled: bool,
+  658	        primary: bool,
+  659	        sending: bool,
+  660	        cx: &mut Context<Self>,
+  661	    ) -> Stateful<Div> {
+  662	        let palette = cx.theme().palette;
+  663	        let tooltip_label: SharedString = label.clone().into();
+  664	        let mut button = div()
+  665	            .id(id)
+  666	            .flex()
+  667	            .flex_none()
+  668	            .w(px(composer_metrics::ROUND_BUTTON))
+  669	            .h(px(composer_metrics::ROUND_BUTTON))
+  670	            .items_center()
+  671	            .justify_center()
+  672	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+  673	            .bg(if primary {
+  674	                palette.alias_button_info_fill
+  675	            } else {
+  676	                palette.specific_selector
+  677	            })
+  678	            .text_color(if primary {
+  679	                palette.alias_label_on_color
+  680	            } else {
+  681	                palette.alias_label_primary
+  682	            })
+  683	            .when(disabled, |button| {
+  684	                button.opacity(if primary {
+  685	                    if sending { 1.0 } else { 0.4 }
+  686	                } else {
+  687	                    0.5
+  688	                })
+  689	            })
+  690	            .when(!disabled, |button| {
+  691	                button.cursor_pointer().hover(move |style| {
+  692	                    style.bg(if primary {
+  693	                        palette.alias_button_info_hover
+  694	                    } else {
+  695	                        palette.alias_interactive_bg_hover_solid
+  696	                    })
+  697	                })
+  698	            });
+  699	        if !disabled {
+  700	            button = button
+  701	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+  702	        }
+  703	        button.child(div().hidden().child(label))
+  704	    }
+
+--- lines 1030-1048 ---
+ 1030	        let control_gap = if axis.composer_card_max_width <= 560.0 {
+ 1031	            8.0
+ 1032	        } else {
+ 1033	            composer_metrics::ROW_GAP
+ 1034	        };
+ 1035	
+ 1036	        let mut add = Self::circular_button(
+ 1037	            "composer-add",
+ 1038	            command_label,
+ 1039	            decision.locked,
+ 1040	            false,
+ 1041	            false,
+ 1042	            cx,
+ 1043	        )
+ 1044	        .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+ 1045	        if !decision.locked {
+ 1046	            add = add.on_click(cx.listener(|_, _, _, cx| {
+ 1047	                cx.emit(InputBarEvent::ToggleCommandMenu);
+ 1048	            }));
+
+--- lines 1100-1157 ---
+ 1100	        if decision.interruptible && !facts.cancel_denied {
+ 1101	            let mut stop = Self::circular_button(
+ 1102	                "composer-independent-stop",
+ 1103	                stop_label.clone(),
+ 1104	                false,
+ 1105	                true,
+ 1106	                false,
+ 1107	                cx,
+ 1108	            )
+ 1109	            .child(icon("stop-fill").size(16.0));
+ 1110	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+ 1111	            trailing = trailing.child(stop);
+ 1112	        }
+ 1113	
+ 1114	        if decision.show_primary {
+ 1115	            let icon_element: AnyElement = if decision.primary_stops {
+ 1116	                icon("stop-fill").size(16.0).into_any_element()
+ 1117	            } else if decision.sending {
+ 1118	                svg()
+ 1119	                    .path(icon_asset_path(
+ 1120	                        "composer-sending-exact",
+ 1121	                        IconWeight::Regular,
+ 1122	                    ))
+ 1123	                    .size(px(16.0))
+ 1124	                    .with_animation(
+ 1125	                        "composer-send-spin",
+ 1126	                        Animation::new(Duration::from_millis(800)).repeat(),
+ 1127	                        |element, progress| {
+ 1128	                            element.with_transformation(Transformation::rotate(radians(
+ 1129	                                progress * std::f32::consts::TAU,
+ 1130	                            )))
+ 1131	                        },
+ 1132	                    )
+ 1133	                    .into_any_element()
+ 1134	            } else if decision.primary_retries {
+ 1135	                svg()
+ 1136	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 1137	                    .size(px(16.0))
+ 1138	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+ 1139	                        1.5, 1.5,
+ 1140	                    )))
+ 1141	                    .into_any_element()
+ 1142	            } else {
+ 1143	                icon("composer-send-exact").size(16.0).into_any_element()
+ 1144	            };
+ 1145	            let mut primary = Self::circular_button(
+ 1146	                "composer-primary",
+ 1147	                primary_label,
+ 1148	                decision.primary_disabled,
+ 1149	                true,
+ 1150	                decision.sending,
+ 1151	                cx,
+ 1152	            )
+ 1153	            .child(icon_element);
+ 1154	            if !decision.primary_disabled {
+ 1155	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+ 1156	            }
+ 1157	            trailing = trailing.child(primary);
+

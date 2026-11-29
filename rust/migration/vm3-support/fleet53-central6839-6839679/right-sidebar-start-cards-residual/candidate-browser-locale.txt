@@ -1,0 +1,80 @@
+     1	//! Locale dictionaries transcribed verbatim from the TypeScript oracle.
+     2	
+     3	use dsh_ui_prelude::Locale;
+     4	
+     5	pub const ZH: &[(&str, &str)] = &[
+     6	    ("type.label", "浏览器"),
+     7	    ("guide.title", "浏览器"),
+     8	    ("guide.description", "浏览网页"),
+     9	    ("shortcut.noSession", "请先打开一个会话"),
+    10	    ("address.placeholder", "输入 HTTP(S) 地址"),
+    11	    ("address.changed", "URL 已变化"),
+    12	    ("back", "后退"),
+    13	    ("forward", "前进"),
+    14	    ("reload", "刷新"),
+    15	    ("go", "前往"),
+    16	    ("external", "在系统浏览器中打开"),
+    17	    ("sandbox.disable", "关闭沙箱限制"),
+    18	    ("sandbox.enable", "恢复沙箱限制"),
+    19	    (
+    20	        "sandbox.warning",
+    21	        "沙箱限制已关闭；页面可以导航顶层应用，并使用下载、模态对话框与输入锁定。",
+    22	    ),
+    23	    ("start", "输入 HTTP(S) 地址开始浏览"),
+    24	    ("loading", "正在打开…"),
+    25	    ("restore.previous", "上次打开"),
+    26	    ("restore.action", "恢复页面"),
+    27	    ("error.empty", "请输入地址。"),
+    28	    ("error.invalid", "这个地址无效或过长。"),
+    29	    (
+    30	        "error.protocol",
+    31	        "只支持 HTTP 和 HTTPS 地址；本地文件请使用文档预览。",
+    32	    ),
+    33	    ("error.credentials", "地址不能包含用户名或密码。"),
+    34	    (
+    35	        "error.application-origin",
+    36	        "不能在嵌入浏览器中打开 DSH 应用自身。",
+    37	    ),
+    38	    (
+    39	        "load.failed",
+    40	        "页面加载失败；请刷新重试或在系统浏览器中打开。",
+    41	    ),
+    42	    ("load.failed.detail", "页面加载失败 ({code}): {description}"),
+    43	    ("address.unknown", "页面已跳转；当前载体无法读取新的 URL。"),
+    44	];
+    45	
+    46	pub const EN: &[(&str, &str)] = &[
+    47	    ("type.label", "Browser"),
+    48	    ("guide.title", "Browser"),
+    49	    ("guide.description", "Browse web pages"),
+    50	    ("shortcut.noSession", "Open a session first"),
+    51	    ("address.placeholder", "Enter an HTTP(S) address"),
+    52	    ("address.changed", "URL changed"),
+    53	    ("back", "Back"),
+    54	    ("forward", "Forward"),
+    55	    ("reload", "Reload"),
+    56	    ("go", "Go"),
+    57	    ("external", "Open in system browser"),
+    58	    ("sandbox.disable", "Disable sandbox restrictions"),
+    59	    ("sandbox.enable", "Restore sandbox restrictions"),
+    60	    (
+    61	        "sandbox.warning",
+    62	        "Sandbox restrictions are disabled; the page can navigate the top-level app and use downloads, modal dialogs, and input locks.",
+    63	    ),
+    64	    ("start", "Enter an HTTP(S) address to start browsing"),
+    65	    ("loading", "Opening…"),
+    66	    ("restore.previous", "Previously opened"),
+    67	    ("restore.action", "Restore page"),
+    68	    ("error.empty", "Enter an address."),
+    69	    ("error.invalid", "That address is invalid or too long."),
+    70	    (
+    71	        "error.protocol",
+    72	        "Only HTTP and HTTPS addresses are supported; use Document Preview for local files.",
+    73	    ),
+    74	    (
+    75	        "error.credentials",
+    76	        "Addresses cannot contain a username or password.",
+    77	    ),
+    78	    (
+    79	        "error.application-origin",
+    80	        "The embedded browser cannot open the DSH application itself.",

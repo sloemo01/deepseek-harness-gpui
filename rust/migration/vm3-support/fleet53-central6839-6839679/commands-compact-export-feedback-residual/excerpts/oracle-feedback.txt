@@ -1,0 +1,73 @@
+    55	 * text nor category is still recorded.
+    56	 * @param session - session the feedback describes.
+    57	 * @param entry - human-authored remark and its category.
+    58	 */
+    59	export function recordFeedback(session: Session, entry: FeedbackRecord): void {
+    60	  const text = entry.text?.trim() ?? ''
+    61	  session.append('feedback/record', {
+    62	    ...(text.length === 0 ? {} : { text }),
+    63	    ...(entry.category === undefined ? {} : { category: entry.category }),
+    64	  })
+    65	}
+    66	
+    67	/**
+    68	 * Validate, record, and acknowledge one feedback entry. Returning an error
+    69	 * leaves no `feedback/record` event.
+    70	 * @param invocation - receiving agent, raw command input, and UI cancellation.
+    71	 * @returns an acknowledgement containing the receiving session and anonymous
+    72	 * user ids, or a usage error when no feedback text was supplied.
+    73	 */
+    74	function executeFeedbackCommand(invocation: CommandInvocation): CommandResult {
+    75	  if (invocation.rawInput.trim().length === 0) {
+    76	    return { kind: 'error', text: `Feedback text is required. ${USAGE}` }
+    77	  }
+    78	  recordFeedback(invocation.agent.session, { text: invocation.rawInput })
+    79	  return {
+    80	    kind: 'success',
+    81	    text: `Feedback recorded for session ${invocation.agent.session.id}\nAnonymous user: ${getOrCreateAnonymousUserId()}.`,
+    82	  }
+    83	}
+    84	
+    85	/** Host Remote through which a product surface records a Session-level remark. */
+    86	export class SessionFeedbackService extends TypertRemoteService {
+    87	  static inject = ['sessions']
+    88	
+    89	  /**
+    90	   * @param ctx - Host context carrying the live Session store.
+    91	   */
+    92	  constructor(ctx: Context) {
+    93	    super(ctx, 'sessionFeedback')
+    94	  }
+    95	
+    96	  /**
+    97	   * Record one remark on a live Session.
+    98	   * @param request - target Session plus the optional text and category.
+    99	   * @returns the recorded postcondition, or `session-not-found` when no live
+   100	   * Session carries the id.
+   101	   */
+   102	  @Remote('record')
+   103	  record(request: SessionFeedbackRecordRequest): Promise<SessionFeedbackRecordResult> {
+   104	    const session = this.ctx.sessions.get(request.sessionId)
+   105	    if (session === undefined) {
+   106	      return Promise.resolve({ ok: false, error: { code: 'session-not-found', sessionId: request.sessionId } })
+   107	    }
+   108	    recordFeedback(session, request)
+   109	    return Promise.resolve({ ok: true, value: { recorded: true } })
+   110	  }
+   111	}
+   112	
+   113	/**
+   114	 * Register the global `/feedback` command for every composed command adapter
+   115	 * and mount the `sessionFeedback` Remote.
+   116	 * @param ctx - Host context.
+   117	 */
+   118	export function apply(ctx: Context): void {
+   119	  ctx.plugin(SessionFeedbackService)
+   120	  ctx.commands.register({
+   121	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+   122	    name: 'feedback',
+   123	    description: 'Record feedback about this session',
+   124	    input: { hint: '<text>' },
+   125	    recordInput: false,
+   126	    handler: executeFeedbackCommand,
+   127	  })

@@ -1,0 +1,10 @@
+# ConversationController references in GPUI main
+(none)
+
+# maxConcurrentFileUploads references in GPUI main
+(none)
+
+# start upload call sites
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13325:                self.start_composer_attachment_upload(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13339:    fn start_composer_attachment_upload(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13413:        self.start_composer_attachment_upload(

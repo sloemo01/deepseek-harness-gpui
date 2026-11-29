@@ -1,0 +1,95 @@
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+
+## lines 18230,18305
+ 18230	        let interaction = div()
+ 18231	            .flex()
+ 18232	            .flex_col()
+ 18233	            .child(self.enter_behavior_row.clone());
+ 18234	
+ 18235	        let link_opening = self
+ 18236	            .setting("ui-chat", "linkOpening")
+ 18237	            .and_then(Value::as_str)
+ 18238	            .and_then(LinkOpening::parse)
+ 18239	            .unwrap_or_default();
+ 18240	        let link_label = chat_t(
+ 18241	            locale,
+ 18242	            match link_opening {
+ 18243	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18244	                LinkOpening::NewTab => "settings.links.newTab",
+ 18245	            },
+ 18246	        );
+ 18247	        let interaction = interaction
+ 18248	            .child(self.settings_row(
+ 18249	                chat_t(locale, "settings.links.title"),
+ 18250	                Some(chat_t(locale, "settings.links.description").into()),
+ 18251	                Some(self.settings_button(
+ 18252	                    "settings-link-opening",
+ 18253	                    link_label.into(),
+ 18254	                    |this, _, cx| {
+ 18255	                        let current = this
+ 18256	                            .setting("ui-chat", "linkOpening")
+ 18257	                            .and_then(Value::as_str)
+ 18258	                            .and_then(LinkOpening::parse)
+ 18259	                            .unwrap_or_default();
+ 18260	                        let next = match current {
+ 18261	                            LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18262	                            LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18263	                        };
+ 18264	                        this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18265	                        cx.notify();
+ 18266	                    },
+ 18267	                    cx,
+ 18268	                )),
+ 18269	                cx,
+ 18270	            ))
+ 18271	            .child(shortcut_row);
+ 18272	
+ 18273	        let performance = self
+ 18274	            .setting("ui-chat", "performanceUsage")
+ 18275	            .and_then(Value::as_str)
+ 18276	            .and_then(PerformanceUsageMode::parse)
+ 18277	            .unwrap_or_default();
+ 18278	        let performance_label = chat_t(
+ 18279	            locale,
+ 18280	            match performance {
+ 18281	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18282	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18283	            },
+ 18284	        );
+ 18285	        let performance_row = self
+ 18286	            .settings_row(
+ 18287	                chat_t(locale, "settings.performance.title"),
+ 18288	                Some(chat_t(locale, "settings.performance.description").into()),
+ 18289	                Some(self.settings_button(
+ 18290	                    "settings-performance-usage",
+ 18291	                    performance_label.into(),
+ 18292	                    |this, _, cx| {
+ 18293	                        let current = this
+ 18294	                            .setting("ui-chat", "performanceUsage")
+ 18295	                            .and_then(Value::as_str)
+ 18296	                            .and_then(PerformanceUsageMode::parse)
+ 18297	                            .unwrap_or_default();
+ 18298	                        let next = match current {
+ 18299	                            PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18300	                            PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18301	                        };
+ 18302	                        this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18303	                        cx.notify();
+ 18304	                    },
+ 18305	                    cx,
+
+## lines 19065,19078
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),

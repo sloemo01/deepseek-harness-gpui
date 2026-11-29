@@ -1,0 +1,49 @@
+    36	impl ComposerInput {
+    37	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    38	        Self {
+    39	            draft,
+    40	            focus: cx.focus_handle(),
+    41	            placeholder: placeholder.into(),
+    42	            layout: None,
+    43	            mouse_selecting: false,
+    44	            preferred_x: None,
+    45	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    46	            claim_enter: Box::new(|_| false),
+    47	        }
+    48	    }
+    49	
+    50	    pub fn draft(&self) -> &Draft {
+    51	        &self.draft
+    52	    }
+    53	
+    54	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    55	        self.draft = draft;
+    56	        self.edited(true, cx);
+    57	    }
+    58	
+    59	    pub fn set_placeholder(
+    60	        &mut self,
+    61	        placeholder: impl Into<SharedString>,
+    62	        cx: &mut Context<Self>,
+    63	    ) {
+    64	        self.placeholder = placeholder.into();
+    65	        cx.notify();
+    66	    }
+    67	
+    68	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+    69	        self.can_submit = Box::new(gate);
+    70	    }
+    71	
+    72	    /// Return true after handling Enter in an open completion or command menu.
+    73	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+    74	        self.claim_enter = Box::new(claim);
+    75	    }
+    76	
+    77	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+    78	        self.preferred_x = None;
+    79	        if changed {
+    80	            self.layout = None;
+    81	            cx.emit(ComposerInputEvent::DraftChanged);
+    82	        }
+    83	        cx.notify();
+    84	    }

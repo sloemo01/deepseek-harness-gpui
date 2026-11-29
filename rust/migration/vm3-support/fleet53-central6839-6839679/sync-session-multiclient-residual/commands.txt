@@ -1,0 +1,11 @@
+# exact commands run for fleet53 sync-session-multiclient-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/sync-session-multiclient-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+python3 static_validate.py > static-validate.stdout 2> static-validate.stderr
+# runtime, serialized by mkdir lock /tmp/dsh53-runtime-lock:
+python3 run_runtime_locked.py > locked-launcher.stdout 2> locked-launcher.stderr
+# runtime interpret step was prepared but not run because the lock was never acquired
+# exact-source inspection used git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>; see static_validate.py and candidate-static-excerpts.txt
+python3 build_result.py

@@ -1,0 +1,166 @@
+[
+  {
+    "action": "lock_acquired",
+    "pid": 64437,
+    "utc": "2026-11-29T11:07:58.308350Z"
+  },
+  {
+    "action": "seed_done",
+    "session_id": "session-37c23d70-6887-46f2-b58c-2ac8810971da",
+    "utc": "2026-11-29T11:08:21.772492Z",
+    "workspace_id": "a93f4990-9f30-4cee-93e0-84aaeb57d53a"
+  },
+  {
+    "action": "launch",
+    "at": "2026-11-29T11:08:21.777481Z",
+    "pid": 66159,
+    "round": "round1",
+    "utc": "2026-11-29T11:08:21.779087Z"
+  },
+  {
+    "action": "backend_ready",
+    "exit": null,
+    "ready": true,
+    "round": "round1",
+    "utc": "2026-11-29T11:08:23.531837Z"
+  },
+  {
+    "action": "screenshot",
+    "bytes": 71576,
+    "captured_at": "2026-11-29T11:08:23.779435Z",
+    "file": "screenshots/10-round1-unseeded-ready.png",
+    "raw": "1644|66159|dsh-gpui|160|190|1280|820",
+    "sha256": "63a30bebc8c93a1ce2e3e93d2a22ce15fc13162764954192654626de0ab0cbea",
+    "utc": "2026-11-29T11:08:23.779549Z",
+    "window_id": "1644"
+  },
+  {
+    "action": "screenshot",
+    "bytes": 69848,
+    "captured_at": "2026-11-29T11:08:26.027366Z",
+    "file": "screenshots/11-round1-unseeded-settled.png",
+    "raw": "1644|66159|dsh-gpui|160|190|1280|820",
+    "sha256": "f2504f3ce9a5953afab8adb5646f5578800e370ecf461b8ea5cedd2ab1c1e756",
+    "utc": "2026-11-29T11:08:26.027460Z",
+    "window_id": "1644"
+  },
+  {
+    "action": "click",
+    "label": "round1-nonblank-session-row",
+    "rx": 0.105,
+    "ry": 0.405,
+    "utc": "2026-11-29T11:08:26.167451Z",
+    "x": 294,
+    "y": 522
+  },
+  {
+    "action": "screenshot",
+    "bytes": 68762,
+    "captured_at": "2026-11-29T11:08:29.519853Z",
+    "file": "screenshots/12-round1-manual-nonblank-hydration.png",
+    "raw": "1644|66159|dsh-gpui|160|190|1280|820",
+    "sha256": "7c039164bcb45ae17ceb4d9444214f2db347544ce8dbc6d42ea3361a96e8ffe9",
+    "utc": "2026-11-29T11:08:29.519961Z",
+    "window_id": "1644"
+  },
+  {
+    "action": "quit_requested",
+    "round": "round1",
+    "utc": "2026-11-29T11:08:29.704971Z"
+  },
+  {
+    "action": "process_finished",
+    "exit": 0,
+    "round": "round1",
+    "utc": "2026-11-29T11:08:29.917720Z"
+  },
+  {
+    "action": "oracle_selection_seeded",
+    "path": "/tmp/dsh53-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+    "session_id": "session-37c23d70-6887-46f2-b58c-2ac8810971da",
+    "utc": "2026-11-29T11:08:29.918080Z"
+  },
+  {
+    "action": "launch",
+    "at": "2026-11-29T11:08:29.918236Z",
+    "pid": 66777,
+    "round": "round2",
+    "utc": "2026-11-29T11:08:29.920052Z"
+  },
+  {
+    "action": "backend_ready",
+    "exit": null,
+    "ready": true,
+    "round": "round2",
+    "utc": "2026-11-29T11:08:31.613451Z"
+  },
+  {
+    "action": "screenshot",
+    "bytes": 71576,
+    "captured_at": "2026-11-29T11:08:31.849667Z",
+    "file": "screenshots/13-round2-seeded-at-ready.png",
+    "raw": "1652|66777|dsh-gpui|160|190|1280|820",
+    "sha256": "63a30bebc8c93a1ce2e3e93d2a22ce15fc13162764954192654626de0ab0cbea",
+    "utc": "2026-11-29T11:08:31.849787Z",
+    "window_id": "1652"
+  },
+  {
+    "action": "screenshot",
+    "bytes": 76825,
+    "captured_at": "2026-11-29T11:08:33.316601Z",
+    "file": "screenshots/14-round2-seeded-early.png",
+    "raw": "1652|66777|dsh-gpui|160|190|1280|820",
+    "sha256": "fe59b85ef0209701340e5a96c2f589da3c12fab517799b9facda902bf522faa9",
+    "utc": "2026-11-29T11:08:33.316711Z",
+    "window_id": "1652"
+  },
+  {
+    "action": "screenshot",
+    "bytes": 76825,
+    "captured_at": "2026-11-29T11:08:40.577152Z",
+    "file": "screenshots/15-round2-seeded-settled.png",
+    "raw": "1652|66777|dsh-gpui|160|190|1280|820",
+    "sha256": "fe59b85ef0209701340e5a96c2f589da3c12fab517799b9facda902bf522faa9",
+    "utc": "2026-11-29T11:08:40.577284Z",
+    "window_id": "1652"
+  },
+  {
+    "action": "click",
+    "label": "round2-nonblank-session-row",
+    "rx": 0.105,
+    "ry": 0.458,
+    "utc": "2026-11-29T11:08:40.749499Z",
+    "x": 294,
+    "y": 566
+  },
+  {
+    "action": "screenshot",
+    "bytes": 65424,
+    "captured_at": "2026-11-29T11:08:48.606191Z",
+    "file": "screenshots/16-round2-manual-nonblank-hydration.png",
+    "raw": "1652|66777|dsh-gpui|160|190|1280|820",
+    "sha256": "8cfe373daea4920a26237ce1742e0bd1f2f586260f62c1d3f060575d4c6c8938",
+    "utc": "2026-11-29T11:08:48.606333Z",
+    "window_id": "1652"
+  },
+  {
+    "action": "quit_requested",
+    "round": "round2",
+    "utc": "2026-11-29T11:08:48.789921Z"
+  },
+  {
+    "action": "process_finished",
+    "exit": 0,
+    "round": "round2",
+    "utc": "2026-11-29T11:08:48.996119Z"
+  },
+  {
+    "action": "finish",
+    "status": "runtime-complete",
+    "utc": "2026-11-29T11:08:51.702833Z"
+  },
+  {
+    "action": "lock_released",
+    "utc": "2026-11-29T11:08:51.702994Z"
+  }
+]

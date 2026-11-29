@@ -1,0 +1,36 @@
+    75	        ToolRowVariant::Code => "tool.title.code",
+    76	        ToolRowVariant::Others => "tool.title.generic",
+    77	    }
+    78	}
+    79	
+    80	/// Classify a tool name into its row family.
+    81	pub fn classify_tool(tool_name: &str) -> ToolRowVariant {
+    82	    match tool_name {
+    83	        "bash" | "pwsh" => ToolRowVariant::Bash,
+    84	        "read"
+    85	        | "read_image"
+    86	        | "web_fetch"
+    87	        | "cordis_package_inspect"
+    88	        | "cordis_runtime_inspect" => ToolRowVariant::Read,
+    89	        "web_search" | "grep" | "glob" => ToolRowVariant::Search,
+    90	        "write" => ToolRowVariant::Write,
+    91	        "edit" | "apply_patch" => ToolRowVariant::Edit,
+    92	        "run_code" | "cua_run_code" => ToolRowVariant::Code,
+    93	        _ => ToolRowVariant::Others,
+    94	    }
+    95	}
+    96	
+    97	/// Select a tool-owned or generic title without reading arguments.
+    98	pub fn tool_title_key(tool_name: &str) -> &'static str {
+    99	    match tool_name {
+   100	        "apply_patch" => "tool.title.applyPatch",
+   101	        "cordis_package_inspect" | "cordis_runtime_inspect" | "cordis_inspect" => {
+   102	            "tool.title.inspect"
+   103	        }
+   104	        "cordis_run" => "tool.title.runCordis",
+   105	        "cordis_stop" => "tool.title.stopCordis",
+   106	        "cordis_undefine" => "tool.title.removeCordis",
+   107	        "pwsh" => "tool.title.pwsh",
+   108	        "read_image" => "tool.title.readImage",
+   109	        "todo_write" => "todo.rowTitle",
+   110	        "ask_user_question" => "ask.rowTitle",

@@ -1,0 +1,65 @@
+--- oracle packages/interaction/commands/src/index.ts lines 41-57
+    41	export interface CommandInvocation {
+    42	  /** Pairing id already written to this invocation's `command/run` event. */
+    43	  readonly commandId: CommandId
+    44	  /** Exact agent whose UI received the command. */
+    45	  readonly agent: Agent
+    46	  /** Exact text following the registered command name, including separator whitespace. */
+    47	  readonly rawInput: string
+    48	  /**
+    49	   * Durably admitted image and file blocks accompanying this invocation, in submission
+    50	   * order; empty unless the definition declares `input.attachments`. The handler
+    51	   * owns their model-visible use — the registry never schedules them itself —
+    52	   * and a handler whose grammar cannot use them in this invocation returns an
+    53	   * error so the dispatching composer retains the originals.
+    54	   */
+    55	  readonly attachments: readonly (ImageBlock | FileBlock)[]
+    56	  /** Cancellation signal owned by the dispatching UI request. */
+    57	  readonly signal: AbortSignal
+--- oracle packages/goal/command-goal/src/index.ts lines 118-123
+   118	function submitObjectiveAttachments(invocation: CommandInvocation): void {
+   119	  if (invocation.attachments.length === 0) return
+   120	  invocation.agent.followup(createUserMessage({
+   121	    content: [...invocation.attachments, { type: 'text', text: 'Reference attachments for the goal objective.' }],
+   122	    source: { kind: 'user' },
+   123	  }))
+--- oracle packages/goal/command-goal/src/index.ts lines 136-174
+   136	    const current = ctx.goals.get(invocation.agent)
+   137	    switch (command.kind) {
+   138	      case 'show':
+   139	        return current === undefined
+   140	          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+   141	          : renderGoal('Goal', current)
+   142	      case 'invalid-edit':
+   143	        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
+   144	      case 'create': {
+   145	        if (current !== undefined && current.phase !== 'complete') {
+   146	          return {
+   147	            kind: 'error',
+   148	            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
+   149	          }
+   150	        }
+   151	        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+   152	        submitObjectiveAttachments(invocation)
+   153	        return renderGoal('Goal created', created)
+   154	      }
+   155	      case 'edit': {
+   156	        if (current === undefined) return missingGoal('edit')
+   157	        if (current.phase === 'complete') {
+   158	          const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+   159	          submitObjectiveAttachments(invocation)
+   160	          return renderGoal('Goal created', replaced)
+   161	        }
+   162	        const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+   163	        submitObjectiveAttachments(invocation)
+   164	        return renderGoal('Goal updated', edited)
+   165	      }
+   166	      case 'pause':
+   167	        if (current === undefined) return missingGoal('pause')
+   168	        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
+   169	      case 'resume':
+   170	        if (current === undefined) return missingGoal('resume')
+   171	        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
+   172	      case 'clear':
+   173	        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
+   174	        ctx.goals.clear(invocation.agent, goalRef(current))

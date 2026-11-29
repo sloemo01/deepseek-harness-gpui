@@ -1,0 +1,141 @@
+                    .map(|reference| (previous, reference))
+            });
+        }
+        if let Some(previous) = runtime.session_runtime.take() {
+            drop(previous);
+        }
+        runtime.session_runtime =
+            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+        runtime.active_session_id = Some(session_id.clone());
+        runtime.active_session_blank = if workspace_hint.is_some() {
+            Some(true)
+        } else {
+            sessions
+                .list_snapshot()
+                .by_id
+                .get(&session_id)
+                .map(|summary| summary.blank)
+        };
+        runtime.session = None;
+        runtime.sessions = Some(sessions.clone());
+        runtime.terminals = Some(terminals.clone());
+        let replace_hint = workspace_hint.is_some()
+            || runtime
+                .active_workspace_hint
+                .as_ref()
+                .map(|hint| &hint.session_id)
+                != Some(&session_id);
+        if replace_hint {
+            runtime.active_workspace_hint = workspace_hint;
+        }
+        runtime.error = None;
+        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+        cx.notify();
+        generation
+    });
+
+    let weak = entity.downgrade();
+    let ready_reference = Arc::clone(&reference);
+    let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+        Ok(binding) => {
+            let source = binding.event_source.clone();
+            let initial_window = source.snapshot();
+            let initial_revision = initial_window.revision;
+            let initial_entries = initial_window.entries;
+            let initial_projections = composer_projection_values(&binding.session);
+            let Some(entity) = weak.upgrade() else {
+                return;
+            };
+            let published = entity
+                .update(cx, |runtime, cx| {
+                    if !runtime.owns_session_generation(generation) {
+                        return false;
+                    }
+                    runtime.session = Some(binding.session.clone());
+                    runtime.sessions = Some(sessions.clone());
+                    runtime.terminals = Some(terminals.clone());
+                    runtime.replace_window(initial_entries, initial_projections.clone());
+                    cx.notify();
+                    true
+                })
+                .unwrap_or(false);
+            if !published {
+                return;
+            }
+            drop(entity);
+
+            let session = binding.session.clone();
+            let watched_session_id = session_id.clone();
+            cx.spawn(async move |cx| {
+                // Coalesce synchronous event/projection publication into one
+                // bounded notification. The latest window is reread once per
+                // generation instead of cloning it on a fixed polling timer.
+                let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+                let event_notice = notice_tx.clone();
+                let unsubscribe_events = source.subscribe(Arc::new(move || {
+                    let _ = event_notice.try_send(());
+                }));
+                let projection_notice = notice_tx.clone();
+                let unsubscribe_projections =
+                    session.projections.subscribe_any(Arc::new(move || {
+                        let _ = projection_notice.try_send(());
+                    }));
+                let _ = notice_tx.try_send(());
+                drop(notice_tx);
+                let mut revision = initial_revision;
+                let mut last_projections = Some(initial_projections);
+                loop {
+                    tokio::select! {
+                        notice = notice_rx.recv() => {
+                            if notice.is_none() {
+                                break;
+                            }
+                        }
+                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+                    }
+                    while notice_rx.try_recv().is_ok() {}
+                    let Some(entity) = weak.upgrade() else {
+                        break;
+                    };
+                    let session_still_active = entity
+                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+                        .unwrap_or(false);
+                    if !session_still_active {
+                        break;
+                    }
+                    let window = source.snapshot();
+                    let projections = composer_projection_values(&session);
+                    let events_changed = window.revision != revision;
+                    let projections_changed = last_projections.as_ref() != Some(&projections);
+                    if !events_changed && !projections_changed {
+                        continue;
+                    }
+                    revision = window.revision;
+                    last_projections = Some(projections.clone());
+                    let entries = window.entries;
+                    let keep_watching = entity
+                        .update(cx, |runtime, cx| {
+                            if !runtime.owns_session_generation(generation) {
+                                return false;
+                            }
+                            runtime.replace_window(entries, projections);
+                            cx.notify();
+                            true
+                        })
+                        .unwrap_or(false);
+                    if !keep_watching {
+                        break;
+                    }
+                }
+                unsubscribe_events();
+                unsubscribe_projections();
+            })
+            .detach();
+        }
+        Err(error) => {
+            let Some(entity) = weak.upgrade() else {
+                return;
+            };
+            let _ = entity.update(cx, |runtime, cx| {
+                if runtime.owns_session_generation(generation) {
+                    runtime.error = Some(error);

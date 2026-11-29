@@ -1,0 +1,7 @@
+gpui-0.2.2 src/geometry.rs:2492-2497
+pub struct Radians(pub f32);
+
+/// Create a `Radian` from a raw value
+pub fn radians(value: f32) -> Radians {
+    Radians(value)
+}

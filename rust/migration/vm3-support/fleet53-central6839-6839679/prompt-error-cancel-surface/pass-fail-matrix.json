@@ -1,0 +1,86 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "checks": [
+    {
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633",
+      "evidence": "cancel Err stores PromptError { op: Stop, error } and marks dirty; snapshot exposes prompt_error at session.rs:137,401",
+      "id": "object-cancel-failure-publication",
+      "oracle": "session.ts:371-388; session.client.spec.ts:918-927,1151-1156",
+      "result": "pass"
+    },
+    {
+      "candidate": "rust/apps exact-commit grep",
+      "evidence": "zero hits for prompt_error/PromptError/promptError under rust/apps; logs/static-grep.log lines 1-2",
+      "id": "gpui-reads-prompt-error",
+      "oracle": "InputBar.tsx:71 subscribes useSession(s => s.promptError)",
+      "result": "fail"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:19042-19091",
+      "evidence": "production InputBarFacts hardcode notice: None and toast: None at lines 19082-19083",
+      "id": "composer-facts-carry-toast",
+      "oracle": "InputBar.tsx:437-447 renders keyed Toast when toast non-null",
+      "result": "fail"
+    },
+    {
+      "candidate": "main.rs:13699 plus wire.rs:126-129",
+      "evidence": "actual path uses RemoteFailure Display, formatted `code: message`; correct `message (code)` helpers exist at ui-conversation prompt_error.rs:55-74 and ui-core states.rs:439-456 but have no production app caller",
+      "id": "ordinary-copy-order",
+      "oracle": "InputBar.tsx:131-141 uses `${error.message} (${error.code})`; input-bar.client.spec.tsx:2123-2134 expects boom (session/agent-busy)",
+      "result": "fail"
+    },
+    {
+      "candidate": "ui-conversation input_bar.rs:787-805",
+      "evidence": "native facts.toast branch is a static inline row with no timer/fade/onDone; latent because production facts.toast is always None",
+      "id": "transient-toast-lifecycle",
+      "oracle": "Toast.tsx:7-20,46-60,75-100: 3s hold + 1s fade then onDone; body portal role=alert",
+      "result": "fail-latent"
+    },
+    {
+      "candidate": "main.rs:13691-13704 and 19956-19962",
+      "evidence": "cancel Err assigns runtime.error = Some(error.to_string()); conversation appends runtime_error as transcript_rows Row::Error seq 0",
+      "id": "cancel-failure-transcript-routing",
+      "oracle": "apply.ts:262-265 swallows stop rejection because failure is published through Session promptError; no transcript row",
+      "result": "fail"
+    },
+    {
+      "candidate": "fleet45 PE-CANCEL-1 comparison plus exact source",
+      "evidence": "same user-visible routing remains; implementation changed (PromptErrorToastMachine removed from prompt_error.rs) but no fix wiring landed",
+      "id": "fleet45-overlap",
+      "oracle": "n/a",
+      "result": "residual"
+    },
+    {
+      "candidate": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+      "evidence": "manifest candidate exact; sha256 and size match for dsh and dsh-gpui; logs/binary-verification.json",
+      "id": "binary-freshness",
+      "oracle": "n/a",
+      "result": "pass"
+    },
+    {
+      "candidate": "runtime-summary.json; 01-04 screenshots; runtime-actions.jsonl",
+      "evidence": "Exact binary launched under serialized lock at 2026-11-29T11:03:44Z. Host-child failure injection produced a visible red transcript error row and no composer toast; however the stop control was not proven active (pale send affordance/no blue stop detection/no turn_end), so this is not a clean cancel-specific reproduction. Exact-source evidence remains decisive.",
+      "id": "runtime-cancel-failure-reproduction",
+      "oracle": "transient composer toast, absent after 4s",
+      "result": "inconclusive-corroborating"
+    }
+  ],
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "PE-CANCEL-1",
+      "reproduction": [
+        "Open a GPUI session with a running turn.",
+        "Force session/cancel or subagents/interruptByUser to return a business/transport failure (for example kill only the supervised desktop-host child immediately before pressing Stop).",
+        "Press the composer Stop control.",
+        "Oracle: transient composer toast `<message> (<code>)`; no transcript error row.",
+        "Candidate exact-source behavior: no composer toast can appear because rust/apps never reads prompt_error and production facts hardcode toast None; the failure is written to runtime.error and rendered as transcript Row::Error in `code: message` order."
+      ],
+      "severity": "major",
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows"
+    }
+  ],
+  "generated_at": "2026-11-29T11:05:58.501623Z",
+  "lane": "prompt-error-cancel-surface",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

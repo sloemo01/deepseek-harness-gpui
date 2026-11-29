@@ -1,0 +1,8 @@
+   248	        "Showing the first {n} results. Narrow your search.",
+   249	    ),
+   250	    ("menu.addWorkspace", "Add workspace…"),
+   251	    ("picker.loading", "Loading workspaces…"),
+   252	    ("picker.search", "Search workspaces"),
+   253	    ("picker.noResults", "No matching workspaces"),
+   254	    (
+   255	        "conflict.named",

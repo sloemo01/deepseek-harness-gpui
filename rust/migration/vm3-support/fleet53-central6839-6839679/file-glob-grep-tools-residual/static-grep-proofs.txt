@@ -1,0 +1,66 @@
+# exact-candidate mechanical grep proofs
+
+## subprocess in js_bridge
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:609:        "node-subprocess-v1"
+
+## native execute_glob/execute_grep references
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+## tool-fs-search inventory/app registration
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:623:        name: "@deepseek-ai/dsh-tool-fs-search",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/base/oracle/cordis.patch.yml:308:    - id: tool-fs-search
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/base/oracle/cordis.patch.yml:309:      name: '@deepseek-ai/dsh-tool-fs-search'
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/cordis.patch.yml:576:- id: tool-fs-search
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:35:          - id: tool-fs-search
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:36:            name: '@deepseek-ai/dsh-tool-fs-search'
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:32:          - id: tool-fs-search
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:33:            name: '@deepseek-ai/dsh-tool-fs-search'
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:32:          - id: tool-fs-search
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:33:            name: '@deepseek-ai/dsh-tool-fs-search'
+
+## tools/post-execute in bridge/core pipeline
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022b/contracts.rs:663:/// Post-dispatch decision produced by the `tools/post-execute` waterfall.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+
+## working-directory access production registrations
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:2239:    let session_access = session_list
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:2287:        session_access,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1438:                &self.snapshot.session_access,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1491:                    &self.snapshot.session_access,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1546:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2478:            .session_access
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+
+## presentation_meta/present fields in mirror
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:305:                presentation_meta: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:310:            is_concurrency_safe: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:311:            present_call: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/core/tools/src/units/u022a/js_mirror.rs:312:            present_result: None,

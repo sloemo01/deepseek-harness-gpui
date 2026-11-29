@@ -1,0 +1,247 @@
+== bundle selection persistence ==
+   223	    /// Persist one bundle selection change. The caller holds the profile write
+   224	    /// lock; validation is the same whether the gesture is direct enablement or
+   225	    /// the deselection phase of removal.
+   226	    fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
+   227	        let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
+   228	            .map_err(ManagementError::operation)?;
+   229	        let mut bundles = manifest.bundles();
+   230	        let present = bundles.iter().position(|bundle| bundle == name);
+   231	        if enabled || present.is_none() {
+   232	            let package_dir = resolve_bundle_dir(
+   233	                "dsh",
+   234	                name,
+   235	                &self.config.install_anchor,
+   236	                &self.config.profile_dir,
+   237	            )
+   238	            .map_err(ManagementError::operation)?;
+   239	            let bundle_manifest =
+   240	                read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
+   241	            if bundle_manifest
+   242	                .bundle()
+   243	                .and_then(|bundle| bundle.get("patch"))
+   244	                .is_none()
+   245	            {
+   246	                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+   247	            }
+   248	        }
+   249	        let changed = match (enabled, present) {
+   250	            (true, Some(_)) | (false, None) => false,
+   251	            (true, None) => {
+   252	                bundles.push(name.to_owned());
+   253	                true
+   254	            }
+   255	            (false, Some(index)) => {
+   256	                bundles.remove(index);
+   257	                true
+   258	            }
+   259	        };
+   260	        if changed {
+   261	            manifest = manifest.with_bundles(&bundles);
+   262	            write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+   263	                .map_err(ManagementError::operation)?;
+   264	        }
+   265	        Ok(changed)
+   266	    }
+   267	
+   268	    /// The exact persistent inputs whose before/after comparison defines
+   269	    /// `ChangeResult.changed` in the oracle manager.
+   270	    fn disk_state(&self) -> Result<String, String> {
+   983	    /// Run a persistent bundle/profile enablement change.
+   984	    pub async fn set_bundle_enabled(
+   985	        &self,
+   986	        name: &str,
+   987	        enabled: bool,
+   988	    ) -> Result<ChangeResult, String> {
+   989	        self.locked(|| async {
+   990	            let changed = match self.persist_bundle_selection(name, enabled) {
+   991	                Ok(changed) => changed,
+   992	                Err(error) => {
+   993	                    return Ok(self.failed_result(ChangeStage::Enable, name, error));
+   994	                }
+   995	            };
+   996	            let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+   997	            result.changed = changed;
+   998	            let required = if enabled {
+   999	                self.bundle_row_ids(name)
+  1000	            } else {
+  1001	                Vec::new()
+  1002	            };
+  1003	            self.apply_reload(&mut result, &required).await;
+  1004	            self.emit_changed(&result, PluginChangeReason::Bundle);
+  1005	            Ok(result)
+  1006	        })
+  1007	        .await
+  1008	    }
+== row patch write call ==
+  1010	    /// Write one plugin enablement override through the comment-preserving patch editor.
+  1011	    pub async fn set_plugin_enabled(
+  1012	        &self,
+  1013	        entry_id: &str,
+  1014	        enabled: bool,
+  1015	    ) -> Result<ChangeResult, String> {
+  1016	        let inventory = self.list_plugins().unwrap_or_default();
+  1017	        let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+  1018	            return Ok(self.failed_result(
+  1019	                ChangeStage::Enable,
+  1020	                entry_id,
+  1021	                ManagementError::new(ManagementErrorCode::UnknownPlugin),
+  1022	            ));
+  1023	        };
+  1024	        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+  1025	            return Ok(self.failed_result(
+  1026	                ChangeStage::Enable,
+  1027	                entry_id,
+  1028	                ManagementError::new(ManagementErrorCode::ManagementRequired),
+  1029	            ));
+  1030	        }
+  1031	        let Some(patch_id) = entry.patch_id.clone() else {
+  1032	            return Ok(self.failed_result(
+  1033	                ChangeStage::Enable,
+  1034	                entry_id,
+  1035	                ManagementError::new(ManagementErrorCode::Unaddressable),
+  1036	            ));
+  1037	        };
+  1038	        self.locked(|| async {
+  1039	            match write_plugin_enabled(
+  1040	                &self.profile_patch_context(),
+  1041	                &patch_id,
+  1042	                &entry.module_name,
+  1043	                enabled,
+  1044	            )
+  1045	            .await
+  1046	            {
+  1047	                Ok(changed) => {
+  1048	                    let mut result =
+  1049	                        self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+  1050	                    result.changed = changed;
+  1051	                    let required: &[String] = if enabled {
+  1052	                        std::slice::from_ref(&patch_id)
+  1053	                    } else {
+  1054	                        &[]
+  1055	                    };
+  1056	                    self.apply_reload(&mut result, required).await;
+  1057	                    self.emit_changed(&result, PluginChangeReason::Plugin);
+  1058	                    Ok(result)
+  1059	                }
+  1060	                Err(error) => Ok(self.failed_result(
+  1061	                    ChangeStage::Enable,
+  1062	                    entry_id,
+  1063	                    ManagementError::operation(error),
+  1064	                )),
+  1065	            }
+  1066	        })
+  1067	        .await
+  1068	    }
+== patch validation and atomic write ==
+   330	        let Some(bundle) = package.bundle().cloned() else {
+   331	            continue;
+   332	        };
+   333	        for file in bundle_patch_paths(&package_dir, &bundle)? {
+   334	            if let Some(rows) = load_optional_patches("dsh", &file)? {
+   335	                overlays.push(rows);
+   336	            }
+   337	        }
+   338	    }
+   339	    Ok(overlays)
+   340	}
+   341	
+   342	/// Update the last applicable enablement override in `cordis.yml` without
+   343	/// discarding comments, aliases, expressions, or unrelated entries.
+   344	///
+   345	/// Returns whether the file changed. Malformed/non-sequence YAML is rejected
+   346	/// before the atomic write, so the existing file is never partially replaced.
+   347	pub async fn write_plugin_enabled(
+   348	    context: &PluginPatchContext,
+   349	    id: &str,
+   350	    name: &str,
+   351	    enabled: bool,
+   352	) -> Result<bool, String> {
+   353	    let original = match fs::read_to_string(&context.patch_path) {
+   354	        Ok(text) => text,
+   355	        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+   356	        Err(error) => return Err(error.to_string()),
+   357	    };
+   358	    let patches = load_optional_patches("dsh", &context.patch_path)?.unwrap_or_default();
+   359	    let bundle_rows = bundle_patch_rows(context)?;
+   360	    let composition = |exclude: Option<usize>| {
+   361	        // `readBundlePatches` in the launcher supplies already-composed bundle
+   362	        // layer rows as one ordered patch stream before the profile patch. Raw
+   363	        // overlay rows are flattened here for the same comparison: later rows
+   364	        // override earlier rows in one composition input.
+   365	        let mut rows: Vec<Value> = bundle_rows.clone().into_iter().flatten().collect();
+   366	        rows.extend(
+   367	            patches
+   368	                .iter()
+   369	                .enumerate()
+   370	                .filter(|(index, _)| Some(*index) != exclude)
+   371	                .map(|(_, row)| row.clone()),
+   372	        );
+   373	        compose_entries(&[rows])
+   374	    };
+   375	    let decision = plugin_enabled_patch(
+   376	        &patches,
+   377	        |index| composition(Some(index)),
+   378	        &composition(None),
+   379	        id,
+   380	        name,
+   381	        enabled,
+   382	    );
+   383	    if decision == EnabledPatchEdit::Unchanged {
+   384	        return Ok(false);
+   385	    }
+   386	    let mut lines: Vec<String> = original.lines().map(str::to_owned).collect();
+   387	    if original.ends_with('\n') {
+   388	        // `lines()` drops the terminal empty logical line; output adds it back.
+   389	    }
+   390	    let spans = item_spans(&lines.iter().map(String::as_str).collect::<Vec<_>>());
+   391	    match decision {
+   392	        EnabledPatchEdit::Unchanged => return Ok(false),
+   393	        EnabledPatchEdit::Update { index, disabled } => {
+   394	            let Some(span) = spans.get(index) else {
+   395	                return Err(format!("dsh: patch entry {index} cannot be edited safely"));
+   396	            };
+   397	            update_item(&mut lines, span, disabled);
+   398	        }
+   399	        EnabledPatchEdit::Remove { index } => {
+   400	            let Some(span) = spans.get(index) else {
+   401	                return Err(format!("dsh: patch entry {index} cannot be edited safely"));
+   402	            };
+   403	            // Anchors and aliases are syntax the semantic JSON projection cannot
+   404	            // see. Removing one could orphan a later alias, so such a switch is
+   405	            // updated in place even when composition would make it redundant.
+   406	            let anchored = lines[span.start..span.end]
+   407	                .iter()
+   408	                .any(|line| line.contains('&') || line.contains('*'));
+   409	            if anchored {
+   410	                update_item(&mut lines, span, !enabled);
+   411	            } else {
+   412	                remove_item(&mut lines, span);
+   413	            }
+   414	        }
+   415	        EnabledPatchEdit::Append { id, disabled } => append_item(&mut lines, &id, disabled),
+   416	    }
+   417	    let mut output = lines.join("\n");
+   418	    output.push('\n');
+   419	    if output == original {
+   420	        return Ok(false);
+   421	    }
+   422	    // Validate before replacing the user's document. This catches scanner
+   423	    // mistakes as well as syntax generated for unusual identifiers.
+   424	    let temp = context.patch_path.with_extension("cordis.yml.validate");
+   425	    fs::write(&temp, &output).map_err(|e| e.to_string())?;
+   426	    let valid = load_optional_patches("dsh", &temp).map(|_| ());
+   427	    let _ = fs::remove_file(&temp);
+   428	    valid?;
+   429	    write_file_atomic(
+   430	        &context.patch_path,
+   431	        output,
+   432	        WriteFileAtomicOptions {
+   433	            mode: 0o600,
+   434	            dir_mode: None,
+   435	        },
+   436	    )
+   437	    .await
+   438	    .map_err(|e| e.to_string())?;
+   439	    Ok(true)
+   440	}

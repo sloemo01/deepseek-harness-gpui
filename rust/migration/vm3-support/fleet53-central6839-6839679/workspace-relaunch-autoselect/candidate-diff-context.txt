@@ -1,0 +1,8 @@
+git diff --stat c9ff5b7565c004d124b2c523119c712b01256938..6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+(empty output means these exact files are unchanged between fleet52 candidate and fleet53 candidate)
+
+session-controller/client changed files:
+rust/crates/api/session-controller/src/units/u002/composer.rs
+rust/crates/api/session-controller/src/units/u002/composition.rs
+rust/crates/api/session-controller/src/units/u002/live.rs
+rust/crates/api/session-controller/src/units/u002/presets.rs

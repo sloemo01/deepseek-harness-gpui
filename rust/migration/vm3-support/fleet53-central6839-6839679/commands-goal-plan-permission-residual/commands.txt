@@ -1,0 +1,32 @@
+Exact command/evidence narrative for lane commands-goal-plan-permission-residual.
+
+Static/oracle commands:
+- git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+- git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> for every Rust excerpt in src/rust-excerpts.txt; the parent checkout was not switched.
+- git -C /Users/devin/repos/deepseek-harness-gpui grep -n ... 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/... for permissionPresets/set, commands/execute, command registrations, goal-service composition, and whitespace implementation checks.
+- git -C /Users/devin/repos/deepseek-harness rev-parse HEAD (oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96); nl -ba oracle files for src/oracle-excerpts.txt.
+- node -e 'console.log(JSON.stringify({js_feff_trim_length:"\ufeff".trim().length,oracle_edit_regex:/^edit(?=\s)/iu.test("edit\ufeffobjective"),permission_trim:"\ufeff".trim(),rust_unicode_white_space_includes_feff:false}))' > logs/js-whitespace-check.log
+
+Binary freshness:
+- cp /Users/devin/dsh-fleet53-runtime/build-manifest.json logs/build-manifest.json
+- shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+- stat -f 'mtime=%Sm size=%z %N' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+Recorded in logs/binary-verification.log at 2026-11-29T10:59:28Z; both sha256 values exactly match the fleet53 manifest for candidate 6839679c8d6163bd9a392e397c242a1b385b661f.
+
+Runtime serialization/probe:
+- A pre-measurement `dsh --help` invocation was run before lane lock acquisition while discovering CLI syntax. It was not part of the measurement and is disclosed here for exact-command completeness.
+- /tmp/dsh53-runtime-lock initially contained dead owner pid 85948 (verified absent with ps); the stale directory was removed and mkdir lock was acquired. The lane then wrote owner/pid metadata with live sentinel pid 96307 at approximately 2026-11-29T10:59:24Z.
+- python3 logs/desktop_probe.py >> logs/runtime-driver.log 2> logs/runtime-driver.stderr.log
+  - exact host launch: /Users/devin/dsh-fleet53-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh53-gpp-home/profiles/desktop
+  - launch_at 2026-11-29T10:59:50Z; ready_at 2026-11-29T11:00:08Z; probe_end_at 2026-11-29T11:00:09Z; driver shell end 2026-11-29T11:00:10Z; host pid 98392 exited 0.
+  - the probe sent the desktop-auth frame over fd 3 and used authenticated unary POSTs to /api/session/create, /api/commands/list, /api/commands/execute, /api/permissionPresets/set, and /api/session/events. Full payload and responses are in runtime-probe.json.
+- cp /tmp/dsh53-desktop-host.stderr logs/desktop-host.stderr.log, then the temporary URL token in the artifact copy was redacted.
+- python3 analysis of runtime-probe.json > runtime-analysis.json
+- lane-owned temp cleanup: rm -rf /tmp/dsh53-gpp-home /tmp/dsh53-gpp-runtime-workspace /tmp/dsh53-desktop-host.stderr; sentinel pid 96307 killed after measurement. No product source was edited; no commit/push/PR occurred.
+
+Lock note: after this lane's measurement had already ended, another fleet lane overwrote/recreated /tmp/dsh53-runtime-lock metadata. Other fleet runtime processes visible during cleanup started after 11:03 UTC, outside this lane's 10:59:50-11:00:10 measurement window. This lane did not steal a live lock to launch its measurement.
+
+Post-analysis runtime-root check:
+- The first probe used runtime repository /Users/devin/dsh41-integrated-build (HEAD b083879aa394c7efcbc925df23c2cfb17b9e9e2d), inherited from the prior lane script, rather than /Users/devin/dsh-central-baea (HEAD 6839679c8d6163bd9a392e397c242a1b385b661f). This is disclosed as a harness mismatch.
+- Mechanical diff showed the runtime inputs relevant to this lane are byte-identical between those two roots: packages/goal, packages/interaction/commands, packages/interaction/permission-presets, packages/plan, packages/bundle, packages/boot, apps/cli, apps/web, and vendor/cordis. Recorded in logs/runtime-root-equivalence.log. The static defects also do not depend on runtime-repository content: the exact candidate Rust binary itself constructs separate command registries and omits the routes.
+- logs/desktop_probe.py was corrected in the artifact copy to use /Users/devin/dsh-central-baea, and run-centralroot-when-free.sh waited for a free lock without stealing one. The lock remained continuously owned by other live lanes; the waiter was stopped at 2026-11-29T11:10:55Z without launching a process. No central-root rerun occurred.

@@ -1,0 +1,185 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T10:56:56.448925+00:00",
+      "expected_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "expected_size": 59119360,
+      "mtime_epoch": 1795949816.4489248,
+      "mtime_local": "2026-11-29T02:56:56.448925",
+      "path": "/Users/devin/dsh-fleet53-runtime/dsh",
+      "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+      "sha256_match": true,
+      "size": 59119360,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T10:56:56.553267+00:00",
+      "expected_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "expected_size": 59335328,
+      "mtime_epoch": 1795949816.5532668,
+      "mtime_local": "2026-11-29T02:56:56.553267",
+      "path": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+      "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+      "sha256_match": true,
+      "size": 59335328,
+      "size_match": true
+    }
+  },
+  "cli_version": {
+    "exit_code": 0,
+    "expected_stdout_exact": "0.2.3-alpha.2\n",
+    "oracle_expected_exit": 0,
+    "ran_at": "2026-11-29T11:09:14.328181Z",
+    "stderr": "",
+    "stdout": "0.2.3-alpha.2\n"
+  },
+  "finished_at": "2026-11-29T11:09:29.313048Z",
+  "gui": {
+    "backend_ready": true,
+    "backend_wait_ended_at": "2026-11-29T11:09:16.337346Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T11:09:14.352061Z",
+    "panic_in_stderr": false,
+    "pid": 69703,
+    "process_alive_after_interactions": true,
+    "window_metrics": {
+      "h": 820,
+      "w": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "identical_capture_groups": [
+    [
+      "screenshots/00b-paint-early-ab.png",
+      "screenshots/00c-paint-early-ac.png",
+      "screenshots/01-paint-early-b.png",
+      "screenshots/02-paint-early-c.png",
+      "screenshots/03-paint-early-d.png",
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png"
+    ],
+    [
+      "screenshots/10-after-continue-click.png",
+      "screenshots/11-after-composer-probe.png"
+    ]
+  ],
+  "implicit_dismissal_static": true,
+  "manifest": {
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "candidate_match": true,
+    "central_commit": null
+  },
+  "runtime_state_removed": true,
+  "screenshot_count": 15,
+  "screenshots": [
+    {
+      "bytes": 1492885,
+      "file": "screenshots/00-paint-early-a.png",
+      "mode": "full-screen-fallback",
+      "sha256": "3674f07e3766f6dd7c74aba3f9b929fcf2bc7024eac77497b553b662ffab8a70",
+      "utc": "2026-11-29T11:09:14.695736Z"
+    },
+    {
+      "bytes": 113908,
+      "file": "screenshots/00a-paint-early-aa.png",
+      "mode": "window-1674",
+      "sha256": "efd73a51ce307f7b9fe22a29add15d7dfd8ef6b482a7f0fe0bfdd5419562ef13",
+      "utc": "2026-11-29T11:09:14.891320Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/00b-paint-early-ab.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:15.088906Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/00c-paint-early-ac.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:15.303954Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/01-paint-early-b.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:15.542790Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/02-paint-early-c.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:15.820588Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/03-paint-early-d.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:16.239061Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/04-settled-preview-modal.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:17.423423Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/05-after-escape.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:18.408637Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:19.469212Z"
+    },
+    {
+      "bytes": 100303,
+      "file": "screenshots/07-after-tab.png",
+      "mode": "window-1674",
+      "sha256": "d3cf9379ad9b07edd32dc176589a122dabe202c298484b0fef7960e170813333",
+      "utc": "2026-11-29T11:09:20.226007Z"
+    },
+    {
+      "bytes": 89728,
+      "file": "screenshots/08-after-enter.png",
+      "mode": "window-1674",
+      "sha256": "5bc39c5820a2065e9260f5b10b2292b0176b07e95d4d9d9ae16b21735e5bc9c1",
+      "utc": "2026-11-29T11:09:22.190265Z"
+    },
+    {
+      "bytes": 82827,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "mode": "window-1674",
+      "sha256": "5b4a3dd1f33688b7bf7f69cb769c687ead8c42c23c2e81504af3415b6d14743c",
+      "utc": "2026-11-29T11:09:24.245740Z"
+    },
+    {
+      "bytes": 61039,
+      "file": "screenshots/10-after-continue-click.png",
+      "mode": "window-1674",
+      "sha256": "1997081af2d9896fb41b1d780d1f7b3de0f1d3501ae9661f827581d31720f63a",
+      "utc": "2026-11-29T11:09:26.700778Z"
+    },
+    {
+      "bytes": 61039,
+      "file": "screenshots/11-after-composer-probe.png",
+      "mode": "window-1674",
+      "sha256": "1997081af2d9896fb41b1d780d1f7b3de0f1d3501ae9661f827581d31720f63a",
+      "utc": "2026-11-29T11:09:28.256090Z"
+    }
+  ]
+}

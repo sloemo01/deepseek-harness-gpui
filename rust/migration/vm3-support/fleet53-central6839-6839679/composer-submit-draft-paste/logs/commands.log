@@ -1,0 +1,23 @@
+# Exact command/evidence operations for fleet53 composer-submit-draft-paste
+# Candidate source inspection used git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>; no branch switch, product edit, commit, push, or PR.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 6839679c8d6163bd9a392e397c242a1b385b661f^{commit}
+git diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f
+git diff --stat c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/composition.rs rust/crates/api/session-controller/src/units/u002/live.rs rust/crates/api/session-controller/src/units/u002/presets.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-submit-draft-paste/gen_static53.py
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t paste --reporter=verbose
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-submit-draft-paste/runtime_validate.py
+# Runtime lock path required by lane: /tmp/dsh53-runtime-lock. The probe writes owner/pid while held and removes it only after killing its isolated process tree.
+# Runtime stdout/stderr, actions, session summary, and screenshots are under logs/ and screenshots/.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-submit-draft-paste/finalize_results53.py

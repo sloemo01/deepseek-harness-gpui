@@ -1,0 +1,35 @@
+# Exact validation commands/entry points used by lane settings-chat-effects-popovers
+# Candidate source reads used immutable git object 6839679c8d6163bd9a392e397c242a1b385b661f; no branch or product file was modified.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/settings-chat-effects-popovers
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+python3 <stat-and-hash-recording-snippet>  # recorded in runtime/binary-verification.json
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f
+git diff --name-status c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-core rust/crates/client/ui-theme rust/crates/client/ui-permission-presets rust/crates/client/ui-primitives
+git grep -n -E 'popupSelect|command\.decorate|markdown_document\(text, None|compact: false|split\(',',\)' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation
+git grep -n -E 'render_chat\(' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps rust/crates/client
+git grep -n -E 'ChatChrome' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps rust/crates/client
+git grep -n -E 'presentation_policy|ChatPresentationPolicy' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-theme/src/units/u138a/rows.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs
+
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/settings-chat-effects-popovers
+python3 generate_static.py
+python3 generate_additional_static.py
+python3 write_static_results.py
+python3 <supplementary-static-and-binary-recording-snippet>  # wrote runtime/binary-verification.json, static/production-wiring.json, static/scoped-blob-equality-extended.json
+
+# Runtime serialization probes (no product process launched):
+ls -ld /tmp/dsh53-runtime-lock; cat /tmp/dsh53-runtime-lock/owner
+mkdir /tmp/dsh53-runtime-lock   # failed because another lane owned it; never removed or stole that owner lock
+# A short lock-wait process (pid 56329) was killed before acquisition; no lock was acquired by this lane.

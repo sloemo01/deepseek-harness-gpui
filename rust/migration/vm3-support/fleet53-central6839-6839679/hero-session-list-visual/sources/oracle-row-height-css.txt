@@ -1,0 +1,21 @@
+   109	}
+   110	
+   111	/* Compact one-line Workspace row after removing the session-count subtitle. */
+   112	.projectRow {
+   113	  height: 32px;
+   114	  align-items: center;
+   115	  box-sizing: border-box;
+   116	}
+   117	
+   118	.projectRow .rowActions {
+   119	  height: 20px;
+   120	}
+   121	
+   122	/* Session titles share the workspace icon slot and compact label gap. */
+   123	.sessionRow {
+   124	  height: 32px;
+   125	  gap: 0;
+   126	}
+   127	
+   128	.sessionRow .title {
+   129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);

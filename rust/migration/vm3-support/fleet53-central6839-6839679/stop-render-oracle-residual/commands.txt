@@ -1,0 +1,28 @@
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/generated/icons.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/remote-access/src/units/u009a/mod.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/apply.ts
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/Tooltip.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+git cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git cat-file -t 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs
+git grep -n -E icon\("composer-stop-exact" 6839679c8d6163bd9a392e397c242a1b385b661f -- rust
+git grep -n -E fixed_stop_shortcut 6839679c8d6163bd9a392e397c242a1b385b661f -- rust
+git grep -n -E EscapeShortcut 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git grep -n -E InputBarEvent::Escape|ComposerInputEvent::Escape 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git grep -n -E ClientAccessState|AccessSource|fileUploads/upload|session/prompt.*access|session/cancel.*access 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs

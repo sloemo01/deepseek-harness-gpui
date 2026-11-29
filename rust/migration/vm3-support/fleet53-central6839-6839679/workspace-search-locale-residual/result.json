@@ -1,0 +1,99 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T11:10:31.653015Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-search-locale-residual",
+  "defect_count": 15,
+  "fixed_fleet45_defects": [],
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "new_defects": [],
+  "stale_fleet45_evidence": [
+    "uncalled workspace_panel hardcoded strings are not active-ui evidence",
+    "file mutation context-menu literals are absent because the active context menu was rewritten to localized open-in-app actions",
+    "periodic two-second polling trigger is absent; only the root-loading refresh defect remains"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection; no mutable checkout used",
+    "Runtime manifest candidate_commit exact and both binary hashes/sizes match",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs)",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys",
+    "file2-before-file10 numeric ordering remains fixed",
+    "old mutation-menu literals are absent from the rewritten localized open-in-app context menu",
+    "periodic two-second polling trigger is absent"
+  ],
+  "runtime": {
+    "manifest_candidate_exact": true,
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "binary_mtime_verified_at": "2026-11-29T11:04:53Z",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "status": "blocked_before_launch",
+    "reason": "shared /tmp/dsh53-runtime-lock continuously owned by other fleet53 lanes during atomic observations; no lock stolen and no process launched"
+  },
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "defects.json",
+    "evidence.md",
+    "integration-wiring-scan.json",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-attempt-1.txt",
+    "runtime-lock-attempt-2.txt",
+    "runtime-lock-attempt-3.txt",
+    "runtime-lock-status.json",
+    "scan_integration.py",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json",
+    "result.json"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false
+  },
+  "cleanup": {
+    "completed_at": "2026-11-29T11:10:45.121458Z",
+    "removed_temp": [
+      "/tmp/dsh53-wsl-src"
+    ]
+  },
+  "summary": "FAIL: all 15 fleet45/fleet48 workspace-search/locale/row-geometry defects remain residual at exact candidate 6839679c (D5 and D15 changed/partially fixed only). Locale dictionaries are byte-identical and no renderable sidebarFiles raw key is missing, but Unicode input, empty-hint/incomplete/failure/pending wiring, noWorkspace, result counts, fallback semantics, nested row fill geometry, Unicode collation/highlighting, ripgrep backend parity, and refresh row retention still diverge. Runtime GUI was blocked by serialized lock contention; exact-source mechanical evidence is in evidence.md/defects.json.",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00"
+}

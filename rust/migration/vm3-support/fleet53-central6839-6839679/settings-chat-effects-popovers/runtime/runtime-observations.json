@@ -1,0 +1,30 @@
+{
+ "generated_at": "2026-11-29T11:08:33.282510Z",
+ "lock": "/tmp/dsh53-runtime-lock",
+ "attempts": [
+  {
+   "at": "2026-11-29T11:01:13Z",
+   "result": "busy",
+   "owner": "lane=commands-goal-plan-permission-residual pid=96307 acquired_at=2026-11-29T10:59:24Z"
+  },
+  {
+   "at": "2026-11-29T11:01:45Z",
+   "result": "busy",
+   "owner": "lane=memory-payload-node-attribution pid=4442 acquired=2026-11-29T11:01:18Z"
+  }
+ ],
+ "acquired": false,
+ "launch_at": "",
+ "screenshot_time": "",
+ "processes_launched": [],
+ "conclusion": "runtime interaction blocked; no stale or alternative binary used",
+ "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+ "binary_verification": "sha256/size exact; mtime caveat recorded in runtime/binary-verification.json",
+ "runtime_status": "blocked",
+ "blocked_reason": "shared runtime lock remained continuously owned by other fleet53 lanes during validation; a short mkdir waiter was stopped before acquisition to avoid lock leakage",
+ "lock_window": "not acquired",
+ "product_process_launched_by_lane": false,
+ "runtime_behavior_claims": "none; all defect conclusions are exact-candidate static/oracle evidence",
+ "lockwait_cleanup": "pid 56329 killed before it acquired; /tmp/dsh53-sce-lock-acquired absent"
+}

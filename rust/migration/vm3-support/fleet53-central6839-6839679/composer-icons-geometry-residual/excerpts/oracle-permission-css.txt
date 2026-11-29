@@ -1,0 +1,13 @@
+--- lines 87-97 ---
+   87	/* Narrow composer: mode text collapses while icons stay visible.
+   88	   Only triggers that actually carry a mode glyph drop their label —
+   89	   a host-configured mode without one keeps its text as the sole identifier.
+   90	   The 460px cut is the point where the row (attach + modes + model + send)
+   91	   starts squeezing labels; the container is the composer row (InputBar .row —
+   92	   anonymous query because CSS modules hash container-names per module). */
+   93	@container (max-width: 460px) {
+   94	  .triggerIcon ~ .triggerLabel {
+   95	    display: none;
+   96	  }
+   97	}
+

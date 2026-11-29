@@ -1,0 +1,183 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/crates/client/ui-attachment/src/units/u146a/view.rs lines 1-180
+
+    1	use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc, time::Duration};
+    2	
+    3	use dsh_ui_prelude::{
+    4	    ActiveTheme, FocusRing, Locale,
+    5	    components::truncated,
+    6	    gpui::{
+    7	        self, Animation, AnimationExt, AnyElement, App, Context, Div, ElementId, Entity,
+    8	        EventEmitter, FocusHandle, Hsla, Image, ImageFormat, ImageSource, IntoElement,
+    9	        KeyDownEvent, ObjectFit, Render, ScrollHandle, SharedString, Stateful, Subscription, Task,
+   10	        Window, canvas, div, img, point, prelude::*, px, relative, rgb,
+   11	    },
+   12	    icon,
+   13	};
+   14	
+   15	use super::artwork::{UPLOAD_DISABLED_ILLUSTRATION, UPLOAD_ILLUSTRATION};
+   16	
+   17	use super::{
+   18	    Drag, Dropped, FileCardState, FileType, ImageLoader, ImageVariant, Intake, MessageImageModel,
+   19	    MessageImageSpec, ObjectPosition, Surface, classify_file_type, copy::message, file_card_meta,
+   20	    image_variant, message_image_key, page_behavior, rail_edges, rail_page_distance, single_fit,
+   21	};
+   22	
+   23	#[derive(Clone, Copy, Debug, PartialEq)]
+   24	pub enum Upload {
+   25	    Ready,
+   26	    Loading(Option<f32>),
+   27	    Failed { retryable: bool },
+   28	}
+   29	
+   30	pub struct Attachment {
+   31	    pub id: String,
+   32	    pub name: String,
+   33	    /// Owner-supplied detail override. An empty value derives the FileCard meta line.
+   34	    pub detail: String,
+   35	    pub image: bool,
+   36	    pub thumbnail: Option<ImageSource>,
+   37	    pub original: Option<ImageSource>,
+   38	    pub upload: Upload,
+   39	    pub bytes: Option<f64>,
+   40	    pub width: Option<u32>,
+   41	    pub height: Option<u32>,
+   42	    /// Localized Host refusal text. A refusal is not retryable and does not open a preview.
+   43	    pub refusal: Option<String>,
+   44	}
+   45	
+   46	impl Attachment {
+   47	    pub fn file(
+   48	        id: impl Into<String>,
+   49	        name: impl Into<String>,
+   50	        bytes: f64,
+   51	        upload: Upload,
+   52	    ) -> Self {
+   53	        Self {
+   54	            id: id.into(),
+   55	            name: name.into(),
+   56	            detail: String::new(),
+   57	            image: false,
+   58	            thumbnail: None,
+   59	            original: None,
+   60	            upload,
+   61	            bytes: Some(bytes),
+   62	            width: None,
+   63	            height: None,
+   64	            refusal: None,
+   65	        }
+   66	    }
+   67	
+   68	    /// Project one message-gallery entry after its authorized URL has resolved.
+   69	    /// Durable history uses that same original URL for the thumbnail and lightbox,
+   70	    /// exactly like the React renderer; a pending or failed read has no source.
+   71	    pub fn message_image(
+   72	        spec: &MessageImageSpec,
+   73	        index: usize,
+   74	        source: Option<ImageSource>,
+   75	        load_failed: bool,
+   76	        fallback_label: &str,
+   77	    ) -> Self {
+   78	        let key = message_image_key(spec, index);
+   79	        let (width, height) = spec.dimensions().unwrap_or((0, 0));
+   80	        let upload = if source.is_some() {
+   81	            Upload::Ready
+   82	        } else if load_failed {
+   83	            Upload::Failed { retryable: true }
+   84	        } else {
+   85	            Upload::Loading(None)
+   86	        };
+   87	        Self {
+   88	            id: key,
+   89	            name: spec.label(fallback_label).to_owned(),
+   90	            detail: String::new(),
+   91	            image: true,
+   92	            thumbnail: source.clone(),
+   93	            original: source,
+   94	            upload,
+   95	            bytes: None,
+   96	            width: (width != 0).then_some(width),
+   97	            height: (height != 0).then_some(height),
+   98	            refusal: None,
+   99	        }
+  100	    }
+  101	
+  102	    pub fn image(
+  103	        id: impl Into<String>,
+  104	        name: impl Into<String>,
+  105	        thumbnail: ImageSource,
+  106	        original: ImageSource,
+  107	        upload: Upload,
+  108	    ) -> Self {
+  109	        Self {
+  110	            id: id.into(),
+  111	            name: name.into(),
+  112	            detail: String::new(),
+  113	            image: true,
+  114	            thumbnail: Some(thumbnail.clone()),
+  115	            original: Some(original),
+  116	            upload,
+  117	            bytes: None,
+  118	            width: None,
+  119	            height: None,
+  120	            refusal: None,
+  121	        }
+  122	    }
+  123	}
+  124	
+  125	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  126	pub enum Presentation {
+  127	    Composer,
+  128	    Gallery { align_end: bool, tiles: bool },
+  129	    ThumbnailGallery { align_end: bool },
+  130	}
+  131	
+  132	#[derive(Debug, PartialEq, Eq)]
+  133	pub enum AttachmentEvent {
+  134	    Retry(String),
+  135	    Remove(String),
+  136	}
+  137	
+  138	pub struct AttachmentView {
+  139	    surface: Surface,
+  140	    items: Vec<Attachment>,
+  141	    presentation: Presentation,
+  142	    locale: Locale,
+  143	    accepting: bool,
+  144	    limits: Option<(usize, String)>,
+  145	    preview_focus: FocusHandle,
+  146	    return_focus: Option<FocusHandle>,
+  147	    rail_scroll: ScrollHandle,
+  148	    item_count: Option<usize>,
+  149	    reveal_end: bool,
+  150	    reduced_motion: bool,
+  151	    page_sequence: usize,
+  152	    page_task: Option<Task<()>>,
+  153	}
+  154	
+  155	impl EventEmitter<AttachmentEvent> for AttachmentView {}
+  156	
+  157	impl AttachmentView {
+  158	    pub fn new(presentation: Presentation, locale: Locale, cx: &mut Context<Self>) -> Self {
+  159	        Self {
+  160	            surface: Surface::default(),
+  161	            items: Vec::new(),
+  162	            presentation,
+  163	            locale,
+  164	            accepting: false,
+  165	            limits: None,
+  166	            preview_focus: cx.focus_handle(),
+  167	            return_focus: None,
+  168	            rail_scroll: ScrollHandle::new(),
+  169	            item_count: None,
+  170	            reveal_end: false,
+  171	            reduced_motion: false,
+  172	            page_sequence: 0,
+  173	            page_task: None,
+  174	        }
+  175	    }
+  176	
+  177	    pub fn project(
+  178	        &mut self,
+  179	        items: Vec<Attachment>,
+  180	        locale: Locale,

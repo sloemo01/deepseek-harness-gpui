@@ -1,0 +1,521 @@
+ 13600	            .collect();
+ 13601	        let prompt_mode = composer_prompt_mode(input_mode);
+ 13602	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+ 13603	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+ 13604	            let _ = accept_tx.send(());
+ 13605	        });
+ 13606	        let submission = self.runtime.update(cx, |runtime, _| {
+ 13607	            runtime.begin_text_submission(
+ 13608	                body,
+ 13609	                prompt_mode,
+ 13610	                echo_attachments,
+ 13611	                attachment_parts,
+ 13612	                Some(on_accept),
+ 13613	            )
+ 13614	        });
+ 13615	        let Some(submission) = submission else {
+ 13616	            cx.notify();
+ 13617	            return;
+ 13618	        };
+ 13619	        self.composer_submitting = true;
+ 13620	        self.composer_submit_gate.set(false);
+ 13621	        cx.notify();
+ 13622	        let runtime_entity = self.runtime.clone();
+ 13623	        let composer = self.composer.clone();
+ 13624	        let runtime_handle = self.runtime_handle.clone();
+ 13625	        cx.spawn(async move |this, cx| {
+ 13626	            let generation = submission.generation;
+ 13627	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13628	            runtime_handle.spawn(async move {
+ 13629	                let (completion_tx, completion_rx) =
+ 13630	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+ 13631	                tokio::spawn(async move {
+ 13632	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+ 13633	                });
+ 13634	                let outcome = tokio::select! {
+ 13635	                    completed = completion_rx => match completed {
+ 13636	                        Ok(result) => ComposerAdmission::Completed(result),
+ 13637	                        Err(_) => ComposerAdmission::TransportDropped,
+ 13638	                    },
+ 13639	                    accepted = accept_rx.recv() => match accepted {
+ 13640	                        Some(()) => ComposerAdmission::Accepted,
+ 13641	                        None => ComposerAdmission::AcceptChannelClosed,
+ 13642	                    },
+ 13643	                };
+ 13644	                let _ = done_tx.send(outcome);
+ 13645	            });
+ 13646	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+ 13647	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+ 13648	            let mut failure = None;
+ 13649	            match &outcome {
+ 13650	                ComposerAdmission::Completed(result) => match result {
+ 13651	                    Ok(value) => admitted = value.accepted,
+ 13652	                    Err(error) => failure = Some(error.to_string()),
+ 13653	                },
+ 13654	                ComposerAdmission::AcceptChannelClosed => {
+ 13655	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+ 13656	                }
+ 13657	                ComposerAdmission::TransportDropped => {
+ 13658	                    failure = Some("Host prompt admission ended without a result".to_owned());
+ 13659	                }
+ 13660	                ComposerAdmission::Accepted => {}
+ 13661	            }
+ 13662	            if !admitted && failure.is_none() {
+ 13663	                failure = Some("Host prompt admission was not accepted".to_owned());
+ 13664	            }
+ 13665	            if let Some(message) = failure {
+ 13666	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13667	                    if runtime.owns_session_generation(generation) {
+ 13668	                        runtime.error = Some(message);
+ 13669	                        cx.notify();
+ 13670	                    }
+ 13671	                });
+ 13672	            }
+ 13673	            let _ = this.update(cx, |this, cx| {
+ 13674	                this.composer_submitting = false;
+ 13675	                this.composer_submit_gate.set(true);
+ 13676	                if admitted && this.composer_draft_text(cx) == draft_text {
+ 13677	                    this.clear_ready_composer_attachments(cx);
+ 13678	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+ 13679	                    composer.update(cx, |bar, cx| {
+ 13680	                        bar.editor().update(cx, |input, cx| {
+ 13681	                            input.set_draft(Draft::new(""), cx);
+ 13682	                        });
+ 13683	                    });
+ 13684	                }
+ 13685	                cx.notify();
+ 13686	            });
+ 13687	        })
+ 13688	        .detach();
+ 13689	    }
+ 13690	
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+ 13706	
+ 13707	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13708	        // Exact retry is owned by the input object model's empty submission path.
+ 13709	        // Until that shell is installed the native bar does not advertise retry
+ 13710	        // (`retry_available` remains false), so this event is unreachable.
+ 13711	    }
+ 13712	
+ 13713	    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+ 13714	        let draft = self.composer_draft_text(cx);
+ 13715	        if detect_trigger(
+ 13716	            &draft,
+ 13717	            draft.len(),
+ 13718	            TriggerGuard {
+ 13719	                tier: GuardTier::Plain,
+ 13720	            },
+ 13721	        )
+ 13722	        .is_some()
+ 13723	        {
+ 13724	            cx.notify();
+ 13725	            return;
+ 13726	        }
+ 13727	        let mut next = draft;
+ 13728	        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+ 13729	            next.push(' ');
+ 13730	        }
+ 13731	        next.push('/');
+ 13732	        self.composer.update(cx, |bar, cx| {
+ 13733	            bar.editor().update(cx, |input, cx| {
+ 13734	                input.set_draft(Draft::new(&next), cx);
+ 13735	            });
+ 13736	        });
+ 13737	        cx.notify();
+ 13738	    }
+ 13739	
+ 13740	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+ 13741	        self.terminal_sidebar.toggle_expanded();
+ 13742	        cx.notify();
+ 13743	    }
+ 13744	
+ 13745	    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+ 13746	        self.open_terminal(None, window, cx);
+ 13747	    }
+ 13748	
+ 13749	    fn open_terminal(
+ 13750	        &mut self,
+ 13751	        shell_path: Option<String>,
+ 13752	        window: &mut Window,
+ 13753	        cx: &mut Context<Self>,
+ 13754	    ) {
+ 13755	        self.sync_terminal_session();
+ 13756	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13757	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13758	            self.terminal_sidebar.layout.expanded = true;
+ 13759	            self.terminal_sidebar.hidden = false;
+ 13760	            cx.notify();
+ 13761	            return;
+ 13762	        };
+ 13763	        let guide_key = self
+ 13764	            .active_right_tab()
+ 13765	            .filter(|tab| tab.guide)
+ 13766	            .map(|tab| occurrence_key(&tab));
+ 13767	        let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
+ 13768	        if let Some(shell) = shell.as_deref() {
+ 13769	            service.select_shell(shell);
+ 13770	        }
+ 13771	        let content_id = uuid::Uuid::new_v4().to_string();
+ 13772	        let key = self.terminal_sidebar.open_content(
+ 13773	            "terminal",
+ 13774	            Some(format!("sidebar://terminal/{content_id}")),
+ 13775	            Some(content_id.clone()),
+ 13776	            None,
+ 13777	        );
+ 13778	        let session = self.terminal_sidebar.session_id.clone();
+ 13779	        let view = service.view(&session, &key, &content_id, None, shell);
+ 13780	        self.terminal_views
+ 13781	            .insert((session.clone(), key.clone()), Arc::clone(&view));
+ 13782	        self.terminal_presentations
+ 13783	            .entry((session, key.clone()))
+ 13784	            .or_default()
+ 13785	            .mount(&view);
+ 13786	        self.terminal_error = None;
+ 13787	        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13788	        if let Some(guide_key) = guide_key {
+ 13789	            self.terminal_sidebar.close(&guide_key);
+ 13790	            self.terminal_sidebar.layout.expanded = true;
+ 13791	            self.terminal_sidebar.hidden = false;
+ 13792	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13793	        }
+ 13794	        self.sync_terminal_retention();
+ 13795	        self.ensure_terminal_watch();
+ 13796	        window.focus(&self.terminal_focus);
+ 13797	        cx.notify();
+ 13798	    }
+ 13799	
+ 13800	    fn ensure_terminal_service(&mut self, cx: &mut Context<Self>) -> Option<Arc<ClientTerminals>> {
+ 13801	        if self.terminals.is_none() {
+ 13802	            self.terminals = self.runtime.read(cx).terminals.clone();
+ 13803	        }
+ 13804	        self.terminals.clone()
+ 13805	    }
+ 13806	
+ 13807	    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+ 13808	    /// dismissal invalidates late completion instead of publishing stale state.
+ 13809	    fn request_terminal_shells(&mut self, cx: &mut Context<Self>) {
+ 13810	        let Some(service) = self.ensure_terminal_service(cx) else {
+ 13811	            self.terminal_error = Some("Host terminal controller is not connected".into());
+ 13812	            self.terminal_shells_requested = false;
+ 13813	            return;
+ 13814	        };
+ 13815	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13816	            cancellation.abort("terminal shell menu superseded");
+ 13817	        }
+ 13818	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13819	        let generation = self.terminal_shells_generation;
+ 13820	        let cancellation = TerminalCancelToken::new();
+ 13821	        self.terminal_shell_cancellation = Some(cancellation.clone());
+ 13822	        self.terminal_shells_requested = true;
+ 13823	        self.terminal_error = None;
+ 13824	        let session = self.terminal_sidebar.session_id.clone();
+ 13825	        let request_cancellation = cancellation.clone();
+ 13826	        cx.spawn(async move |entity, cx| {
+ 13827	            let result = service.launch_shells(&session, &request_cancellation).await;
+ 13828	            let _ = entity.update(cx, |this, cx| {
+ 13829	                if this.terminal_shells_generation != generation || cancellation.is_aborted() {
+ 13830	                    return;
+ 13831	                }
+ 13832	                match result {
+ 13833	                    Ok(choices) => {
+ 13834	                        this.terminal_shells = bounded_terminal_shells(choices.shells);
+ 13835	                        this.terminal_selected_shell = choices.selected_shell;
+ 13836	                        this.terminal_error = None;
+ 13837	                    }
+ 13838	                    Err(error) => {
+ 13839	                        this.terminal_error = Some(error);
+ 13840	                    }
+ 13841	                }
+ 13842	                this.terminal_shells_requested = false;
+ 13843	                this.terminal_shell_cancellation = None;
+ 13844	                cx.notify();
+ 13845	            });
+ 13846	        })
+ 13847	        .detach();
+ 13848	    }
+ 13849	
+ 13850	    fn close_terminal_shell_menu(&mut self) {
+ 13851	        if !self.terminal_shell_menu_open {
+ 13852	            return;
+ 13853	        }
+ 13854	        self.terminal_shell_menu_open = false;
+ 13855	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13856	            cancellation.abort("terminal shell menu closed");
+ 13857	        }
+ 13858	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13859	        self.terminal_shells_requested = false;
+ 13860	    }
+ 13861	
+ 13862	    fn sync_terminal_session(&mut self) {
+ 13863	        let session = self.session_id.0.clone();
+ 13864	        if self.terminal_sidebar.session_id == session {
+ 13865	            return;
+ 13866	        }
+ 13867	        let previous = self.terminal_sidebar.session_id.clone();
+ 13868	        self.terminal_layouts
+ 13869	            .insert(previous, self.terminal_sidebar.layout.clone());
+ 13870	        self.terminal_sidebar.layout = self.terminal_layouts.remove(&session).unwrap_or_default();
+ 13871	        self.terminal_sidebar.session_id = session;
+ 13872	        self.terminal_sidebar.hidden = !self.terminal_sidebar.layout.expanded;
+ 13873	        self.sync_terminal_retention();
+ 13874	    }
+ 13875	
+ 13876	    fn terminal_content_for_key(&self, key: &str) -> Option<String> {
+ 13877	        let panes = [&self.terminal_sidebar.layout.primary]
+ 13878	            .into_iter()
+ 13879	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13880	            .chain(self.terminal_sidebar.layout.floating.values());
+ 13881	        for pane in panes {
+ 13882	            if let Some(tab) = pane.tabs.iter().find(|tab| occurrence_key(tab) == key) {
+ 13883	                return tab.content_key.clone();
+ 13884	            }
+ 13885	        }
+ 13886	        None
+ 13887	    }
+ 13888	
+ 13889	    fn ensure_terminal_view(&mut self, key: &str) -> Option<Arc<TerminalView>> {
+ 13890	        let session = self.terminal_sidebar.session_id.clone();
+ 13891	        let cache_key = (session.clone(), key.to_owned());
+ 13892	        if let Some(view) = self.terminal_views.get(&cache_key) {
+ 13893	            return Some(Arc::clone(view));
+ 13894	        }
+ 13895	        let content_id = self.terminal_content_for_key(key)?;
+ 13896	        let service = self.terminals.clone()?;
+ 13897	        let view = service.view(&session, key, &content_id, None, None);
+ 13898	        self.terminal_views
+ 13899	            .insert(cache_key.clone(), Arc::clone(&view));
+ 13900	        self.terminal_presentations
+ 13901	            .entry(cache_key)
+ 13902	            .or_default()
+ 13903	            .mount(&view);
+ 13904	        Some(view)
+ 13905	    }
+ 13906	
+ 13907	    fn select_terminal_tab(&mut self, key: &str) {
+ 13908	        if self
+ 13909	            .terminal_sidebar
+ 13910	            .layout
+ 13911	            .primary
+ 13912	            .tabs
+ 13913	            .iter()
+ 13914	            .any(|tab| occurrence_key(tab) == key)
+ 13915	        {
+ 13916	            self.terminal_sidebar.layout.primary.active = Some(key.into());
+ 13917	        } else if let Some(secondary) = &mut self.terminal_sidebar.layout.secondary
+ 13918	            && secondary.tabs.iter().any(|tab| occurrence_key(tab) == key)
+ 13919	        {
+ 13920	            secondary.active = Some(key.into());
+ 13921	        } else {
+ 13922	            for pane in self.terminal_sidebar.layout.floating.values_mut() {
+ 13923	                if pane.tabs.iter().any(|tab| occurrence_key(tab) == key) {
+ 13924	                    pane.active = Some(key.into());
+ 13925	                    break;
+ 13926	                }
+ 13927	            }
+ 13928	        }
+ 13929	        if self
+ 13930	            .right_tab(key)
+ 13931	            .is_some_and(|tab| tab.id == "terminal" || tab.page == "terminal")
+ 13932	        {
+ 13933	            let _ = self.ensure_terminal_view(key);
+ 13934	        }
+ 13935	    }
+ 13936	
+ 13937	    fn close_terminal_tab(&mut self, key: &str) {
+ 13938	        let session = self.terminal_sidebar.session_id.clone();
+ 13939	        let kind = self.right_tab(key).map(|tab| tab.id);
+ 13940	        let content_id = self.terminal_content_for_key(key);
+ 13941	        if kind.as_deref() == Some("terminal")
+ 13942	            && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+ 13943	        {
+ 13944	            service.close(&session, key, &content_id, None);
+ 13945	        }
+ 13946	        if kind.as_deref() == Some("browser") {
+ 13947	            self.browser_store.borrow_mut().forget(key);
+ 13948	        }
+ 13949	        self.browser_views.remove(key);
+ 13950	        if self.right_tab_menu.as_deref() == Some(key) {
+ 13951	            self.right_tab_menu = None;
+ 13952	        }
+ 13953	        if self
+ 13954	            .terminal_rename
+ 13955	            .as_ref()
+ 13956	            .is_some_and(|(rename_key, _, _)| rename_key == key)
+ 13957	        {
+ 13958	            self.terminal_rename = None;
+ 13959	        }
+ 13960	        if let Some(presentation) = self
+ 13961	            .terminal_presentations
+ 13962	            .get_mut(&(session.clone(), key.to_owned()))
+ 13963	        {
+ 13964	            presentation.unmount();
+ 13965	        }
+ 13966	        self.terminal_presentations
+ 13967	            .remove(&(session.clone(), key.to_owned()));
+ 13968	        self.terminal_views
+ 13969	            .remove(&(session.clone(), key.to_owned()));
+ 13970	        self.terminal_scrolls.remove(&(session, key.to_owned()));
+ 13971	        self.terminal_sidebar.close(key);
+ 13972	        self.sync_terminal_retention();
+ 13973	    }
+ 13974	
+ 13975	    fn right_tab_closeable(&self, key: &str) -> bool {
+ 13976	        let Some(tab) = self.right_tab(key) else {
+ 13977	            return false;
+ 13978	        };
+ 13979	        if !(tab.guide || tab.id == "guide") {
+ 13980	            return true;
+ 13981	        }
+ 13982	        let docked_count = [&self.terminal_sidebar.layout.primary]
+ 13983	            .into_iter()
+ 13984	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13985	            .map(|pane| pane.tabs.len())
+ 13986	            .sum::<usize>();
+ 13987	        docked_count != 1
+ 13988	    }
+ 13989	
+ 13990	    fn right_tab(&self, key: &str) -> Option<SidebarTabState> {
+ 13991	        [&self.terminal_sidebar.layout.primary]
+ 13992	            .into_iter()
+ 13993	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13994	            .chain(self.terminal_sidebar.layout.floating.values())
+ 13995	            .flat_map(|pane| pane.tabs.iter())
+ 13996	            .find(|tab| occurrence_key(tab) == key)
+ 13997	            .cloned()
+ 13998	    }
+ 13999	
+ 14000	    fn active_right_tab(&self) -> Option<SidebarTabState> {
+ 14001	        let layout = &self.terminal_sidebar.layout;
+ 14002	        layout
+ 14003	            .primary
+ 14004	            .active
+ 14005	            .as_deref()
+ 14006	            .and_then(|key| self.right_tab(key))
+ 14007	            .or_else(|| {
+ 14008	                layout
+ 14009	                    .secondary
+ 14010	                    .as_ref()
+ 14011	                    .and_then(|pane| pane.active.as_deref())
+ 14012	                    .and_then(|key| self.right_tab(key))
+ 14013	            })
+ 14014	            .or_else(|| {
+ 14015	                layout
+ 14016	                    .floating
+ 14017	                    .values()
+ 14018	                    .filter_map(|pane| pane.active.as_deref())
+ 14019	                    .find_map(|key| self.right_tab(key))
+ 14020	            })
+ 14021	    }
+ 14022	
+ 14023	    fn right_pane(&self, pane_id: &str) -> Option<SidebarPaneState> {
+ 14024	        if self.terminal_sidebar.layout.primary.id == pane_id {
+ 14025	            return Some(self.terminal_sidebar.layout.primary.clone());
+ 14026	        }
+ 14027	        if let Some(secondary) = &self.terminal_sidebar.layout.secondary
+ 14028	            && secondary.id == pane_id
+ 14029	        {
+ 14030	            return Some(secondary.clone());
+ 14031	        }
+ 14032	        self.terminal_sidebar.layout.floating.get(pane_id).cloned()
+ 14033	    }
+ 14034	
+ 14035	    fn right_tab_in_pane(&self, pane: &SidebarPaneState) -> Option<SidebarTabState> {
+ 14036	        pane.active
+ 14037	            .as_deref()
+ 14038	            .and_then(|key| pane.tabs.iter().find(|tab| occurrence_key(tab) == key))
+ 14039	            .cloned()
+ 14040	    }
+ 14041	
+ 14042	    fn terminal_for_key(&mut self, key: &str) -> Option<(String, Arc<TerminalView>)> {
+ 14043	        let tab = self.right_tab(key)?;
+ 14044	        if tab.id != "terminal" && tab.page != "terminal" {
+ 14045	            return None;
+ 14046	        }
+ 14047	        let view = self.ensure_terminal_view(key)?;
+ 14048	        Some((key.to_owned(), view))
+ 14049	    }
+ 14050	
+ 14051	    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+ 14052	        let tab = self.active_right_tab()?;
+ 14053	        let key = occurrence_key(&tab);
+ 14054	        self.terminal_for_key(&key)
+ 14055	    }
+ 14056	
+ 14057	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 14058	        let existing = [&self.terminal_sidebar.layout.primary]
+ 14059	            .into_iter()
+ 14060	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14061	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14062	            .flat_map(|pane| pane.tabs.iter())
+ 14063	            .find(|tab| tab.id == kind)
+ 14064	            .map(occurrence_key);
+ 14065	        if let Some(key) = existing {
+ 14066	            self.select_terminal_tab(&key);
+ 14067	            self.terminal_sidebar.layout.expanded = true;
+ 14068	            self.terminal_sidebar.hidden = false;
+ 14069	            return key;
+ 14070	        }
+ 14071	        let guide_key = self
+ 14072	            .active_right_tab()
+ 14073	            .filter(|tab| tab.guide)
+ 14074	            .map(|tab| occurrence_key(&tab));
+ 14075	        let content = uuid::Uuid::new_v4().to_string();
+ 14076	        let key = self.terminal_sidebar.open_content(
+ 14077	            kind,
+ 14078	            Some(format!("sidebar://{kind}/{content}")),
+ 14079	            Some(content),
+ 14080	            Some(title),
+ 14081	        );
+ 14082	        if let Some(guide_key) = guide_key {
+ 14083	            self.terminal_sidebar.close(&guide_key);
+ 14084	            self.terminal_sidebar.layout.expanded = true;
+ 14085	            self.terminal_sidebar.hidden = false;
+ 14086	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 14087	        }
+ 14088	        key
+ 14089	    }
+ 14090	
+ 14091	    fn open_files_page(&mut self) -> String {
+ 14092	        self.files_open = true;
+ 14093	        self.open_dock_page("files", "Files".into())
+ 14094	    }
+ 14095	
+ 14096	    fn open_browser_page(&mut self) -> String {
+ 14097	        self.open_dock_page("browser", "Browser".into())
+ 14098	    }
+ 14099	
+ 14100	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 14101	        if let Some(view) = self.browser_views.get(key) {
+ 14102	            return view.clone();
+ 14103	        }
+ 14104	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 14105	        let controller = BrowserController::new(
+ 14106	            key,
+ 14107	            "https://app.deepseek.local",
+ 14108	            initial,
+ 14109	            self.browser_store.clone(),
+ 14110	        );
+ 14111	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 14112	        self.browser_views.insert(key.to_owned(), view.clone());
+ 14113	        view
+ 14114	    }
+ 14115	
+ 14116	    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+ 14117	    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+ 14118	    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+ 14119	        let Some((key, view)) = self.terminal_for_key(key) else {
+ 14120	            return;

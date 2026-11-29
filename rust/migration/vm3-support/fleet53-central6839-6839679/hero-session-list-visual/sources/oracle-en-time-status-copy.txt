@@ -1,0 +1,17 @@
+   265	  'toast.readingFailed': 'Could not confirm reading state. Try again.',
+   266	  'hover.created': 'Created {time}',
+   267	  'hover.copied': 'Copied',
+   268	  'date.ymd': '{y}-{m}-{d}',
+   269	  'time.now': 'now',
+   270	  'time.minutes': '{n}min',
+   271	  'time.hours': '{n}h',
+   272	  'time.days': '{n}d',
+   273	  'time.months': '{n}mo',
+   274	  'time.years': '{n}y',
+   275	  'time.ago': '{t} ago',
+   276	} satisfies Record<WorkspaceKey, string>
+   277	
+   278	/** Japanese copy, checked against the English keys. */
+   279	export const ja = {
+   280	  'defaultWorkspace.failed': 'デフォルトのワークスペースを作成できません。ワークスペースを選択してフォルダーを選んでください。',
+   281	  'draft.workspaceRequired': '先にワークスペースを選択してください。',

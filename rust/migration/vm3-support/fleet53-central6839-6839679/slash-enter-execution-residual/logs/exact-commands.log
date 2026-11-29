@@ -1,0 +1,15 @@
+# exact commands / read-only validation commands
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust
+python3 collect_static.py
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+python3 runtime_backend_probe.py
+
+# commit observations
+rust candidate exists: commit
+rust mutable HEAD (not evidence): 57a22bc1c9747bb065bf72aa8a7435697f503641
+typescript oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T11:05:41Z python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/slash-enter-execution-residual/runtime_backend_probe.py
+  (serialized /tmp/dsh53-runtime-lock probe; lock acquired 2026-11-29T11:13:01.632382Z; launched exact dsh desktop-host at 2026-11-29T11:13:01.632879Z; RPCs session/create, commands/list, commands/execute x3, session/events; lock released 2026-11-29T11:13:02.338826Z)

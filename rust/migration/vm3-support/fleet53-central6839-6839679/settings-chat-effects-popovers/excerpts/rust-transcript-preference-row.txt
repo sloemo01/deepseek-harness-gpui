@@ -1,0 +1,73 @@
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:70-100 at 6839679c8d6163bd9a392e397c242a1b385b661f
+    70	        TranscriptViewMode::Verbose => "settings.transcript.verbose",
+    71	    }
+    72	}
+    73	
+    74	fn timing_key(timing: CollapseTiming) -> &'static str {
+    75	    match timing {
+    76	        CollapseTiming::Completion => "settings.collapse.completion",
+    77	        CollapseTiming::NextInput => "settings.collapse.nextInput",
+    78	    }
+    79	}
+    80	
+    81	fn replies_key(replies: FoldedReplies) -> &'static str {
+    82	    match replies {
+    83	        FoldedReplies::All => "settings.foldedReplies.all",
+    84	        FoldedReplies::Final => "settings.foldedReplies.final",
+    85	    }
+    86	}
+    87	
+    88	impl TranscriptViewRowView {
+    89	    pub fn new(on_select: TranscriptSelectionHandler) -> Self {
+    90	        Self {
+    91	            mode: TranscriptViewMode::default(),
+    92	            collapse_timing: CollapseTiming::default(),
+    93	            folded_replies: FoldedReplies::default(),
+    94	            width: 1024.0,
+    95	            custom_titlebar: cfg!(target_os = "windows"),
+    96	            open: None,
+    97	            on_select,
+    98	        }
+    99	    }
+   100	
+
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:230-238 at 6839679c8d6163bd9a392e397c242a1b385b661f
+   230	                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+   231	                            this.open = None;
+   232	                            cx.notify();
+   233	                            if let Some(selection) =
+   234	                                TranscriptViewRowView::selection(preference, id)
+   235	                            {
+   236	                                (on_select)(selection, window, cx);
+   237	                            }
+   238	                        })),
+
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:291-318 at 6839679c8d6163bd9a392e397c242a1b385b661f
+   291	impl Render for TranscriptViewRowView {
+   292	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   293	        let mode = self.row(
+   294	            TranscriptPreference::Mode,
+   295	            "settings.transcript.title",
+   296	            "settings.transcript.description",
+   297	            mode_key(self.mode),
+   298	            cx,
+   299	        );
+   300	        let timing = self.row(
+   301	            TranscriptPreference::CollapseTiming,
+   302	            "settings.collapse.title",
+   303	            "settings.collapse.description",
+   304	            timing_key(self.collapse_timing),
+   305	            cx,
+   306	        );
+   307	        let mut rows = div().flex().flex_col().child(mode).child(timing);
+   308	        if self.mode != TranscriptViewMode::Verbose {
+   309	            rows = rows.child(self.row(
+   310	                TranscriptPreference::FoldedReplies,
+   311	                "settings.foldedReplies.title",
+   312	                "settings.foldedReplies.description",
+   313	                replies_key(self.folded_replies),
+   314	                cx,
+   315	            ));
+   316	        }
+   317	        rows
+   318	    }

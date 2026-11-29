@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-11-29T11:11:53.428764Z",
+  "lock_path": "/tmp/dsh53-runtime-lock",
+  "attempts": [
+    {
+      "artifact": "runtime-lock-attempt-1.txt",
+      "result": "mkdir failed; lock owned by another fleet53 lane"
+    },
+    {
+      "artifact": "runtime-lock-attempt-2.txt",
+      "result": "mkdir precondition failed/lock present; owned by another fleet53 lane"
+    },
+    {
+      "artifact": "runtime-lock-attempt-3.txt",
+      "result": "lock still present in final observation; owned by another fleet53 lane"
+    }
+  ],
+  "final_observation_owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n",
+  "process_launched": false,
+  "lock_stolen": false,
+  "runtime_status": "blocked_before_launch",
+  "reason": "serialized runtime lock continuously owned by other lanes during validation window; exact static evidence was sufficient to prove residuals"
+}

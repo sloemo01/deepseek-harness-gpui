@@ -1,0 +1,12 @@
+runtime-root-equivalence check at 2026-11-29T11:10:55Z
+dsh41_head=b083879aa394c7efcbc925df23c2cfb17b9e9e2d
+central_head=6839679c8d6163bd9a392e397c242a1b385b661f
+identical packages/goal
+identical packages/interaction/commands
+identical packages/interaction/permission-presets
+identical packages/plan
+identical packages/bundle
+identical packages/boot
+identical apps/cli
+identical apps/web
+identical vendor/cordis

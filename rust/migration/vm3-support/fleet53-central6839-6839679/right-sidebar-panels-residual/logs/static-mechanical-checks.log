@@ -1,0 +1,31 @@
+## production uses handle_loaded/handle_load_failed outside browser crate tests
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+
+## browser access strings in integrated app
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:89:use dsh_client_ui_chat::browser::{
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:252:use dsh_client_ui_sidebar_browser::units::u169b::{
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:774:                        dsh_client_ui_chat::browser::BrowserAssistantBlock::Text { text } => {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1314:    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:4692:    workspace_browser: Entity<WorkspaceBrowser>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:14096:    fn open_browser_page(&mut self) -> String {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16706:                                    } else if id.starts_with("browser:") {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16707:                                        this.open_browser_page();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:144:            eprintln!("sidebar browser: external open failed: {error}");
+
+## terminal missing integration
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:28:    MissingTerminal,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:38:            Self::MissingTerminal => "missingTerminal",
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:299:        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",

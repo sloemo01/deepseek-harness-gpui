@@ -1,0 +1,34 @@
+     1	/**
+     2	 * Outside-pointer dismissal for trigger-owned popovers (jobs list, Cordis
+     3	 * panel): while the surface is open, a pointerdown outside the root closes it.
+     4	 */
+     5	import { useEffect } from 'react'
+     6	import type { RefObject } from 'react'
+     7	
+     8	/**
+     9	 * Close an open popover when a pointerdown lands outside its root element.
+    10	 * @param root - element containing both the trigger and the open surface.
+    11	 * @param open - whether the surface is showing; false detaches the listener.
+    12	 * @param setOpen - state setter invoked with false on an outside pointerdown.
+    13	 * @param portal - surface portaled outside the root (a `document.body` dialog)
+    14	 * that also counts as inside; omit when the root contains the whole popover.
+    15	 */
+    16	export function useDismissOnOutsidePointer(
+    17	  root: RefObject<HTMLElement | null>,
+    18	  open: boolean,
+    19	  setOpen: (open: boolean) => void,
+    20	  portal?: RefObject<HTMLElement | null>,
+    21	): void {
+    22	  useEffect(() => {
+    23	    if (!open) return
+    24	    const closeOutside = (event: PointerEvent): void => {
+    25	      if (event.target instanceof Node
+    26	        && root.current?.contains(event.target) !== true
+    27	        && portal?.current?.contains(event.target) !== true) {
+    28	        setOpen(false)
+    29	      }
+    30	    }
+    31	    document.addEventListener('pointerdown', closeOutside)
+    32	    return () => { document.removeEventListener('pointerdown', closeOutside) }
+    33	  }, [root, open, setOpen, portal])
+    34	}

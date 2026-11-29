@@ -1,0 +1,53 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/tool-rows-residual",
+  "generated_at": "2026-11-29T11:17:19.295101Z",
+  "defect_count": 14,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "runtime_status": "fresh-binary launch and seeded-session click probe completed; screenshots document hydration outcome, while row verdicts remain static-mechanical",
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-014",
+    "TOOLROWS-015",
+    "TOOLROWS-016",
+    "TOOLROWS-017"
+  ],
+  "critical_defects": [
+    "TOOLROWS-010",
+    "TOOLROWS-014"
+  ],
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012",
+    "TOOLROWS-013",
+    "TOOLROWS-015",
+    "TOOLROWS-016"
+  ],
+  "minor_defects": [
+    "TOOLROWS-017"
+  ],
+  "pass_count": 4,
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "summary": "14 oracle-parity defects at exact 6839679c: all 9 fleet45 tool/activity-row defects remain residual/changed-not-fixed, and 5 post-fleet45 regressions affect single-file raw input, Auto Review denial, terminal row error state, ask_user_question rows, and running shimmer. Production still has zero render_chat/process-group integration. Runtime: fresh-binary launch and seeded-session click probe completed; screenshots document hydration outcome, while row verdicts remain static-mechanical."
+}

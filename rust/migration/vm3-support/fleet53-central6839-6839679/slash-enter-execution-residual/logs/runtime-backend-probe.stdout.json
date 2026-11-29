@@ -1,0 +1,241 @@
+{
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "manifest_size": 59119360,
+    "mtime_epoch": 1795949816.4489248,
+    "mtime_local": "2026-11-29T02:56:56.448925",
+    "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "sha256_matches": true,
+    "size": 59119360,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:05:41.904794Z"
+  },
+  "command_results": {
+    "compact_bare": {
+      "body": "not found",
+      "finished_utc": "2026-11-29T11:13:01.783270Z",
+      "started_utc": "2026-11-29T11:13:01.783032Z",
+      "status": 404
+    },
+    "goal_input": {
+      "body": "not found",
+      "finished_utc": "2026-11-29T11:13:01.782944Z",
+      "started_utc": "2026-11-29T11:13:01.782671Z",
+      "status": 404
+    },
+    "unknown": {
+      "body": "not found",
+      "finished_utc": "2026-11-29T11:13:01.783605Z",
+      "started_utc": "2026-11-29T11:13:01.783348Z",
+      "status": 404
+    }
+  },
+  "commands_list": {
+    "body": {
+      "result": {
+        "ok": true,
+        "value": []
+      },
+      "rpcId": "slash53-list",
+      "type": "server-response"
+    },
+    "finished_utc": "2026-11-29T11:13:01.782580Z",
+    "started_utc": "2026-11-29T11:13:01.782216Z",
+    "status": 200
+  },
+  "finished_utc": "2026-11-29T11:13:02.340050Z",
+  "host_events": [
+    {
+      "runId": "df088c54-f40f-4972-a3ff-c7ee9ea32ef0",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:60323"
+    }
+  ],
+  "host_url_present": true,
+  "launch": {
+    "argv": [
+      "/Users/devin/dsh-fleet53-runtime/dsh",
+      "desktop-host",
+      "/tmp/dsh53-slash-enter-runtime/install",
+      "/tmp/dsh53-slash-enter-runtime/home/profiles/desktop"
+    ],
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "launch_utc": "2026-11-29T11:13:01.632879Z",
+    "pid": 85955
+  },
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:05:41.905894Z",
+      "owner": "lane=stop-click-cancel-residual\npid=18931\nacquired_at=2026-11-29T11:05:39.700881Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:06:12.699743Z",
+      "owner": "lane=hero-session-list-visual pid=56643 token=1795950360186927000\nacquired=2026-11-29T11:06:12.618653Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:06:36.434245Z",
+      "owner": "lane=workspace-ownership-race\npid=91372\nacquired=2026-11-29T11:06:36Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:06:40.462641Z",
+      "owner": "lane=runtime-smoke-version-preview\npid=58125\nacquired=2026-11-29T11:06:40.115249Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:06:55.086919Z",
+      "owner": "lane=double-escape-cancel-residual\npid=47293\nacquired_at=2026-11-29T11:06:55.041037Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:07:26.885521Z",
+      "owner": "lane=composer-icons-geometry-residual\npid=49926\nacquired=2026-11-29T11:07:26.656161Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:07:41.524250Z",
+      "owner": "lane=commands-compact-export-feedback-residual\npid=50330\nacquired_at=2026-11-29T11:07:41Z\n",
+      "pid": "50330\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:07:58.668161Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:08:52.160353Z",
+      "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:09:00.747261Z",
+      "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n",
+      "pid": "49264"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:09:14.381251Z",
+      "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:09:29.513587Z",
+      "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n",
+      "pid": "53901"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:10:24.107613Z",
+      "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:10:43.831126Z",
+      "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:10:51.891819Z",
+      "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n",
+      "pid": "74658"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:11:51.428865Z",
+      "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:11:59.519118Z",
+      "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:12:09.113846Z",
+      "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n",
+      "pid": "73451"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:12:20.734971Z",
+      "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n",
+      "pid": "84917"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:12:34.369782Z",
+      "owner": "lane=bash-foreground-env-cwd\npid=65484\nacquired_at=2026-11-29T11:12:34.357158Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:12:37.405583Z",
+      "owner": "lane=attachment-picker-chips\npid=17357\nacquired=2026-11-29T11:12:37.400646Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:12:49.012946Z",
+      "owner": "lane=composer-icons-geometry-residual\npid=85090\nacquired=2026-11-29T11:12:48.585119Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh53-runtime-lock/pid'"
+    }
+  ],
+  "probe_kind": "desktop-host-unary-command-plane",
+  "runtime_status": "completed",
+  "session_create": {
+    "body": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-da06a0dc-cac5-422c-99df-55c0a469e873"
+        }
+      },
+      "rpcId": "slash53-create",
+      "type": "server-response"
+    },
+    "finished_utc": "2026-11-29T11:13:01.782049Z",
+    "started_utc": "2026-11-29T11:13:01.765780Z",
+    "status": 200
+  },
+  "session_events": {
+    "body": {
+      "result": {
+        "ok": true,
+        "value": {
+          "records": []
+        }
+      },
+      "rpcId": "slash53-events",
+      "type": "server-response"
+    },
+    "finished_utc": "2026-11-29T11:13:01.783991Z",
+    "started_utc": "2026-11-29T11:13:01.783714Z",
+    "status": 200
+  },
+  "session_id": "session-da06a0dc-cac5-422c-99df-55c0a469e873",
+  "started_utc": "2026-11-29T11:05:41.880437Z"
+}

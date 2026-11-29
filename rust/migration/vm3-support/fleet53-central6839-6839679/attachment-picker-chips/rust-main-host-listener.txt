@@ -1,0 +1,44 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/apps/dsh-gpui/src/main.rs lines 6625-6665
+
+ 6625	                    });
+ 6626	                }
+ 6627	                Timer::after(Duration::from_millis(50)).await;
+ 6628	            }
+ 6629	        })
+ 6630	        .detach();
+ 6631	    }
+ 6632	
+ 6633	    fn start_host_listener(&mut self, rx: mpsc::Receiver<HostEvent>, cx: &mut Context<Self>) {
+ 6634	        cx.spawn(async move |entity, cx| {
+ 6635	            loop {
+ 6636	                let mut events = Vec::new();
+ 6637	                while let Ok(event) = rx.try_recv() {
+ 6638	                    events.push(event);
+ 6639	                }
+ 6640	                let _ = entity.update(cx, |this, cx| {
+ 6641	                    this.drain_remote_connection_clipboard(cx);
+ 6642	                    if !events.is_empty() {
+ 6643	                        for event in events {
+ 6644	                            this.apply_host_event(event, cx);
+ 6645	                        }
+ 6646	                        cx.notify();
+ 6647	                    }
+ 6648	                });
+ 6649	                Timer::after(Duration::from_millis(50)).await;
+ 6650	            }
+ 6651	        })
+ 6652	        .detach();
+ 6653	    }
+ 6654	
+ 6655	    fn request_settings_describe(&mut self, cx: &mut Context<Self>) {
+ 6656	        if self.settings_loading {
+ 6657	            self.settings_describe_rerun = true;
+ 6658	            return;
+ 6659	        }
+ 6660	        self.settings_loading = true;
+ 6661	        self.settings_describe_rerun = false;
+ 6662	        self.settings_describe_generation = self.settings_describe_generation.saturating_add(1);
+ 6663	        let generation = self.settings_describe_generation;
+ 6664	        let bridge = self.host_bridge.clone();
+ 6665	        cx.spawn(async move |entity, cx| {

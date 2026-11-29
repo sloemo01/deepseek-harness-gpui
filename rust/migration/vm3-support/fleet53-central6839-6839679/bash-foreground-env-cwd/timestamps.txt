@@ -1,0 +1,19 @@
+# timestamps (UTC)
+candidate_commit=6839679c8d6163bd9a392e397c242a1b385b661f
+candidate_commit_time=2026-11-29T10:48:41Z  # 2026-11-29 02:48:41 -0800
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+binary_built_at=2026-11-29T10:56:56.692688+00:00
+binary_mtime_utc=2026-11-29T10:56:56.448925Z
+binary_first_verified_at=2026-11-29T11:08:10.059676Z
+binary_second_verified_at=2026-11-29T11:14:21.332244Z
+static_extracted_by=2026-11-29T11:08:00Z  # conservative upper bound; exact file mtimes are host-local
+runtime_probe1_started_at=2026-11-29T11:08:10.032800Z
+runtime_probe1_lock_acquired_at=2026-11-29T11:12:34.357158Z
+runtime_probe1_launch_at=2026-11-29T11:12:34.358506Z
+runtime_probe1_finished_at=2026-11-29T11:12:37.378440Z
+runtime_probe2_started_at=2026-11-29T11:14:21.309641Z
+runtime_probe2_launch_at=2026-11-29T11:15:47.784676Z
+runtime_probe2_process_finished_at=2026-11-29T11:15:49.325349Z
+runtime_probe2_finished_at=2026-11-29T11:15:49.326852Z
+artifact_finalization_at=2026-11-29T11:17:09Z
+screenshot_time=none  # headless validation lane; no GUI screenshot applicable

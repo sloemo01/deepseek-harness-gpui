@@ -1,0 +1,34 @@
+{
+  "fixed_or_stale_not_counted": [
+    {
+      "id": "GPUI-JOBS-COMPOSITION-ABSENT",
+      "classification": "fixed",
+      "evidence": "rust/apps/dsh/src/desktop.rs:187-205 now passes the booted profile ToolRegistry/agents into install_desktop_remote; rust/apps/web/src/backend.rs:2559-2574 uses profile tooling when present instead of the simplified native fallback. The original fleet52 direct default-options composition hole is closed."
+    },
+    {
+      "id": "JOBS-PRODUCTION-NOTICE-WIRING",
+      "classification": "fixed-structurally",
+      "evidence": "The production desktop composition now consumes the booted profile; tool-jobs plugin wiring at jobs_factories.rs:467-587 installs prompt section/controller/session observer/settlement subscriber/registrations. End-to-end notice runtime remains unverified because headless tool admission is empty and waiter defect remains."
+    },
+    {
+      "id": "BASH-TIMEOUT-PROMOTION-MISSING",
+      "classification": "fixed-structurally",
+      "evidence": "sandbox_factories.rs:2037-2072 registers foreground work and wait_on_bash_job implements promotion; production now composes this profile implementation."
+    },
+    {
+      "id": "PROC-PROCESS-GROUP-ESCAPE",
+      "classification": "fixed",
+      "evidence": "subprocess-local/src/local.rs:44-45 uses process_group(0), and local.rs:174-188 signals the process group. This addresses descendant escape, while SIGTERM grace remains a separate residual defect."
+    },
+    {
+      "id": "JOBS-KILL-LOCKOUT",
+      "classification": "fixed/stale-mechanism",
+      "evidence": "fleet45 mutex lockout is absent; sandbox_factories.rs:1491-1594 uses a cancellation token/shared execution and cancel hook calls process.kill()."
+    },
+    {
+      "id": "JOBS-BASH-OUTCOME-DETAIL",
+      "classification": "fixed",
+      "evidence": "sandbox_factories.rs:1447-1488 emits exit-code detail including zero and signal detail for kills."
+    }
+  ]
+}

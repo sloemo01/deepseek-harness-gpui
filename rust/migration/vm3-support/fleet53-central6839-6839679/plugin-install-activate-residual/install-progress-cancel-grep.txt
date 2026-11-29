@@ -1,0 +1,79 @@
+install/update event token occurrences in candidate manager
+==PLUGIN_MANAGER_INSTALL_LOG_EVENT==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+==PLUGIN_MANAGER_INSTALL_STATE_EVENT==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1089:                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1330:            PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1907:pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+==PLUGIN_MANAGER_UPDATE_STATE_EVENT==
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+
+operation_options
+   520	            return Ok(Vec::new());
+   521	        };
+   522	        let mut overlays = Vec::new();
+   523	        for file in bundle_patch_paths(package_dir, &bundle)? {
+   524	            if let Some(rows) = load_optional_patches("dsh", &file)? {
+   525	                overlays.push(rows);
+   526	            }
+   527	        }
+   528	        let rows = leaf_rows(&compose_entries(&overlays));
+   529	        Ok(rows
+   530	            .into_iter()
+   531	            .filter_map(|row| {
+   532	                let id = row.get("id").and_then(Value::as_str)?.to_owned();
+   533	                let module_name = row
+   534	                    .get("name")
+   535	                    .and_then(Value::as_str)
+   536	                    .unwrap_or("")
+   537	                    .to_owned();
+   538	                (!module_name.is_empty()).then_some(BundleRowInfo {
+   539	                    row_id: id,
+   540	                    module_name,
+   541	                    meta: None,
+   542	                    entry_id: None,
+   543	                })
+   544	            })
+   545	            .collect())
+   546	    }
+   547	
+   548	    fn bundle_row_ids(&self, name: &str) -> Vec<String> {
+   549	        let Ok(package_dir) = resolve_bundle_dir(
+   550	            "dsh",
+   551	            name,
+   552	            &self.config.install_anchor,
+   553	            &self.config.profile_dir,
+   554	        ) else {
+   555	            return Vec::new();
+   556	        };
+   557	        let Ok(manifest) = read_profile_manifest("dsh", &package_dir) else {
+   558	            return Vec::new();
+   559	        };
+   560	        self.declared_rows(&package_dir, &manifest)
+   561	            .map(|rows| rows.into_iter().map(|row| row.row_id).collect())
+   562	            .unwrap_or_default()
+   563	    }
+   564	
+   565	    /// Read installed, installation-provided, and injected Official catalog bundles.
+   566	    pub fn list_bundles(&self) -> Result<Vec<BundleInfo>, String> {
+   567	        let manifest = read_profile_manifest("dsh", &self.config.profile_dir)?;
+   568	        let selected = manifest.bundles();
+   569	        let recorded = direct_dependencies(&manifest);
+   570	        let installation: Value = serde_json::from_str(
+   571	            &fs::read_to_string(&self.config.install_anchor).map_err(|e| e.to_string())?,
+   572	        )
+   573	        .map_err(|e| e.to_string())?;
+   574	        let installation_dependencies = installation
+   575	            .get("dependencies")
+on_output in operations use
+91:    pub on_output: Option<Arc<dyn Fn(&str, InstallLogStream) + Send + Sync>>,
+112:            on_output: None,
+558:        let callback = options.on_output.clone();
+753:            if let Some(callback) = &options.on_output {
+811:        if let Some(callback) = &options.on_output {
+875:        if let Some(callback) = &options.on_output {
+919:        if let Some(callback) = &options.on_output {
+1020:                    if let Some(callback) = &options.on_output {
+1074:        if let Some(callback) = &options.on_output {
+1090:            if let Some(callback) = &options.on_output {
+1138:                if let Some(callback) = &options.on_output {

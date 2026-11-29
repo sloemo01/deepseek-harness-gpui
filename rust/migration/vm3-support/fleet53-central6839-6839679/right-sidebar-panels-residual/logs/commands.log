@@ -1,0 +1,61 @@
+# Exact command/evidence log — right-sidebar-panels-residual
+
+All commands were validation/evidence only. No cargo build, test suite, dependency install, source edit, commit, push, or PR command was run.
+
+## Artifact preparation
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-panels-residual/{screenshots,logs,excerpts,driver,runtime}
+```
+
+Driver files written under `driver/`:
+
+- `driver/macgui.py`
+- `driver/runtime_validate.py`
+- `driver/seed-settings.json`
+
+## Exact-candidate source extraction
+
+Representative extraction loop actually used for the committed excerpt files:
+
+```sh
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '16140,16820p' > excerpts/main-guide.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '16140,16290p' > excerpts/main-terminal-render.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13740,14120p' > excerpts/main-browser-actions.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '20590,21300p' > excerpts/main-keys-layout.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs | nl -ba > excerpts/browser-frame.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs | nl -ba > excerpts/browser-view.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs | nl -ba > excerpts/browser-controller.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs | nl -ba > excerpts/terminal-view.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/terminal-controller/src/units/u004c/client.rs | nl -ba > excerpts/terminal-client.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba > excerpts/terminal-model.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-right/src/units/u16a1/controller.rs | nl -ba > excerpts/right-controller.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-right/src/units/u16a1/layout.rs | nl -ba > excerpts/layout.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/layout/mod.rs | nl -ba > excerpts/ui-core-layout.txt
+```
+
+Additional mechanical checks (full output in `logs/static-mechanical-checks.log`) included exact-candidate greps for `browser.new`, `NewBrowser`, `TerminalBodyView`, `pending_requests`, browser/terminal actions, and keybinding strings.
+
+## Binary freshness verification and serialized runtime launch
+
+The runtime driver itself verified `/Users/devin/dsh-fleet53-runtime/build-manifest.json` and both sha256/size values before acquiring the GUI lock. Relevant actual invocation:
+
+```sh
+nohup /usr/bin/python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-panels-residual/driver/runtime_validate.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-panels-residual/logs/runtime-driver.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-panels-residual/logs/runtime-driver.stderr.log &
+```
+
+The driver then used only `/Users/devin/dsh-fleet53-runtime/dsh-gpui` with `DSH_DESKTOP_HOST=/Users/devin/dsh-fleet53-runtime/dsh`; temporary isolated state `/tmp/dsh53-right-sidebar-panels-runtime`; and mkdir lock `/tmp/dsh53-runtime-lock`. Exact GUI actions, click coordinates, key codes, timestamps, screenshot hashes, lock acquisition/release, process exit, and cleanup are machine-readable in `logs/runtime-actions.jsonl` and `runtime-summary.json`.
+
+## Screenshot crops
+
+```sh
+ffmpeg -y -loglevel error -i screenshots/02-more-tools-menu.png -vf crop=576:820:864:190 screenshots/02a-more-menu-right576.png
+ffmpeg -y -loglevel error -i screenshots/03-shell-menu.png -vf crop=576:820:864:190 screenshots/03a-shell-menu-right576.png
+ffmpeg -y -loglevel error -i screenshots/06-terminal-after-owner-wait.png -vf crop=576:820:864:190 screenshots/06a-terminal-blank-right576.png
+ffmpeg -y -loglevel error -i screenshots/07-shell-prompt-echo.png -vf crop=576:820:864:190 screenshots/07a-shell-echo-right576.png
+ffmpeg -y -loglevel error -i screenshots/08-cmd-t-effect.png -vf crop=576:820:864:190 screenshots/08a-cmd-t-readonly-right576.png
+shasum -a 256 screenshots/0*a-*.png > logs/runtime-crop-sha256.txt
+```
+
+The driver also created `01a-start-guide-right576.png` and `01b-guide-cards-zoom.png` using equivalent ffmpeg crop commands and recorded their hashes in `logs/runtime-actions.jsonl`.

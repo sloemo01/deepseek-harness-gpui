@@ -1,0 +1,52 @@
+   287	/// Execute one argument-free manual compaction request.
+   288	///
+   289	/// Exact port of the TypeScript `executeCompact`:
+   290	/// 1. Any non-whitespace `raw_input` settles as the usage error.
+   291	/// 2. A `None` outcome means no compactable history yet.
+   292	/// 3. A compacted outcome reports the shadowed item count and token estimate,
+   293	///    identifying the summary event as the richer presentation source.
+   294	/// 4. On failure, an aborted signal wins over every error class — including
+   295	///    unexpected ones — with `Compaction cancelled.`; expected classified
+   296	///    failures map to their human-only outcomes; anything else propagates.
+   297	pub async fn execute_compact(
+   298	    compaction: &dyn CompactionSeam,
+   299	    invocation: CommandInvocation,
+   300	) -> Result<CommandResult, anyhow::Error> {
+   301	    if !invocation.raw_input.trim().is_empty() {
+   302	        return Ok(CommandResult::Error {
+   303	            text: USAGE.to_string(),
+   304	        });
+   305	    }
+   306	    let result = compaction
+   307	        .compact_now(
+   308	            invocation.agent.clone(),
+   309	            invocation.signal.clone(),
+   310	            invocation.command_id.clone(),
+   311	        )
+   312	        .await;
+   313	    match result {
+   314	        Ok(None) => Ok(CommandResult::Success {
+   315	            text: Some("No compactable history yet.".to_string()),
+   316	            source_event_seq: None,
+   317	        }),
+   318	        Ok(Some(outcome)) => Ok(CommandResult::Success {
+   319	            text: Some(format!(
+   320	                "Compacted {} history items (~{} tokens).",
+   321	                outcome.shadowed_seqs.len(),
+   322	                outcome.shadowed_token_count,
+   323	            )),
+   324	            source_event_seq: Some(outcome.summary_seq),
+   325	        }),
+   326	        Err(error) => {
+   327	            if invocation.signal.is_cancelled() {
+   328	                return Ok(CommandResult::Error {
+   329	                    text: "Compaction cancelled.".to_string(),
+   330	                });
+   331	            }
+   332	            if let Some(manual) = error.downcast_ref::<ManualCompactionError>() {
+   333	                return Ok(expected_failure(manual));
+   334	            }
+   335	            Err(error)
+   336	        }
+   337	    }
+   338	}

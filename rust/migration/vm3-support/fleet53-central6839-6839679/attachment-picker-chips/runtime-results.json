@@ -1,0 +1,99 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "manifest_size": 59335328,
+    "mtime_epoch": 1795949816.5532668,
+    "mtime_utc": "2026-11-29T10:56:56.553267Z",
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "size": 59335328,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:17:27.279481Z"
+  },
+  "finished_utc": "2026-11-29T11:17:38.364599Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T11:17:27.281413Z",
+    "pid": 88699
+  },
+  "lock_owner_observations": [],
+  "process_exit": -15,
+  "runtime_state_removed": true,
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 174683,
+      "file": "screenshots/00-backend-ready.png",
+      "region": "40,40,1440,900",
+      "sha256": "eb717c3d8eccf8713624318b9f596fbd76f606fb10448f28f503d282dc321fb6",
+      "taken_utc": "2026-11-29T11:17:28.998086Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 172102,
+      "file": "screenshots/00b-after-new-session-click.png",
+      "region": "40,40,1440,900",
+      "sha256": "0e384786163865735cca1dfe53c30c6c200bbf56ac27e9eaaf606e76e82ef46b",
+      "taken_utc": "2026-11-29T11:17:31.270875Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 177269,
+      "file": "screenshots/01-after-draft-input-attempt.png",
+      "region": "40,40,1440,900",
+      "sha256": "fcc24ad743a85b0aa34afa261d7f88553ba75c044e14fed85a31828f262c61c8",
+      "taken_utc": "2026-11-29T11:17:33.224557Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 174683,
+      "file": "screenshots/02-after-slash-input-attempt.png",
+      "region": "40,40,1440,900",
+      "sha256": "eb717c3d8eccf8713624318b9f596fbd76f606fb10448f28f503d282dc321fb6",
+      "taken_utc": "2026-11-29T11:17:36.808154Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 174683,
+      "file": "screenshots/03-after-escape-input-attempt.png",
+      "region": "40,40,1440,900",
+      "sha256": "eb717c3d8eccf8713624318b9f596fbd76f606fb10448f28f503d282dc321fb6",
+      "taken_utc": "2026-11-29T11:17:38.364387Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    }
+  ],
+  "started_utc": "2026-11-29T11:17:27.228910Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_drive": true,
+    "process_exit_after_boot": null
+  }
+}

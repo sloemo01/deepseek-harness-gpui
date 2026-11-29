@@ -1,0 +1,20 @@
+{
+  "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "launched": false,
+  "launched_at": "",
+  "lock_owner_observations": [
+    "lane=stop-click-cancel-residual\npid=18931\nacquired_at=2026-11-29T11:05:39.700881Z\n",
+    "lane=hero-session-list-visual pid=56643 token=1795950360186927000\nacquired=2026-11-29T11:06:12.618653Z\n",
+    "lane=workspace-ownership-race\npid=91372\nacquired=2026-11-29T11:06:36Z\n",
+    "lane=runtime-smoke-version-preview\npid=58125\nacquired=2026-11-29T11:06:40.115249Z\n",
+    "lane=double-escape-cancel-residual\npid=47293\nacquired_at=2026-11-29T11:06:55.041037Z\n",
+    "lane=composer-icons-geometry-residual\npid=49926\nacquired=2026-11-29T11:07:26.656161Z\n",
+    "lane=commands-compact-export-feedback-residual\npid=50330\nacquired_at=2026-11-29T11:07:41Z\n",
+    "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+  ],
+  "lock_wait_seconds_observed": 135,
+  "note": "Probe never launched because the mandated mkdir lock was continuously owned by other fleet53 lanes; the waiting probe was stopped after recording six distinct owners. No lock was stolen and no runtime state was created.",
+  "runtime_result": "blocked-lock-busy",
+  "utc": "2026-11-29T11:08:22.598405Z"
+}

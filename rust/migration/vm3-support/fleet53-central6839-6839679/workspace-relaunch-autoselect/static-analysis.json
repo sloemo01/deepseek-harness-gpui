@@ -1,0 +1,86 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_main_rs_lines": {
+    "active_session_blank_hint_assignment": [
+      1914
+    ],
+    "initial_event_snapshot": [
+      1946
+    ],
+    "initial_publish": [
+      1961
+    ],
+    "initial_replace_empty": [
+      1936
+    ],
+    "initialize_default_only_when_empty": [
+      21397
+    ],
+    "recent_workspace_target": [
+      21403
+    ],
+    "startup_install_session_runtime": [
+      1872,
+      10877,
+      11037,
+      11694,
+      12121,
+      12179,
+      21512
+    ],
+    "subscription_publish": [
+      2025
+    ],
+    "unowned_session_create": [
+      6322,
+      21419
+    ]
+  },
+  "exact_candidate_grep": {
+    "dsh.sessions.current_or_client-local-storage_matches": [],
+    "restoration_plan_or_UiWorkspaceNavigator_matches": [
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)",
+      "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank("
+    ]
+  },
+  "generated_at": "2026-11-29T10:58:15.871297Z",
+  "method": "git grep/git show against immutable candidate object; oracle line-numbered checkout inspection",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "chat_region": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:203-224",
+    "default_failure_notification": "packages/client/ui-workspace/src/client/navigation.ts:506-512",
+    "persist_key": "packages/client/ui-workspace/src/client/navigation.ts:175-176",
+    "restore_selection": "packages/client/ui-workspace/src/client/navigation.ts:474-503",
+    "retain_and_write_selection": "packages/client/ui-workspace/src/client/navigation.ts:533-554",
+    "watcher_retry": "packages/client/ui-workspace/src/client/navigation.ts:440-461"
+  },
+  "static_findings": [
+    {
+      "detail": "No production Rust exact-candidate match for dsh.sessions.current or client-local-storage.",
+      "id": "selection-persistence-absent",
+      "severity": "critical",
+      "status": "mismatch"
+    },
+    {
+      "detail": "restoration_plan/UiWorkspaceNavigator references are confined to ui-core implementation/tests; shipped dsh-gpui startup independently chooses recent workspace or creates an unowned session.",
+      "id": "restoration-unwired",
+      "severity": "critical",
+      "status": "mismatch"
+    },
+    {
+      "detail": "Startup implementation has no navigation cancellation token, no transient retry loop, and stores initialization failure as terminal runtime.error rather than oracle defaultWorkspaceFailed notification.",
+      "id": "cancellation-retry-default-failure-absent",
+      "severity": "high",
+      "status": "mismatch"
+    },
+    {
+      "detail": "install_session_runtime snapshots initial event source and subscribes for replacement windows.",
+      "id": "hydration-plumbing-present",
+      "severity": "info",
+      "status": "implemented-but-runtime-verified-separately"
+    }
+  ]
+}

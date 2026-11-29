@@ -1,0 +1,10 @@
+extraction_timestamp=2026-11-29T10:59:51Z
+    3472 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-rows-icons-visual/rust-u165c-view.rs
+     879 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-rows-icons-visual/rust-generated-icons.rs
+     320 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/workspace-rows-icons-visual/rust-u163b-styles.rs
+    4671 total
+u165c_diff_lines=       0
+icons_diff_lines=       0
+git_diff_stat_bytes=       0
+u165c-diff-from-fleet45.txt: lines=263 additions=89 deletions=107
+icons-diff-from-fleet45.txt: lines=0 additions=0 deletions=0

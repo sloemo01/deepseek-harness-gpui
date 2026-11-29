@@ -1,0 +1,213 @@
+{
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "fleet45_commit_compared": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet52_commit_compared": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "blob_comparison_fleet52_to_candidate": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet52_blob": "fa0cd0255db169b19a537786c69cf267db39a531",
+      "candidate_blob": "59d829cab87a7e4d554f661ed42a79d19240acab",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet52_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "candidate_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "fleet52_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "candidate_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet52_blob": "9e3b61da725b9757f3d329dc9823ed3659598004",
+      "candidate_blob": "d4c5a4bdd03be269ea5d3914d821592915e3b1b9",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet52_blob": "0c2c759827d9514d0c20d53ab0994fc75ad88ee8",
+      "candidate_blob": "59b7b43c678bae0e00a693ad51a2b95bd452bc44",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/apps/cli/src/profile_resolution.rs",
+      "fleet52_blob": null,
+      "candidate_blob": "61f8b864969381e47c06bd78be6a495dc0ad942c",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet52_blob": "63c518e44c46b4f71b3f231d96e58b55f3c106e6",
+      "candidate_blob": "e7bd54c873beffc957641090f42b38fadb610827",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "fleet52_blob": "759bd8ad2c305e41a2ecb1d22fe6def2d15b81c6",
+      "candidate_blob": "b9716647043a38b416cbc99b37bc763f82c7b398",
+      "byte_identical": false
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet52_blob": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+      "candidate_blob": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet52_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet52_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "candidate_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "fleet52_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "candidate_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs",
+      "fleet52_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "candidate_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet52_blob": "7539a20cf5111b93a4d73a33bae779089c7da5ba",
+      "candidate_blob": "7539a20cf5111b93a4d73a33bae779089c7da5ba",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet52_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "candidate_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "byte_identical": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet52_blob": "edd2c7f381a63aae725c83c3e62a20a2eaebe774",
+      "candidate_blob": "c3eb5536039283fd21f54cec7f84fbbffba3483f",
+      "byte_identical": false
+    }
+  ],
+  "typescript_oracle_file_comparison": "candidate-typescript-oracle-file-comparison.json",
+  "grep_facts": [
+    {
+      "pattern": "commands/execute",
+      "scope": "rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "commands/list",
+      "scope": "rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs",
+      "count": 9,
+      "first": [
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:826:    // durable fix for the missing-route defect class (`commands/list`,",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2471:    /// (runtime evidence: `gateway/internal: Host unary commands/list failed",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2545:            \"commands/list\",",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2609:    /// Runtime-evidence regression: `commands/list` must serve the real",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2654:            \"commands/list\",",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2660:            \"commands/list failed \u2014 the b1d60b2a47 404 defect regressed: {listed}\"",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh/src/desktop_remote.rs:2664:            \"commands/list returns the name-sorted descriptor array: {listed}\"",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:2279:    /// Canonical slash-command registry owning the `commands/list` Remote",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs:5413:                let agent_id: String = decode(&args, 0, \"commands/list agentId\")?;"
+      ]
+    },
+    {
+      "pattern": "command/executed",
+      "scope": "rust/apps/dsh-gpui",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "session.export",
+      "scope": "rust/apps/dsh-gpui",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "Download session log",
+      "scope": "rust/apps/dsh-gpui/src/main.rs",
+      "count": 1,
+      "first": [
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20358:                    \"Download session log\","
+      ]
+    },
+    {
+      "pattern": "response.arrayBuffer()",
+      "scope": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "count": 2,
+      "first": [
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:4506:          const bytes = Buffer.from(await response.arrayBuffer());",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/cordis/src/js_bridge/node_worker.rs:6345:    const buffer = Buffer.from(await response.arrayBuffer());"
+      ]
+    },
+    {
+      "pattern": "Streaming responses never finish",
+      "scope": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "DesktopAuthenticationProvider",
+      "scope": "rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/runtime_boot.rs",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "No compactable history yet.",
+      "scope": "rust/crates rust/apps",
+      "count": 2,
+      "first": [
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:315:            text: Some(\"No compactable history yet.\".to_string()),",
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:584:                text: Some(\"No compactable history yet.\".to_string()),"
+      ]
+    },
+    {
+      "pattern": "Session log download requested.",
+      "scope": "rust/crates rust/apps",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "feedback/record",
+      "scope": "rust/crates/feedback/command-feedback rust/crates/interaction/commands",
+      "count": 1,
+      "first": [
+        "6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/feedback/command-feedback/src/units/u004c/README.md:5:The Session owner's adapter appends returned `feedback/record` payloads."
+      ]
+    }
+  ],
+  "mechanical_findings": [
+    {
+      "finding": "commands/execute absent from production unary backend registration",
+      "evidence": "grep count 0 in backend.rs/desktop_remote.rs; backend excerpt registers only commands/list at lines 5405-5418"
+    },
+    {
+      "finding": "legacy TypeScript oracle implementation files are byte-identical, so defects arise from composition/projection rather than source drift",
+      "evidence": "candidate-typescript-oracle-file-comparison.json all byte_identical true"
+    },
+    {
+      "finding": "mirrored command invocation still projects agent/session as identity-only hollow objects",
+      "evidence": "candidate-command-js-mirror.txt lines 63-92"
+    },
+    {
+      "finding": "web route responses are explicitly fully buffered and streaming responses cannot cross bridge",
+      "evidence": "candidate-worker-response-buffering.txt comments/lines 6320-6352"
+    }
+  ],
+  "generated_at": "2026-11-29T11:08:32Z"
+}

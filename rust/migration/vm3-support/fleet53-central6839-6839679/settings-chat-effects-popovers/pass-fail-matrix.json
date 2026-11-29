@@ -1,0 +1,110 @@
+{
+ "generated_at": "2026-11-29T11:08:33.282329Z",
+ "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+ "rows": [
+  {
+   "check": "manifest candidate commit and binary sha256/size identity",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json: exact candidate, sha256 and size match; visible compile-output mtimes differ from manifest copy mtimes and are recorded as a provenance caveat"
+  },
+  {
+   "check": "runtime GUI interaction",
+   "status": "blocked",
+   "evidence": "runtime/runtime-observations.json: shared /tmp/dsh53-runtime-lock stayed owned by other lanes; no product process launched, no screenshot, no runtime behavior claim"
+  },
+  {
+   "check": "chat/theme/shortcuts/actioncards/sessionlog/permission/permission-access/enter copy parity",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json (all zero except settings-general)"
+  },
+  {
+   "check": "settings-general direct copy parity",
+   "status": "fail",
+   "evidence": "locale-diff.json: 40 rust-only group-key diffs",
+   "defect": "F53-SCE-D18"
+  },
+  {
+   "check": "settings General oracle order/ungrouped composition",
+   "status": "fail",
+   "evidence": "row-order.json",
+   "defect": "F53-SCE-D19"
+  },
+  {
+   "check": "transcript/collapse/folded settings affect production transcript",
+   "status": "fail",
+   "evidence": "static/defect-probes.json + exact excerpts",
+   "defects": [
+    "F53-SCE-D1",
+    "F53-SCE-D2",
+    "F53-SCE-D3"
+   ]
+  },
+  {
+   "check": "content/code font effects and fallback-family fidelity",
+   "status": "fail",
+   "evidence": "exact excerpts",
+   "defects": [
+    "F53-SCE-D4",
+    "F53-SCE-D5",
+    "F53-SCE-D6"
+   ]
+  },
+  {
+   "check": "link-opening effect in assistant Markdown",
+   "status": "fail",
+   "evidence": "logs/static-grep.txt markdown_document(text, None)",
+   "defect": "F53-SCE-D7"
+  },
+  {
+   "check": "oracle optimistic/revisioned persistence semantics",
+   "status": "fail",
+   "evidence": "exact main excerpts",
+   "defects": [
+    "F53-SCE-D8",
+    "F53-SCE-D9"
+   ]
+  },
+  {
+   "check": "/permission popupSelect",
+   "status": "fail",
+   "evidence": "logs/static-grep.txt",
+   "defect": "F53-SCE-D10"
+  },
+  {
+   "check": "permission modal/compact/error placement parity",
+   "status": "fail",
+   "evidence": "exact permission/main excerpts",
+   "defects": [
+    "F53-SCE-D11",
+    "F53-SCE-D12",
+    "F53-SCE-D13"
+   ]
+  },
+  {
+   "check": "settings popover interaction parity",
+   "status": "fail",
+   "evidence": "exact row excerpts",
+   "defects": [
+    "F53-SCE-D14",
+    "F53-SCE-D15",
+    "F53-SCE-D16"
+   ]
+  },
+  {
+   "check": "font family editability",
+   "status": "fail",
+   "evidence": "excerpts/rust-theme-font-rows-candidate.txt",
+   "defect": "F53-SCE-D17"
+  },
+  {
+   "check": "appearance/theme/font persistence helper revisioning",
+   "status": "pass",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7862-7874,8107-8113 uses revisioned persist_settings_ops and applies local theme snapshot"
+  },
+  {
+   "check": "permission menu glyph/structure/outside dismissal static parity",
+   "status": "pass",
+   "evidence": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs and vector.rs exact excerpts"
+  }
+ ]
+}

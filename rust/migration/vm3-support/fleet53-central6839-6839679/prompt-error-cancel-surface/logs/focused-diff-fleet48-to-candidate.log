@@ -1,0 +1,241 @@
+focused diff fleet48 95f4830e -> candidate 6839679c (context 4)
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+@@ -8,20 +8,22 @@ mod qr;
+@@ -32,21 +34,25 @@ use dsh_api_terminal_controller::units::u004b::types::{
+@@ -55,12 +61,9 @@ use dsh_client_remote_connection::units::u134c::{
+@@ -79,10 +82,10 @@ use dsh_client_ui_agent_preset::units::u154b::{
+@@ -92,8 +95,9 @@ use dsh_client_ui_chat::units::u115a::compaction::{
+@@ -107,11 +111,8 @@ use dsh_client_ui_chat::units::u115a::transcript::{
+@@ -132,28 +133,32 @@ use dsh_client_ui_conversation::units::u117c::{
+@@ -268,10 +273,10 @@ use dsh_client_ui_sidebar_files::units::u162a::{
+@@ -303,9 +308,11 @@ use dsh_client_ui_trajectory::units::u132a::facade::{
+@@ -341,11 +348,10 @@ use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+@@ -642,18 +648,23 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+@@ -676,21 +687,33 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+@@ -955,17 +978,18 @@ impl Drop for RetainedRecentSession {
+@@ -981,42 +1005,51 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
+@@ -1307,9 +1340,9 @@ fn completed_turn_rows(
+@@ -1318,8 +1351,69 @@ fn completed_turn_rows(
+@@ -1327,286 +1421,152 @@ struct NativeCommandInputDescriptor {
+-                        message: error.to_string(),
++        Err(error) => Err(error.to_string()),
+@@ -1637,58 +1597,8 @@ struct NativeReferenceMenu {
+@@ -1719,9 +1629,8 @@ struct ChatRuntime {
+@@ -1730,9 +1639,8 @@ struct ChatRuntime {
+@@ -1778,9 +1686,9 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
+@@ -1797,43 +1705,9 @@ fn open_turns(entries: &[api::SessionEventLikeEntry]) -> Vec<(u64, i64)> {
+@@ -1850,26 +1724,12 @@ impl ChatRuntime {
+@@ -1884,11 +1744,11 @@ impl ChatRuntime {
+@@ -1905,168 +1765,74 @@ impl ChatRuntime {
+@@ -2165,18 +1931,10 @@ fn install_session_runtime(
+         runtime.error = None;
+@@ -2199,9 +1957,9 @@ fn install_session_runtime(
+@@ -2251,14 +2009,14 @@ fn install_session_runtime(
+@@ -2298,21 +2056,8 @@ fn install_session_runtime(
+@@ -2337,34 +2082,12 @@ fn bounded_terminal_shells(shells: Vec<HostTerminalShell>) -> Vec<HostTerminalSh
+@@ -2562,9 +2285,8 @@ fn project_browser_snapshot(
+@@ -2604,28 +2326,43 @@ fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String,
+@@ -2633,121 +2370,8 @@ fn recent_workspace_id(
+-    .map_err(|error| error.to_string())?;
+@@ -2821,19 +2445,8 @@ fn workspace_location_for_session(
+@@ -2917,8 +2530,9 @@ fn file_workspace_target_with_hint(
+@@ -2940,8 +2554,442 @@ impl HostRpcError {
+@@ -2978,8 +3026,9 @@ impl NotificationRemote for NativeNotificationRemote {
+@@ -3002,8 +3051,9 @@ impl NotificationRemote for NativeNotificationRemote {
+@@ -3029,8 +3079,9 @@ impl NotificationRemote for NativeNotificationRemote {
+@@ -3168,10 +3219,11 @@ impl HostBridge {
+@@ -3182,10 +3234,11 @@ impl HostBridge {
+@@ -3199,11 +3252,12 @@ impl HostBridge {
+@@ -3220,11 +3274,12 @@ impl HostBridge {
+@@ -3283,8 +3338,15 @@ impl HostBridge {
+@@ -3336,10 +3398,11 @@ impl HostBridge {
+@@ -3624,8 +3687,9 @@ const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
+@@ -3641,9 +3705,9 @@ async fn host_boot_release(
+         .map_err(|error| error.to_string())?;
+@@ -3663,25 +3727,27 @@ async fn host_boot_release(
+@@ -3778,31 +3844,44 @@ fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcE
+@@ -3812,9 +3891,9 @@ async fn host_rpc_args_typed(
+@@ -4055,11 +4134,12 @@ impl NativeWelcomeSettingsScope {
+@@ -4505,8 +4585,14 @@ struct HarnessShell {
+@@ -4562,34 +4648,26 @@ struct HarnessShell {
+@@ -4617,8 +4695,9 @@ struct HarnessShell {
+     workspace_notice: Option<String>,
+@@ -4666,11 +4745,11 @@ struct HarnessShell {
+@@ -4905,9 +4984,69 @@ fn register_product_settings_sections(
+@@ -4983,9 +5122,8 @@ impl HarnessShell {
+@@ -5005,55 +5143,81 @@ impl HarnessShell {
+-                                    runtime.error = Some(text);
+@@ -5075,28 +5239,39 @@ impl HarnessShell {
+@@ -5114,9 +5289,9 @@ impl HarnessShell {
+@@ -5140,13 +5315,26 @@ impl HarnessShell {
+@@ -5233,28 +5421,8 @@ impl HarnessShell {
+@@ -5678,8 +5846,19 @@ impl HarnessShell {
+@@ -5968,10 +6147,8 @@ impl HarnessShell {
+@@ -6045,8 +6222,10 @@ impl HarnessShell {
+@@ -6102,41 +6281,26 @@ impl HarnessShell {
+@@ -6157,8 +6321,9 @@ impl HarnessShell {
+             workspace_notice: None,
+@@ -6206,11 +6371,11 @@ impl HarnessShell {
+@@ -6292,14 +6457,18 @@ impl HarnessShell {
+@@ -6344,8 +6513,34 @@ impl HarnessShell {
+@@ -6358,8 +6553,12 @@ impl HarnessShell {
+@@ -6567,9 +6766,8 @@ impl HarnessShell {
+@@ -7056,9 +7254,47 @@ impl HarnessShell {
+@@ -7083,53 +7319,55 @@ impl HarnessShell {
+@@ -7417,9 +7655,8 @@ impl HarnessShell {
+@@ -7566,29 +7803,13 @@ impl HarnessShell {
+@@ -8172,8 +8393,9 @@ impl HarnessShell {
+@@ -8846,12 +9068,14 @@ impl HarnessShell {
+@@ -9326,16 +9550,8 @@ impl HarnessShell {
+@@ -9507,161 +9723,18 @@ impl HarnessShell {
+@@ -9687,8 +9760,9 @@ impl HarnessShell {
+@@ -9728,8 +9802,22 @@ impl HarnessShell {
+@@ -9737,8 +9825,9 @@ impl HarnessShell {
+@@ -10777,22 +10866,14 @@ impl HarnessShell {
+@@ -10803,11 +10884,8 @@ impl HarnessShell {
+                         runtime.error = Some(error);
+@@ -10849,9 +10927,8 @@ impl HarnessShell {
+@@ -10918,11 +10995,19 @@ impl HarnessShell {
+@@ -10993,22 +11078,18 @@ impl HarnessShell {
+@@ -11153,14 +11234,8 @@ impl HarnessShell {
+@@ -11911,11 +11986,8 @@ impl HarnessShell {
+@@ -12031,9 +12103,8 @@ impl HarnessShell {
+@@ -12052,10 +12123,12 @@ impl HarnessShell {
+@@ -12123,293 +12196,18 @@ impl HarnessShell {
+-                    serde_json::to_value(frame).map_err(|error| error.to_string())
+-                runtime.error = Some(message);
+@@ -12493,207 +12291,8 @@ impl HarnessShell {
+-                runtime.error = Some(text);
+-                    .map_err(|error| error.to_string())
+-                            runtime.error = Some(error);
+@@ -12719,23 +12318,24 @@ impl HarnessShell {
+@@ -12756,15 +12356,16 @@ impl HarnessShell {
+@@ -12772,9 +12373,9 @@ impl HarnessShell {
+@@ -12789,12 +12390,9 @@ impl HarnessShell {
+@@ -12805,9 +12403,8 @@ impl HarnessShell {
+@@ -13319,22 +12916,8 @@ impl HarnessShell {
+@@ -13544,8 +13127,346 @@ impl HarnessShell {
++                runtime.error = Some("File upload requires a connected session".to_owned());
++                runtime.error = Some("File upload requires a connected Host".to_owned());
++                runtime.error = Some(text);
++                runtime.error = Some(rejection);
+@@ -13638,55 +13559,57 @@ impl HarnessShell {
++                runtime.error = Some(text);
+-                    runtime.error = Some(error);
+@@ -13750,75 +13673,36 @@ impl HarnessShell {
+-        stop_trace(format!("invoking session.cancel generation={generation}"));
+-            let _ = done_tx.send(session.cancel().await);
+-                    Ok(Err(error)) => Some(error.to_string()),
+-                    stop_trace(format!("session.cancel failed: {failure}"));
+-                    runtime.error = Some(failure);
+-                    stop_trace("session.cancel accepted");
++            if let Err(error) = session.cancel().await {
++                    runtime.error = Some(error.to_string());
+@@ -13827,30 +13711,25 @@ impl HarnessShell {
+@@ -15865,16 +15744,14 @@ impl HarnessShell {
+@@ -16472,13 +16349,9 @@ impl HarnessShell {
+@@ -16704,9 +16577,9 @@ impl HarnessShell {
+@@ -16761,9 +16634,9 @@ impl HarnessShell {
+@@ -16800,9 +16673,9 @@ impl HarnessShell {
+@@ -18068,9 +17941,48 @@ impl HarnessShell {
+@@ -18091,18 +18003,18 @@ impl HarnessShell {
+@@ -18112,9 +18024,9 @@ impl HarnessShell {
+@@ -18139,9 +18051,9 @@ impl HarnessShell {
+@@ -18246,18 +18158,21 @@ impl HarnessShell {
+@@ -18265,27 +18180,25 @@ impl HarnessShell {
+@@ -18313,9 +18226,12 @@ impl HarnessShell {
+@@ -18327,33 +18243,33 @@ impl HarnessShell {
+@@ -18365,37 +18281,39 @@ impl HarnessShell {
+@@ -18419,49 +18337,64 @@ impl HarnessShell {
+@@ -18791,146 +18724,110 @@ impl HarnessShell {
+@@ -18943,26 +18840,14 @@ impl HarnessShell {
+@@ -19077,9 +18962,9 @@ impl HarnessShell {
+@@ -19091,9 +18976,9 @@ impl HarnessShell {
+@@ -19159,9 +19044,9 @@ impl HarnessShell {
+@@ -19183,25 +19068,18 @@ impl HarnessShell {
+             notice: None,
+             toast: None,
+@@ -19210,30 +19088,16 @@ impl HarnessShell {
+@@ -19263,9 +19127,8 @@ impl HarnessShell {
+@@ -19282,15 +19145,19 @@ impl HarnessShell {
+@@ -19306,19 +19173,37 @@ impl HarnessShell {
+@@ -19517,36 +19402,31 @@ impl HarnessShell {
+@@ -19599,17 +19479,12 @@ impl HarnessShell {
+@@ -19617,9 +19492,9 @@ impl HarnessShell {
+@@ -19722,9 +19597,8 @@ impl HarnessShell {
+@@ -19749,9 +19623,11 @@ impl HarnessShell {
+@@ -19805,8 +19681,9 @@ impl HarnessShell {
+@@ -19869,9 +19746,23 @@ impl HarnessShell {
+@@ -19884,27 +19775,11 @@ impl HarnessShell {
+@@ -19915,39 +19790,19 @@ impl HarnessShell {
+@@ -20186,28 +20041,19 @@ impl HarnessShell {
+@@ -20223,9 +20069,21 @@ impl HarnessShell {
+@@ -20276,32 +20134,25 @@ impl HarnessShell {
+@@ -20323,9 +20174,9 @@ impl HarnessShell {
+@@ -20382,8 +20233,10 @@ impl HarnessShell {
+@@ -20426,16 +20279,25 @@ impl HarnessShell {
+@@ -20698,9 +20560,8 @@ impl Render for HarnessShell {
+@@ -20733,18 +20594,21 @@ impl Render for HarnessShell {
+@@ -20827,12 +20691,11 @@ impl Render for HarnessShell {
+@@ -21070,8 +20933,13 @@ impl Render for HarnessShell {
+@@ -21086,11 +20954,8 @@ impl Render for HarnessShell {
+@@ -21340,24 +21205,8 @@ fn focus_primary_window(
+@@ -21391,20 +21240,17 @@ fn main() {
+@@ -21420,17 +21266,23 @@ fn main() {
+@@ -21489,10 +21341,8 @@ fn main() {
+@@ -21516,30 +21366,19 @@ fn main() {
+@@ -21549,85 +21388,43 @@ fn main() {
+-                                                    .map_err(|error| error.to_string())?;
++                                                .map_err(|error| error.to_string())?;
+@@ -21914,8 +21711,123 @@ mod tests {
+@@ -21923,8 +21835,9 @@ mod tests {
+@@ -21965,16 +21878,10 @@ mod tests {
+@@ -22119,85 +22026,8 @@ mod tests {
+@@ -22437,8 +22267,19 @@ mod tests {
+@@ -22667,8 +22508,56 @@ mod tests {
+@@ -22686,13 +22575,11 @@ mod tests {
+@@ -23028,77 +22915,8 @@ mod composer_placeholder_tests {
+@@ -23138,58 +22956,96 @@ mod terminal_shell_bounds_tests {
+@@ -23206,5 +23062,61 @@ mod transcript_turn_process_tests {
+diff --git a/rust/crates/api/session-controller/src/units/u003/session.rs b/rust/crates/api/session-controller/src/units/u003/session.rs
+@@ -646,13 +646,26 @@ impl Session {
+@@ -1778,4 +1791,208 @@ fn decode_base64(value: &str) -> Result<Vec<u8>, String> {
++        async fn interrupt_by_user(&self, _child_session_id: SessionId) -> RemoteResult<()> {
+diff --git a/rust/crates/api/session-controller/src/units/u003/wire.rs b/rust/crates/api/session-controller/src/units/u003/wire.rs
+@@ -216,8 +216,36 @@ pub struct SessionProjectionBaseline {
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -5,19 +5,16 @@
+@@ -30,9 +27,8 @@ use super::layout::{ConversationPresentation, conversation_width_axis};
+@@ -417,55 +413,8 @@ pub fn attachment_error_text(
+@@ -528,10 +477,8 @@ pub type InputBarSlotRenderer =
+@@ -544,10 +491,8 @@ pub enum InputBarEvent {
+@@ -567,9 +512,8 @@ pub struct InputBar {
+@@ -592,43 +536,21 @@ impl Render for ComposerTooltip {
+@@ -655,17 +577,8 @@ impl InputBar {
+@@ -676,9 +589,8 @@ impl InputBar {
+@@ -706,10 +618,8 @@ impl InputBar {
+@@ -844,9 +754,12 @@ impl Render for InputBar {
+@@ -995,9 +908,8 @@ impl Render for InputBar {
+@@ -1027,14 +939,8 @@ impl Render for InputBar {
+@@ -1200,16 +1106,9 @@ impl Render for InputBar {
+@@ -1251,14 +1150,8 @@ impl Render for InputBar {
+@@ -1537,122 +1430,8 @@ mod tests {
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs b/rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+--- a/rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+@@ -4,10 +4,8 @@
+@@ -74,58 +72,8 @@ pub fn prompt_error_text(
+-pub struct PromptErrorToast {
+-pub struct PromptErrorToastMachine {
+-    seen: Option<Arc<PromptErrorSurface>>,
+-impl PromptErrorToastMachine {
+-        error: Option<&Arc<PromptErrorSurface>>,
+-    ) -> Option<PromptErrorToast> {
+-        Some(PromptErrorToast {
+-            text: prompt_error_text(language, error, limits),
+@@ -163,25 +111,5 @@ mod tests {
+             prompt_error_text("en", &stop, None),
+-        let first = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+-        let same_text = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+-        let mut machine = PromptErrorToastMachine::new();
+-        let mut remounted = PromptErrorToastMachine::new();

@@ -1,0 +1,8 @@
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs old=ca9b7a77cb27575a27cdd26b74c90b13cd96a624
+ new=4a2276f6f4b5e96e22720508b8b8b10e304e4930
+rust/crates/boot/plugin-manager/src/units/u094c/operations.rs old=94efb3b0be6838b8f2c71b5044457ddeb0f8281a
+ new=94efb3b0be6838b8f2c71b5044457ddeb0f8281a
+rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs old=1f58e2980ad56c53ce987552bc374f3305bdc893
+ new=1f58e2980ad56c53ce987552bc374f3305bdc893
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs old=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+ new=2307406065f3c67cf7d2aed4ed15ab0b96faaa41

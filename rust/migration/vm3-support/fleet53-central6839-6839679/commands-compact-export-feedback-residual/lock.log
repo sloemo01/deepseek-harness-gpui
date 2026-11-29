@@ -1,0 +1,7 @@
+wait_start=2026-11-29T11:04:27Z pid=50330
+waiting=2026-11-29T11:05:26Z owner=lane=right-sidebar-start-cards-residual;pid=50074;acquired=2026-11-29T11:04:47Z;
+waiting=2026-11-29T11:06:27Z owner=lane=hero-session-list-visual pid=56643 token=1795950360186927000;acquired=2026-11-29T11:06:12.618653Z;
+waiting=2026-11-29T11:07:27Z owner=lane=composer-icons-geometry-residual;pid=49926;acquired=2026-11-29T11:07:26.656161Z;
+acquired=2026-11-29T11:07:41Z pid=50330
+validate_exit=2 finished=2026-11-29T11:07:58Z
+released=2026-11-29T11:07:58Z rc=2

@@ -1,0 +1,10 @@
+{
+  "checked_at": "2026-11-29T11:02:36.029609Z",
+  "entries": [
+    "owner",
+    "pid"
+  ],
+  "owner": "lane=memory-payload-node-attribution\npid=4442\nacquired=2026-11-29T11:01:18Z\n",
+  "path": "/tmp/dsh53-runtime-lock",
+  "present": true
+}

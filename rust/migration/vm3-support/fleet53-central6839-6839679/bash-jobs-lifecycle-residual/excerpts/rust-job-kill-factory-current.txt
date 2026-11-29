@@ -1,0 +1,71 @@
+   750	            })
+   751	        }),
+   752	        project_content: None,
+   753	        finalize_content: None,
+   754	        present_call: None,
+   755	        present_result: None,
+   756	    })
+   757	}
+   758	
+   759	fn job_kill_tool(
+   760	    jobs: ComposedJobsFacade,
+   761	    controller: tj::SharedController,
+   762	) -> std::result::Result<ToolDefinition, HarnessError> {
+   763	    let finalize = finalize_with_output_limit(tj::JOB_KILL, jobs.clone());
+   764	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+   765	        name: tj::JOB_KILL.into(),
+   766	        description: tj::JOB_KILL_DESCRIPTION.into(),
+   767	        parameters: tj::job_kill_parameters(),
+   768	        output_schema: tj::job_kill_output_schema(),
+   769	        render: Arc::new(|_args, value| {
+   770	            let outcome = if value["outcome"].as_str() == Some("already-finished") {
+   771	                KillOutcome::AlreadyFinished
+   772	            } else {
+   773	                KillOutcome::CancellationRequested
+   774	            };
+   775	            let job: tj::PublicJobSnapshot =
+   776	                dsh_prelude::serde_json::from_value(value["job"].clone())
+   777	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+   778	            blocks(tj::render_job_kill_output(outcome, &job))
+   779	        }),
+   780	        presentation_meta: None,
+   781	        defer_loading: None,
+   782	        timeout_ms: None,
+   783	        is_concurrency_safe: Some(Arc::new(|_| false)),
+   784	        execute: Arc::new(move |args, exec| {
+   785	            let jobs = jobs.clone();
+   786	            let controller = controller.clone();
+   787	            Box::pin(async move {
+   788	                let (id, reason) = tj::parse_job_kill_args(&args).map_err(output_tool_error)?;
+   789	                let caller = caller(&exec);
+   790	                let requested = jobs.kill(&id, caller.as_deref(), reason.as_deref()).await;
+   791	                if requested == ToolKillResult::Requested {
+   792	                    controller
+   793	                        .lock()
+   794	                        .expect("jobs controller poisoned")
+   795	                        .record_model_kill(&id);
+   796	                }
+   797	                let job = jobs
+   798	                    .get(&id, caller.as_deref())
+   799	                    .await
+   800	                    .map_err(HarnessError::type_error)?;
+   801	                let value = tj::JobKillValue {
+   802	                    outcome: match requested {
+   803	                        ToolKillResult::AlreadyFinished => KillOutcome::AlreadyFinished,
+   804	                        ToolKillResult::Requested => KillOutcome::CancellationRequested,
+   805	                    },
+   806	                    job: tj::public_job(&job),
+   807	                };
+   808	                dsh_prelude::serde_json::to_value(
+   809	                    json!({"outcome": value.outcome.as_str(), "job": value.job}),
+   810	                )
+   811	                .map_err(|error| HarnessError::type_error(error.to_string()))
+   812	            })
+   813	        }),
+   814	        project_content: None,
+   815	        finalize_content: Some(finalize),
+   816	        present_call: None,
+   817	        present_result: None,
+   818	    })
+   819	}
+   820	

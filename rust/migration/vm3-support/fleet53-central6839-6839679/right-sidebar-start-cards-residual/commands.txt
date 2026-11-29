@@ -1,0 +1,19 @@
+# exact command record (timestamps UTC in evidence/result JSON)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+cd /Users/devin/dsh-fleet53-runtime && date -u +%Y-%m-%dT%H:%M:%SZ && shasum -a256 dsh dsh-gpui && stat -f '%N %z %Sm' -t '%Y-%m-%dT%H:%M:%SZ' dsh dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+cd /Users/devin/repos/deepseek-harness-gpui && git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '14055,14090p;16333,16349p;16531,16615p;16616,16645p;16646,16770p' > candidate-numbered-excerpts.txt
+cd /Users/devin/repos/deepseek-harness-gpui && git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs | nl -ba | sed -n '1,80p' > candidate-browser-locale.txt
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD && nl -ba <oracle files/ranges recorded in oracle-numbered-excerpts.txt>
+python3 <inline static extraction/comparison recorded in static-analysis.json>
+diff -u <fleet45 exact guide slice> <fleet53 exact guide slice> > guide-fleet45-diff.txt
+python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err
+# runtime acquisition required a retry after the first lock wait timed out; runtime_validate.py is the exact copied/adapted driver in this artifact
+sed -i '' 's/waits<18000/waits<120000/' runtime_validate.py
+python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err
+sed -i '' 's/time.sleep(0.005)/time.sleep(0.001)/; s/waits<120000/waits<600000/' runtime_validate.py
+python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf 'crop=540:820:900:190' runtime/11-start-guide-rightcrop540.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf 'crop=520:280:880:470,scale=1040:560' runtime/11-cards-zoom.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf 'crop=110:65:1220:500,scale=880:520' runtime/11-files-chip-zoom.png

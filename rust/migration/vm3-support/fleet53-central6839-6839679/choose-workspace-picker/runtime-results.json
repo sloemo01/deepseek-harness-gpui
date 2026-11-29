@@ -1,0 +1,11 @@
+{
+  "status": "blocked-lock",
+  "launched": false,
+  "checked_at": "2026-11-29T11:01:37.081211+00:00",
+  "lock_path": "/tmp/dsh53-runtime-lock",
+  "owner": "lane=memory-payload-node-attribution\npid=4442\nacquired=2026-11-29T11:01:18Z\n",
+  "screenshot_count": 0,
+  "launch_time": "",
+  "screenshot_time": "",
+  "note": "Runtime lock was owned by another fleet53 lane at both checks; per serialization rule this lane did not steal it. Static exact-source comparison independently proves failure, so no stale binary was used."
+}

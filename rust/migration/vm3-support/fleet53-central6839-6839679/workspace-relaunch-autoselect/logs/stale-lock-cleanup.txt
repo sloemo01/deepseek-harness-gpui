@@ -1,0 +1,9 @@
+stale lock inspection before cleanup
+2026-11-29T11:01:18Z
+lane=commands-goal-plan-permission-residual
+pid=96307
+acquired_at=2026-11-29T10:59:24Z
+stale_dead_pid_85948_removed=yes
+  PID  PPID ELAPSED STAT COMMAND
+96307     1   01:54 SN   sleep 900
+owner lane runtime probe already ended at 2026-11-29T11:00:09Z per artifact; no dsh/dsh-gpui process remains; only orphaned sleep sentinel

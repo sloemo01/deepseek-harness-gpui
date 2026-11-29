@@ -1,0 +1,69 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T11:17:46.367274Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "summary": "FAIL: all five fleet45 foreground-bash lane defects remain residual at exact candidate 6839679c: no workingDirectory ensure/current projection integration, missing profile/install/Node managed env facts, no production complete-output spill path, timeout/run_in_background/output schema oracle text mismatches, and null exitCode rendered as 0. Static exact-source evidence is decisive. Runtime end-to-end was inconclusive because the corrected headless probe reached the model path but provider authentication failed before any tool call; this does not weaken the static findings.",
+  "fleet45_classification": {
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual",
+    "BASH-SPILL-LOSS": "residual",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "residual-with-narrowed-subitem-fixed",
+    "BASH-NULL-EXIT-TEXT": "residual"
+  },
+  "fixed_or_changed_subitems": [
+    "disabled run_in_background rejection text now matches oracle text at sandbox_factories.rs:1364-1368",
+    "command/description whitespace validation was added at sandbox_factories.rs:1338-1347/1374-1378",
+    "tool registration is scope-aware at sandbox_factories.rs:2235-2243, but this does not close any lane defect"
+  ],
+  "runtime": {
+    "status": "inconclusive-auth-before-tool-use",
+    "manifest": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "binary_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "binary_mtime_utc": "2026-11-29T10:56:56.448925Z",
+    "binary_size": 59119360,
+    "runtime_dir": "/Users/devin/dsh-central-baea",
+    "probe1": {
+      "launch_at": "2026-11-29T11:12:34.358506Z",
+      "finished_at": "2026-11-29T11:12:37.378440Z",
+      "exit_code": 1,
+      "result": "failed before model turn: headless --permission-mode requires the permissionPresets service"
+    },
+    "probe2": {
+      "launch_at": "2026-11-29T11:15:47.784676Z",
+      "finished_at": "2026-11-29T11:15:49.326852Z",
+      "exit_code": 1,
+      "session_id": "session-af88adb3-f881-43bb-a30a-dbacd552eddb",
+      "tool_call_count": 0,
+      "bash_call_count": 0,
+      "tool_result_count": 0,
+      "result": "AUTH/401 invalid API key before any tool call; no bash process ran"
+    },
+    "lock": "/tmp/dsh53-runtime-lock was acquired by mkdir only after waiting; owner/pid written; released by probe. No foreign lock stolen.",
+    "temp_cleanup": "/tmp/dsh53-bash-foreground-env-cwd-runtime removed after probe completion"
+  },
+  "primary_files": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "matrix.json",
+    "static_analysis": "static-analysis.json",
+    "commands": "commands.log",
+    "timestamps": "timestamps.txt",
+    "runtime_result": "runtime-logs/runtime-result.json"
+  },
+  "validation_constraints_observed": [
+    "no product-source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds",
+    "no broad test suites",
+    "no dependency installs",
+    "no extra worktrees",
+    "artifact contains no binaries,node_modules,payload caches,target dirs,or large runtime state"
+  ]
+}

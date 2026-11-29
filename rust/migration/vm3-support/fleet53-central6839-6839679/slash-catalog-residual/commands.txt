@@ -1,0 +1,109 @@
+# Exact commands / command shapes — lane slash-catalog-residual fleet53
+# All git reads used exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f or explicit predecessor commits; no branch switching.
+
+# Artifact directory creation
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/slash-catalog-residual
+
+# Manifest and binary freshness (verification output written programmatically to binary-verification.json)
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+# result: both sha256 values and sizes exactly match build-manifest.json; manifest candidate_commit exact.
+
+# Runtime lock acquisition attempts (never stolen, never removed by this lane)
+mkdir /tmp/dsh53-runtime-lock
+# failed because the directory was already owned by other lanes; owner files read only:
+cat /tmp/dsh53-runtime-lock/owner
+# observations recorded in runtime-lock-observations.txt. No dsh/dsh-gpui process was launched.
+
+# Exact candidate identity and commit scope
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui show --stat --oneline --no-renames 6839679c8d6163bd9a392e397c242a1b385b661f
+
+# Exact source extraction used for grep/excerpts (temporary /tmp file removed after validation)
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh53-slash-main.rs
+wc -l /tmp/dsh53-slash-main.rs   # 23122
+shasum -a 256 /tmp/dsh53-slash-main.rs   # 4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31
+
+# Exact line excerpts copied to small artifact files
+sed -n '1420,1435p;5168,5212p;7288,7302p;12200,12270p;12384,12412p;12911,13100p;13710,13742p;18835,18865p;19050,19066p;19104,19148p' /tmp/dsh53-slash-main.rs
+# actual artifact generation used the same ranges one at a time with nl -ba -v <start> into candidate-main-excerpts.txt
+
+# Exact grep evidence
+# patterns counted in /tmp/dsh53-slash-main.rs: u144b, InputTriggerController, popupSelect, popup_select,
+# dsh_client_ui_commands, command_catalog.remove/clear, skill_catalog.remove/clear, commands/change,
+# agent-preset/selected, IconPaperclip, IconDataOutline, definition_id, definitionId, native_builtin_command_name
+# all count 0; output in exact-source-grep.txt
+grep -n -F 'NativeCommandDescriptor {' /tmp/dsh53-slash-main.rs
+grep -n -F 'name: "file"' /tmp/dsh53-slash-main.rs   # no match
+grep -n -F 'name: "model"' /tmp/dsh53-slash-main.rs  # no match
+# output in contribution-grep.txt
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F u144b 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F InputTriggerController 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F popupSelect 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui
+# plus popup_select/dsh_client_ui_commands/dsh-client-ui-commands; all no matches; output in gpui-popup-grep.txt
+
+# Hash equality and empty diff for the relevant surface since fleet52
+cd /Users/devin/repos/deepseek-harness-gpui
+for f in \
+  rust/apps/dsh-gpui/src/main.rs \
+  rust/apps/dsh-gpui/Cargo.toml \
+  rust/crates/util/text-search/src/units/u078a/mod.rs \
+  rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs \
+  rust/crates/client/ui-commands/src/units/u144b/mod.rs \
+  rust/crates/client/ui-commands/src/units/u144b/catalog.rs \
+  rust/crates/client/ui-commands/src/units/u144b/surface.rs \
+  rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs; do
+  git show c9ff5b7565c004d124b2c523119c712b01256938:$f | shasum -a 256
+  git show 6839679c8d6163bd9a392e397c242a1b385b661f:$f | shasum -a 256
+done
+git diff --name-status c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- \
+  rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml \
+  rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/util/text-search
+# empty diff; full hashes in unit-hashes.txt
+
+# Fleet45-to-candidate mechanical evolution evidence
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- \
+  rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml \
+  rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/util/text-search
+git diff --unified=2 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs | \
+  grep -E '^[-+].*(definition_id|native_builtin_command_name|name: "file"|command_menu_overlay|ensure_command_catalog|toggle_composer_command_menu|GuardTier|blocked:)'
+# output in fleet45-to-candidate-relevant.diffgrep; shows removal of definition_id/native_builtin_command_name/name:"file" row support
+
+# Backend and Rust-web contrast excerpts (exact candidate)
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/interaction/commands/src/units/u007c/types.rs | sed -n '176,191p'
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/web/src/backend.rs | sed -n '5405,5418p'
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/web/src/browser_app.rs | sed -n '9409,9441p'
+# output in candidate-backend-web-excerpts.txt
+
+# Oracle head and excerpts (read-only)
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+sed -n '120,132p;238,252p' /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts
+sed -n '300,312p;546,559p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+sed -n '124,165p' /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/index.ts
+sed -n '96,103p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts
+sed -n '35,50p' /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/presentation.ts
+sed -n '145,181p;244,255p' /Users/devin/repos/deepseek-harness/packages/client/ui-skill/src/client/index.ts
+sed -n '179,230p' /Users/devin/repos/deepseek-harness/packages/util/text-search/src/index.ts
+sed -n '52,64p' /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/types.ts
+sed -n '1,52p' /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/builtin.ts
+sed -n '1,135p' /Users/devin/repos/deepseek-harness/packages/client/ui-input-trigger/src/core/menu.ts
+sed -n '92,102p' /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/popup.ts
+# actual artifact oracle-excerpts.txt generated range-by-range with nl -ba -v <start>
+
+# Mechanical fuzzysort-vs-u078a comparison (no dependency install; uses existing oracle node_modules)
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/slash-catalog-residual
+node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+# exit 0; mismatchCount=1; output JSON in textsearch-comparison.json
+
+# Timestamps
+# manifest built_at/binary build time: 2026-11-29T10:56:56.692688+00:00
+# binary verification: 2026-11-29T11:00:33.282313Z
+# static analysis finished: 2026-11-29T11:03:14Z
+# result generation initially: 2026-11-29T11:07:46Z
+
+# Temp cleanup
+rm -f /tmp/dsh53-slash-main.rs
+# completed before final reporting; no runtime temp/profile state was created.

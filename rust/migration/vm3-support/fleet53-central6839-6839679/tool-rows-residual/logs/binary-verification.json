@@ -1,0 +1,30 @@
+{
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_mtime_epoch": 1795949663.6699688,
+  "binary_mtime_utc": "2026-11-29T10:54:23.669969Z",
+  "build_exit": 0,
+  "candidate_matches": true,
+  "manifest": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+  "manifest_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "manifest_mtime": "2026-11-29T10:56:56.553267+00:00",
+  "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "manifest_size": 59335328,
+  "mtime_exactly_matches_manifest_mtime": false,
+  "mtime_note": "sha256 and size match manifest exactly; file mtime is earlier than manifest copy timestamp, so freshness is anchored by content hash plus manifest built_at. Recorded rather than hidden per lane requirement.",
+  "runtime_copy": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+    "mtime_exactly_matches_manifest_mtime": true,
+    "mtime_utc": "2026-11-29T10:56:56.553267Z",
+    "note": "canonical runtime copy; same sha256/size as target_dir release binary",
+    "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+    "sha256_matches": true,
+    "size_bytes": 59335328,
+    "size_matches": true
+  },
+  "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "sha256_matches": true,
+  "size_bytes": 59335328,
+  "size_matches": true,
+  "verified_at": "2026-11-29T11:02:36.004926Z"
+}

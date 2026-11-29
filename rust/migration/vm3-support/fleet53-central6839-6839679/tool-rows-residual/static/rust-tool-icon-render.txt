@@ -1,0 +1,24 @@
+    55	    pub state: ToolRowState,
+    56	    pub file_path: Option<String>,
+    57	    pub file_path_line: Option<usize>,
+    58	    pub file_targets: Option<Vec<ToolRowFileTarget>>,
+    59	    pub href: Option<String>,
+    60	    pub expanded: bool,
+    61	}
+    62	
+    63	fn icon_name(variant: ToolRowVariant) -> &'static str {
+    64	    match variant {
+    65	        ToolRowVariant::Search => "search-outline",
+    66	        ToolRowVariant::Read => "browse-outline",
+    67	        ToolRowVariant::Bash => "api-outline",
+    68	        ToolRowVariant::Write | ToolRowVariant::Edit => "edit-outline",
+    69	        ToolRowVariant::Code => "code-outline",
+    70	        ToolRowVariant::Others => "sparkle",
+    71	    }
+    72	}
+    73	
+    74	/// Visually hidden run-state label for color-only running and settlement cues.
+    75	pub fn state_status(state: ToolRowState, t: &TranslateFn<'_>) -> Option<String> {
+    76	    match state {
+    77	        ToolRowState::Preparing => Some(tr(t, "row.preparing")),
+    78	        ToolRowState::Running => Some(tr(t, "row.running")),

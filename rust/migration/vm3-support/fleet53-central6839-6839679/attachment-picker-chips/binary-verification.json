@@ -1,0 +1,14 @@
+{
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "candidate_commit_matches": true,
+  "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "manifest_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "manifest_size": 59335328,
+  "mtime_epoch": 1795949816.5532668,
+  "mtime_utc": "2026-11-29T10:56:56.553267Z",
+  "sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "sha256_matches": true,
+  "size": 59335328,
+  "size_matches": true,
+  "verified_at": "2026-11-29T11:17:27.279481Z"
+}

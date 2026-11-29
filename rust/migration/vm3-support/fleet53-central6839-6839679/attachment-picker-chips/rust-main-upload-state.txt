@@ -1,0 +1,144 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/apps/dsh-gpui/src/main.rs lines 1440-1580
+
+ 1440	    skills: Vec<NativeSkillEntry>,
+ 1441	}
+ 1442	
+ 1443	/// One composer draft attachment retained by the native shell. `path` remains
+ 1444	/// available for exact retry, while the Host receipt is the only prompt authority.
+ 1445	#[derive(Clone, Debug)]
+ 1446	struct NativeComposerAttachment {
+ 1447	    id: String,
+ 1448	    path: std::path::PathBuf,
+ 1449	    name: String,
+ 1450	    bytes: u64,
+ 1451	    media_type: Option<String>,
+ 1452	    image: bool,
+ 1453	    receipt_id: Option<String>,
+ 1454	    inline: bool,
+ 1455	    uploading: bool,
+ 1456	    progress: Option<f32>,
+ 1457	    failure: Option<String>,
+ 1458	}
+ 1459	
+ 1460	impl NativeComposerAttachment {
+ 1461	    fn ready(&self) -> bool {
+ 1462	        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+ 1463	    }
+ 1464	
+ 1465	    fn upload_state(&self) -> ComposerUploadState {
+ 1466	        if self.uploading {
+ 1467	            ComposerUploadState::Loading(self.progress)
+ 1468	        } else if self.failure.is_some() {
+ 1469	            ComposerUploadState::Failed { retryable: true }
+ 1470	        } else {
+ 1471	            ComposerUploadState::Ready
+ 1472	        }
+ 1473	    }
+ 1474	}
+ 1475	
+ 1476	struct UnusableUploadRemote;
+ 1477	
+ 1478	#[async_trait]
+ 1479	impl FileUploadRemoteFacade for UnusableUploadRemote {
+ 1480	    async fn upload(
+ 1481	        &self,
+ 1482	        _: UploadSessionId,
+ 1483	        _: EncodedFileUploadRequest,
+ 1484	        _: Option<UploadCancellationToken>,
+ 1485	    ) -> UploadRemoteResult<UploadFileReceipt> {
+ 1486	        Err(UploadRemoteError::internal(
+ 1487	            "exact-byte upload fallback is not used by the native composer",
+ 1488	        ))
+ 1489	    }
+ 1490	}
+ 1491	
+ 1492	fn composer_image_media_type(path: &std::path::Path) -> Option<UploadImageMediaType> {
+ 1493	    match path
+ 1494	        .extension()
+ 1495	        .and_then(|extension| extension.to_str())
+ 1496	        .map(|extension| extension.to_ascii_lowercase())
+ 1497	        .as_deref()
+ 1498	    {
+ 1499	        Some("png") => Some(UploadImageMediaType::Png),
+ 1500	        Some("jpg" | "jpeg") => Some(UploadImageMediaType::Jpeg),
+ 1501	        Some("webp") => Some(UploadImageMediaType::Webp),
+ 1502	        Some("gif") => Some(UploadImageMediaType::Gif),
+ 1503	        _ => None,
+ 1504	    }
+ 1505	}
+ 1506	
+ 1507	/// Upload through the migrated file-upload client and its Reqwest transport,
+ 1508	/// authenticating the native client with the supervised Host's loopback cookie.
+ 1509	async fn upload_composer_path(
+ 1510	    backend: Arc<BackendController<ProcessBackend>>,
+ 1511	    session_id: String,
+ 1512	    path: std::path::PathBuf,
+ 1513	    name: String,
+ 1514	    image: Option<UploadImageMediaType>,
+ 1515	    progress: dsh_client_file_upload::units::u167a::client::ProgressCallback,
+ 1516	) -> Result<Value, String> {
+ 1517	    let (base_url, cookie) = host_ready_metadata(&backend)
+ 1518	        .await
+ 1519	        .map_err(|error| error.describe())?;
+ 1520	    let base_url = reqwest::Url::parse(&format!("{}/", base_url.trim_end_matches('/')))
+ 1521	        .map_err(|error| format!("invalid Host URL: {error}"))?;
+ 1522	    let mut headers = reqwest::header::HeaderMap::new();
+ 1523	    headers.insert(
+ 1524	        reqwest::header::COOKIE,
+ 1525	        reqwest::header::HeaderValue::from_str(&cookie)
+ 1526	            .map_err(|error| format!("invalid Host authentication cookie: {error}"))?,
+ 1527	    );
+ 1528	    let client = reqwest::Client::builder()
+ 1529	        .default_headers(headers)
+ 1530	        .build()
+ 1531	        .map_err(|error| format!("file upload client construction failed: {error}"))?;
+ 1532	    let runtime = FileUploadRuntime::new(
+ 1533	        Arc::new(UnusableUploadRemote),
+ 1534	        Arc::new(ReqwestUploadTransport::from_client(client, base_url)),
+ 1535	    );
+ 1536	    let bytes = tokio::fs::read(&path)
+ 1537	        .await
+ 1538	        .map_err(|error| format!("File read failed: {error}"))?;
+ 1539	    let session_id = UploadSessionId::new(session_id);
+ 1540	    let result = if let Some(media_type) = image {
+ 1541	        runtime
+ 1542	            .upload_image(
+ 1543	                session_id,
+ 1544	                bytes::Bytes::from(bytes),
+ 1545	                media_type,
+ 1546	                Some(name),
+ 1547	                None,
+ 1548	                Some(progress),
+ 1549	            )
+ 1550	            .await
+ 1551	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+ 1552	    } else {
+ 1553	        runtime
+ 1554	            .upload(
+ 1555	                session_id,
+ 1556	                UploadData::Blob(bytes::Bytes::from(bytes)),
+ 1557	                Some(name),
+ 1558	                None,
+ 1559	                Some(progress),
+ 1560	            )
+ 1561	            .await
+ 1562	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+ 1563	    };
+ 1564	    match result {
+ 1565	        Ok(Ok(value)) => Ok(value),
+ 1566	        Ok(Err(error)) => Err(error.message),
+ 1567	        Err(error) => Err(error.to_string()),
+ 1568	    }
+ 1569	}
+ 1570	
+ 1571	#[derive(Clone, Debug, serde::Deserialize)]
+ 1572	struct NativeFileReferenceCandidate {
+ 1573	    path: String,
+ 1574	    kind: ReferenceCandidateKind,
+ 1575	}
+ 1576	
+ 1577	#[derive(Clone, Debug, serde::Deserialize)]
+ 1578	#[serde(rename_all = "camelCase")]
+ 1579	struct NativeSessionReferenceCandidate {
+ 1580	    session_id: String,

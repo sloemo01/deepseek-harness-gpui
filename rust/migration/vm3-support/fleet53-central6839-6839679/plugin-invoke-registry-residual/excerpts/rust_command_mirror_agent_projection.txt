@@ -1,0 +1,86 @@
+--- candidate rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 62-118
+    62	#[async_trait]
+    63	impl CommandHandler for MirroredCommandHandler {
+    64	    async fn invoke(
+    65	        &self,
+    66	        invocation: CommandInvocation,
+    67	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    68	        if let Some(message) = invocation.signal.cancellation() {
+    69	            return Err(command_error(message));
+    70	        }
+    71	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    72	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    73	        // sink across migration lanes. The identity string is the session-scoped
+    74	        // identity used by production adapters, so project it in every oracle
+    75	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    76	        let agent = Value::Object(serde_json::Map::from_iter([
+    77	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    78	            (
+    79	                "sessionId".to_owned(),
+    80	                Value::String(scope_identity.clone()),
+    81	            ),
+    82	            (
+    83	                "session".to_owned(),
+    84	                Value::Object(serde_json::Map::from_iter([(
+    85	                    "id".to_owned(),
+    86	                    Value::String(scope_identity),
+    87	                )])),
+    88	            ),
+    89	        ]));
+    90	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+    91	            command_error(format!("command attachments cannot serialize: {error}"))
+    92	        })?;
+    93	        let facts = JsCommandInvocationFacts {
+    94	            command_id: invocation.command_id.as_str().to_owned(),
+    95	            raw_input: invocation.raw_input.clone(),
+    96	            attachments,
+    97	            agent,
+    98	        };
+    99	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   100	        let invoke = self
+   101	            .bridge
+   102	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   103	        let outcome = tokio::select! {
+   104	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   105	            _ = invocation.signal.wait() => {
+   106	                let bridge = self.bridge.clone();
+   107	                let invocation_id = invocation_id.clone();
+   108	                tokio::spawn(async move {
+   109	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   110	                });
+   111	                return Err(command_error(
+   112	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   113	                ));
+   114	            }
+   115	        };
+   116	        serde_json::from_value::<CommandResult>(outcome)
+   117	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   118	    }
+--- candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6289-6315
+  6289	async function handleInvokeCommand(params) {
+  6290	  const { callbackId, invocationId, facts } = params;
+  6291	  const record = commandCallbacks.get(callbackId);
+  6292	  if (!record || record.activation?.active === false) {
+  6293	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6294	  }
+  6295	  const { definition } = record;
+  6296	  if (typeof definition.handler !== 'function') {
+  6297	    throw new Error(`command callback ${callbackId} has no handler`);
+  6298	  }
+  6299	  const controller = new AbortController();
+  6300	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6301	  try {
+  6302	    const commandFacts = facts ?? {};
+  6303	    const invocation = {
+  6304	      commandId: commandFacts.commandId,
+  6305	      agent: commandFacts.agent,
+  6306	      rawInput: commandFacts.rawInput ?? '',
+  6307	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6308	      signal: controller.signal,
+  6309	    };
+  6310	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+  6311	    return sanitizeJson(result);
+  6312	  } finally {
+  6313	    if (invocationId) activeInvocations.delete(invocationId);
+  6314	  }
+  6315	}

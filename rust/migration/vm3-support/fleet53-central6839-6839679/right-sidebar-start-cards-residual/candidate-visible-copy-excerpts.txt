@@ -1,0 +1,17 @@
+--- files locale
+    89	    ("shortcut.noSession", "Select a session first"),
+    90	    ("type.label", "Files"),
+    91	    ("guide.title", "Workspace files"),
+    92	    (
+    93	        "guide.description",
+    94	        "Browse files in this session's workspace",
+    95	    ),
+    96	    ("loading", "Reading…"),
+--- terminal locale
+    58	    ("shellLoading", "Loading shells…"),
+    59	    ("shellEmpty", "No shells available"),
+    60	    ("description", "Run commands in the Session workspace"),
+    61	    ("title", "Terminal"),
+    62	    ("new", "New terminal"),
+    63	    ("loading", "Reading terminal environment…"),
+    64	    ("creating", "Starting…"),

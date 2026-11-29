@@ -1,0 +1,16 @@
+{
+  "command": "git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-primitives/src/units/u130c/markdown.rs",
+  "fleet52_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "relevant_paths": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs"
+  ],
+  "changed_relevant_paths": [],
+  "all_relevant_product_files_byte_identical_between_fleet52_and_candidate": true,
+  "note": "rust/Cargo.lock changed between those commits, but the exact candidate lockfile still selects gpui version 0.2.2 with checksum 979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707; none of the relevant product files above changed."
+}

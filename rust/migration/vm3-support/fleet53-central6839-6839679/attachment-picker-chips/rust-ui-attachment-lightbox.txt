@@ -1,0 +1,74 @@
+# exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f
+# path rust/crates/client/ui-attachment/src/units/u146a/view.rs lines 300-370
+
+  300	                let eased = 1. - (1. - progress).powi(3);
+  301	                let _ = entity.update(cx, |this, cx| {
+  302	                    if this.page_sequence == sequence {
+  303	                        this.rail_scroll
+  304	                            .set_offset(point(px(start + (target_x - start) * eased), y));
+  305	                        cx.notify();
+  306	                    }
+  307	                });
+  308	            }
+  309	        }));
+  310	        cx.notify();
+  311	    }
+  312	
+  313	    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+  314	        if self
+  315	            .items
+  316	            .iter()
+  317	            .any(|item| item.id == id && item.original.is_some())
+  318	        {
+  319	            self.return_focus = window.focused(cx);
+  320	            self.surface.open_preview(id);
+  321	            window.focus(&self.preview_focus);
+  322	            cx.notify();
+  323	        }
+  324	    }
+  325	
+  326	    fn restore_focus(&mut self, window: &mut Window) {
+  327	        if let Some(focus) = self.return_focus.take() {
+  328	            window.focus(&focus);
+  329	        }
+  330	    }
+  331	
+  332	    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  333	        self.surface.close_preview();
+  334	        self.restore_focus(window);
+  335	        cx.notify();
+  336	    }
+  337	
+  338	    fn label(&self, key: &str, name: &str) -> SharedString {
+  339	        message(self.locale, key).replace("{name}", name).into()
+  340	    }
+  341	
+  342	    fn item(&self, item: &Attachment, cx: &Context<Self>) -> Stateful<Div> {
+  343	        let p = cx.theme().palette;
+  344	        let composer = self.presentation == Presentation::Composer;
+  345	        let thumbnail_variant = matches!(self.presentation, Presentation::ThumbnailGallery { .. });
+  346	        let tile = item.image
+  347	            && (composer || matches!(self.presentation, Presentation::Gallery { tiles: true, .. }));
+  348	        let single = item.image && !composer && !tile && !thumbnail_variant;
+  349	        let id: SharedString = item.id.clone().into();
+  350	        let name = if item.name.is_empty() {
+  351	            message(
+  352	                self.locale,
+  353	                if item.image {
+  354	                    "image.pending"
+  355	                } else {
+  356	                    "file.label"
+  357	                },
+  358	            )
+  359	        } else {
+  360	            &item.name
+  361	        };
+  362	        let failed = matches!(item.upload, Upload::Failed { .. });
+  363	        let retry =
+  364	            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+  365	        let refused = item.refusal.is_some() || (failed && !retry);
+  366	        let open = !failed && item.original.is_some();
+  367	        // History failures replace the image frame with the oracle's compact
+  368	        // retry control; they do not keep the image sizing or paint a thumbnail.
+  369	        let gallery_error = item.image && failed && !composer;
+  370	        let group: SharedString = format!("attachment:{}", item.id).into();

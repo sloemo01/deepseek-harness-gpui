@@ -1,0 +1,7 @@
+# exact-candidate fileUploads/upload grep (migration IR excluded)
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:63:        "fileUploads/upload" => ViewerEndpointClass::ReaderSessionRead,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:310:    ("fileUploads/upload", ViewerEndpointClass::ReaderSessionRead),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:154:            "fileUploads/upload",
+
+# dsh-gpui-specific
+(none)

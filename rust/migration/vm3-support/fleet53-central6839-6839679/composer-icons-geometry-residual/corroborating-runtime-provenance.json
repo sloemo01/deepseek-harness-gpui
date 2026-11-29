@@ -1,0 +1,34 @@
+{
+  "kind": "corroborating exact-candidate runtime screenshot derivative",
+  "created_at": "2026-11-29T11:06:08.715566Z",
+  "source_lane": "memory-payload-node-attribution",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/memory-payload-node-attribution/screenshot-boot.png",
+  "source_screenshot_sha256": "5092c47f6d037603631eec308ad43ade3db88c257b83cb3e4e1a144faa9d5389",
+  "source_binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui",
+  "source_binary_sha256": "c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed",
+  "source_binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "source_launch_at": "2026-11-29T11:01:18.736628Z",
+  "source_screenshot_at": "2026-11-29T11:01:54.418950Z",
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "caveat": "The first-run Preview Notice modal covers most of the hero composer because that memory lane intentionally used a fresh unseeded home. The right side of the composer control row remains visible enough to corroborate the model-trigger leading data glyph; static exact-source evidence carries the other geometry conclusions.",
+  "derivatives": [
+    {
+      "path": "corroborating-crops/exact-candidate-hero-control-row-memory-boot-crop.png",
+      "sha256": "1c784da817c11a04499e7d0bfa070350a450d6203907767f070ac876d6656fee",
+      "bytes": 22672,
+      "crop": "ffmpeg crop=560:140:900:610"
+    },
+    {
+      "path": "corroborating-crops/exact-candidate-hero-composer-memory-boot-crop.png",
+      "sha256": "62f3ae950e7be868c130f850f1179c9a058cc8724154e89172263404f2bdc03f",
+      "bytes": 53000,
+      "crop": "ffmpeg crop=1120:190:330:590"
+    },
+    {
+      "path": "corroborating-crops/exact-candidate-hero-workspace-area-memory-boot-crop.png",
+      "sha256": "a135580aabef1138c645f3620341c80ea00abd561d2ac6696487c3f2d57fa5f1",
+      "bytes": 35810,
+      "crop": "ffmpeg crop=1120:190:330:430"
+    }
+  ]
+}

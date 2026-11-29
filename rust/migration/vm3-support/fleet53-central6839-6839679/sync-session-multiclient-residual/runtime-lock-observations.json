@@ -1,0 +1,37 @@
+{
+  "lock": "/tmp/dsh53-runtime-lock",
+  "observations": [
+    {
+      "utc": "2026-11-29T10:57:24Z",
+      "owner": "lane=bash-jobs-lifecycle-residual pid=85948 acquired=2026-11-29T10:57:22Z"
+    },
+    {
+      "utc": "2026-11-29T11:01:24Z",
+      "owner": "lane=memory-payload-node-attribution pid=4442 acquired=2026-11-29T11:01:18Z"
+    },
+    {
+      "utc": "2026-11-29T11:04:20Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc pid=49318 acquired=2026-11-29T11:04:17.304600Z"
+    },
+    {
+      "utc": "2026-11-29T11:05:45Z",
+      "owner": "lane=stop-click-cancel-residual pid=18931 acquired_at=2026-11-29T11:05:39.700881Z"
+    },
+    {
+      "utc": "2026-11-29T11:07:07Z",
+      "owner": "lane=double-escape-cancel-residual pid=47293 acquired_at=2026-11-29T11:06:55.041037Z"
+    },
+    {
+      "utc": "2026-11-29T11:07:58Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc pid=64437 acquired=2026-11-29T11:07:58.308084Z"
+    },
+    {
+      "utc": "2026-11-29T11:09:33Z",
+      "owner": "lane=right-sidebar-panels-residual pid=53901 acquired_at=2026-11-29T11:09:29Z"
+    }
+  ],
+  "lane_acquired": false,
+  "probe_stopped_before_acquisition": "2026-11-29T11:10:00Z",
+  "no_product_process_launched": true,
+  "note": "The queued probe was terminated before ownership; the lock owner after termination belonged to another lane and was not touched."
+}

@@ -1,0 +1,28 @@
+{
+  "binary_freshness": "pass",
+  "blankness_recheck_timing": "fail-static-latent",
+  "create_command_plane_wiring": "fail-static",
+  "cross_process_create_writer_held": "pass-limited",
+  "cross_process_rename_writer_held": "fail",
+  "foreign_write_not_committed": "pass",
+  "generated_at": "2026-11-29T11:08:15.851276Z",
+  "kernel_lease_primitive": "pass-runtime-limited-and-static",
+  "notes": "Runtime endpoint passes are limited no-fault evidence: host logs contain stale shared legacy-plugin-payload warnings, but native session/create/rename/events/list endpoints completed.",
+  "owner_rename": "pass",
+  "projection_token_collision": "fail-runtime-and-static-new",
+  "relaunch_after_sigkill_reuses_blank": "pass",
+  "rename_command_plane_wiring": "fail-static",
+  "resume_race_winner_recheck": "fail-static-new-at-direct-central",
+  "runtime_projection_contamination_observed": [
+    {
+      "asOfSeq": -1,
+      "sessionId": "session-f1b57a8d-700f-4ea1-ba83-65c206868e4c",
+      "title": "owner rename"
+    }
+  ],
+  "runtime_serialization": "pass",
+  "same_process_concurrent_create": "pass",
+  "session_list_id_duplication": "pass",
+  "session_list_projection_isolation": "fail",
+  "write_handle_rollback": "fail-static"
+}

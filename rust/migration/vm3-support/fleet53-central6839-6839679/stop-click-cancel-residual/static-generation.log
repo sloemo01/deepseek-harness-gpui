@@ -1,0 +1,49 @@
+{
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "negative": "no matches",
+  "checks": [
+    {
+      "check": "primary stop derivation parity",
+      "result": "pass",
+      "candidate": "input_bar.rs:175 uses facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "oracle": "InputBar.tsx:376 uses running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "note": "same discriminant shape; Rust boolean blocked is the projected presence fact"
+    },
+    {
+      "check": "primary click dispatches Stop",
+      "result": "pass",
+      "candidate": "input_bar.rs:640-642 emits InputBarEvent::Stop; main.rs:5233 routes it to stop_composer",
+      "oracle": "InputBar.tsx:395-398 invokes stopAction when primaryStops"
+    },
+    {
+      "check": "object cancellation stores promptError on failure",
+      "result": "pass",
+      "candidate": "session.rs:625-631",
+      "oracle": "session.ts:383-386"
+    },
+    {
+      "check": "host cancellation preserves inbox",
+      "result": "pass",
+      "candidate": "commands.rs:837-859 -> live.rs:268-272 -> core agent live.rs:995-1023 with keep_inbox true; test live.rs:1604-1612",
+      "oracle": "commands.ts:523-542 uses keepInbox: true"
+    },
+    {
+      "check": "Host api-session/status running updates reach ClientSessions",
+      "result": "fail",
+      "candidate": "git grep over rust/apps/dsh-gpui/src has no api-session/status or handle_session_status consumer; remote.rs:1678-1768 consumes only session/control projection frames, while manager.rs:847-861 has the uninvoked receiver",
+      "oracle": "client/index.ts:127-128 subscribes api-session/status and calls sessions.handleSessionStatus"
+    },
+    {
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "result": "fail",
+      "candidate": "git grep over rust/apps has no prompt_error/promptError consumer; main.rs:19082-19083 hardcodes InputBarFacts notice/toast to None despite prompt_error.rs:55-74 implementing oracle copy",
+      "oracle": "InputBar.tsx:71 reads promptError, 131-141 derives copy, 439-447 renders Toast"
+    },
+    {
+      "check": "cancellation failure does not become shell transcript row",
+      "result": "fail",
+      "candidate": "main.rs:13697-13700 writes cancel failure into runtime.error; main.rs:19300-19304 clones runtime.error and 19956-19960 appends it as transcript Row::Error",
+      "oracle": "apply.ts:262-266 swallows cancellation rejection because promptError is the surface; service.ts:553-558 documents promptError failure surfacing"
+    }
+  ]
+}

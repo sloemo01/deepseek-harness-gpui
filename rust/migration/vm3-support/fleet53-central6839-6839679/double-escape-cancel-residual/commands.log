@@ -1,0 +1,69 @@
+# Exact command/evidence log — double-escape-cancel-residual
+
+All candidate source inspection used exact commit 6839679c8d6163bd9a392e397c242a1b385b661f through `git show`/`git grep`; the mutable parent checkout was not used as source evidence. No product source was edited, committed, pushed, or switched.
+
+## Freshness verification
+
+```sh
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+```
+
+Verified at 2026-11-29T11:03:31.308281Z (binary-verification.json):
+
+- manifest candidate_commit = 6839679c8d6163bd9a392e397c242a1b385b661f
+- manifest built_at = 2026-11-29T10:56:56.692688+00:00
+- dsh sha256 = b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0, size 59119360
+- dsh-gpui sha256 = c3c075d364cab869c00136c19ef4ed458cbb342a5497bd5d2f155cbcc23c8bed, size 59335328
+
+## Static validation
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/double-escape-cancel-residual/static_validate.py
+```
+
+Internally this script runs commands of the forms:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE <pattern> 6839679c8d6163bd9a392e397c242a1b385b661f -- <paths>
+strings /Users/devin/dsh-fleet53-runtime/dsh-gpui
+```
+
+Result: `{"checks": 5, "failed": 5}` (static-validate.stdout.json/static-checks.json).
+
+## Runtime validation
+
+Driver command (secret was bound only to the process environment; it is not written to artifacts):
+
+```sh
+NVIDIA_NIM_API_KEY=<bound-secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/double-escape-cancel-residual/run-runtime.py \
+  > runtime-driver.stdout.log \
+  2> runtime-driver.stderr.log
+```
+
+Serialization: the driver acquired the atomic mkdir lock `/tmp/dsh53-runtime-lock` at 2026-11-29T11:06:55.041288Z with owner `lane=double-escape-cancel-residual pid=47293`, held it through launch, all GUI input, measurement, and process-tree teardown, and released it at 2026-11-29T11:07:26.650028Z. It did not steal or remove another lane's lock. Lock ownership transitions observed by the lane are in lock-observations.log.
+
+Runtime timeline:
+
+- binary built: 2026-11-29T10:56:56.692688+00:00
+- binary verified: 2026-11-29T11:03:31.308577Z
+- dsh-gpui launch: 2026-11-29T11:06:55.042072Z, pid 60123
+- backend Ready: 2026-11-29T11:07:13.199815Z
+- first screenshot: 2026-11-29T11:07:17.011114Z
+- live-turn screenshot: 2026-11-29T11:07:18.063632Z
+- quick Escape before-timestamps: 11:07:18.063886 and 11:07:18.291591 (142-228 ms apart depending on measurement endpoint)
+- expiry/generation presses: 11:07:20.029169, 11:07:20.835373, 11:07:21.081263
+- pointer-reset presses/click: 11:07:22.652170, click 11:07:22.863200, press 11:07:23.125161
+- final screenshot: 2026-11-29T11:07:25.398091Z
+- process tree kill: 2026-11-29T11:07:25.415370Z
+- temp cleanup: `/tmp/dsh53-double-escape-cancel-residual` removed (verified absent afterward)
+
+## Post-processing
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/double-escape-cancel-residual/analyze_runtime.py
+```
+
+Result: `{"runtime_status": "completed", "screenshots": 6}`; details in runtime-summary.json.

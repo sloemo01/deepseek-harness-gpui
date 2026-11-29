@@ -1,0 +1,971 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index a807dc446..b7ee4cc96 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -5,35 +5,38 @@
+ //! keeps provider wire handling in `dsh-llm-llm`, tool policy in `dsh-core-tools`,
+ //! durable session validation in `dsh-core-session`, and turn mechanics in
+ //! `dsh-core-agent-loop`; the code here owns only adaptation and composition.
+ 
+ use std::collections::BTreeMap;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::{Arc, Mutex, Weak};
+ 
+-use dsh_cordis::js_bridge::{JsBridge, JsPreStepInvocation};
++use dsh_cordis::js_bridge::{
++    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
++};
+ use dsh_core::events::MessageRole;
+ use dsh_core::{SessionSeq, events::Message as LoopMessage};
+ use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
+ use dsh_core_agent_loop::units::u029a::{
+     ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
+ };
+ use dsh_core_agent_loop::{
+     AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+     PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
+     RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk, ToolDefinition,
+     ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason, TurnError,
+     TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
+ };
+ use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
++use dsh_core_session::units::u023a::SessionEventInput;
+ use dsh_core_system_prompt::units::u042a::{
+-    PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission, SystemMessageDraft,
+-    SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
+-    interpolate_prompt_text, render_context_sections,
++    AssembledSection, PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission,
++    SystemMessageDraft, SystemPrompt, SystemPromptSectionState, assemble_system_admission,
++    fold_section_admissions, interpolate_prompt_text, render_context_sections, sort_sections,
+ };
+ use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
+ use dsh_core_tools::units::u022b::{
+     ResolvedToolSet, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, ToolBatchError, ToolBatchInput,
+     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
+     ToolSignal,
+ };
+ use dsh_llm_llm::chat_completions::{
+@@ -823,16 +826,18 @@ impl TurnHooks for AgentHookDispatcher {
+ /// Native waterfall adapter for oracle `agent/pre-step` listeners captured in
+ /// the JavaScript compatibility worker. The worker is a listener host only:
+ /// durable writes, fallback construction, and final decision validation stay
+ /// in the native loop. The mirrored event suffix is reconciled by sequence;
+ /// per-composer state is one cursor, not an unbounded duplicate cache.
+ struct JsPreStepBridgeListener {
+     bridge: Arc<dyn JsBridge>,
+     agent: Arc<Agent>,
++    session: Arc<LiveAgentTurnSession>,
++    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+     mirrored_len: Mutex<usize>,
+ }
+ 
+ #[async_trait]
+ impl PreStepListener for JsPreStepBridgeListener {
+     async fn call(
+         &self,
+         input: PreStepHookInput,
+@@ -857,18 +862,28 @@ impl PreStepListener for JsPreStepBridgeListener {
+             .map(dsh_prelude::serde_json::to_value)
+             .collect::<Result<Vec<_>, _>>()
+             .map_err(|error| {
+                 failure(
+                     "JS_PRE_STEP_SERIALIZATION_FAILED",
+                     format!("failed to serialize session event mirror suffix: {error}"),
+                 )
+             })?;
++        let header = self.agent.header();
+         let invocation = JsPreStepInvocation {
+             agent_id: self.agent.id().as_str().to_owned(),
++            session_cwd: header.cwd,
++            parent_session_id: header.parent_session.map(|id| id.to_string()),
++            next_step_inbox: self
++                .agent
++                .inbox_state()
++                .next_step
++                .into_iter()
++                .map(UserMessage::into_value)
++                .collect(),
+             turn: input.position.turn,
+             step: input.position.step,
+             model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
+                 |error| {
+                     failure(
+                         "JS_PRE_STEP_SERIALIZATION_FAILED",
+                         format!("failed to serialize model selection: {error}"),
+                     )
+@@ -876,23 +891,46 @@ impl PreStepListener for JsPreStepBridgeListener {
+             )?,
+             messages: input.messages.iter().map(canonical_loop_message).collect(),
+             fallback_messages: fallback_messages
+                 .iter()
+                 .map(canonical_loop_message)
+                 .collect(),
+             session_events,
+             inherited_event_count: Some(self.agent.inherited_event_count().get()),
+-            routing_key: None,
++            routing_key: self
++                .preset_registry
++                .as_ref()
++                .and_then(|registry| registry.generation_key_for_scope(self.agent.scope_key().id())),
+         };
+         let outcome = self
+             .bridge
+-            .invoke_agent_pre_step(invocation)
++            .invoke_agent_pre_step(
++                invocation,
++                Arc::new(PreStepSessionHost(self.agent.clone())),
++            )
+             .await
+             .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
++        for edit in outcome.inbox_edits {
++            match edit {
++                JsPreStepInboxEdit::Prepend { message } => self.agent.inbox_prepend(
++                    InboxTarget::NextStep,
++                    UserMessage::from_value(message).map_err(session_failure)?,
++                ).map_err(session_failure)?,
++                JsPreStepInboxEdit::Replace { id, message } => {
++                    self.agent.replace_inbox_message(
++                        &id,
++                        UserMessage::from_value(message).map_err(session_failure)?,
++                    ).map_err(session_failure)?;
++                }
++                JsPreStepInboxEdit::Remove { id } => {
++                    self.agent.remove_inbox_message(&id).map_err(session_failure)?;
++                }
++            }
++        }
+         *self
+             .mirrored_len
+             .lock()
+             .expect("js pre-step cursor poisoned") = events.len();
+         let decision = outcome.decision;
+         match decision.get("kind").and_then(Value::as_str) {
+             Some("reject") => Ok(PreStepDecision::Reject),
+             Some("enter") => {
+@@ -903,32 +941,71 @@ impl PreStepListener for JsPreStepBridgeListener {
+                         failure(
+                             "JS_PRE_STEP_INVALID_DECISION",
+                             "enter decision has no messages array",
+                         )
+                     })?
+                     .iter()
+                     .map(loop_message_from_user)
+                     .collect::<Result<Vec<_>, _>>()?;
++                self.session.merge_worker_prompt(outcome.prompt_sections)?;
+                 Ok(PreStepDecision::Enter {
+                     messages,
+                     starts_request_series: decision
+                         .get("startsRequestSeries")
+                         .and_then(Value::as_bool)
+                         .unwrap_or(starts_request_series),
+                 })
+             }
+             other => Err(failure(
+                 "JS_PRE_STEP_INVALID_DECISION",
+                 format!("agent pre-step waterfall returned invalid kind {other:?}"),
+             )),
+         }
+     }
+ }
+ 
++struct PreStepSessionHost(Arc<Agent>);
++
++#[async_trait]
++impl JsToolInvocationHost for PreStepSessionHost {
++    async fn invoke_service(&self, service: &str, method: &str, args: Value) -> Result<Value, String> {
++        let kind = args.get("kind").and_then(Value::as_str);
++        if (service, method, kind) != ("session", "append", Some("workspace-root/change")) {
++            return Err("unsupported mirrored pre-step session operation".into());
++        }
++        let from = args
++            .get("from")
++            .and_then(Value::as_u64)
++            .and_then(|seq| usize::try_from(seq).ok())
++            .ok_or("missing mirrored session sequence")?;
++        let data = args
++            .get("data")
++            .filter(|data| data.get("cwd").and_then(Value::as_str).is_some())
++            .ok_or("missing working directory")?;
++        let session = self.0.session();
++        if from > session.len() {
++            return Err("mirrored sequence is ahead of the native session".into());
++        }
++        let committed = session
++            .append(SessionEventInput {
++                kind: "workspace-root/change".into(),
++                data: data.clone(),
++                surface_op: None,
++                source_event_seqs: None,
++                ignorable: None,
++                time: None,
++            })
++            .map_err(|error| error.to_string())?;
++        let events = session.events_from(from, committed.seq.get() as usize + 1 - from);
++        dsh_prelude::serde_json::to_value(events)
++            .map_err(|error| error.to_string())
++    }
++}
++
+ /// Production commit/projection boundary over the exact live Agent session log.
+ pub struct LiveAgentTurnSession {
+     agent: Arc<Agent>,
+     frames: Arc<AssistantFrameHub>,
+     system_prompt: Arc<SystemPrompt>,
+     js_runtime_context: bool,
+     prompt_capture: Mutex<Option<PromptCapture>>,
+ }
+@@ -958,16 +1035,69 @@ impl LiveAgentTurnSession {
+ 
+     fn native_runtime_sections(
+         &self,
+         assembly: &PromptAssembly,
+     ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
+         let sections = runtime_sections(assembly)?;
+         Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+     }
++
++    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
++        if sections.is_empty() {
++            return Ok(());
++        }
++        let mut capture = self
++            .prompt_capture
++            .lock()
++            .expect("prompt capture lock poisoned");
++        let Some(capture) = capture.as_mut() else {
++            return Err(failure(
++                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
++                "missing native prompt capture",
++            ));
++        };
++        if capture.sections.iter().any(RenderedSection::is_complete) {
++            return Ok(());
++        }
++        let assembly = PromptAssembly {
++            sections: sections
++                .into_iter()
++                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
++                .collect::<Result<_, _>>()
++                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
++            contexts: Vec::new(),
++            variables: Default::default(),
++        };
++        let mut worker = rendered_sections(&assembly)?;
++        worker.retain(|section| {
++            !capture
++                .sections
++                .iter()
++                .any(|native| native.name() == section.name())
++        });
++        let complete = worker.iter().filter(|section| section.is_complete()).count();
++        match complete {
++            0 => capture.sections.extend(worker),
++            1 => {
++                capture.sections = worker
++                    .into_iter()
++                    .filter(RenderedSection::is_complete)
++                    .collect();
++            }
++            _ => {
++                return Err(failure(
++                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
++                    "multiple complete prompt sections",
++                ));
++            }
++        }
++        sort_sections(&mut capture.sections);
++        Ok(())
++    }
+ }
+ 
+ fn rendered_sections(assembly: &PromptAssembly) -> Result<Vec<RenderedSection>, Failure> {
+     assembly
+         .sections
+         .iter()
+         .map(|section| {
+             let text = if section.interpolate == Some(false) {
+@@ -1145,19 +1275,31 @@ fn system_draft_message(draft: &SystemMessageDraft) -> Value {
+         "role": "system",
+         "content": draft.content.iter().map(|text| json!({ "type": "text", "text": text })).collect::<Vec<_>>(),
+         "source": Value::Object(source),
+     })
+ }
+ 
+ impl LiveAgentTurnSession {
+     fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
+-        self.system_prompt
++        let mut assembly = self
++            .system_prompt
+             .assemble(Some(self.agent.scope_key()))
+-            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))
++            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
++        if let Some(selection) = self.agent.model_current() {
++            assembly
++                .variables
++                .entry("provider".into())
++                .or_insert(Some(selection.provider));
++            assembly
++                .variables
++                .entry("model".into())
++                .or_insert(Some(selection.model));
++        }
++        Ok(assembly)
+     }
+ 
+     fn commit_system_draft(
+         &self,
+         position: StepPosition,
+         draft: &SystemMessageDraft,
+         surface_op: Value,
+         source_event_seqs: Option<Value>,
+@@ -1927,20 +2069,20 @@ impl ToolResolver for CanonicalToolResolver {
+         &self,
+         position: StepPosition,
+         _route: &ModelRoute,
+         signal: &dsh_core_agent_loop::Cancellation,
+     ) -> Result<Box<dyn StepTools>, Failure> {
+         if signal.cause().is_some() {
+             return Err(failure("ABORTED", "tool admission was cancelled"));
+         }
+-        let tool_set = self.registry.resolve_for_agent(&self.agent);
+-        let definitions = self
+-            .registry
+-            .definitions(Some(self.agent.scope_key()))
++        let scope = Some(self.agent.scope_key());
++        let visible = self.registry.definitions(scope);
++        let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
++        let definitions = visible
+             .iter()
+             .map(|definition| {
+                 let schema = definition.schema();
+                 ToolDefinition {
+                     name: schema.name,
+                     description: schema.description,
+                     parameters: Value::Object(schema.parameters),
+                     defer_loading: schema.defer_loading,
+@@ -2189,42 +2331,52 @@ impl StepTools for CanonicalStepTools {
+ /// Shared production services needed to compose turns for every live agent.
+ #[derive(Clone)]
+ pub struct TurnCompositionServices {
+     pub model: Arc<dyn ModelAdapter>,
+     pub tool_registry: Arc<ToolRegistry>,
+     pub system_prompt: Arc<SystemPrompt>,
+     default_executor: Option<Arc<ToolExecutorRegistration>>,
+     js_bridge: Option<Arc<dyn JsBridge>>,
++    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+ }
+ 
+ impl TurnCompositionServices {
+     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+         let default_executor =
+             dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+                 .ok()
+                 .map(Arc::new);
+         Self {
+             model,
+             tool_registry,
+             system_prompt: Arc::new(SystemPrompt::new()),
+             default_executor,
+             js_bridge: None,
++            preset_registry: None,
+         }
+     }
+ 
+     /// Attach the production JavaScript compatibility plane. Legacy oracle
+     /// plugins own context-injection listeners until their native factories
+     /// are complete; this seam invokes those listeners without letting the
+     /// worker own turn control or durable writes.
+     pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+         self.js_bridge = Some(bridge);
+         self
+     }
+ 
++    pub fn with_preset_registry(
++        mut self,
++        registry: Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>,
++    ) -> Self {
++        self.preset_registry = Some(registry);
++        self
++    }
++
+     pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+         self.system_prompt = system_prompt;
+         self
+     }
+ 
+     pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+         Self::new(
+             Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+@@ -2298,16 +2450,18 @@ impl AgentTurnComposer {
+             }),
+         );
+         let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
+             hooks.register_pre_step(
+                 Some(agent.scope_key()),
+                 Arc::new(JsPreStepBridgeListener {
+                     bridge: bridge.clone(),
+                     agent: agent.clone(),
++                    session: session.clone(),
++                    preset_registry: services.preset_registry.clone(),
+                     mirrored_len: Mutex::new(0),
+                 }),
+             )
+         });
+         let last_turn = agent.turn_boundary().last_turn;
+         let driver = Arc::new(AgentLoop::new_with_hooks(
+             agent.id(),
+             last_turn,
+diff --git a/rust/crates/api/session-controller/src/units/u002/composition.rs b/rust/crates/api/session-controller/src/units/u002/composition.rs
+index 8f14c65cf..dde1354ac 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composition.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composition.rs
+@@ -19,27 +19,29 @@
+ 
+ use std::sync::Arc;
+ 
+ use dsh_fs_fs::FileSystem;
+ use dsh_prelude::async_trait;
+ use dsh_prelude::serde::Serialize;
+ use dsh_prelude::serde::de::DeserializeOwned;
+ use dsh_prelude::serde_json::{Value, json};
++use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
+ 
+ use crate::units::u002::agent::{AgentPresetRegistryFacade, ApiSessionAgentController};
+ use crate::units::u002::catalog::LlmRegistryFacade;
+ use crate::units::u002::commands::{
+     AgentDefaultModelFacade, AttachmentFacade, CommandAgentResolver, CommandLogger,
+     CommandProjectionFacade, FileUploadFacade, ForkSeedFacade, ForkSessionQueryFacade,
+     LlmCommandFacade, SessionCommandController, SessionTitleFacade, WorkspaceRegistryFacade,
+ };
+ use crate::units::u002::composer::TurnCompositionServices;
+ use crate::units::u002::error::{RemoteError, RemoteResult};
+ use crate::units::u002::live::{DefaultModelProvider, LiveAgentHost, MaterializedSessionProvider};
++use crate::units::u002::presets::LiveAgentPresetRegistryFacade;
+ use crate::units::u003::host::{PromptSource, PromptSourceKind, SessionCommandPort};
+ use crate::units::u003::wire as u3;
+ use crate::units::u003::wire::RemoteFailure as HostFailure;
+ 
+ /// Convert one `u002` command-plane failure into the structurally identical
+ /// `u003` host-plane failure.
+ fn host_failure(error: RemoteError) -> HostFailure {
+     HostFailure::new(error.code, error.message, error.details)
+@@ -240,31 +242,54 @@ pub struct NativeSessionComposition {
+     pub command_port: Arc<CommandPortAdapter>,
+ }
+ 
+ impl NativeSessionComposition {
+     /// Assemble the production command path end to end. Every facade the host
+     /// creates carries the production turn composer, so prompts admitted
+     /// through the port drive real composed turns.
+     pub fn compose(services: NativeSessionServices) -> Self {
++        Self::compose_with_live_presets(services, None)
++    }
++
++    pub fn compose_with_live_presets(
++        services: NativeSessionServices,
++        live_presets: Option<Arc<AgentPresetRegistry>>,
++    ) -> Self {
++        Self::compose_with_preset_binding(services, |agents| {
++            live_presets.map(|registry| LiveAgentPresetRegistryFacade::new(registry, agents))
++        })
++    }
++
++    pub fn compose_with_preset_binding(
++        mut services: NativeSessionServices,
++        bind: impl FnOnce(&dsh_core_agent::LiveAgentRegistry) -> Option<Arc<LiveAgentPresetRegistryFacade>>,
++    ) -> Self {
+         let host = if let Some(persistence) = services.persistence {
+             LiveAgentHost::with_persistence_runtime(
+                 persistence,
+                 services.default_model_provider,
+                 services.fs,
+             )
+         } else {
+             LiveAgentHost::new(
+                 dsh_core_agent::LiveAgentRegistry::new(),
+                 services.materialized,
+                 services.default_model_provider,
+                 services.fs,
+             )
+         }
+         .with_turn_composition(services.turn_composition);
++        let host = match bind(&host.live_registry()) {
++            Some(facade) => {
++                services.presets = Some(facade.clone());
++                host.with_presets(facade)
++            }
++            None => host,
++        };
+         let agents = Arc::new(ApiSessionAgentController::new(
+             Arc::new(host.clone()),
+             services.presets,
+         ));
+         let resolver = Arc::new(ClaimingCommandResolver {
+             agents: agents.clone(),
+             host: host.clone(),
+         });
+@@ -306,16 +331,17 @@ mod tests {
+     use crate::units::u002::live::{MaterializedSessionMap, StaticDefaultModel};
+     use crate::units::u002::wire::{ModelSelection, SessionWireEvent, SessionWireHeader};
+     use crate::units::u003::host::SessionCommandPort;
+     use crate::units::u003::wire::PromptMode;
+     use dsh_core_agent_loop::{
+         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+         PreparedModel, StreamChunk, TokenUsage,
+     };
++    use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
+     use dsh_core_tools::units::u022a::ToolRegistry;
+     use dsh_prelude::futures::{StreamExt, stream};
+     use std::time::{Duration, Instant};
+ 
+     fn model() -> ModelSelection {
+         ModelSelection {
+             provider: "fixture".into(),
+             model: "fixture-model".into(),
+@@ -514,28 +540,31 @@ mod tests {
+             _events: &[SessionWireEvent],
+             _boundary: i64,
+         ) -> Vec<SessionWireEvent> {
+             Vec::new()
+         }
+     }
+ 
+     fn composition() -> NativeSessionComposition {
+-        composition_with_bridge(None)
++        composition_with_prompt(None, None)
+     }
+ 
+-    fn composition_with_bridge(
++    fn composition_with_prompt(
+         bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
++        prompt: Option<Arc<SystemPrompt>>,
+     ) -> NativeSessionComposition {
+-        let turn_composition =
++        let mut turn_composition =
+             TurnCompositionServices::new(Arc::new(ScriptedModel), Arc::new(ToolRegistry::new()));
+-        let turn_composition = match bridge {
+-            Some(bridge) => turn_composition.with_js_bridge(bridge),
+-            None => turn_composition,
+-        };
++        if let Some(bridge) = bridge {
++            turn_composition = turn_composition.with_js_bridge(bridge);
++        }
++        if let Some(prompt) = prompt {
++            turn_composition = turn_composition.with_system_prompt(prompt);
++        }
+         NativeSessionComposition::compose(NativeSessionServices {
+             materialized: Arc::new(MaterializedSessionMap::new()),
+             persistence: None,
+             default_model_provider: Arc::new(StaticDefaultModel(model())),
+             fs: None,
+             turn_composition,
+             presets: None,
+             workspaces: Arc::new(NoWorkspaces),
+@@ -672,26 +701,39 @@ mod tests {
+         ));
+         std::fs::create_dir_all(&dir).expect("fixture directory");
+         let plugin_path = dir.join("context-fixture.mjs");
+         std::fs::write(
+             &plugin_path,
+             r#"
+ export const name = 'context-injection-fixture';
+ export function apply(ctx) {
++  ctx.systemPrompt.section({ name: 'persona', order: 0, text: 'worker should not override native persona' });
++  ctx.systemPrompt.section({ name: 'fixture-section', order: 1, text: () => 'Worker for {{model}}' });
+   ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
+-  ctx.on('agent/pre-step', async ({ turn, step }, next) => {
++  ctx.on('agent/pre-step', async ({ agent, turn, step }, next) => {
+     const decision = await next();
+     if (decision.kind !== 'enter') return decision;
+     const row = (kind, form, extra = {}) => ({
+       id: `${kind}-${turn}-${step}`,
+       role: 'user',
+       content: [{ type: 'text', text: `${kind} fixture` }],
+       source: { kind, form, ...extra },
+     });
++    if (turn === 1 && step === 1) {
++      agent.session.append('workspace-root/change', { cwd: '/tmp' });
++      const pending = row('inbox-test', 'snapshot');
++      agent.inbox.prepend('next-step', pending);
++      if (agent.inbox.nextStep[0] !== pending || !agent.inbox.remove(pending.id)) {
++        throw new Error('pre-step inbox does not reflect its edits');
++      }
++    }
++    if (turn === 2 && !agent.session.events.some((event) => event.type === 'workspace-root/change')) {
++      throw new Error('native working directory write missing from session mirror');
++    }
+     decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
+     decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
+     return decision;
+   });
+ }
+ "#,
+         )
+         .expect("write fixture plugin");
+@@ -705,17 +747,46 @@ export function apply(ctx) {
+                 ),
+                 &dsh_cordis::js_bridge::EvalScope {
+                     service_names: vec!["systemPrompt".into()],
+                     ..Default::default()
+                 },
+             )
+             .await
+             .expect("activate context fixture plugin");
+-        let composition = composition_with_bridge(Some(bridge.clone()));
++        struct ModelPersona(Arc<SystemPrompt>);
++
++        #[async_trait]
++        impl dsh_cordis::Plugin for ModelPersona {
++            fn name(&self) -> &'static str {
++                "model-persona"
++            }
++
++            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
++                self.0.section(
++                    ctx,
++                    None,
++                    PromptSection::static_text("persona", 0, "Model: {{provider}}/{{model}}"),
++                )?;
++                self.0.section(
++                    ctx,
++                    None,
++                    PromptSection::static_text("native-section", 2, "Native prompt ending"),
++                )?;
++                Ok(())
++            }
++        }
++
++        let mut runtime = dsh_cordis::Runtime::new();
++        let prompt = Arc::new(SystemPrompt::new());
++        runtime
++            .mount(&ModelPersona(prompt.clone()))
++            .await
++            .expect("mount persona");
++        let composition = composition_with_prompt(Some(bridge.clone()), Some(prompt));
+         let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+         port.create(u3::SessionCreateRequest {
+             workspace_id: None,
+             cwd: Some("/tmp".into()),
+             session_id: Some("context-injection-session".into()),
+             agent_preset: None,
+         })
+         .await
+@@ -766,16 +837,25 @@ export function apply(ctx) {
+             .filter_map(|event| {
+                 event
+                     .data
+                     .pointer("/source/kind")
+                     .and_then(Value::as_str)
+                     .map(str::to_owned)
+             })
+             .collect::<Vec<_>>();
++        assert!(agent.events().iter().any(|event| {
++            event.kind == "system/message"
++                && event.data.pointer("/message/content/0/text").and_then(Value::as_str)
++                    == Some("Model: fixture/fixture-model")
++                && event.data.pointer("/message/content/1/text").and_then(Value::as_str)
++                    == Some("Worker for fixture-model")
++                && event.data.pointer("/message/content/2/text").and_then(Value::as_str)
++                    == Some("Native prompt ending")
++        }));
+         assert!(
+             rows.windows(4).any(|window| {
+                 window.iter().map(String::as_str).eq([
+                     "user",
+                     "runtime-context",
+                     "skill-catalog",
+                     "time-context",
+                 ])
+@@ -786,17 +866,30 @@ export function apply(ctx) {
+                 .iter()
+                 .map(|event| event.kind.as_str())
+                 .collect::<Vec<_>>()
+         );
+         assert_eq!(
+             rows.iter().filter(|kind| *kind == "runtime-context").count(),
+             1
+         );
++        assert!(agent.events().iter().any(|event| {
++            event.kind == "agent/inbox/spliced"
++                && event.data.pointer("/inserted/0/id").and_then(Value::as_str)
++                    == Some("inbox-test-1-1")
++        }));
++        assert!(agent.inbox_state().next_step.is_empty());
++        assert_eq!(
++            agent.events().iter().filter(|event| {
++                event.kind == "workspace-root/change" && event.data == json!({ "cwd": "/tmp" })
++            }).count(),
++            1
++        );
+         bridge.shutdown().await.expect("shutdown bridge");
++        runtime.shutdown().await;
+         let _ = std::fs::remove_dir_all(&dir);
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn duplicate_prompt_request_id_is_idempotent_across_wire_planes() {
+         let composition = composition();
+         let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+         port.create(u3::SessionCreateRequest {
+diff --git a/rust/crates/api/session-controller/src/units/u002/live.rs b/rust/crates/api/session-controller/src/units/u002/live.rs
+index 55e6a90e8..3e64a9086 100644
+--- a/rust/crates/api/session-controller/src/units/u002/live.rs
++++ b/rust/crates/api/session-controller/src/units/u002/live.rs
+@@ -857,20 +857,24 @@ impl LiveAgentHost {
+     ) -> Result<Arc<LiveAgentFacade>, AgentServiceFailure> {
+         let id = session.id();
+         if self.registry.get(&id).is_some() {
+             return Err(writer_held(id.as_str()));
+         }
+         let inserted = self.attach_session(&session)?;
+         self.attach_projection_drive(&session);
+         let scope_key = ScopeKey::new();
++        let tool_scopes = self
++            .turn_composition
++            .as_ref()
++            .map(|services| services.tool_registry.scope_graph());
+         let preset_binding = match &self.presets {
+             Some(presets) => Some(
+                 presets
+-                    .bind_unpublished_scope(agent_preset, scope_key.id())
++                    .bind_unpublished_scope(agent_preset, scope_key, tool_scopes.as_ref())
+                     .await
+                     .map_err(|error| {
+                         self.detach_projection_drive(&session);
+                         if inserted {
+                             self.sessions.remove(&id);
+                         }
+                         AgentServiceFailure::Internal(error)
+                     })?,
+@@ -1664,41 +1668,45 @@ mod tests {
+         async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+             *self.captured.lock().unwrap() = Some(ctx.clone());
+             Ok(())
+         }
+     }
+ 
+     struct PresetTestMounter;
+ 
+-    struct PresetTestMount;
++    struct PresetTestMount(ScopeKey);
+ 
+     #[async_trait]
+     impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for PresetTestMounter {
+         async fn mount(
+             &self,
+             _ctx: &dsh_cordis::Context,
+             _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+         ) -> dsh_prelude::anyhow::Result<
+             Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>,
+         > {
+-            Ok(Arc::new(PresetTestMount))
++            Ok(Arc::new(PresetTestMount(ScopeKey::new())))
+         }
+     }
+ 
+     #[async_trait]
+     impl dsh_preset_agent_preset_registry::units::u103b::MountedPreset for PresetTestMount {
+         async fn diagnostic(&self) -> Option<String> {
+             None
+         }
+ 
+         fn bind(&self, _agent: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+             Ok(())
+         }
+ 
++        fn routing_key(&self) -> Option<u64> {
++            Some(self.0.id())
++        }
++
+         async fn dispose(&self) {}
+     }
+ 
+     async fn preset_registry() -> (
+         Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
+         dsh_cordis::Runtime,
+     ) {
+         let mut runtime = dsh_cordis::Runtime::new();
+@@ -1737,43 +1745,62 @@ mod tests {
+ 
+     #[tokio::test]
+     async fn preset_integration_binds_activation_and_selects_blank_sessions() {
+         let (presets, runtime) = preset_registry().await;
+         let agents = LiveAgentRegistry::new();
+         let (preset_facade, _) =
+             crate::units::u002::presets::live_agent_preset_integration(presets.clone(), &agents);
+         let sessions = Arc::new(MaterializedSessionMap::new());
++        let graph = dsh_core_scope::units::u041a::ScopeGraph::new();
+         let host = LiveAgentHost::new(
+             agents.clone(),
+             sessions,
+             Arc::new(StaticDefaultModel(model())),
+             None,
+         )
++        .with_turn_composition(TurnCompositionServices::nvidia_nim_smoke(Arc::new(
++            dsh_core_tools::units::u022a::ToolRegistry::with_scope_graph(graph.clone()),
++        )))
+         .with_presets(preset_facade.clone());
+         let mut request = composition("preset-session");
+         request.agent_preset = Some("standard".into());
+         let agent = host.create_agent(request).await.unwrap();
+         let scope_key = agent.preset_scope_key().unwrap();
++        let scope = ScopeKey::from_routing_id(scope_key);
++        let first_parent = graph.scope_parent_of(scope).expect("bound preset parent");
++        assert_eq!(
++            Some(first_parent.id()),
++            presets.generation_key_for_scope(scope_key)
++        );
+         assert_eq!(
+             presets.composed_preset_for_scope(scope_key),
+             Some("standard".into())
+         );
+         preset_facade.select(&agent, "other").await.unwrap();
++        let second_parent = graph
++            .scope_parent_of(scope)
++            .expect("selected preset parent");
++        assert_ne!(first_parent, second_parent);
++        assert_eq!(
++            Some(second_parent.id()),
++            presets.generation_key_for_scope(scope_key)
++        );
+         assert_eq!(
+             presets.composed_preset_for_scope(scope_key),
+             Some("other".into())
+         );
+         assert_eq!(
+             preset_facade.preset_for_session(&agent),
+             Some("other".into())
+         );
+         agents.dispose(&CoreSessionId::from("preset-session"));
+         for _ in 0..20 {
+             dsh_prelude::tokio::task::yield_now().await;
+             if presets.composed_preset_for_scope(scope_key).is_none() {
+                 break;
+             }
+         }
+         assert_eq!(presets.composed_preset_for_scope(scope_key), None);
++        assert_eq!(graph.scope_parent_of(scope), None);
+         runtime.shutdown().await;
+     }
+ }
+diff --git a/rust/crates/api/session-controller/src/units/u002/presets.rs b/rust/crates/api/session-controller/src/units/u002/presets.rs
+index 6d2d7b516..9bbec0a87 100644
+--- a/rust/crates/api/session-controller/src/units/u002/presets.rs
++++ b/rust/crates/api/session-controller/src/units/u002/presets.rs
+@@ -17,16 +17,17 @@ use dsh_prelude::async_trait;
+ use dsh_prelude::serde_json::Value;
+ use dsh_preset_agent_preset_registry::units::u103b::remote::AgentPresetAgentResolver;
+ use dsh_preset_agent_preset_registry::units::u103b::{
+     AgentPresetRegistry, AgentPresetSelectionAgent, ExternalPresetScope,
+ };
+ 
+ use crate::units::u002::agent::{AgentFacade, AgentPresetRegistryFacade};
+ use crate::units::u002::wire::SessionWireEvent;
++use dsh_core_scope::units::u041a::{DynamicScopeParentBinding, ScopeGraph, ScopeKey};
+ 
+ #[derive(Default)]
+ struct TurnBoundary {
+     open_turn_start_seq: Option<u64>,
+     last_turn: u64,
+ }
+ 
+ fn turn_boundary(events: &[SessionWireEvent]) -> TurnBoundary {
+@@ -67,17 +68,22 @@ fn remote_message(
+ 
+ /// Live production facade used by `ApiSessionAgentController`.
+ ///
+ /// Scope owners are keyed by Session id and removed on the core Agent's
+ /// disposed lifecycle edge. The map is therefore bounded by live Agents rather
+ /// than by all historical Sessions.
+ pub struct LiveAgentPresetRegistryFacade {
+     presets: Arc<AgentPresetRegistry>,
+-    scopes: Mutex<HashMap<String, ExternalPresetScope>>,
++    scopes: Mutex<HashMap<String, BoundPresetScope>>,
++}
++
++pub(crate) struct BoundPresetScope {
++    _owner: ExternalPresetScope,
++    _tool_parent: Option<DynamicScopeParentBinding>,
+ }
+ 
+ impl LiveAgentPresetRegistryFacade {
+     pub fn new(presets: Arc<AgentPresetRegistry>, agents: &LiveAgentRegistry) -> Arc<Self> {
+         let facade = Arc::new(Self {
+             presets,
+             scopes: Mutex::new(HashMap::new()),
+         });
+@@ -104,41 +110,66 @@ impl LiveAgentPresetRegistryFacade {
+             format!(
+                 "session \"{}\" has no composable agent-preset execution scope",
+                 agent.id()
+             )
+         })?;
+         let mut scopes = self.scopes.lock().expect("agent preset scope map poisoned");
+         scopes
+             .entry(agent.id())
+-            .or_insert_with(|| self.presets.external_scope(scope_key));
++            .or_insert_with(|| BoundPresetScope {
++                _owner: self.presets.external_scope(scope_key),
++                _tool_parent: None,
++            });
+         Ok(())
+     }
+ 
+     /// Bind one not-yet-published execution scope and return its lifetime
+     /// owner. The host adopts the owner only after Agent registration commits;
+     /// dropping it on failure unwinds the temporary binding.
+-    pub async fn bind_unpublished_scope(
++    pub(crate) async fn bind_unpublished_scope(
+         &self,
+         requested: Option<&str>,
+-        scope_key: u64,
+-    ) -> Result<(String, ExternalPresetScope), String> {
+-        let owner = self.presets.external_scope(scope_key);
++        scope_key: ScopeKey,
++        tools: Option<&ScopeGraph>,
++    ) -> Result<(String, BoundPresetScope), String> {
++        let owner = self.presets.external_scope(scope_key.id());
+         let id = self
+             .presets
+-            .bind_external(requested, scope_key)
++            .bind_external(requested, scope_key.id())
+             .await
+             .map_err(|error| error.to_string())?;
+-        Ok((id, owner))
++        let tool_parent = tools
++            .map(|graph| {
++                let presets = Arc::downgrade(&self.presets);
++                graph.bind_dynamic_scope_parent(
++                    scope_key,
++                    Arc::new(move || {
++                        presets
++                            .upgrade()?
++                            .generation_key_for_scope(scope_key.id())
++                            .map(ScopeKey::from_routing_id)
++                    }),
++                )
++            })
++            .transpose()
++            .map_err(|error| error.to_string())?;
++        Ok((
++            id,
++            BoundPresetScope {
++                _owner: owner,
++                _tool_parent: tool_parent,
++            },
++        ))
+     }
+ 
+     /// Retain a successfully published Agent's scope owner until its disposed
+     /// lifecycle edge. Reusing an id replaces the stale owner, which then
+     /// unwinds only that older scope.
+-    pub fn adopt_scope(&self, session_id: &str, owner: ExternalPresetScope) {
++    pub(crate) fn adopt_scope(&self, session_id: &str, owner: BoundPresetScope) {
+         let replaced = self
+             .scopes
+             .lock()
+             .expect("agent preset scope map poisoned")
+             .insert(session_id.to_owned(), owner);
+         drop(replaced);
+     }
+ 

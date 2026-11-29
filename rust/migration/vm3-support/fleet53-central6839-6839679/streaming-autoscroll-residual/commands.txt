@@ -1,0 +1,44 @@
+Exact validation commands and entry points
+
+Artifact setup:
+  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/streaming-autoscroll-residual
+
+Runtime manifest and binary verification:
+  cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+  shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+  stat -f '%Sm %N' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+  # machine-verified output is in binary-verification.txt and build-manifest.snapshot.json
+
+Runtime serialization checks (no process launched; lock never acquired):
+  if [ -d /tmp/dsh53-runtime-lock ]; then ls -la /tmp/dsh53-runtime-lock; cat /tmp/dsh53-runtime-lock/owner 2>/dev/null || true; else echo absent; fi
+  date -u +%Y-%m-%dT%H:%M:%SZ; ls -la /tmp/dsh53-runtime-lock 2>/dev/null || echo absent; cat /tmp/dsh53-runtime-lock/owner 2>/dev/null || true
+  date -u +%Y-%m-%dT%H:%M:%SZ; if [ -d /tmp/dsh53-runtime-lock ]; then echo lock_present=true; cat /tmp/dsh53-runtime-lock/owner 2>/dev/null; cat /tmp/dsh53-runtime-lock/pid 2>/dev/null; fi
+  # observations recorded in runtime-lock-observations.txt
+
+Exact candidate object/source access:
+  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/Cargo.lock
+  # excerpted outputs are the rust-*.txt artifacts; no mutable checkout source was used
+
+Candidate grep checks (full output in static-checks.log):
+  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\(|ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|FOLLOW_THRESHOLD|follow_tail|returnToBottom' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcript_scrolled_up|conversation-scroll-to-bottom|transcript_list.reset|scroll_to_reveal_item' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'StreamingMarkdownRenderer' 6839679c8d6163bd9a392e397c242a1b385b661f -- 'rust/**/*.rs'
+  git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\(|render_chat_node_with_state|ChatChrome::' 6839679c8d6163bd9a392e397c242a1b385b661f -- 'rust/**/*.rs'
+
+Oracle provenance:
+  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+  # exact oracle excerpts are oracle-*.txt; mechanical marker comparison is oracle-mechanical-comparison.json
+
+Fleet overlap/staleness comparisons:
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/streaming-autoscroll-residual/generate-evidence.py
+  git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-primitives/src/units/u130c/markdown.rs
+  # outputs: fleet45-relevant-snippet-compare.json and fleet52-to-candidate-relevant-diff.json
+
+No cargo build, broad test suite, dependency install, worktree creation, product-source edit, commit, push, or PR operation was run.

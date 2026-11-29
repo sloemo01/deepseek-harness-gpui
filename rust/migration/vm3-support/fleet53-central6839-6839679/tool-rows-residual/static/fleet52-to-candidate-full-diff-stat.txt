@@ -1,0 +1,32 @@
+ rust/Cargo.lock                                    |   6 +
+ rust/apps/cli/Cargo.toml                           |   1 +
+ .../src}/legacy-payload-materializer.mjs           |   0
+ rust/apps/cli/src/lib.rs                           |   1 +
+ rust/apps/cli/src/profile_resolution.rs            | 765 ++++++++++++++++++++
+ rust/apps/dsh/Cargo.toml                           |   1 +
+ rust/apps/dsh/src/desktop.rs                       |  44 +-
+ rust/apps/dsh/src/desktop_remote.rs                | 256 ++++++-
+ rust/apps/dsh/src/runtime_boot.rs                  | 774 ++-------------------
+ rust/apps/web/Cargo.toml                           |   4 +
+ rust/apps/web/src/backend.rs                       | 117 +++-
+ rust/apps/web/src/bin/dsh-web.rs                   | 124 +++-
+ .../session-controller/src/units/u002/composer.rs  | 178 ++++-
+ .../src/units/u002/composition.rs                  | 111 ++-
+ .../api/session-controller/src/units/u002/live.rs  |  33 +-
+ .../session-controller/src/units/u002/presets.rs   |  49 +-
+ .../boot/app-boot/src/units/u093a/factories.rs     | 141 +++-
+ .../app-boot/src/units/u093a/jobs_factories.rs     |  18 +-
+ .../boot/app-boot/src/units/u093a/presets.rs       |  30 +-
+ .../app-boot/src/units/u093a/sandbox_factories.rs  |  10 +-
+ .../boot/plugin-manager/src/units/u094c/tools.rs   |   2 +-
+ rust/crates/cordis/src/js_bridge/mod.rs            |  38 +-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 680 +++++++++++++++---
+ rust/crates/core/scope/src/units/u041a/mod.rs      |  85 ++-
+ rust/crates/core/session/src/units/u023a/mod.rs    |  86 ++-
+ .../crates/core/tools/src/units/u022a/js_mirror.rs |  35 +-
+ rust/crates/core/tools/src/units/u022a/mod.rs      |  90 ++-
+ .../tool-cordis/src/units/u101a/facades.rs         |   2 +-
+ .../tool-cordis/src/units/u101a/plugin.rs          |  13 +-
+ .../extensions/tool-cordis/src/units/u101a/tool.rs |   6 +-
+ rust/crates/preset/persona/src/units/u103b/mod.rs  |  34 +-
+ 31 files changed, 2757 insertions(+), 977 deletions(-)

@@ -1,0 +1,37 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "candidate": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+    "fleet45": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+    "fleet52": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+    "same_as_fleet45": false,
+    "same_as_fleet52": true
+  },
+  "rust/apps/dsh/src/config.rs": {
+    "candidate": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7",
+    "fleet45": "753a82481efc11a36e9706b7f05999d2597f6d48",
+    "fleet52": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7",
+    "same_as_fleet45": false,
+    "same_as_fleet52": true
+  },
+  "rust/apps/dsh/src/main.rs": {
+    "candidate": "84882b7c1f7e7ab404d96ec20ff114663c75c97b",
+    "fleet45": "b99060ae9ad0cc2cf64d9b8989f7682e6ed1d971",
+    "fleet52": "84882b7c1f7e7ab404d96ec20ff114663c75c97b",
+    "same_as_fleet45": false,
+    "same_as_fleet52": true
+  },
+  "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs": {
+    "candidate": "8314d096a7ed6bff6a7136769025d188b3df78e9",
+    "fleet45": "8314d096a7ed6bff6a7136769025d188b3df78e9",
+    "fleet52": "8314d096a7ed6bff6a7136769025d188b3df78e9",
+    "same_as_fleet45": true,
+    "same_as_fleet52": true
+  },
+  "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs": {
+    "candidate": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9",
+    "fleet45": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9",
+    "fleet52": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9",
+    "same_as_fleet45": true,
+    "same_as_fleet52": true
+  }
+}

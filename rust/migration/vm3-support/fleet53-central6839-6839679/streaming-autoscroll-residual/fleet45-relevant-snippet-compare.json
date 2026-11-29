@@ -1,0 +1,58 @@
+{
+  "assistant_render_discards_streaming": {
+    "candidate_excerpt": "        }\n        Row::Assistant { text, .. } => div()\n            .flex()\n            .flex_col()\n            .gap(px(16.0))\n            .min_w_0()\n            .text_color(c.alias_label_primary)\n            .text_size(px(14.0))\n            .line_height(px(24.0))\n            .child(markdown_document(text, None, cx))\n            .into_any_element(),",
+    "candidate_sha256": "9d8f589d43288107dc20a469b96f2bf876cbed394e0f9e4618e15c50364d80d9",
+    "fleet45_sha256": "9d8f589d43288107dc20a469b96f2bf876cbed394e0f9e4618e15c50364d80d9",
+    "identical_operation_text": true,
+    "needle": ".child(markdown_document(text, None, cx))",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+  },
+  "bottom_aligned_list": {
+    "candidate_excerpt": "            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),\n            transcript_scrolled_up: false,",
+    "candidate_sha256": "a74d06a59abbfe76ee3c98edbbc988c5721374119ef8f38f0695c10b453ac2d7",
+    "fleet45_sha256": "a74d06a59abbfe76ee3c98edbbc988c5721374119ef8f38f0695c10b453ac2d7",
+    "identical_operation_text": true,
+    "needle": "ListState::new(0, ListAlignment::Bottom",
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  "click_reveal_then_hide": {
+    "candidate_excerpt": "                                        if row_count > 0 {\n                                            this.transcript_list\n                                                .scroll_to_reveal_item(row_count - 1);\n                                        }\n                                        this.transcript_scrolled_up = false;\n                                        cx.stop_propagation();\n                                        cx.notify();",
+    "candidate_sha256": "c6e286defecf755ab0ed35d284abbdc166d8e351aa4d5b1b80f4fa746031799a",
+    "fleet45_sha256": "c6e286defecf755ab0ed35d284abbdc166d8e351aa4d5b1b80f4fa746031799a",
+    "identical_operation_text": true,
+    "needle": "scroll_to_reveal_item(row_count - 1)",
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  "list_reset_on_count_change": {
+    "candidate_excerpt": "            let row_count = chat_row_count + workflow_row_count;\n            if self.transcript_list.item_count() != row_count {\n                self.transcript_list.reset(row_count);\n            }",
+    "candidate_sha256": "e95a52ecb5aca54b169045e3def03bcb9d01af445f81652811f00c4a177a552c",
+    "fleet45_sha256": "e95a52ecb5aca54b169045e3def03bcb9d01af445f81652811f00c4a177a552c",
+    "identical_operation_text": true,
+    "needle": "self.transcript_list.reset(row_count)",
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  "reasoning_projection_drops_status": {
+    "candidate_excerpt": "                    }\n                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {\n                        out(Row::Reasoning {\n                            seq: browser_seq(row.anchor_seq),\n                            text: text.clone(),\n                            language: lang.to_owned(),\n                        });\n                    }\n                    _ => {}",
+    "candidate_sha256": "7d2cc0135fd5bbb7882fbd5d0aca75e67090e9a0d5ecdfa4c3a92c029223b94a",
+    "fleet45_sha256": "7d2cc0135fd5bbb7882fbd5d0aca75e67090e9a0d5ecdfa4c3a92c029223b94a",
+    "identical_operation_text": true,
+    "needle": "BrowserAssistantBlock::Reasoning",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+  },
+  "reasoning_running_hardcoded_false": {
+    "candidate_excerpt": "    let noop: RowCallback = Rc::new(|_, _| {});\n    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());\n    let model = reasoning_row_model(text, false, open, true);\n    let locale = Locale::from_tag(language).unwrap_or_default();\n    render_reasoning_row(",
+    "candidate_sha256": "a6d336e97e3416a102873575aea7c7e88367428381581256a480e9ede208488b",
+    "fleet45_sha256": "a6d336e97e3416a102873575aea7c7e88367428381581256a480e9ede208488b",
+    "identical_operation_text": true,
+    "needle": "reasoning_row_model(text, false",
+    "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+  },
+  "visibility_uses_visible_end": {
+    "candidate_excerpt": "                .set_scroll_handler(move |event, _, cx| {\n                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;\n                    let _ = transcript_scroll_entity.update(cx, |this, cx| {\n                        if this.transcript_scrolled_up != scrolled_up {\n                            this.transcript_scrolled_up = scrolled_up;\n                            cx.notify();\n                        }\n                    });",
+    "candidate_sha256": "cb7f9e35483442852ad66c517827beeae83b11e9b91880110ae06769e3b14791",
+    "fleet45_sha256": "cb7f9e35483442852ad66c517827beeae83b11e9b91880110ae06769e3b14791",
+    "identical_operation_text": true,
+    "needle": "event.visible_range.end < event.count",
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  }
+}

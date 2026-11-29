@@ -1,0 +1,26 @@
+# Exact command forms used by lane thinking-rows-residual (fleet53)
+# No branch was switched; candidate source authority was exact git-show output.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/thinking-rows-residual
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 6839679c8d6163bd9a392e397c242a1b385b661f^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H %cI %s' 6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Exact candidate source reads used this form:
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> | nl -ba | sed -n '<range>'
+# Exact structural checks/excerpts/hash comparisons:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/thinking-rows-residual/static_validate.py
+# Mechanical pure-helper corpus:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/thinking-rows-residual/mechanical_compare.py
+
+# Commit-window check:
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline --no-merges c9ff5b7565c004d124b2c523119c712b01256938..6839679c8d6163bd9a392e397c242a1b385b661f
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- <lane-relevant-files>
+
+# Freshness, without copying binaries:
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh-gpui /Users/devin/dsh-fleet53-runtime/dsh
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet53-runtime/dsh-gpui /Users/devin/dsh-fleet53-runtime/dsh
+
+# Serialized runtime probe (only after mkdir-lock acquisition; kills process tree, removes /tmp/dsh53-thinking-rows-residual, releases only own lock):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/thinking-rows-residual/run-runtime.py

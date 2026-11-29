@@ -1,0 +1,62 @@
+# Commands executed for lane prompt-error-cancel-surface
+
+All git source inspection used the immutable exact candidate object `6839679c8d6163bd9a392e397c242a1b385b661f`; no checkout switch or product-source edit occurred.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+python3 - <<'PY'
+# verified manifest candidate, sha256, size, and mtime for dsh and dsh-gpui;
+# wrote logs/binary-verification.json and logs/build-manifest.snapshot.json
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "prompt_error|PromptError|promptError" \
+  6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E \
+  "prompt_error_text|PromptErrorSurface|facts\.toast|toast: None|session\.cancel|runtime\.error = Some\(error\.to_string\(\)\)|Row::Error" \
+  6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps rust/crates/client/ui-conversation rust/crates/api/session-controller
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "prompt_error|PromptError" \
+  6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-core/src/states.rs rust/apps
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 \
+  95f4830e7a686e3877023d3e25579d64674e42f2 \
+  6839679c8d6163bd9a392e397c242a1b385b661f -- \
+  rust/apps/dsh-gpui/src/main.rs \
+  rust/crates/api/session-controller/src/units/u003/session.rs \
+  rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs \
+  rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs \
+  rust/crates/api/session-controller/src/units/u003/wire.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u003/session.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/states.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show \
+  6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u003/wire.rs
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Toast.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/tests/session.client.spec.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+
+NVIDIA_NIM_API_KEY=<secret-ref-not-logged> python3 \
+  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/prompt-error-cancel-surface/run-runtime.py
+```
+
+Runtime-lock observations were made with `cat /tmp/dsh53-runtime-lock/owner` and `ps`; the lane never removed or stole another lane's lock.

@@ -1,0 +1,69 @@
+# exact candidate backend/native-web corroboration
+===== rust/crates/interaction/commands/src/units/u007c/types.rs lines 176-191 =====
+   176	/// Handler-free immutable command view returned to UI adapters.
+   177	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   178	#[serde(rename_all = "camelCase")]
+   179	pub struct CommandDescriptor {
+   180	    /// Stable plugin-owned identity; absent for definitions without
+   181	    /// identity-based client behavior.
+   182	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   183	    pub definition_id: Option<CommandDefinitionId>,
+   184	    /// Lowercase command name without the leading slash.
+   185	    pub name: String,
+   186	    /// Human-readable summary used in discovery UI.
+   187	    pub description: String,
+   188	    /// Optional free-form input hint advertised to capable clients.
+   189	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   190	    pub input: Option<CommandInputDescriptor>,
+   191	}
+
+===== rust/apps/web/src/backend.rs lines 5405-5418 =====
+  5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5406	    // name-sorted effective descriptors of the receiving agent's scope after
+  5407	    // scoped shadowing, read live from the one backend-owned registry.
+  5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5409	        let backend = backend.clone();
+  5410	        Arc::new(move |args, _invocation| {
+  5411	            let backend = backend.clone();
+  5412	            Box::pin(async move {
+  5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5414	                let scope = ScopeKey::new(agent_id);
+  5415	                encode(backend.command_runtime().list(Some(&scope)))
+  5416	            })
+  5417	        })
+  5418	    });
+
+===== rust/crates/client/web/src/browser_app.rs lines 9409-9441 (web-client-only contrast; not GPUI) =====
+  9409	    let file_label = copy_value(locale, "conversation:input.file");
+  9410	    let mut rows = Vec::new();
+  9411	    if query.is_empty() || slash_query_matches(&query, "file", &file_label) {
+  9412	        rows.push(ComposerMenuItem {
+  9413	            name: "file".to_owned(),
+  9414	            label: file_label,
+  9415	            description: String::new(),
+  9416	            insert: String::new(),
+  9417	            section: None,
+  9418	            kind: "file",
+  9419	            action: "pick-file",
+  9420	        });
+  9421	    }
+  9422	    for descriptor in descriptors {
+  9423	        let row = slash_catalog_row(descriptor, locale);
+  9424	        if !query.is_empty() && !slash_query_matches(&query, &row.name, &row.label) {
+  9425	            continue;
+  9426	        }
+  9427	        rows.push(row);
+  9428	    }
+  9429	    // `/model` is a client contribution in the oracle, never a host catalog row.
+  9430	    let model_label = copy_value(locale, "model:command.label");
+  9431	    if query.is_empty() || slash_query_matches(&query, "model", &model_label) {
+  9432	        rows.push(ComposerMenuItem {
+  9433	            name: "model".to_owned(),
+  9434	            label: model_label,
+  9435	            description: copy_value(locale, "model:command.description"),
+  9436	            insert: String::new(),
+  9437	            section: None,
+  9438	            kind: "model",
+  9439	            action: "open-model",
+  9440	        });
+  9441	    }

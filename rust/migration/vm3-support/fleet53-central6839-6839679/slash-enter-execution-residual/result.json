@@ -1,0 +1,463 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/slash-enter-execution-residual",
+  "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "manifest_size": 59119360,
+    "mtime_epoch": 1795949816.4489248,
+    "mtime_local": "2026-11-29T02:56:56.448925",
+    "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "sha256_matches": true,
+    "size": 59119360,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:05:41.904794Z"
+  },
+  "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 6,
+  "defects": [
+    {
+      "area": "command dispatch backend composition",
+      "candidate_refs": [
+        "rust/migration/validation/gpui-desktop-backend-contract.md:34-35",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:65",
+        "rust/apps/dsh-gpui/src/remote.rs:350-390",
+        "rust/apps/web/src/backend.rs:5408 (only commands/list registration found)"
+      ],
+      "classification": "new-regression-relative-to-fleet45; cross-owned backend command-plane defect",
+      "evidence": [
+        "logs/commands-execute-composition-scan.txt",
+        "logs/commands-execute-contract-excerpt.txt",
+        "runtime-results.json",
+        "runtime-summary.json",
+        "logs/runtime-actions.jsonl"
+      ],
+      "id": "EXEC-01",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435",
+        "packages/client/ui-commands/src/client/service.ts:468-478"
+      ],
+      "summary": "commands/execute is consumed by GPUI but not composed; only commands/list is registered, so command dispatch cannot reach the native command runtime. Runtime probe dynamically confirmed the route gap: commands/execute returned HTTP 404/not found for both input and bare commands and session/events remained empty. The probe catalog itself is not used as evidence because the isolated profile did not resolve JS plugin packages.",
+      "verdict": "fail"
+    },
+    {
+      "area": "cold/failed catalog literal leakage",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5171-5223",
+        "rust/apps/dsh-gpui/src/main.rs:12200-12238"
+      ],
+      "classification": "fleet45 residual",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "id": "D1",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:321-367",
+        "packages/client/ui-commands/src/client/directory.ts:136-147",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,178-183"
+      ],
+      "summary": "typed slash Enter synchronously reads only command_catalog; cache miss falls through to prompt admission; commands/list failure is cached empty and blocks retry.",
+      "verdict": "fail"
+    },
+    {
+      "area": "claimed command argument trigger guard",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18851-18856",
+        "rust/apps/dsh-gpui/src/main.rs:19012-19041",
+        "rust/apps/dsh-gpui/src/main.rs:13715-13721",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:472-515"
+      ],
+      "classification": "fleet45 residual",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "id": "D2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-103,245-260"
+      ],
+      "summary": "trigger detection remains GuardTier::Plain even when command_claim is derived, so slash tokens inside claimed arguments can reopen completion and capture keyboard ownership.",
+      "verdict": "fail"
+    },
+    {
+      "area": "menu keyboard arbitration",
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:15-34",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-116",
+        "rust/crates/ui-prelude/src/composer_view.rs:141-170,209-216,248-255",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:543-581,753-764",
+        "rust/apps/dsh-gpui/src/main.rs:18877-18898",
+        "rust/apps/dsh-gpui/src/main.rs:19071-19072",
+        "rust/apps/dsh-gpui/src/main.rs:12355-12358",
+        "rust/apps/dsh-gpui/src/main.rs:12984-13000",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:332-349"
+      ],
+      "classification": "fleet45 residual and worsened; includes post-fleet45 CommandKey forwarding regression",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "logs/menu-key-forwarding-regression-excerpt.txt",
+        "logs/gpui-key-propagation-excerpt.txt"
+      ],
+      "id": "D3",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:265-311",
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-128",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340"
+      ],
+      "summary": "menu keyboard ownership is broken at two layers: the focused ComposerInput no longer publishes CommandKey/menu_open and stops bubble propagation for Enter/arrows before InputBar can forward them, so highlighted-menu Enter/navigation cannot reach handle_command_menu_key; independently, command_menu_open/enter_claimed are raw trigger state rather than oracle ready-row/highlight arbitration, so loading and empty menus still consume/drop Enter and keys.",
+      "verdict": "fail"
+    },
+    {
+      "area": "commands.execute admission-miss notice",
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u003/remote.rs:170-181",
+        "rust/apps/dsh-gpui/src/remote.rs:376-382",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12315"
+      ],
+      "classification": "fleet45 residual; currently latent/masked by EXEC-01",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "runtime-results.json",
+        "runtime-summary.json"
+      ],
+      "id": "D4",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435,460-478"
+      ],
+      "summary": "the client maps absent admission to false but execute_command_line handles only transport Err and discards Ok(false), so an admission miss would produce no composer error or lifecycle. Runtime dispatch could not isolate this because commands/execute is absent (HTTP 404); the client defect remains proven by exact control flow.",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-command dispatch transaction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5198-5220",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12315",
+        "rust/apps/dsh-gpui/src/main.rs:13619-13621",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669"
+      ],
+      "classification": "new relative to fleet45; introduced before fleet52 and residual at 6839679c",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "runtime-results.json",
+        "runtime-summary.json"
+      ],
+      "id": "D5",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,162-170,185-203",
+        "packages/client/ui-commands/src/client/service.ts:397-405,420-435"
+      ],
+      "summary": "bare and input commands both use detached execute_command_line; draft clears before RPC, no frozen submitting transaction, no repeat/in-flight protection, no failure restoration, and attachments are always dropped. Runtime dispatch could not isolate this because commands/execute is absent (HTTP 404); the client defect remains proven by exact control flow.",
+      "verdict": "fail"
+    }
+  ],
+  "files": {
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "evidence_md": "evidence.md",
+    "exact_commands": "logs/exact-commands.log",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_results": "runtime-results.json",
+    "runtime_summary": "runtime-summary.json",
+    "screenshot_status": "screenshots/no-gui-screenshot.json",
+    "static_analysis": "static-analysis.json",
+    "supporting_logs": [
+      "logs/binary-verification.json",
+      "logs/build-manifest.json",
+      "logs/collect-static-output.json",
+      "logs/command-runtime-ownership-excerpt.txt",
+      "logs/commands-execute-composition-scan.txt",
+      "logs/commands-execute-contract-excerpt.txt",
+      "logs/dsh-desktop-host.stderr.log",
+      "logs/exact-commands.log",
+      "logs/fleet52-to-candidate-rust-files.txt",
+      "logs/gpui-key-propagation-excerpt.txt",
+      "logs/input-command-transaction-regression-excerpt.txt",
+      "logs/menu-key-forwarding-regression-excerpt.txt",
+      "logs/runtime-actions.jsonl",
+      "logs/runtime-backend-probe.stderr.log",
+      "logs/runtime-backend-probe.stdout.json",
+      "logs/runtime-profile-resolution-limitation.txt"
+    ]
+  },
+  "fleet45_overlap": {
+    "fixed": [],
+    "new": [
+      "EXEC-01",
+      "D5"
+    ],
+    "residual": [
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+    ],
+    "worsened_or_changed": [
+      "D3: explicit CommandKey forwarding bridge absent; fleet52 fresh-nonempty-Enter fixed-subpart conclusion invalidated",
+      "D4/D5 dynamically masked by EXEC-01"
+    ]
+  },
+  "generated_at": "2026-11-29T11:15:55.059758Z",
+  "lane": "slash-enter-execution-residual",
+  "method": {
+    "cargo_builds_or_dependency_installs": false,
+    "extra_worktrees": false,
+    "fleet52_file_continuity": "lane-relevant GPUI/client files byte-identical to fleet52 but mechanically rechecked at exact candidate",
+    "product_commits_or_prs": false,
+    "product_source_modified": false,
+    "runtime_lock": "/tmp/dsh53-runtime-lock mkdir lock respected; acquired only when free and released after process cleanup",
+    "static_source_method": "git show exact immutable commits only; no mutable parent branch evidence",
+    "validation_only": true
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "admission_and_attachments": [
+      "packages/client/ui-commands/src/client/service.ts:359-367,397-405,420-435,460-478"
+    ],
+    "claimed_guard": [
+      "packages/client/ui-conversation/src/client/input/facade.ts:96-103,245-260"
+    ],
+    "input_machine": [
+      "packages/client/ui-conversation/src/client/input/machine.ts:138-153,178-203"
+    ],
+    "menu_arbitration": [
+      "packages/client/ui-input-trigger/src/client/controller.ts:265-311",
+      "packages/client/ui-input-trigger/src/core/menu.ts:77-128",
+      "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340"
+    ],
+    "strong_wait": [
+      "packages/client/ui-commands/src/client/service.ts:321-367",
+      "packages/client/ui-commands/src/client/directory.ts:136-147"
+    ]
+  },
+  "pass_fail_matrix": [
+    {
+      "area": "command dispatch backend composition",
+      "candidate_refs": [
+        "rust/migration/validation/gpui-desktop-backend-contract.md:34-35",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:65",
+        "rust/apps/dsh-gpui/src/remote.rs:350-390",
+        "rust/apps/web/src/backend.rs:5408 (only commands/list registration found)"
+      ],
+      "classification": "new-regression-relative-to-fleet45; cross-owned backend command-plane defect",
+      "evidence": [
+        "logs/commands-execute-composition-scan.txt",
+        "logs/commands-execute-contract-excerpt.txt",
+        "runtime-results.json",
+        "runtime-summary.json",
+        "logs/runtime-actions.jsonl"
+      ],
+      "id": "EXEC-01",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435",
+        "packages/client/ui-commands/src/client/service.ts:468-478"
+      ],
+      "summary": "commands/execute is consumed by GPUI but not composed; only commands/list is registered, so command dispatch cannot reach the native command runtime. Runtime probe dynamically confirmed the route gap: commands/execute returned HTTP 404/not found for both input and bare commands and session/events remained empty. The probe catalog itself is not used as evidence because the isolated profile did not resolve JS plugin packages.",
+      "verdict": "fail"
+    },
+    {
+      "area": "cold/failed catalog literal leakage",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5171-5223",
+        "rust/apps/dsh-gpui/src/main.rs:12200-12238"
+      ],
+      "classification": "fleet45 residual",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "id": "D1",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:321-367",
+        "packages/client/ui-commands/src/client/directory.ts:136-147",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,178-183"
+      ],
+      "summary": "typed slash Enter synchronously reads only command_catalog; cache miss falls through to prompt admission; commands/list failure is cached empty and blocks retry.",
+      "verdict": "fail"
+    },
+    {
+      "area": "claimed command argument trigger guard",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:18851-18856",
+        "rust/apps/dsh-gpui/src/main.rs:19012-19041",
+        "rust/apps/dsh-gpui/src/main.rs:13715-13721",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:472-515"
+      ],
+      "classification": "fleet45 residual",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "id": "D2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-103,245-260"
+      ],
+      "summary": "trigger detection remains GuardTier::Plain even when command_claim is derived, so slash tokens inside claimed arguments can reopen completion and capture keyboard ownership.",
+      "verdict": "fail"
+    },
+    {
+      "area": "menu keyboard arbitration",
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:15-34",
+        "rust/crates/ui-prelude/src/composer_view.rs:86-116",
+        "rust/crates/ui-prelude/src/composer_view.rs:141-170,209-216,248-255",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:543-581,753-764",
+        "rust/apps/dsh-gpui/src/main.rs:18877-18898",
+        "rust/apps/dsh-gpui/src/main.rs:19071-19072",
+        "rust/apps/dsh-gpui/src/main.rs:12355-12358",
+        "rust/apps/dsh-gpui/src/main.rs:12984-13000",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:332-349"
+      ],
+      "classification": "fleet45 residual and worsened; includes post-fleet45 CommandKey forwarding regression",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "logs/menu-key-forwarding-regression-excerpt.txt",
+        "logs/gpui-key-propagation-excerpt.txt"
+      ],
+      "id": "D3",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:265-311",
+        "packages/client/ui-input-trigger/src/core/menu.ts:77-128",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-340"
+      ],
+      "summary": "menu keyboard ownership is broken at two layers: the focused ComposerInput no longer publishes CommandKey/menu_open and stops bubble propagation for Enter/arrows before InputBar can forward them, so highlighted-menu Enter/navigation cannot reach handle_command_menu_key; independently, command_menu_open/enter_claimed are raw trigger state rather than oracle ready-row/highlight arbitration, so loading and empty menus still consume/drop Enter and keys.",
+      "verdict": "fail"
+    },
+    {
+      "area": "commands.execute admission-miss notice",
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u003/remote.rs:170-181",
+        "rust/apps/dsh-gpui/src/remote.rs:376-382",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12315"
+      ],
+      "classification": "fleet45 residual; currently latent/masked by EXEC-01",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "runtime-results.json",
+        "runtime-summary.json"
+      ],
+      "id": "D4",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:420-435,460-478"
+      ],
+      "summary": "the client maps absent admission to false but execute_command_line handles only transport Err and discards Ok(false), so an admission miss would produce no composer error or lifecycle. Runtime dispatch could not isolate this because commands/execute is absent (HTTP 404); the client defect remains proven by exact control flow.",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-command dispatch transaction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5198-5220",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12315",
+        "rust/apps/dsh-gpui/src/main.rs:13619-13621",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669"
+      ],
+      "classification": "new relative to fleet45; introduced before fleet52 and residual at 6839679c",
+      "evidence": [
+        "static-analysis.json",
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "runtime-results.json",
+        "runtime-summary.json"
+      ],
+      "id": "D5",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,162-170,185-203",
+        "packages/client/ui-commands/src/client/service.ts:397-405,420-435"
+      ],
+      "summary": "bare and input commands both use detached execute_command_line; draft clears before RPC, no frozen submitting transaction, no repeat/in-flight protection, no failure restoration, and attachments are always dropped. Runtime dispatch could not isolate this because commands/execute is absent (HTTP 404); the client defect remains proven by exact control flow.",
+      "verdict": "fail"
+    },
+    {
+      "area": "warm typed command canonical string construction",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:5198-5219"
+      ],
+      "classification": "not a defect; does not imply end-to-end dispatch",
+      "evidence": [
+        "candidate-excerpts.txt"
+      ],
+      "id": "PASS-1",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:344-367"
+      ],
+      "summary": "when the cache is warm, typed commands are canonicalized to the catalog name with arguments before dispatch.",
+      "verdict": "static-pass-shaped-only"
+    },
+    {
+      "area": "fresh nonempty menu Enter pick",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19071-19072",
+        "rust/crates/ui-prelude/src/composer_view.rs:99-115,215-216",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:753-764"
+      ],
+      "classification": "not fixed; fleet52 fixed-subpart conclusion is stale/incorrect at exact reread",
+      "evidence": [
+        "logs/menu-key-forwarding-regression-excerpt.txt",
+        "logs/gpui-key-propagation-excerpt.txt"
+      ],
+      "id": "PASS-2",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/client/controller.ts:287-295"
+      ],
+      "summary": "although enter_claimed no longer depends on the stale candidate cache, Enter is consumed inside ComposerInput without emitting a menu command key; the parent InputBar bubble listener is behind the focused child in GPUI propagation, so the highlighted row is not picked.",
+      "verdict": "fail-covered-by-D3"
+    }
+  ],
+  "runtime": {
+    "commands_execute": {
+      "compact_bare": {
+        "body": "not found",
+        "status": 404
+      },
+      "goal_input": {
+        "body": "not found",
+        "status": 404
+      },
+      "unknown": {
+        "body": "not found",
+        "status": 404
+      }
+    },
+    "commands_list": [],
+    "dynamic_conclusion": "commands/execute route absent (404) and no command lifecycle/admission records logged; commands/list empty result is probe-environment confounded and not used as D1 proof",
+    "kind": "desktop-host unary command-plane probe",
+    "limitations": [
+      "Minimal isolated profile did not resolve JavaScript product plugin packages, so commands/list == [] is not positive evidence for catalog ownership defects."
+    ],
+    "session_id": "session-da06a0dc-cac5-422c-99df-55c0a469e873",
+    "session_records_count": 0,
+    "status": "completed"
+  },
+  "status": "fail",
+  "summary": "Exact candidate reread finds 6 defect classes: commands/execute is not composed in production (runtime HTTP 404), cold/failed slash catalogs can leak command text as prompts, claimed arguments still use Plain trigger guard, menu keyboard arbitration is broken and worsened by missing CommandKey forwarding, admission misses are discarded silently, and input-command execution is detached/optimistic with no frozen transaction, failure restoration, or attachment forwarding. Runtime probe dynamically confirmed 404 commands/execute for input, bare, and unknown commands; the probe empty catalog is environment-confounded and not used as proof.",
+  "timestamps": {
+    "binary_built_at": "2026-11-29T10:56:56.692688+00:00",
+    "binary_verified_at": "2026-11-29T11:05:41.904794Z",
+    "launch_utc": "2026-11-29T11:13:01.632879Z",
+    "runtime_finished_utc": "2026-11-29T11:13:02.340050Z",
+    "runtime_lock_acquired_utc": "2026-11-29T11:13:01.632382Z",
+    "runtime_lock_released_utc": "2026-11-29T11:13:02.338826Z",
+    "screenshot_note": "No GUI screenshot: probe intentionally exercised the serialized desktop-host command plane; menu-key behavior is proven by direct exact static control-flow/dependency dispatch evidence.",
+    "screenshot_utc": ""
+  }
+}

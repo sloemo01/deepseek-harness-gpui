@@ -1,0 +1,78 @@
+## production adapter construction in dsh-gpui
+$ git grep -n -E "ComposerFileIntake|PasteEvent|classify_file_intake|drag_enter|drop_items" 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+exit=1
+
+## all relevant occurrences
+$ git grep -n -E "ComposerFileIntake|PasteEvent|classify_file_intake|drag_enter|drop_items" 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/ui-prelude rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/apps/dsh-gpui/src/main.rs
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/browser.rs:298:    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/browser.rs:310:        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/browser.rs:405:    drag_enter.forget();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+## clipboard handling
+$ git grep -n -E "read_from_clipboard|ClipboardItem" 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/ui-prelude/src/composer_view.rs rust/apps/dsh-gpui/src/main.rs
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:349:    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, ElementId,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:8451:                cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone()));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:10600:                cx.write_to_clipboard(ClipboardItem::new_string(text));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:11984:                cx.write_to_clipboard(ClipboardItem::new_string(session_id));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:14177:                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:14218:            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:16957:                                        cx.write_to_clipboard(ClipboardItem::new_string(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:17112:            cx.write_to_clipboard(ClipboardItem::new_string(text));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20114:                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:20348:                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/composer_view.rs:5:    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/composer_view.rs:194:                        cx.write_to_clipboard(ClipboardItem::new_string(
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/composer_view.rs:204:                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+
+## failure/refusal/echo handling
+$ git grep -n -E "refusal = None|stillUploading|receipt_id|retryable: true" 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/file-upload/src/units/u167a/types.rs
+exit=0
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1453:    receipt_id: Option<String>,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1462:        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1469:            ComposerUploadState::Failed { retryable: true }
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1804:            NativePromptAttachmentPart::Receipt(receipt_id) => {
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:1806:                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:5135:                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:7358:                            attachment.receipt_id = Some(receipt.to_owned());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13167:                    projection.refusal = None;
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13318:                receipt_id: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13441:                    && attachment.receipt_id.is_none()
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13462:                        attachment.receipt_id.clone().unwrap_or_default(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13564:            let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:13593:                        id: attachment.receipt_id.clone().unwrap_or_default(),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:19081:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:21724:            receipt_id: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:21737:        attachment.receipt_id = Some("receipt".into());
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs:21751:            receipt_id: None,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/file-upload/src/units/u167a/types.rs:169:    pub receipt_id: FileUploadReceiptId,
+6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/file-upload/src/units/u167a/types.rs:177:    pub receipt_id: FileUploadReceiptId,
+
+Interpretation: dsh-gpui main.rs contains no production ComposerFileIntake/PasteEvent/classify_file_intake/drag_enter/drop_items construction or call; occurrences in library files are definitions/tests/platform-neutral helpers, while browser.rs is the web adapter rather than the native GPUI production path.

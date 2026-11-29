@@ -1,0 +1,30 @@
+2026-11-29T10:59Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual
+2026-11-29T10:59Z  cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+2026-11-29T10:59Z  shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+2026-11-29T10:59Z  stat -f '%N %Sm %z' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+2026-11-29T10:59Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 6839679c8d6163bd9a392e397c242a1b385b661f
+2026-11-29T10:59Z  git -C /Users/devin/repos/deepseek-harness-gpui log --oneline -15 6839679c8d6163bd9a392e397c242a1b385b661f
+2026-11-29T10:59Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-workspace rust/crates/client/ui-conversation rust/crates/client/ui-agent-preset rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core
+2026-11-29T10:59Z  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+2026-11-29T10:59Z  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual/runtime_validate.py
+                    (first atomic-mkdir lock waiter; terminated before acquisition while foreign lanes held /tmp/dsh53-runtime-lock; no runtime process launched by that waiter)
+2026-11-29T11:02Z  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual/compare-icons.py > logs/icon-comparison.json
+2026-11-29T11:02Z  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual/extract-static.py > logs/static-extraction.log 2>&1
+                    (extract-static.py internally uses only git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> for candidate Rust source)
+2026-11-29T11:03Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset/src/units/u154a rust/crates/client/ui-core/src/layout/metrics.rs > logs/relevant-diffstat.log
+2026-11-29T11:03Z  python3 <one-shot exact-commit pattern comparison recorded in logs/defect-pattern-evolution.json>
+2026-11-29T11:04Z  shasum/stat verification rerun and captured in logs/binary-verification.log
+2026-11-29T11:04Z  repository provenance captured in logs/repository-provenance.log
+2026-11-29T11:06Z  nohup python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual/runtime_validate.py > logs/runtime-runner.stdout.log 2> logs/runtime-runner.stderr.log &
+                    Runtime validator exact internal process commands:
+                    /Users/devin/dsh-fleet53-runtime/dsh desktop-host /tmp/dsh53-hero-session-list-visual-runtime/runtime /tmp/dsh53-hero-session-list-visual-runtime/project
+                    /Users/devin/dsh-fleet53-runtime/dsh-gpui
+                    Runtime validator acquired /tmp/dsh53-runtime-lock by atomic os.mkdir before either process, wrote its owner token, killed its process tree, removed /tmp/dsh53-hero-session-list-visual-runtime, and released the lock.
+2026-11-29T11:06Z  /usr/sbin/screencapture -x <artifact screenshots> (through macgui.py shot/shotregion wrappers); mouse move/click through CoreGraphics in macgui.py
+2026-11-29T11:12Z  evidence.md and result.json written under the lane artifact directory
+2026-11-29T11:15:53Z runtime_validate updated: symlink shared payload cache in isolated temp home; hover workspace and nonblank row coordinates
+2026-11-29T11:15:57Z runtime_validate second run started
+2026-11-29T11:20:20Z runtime_validate third run prepared: symlink exact candidate payload node_modules b3f963 into temp project; shortened hover before hovercard delay
+2026-11-29T11:20Z  runtime_validate third run acquired /tmp/dsh53-runtime-lock by atomic mkdir, seeded with exact payload node_modules symlink b3f9634658fb0689ed8f9c43, launched /Users/devin/dsh-fleet53-runtime/dsh-gpui, captured workspace/session hover screenshots, exited, removed temp state, and released lock
+2026-11-29T11:21Z  removed superseded first-run screenshot filenames from the lane artifact directory; retained first/second runtime JSON logs for provenance
+2026-11-29T11:21Z  evidence.md and result.json updated for successful final runtime

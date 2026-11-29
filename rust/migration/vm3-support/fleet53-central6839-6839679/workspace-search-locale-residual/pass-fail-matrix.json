@@ -1,0 +1,133 @@
+{
+  "generated_at": "2026-11-29T11:07:26.271153Z",
+  "matrix": [
+    {
+      "probe": "exact candidate source inspection",
+      "result": "pass",
+      "evidence": "git show 6839679c8d6163bd9a392e397c242a1b385b661f into /tmp/dsh53-wsl-src; source-excerpts.txt; no mutable checkout or branch switch"
+    },
+    {
+      "probe": "oracle source inspection",
+      "result": "pass",
+      "evidence": "git show oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 into /tmp/dsh53-wsl-src/oracle; oracle refs in defects.json"
+    },
+    {
+      "probe": "fleet48-to-candidate source identity",
+      "result": "pass",
+      "evidence": "source-identity.json: workspace_files/view/model/controller byte-identical; main changed broadly and was rescanned; locales differs only by removed tests; API drift is non-search wire/error text"
+    },
+    {
+      "probe": "runtime binary manifest freshness",
+      "result": "pass",
+      "evidence": "binary-verification.txt: manifest candidate exact; sha256 and size match for dsh/dsh-gpui; built_at 2026-11-29T10:56:56.692688+00:00"
+    },
+    {
+      "probe": "runtime GUI interaction",
+      "result": "blocked",
+      "evidence": "/tmp/dsh53-runtime-lock was continuously owned by other fleet53 lanes at atomic mkdir observations (runtime-lock-attempt-1.txt and runtime-lock-status.json); no lock stolen and no product process launched. Static exact-source evidence deterministically proves the reported defects."
+    },
+    {
+      "probe": "sidebarFiles dictionary parity",
+      "result": "pass",
+      "evidence": "sidebar-files-locale-diff.json: 8 locales, 53 keys each, 424 per side; zero missing/extra/mismatched"
+    },
+    {
+      "probe": "currently renderable raw locale keys",
+      "result": "pass",
+      "evidence": "rendered-key-scan.json: zero missing dictionary keys; raw-key fallback exists but is not reachable for currently renderable keys in complete dictionaries"
+    },
+    {
+      "probe": "non-ASCII/IME search input",
+      "result": "fail",
+      "evidence": "D1; view.rs:246 byte-length gate"
+    },
+    {
+      "probe": "empty-search omission explanations",
+      "result": "fail",
+      "evidence": "D2; integration scan has no set_search_omissions"
+    },
+    {
+      "probe": "search incomplete independent surface",
+      "result": "fail",
+      "evidence": "D3; workspace_files.rs:622 merges incomplete into truncated"
+    },
+    {
+      "probe": "localized retriable search failure",
+      "result": "fail",
+      "evidence": "D4; integration scan has no set_search_failure/RetrySearch host wiring; raw workspace_error rendered"
+    },
+    {
+      "probe": "active workspace-files copy localization",
+      "result": "fail",
+      "evidence": "D5; main.rs:14093 hardcodes Files tab title; watch-cap status also hardcoded"
+    },
+    {
+      "probe": "per-directory loading/failure/truncation integration",
+      "result": "fail",
+      "evidence": "D6; integration scan has no directory-state wiring"
+    },
+    {
+      "probe": "localized noWorkspace surface",
+      "result": "fail",
+      "evidence": "D7; noWorkspace dictionary key exists but no render path"
+    },
+    {
+      "probe": "search result-count semantics",
+      "result": "fail",
+      "evidence": "D8; view counts only rows kind File"
+    },
+    {
+      "probe": "locale fallback/interpolation exactness",
+      "result": "fail-latent",
+      "evidence": "D9; complete dictionaries mask most user-visible impact, but fallback/interpolation semantics diverge"
+    },
+    {
+      "probe": "nested row hover/selection fill geometry",
+      "result": "fail",
+      "evidence": "D10; flat rows with internal depth padding vs oracle nested ul.level row geometry"
+    },
+    {
+      "probe": "Intl.Collator sibling ordering",
+      "result": "fail",
+      "evidence": "D11; unicode-order-highlight-probe.json order_matches_oracle=false"
+    },
+    {
+      "probe": "oracle ripgrep backend contract",
+      "result": "fail",
+      "evidence": "D12; manual walker/caps/symlink/ignore/timeout deltas; ripgrep-symlink-probe.json"
+    },
+    {
+      "probe": "search pending indicator wiring",
+      "result": "fail",
+      "evidence": "D13; integration scan has no set_search_pending"
+    },
+    {
+      "probe": "Unicode case-expansion highlight safety",
+      "result": "fail",
+      "evidence": "D14; probe panic_if_sliced=true for \u0130x.txt query i"
+    },
+    {
+      "probe": "fleet45 two-second polling-triggered loading regression",
+      "result": "fixed",
+      "evidence": "start_workspace_polling/from_secs(2) absent; watcher/manual refresh replaced it"
+    },
+    {
+      "probe": "refresh preserves settled rows while reloading",
+      "result": "fail",
+      "evidence": "D15 changed residual; main.rs:10058-10072 sets root_loading and view.rs:741-742 chooses loading instead of rows"
+    },
+    {
+      "probe": "fleet45 hardcoded mutation-menu literals",
+      "result": "stale/fixed-portion",
+      "evidence": "those literals are absent because mutation operations no longer appear in the rewritten localized open-in-app context menu; D5 remains through other active copy"
+    }
+  ],
+  "summary": {
+    "pass": 6,
+    "blocked": 1,
+    "fail": 14,
+    "fail-latent": 1,
+    "fixed": 1,
+    "stale/fixed-portion": 1
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "central_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "matrix_generated_at": "2026-11-29T11:06:00Z",
+  "rows": [
+    {
+      "id": "STS-001",
+      "surface": "per-session event stream reconnect/stale client",
+      "result": "fail",
+      "classification": "residual",
+      "severity": "critical",
+      "decisive_evidence": "rust/apps/dsh-gpui/src/remote.rs:749-865 exits one session/follow websocket generation; remote.rs:868-936 has no reconnect loop or failure-listener invocation; negative grep for self.failed invocation is empty."
+    },
+    {
+      "id": "STS-002R",
+      "surface": "session follow restart/rebaseline generation",
+      "result": "fail",
+      "classification": "new-regression-since-fleet45-central028; residual at 6839679c",
+      "severity": "critical",
+      "decisive_evidence": "central028 replaced the stop watch and aborted the old task; candidate remote.rs:900-927 sends true, discards a fresh false channel, and passes self.stop.subscribe() already containing true."
+    },
+    {
+      "id": "STS-003",
+      "surface": "session journal continuity validation/repair/older buffering",
+      "result": "fail",
+      "classification": "residual-changed",
+      "severity": "critical",
+      "decisive_evidence": "remote.rs:809-834 publishes snapshot/event/assistant frames directly; assistant_stream.rs destructures revision into .. and has no revision grep hit; remote.rs:894-898 buffer_older remains no-op."
+    },
+    {
+      "id": "STS-004",
+      "surface": "owner $events waterfall/cancel answers",
+      "result": "fail",
+      "classification": "residual",
+      "severity": "critical",
+      "decisive_evidence": "main.rs:3357-3363 and 3593-3601 plus models_host.rs:291-310 handle ready/emit only; exact grep finds no waterfall, $events/result, RemoteEventDownlink, or parse_remote_event in rust/apps/dsh-gpui/src."
+    },
+    {
+      "id": "STS-005",
+      "surface": "terminal close/create ordering",
+      "result": "pass",
+      "classification": "fixed-at-6839679c",
+      "severity": "high",
+      "decisive_evidence": "u004c/model.rs:706-710 now joins operation_lock before remote.close, matching oracle client/model.ts:313-315."
+    },
+    {
+      "id": "STS-006",
+      "surface": "terminal dispose quiescence/stale attachment cleanup",
+      "result": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "decisive_evidence": "u004c/model.rs:727-766 aborts lifetime/connector/attachment and returns; no detaching cleanup set or join equivalent to oracle client/model.ts:327-343."
+    },
+    {
+      "id": "STS-007",
+      "surface": "terminal controller-state broadcast on attachment drop",
+      "result": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "decisive_evidence": "u004b/terminal.rs:835-849 Drop clears controller without broadcast_state; explicit detach broadcasts at 801-812 and oracle terminal.ts:111-120 always broadcasts in finally."
+    },
+    {
+      "id": "STS-101",
+      "surface": "model catalog/settings invalidation and reconnect generation",
+      "result": "fail",
+      "classification": "residual-changed",
+      "severity": "medium",
+      "decisive_evidence": "main.rs:7253-7269 now notices invalidation events but only clears fields/reloads composer catalog; it does not fence/reload/project picker catalog. connection/reset at main.rs:7294-7295 only resets goal bus; no resetConnected/resetGeneration grep hit."
+    },
+    {
+      "id": "STS-102",
+      "surface": "session/selectModel reasoningEffort wire shape",
+      "result": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "decisive_evidence": "main.rs:7049-7054 hand-builds reasoningEffort: selection.reasoning_effort, so None serializes null; u142b SelectModelRequest lines 681-694 requires skip_serializing_if and oracle directory.ts:99-106 omits undefined."
+    },
+    {
+      "id": "POS-SETTINGS-RESYNC",
+      "surface": "settings document multi-client resync",
+      "result": "pass-with-scope-note",
+      "classification": "improved/not-a fleet45 sync-terminal defect",
+      "severity": "informational",
+      "decisive_evidence": "main.rs:3593-3601 coalesces settings/document-updated; main.rs:3647-3656 reconnects listener; main.rs:7434-7438 requests a fresh settings/describe. Settings effect-row optimistic write defects are owned by the settings-chat-effects lane, not counted here."
+    }
+  ]
+}

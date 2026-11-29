@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T10:58:49.690485Z",
+  "owner": "",
+  "path": "/tmp/dsh53-runtime-lock",
+  "pid": "00000000: 6c61 6e65 3d62 6173 682d 6a6f 6273 2d6c  lane=bash-jobs-l\n00000010: 6966 6563 7963 6c65 2d72 6573 6964 7561  ifecycle-residua\n00000020: 6c20 7069 643d 3835 3934 3820 6163 7175  l pid=85948 acqu\n00000030: 6972 6564 3d32 3032 362d 3131 2d32 3954  ired=2026-11-29T\n00000040: 3130 3a35 373a 3232 5a0a                 10:57:22Z.\n",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock owned by another lane; never steal another lane's lock"
+}

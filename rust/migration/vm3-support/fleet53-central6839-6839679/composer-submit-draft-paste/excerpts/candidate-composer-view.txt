@@ -1,0 +1,161 @@
+15	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+16	pub enum ComposerInputEvent {
+17	    DraftChanged,
+18	    Submit { modified: bool },
+19	}
+20	
+21	type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+22	
+23	/// Focusable plain-text input. The owner decides if submission is available,
+24	/// handles submit events, and decides when to clear or replace the draft.
+25	pub struct ComposerInput {
+26	    draft: Draft,
+27	    focus: FocusHandle,
+28	    placeholder: SharedString,
+29	    layout: Option<DraftLayout>,
+30	    mouse_selecting: bool,
+31	    preferred_x: Option<Pixels>,
+32	    can_submit: DraftGate,
+33	    claim_enter: DraftGate,
+34	}
+35	
+36	impl ComposerInput {
+37	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+38	        Self {
+39	            draft,
+40	            focus: cx.focus_handle(),
+41	            placeholder: placeholder.into(),
+42	            layout: None,
+43	            mouse_selecting: false,
+44	            preferred_x: None,
+45	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+90	            let mut gesture = EnterGesture {
+91	                shift: mods.shift,
+92	                control: mods.control,
+93	                command: mods.platform,
+94	                alt: mods.alt,
+95	                composing: self.draft.composition_guard(),
+96	                repeat: event.is_held,
+97	                ..EnterGesture::default()
+98	            };
+99	            if gesture.resolve() == EnterAction::Consume {
+100	                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+101	                if !gesture.claimed_by_overlay && !gesture.repeat {
+102	                    gesture.can_submit = (self.can_submit)(&self.draft);
+103	                }
+104	            }
+105	            match gesture.resolve() {
+106	                EnterAction::Pass => return,
+107	                EnterAction::Consume => {}
+108	                EnterAction::Newline => {
+109	                    let changed = self.draft.insert("\n");
+110	                    self.edited(changed, cx);
+111	                }
+112	                EnterAction::Submit { modified } => {
+113	                    cx.emit(ComposerInputEvent::Submit { modified })
+114	                }
+115	            }
+116	        } else {
+117	            if self.draft.is_composing() {
+118	                return;
+119	            }
+120	            let mac = cfg!(target_os = "macos");
+121	            let shortcut = if mac {
+122	                mods.platform && !mods.control
+123	            } else {
+124	                mods.control && !mods.platform
+125	            };
+155	                    true
+156	                }
+157	                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+158	                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+159	                    false
+160	                }
+161	                "home" | "end" if plain || (shortcut && !mods.alt) => {
+162	                    let motion = match (key, shortcut) {
+163	                        ("home", true) => Motion::DocumentStart,
+164	                        ("home", false) => Motion::LineStart,
+165	                        (_, true) => Motion::DocumentEnd,
+166	                        _ => Motion::LineEnd,
+167	                    };
+168	                    self.draft.move_caret(motion, mods.shift);
+169	                    false
+170	                }
+171	                "backspace" | "delete" if plain || word => {
+172	                    changed = self.draft.delete(horizontal(key == "backspace"));
+173	                    false
+174	                }
+175	                "a" if shortcut && !mods.alt && !mods.shift => {
+176	                    self.draft.select_all();
+177	                    false
+178	                }
+179	                "z" if shortcut && !mods.alt => {
+180	                    changed = if mods.shift {
+181	                        self.draft.redo()
+182	                    } else {
+183	                        self.draft.undo()
+184	                    };
+185	                    false
+186	                }
+187	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+188	                    changed = self.draft.redo();
+189	                    false
+190	                }
+191	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+192	                    let selection = self.draft.selection();
+193	                    if !selection.is_empty() {
+194	                        cx.write_to_clipboard(ClipboardItem::new_string(
+195	                            self.draft.text()[selection].to_owned(),
+196	                        ));
+197	                        if key == "x" {
+198	                            changed = self.draft.delete(Motion::Left);
+199	                        }
+200	                    }
+201	                    false
+202	                }
+203	                "v" if shortcut && !mods.alt && !mods.shift => {
+204	                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+205	                        changed = self.draft.insert(&text);
+206	                    }
+207	                    false
+208	                }
+209	                _ => return,
+210	            };
+211	            if !vertical {
+212	                self.edited(changed, cx);
+213	            }
+214	        }
+300	
+301	    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+302	        self.draft
+303	            .marked()
+304	            .map(|range| self.draft.range_to_utf16(range))
+305	    }
+306	
+307	    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+308	        self.draft.finish_composition();
+309	        cx.notify();
+310	    }
+311	
+312	    fn replace_text_in_range(
+313	        &mut self,
+314	        range: Option<Range<usize>>,
+315	        text: &str,
+316	        _: &mut Window,
+317	        cx: &mut Context<Self>,
+318	    ) {
+319	        let changed = self.draft.commit_text(range, text);
+320	        self.edited(changed, cx);
+321	    }
+322	
+323	    fn replace_and_mark_text_in_range(
+324	        &mut self,
+325	        range: Option<Range<usize>>,
+326	        text: &str,
+327	        selection: Option<Range<usize>>,
+328	        _: &mut Window,
+329	        cx: &mut Context<Self>,
+330	    ) {
+331	        let changed = self.draft.mark_text(range, text, selection);
+332	        self.edited(changed, cx);
+333	    }

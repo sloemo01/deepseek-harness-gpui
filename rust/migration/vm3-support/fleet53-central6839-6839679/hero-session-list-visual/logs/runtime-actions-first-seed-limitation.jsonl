@@ -1,0 +1,24 @@
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:05.015816Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:05.040379Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:05.062335Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:05.085747Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:10.002870Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:10.028039Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:10.050087Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=18931; acquired_at=2026-11-29T11:05:39.700881Z", "utc": "2026-11-29T11:06:10.075452Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T11:06:12.619196Z"}
+{"action": "seed_start", "utc": "2026-11-29T11:06:12.619427Z"}
+{"action": "seed_done", "utc": "2026-11-29T11:06:17.234138Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet53-runtime/dsh-gpui", "binary_built_at": "2026-11-29T10:56:56.692688+00:00", "launch_timestamp": "2026-11-29T11:06:17.235741Z", "pid": 57577, "utc": "2026-11-29T11:06:17.242557Z"}
+{"action": "screenshot", "bytes": 1493570, "file": "01-full-initial-hero.png", "region": null, "sha256": "3f79074082db4736f97f3f5d71db0fe0df831853aa576a137d3d9d05628efc3d", "taken_at": "2026-11-29T11:06:28.951550Z", "utc": "2026-11-29T11:06:28.951645Z"}
+{"action": "screenshot", "bytes": 30449, "file": "01z-hero-center.png", "region": [0.23, 0.22, 0.58, 0.55], "sha256": "9b27518c703e8bf8b3f98e4913501d1a0b372ca995f1e164e175ef0b6a25eda8", "taken_at": "2026-11-29T11:06:29.623016Z", "utc": "2026-11-29T11:06:29.623137Z"}
+{"action": "screenshot", "bytes": 71900, "file": "01z-sidebar-resting.png", "region": [0, 0.08, 0.24, 0.68], "sha256": "a28be639aabfa69e846cbe00723cbb00d5612b5e71fd95ac361a4e6f4e13f537", "taken_at": "2026-11-29T11:06:30.284378Z", "utc": "2026-11-29T11:06:30.284478Z"}
+{"action": "move", "label": "pinned-nonblank-session-row-hover", "rx": 0.105, "ry": 0.405, "utc": "2026-11-29T11:06:30.859543Z", "x": 294, "y": 522}
+{"action": "screenshot", "bytes": 73218, "file": "02-sidebar-hover-pinned-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "98a0315ec87c637501cdf854fbfe136de0f451fdaf7f104635ef97072ec4bcb6", "taken_at": "2026-11-29T11:06:31.806730Z", "utc": "2026-11-29T11:06:31.806840Z"}
+{"action": "screenshot", "bytes": 1493298, "file": "02-full-hover-pinned-row.png", "region": null, "sha256": "1c17721d18c98249ca747002a4a19b3b142fea236c5a93b5fe739206ba5af0b8", "taken_at": "2026-11-29T11:06:31.930169Z", "utc": "2026-11-29T11:06:31.930264Z"}
+{"action": "click", "label": "open-pinned-nonblank-row", "rx": 0.105, "ry": 0.405, "utc": "2026-11-29T11:06:32.510685Z", "x": 294, "y": 522}
+{"action": "screenshot", "bytes": 73218, "file": "03-sidebar-selected-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "98a0315ec87c637501cdf854fbfe136de0f451fdaf7f104635ef97072ec4bcb6", "taken_at": "2026-11-29T11:06:33.608971Z", "utc": "2026-11-29T11:06:33.609059Z"}
+{"action": "move", "label": "away-from-sidebar", "rx": 0.65, "ry": 0.55, "utc": "2026-11-29T11:06:34.212364Z", "x": 992, "y": 641}
+{"action": "screenshot", "bytes": 73218, "file": "04-sidebar-resting-after-selection.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "98a0315ec87c637501cdf854fbfe136de0f451fdaf7f104635ef97072ec4bcb6", "taken_at": "2026-11-29T11:06:35.698064Z", "utc": "2026-11-29T11:06:35.698152Z"}
+{"action": "key", "code": 12, "label": "quit", "mods": ["command down"], "utc": "2026-11-29T11:06:35.698285Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:06:36.060486Z"}

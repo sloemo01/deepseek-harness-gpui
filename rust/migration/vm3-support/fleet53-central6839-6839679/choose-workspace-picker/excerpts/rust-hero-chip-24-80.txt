@@ -1,0 +1,57 @@
+    24	pub fn render_workspace_chip(
+    25	    label: Option<&str>,
+    26	    menu_open: bool,
+    27	    language: &str,
+    28	    dispatch: &HeroDispatch,
+    29	    cx: &App,
+    30	) -> AnyElement {
+    31	    let palette = &cx.theme().palette;
+    32	    let click = dispatch.clone();
+    33	    let text = label
+    34	        .map(str::to_owned)
+    35	        .unwrap_or_else(|| translate(language, "hero.chooseWorkspace", &[]));
+    36	    div()
+    37	        .id("hero-workspace-chip")
+    38	        .h(px(metrics::CHIP_HEIGHT))
+    39	        .flex()
+    40	        .items_center()
+    41	        .gap(px(metrics::CHIP_GAP))
+    42	        .max_w(px(360.0))
+    43	        .px(px(metrics::CHIP_PADDING_X))
+    44	        .rounded(px(8.0))
+    45	        .cursor_pointer()
+    46	        .focusable()
+    47	        .tab_index(0)
+    48	        .focus_ring(cx)
+    49	        .text_size(px(13.0))
+    50	        .line_height(px(20.0))
+    51	        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+    52	        .text_color(palette.alias_label_primary)
+    53	        .when(menu_open, |style| {
+    54	            style.bg(palette.alias_interactive_bg_hover)
+    55	        })
+    56	        .on_click(move |_, window, cx| click(HeroGesture::ToggleWorkspaceMenu, window, cx))
+    57	        .child(
+    58	            icon(if label.is_some() {
+    59	                "folder-open"
+    60	            } else {
+    61	                "folder-close"
+    62	            })
+    63	            .size(16.0)
+    64	            .color(palette.alias_label_primary),
+    65	        )
+    66	        .child(
+    67	            div()
+    68	                .max_w(px(360.0))
+    69	                .overflow_hidden()
+    70	                .whitespace_nowrap()
+    71	                .text_ellipsis()
+    72	                .child(text),
+    73	        )
+    74	        .child(
+    75	            icon("chevron-down-outline")
+    76	                .size(12.0)
+    77	                .color(palette.alias_label_caption),
+    78	        )
+    79	        .into_any_element()
+    80	}

@@ -1,0 +1,93 @@
+--- oracle packages/core/tools/src/schema.ts lines 491-545
+   491	  /** Canonical output schema plus pure Native and presentation projections. */
+   492	  readonly output: {
+   493	    /** Schema enforced against every successful body or policy-replaced value. */
+   494	    readonly schema: O
+   495	    /** Pure Native/model rendering of one validated canonical value. */
+   496	    render(args: InferArgs<S>, value: InferValue<NoInfer<O>>): ContentBlock[]
+   497	    /** Pure replayable presentation metadata for native and nested calls. */
+   498	    presentationMeta?(args: InferArgs<S>, value: InferValue<NoInfer<O>>): JsonValue
+   499	  }
+   500	  /** Requests deferred loading of the tool definition; see {@link @deepseek-ai/dsh-llm#ToolSchema.deferLoading}. */
+   501	  readonly deferLoading?: true
+   502	  /** Optional positive cooperative timeout budget in milliseconds. */
+   503	  readonly timeoutMs?: number
+   504	  /**
+   505	   * Pure classifier for sibling overlap.
+   506	   * @param args - typed validated arguments.
+   507	   * @returns Whether the call may join a parallel group.
+   508	   */
+   509	  isConcurrencySafe?(args: InferArgs<S>): boolean
+   510	  /**
+   511	   * Execute the tool after argument validation.
+   512	   * @param args - typed validated arguments.
+   513	   * @param exec - execution identity, caller, cancellation, and nesting data.
+   514	   * @returns The canonical value declared by `output.schema`.
+   515	   */
+   516	  execute(args: InferArgs<S>, exec: ToolRunContext): Promise<InferValue<NoInfer<O>>>
+   517	  /**
+   518	   * Install execution-prepared content before result policies.
+   519	   * @param exec - immutable execution identity and arguments.
+   520	   * @param result - normalized outcome entering post-execute.
+   521	   * @returns replacement content, or undefined to preserve it.
+   522	   */
+   523	  projectContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+   524	  /**
+   525	   * Optional last-mile content transform for every normalized outcome. Unlike
+   526	   * `execute`, arguments remain `unknown` because invalid-input failures also
+   527	   * reach this callback. See {@link ToolDefinition.finalizeContent}.
+   528	   * @param exec - immutable execution identity and arguments.
+   529	   * @param result - complete normalized outcome before materialization.
+   530	   * @returns replacement content, or `undefined` to preserve it.
+   531	   */
+   532	  finalizeContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+   533	  /**
+   534	   * Pure pending-state presenter.
+   535	   * @param args - typed validated arguments.
+   536	   * @returns Tool-owned render intent, or `undefined` for the generic card.
+   537	   */
+   538	  presentCall?(args: InferArgs<S>): ToolCallView | undefined
+   539	  /**
+   540	   * Pure completed-state presenter.
+   541	   * @param args - typed validated arguments.
+   542	   * @param result - final model-facing tool result.
+   543	   * @returns Tool-owned render intent, or `undefined` for the generic card.
+   544	   */
+   545	  presentResult?(args: InferArgs<S>, result: ToolResult): ToolResultView | undefined
+--- oracle packages/core/tools/src/pipeline.ts lines 100-115
+   100	   * Classify a pending call through the caller's visible tool definition. Only
+   101	   * an exact `true` is parallel; unknown, hidden, undeclared, invalid, or
+   102	   * throwing classifiers are exclusive.
+   103	   * @param exec - call name, parsed arguments, and optional agent scope.
+   104	   * @returns the fail-closed scheduling mode.
+   105	   */
+   106	  executionMode(exec: ToolExecutionInput): ToolExecutionMode {
+   107	    const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+   108	    if (!tool?.isConcurrencySafe) return { kind: 'exclusive' }
+   109	    try {
+   110	      const concurrencySafe: unknown = tool.isConcurrencySafe(exec.arguments)
+   111	      return concurrencySafe === true ? { kind: 'parallel' } : { kind: 'exclusive' }
+   112	    } catch {
+   113	      return { kind: 'exclusive' }
+   114	    }
+   115	  }
+--- oracle packages/core/tools/src/pipeline.ts lines 141-146
+   141	      deferContext(context: UserMessage): void {
+   142	        deferredContexts.push(context)
+   143	      },
+   144	      concludeTurn(this: ToolExecution): void {
+   145	        concludingExecutions.add(this)
+   146	      },
+--- oracle packages/core/tools/src/pipeline.ts lines 570-581
+   570	    let meta: JsonValue | undefined
+   571	    if (tool.output.presentationMeta !== undefined) {
+   572	      let projected: JsonValue
+   573	      try {
+   574	        projected = tool.output.presentationMeta(exec.arguments, value)
+   575	      } catch (error: unknown) {
+   576	        throw projectionError(tool.name, 'presentationMeta', error)
+   577	      }
+   578	      meta = snapshotProjection(tool.name, 'presentationMeta', projected)
+   579	    }
+   580	    const concludesTurn = this.concludingExecutions.has(exec)
+   581	    return this.markCanonical(exec, this.materializeFinalResult({

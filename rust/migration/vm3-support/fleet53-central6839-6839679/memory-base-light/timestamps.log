@@ -1,0 +1,12 @@
+2026-11-29T11:03:24Z lock acquired pid=31191
+2026-11-29T11:03:24Z run start
+2026-11-29T11:03:24Z gate pid 46881
+2026-11-29T11:03:28Z shell pid detected: 46889
+2026-11-29T11:04:27Z light-use driving start
+geometry: 160, 190, 1280, 820
+2026-11-29T11:04:32Z screenshot light-use-composer.png
+2026-11-29T11:04:36Z light-use driving end
+2026-11-29T11:05:00Z gate finished rc=0
+2026-11-29T11:05:08Z supplemental composer click/type screenshot light-use-manual-composer.png
+2026-11-29T11:05:08Z isolated profile removed
+2026-11-29T11:07:26Z postvalidation note: no lane-owned lock release event recorded; foreign lock owner had replaced this lane before release

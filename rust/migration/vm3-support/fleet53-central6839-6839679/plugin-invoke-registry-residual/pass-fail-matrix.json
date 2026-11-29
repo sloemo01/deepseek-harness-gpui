@@ -1,0 +1,86 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into model registry",
+    "candidate_static": "pass",
+    "classification": "fixed fleet45 PIR-D2",
+    "evidence": "ToolsPlugin mounts JS_TOOL_MIRROR; desktop extracts booted tools and backend TurnCompositionServices consumes that registry",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "booted-profile JS ctx.commands.register capture/mirror machinery",
+    "candidate_static": "pass-internal",
+    "classification": "fixed-in-profile fleet45 PIR-D1 but masked by production integration defects",
+    "evidence": "JsCommandCapture/JsCommandMirror/invoke_command exist and CommandsPlugin mounts mirror",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "commands/list production catalog reflects booted command registry",
+    "candidate_static": "fail",
+    "classification": "new regression at 6839679c",
+    "evidence": "BrowserBackend creates fresh empty CommandRuntime at backend.rs:2672; no production extraction of profile commands service; commands/list reads that detached runtime at backend.rs:5415",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "candidate_static": "fail",
+    "classification": "new regression versus fleet45 passing surface; in-candidate contract GPUI-BC-004",
+    "evidence": "GPUI posts commands/execute but no production backend registration exists; candidate contract explicitly says not composed",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "plugin_manager model tool in active profile registry",
+    "candidate_static": "pass-registration",
+    "classification": "fixed fleet45 PIR-D3",
+    "evidence": "desktop runtime_boot.rs:449-452 and web dsh-web.rs:365-368 register PluginManagerToolNativeFactory",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D4, now unmasked",
+    "evidence": "PluginManagerAuthorization exists only as trait/wrapper/consumption in u094c/tools.rs; absent service returns APPROVAL_UNAVAILABLE before even list actions",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "candidate_static": "pass",
+    "classification": "still-pass",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "chat-visible command lifecycle state mapping",
+    "candidate_static": "partial-pass",
+    "classification": "still-pass-for-state-mapping",
+    "evidence": "u115a fold maps missing outcome/success/failure to running/ok/error and extracts multiline body",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D5",
+    "evidence": "oracle body is collapsed DisclosureRow; correct u126a renderer is unreferenced; live GPUI uses u115a renderer that always prints body without icon/disclosure/shimmer semantics",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "mirrored command invocation live-agent authority",
+    "candidate_static": "fail",
+    "classification": "changed fleet45 PIR-D1 latent behind command-plane wiring",
+    "evidence": "mirror passes plain id/session.id JSON rather than exact oracle Agent; /goal followup/goals mutations are incompatible",
+    "runtime": "masked-by-commands-execute-and-catalog-absence"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "candidate_static": "fail",
+    "classification": "new latent hybrid-mirror defect",
+    "evidence": "worker returns deferredContexts/concludesTurn but native mirror discards them instead of mutating ToolRunContext",
+    "runtime": "not-run-statically-decisive"
+  },
+  {
+    "surface": "mirrored tool presentation/content/concurrency facets and register options",
+    "candidate_static": "fail",
+    "classification": "new latent hybrid-mirror defect",
+    "evidence": "capture drops options and function facets; native ToolDefinition hard-codes presentation/content/concurrency/presenter facets to None",
+    "runtime": "not-run-statically-decisive"
+  }
+]

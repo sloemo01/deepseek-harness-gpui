@@ -1,0 +1,1142 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "started_at": "2026-11-29T11:08:10.032800Z",
+  "runtime_status": "completed-with-errors",
+  "checks": {
+    "bash_exactly_once": false,
+    "stdout_truncation_notice_present": false,
+    "truncation_notice_unavailable": false,
+    "spill_path_present_in_notice": false,
+    "pwd_is_launch_workspace": false,
+    "dsh_vars": {},
+    "has_DSH_HOME": false,
+    "has_DSH_SHELL": false,
+    "has_DSH_SESSION_ID": false,
+    "has_DSH_PROFILE": false,
+    "has_DSH_PROFILE_DIR": false,
+    "has_DSH_INSTALL_DIR": false,
+    "has_DSH_NODE_EXECUTABLE": false
+  },
+  "defect_evidence": {
+    "BASH-ENV-BUILTINS": "runtime-inconclusive",
+    "BASH-SPILL-LOSS": "runtime-inconclusive"
+  },
+  "errors": [],
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet53-runtime/dsh",
+    "manifest": "/Users/devin/dsh-fleet53-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T11:08:10.059676Z",
+    "candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "commit_matches": true,
+    "built_at": "2026-11-29T10:56:56.692688+00:00",
+    "mtime_epoch": 1795949816.4489248,
+    "mtime_utc": "2026-11-29T10:56:56.448925Z",
+    "size": 59119360,
+    "manifest_size": 59119360,
+    "size_matches": true,
+    "sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "manifest_sha256": "b06e368e04e2e64e4351f9ea6e896b88f313a2f6879094b38110c1dd4d0565f0",
+    "sha256_matches": true
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh53-runtime-lock",
+    "acquired": true,
+    "waited_seconds": 264.29703092575073,
+    "owner_observed_or_written": "lane=bash-foreground-env-cwd\npid=65484\nacquired_at=2026-11-29T11:12:34.357158Z\n",
+    "observations": [
+      {
+        "at": "2026-11-29T11:08:10.060404Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:11.075778Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:12.076904Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:13.077297Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:14.082545Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:15.083798Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:16.084850Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:17.090061Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:18.091577Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:19.095733Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:20.096431Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:21.102690Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:22.107920Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:23.113102Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:24.113833Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:25.118733Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:26.120155Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:27.125280Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:28.130269Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:29.137747Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:30.143126Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:31.157217Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:32.172386Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:33.178201Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:34.189115Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:35.200672Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:36.205986Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:37.212612Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:38.213684Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:39.214585Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:40.215108Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:41.224616Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:42.230447Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:43.235670Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:44.239571Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:45.240057Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:46.245258Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:47.245586Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:48.251112Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:49.255260Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:50.260580Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:51.268327Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc\npid=64437\nacquired=2026-11-29T11:07:58.308084Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:52.274328Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:53.279559Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:54.287559Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:55.293314Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:56.294427Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:57.301396Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:58.309146Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:08:59.314489Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=64766\nacquired=2026-11-29T11:08:51.703620Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:00.319737Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:01.320239Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:02.325466Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:03.328897Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:04.329850Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:05.335270Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:06.340528Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:07.347613Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:08.356541Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:09.358091Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:10.366070Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:11.374684Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:12.379747Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:13.386080Z",
+        "owner": "lane=composer-submit-draft-paste\npid=49264\nacquired=2026-11-29T11:09:00.249454Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:14.391244Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:15.397309Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:16.403272Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:17.408484Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:18.413685Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:19.418755Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:20.422544Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:21.427805Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:22.431941Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:23.436653Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:24.442348Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:25.447654Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:26.453785Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:27.456048Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:28.462971Z",
+        "owner": "lane=runtime-smoke-version-preview\npid=69613\nacquired=2026-11-29T11:09:14.275802Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:29.468174Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:30.473416Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:31.481155Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:32.485543Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:33.495449Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:34.497427Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:35.498506Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:36.500598Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:37.501047Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:38.505230Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:39.510424Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:40.515821Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:41.522046Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:42.527246Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:43.534222Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:44.539379Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:45.545877Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:46.547406Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:47.549465Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:48.554894Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:49.560267Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:50.565956Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:51.578496Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:52.585013Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:53.590993Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:54.599384Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:55.605395Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:56.607880Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:57.613072Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:58.622595Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:09:59.623431Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:00.627647Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:01.633081Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:02.640241Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:03.646187Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:04.649000Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:05.656123Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:06.658953Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:07.663118Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:08.668885Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:09.670611Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:10.672293Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:11.687572Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:12.689003Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:13.695277Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:14.700575Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:15.706708Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:16.707073Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:17.712308Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:18.718132Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:19.723506Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:20.730342Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:21.735537Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:22.741300Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:23.746460Z",
+        "owner": "lane=right-sidebar-panels-residual\npid=53901\nacquired_at=2026-11-29T11:09:29Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:24.749509Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:25.754172Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:26.761134Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:27.766661Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:28.771912Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:29.773085Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:30.774545Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:31.779667Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:32.785966Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:33.788764Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:34.794563Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:35.800784Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:36.806567Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:37.814597Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:38.820755Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:39.827642Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:40.831384Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:41.831859Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:42.839654Z",
+        "owner": "lane=terminal-basic-lifecycle-residual\npid=49471\nacquired=2026-11-29T11:10:23Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:43.842963Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:44.850415Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:45.854208Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:46.856252Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:47.860606Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:48.867924Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:49.873416Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:50.878950Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=73340\nacquired=2026-11-29T11:10:43.352889Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:51.884138Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:52.888131Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:53.892297Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:54.901089Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:55.904372Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:56.905466Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:57.910164Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:58.915911Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:10:59.923340Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:00.928672Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:01.932183Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:02.937819Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:03.945288Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:04.948001Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:05.954076Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:06.956586Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:07.961168Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:08.963446Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:09.969122Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:10.972647Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:11.976636Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:12.981053Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:13.986294Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:14.991625Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:15.997047Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:17.004427Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:18.007631Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:19.010421Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:20.014209Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:21.019733Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:22.021709Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:23.026456Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:24.027791Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:25.032882Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:26.038192Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:27.041902Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:28.042410Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:29.048299Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:30.049875Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:31.055029Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:32.057643Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:33.058555Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:34.063316Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:35.069543Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:36.078570Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:37.080225Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:38.086645Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:39.091834Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:40.094038Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:41.099561Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:42.105253Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:43.107115Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:44.112303Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:45.121679Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:46.122313Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:47.128489Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:48.138619Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:49.138898Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:50.144049Z",
+        "owner": "lane=tool-rows-residual\npid=74658\nacquired=2026-11-29T11:10:51.734571Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:51.145896Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:52.151215Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:53.154160Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:54.160355Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:55.166411Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:56.168446Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:57.173675Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:58.178520Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:11:59.183775Z",
+        "owner": "lane=stats-pills-elapsed-residual\npid=79193\nacquired=2026-11-29T11:11:50.957323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:00.189375Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:01.194550Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:02.199694Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:03.204894Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:04.210049Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:05.210404Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:06.215543Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:07.220509Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:08.225688Z",
+        "owner": "lane=commands-catalog-residual\npid=73677\nacquired=2026-11-29T11:11:59Z\ntoken=73677-commands-catalog\n"
+      },
+      {
+        "at": "2026-11-29T11:12:09.229987Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:10.235138Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:11.240299Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:12.247295Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:13.248829Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:14.254090Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:15.259908Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:16.262561Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:17.268836Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:18.270775Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:19.276628Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:20.281786Z",
+        "owner": "lane=composer-submit-draft-paste\npid=73451\nacquired=2026-11-29T11:12:08.815324Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:21.290079Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:22.296788Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:23.304203Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:24.304448Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:25.304622Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:26.306129Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:27.311343Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:28.316521Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:29.322061Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:30.327376Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:31.332579Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:32.347769Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      },
+      {
+        "at": "2026-11-29T11:12:33.354550Z",
+        "owner": "lane=tool-rows-residual\npid=84917\nacquired=2026-11-29T11:12:20.665323Z\n"
+      }
+    ],
+    "checked_at": "2026-11-29T11:12:34.357377Z"
+  },
+  "launch": {
+    "at": "2026-11-29T11:12:34.358506Z",
+    "argv": [
+      "/Users/devin/dsh-fleet53-runtime/dsh",
+      "headless",
+      "--patch",
+      "<lane-temp-patch>",
+      "--json",
+      "--permission-mode",
+      "workspace-write",
+      "--approval-policy",
+      "never",
+      "<probe-task>"
+    ],
+    "cwd": "/tmp/dsh53-bash-foreground-env-cwd-runtime/work",
+    "pid": 85440,
+    "home": "/tmp/dsh53-bash-foreground-env-cwd-runtime/home",
+    "runtime_dir": "/Users/devin/dsh-central-baea"
+  },
+  "process": {
+    "finished_at": "2026-11-29T11:12:37.377632Z",
+    "returncode": 1,
+    "timed_out": false,
+    "stdout_bytes": 95,
+    "stderr_bytes": 16178
+  },
+  "ndjson": {
+    "event_count": 1,
+    "event_types": [
+      "error"
+    ],
+    "parse_errors": []
+  },
+  "tool_events": {
+    "tool_call_count": 0,
+    "bash_call_count": 0,
+    "tool_result_count": 0,
+    "bash_inputs": []
+  },
+  "finished_at": "2026-11-29T11:12:37.378440Z"
+}

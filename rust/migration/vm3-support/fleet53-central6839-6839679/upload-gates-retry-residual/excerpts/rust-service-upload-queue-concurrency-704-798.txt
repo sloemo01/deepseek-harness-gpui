@@ -1,0 +1,95 @@
+   704	    /// Begin or replace one attachment upload and enqueue it behind the
+   705	    /// configured concurrency limit.
+   706	    pub fn begin_file_upload(&self, session_id: &str, attachment: &ComposerAttachment) {
+   707	        if let Some(old) = self
+   708	            .inner
+   709	            .operations
+   710	            .lock()
+   711	            .expect("upload operations lock")
+   712	            .get(attachment.id())
+   713	            .cloned()
+   714	        {
+   715	            old.abort();
+   716	        }
+   717	        let cancellation = UploadCancellation::default();
+   718	        self.inner
+   719	            .operations
+   720	            .lock()
+   721	            .expect("upload operations lock")
+   722	            .insert(attachment.id().to_owned(), cancellation.clone());
+   723	        self.inner.file_uploads.update(|uploads| {
+   724	            uploads.insert(
+   725	                attachment.id().to_owned(),
+   726	                DraftFileUpload::Uploading {
+   727	                    loaded: 0,
+   728	                    total: None,
+   729	                },
+   730	            );
+   731	        });
+   732	        let task = UploadTask {
+   733	            session_id: session_id.to_owned(),
+   734	            attachment: attachment.clone(),
+   735	            cancellation,
+   736	        };
+   737	        self.inner
+   738	            .queue
+   739	            .lock()
+   740	            .expect("upload queue lock")
+   741	            .push_back(task);
+   742	        pump_file_uploads(&self.inner);
+   743	    }
+   744	
+   745	    /// Public pump used when construction happened outside a Tokio runtime.
+   746	    pub fn pump_file_uploads(&self) {
+   747	        pump_file_uploads(&self.inner);
+   748	    }
+   749	
+   750	    fn drop_upload(&self, id: &str) {
+   751	        let operation = self
+   752	            .inner
+   753	            .operations
+   754	            .lock()
+   755	            .expect("upload operations lock")
+   756	            .remove(id);
+   757	        if let Some(operation) = operation {
+   758	            operation.abort();
+   759	        }
+   760	        self.forget_upload(id);
+   761	    }
+   762	
+   763	    fn forget_upload(&self, id: &str) {
+   764	        let mut uploads = self.inner.file_uploads.snapshot();
+   765	        if uploads.remove(id).is_some() {
+   766	            self.inner.file_uploads.set(uploads);
+   767	        }
+   768	    }
+   769	}
+   770	
+   771	fn pump_file_uploads(inner: &Arc<ControllerInner>) {
+   772	    loop {
+   773	        let limit = inner
+   774	            .max_concurrent_file_uploads
+   775	            .snapshot()
+   776	            .unwrap_or(ABSENT_UPLOAD_LIMIT);
+   777	        if inner.active_file_uploads.load(AtomicOrdering::Relaxed) >= limit {
+   778	            return;
+   779	        }
+   780	        let task = inner.queue.lock().expect("upload queue lock").pop_front();
+   781	        let Some(task) = task else { return };
+   782	        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+   783	            inner
+   784	                .queue
+   785	                .lock()
+   786	                .expect("upload queue lock")
+   787	                .push_front(task);
+   788	            return;
+   789	        };
+   790	        inner
+   791	            .active_file_uploads
+   792	            .fetch_add(1, AtomicOrdering::Relaxed);
+   793	        let inner_clone = Arc::clone(inner);
+   794	        handle.spawn(async move {
+   795	            perform_upload(inner_clone.clone(), task).await;
+   796	        });
+   797	    }
+   798	}

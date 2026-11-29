@@ -1,0 +1,17 @@
+# Exact commands represented by validate_static.py (run 2026-11-29T10:58:49.692814Z)
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui   # implemented in Python as streaming sha256
+stat /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui             # implemented in Python as pathlib.stat
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+if [ -d /tmp/dsh53-runtime-lock ]; then cat /tmp/dsh53-runtime-lock/owner /tmp/dsh53-runtime-lock/pid; fi
+python3 validate_static.py
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-chat/src/units/u115a rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'render_turn_usage_panel\|usage_toggle\|usage_open' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src/main.rs
+ps -p $(cat /tmp/dsh53-runtime-lock/pid) -o pid,ppid,stat,lstart,command

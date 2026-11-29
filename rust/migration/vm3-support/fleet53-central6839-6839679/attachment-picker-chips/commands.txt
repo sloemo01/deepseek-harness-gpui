@@ -1,0 +1,92 @@
+# Exact commands/probes used by lane attachment-picker-chips (fleet53, candidate 6839679c8d6163bd9a392e397c242a1b385b661f)
+# All times UTC. Validation/evidence only: no product source edits, no branch switches, no commits, no pushes, no PRs.
+
+# 2026-11-29T10:57-10:58Z — create artifact scope and inspect fresh runtime manifest
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips
+cat /Users/devin/dsh-fleet53-runtime/build-manifest.json
+
+# 2026-11-29T10:58Z — verify runtime binaries before any launch
+ls -lh /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet53-runtime/dsh /Users/devin/dsh-fleet53-runtime/dsh-gpui
+python3 - <<'PY'
+# hashed both binaries and compared sha256/size/mtime with build-manifest.json;
+# wrote binary-verification.json at 2026-11-29T11:04:31Z. Manifest built_at 2026-11-29T10:56:56.692688+00:00.
+PY
+
+# 2026-11-29T10:58Z — exact-candidate source listing/identity without checkout
+cd /Users/devin/repos/deepseek-harness-gpui
+git ls-tree -r --name-only 6839679c8d6163bd9a392e397c242a1b385b661f | grep -Ei '(attach|picker|composer|upload|input|chip)'
+git diff --name-only c9ff5b7565c004d124b2c523119c712b01256938 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/crates/client rust/apps/dsh-gpui
+git rev-parse c9ff5b7565c004d124b2c523119c712b01256938:<path>
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+# Results in exact-source-identity.txt: all relevant GPUI/client blobs byte-identical to fleet52; no rust/crates/client diff.
+
+# 2026-11-29T10:58-11:08Z — exact-candidate symbol inspection (never mutable checkout)
+git grep -n intake_composer_paths 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+git grep -n upload_composer_path 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+git grep -n composer-attachment/progress 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+git grep -n on_retire 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs
+git grep -n prompt_denied 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n file_intake_available 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n fileUploads/upload 6839679c8d6163bd9a392e397c242a1b385b661f -- rust
+git grep -n -E 'pick_composer_files|prompt_for_path|FileDialog|open_panel|choose_file|select_files|canPickFiles|fileUploads/upload' 6839679c8d6163bd9a392e397c242a1b385b661f -- rust/apps/dsh-gpui rust/crates/client
+
+# 2026-11-29T10:59-11:08Z — exact line-numbered candidate extraction through git show
+python3 - <<'PY'
+# git show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> for:
+# rust/apps/dsh-gpui/src/main.rs ranges 1440-1580, 1725-1785, 6625-6665, 7318-7380,
+# 13190-13590, 18860-19100, 19740-20310;
+# rust/crates/client/ui-attachment/src/units/u146a/view.rs ranges 1-180, 300-370, 660-730, 1360-1470;
+# rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs ranges 1-280,315-390;
+# rust/crates/client/file-upload/src/units/u167a/client.rs range 130-220;
+# rust/crates/client/ui-conversation/src/units/u119a/service.rs ranges 380-430,500-590,760-850.
+PY
+
+# 2026-11-29T11:00-11:08Z — oracle extraction at immutable HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+python3 - <<'PY'
+# read-only extraction from /Users/devin/repos/deepseek-harness:
+# packages/client/ui-conversation/src/client/apply.ts lines 290-535;
+# packages/client/ui-conversation/src/client/service.ts lines 90-430,441-535,580-625;
+# packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 55-285,515-535;
+# packages/client/ui-conversation/src/client/input/hub.ts lines 320-350;
+# packages/client/ui-conversation/src/client/input/facade.ts lines 735-765;
+# packages/client/ui-conversation/src/client/input/editor/view-binding.ts lines 109-117;
+# packages/client/ui-attachment/src/client/ComposerAttachments.tsx lines 1-180;
+# packages/client/ui-primitives/src/ImageLightbox.tsx lines 1-110.
+PY
+
+# 2026-11-29T11:00Z — launch serialized runtime probe; it waits up to 1500s for /tmp/dsh53-runtime-lock and never steals it
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/run_runtime.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stderr.log
+# Runtime result is recorded in runtime-results.json/runtime-driver.exitcode when the probe exits.
+
+# 2026-11-29T11:08-11:11Z — machine-readable comparison and matrix generation
+python3 - <<'PY'
+# wrote mechanical-comparison.json, defects.json, pass-fail-matrix.json
+PY
+
+# 2026-11-29T11:12Z — first serialized probe acquired the lock, verified backend Ready, but its typed draft/slash capture did not change the UI;
+# it was treated as a drive-quality failure, not product evidence. The driver was corrected to reactivate the candidate window,
+# capture the draft before submit, clear it without submitting, and open slash in the blank session. Runtime artifacts were reset.
+# 2026-11-29T11:15Z — second serialized probe launched with the same verified binary and lock discipline; results in runtime-results.json.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/run_runtime.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stderr.log
+
+# 2026-11-29T11:16Z — direct Unicode keyboard posting was added to macgui.py after AppleScript keystrokes remained invisible;
+# the resulting probe still did not show text, so input injection was confirmed as a GUI automation limitation.
+# 2026-11-29T11:17Z — final serialized probe clicked the visible sidebar New Session control before input attempts.
+# Mouse interaction changed composer chrome, but keyboard input remained invisible; screenshots were renamed to make clear they are input attempts,
+# not observed typed drafts or open slash menus. This is the runtime evidence retained in result.json/evidence.md.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/run_runtime.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/attachment-picker-chips/logs/runtime-driver.stderr.log
+
+# 2026-11-29T11:20Z — added exact-candidate submit-flow excerpts after checking handle ownership:
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | sed -n '1786,1865p'   # rust-main-submit-flow.txt
+git show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs | sed -n '13580,13695p' # rust-main-submit-owner.txt
+# Repositories remained clean; validation wrote no product source:
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness status --short

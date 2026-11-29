@@ -1,0 +1,102 @@
+--- candidate rust/apps/web/src/backend.rs lines 2279-2291
+ 2279	    /// Canonical slash-command registry owning the `commands/list` Remote
+ 2280	    /// surface. Command plugins register into this one runtime as their
+ 2281	    /// migration units land; the endpoint reads the live registry, so the
+ 2282	    /// catalog is never a second handwritten copy.
+ 2283	    command_runtime: Arc<CommandRuntime>,
+ 2284	    skills: crate::skills::BrowserSkills,
+ 2285	    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+ 2286	    /// every Remote call, never cached into a second growing authority.
+ 2287	    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+ 2288	    agent_host: LiveAgentHost,
+ 2289	    default_model: AgentModelSelection,
+ 2290	    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+ 2291	    model_registry: Arc<dyn LlmRegistryFacade>,
+--- candidate rust/apps/web/src/backend.rs lines 2667-2677
+ 2667	            projection_session_ids,
+ 2668	            next_projection_token: AtomicU64::new(1),
+ 2669	            session_create_lock: AsyncMutex::new(()),
+ 2670	            command_serving: SyncMutex::new(None),
+ 2671	            skills: crate::skills::BrowserSkills::new()?,
+ 2672	            command_runtime: Arc::new(CommandRuntime::new()),
+ 2673	            plugin_manager: SyncMutex::new(plugin_manager),
+ 2674	            agent_host,
+ 2675	            default_model,
+ 2676	            default_model_service,
+ 2677	            model_registry,
+--- candidate rust/apps/web/src/backend.rs lines 2772-2777
+ 2772	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+ 2773	        self.command_runtime.clone()
+ 2774	    }
+ 2775	
+ 2776	    /// Stable runtime token for one session id. Tokens are never reused across
+ 2777	    /// distinct sessions, so watermark cells of different sessions cannot
+--- candidate rust/apps/web/src/backend.rs lines 5403-5423
+ 5403	        })
+ 5404	    });
+ 5405	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+ 5406	    // name-sorted effective descriptors of the receiving agent's scope after
+ 5407	    // scoped shadowing, read live from the one backend-owned registry.
+ 5408	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+ 5409	        let backend = backend.clone();
+ 5410	        Arc::new(move |args, _invocation| {
+ 5411	            let backend = backend.clone();
+ 5412	            Box::pin(async move {
+ 5413	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+ 5414	                let scope = ScopeKey::new(agent_id);
+ 5415	                encode(backend.command_runtime().list(Some(&scope)))
+ 5416	            })
+ 5417	        })
+ 5418	    });
+ 5419	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+ 5420	        let backend = backend.clone();
+ 5421	        Arc::new(move |args, _invocation| {
+ 5422	            let backend = backend.clone();
+ 5423	            Box::pin(async move {
+--- candidate rust/apps/web/src/backend.rs lines 2552-2578
+ 2552	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+ 2553	            Ok::<_, String>(ProfileTooling {
+ 2554	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+ 2555	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+ 2556	                agents: runtime.agents(),
+ 2557	            })
+ 2558	        }).transpose()?;
+ 2559	        let (tool_registry, live_presets, builtin_tool_registrations) =
+ 2560	            match standalone_tooling.or(options.profile_tooling) {
+ 2561	                Some(profile) => {
+ 2562	                    if options.legacy_tools.is_some() {
+ 2563	                        return Err(
+ 2564	                            "profile tooling and standalone legacy tooling are mutually exclusive"
+ 2565	                                .into(),
+ 2566	                        );
+ 2567	                    }
+ 2568	                    (profile.tools, Some(profile.presets), Vec::new())
+ 2569	                }
+ 2570	                None => {
+ 2571	                    let registry = Arc::new(ToolRegistry::new());
+ 2572	                    let bash = register_native_bash_tool(&registry)?;
+ 2573	                    (registry, None, vec![bash])
+ 2574	                }
+ 2575	            };
+ 2576	        let legacy_runtime = match &options.legacy_tools {
+ 2577	            Some(tooling) => {
+ 2578	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+--- candidate rust/apps/web/src/backend.rs lines 2598-2615
+ 2598	        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+ 2599	            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+ 2600	            turn_composition = turn_composition.with_system_prompt(system_prompt);
+ 2601	            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+ 2602	                .ok_or("web profile has no JS compatibility bridge")?;
+ 2603	            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+ 2604	            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+ 2605	            turn_composition = turn_composition.with_preset_registry(registry.clone());
+ 2606	            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+ 2607	            if let Some(error) = default.broken {
+ 2608	                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+ 2609	            }
+ 2610	            Some(dispatcher)
+ 2611	        } else {
+ 2612	            None
+ 2613	        };
+ 2614	        let (services, shared) = crate::command_plane::command_plane_services(
+ 2615	            workspace.clone(),

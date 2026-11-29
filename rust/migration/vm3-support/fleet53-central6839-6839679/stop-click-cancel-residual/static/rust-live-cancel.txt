@@ -1,0 +1,6 @@
+# exact source: 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/api/session-controller/src/units/u002/live.rs
+   268	    fn cancel_user_keep_inbox(&self) -> Result<(), String> {
+   269	        self.agent
+   270	            .cancel(CancelCause::User, true)
+   271	            .map_err(|error| error.to_string())
+   272	    }

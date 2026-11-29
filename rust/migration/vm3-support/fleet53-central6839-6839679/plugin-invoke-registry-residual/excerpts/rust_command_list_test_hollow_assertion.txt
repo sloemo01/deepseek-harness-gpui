@@ -1,0 +1,59 @@
+--- candidate rust/apps/dsh/src/desktop_remote.rs lines 2610-2667
+ 2610	    /// backend-owned command registry for a live Session, not 404.
+ 2611	    #[tokio::test]
+ 2612	    async fn desktop_remote_commands_list_serves_the_session_command_catalog() {
+ 2613	        let root = tempfile::tempdir().unwrap();
+ 2614	        let mut router = RpcRouter::new(Arc::new(Admit));
+ 2615	        let gateway =
+ 2616	            install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+ 2617	                .await
+ 2618	                .expect("desktop remote composition installs");
+ 2619	        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 2620	
+ 2621	        let project = root.path().join("project");
+ 2622	        std::fs::create_dir_all(&project).unwrap();
+ 2623	        let workspace = unary(
+ 2624	            state.clone(),
+ 2625	            "workspace/create",
+ 2626	            json!({"request":{"path":project.display().to_string()}}),
+ 2627	        )
+ 2628	        .await;
+ 2629	        assert_eq!(
+ 2630	            workspace["result"]["ok"], true,
+ 2631	            "workspace/create failed: {workspace}"
+ 2632	        );
+ 2633	        let workspace_id = workspace["result"]["value"]["workspace"]["workspaceId"]
+ 2634	            .as_str()
+ 2635	            .expect("workspace id")
+ 2636	            .to_owned();
+ 2637	        let created = unary(
+ 2638	            state.clone(),
+ 2639	            "session/create",
+ 2640	            json!({"request":{"workspaceId":workspace_id}}),
+ 2641	        )
+ 2642	        .await;
+ 2643	        assert_eq!(
+ 2644	            created["result"]["ok"], true,
+ 2645	            "session/create failed: {created}"
+ 2646	        );
+ 2647	        let session_id = created["result"]["value"]["sessionId"]
+ 2648	            .as_str()
+ 2649	            .expect("session id")
+ 2650	            .to_owned();
+ 2651	
+ 2652	        let listed = unary(
+ 2653	            state.clone(),
+ 2654	            "commands/list",
+ 2655	            json!({"agentId": session_id}),
+ 2656	        )
+ 2657	        .await;
+ 2658	        assert_eq!(
+ 2659	            listed["result"]["ok"], true,
+ 2660	            "commands/list failed — the b1d60b2a47 404 defect regressed: {listed}"
+ 2661	        );
+ 2662	        assert!(
+ 2663	            listed["result"]["value"].is_array(),
+ 2664	            "commands/list returns the name-sorted descriptor array: {listed}"
+ 2665	        );
+ 2666	    }
+ 2667	}

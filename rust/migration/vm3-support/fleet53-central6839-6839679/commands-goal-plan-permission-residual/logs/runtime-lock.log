@@ -1,0 +1,14 @@
+{
+  "lock": "/tmp/dsh53-runtime-lock",
+  "initial_state": "occupied by stale dead pid 85948; ps showed no such process",
+  "lane_owner_pid": 96307,
+  "lane_owner_acquired_approx": "2026-11-29T10:59:24Z",
+  "binary_verified_at": "2026-11-29T10:59:28Z",
+  "host_launch_at": "2026-11-29T10:59:50Z",
+  "host_ready_at": "2026-11-29T11:00:08Z",
+  "probe_end_at": "2026-11-29T11:00:09Z",
+  "driver_end_at": "2026-11-29T11:00:10Z",
+  "post_measurement_note": "foreign fleet lanes overwrote/recreated lock metadata after this lane's measurement; visible foreign runtime processes started after 11:03 UTC",
+  "lane_temp_cleaned": true,
+  "lane_sentinel_killed": true
+}

@@ -1,0 +1,106 @@
+{
+  "status": "pass",
+  "normal_projection_rows_equal": true,
+  "fractional_usage_equal": false,
+  "fractional_usage_classification": "warning-unreachable-for-normal-integer-provider-usage",
+  "rows": [
+    {
+      "scenario": "basic",
+      "oracle": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 3000,
+        "decodeTokens": 60
+      },
+      "rust": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 3000,
+        "decodeTokens": 60
+      },
+      "equal": true
+    },
+    {
+      "scenario": "messageOnlyNoUsage",
+      "oracle": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "rust": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "equal": true
+    },
+    {
+      "scenario": "toolsAndCancellation",
+      "oracle": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 0,
+        "toolMs": 3500,
+        "ttftMs": 0,
+        "ttftSteps": 0,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "rust": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 0,
+        "toolMs": 3500,
+        "ttftMs": 0,
+        "ttftSteps": 0,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "equal": true
+    },
+    {
+      "scenario": "fractionalUsage",
+      "oracle": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 3000,
+        "decodeTokens": 60.75
+      },
+      "rust": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 3800,
+        "toolMs": 0,
+        "ttftMs": 800,
+        "ttftSteps": 1,
+        "decodeMs": 3000,
+        "decodeTokens": 60
+      },
+      "equal": false
+    }
+  ],
+  "oracle_ref": "packages/session/session-stats/src/projection.ts:124-207",
+  "rust_ref": "rust/crates/session/session-stats/src/units/u028c/mod.rs:167-307"
+}

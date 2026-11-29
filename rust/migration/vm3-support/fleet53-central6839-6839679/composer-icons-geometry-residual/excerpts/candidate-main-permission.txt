@@ -1,0 +1,25 @@
+--- lines 6079-6088 ---
+ 6079	        let permission_session_picker = cx.new(|cx| {
+ 6080	            PermissionPicker::new(
+ 6081	                PermissionSurface::Session {
+ 6082	                    current: String::new(),
+ 6083	                    locked: true,
+ 6084	                    compact: false,
+ 6085	                },
+ 6086	                locale,
+ 6087	                cx,
+ 6088	            )
+
+--- lines 6924-6934 ---
+ 6924	        self.permission_session_picker.update(cx, |picker, cx| {
+ 6925	            picker.project(
+ 6926	                catalog,
+ 6927	                PermissionSurface::Session {
+ 6928	                    current,
+ 6929	                    locked,
+ 6930	                    compact: false,
+ 6931	                },
+ 6932	                locale,
+ 6933	                cx,
+ 6934	            );
+

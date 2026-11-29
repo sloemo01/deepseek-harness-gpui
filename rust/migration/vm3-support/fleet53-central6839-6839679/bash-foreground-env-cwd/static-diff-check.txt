@@ -1,0 +1,314 @@
+# relevant blob continuity (fleet44/fleet45/candidate)
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  fleet44=ed855b27ccea6f554e092411e8f6b2451654bcd4
+  fleet45=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  candidate=98fbe2b386c7f07d91a2304f1412169eece7fb67
+  fleet45_candidate_same=False
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  fleet44=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet45=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  candidate=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet45_candidate_same=True
+rust/crates/subprocess/subprocess/src/execution.rs
+  fleet44=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet45=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  candidate=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet45_candidate_same=True
+rust/crates/shell/bash-local/src/units/u110b/process.rs
+  fleet44=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet45=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  candidate=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet45_candidate_same=True
+rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  fleet44=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet45=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  candidate=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet45_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet44=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  candidate=2307406065f3c67cf7d2aed4ed15ab0b96faaa41
+  fleet45_candidate_same=False
+rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+  fleet44=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet45=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  candidate=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet45_candidate_same=True
+rust/apps/dsh/src/runtime_boot.rs
+  fleet44=f5565170b968880cb514b41ec9de05bff953453f
+  fleet45=f5565170b968880cb514b41ec9de05bff953453f
+  candidate=21ee4d1ff30928c2e06f8044e58970417c00dd94
+  fleet45_candidate_same=False
+
+# fleet45..candidate sandbox_factories.rs diff (complete output, context 20)
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 8954b724e..98fbe2b38 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -8,41 +8,41 @@
+ use std::collections::{BTreeMap, HashMap};
+ use std::ffi::OsString;
+ use std::path::{Path, PathBuf};
+ use std::str::FromStr;
+ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex};
+ use std::time::Duration;
+ 
+ use super::jobs_factories::JobsService;
+ use dsh_cordis::{Context, Plugin, WeakServices};
+ use dsh_core_agent::Agent;
+ use dsh_core_agent::live::UserMessage;
+ use dsh_core_session::units::u023a::LiveSession;
+ use dsh_core_session::units::u023a::SessionEventInput;
+ use dsh_core_system_prompt::units::u042a::render::{
+     SANDBOX_POLICY_CONTEXT_ORDER, TOOL_BASH_ORDER, TOOL_PWSH_ORDER,
+ };
+ use dsh_core_system_prompt::units::u042a::{
+     ContributionText, PromptContext, PromptSection, SystemPrompt,
+ };
+-use dsh_core_tools::units::u022a::ToolRegistry;
++use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
+ use dsh_core_tools::units::u022a::json_schema::validate_json_schema_value;
+ use dsh_core_tools::units::u022b::{
+     BoxFuture, ContentBlock, HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext,
+     tool_args_error,
+ };
+ use dsh_interaction_user_approval::units::u009c::{
+     ApprovalAgent, ApprovalRequest as UserApprovalRequest, ApprovalService as UserApprovalService,
+     ApprovalSession, ApprovalSessionEvent, DisplayReason,
+ };
+ use dsh_jobs_jobs_local::units::u039c::{
+     JobChannel, JobHooks, JobId as LocalJobId, JobOutcome, JobOutcomeStatus, JobOutputSource,
+     JobSourceRead, JobSpec as LocalJobSpec, JobStatus as LocalJobStatus, JobToolCall,
+     JobView as LocalJobView, SessionId as JobSessionId,
+ };
+ use dsh_prelude::serde::Deserialize;
+ use dsh_prelude::serde_json::{self, Map, Value, json};
+ use dsh_prelude::{
+     anyhow::{Result, anyhow},
+     async_trait,
+ };
+@@ -722,40 +722,67 @@ enum ShellToolKind {
+     Bash,
+     Pwsh,
+ }
+ 
+ impl ShellToolKind {
+     fn tool_name(self) -> &'static str {
+         match self {
+             Self::Bash => "bash",
+             Self::Pwsh => "pwsh",
+         }
+     }
+ 
+     fn subject(self) -> &'static str {
+         match self {
+             Self::Bash => "command",
+             Self::Pwsh => "command",
+         }
+     }
+ }
+ 
++/// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
++/// strips, which excludes characters Rust's `char::is_whitespace` treats as
++/// whitespace (such as NEL U+0085). Mirrors the sandbox crate's crate-private
++/// helper for the bash escalation-argument normalization.
++fn is_javascript_trim_whitespace(c: char) -> bool {
++    matches!(
++        c,
++        '\t' | '\n' | '\u{000b}'
++            | '\u{000c}'
++            | '\r'
++            | '\u{0020}'
++            | '\u{00a0}'
++            | '\u{1680}'
++            | '\u{2000}'..='\u{200a}'
++            | '\u{2028}'
++            | '\u{2029}'
++            | '\u{202f}'
++            | '\u{205f}'
++            | '\u{3000}'
++            | '\u{feff}'
++    )
++}
++
++fn javascript_trim(value: &str) -> &str {
++    value.trim_matches(is_javascript_trim_whitespace)
++}
++
+ fn shell_tool_description(kind: ShellToolKind) -> String {
+     let shell = match kind {
+         ShellToolKind::Bash => "bash",
+         ShellToolKind::Pwsh => "pwsh",
+     };
+     format!(
+         "Execute a {shell} command (`{shell} -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${{VAR:?}}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+     )
+ }
+ 
+ fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+     let command_name = kind.tool_name();
+     json!({
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["description", "command"],
+         "properties": {
+             "description": {
+                 "type": "string",
+                 "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+@@ -1833,62 +1860,73 @@ async fn execute_composed_shell(
+     {
+         return Err(shell_arg_error(
+             "invalid description: expected a non-empty string",
+         ));
+     }
+     if let Some(timeout) = args.get("timeoutMs").and_then(Value::as_f64)
+         && (!timeout.is_finite() || timeout <= 0.0)
+     {
+         return Err(shell_arg_error(format!(
+             "invalid timeoutMs: expected a positive number, got {}",
+             args.get("timeoutMs").unwrap_or(&Value::Null)
+         )));
+     }
+ 
+     let run_in_background = args
+         .get("run_in_background")
+         .and_then(Value::as_bool)
+         .unwrap_or(false);
+     if run_in_background && !tool_config.enable_run_in_background {
+         return Err(shell_arg_error(
+-            "invalid run_in_background: background execution is disabled by tool configuration",
++            "run_in_background is disabled for this deployment (enableRunInBackground: false)",
+         ));
+     }
+     if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
+         return Err(HarnessError {
+             message: "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs".into(),
+             code: Some(dsh_core_tools::units::u022b::TOOL_CONTEXT_UNAVAILABLE.into()),
+             name: Some("ToolContextUnavailableError".into()),
+             reason: None,
+         });
+     }
+ 
+     let standing = sandbox_policy
+         .resolve(exec.agent.as_ref(), None)
+         .map_err(|message| HarnessError::harness(message, "SANDBOX_INVALID_ROOT"))?;
+     let requested_mode = args.get("sandbox_permissions").and_then(Value::as_str);
+     let justification = args.get("justification").and_then(Value::as_str);
+     let mut policy = standing;
+     let bash_effective_mode_noop =
+         kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
+     if !bash_effective_mode_noop {
+-        validate_escalation_args(requested_mode, justification)
++        // Oracle `validateBashArgs` normalization (bash only — pwsh validates
++        // the raw justification): a blank orphan justification is treated as
++        // absent before the pairing checks, so it neither errors nor forces one.
++        let validation_justification = if kind == ShellToolKind::Bash
++            && requested_mode.is_none()
++            && justification.is_some_and(|text| javascript_trim(text).is_empty())
++        {
++            None
++        } else {
++            justification
++        };
++        validate_escalation_args(requested_mode, validation_justification)
+             .map_err(harness_from_sandbox_error)?;
+     }
+     if let Some(requested) = requested_mode {
+         let requested_mode = SandboxMode::from_str(requested).map_err(|_| {
+             harness_from_sandbox_error(dsh_sandbox_sandbox::units::u110b::SandboxEscalationError::new(
+                 format!(
+                     "sandbox escalation to \"{requested}\" is not strictly wider than this call's current \"{}\" mode",
+                     policy.mode.as_str()
+                 ),
+                 dsh_sandbox_sandbox::units::u110b::SandboxEscalationErrorCode::InvalidArgument,
+             ))
+         })?;
+         if requested_mode != policy.mode {
+             let controller = AbortController::new();
+             let approval_signal = controller.signal();
+             let tool_signal = exec.signal();
+             let forward_tool_signal = tool_signal.clone();
+             let forward = dsh_prelude::tokio::spawn(async move {
+                 forward_tool_signal.wait().await;
+                 let reason = forward_tool_signal.reason().unwrap_or_else(|| {
+@@ -2179,73 +2217,77 @@ impl Plugin for ShellToolPlugin {
+             ShellToolKind::Bash => "tool-bash",
+             ShellToolKind::Pwsh => "tool-pwsh",
+         }
+     }
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         let tools = ctx
+             .get::<ToolRegistry>("tools")
+             .ok_or_else(|| anyhow!("{}: missing required service tools", self.name()))?;
+         let shell = ctx
+             .get::<ComposedShell>("shell")
+             .ok_or_else(|| anyhow!("{}: missing required service shell", self.name()))?;
+         let sandbox_policy = ctx
+             .get::<SandboxPolicyService>("sandboxPolicy")
+             .ok_or_else(|| anyhow!("{}: missing required service sandboxPolicy", self.name()))?;
+         let shell_env = ctx
+             .get::<ShellEnvironment>("shellEnv")
+             .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
+         let services = ctx.weak_services();
+         let jobs = ctx.get::<JobsService>("jobs");
++        let scope = ctx
++            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
++            .as_deref()
++            .copied();
+         if let Some(system_prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
+             let (order, text) = match self.kind {
+                 ShellToolKind::Bash => (
+                     TOOL_BASH_ORDER,
+                     "Check the [exit code: N] marker on every bash result; investigate failures before moving on.",
+                 ),
+                 ShellToolKind::Pwsh => (
+                     TOOL_PWSH_ORDER,
+                     "Check the [exit code: N] marker on every pwsh result; investigate failures before moving on.",
+                 ),
+             };
+             let mut section =
+                 PromptSection::static_text(format!("tool:{}", self.kind.tool_name()), order, text);
+             section.retirement = Some(format!(
+                 "The {} tool is no longer available. Its guidance no longer applies.",
+                 self.kind.tool_name()
+             ));
+             system_prompt
+-                .section(ctx, None, section)
++                .section(ctx, scope, section)
+                 .map_err(|error| anyhow!(error.to_string()))?;
+         }
+         let definition = shell_tool_definition(
+             self.kind,
+             shell,
+             sandbox_policy,
+             shell_env,
+             services,
+             jobs,
+             self.config,
+         )
+         .map_err(|error| anyhow!(error.to_string()))?;
+         let registration = tools
+-            .register(Arc::new(definition))
++            .register_in_context(ctx, Arc::new(definition))
+             .map_err(|error| anyhow!(error.to_string()))?;
+         ctx.effect(move || async move {
+             drop(registration);
+         })?;
+         Ok(())
+     }
+ }
+ 
+ struct ShellToolFactory {
+     kind: ShellToolKind,
+     required: [String; 5],
+ }
+ 
+ impl NativeFactory for ShellToolFactory {
+     fn required_services(&self) -> &[String] {
+         &self.required
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+         Ok(Arc::new(ShellToolPlugin {

@@ -1,0 +1,6 @@
+2026-11-29T11:07:20.682564Z mkdir artifact directories
+2026-11-29T11:07:21.760313Z python3 driver/generate_static_evidence.py
+2026-11-29T11:07:21.760325Z git show/git grep exact candidate 6839679c8d6163bd9a392e397c242a1b385b661f inside extractor; oracle read at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T11:07:21.760327Z sha256/stat verification of /Users/devin/dsh-fleet53-runtime/dsh and dsh-gpui inside extractor; no app process launched because command-plane defects are statically decisive
+2026-11-29T11:13:00Z supplemental exact git-show/oracle sed extraction for tool/command invocation deep comparison
+2026-11-29T11:13:00Z result.json/pass-fail-matrix/static-analysis/evidence.md updated; JSON validated; no runtime launched; temp /tmp/pir-* extraction scratch removed

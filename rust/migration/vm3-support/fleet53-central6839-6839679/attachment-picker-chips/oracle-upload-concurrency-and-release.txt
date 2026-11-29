@@ -1,0 +1,98 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# path packages/client/ui-conversation/src/client/service.ts lines 441-535
+
+  441	        }
+  442	      }
+  443	    }
+  444	    this.fileUploadQueue.push({ run, settle })
+  445	    this.pumpFileUploads()
+  446	  }
+  447	
+  448	  /** Start queued upload Workers until the configured concurrency is occupied. */
+  449	  private pumpFileUploads(): void {
+  450	    while (this.activeFileUploads < (this.maxConcurrentFileUploads.getSnapshot() ?? ABSENT_UPLOAD_LIMIT)) {
+  451	      const task = this.fileUploadQueue.shift()
+  452	      if (task === undefined) return
+  453	      this.activeFileUploads += 1
+  454	      void task.run().finally(() => {
+  455	        this.activeFileUploads -= 1
+  456	        task.settle()
+  457	        this.pumpFileUploads()
+  458	      })
+  459	    }
+  460	  }
+  461	
+  462	  /**
+  463	   * Resolve ordered input-state ids to runtime-owned draft attachments.
+  464	   * @param ids - draft attachment ids.
+  465	   * @returns descriptors that remain live, in requested order.
+  466	   */
+  467	  resolveDraftAttachments(ids: readonly DraftAttachmentId[]): readonly ComposerAttachment[] {
+  468	    const attachments: ComposerAttachment[] = []
+  469	    for (const id of ids) {
+  470	      const attachment = this.draftAttachments.get(id)
+  471	      if (attachment !== undefined) attachments.push(attachment)
+  472	    }
+  473	    return attachments
+  474	  }
+  475	
+  476	  /**
+  477	   * Serialize ordered draft attachments to command-submit wire payloads without
+  478	   * sending or releasing them. Images are encoded even when an upload already
+  479	   * stored them, because commands accept only file receipts; generic files cite
+  480	   * receipts from their completed background uploads and never reread browser bytes.
+  481	   * @param attachmentIds - ordered draft-local attachment ids.
+  482	   * @returns wire payloads in id order.
+  483	   */
+  484	  async serializeDraftAttachments(
+  485	    attachmentIds: readonly DraftAttachmentId[],
+  486	  ): Promise<DraftAttachmentSerializationResult> {
+  487	    const attachments = this.resolveDraftAttachments(attachmentIds)
+  488	    if (attachments.length !== attachmentIds.length) {
+  489	      throw new Error('conversation.serializeDraftAttachments: one or more draft attachments are no longer available')
+  490	    }
+  491	    const uploads = this.fileUploads.getSnapshot()
+  492	    return {
+  493	      attachments: await Promise.all(attachments.map(async (attachment) => {
+  494	        if (attachment.kind === 'image') return { type: 'image' as const, ...await this.encodeImage(attachment.file) }
+  495	        const upload = uploads[attachment.id]
+  496	        if (upload === undefined || upload.status !== 'ready') {
+  497	          throw new Error('conversation.serializeDraftAttachments: one or more files have not finished uploading')
+  498	        }
+  499	        return { type: 'file' as const, receiptId: upload.receiptId }
+  500	      })),
+  501	    }
+  502	  }
+  503	
+  504	  /**
+  505	   * Release one browser-owned draft attachment, aborting its active upload.
+  506	   * @param id - draft attachment id.
+  507	   */
+  508	  releaseDraftAttachment(id: DraftAttachmentId): void {
+  509	    const attachment = this.draftAttachments.get(id)
+  510	    if (attachment === undefined) return
+  511	    this.draftAttachments.delete(id)
+  512	    if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
+  513	    // The stored Host object stays durable; only the draft's upload state ends.
+  514	    this.dropUpload(id)
+  515	  }
+  516	
+  517	  /** Abort one draft's active upload and drop its upload state. */
+  518	  private dropUpload(id: DraftAttachmentId): void {
+  519	    const operation = this.fileUploadOperations.get(id)
+  520	    this.fileUploadOperations.delete(id)
+  521	    operation?.controller.abort()
+  522	    this.forgetUpload(id)
+  523	  }
+  524	
+  525	  /** Drop one draft's upload state. */
+  526	  private forgetUpload(id: DraftAttachmentId): void {
+  527	    const uploads = this.fileUploads.getSnapshot()
+  528	    if (!(id in uploads)) return
+  529	    this.fileUploads.set(Object.fromEntries(Object.entries(uploads).filter(([key]) => key !== id)))
+  530	  }
+  531	
+  532	  /**
+  533	   * Release a set of browser-owned draft attachments.
+  534	   * @param attachments - descriptors to release.
+  535	   */
