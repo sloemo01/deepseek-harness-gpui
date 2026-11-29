@@ -192,7 +192,7 @@ mod tests {
                 lookup(Locale::En, "request.retryProgress").unwrap(),
                 &[("retry", "2")]
             ),
-            "2/{maximum}"
+            "2 of {maximum}"
         );
         assert_eq!(
             interpolate(
@@ -227,7 +227,7 @@ mod tests {
                 "request.retryProgress",
                 &[("retry", "{maximum}")]
             ),
-            "{maximum}/{maximum}"
+            "{maximum} of {maximum}"
         );
     }
 }

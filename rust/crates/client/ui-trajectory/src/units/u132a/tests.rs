@@ -66,6 +66,27 @@ fn locales_cover_all_199_keys_in_eight_languages() {
 }
 
 #[test]
+fn translator_falls_back_to_common_namespace_and_interpolates_in_one_pass() {
+    let en = en();
+    assert_eq!(en.text("copy.value"), "Copy value");
+    assert_eq!(
+        en.text("copy.optionsHint"),
+        "{action}; right-click for copy options"
+    );
+    assert_eq!(
+        Translator::new(TrajectoryLocale::Zh).text("collapse"),
+        "收起"
+    );
+    assert_eq!(
+        en.t(
+            "layout.toolsChanged",
+            &[("added", "{removed}"), ("removed", "2")],
+        ),
+        "{removed} added, 2 removed"
+    );
+}
+
+#[test]
 fn preview_strips_markup_and_bounds_output() {
     assert_eq!(
         trajectory_preview_text("**bold** _text_\n\nsecond"),
