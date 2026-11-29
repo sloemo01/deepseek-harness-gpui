@@ -9,7 +9,11 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
+use leptos::leptos_dom::helpers::{
+    TimeoutHandle, request_animation_frame, set_timeout_with_handle,
+};
 use leptos::portal::Portal;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
@@ -21,8 +25,9 @@ mod artwork {
 }
 
 use crate::browser_model::{
-    BrowserAttachmentCopy, BrowserAttachmentKind, BrowserCardState, BrowserComposerAttachment,
-    BrowserImageVariant, BrowserMessageImage, FILE_DRAG_TOKEN_TYPE, browser_image_variant,
+    BrowserAnchorRect, BrowserAttachmentCopy, BrowserAttachmentKind, BrowserCardState,
+    BrowserComposerAttachment, BrowserImageVariant, BrowserMessageImage, BrowserTooltipPlacement,
+    BrowserTooltipSide, FILE_DRAG_TOKEN_TYPE, browser_image_variant, place_browser_tooltip,
     progress_width_percent, project_composer_attachment, project_message_image,
 };
 
@@ -74,9 +79,13 @@ pub const ATTACHMENT_BROWSER_CSS: &str = r#"
 .dsh-att-thumbnail-failed img{opacity:.4}
 .dsh-att-thumbnail-refused{cursor:default}
 .dsh-att-failure-glyph{position:absolute;inset:0;display:grid;place-items:center;color:var(--dsw-alias-state-error-primary);}
-.dsh-att-tooltip{position:relative;display:inline-flex}
-.dsh-att-tooltip::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:1200;box-sizing:border-box;max-width:280px;padding:4px 8px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-tooltip-bg,var(--dsw-alias-label-primary));color:var(--dsw-alias-tooltip-label,var(--dsw-alias-bg-layer-3));font-size:12px;font-weight:400;line-height:18px;white-space:pre-wrap;text-align:center;pointer-events:none;opacity:0;transition:opacity .12s ease-in-out .3s}
-.dsh-att-tooltip:hover::after,.dsh-att-tooltip:focus-within::after,.dsh-att-tooltip[data-pinned=true]::after{opacity:1}
+.dsh-att-tooltip-bubble{display:inline-flex;align-items:safe center;gap:8px;position:fixed;z-index:1100;width:max-content;box-sizing:border-box;max-width:min(50vw,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:3px 7px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-tooltip-bg);color:var(--dsw-alias-tooltip-label);font-size:13px;line-height:20px;white-space:pre-line;overflow-wrap:break-word;pointer-events:none;animation:dsh-att-tooltip-in 150ms var(--ds-ease-in-out,ease-in-out)}
+.dsh-att-tooltip-bubble[data-pinned]{pointer-events:auto}
+.dsh-att-tooltip-bubble[data-side=right],.dsh-att-tooltip-bubble[data-side=left]{transform:translateY(-50%)}
+.dsh-att-tooltip-bubble[data-side=bottom]{transform:translateX(-50%)}
+.dsh-att-tooltip-bubble[data-side=top]{transform:translate(-50%,-100%)}
+@keyframes dsh-att-tooltip-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.dsh-att-tooltip-bubble{animation:none}}
 .dsh-att-drop-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;pointer-events:none;background-color:var(--dsw-alias-bg-mask-drop);backdrop-filter:blur(10px);animation:dsh-att-fade-in 160ms ease-out}
 @keyframes dsh-att-fade-in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.dsh-att-drop-mask{animation:none}}
@@ -648,13 +657,78 @@ pub fn AttachmentRail(
     }
 }
 
+#[derive(Clone)]
+struct BrowserChipTooltip {
+    id: String,
+    label: String,
+    anchor: BrowserAnchorRect,
+    pinned: bool,
+    open_on_click: bool,
+}
+
+type ChipTooltipSignal = RwSignal<Option<BrowserChipTooltip>>;
+type TooltipTimer = StoredValue<Option<TimeoutHandle>, leptos::reactive::owner::LocalStorage>;
+
+fn event_anchor_rect(target: Option<web_sys::EventTarget>) -> Option<BrowserAnchorRect> {
+    let element = target?.dyn_into::<web_sys::HtmlElement>().ok()?;
+    let rect = element.get_bounding_client_rect();
+    Some(BrowserAnchorRect {
+        left: rect.left(),
+        right: rect.right(),
+        top: rect.top(),
+        bottom: rect.bottom(),
+    })
+}
+
+fn cancel_tooltip_timer(timer: TooltipTimer) {
+    if let Some(handle) = timer.get_value() {
+        handle.clear();
+        timer.set_value(None);
+    }
+}
+
+fn schedule_chip_tooltip(
+    tooltip: ChipTooltipSignal,
+    timer: TooltipTimer,
+    id: String,
+    label: String,
+    anchor: BrowserAnchorRect,
+    delay_ms: u64,
+    open_on_click: bool,
+) {
+    cancel_tooltip_timer(timer);
+    let handle = set_timeout_with_handle(
+        move || {
+            tooltip.set(Some(BrowserChipTooltip {
+                id,
+                label,
+                anchor,
+                pinned: false,
+                open_on_click,
+            }));
+        },
+        Duration::from_millis(delay_ms),
+    );
+    timer.set_value(handle.ok());
+}
+
+fn hide_unpinned_chip_tooltip(tooltip: ChipTooltipSignal, id: &str) {
+    if tooltip
+        .get_untracked()
+        .is_some_and(|state| state.id == id && !state.pinned)
+    {
+        tooltip.set(None);
+    }
+}
+
 fn composer_attachment_row(
     attachment: BrowserComposerAttachment,
     copy: Signal<BrowserAttachmentCopy>,
     on_remove_attachment: Callback<String>,
     on_retry_file: Callback<String>,
     preview: RwSignal<Option<String>>,
-    pinned_tooltip: RwSignal<Option<String>>,
+    chip_tooltip: ChipTooltipSignal,
+    chip_tooltip_timer: TooltipTimer,
 ) -> AnyView {
     let copy_row = copy.get();
     let row = project_composer_attachment(&attachment, &copy_row);
@@ -705,48 +779,170 @@ fn composer_attachment_row(
         let failure_img = preview_url
             .clone()
             .map(|url| view! { <img src=url alt=""/> }.into_any());
-        let (thumbnail, tip, pinned) = if let Some(refusal) = row.refusal.clone() {
+        let thumbnail = if let Some(refusal) = row.refusal.clone() {
             let pin_id = row.id.clone();
-            (view! {
-                                        <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed dsh-att-thumbnail-refused" aria-label=refusal.clone() on:click=move |_| {
-                                            if pinned_tooltip.get_untracked().as_deref() == Some(pin_id.as_str()) {
-                                                pinned_tooltip.set(None);
-                                            } else {
-                                                pinned_tooltip.set(Some(pin_id.clone()));
-                                            }
-                                        }>
-                                            {failure_img}
-                                            <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("warning-outline", 16)}</span>
-                                        </button>
-                                    }.into_any(), refusal, true)
+            let enter_id = row.id.clone();
+            let leave_id = row.id.clone();
+            let focus_id = row.id.clone();
+            let blur_id = row.id.clone();
+            let described_id = row.id.clone();
+            let enter_label = refusal.clone();
+            let focus_label = refusal.clone();
+            view! {
+                <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed dsh-att-thumbnail-refused" aria-label=refusal.clone() aria-describedby=move || {
+                    chip_tooltip.get().and_then(|state| {
+                        (state.id == described_id).then_some("dsh-attachment-chip-tooltip")
+                    })
+                } on:pointerenter=move |event| {
+                    if event.pointer_type() == "touch" {
+                        return;
+                    }
+                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, enter_id.clone(), enter_label.clone(), anchor, 300, true);
+                    }
+                } on:pointerleave=move |_| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    hide_unpinned_chip_tooltip(chip_tooltip, &leave_id);
+                } on:focus=move |event| {
+                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, true);
+                    }
+                } on:blur=move |_| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    hide_unpinned_chip_tooltip(chip_tooltip, &blur_id);
+                } on:click=move |event| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    let Some(anchor) = event_anchor_rect(event.current_target()) else {
+                        return;
+                    };
+                    if chip_tooltip
+                        .get_untracked()
+                        .is_some_and(|state| state.pinned && state.id == pin_id)
+                    {
+                        chip_tooltip.set(None);
+                    } else {
+                        chip_tooltip.set(Some(BrowserChipTooltip {
+                            id: pin_id.clone(),
+                            label: refusal.clone(),
+                            anchor,
+                            pinned: true,
+                            open_on_click: true,
+                        }));
+                    }
+                }>
+                    {failure_img}
+                    <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("warning-outline", 16)}</span>
+                </button>
+            }.into_any()
         } else if row.retryable {
-            (view! {
-                                        <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed" aria-label=retry_label.clone() on:click=move |_| on_retry_file.run(retry_id.clone())>
-                                            {failure_img}
-                                            <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("refresh-outline", 16)}</span>
-                                        </button>
-                                    }.into_any(), copy_row.file_upload_failed.clone(), false)
+            let retry_tip = copy_row.file_upload_failed.clone();
+            let enter_id = row.id.clone();
+            let leave_id = row.id.clone();
+            let focus_id = row.id.clone();
+            let blur_id = row.id.clone();
+            let enter_label = retry_tip.clone();
+            let focus_label = retry_tip.clone();
+            view! {
+                <button type="button" class="dsh-att-thumbnail dsh-att-thumbnail-failed" aria-label=retry_label.clone() on:pointerenter=move |event| {
+                    if event.pointer_type() == "touch" {
+                        return;
+                    }
+                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, enter_id.clone(), enter_label.clone(), anchor, 300, false);
+                    }
+                } on:pointerleave=move |_| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    hide_unpinned_chip_tooltip(chip_tooltip, &leave_id);
+                } on:focus=move |event| {
+                    if let Some(anchor) = event_anchor_rect(event.current_target()) {
+                        schedule_chip_tooltip(chip_tooltip, chip_tooltip_timer, focus_id.clone(), focus_label.clone(), anchor, 500, false);
+                    }
+                } on:blur=move |_| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    hide_unpinned_chip_tooltip(chip_tooltip, &blur_id);
+                } on:click=move |_| {
+                    cancel_tooltip_timer(chip_tooltip_timer);
+                    chip_tooltip.set(None);
+                    on_retry_file.run(retry_id.clone());
+                }>
+                    {failure_img}
+                    <span class="dsh-att-failure-glyph" aria-hidden="true">{product_icon("refresh-outline", 16)}</span>
+                </button>
+            }.into_any()
         } else {
-            (view! {
-                                        <button type="button" class="dsh-att-thumbnail" title=row.open_label.clone() aria-busy=row.busy.to_string() on:click=move |_| preview.set(Some(open_id.clone()))>
-                                            {img}
-                                        </button>
-                                    }.into_any(), String::new(), false)
+            view! {
+                <button type="button" class="dsh-att-thumbnail" title=row.open_label.clone() aria-busy=row.busy.to_string() on:click=move |_| preview.set(Some(open_id.clone()))>
+                    {img}
+                </button>
+            }.into_any()
         };
-        let item_id = row.id.clone();
         view! {
                                     <div class="dsh-att-image-item">
-                                        {if tip.is_empty() {
-                                            thumbnail
-                                        } else {
-                    view! { <span class="dsh-att-tooltip" data-tip=tip data-pinned=move || (pinned && pinned_tooltip.get().as_deref() == Some(item_id.as_str())).to_string()>{thumbnail}</span> }.into_any()
-                                        }}
+                                        {thumbnail}
                                         {uploading.then(|| progress_track(row.progress))}
                                         <button type="button" class=if failed { "dsh-att-remove dsh-att-remove-error" } else { "dsh-att-remove" } aria-label=remove_label.clone() on:click=move |_| on_remove_attachment.run(remove_id.clone())>{product_icon("close-fill", 12)}</button>
                                     </div>
                                 }.into_any()
     };
     view! { <div class="dsh-att-item-wrap" data-attachment-id=id>{inner}</div> }.into_any()
+}
+
+fn point_inside_anchor(x: i32, y: i32, anchor: BrowserAnchorRect) -> bool {
+    let x = x as f64;
+    let y = y as f64;
+    x >= anchor.left && x <= anchor.right && y >= anchor.top && y <= anchor.bottom
+}
+
+fn install_chip_tooltip_dismissal(tooltip: ChipTooltipSignal) {
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        return;
+    };
+    let pointer = Closure::wrap(Box::new(move |event: web_sys::PointerEvent| {
+        let Some(state) = tooltip.get_untracked() else {
+            return;
+        };
+        if point_inside_anchor(event.client_x(), event.client_y(), state.anchor) {
+            return;
+        }
+        if let Some(document) = web_sys::window().and_then(|window| window.document())
+            && let Some(bubble) = document.get_element_by_id("dsh-attachment-chip-tooltip")
+        {
+            let rect = bubble.get_bounding_client_rect();
+            let x = event.client_x() as f64;
+            let y = event.client_y() as f64;
+            if x >= rect.left() && x <= rect.right() && y >= rect.top() && y <= rect.bottom() {
+                return;
+            }
+        }
+        tooltip.set(None);
+    }) as Box<dyn FnMut(_)>);
+    let target: &web_sys::EventTarget = document.unchecked_ref();
+    let _ = target.add_event_listener_with_callback_and_bool(
+        "pointerdown",
+        pointer.as_ref().unchecked_ref(),
+        true,
+    );
+    pointer.forget();
+
+    let keyboard = Closure::wrap(Box::new(move |event: web_sys::KeyboardEvent| {
+        if event.key() != "Escape" && event.key() != "Tab" {
+            return;
+        }
+        if tooltip.get_untracked().is_none() {
+            return;
+        }
+        if event.key() == "Escape" {
+            event.prevent_default();
+            event.stop_propagation();
+        }
+        tooltip.set(None);
+    }) as Box<dyn FnMut(_)>);
+    let _ = target.add_event_listener_with_callback_and_bool(
+        "keydown",
+        keyboard.as_ref().unchecked_ref(),
+        true,
+    );
+    keyboard.forget();
 }
 
 #[component]
@@ -761,9 +957,13 @@ pub fn ComposerAttachmentSurface(
     read_file_drag: Callback<web_sys::DataTransfer, Option<web_sys::File>>,
 ) -> impl IntoView {
     let preview = RwSignal::new(None::<String>);
-    let pinned_tooltip = RwSignal::new(None::<String>);
+    let chip_tooltip = RwSignal::new(None::<BrowserChipTooltip>);
+    let chip_tooltip_timer = StoredValue::new_local(None::<TimeoutHandle>);
+    let tooltip_layout = RwSignal::new(None::<BrowserTooltipPlacement>);
+    let tooltip_ref = NodeRef::<leptos::html::Span>::new();
     let drag_active = RwSignal::new(false);
     install_document_drop_events(can_accept_drop, drag_active, on_add_files, read_file_drag);
+    install_chip_tooltip_dismissal(chip_tooltip);
 
     Effect::new(move |_| {
         let rows = attachments.get();
@@ -772,6 +972,55 @@ pub fn ComposerAttachmentSurface(
         {
             preview.set(None);
         }
+        if let Some(state) = chip_tooltip.get()
+            && !rows.iter().any(|row| row.id == state.id)
+        {
+            chip_tooltip.set(None);
+        }
+    });
+
+    Effect::new(move |_| {
+        let Some(state) = chip_tooltip.get() else {
+            tooltip_layout.set(None);
+            return;
+        };
+        let expected = state.id.clone();
+        request_animation_frame(move || {
+            if !chip_tooltip
+                .get_untracked()
+                .is_some_and(|current| current.id == expected)
+            {
+                return;
+            }
+            let Some(element) = tooltip_ref.get() else {
+                return;
+            };
+            let element: &web_sys::HtmlElement = element.unchecked_ref();
+            let width = element.offset_width() as f64;
+            let height = element.offset_height() as f64;
+            let Some(window) = web_sys::window() else {
+                return;
+            };
+            let viewport_width = window
+                .inner_width()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .unwrap_or(0.);
+            let viewport_height = window
+                .inner_height()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .unwrap_or(0.);
+            tooltip_layout.set(Some(place_browser_tooltip(
+                state.anchor,
+                width,
+                height,
+                viewport_width,
+                viewport_height,
+                8.,
+                BrowserTooltipSide::Top,
+            )));
+        });
     });
 
     view! {
@@ -798,10 +1047,45 @@ pub fn ComposerAttachmentSurface(
                 <div class="dsh-att-composer-rail">
                     <AttachmentRail item_count=Signal::derive(move || attachments.get().len()) copy=copy>
                         {move || attachments.get().into_iter().map(|attachment| {
-                            composer_attachment_row(attachment, copy, on_remove_attachment, on_retry_file, preview, pinned_tooltip)
+                            composer_attachment_row(attachment, copy, on_remove_attachment, on_retry_file, preview, chip_tooltip, chip_tooltip_timer)
                         }).collect_view()}
                     </AttachmentRail>
                 </div>
+            }.into_any()
+        }}
+        {move || {
+            let Some(state) = chip_tooltip.get() else {
+                return view! {}.into_any();
+            };
+            let label = state.label.clone();
+            let anchor = state.anchor;
+            let pinned = state.pinned;
+            let open_on_click = state.open_on_click;
+            view! {
+                <Portal>
+                    <span node_ref=tooltip_ref id=open_on_click.then_some("dsh-attachment-chip-tooltip") class="dsh-att-tooltip-bubble" role="tooltip" data-side=move || match tooltip_layout.get().map(|placement| placement.side) {
+                        Some(BrowserTooltipSide::Right) => "right",
+                        Some(BrowserTooltipSide::Left) => "left",
+                        Some(BrowserTooltipSide::Bottom) => "bottom",
+                        _ => "top",
+                    } data-pinned=pinned.then_some("true") style=move || {
+                        if let Some(placement) = tooltip_layout.get() {
+                            let mut left = placement.left;
+                            let mut top = placement.top;
+                            match placement.side {
+                                BrowserTooltipSide::Right | BrowserTooltipSide::Left => top += placement.height / 2.,
+                                BrowserTooltipSide::Bottom => left += placement.width / 2.,
+                                BrowserTooltipSide::Top => {
+                                    left += placement.width / 2.;
+                                    top += placement.height;
+                                }
+                            }
+                            format!("left:{}px;top:{}px;visibility:visible", left, top)
+                        } else {
+                            format!("left:{}px;top:{}px;visibility:hidden", anchor.left, anchor.bottom)
+                        }
+                    }>{label.clone()}</span>
+                </Portal>
             }.into_any()
         }}
         {move || {
