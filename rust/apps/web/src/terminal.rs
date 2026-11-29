@@ -28,6 +28,11 @@ use dsh_api_terminal_controller::units::u004b::types::{
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{mpsc, watch};
 
+use dsh_subprocess_subprocess::units::u111c::{merge_child_env, scrubbed_parent_env};
+use dsh_subprocess_subprocess_local::units::u104a::{
+    ShellActivity, ShellLaunchSpec, prepare_shell_activity,
+};
+
 /// Shared synchronous map of session ids to their durable initial working
 /// directories. `BrowserBackend` owns writes; the runtime only reads it.
 pub type TerminalSessionCwdMap = Arc<Mutex<HashMap<String, String>>>;
@@ -74,7 +79,8 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
         {
             let default_shell = std::env::var("SHELL")
                 .ok()
-                .filter(|value| !value.is_empty());
+                .filter(|value| !value.is_empty())
+                .or_else(passwd_shell);
             return Ok(SubprocessTerminalEnvironment {
                 platform: SubprocessPlatform::Posix,
                 default_shell,
@@ -140,11 +146,42 @@ fn windows_executable_candidates(directory: &Path, executable: &str) -> Vec<Path
         .collect()
 }
 
+/// The account's login shell from the passwd entry, matching the oracle's
+/// `userInfo().shell` fallback when `SHELL` is absent or empty.
+#[cfg(not(windows))]
+fn passwd_shell() -> Option<String> {
+    // SAFETY: getpwuid returns a pointer to a static passwd entry owned by the
+    // C library; it is read-only here and never freed.
+    let entry = unsafe { libc::getpwuid(libc::getuid()) };
+    if entry.is_null() {
+        return None;
+    }
+    let shell = unsafe { (*entry).pw_shell };
+    if shell.is_null() {
+        return None;
+    }
+    let bytes = unsafe { std::ffi::CStr::from_ptr(shell) }.to_bytes();
+    let value = String::from_utf8_lossy(bytes).into_owned();
+    (!value.is_empty()).then_some(value)
+}
+
 #[cfg(unix)]
 fn is_executable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path)
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !metadata.is_file() {
+        return false;
+    }
+    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // The oracle verifies execute permission with access(X_OK) rather than
+    // trusting mode bits: ACLs and group membership decide the effective right.
+    // SAFETY: c_path is a valid NUL-terminated string for the duration of the call.
+    let permitted = unsafe { libc::access(c_path.as_ptr(), libc::X_OK) };
+    permitted == 0
 }
 
 #[cfg(not(unix))]
@@ -230,6 +267,34 @@ struct PortablePtyProcess {
     grace_ms: u64,
     terminate_started: AtomicBool,
     activity_revision: AtomicU64,
+    /// Shell-integration startup files for a plain interactive bash/zsh launch.
+    /// Owned here so termination removes the private directory exactly once.
+    shell_activity: Mutex<Option<ShellActivity>>,
+}
+
+/// Build the child environment the way the oracle's `childEnv` does: the
+/// scrubbed ambient base (credential-shaped names and ambient `DSH_*` removed,
+/// proxy routing restored when active) with the caller's explicit entries
+/// merged over it. The scrubbed base is complete, so the PTY command never
+/// inherits the raw parent environment.
+fn terminal_child_env(spec: &TerminalSpawnSpec) -> std::collections::BTreeMap<String, String> {
+    let merged = merge_child_env(
+        scrubbed_parent_env(),
+        spec.env
+            .iter()
+            .map(|(key, value)| (std::ffi::OsString::from(key), Some(std::ffi::OsString::from(value)))),
+    );
+    // Node decodes environment bytes as UTF-8 with replacement, so lossy
+    // conversion here matches the oracle for non-UTF-8 ambient entries.
+    merged
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
 }
 
 impl PortablePtyProcess {
@@ -239,6 +304,30 @@ impl PortablePtyProcess {
             .first()
             .filter(|program| !program.is_empty())
             .ok_or_else(|| "subprocess-local: terminal argv must contain a program".to_owned())?;
+        let env = terminal_child_env(&spec);
+        // Opt-in bash/zsh startup integration: a plain `[shell, -i]` launch is
+        // rewritten so the shell keeps sourcing the user's startup files while
+        // prompt hooks publish lifecycle evidence. Custom arguments and wrapped
+        // executables stay unmodified, exactly like the oracle.
+        let mut argv = spec.argv.clone();
+        let mut env = env;
+        let mut shell_activity = None;
+        if spec.shell_activity {
+            let launch = ShellLaunchSpec {
+                argv: argv.clone(),
+                shell_activity: true,
+            };
+            if let Some(integration) =
+                prepare_shell_activity(&launch, &env, cfg!(windows)).map_err(|error| {
+                    format!("subprocess-local: shell integration setup failed: {error}")
+                })?
+            {
+                argv = integration.argv.clone();
+                env = integration.env.clone();
+                shell_activity = Some(integration);
+            }
+        }
+        let program = argv.first().filter(|program| !program.is_empty()).unwrap_or(program);
         let system = native_pty_system();
         let pair = system
             .openpty(PtySize {
@@ -249,9 +338,10 @@ impl PortablePtyProcess {
             })
             .map_err(|error| error.to_string())?;
         let mut command = CommandBuilder::new(program);
-        command.args(spec.argv.iter().skip(1));
+        command.args(argv.iter().skip(1));
         command.cwd(&spec.cwd);
-        for (key, value) in &spec.env {
+        command.env_clear();
+        for (key, value) in &env {
             command.env(key, value);
         }
         command.env("TERM", &spec.terminal_type);
@@ -293,6 +383,7 @@ impl PortablePtyProcess {
             grace_ms: spec.grace_ms,
             terminate_started: AtomicBool::new(false),
             activity_revision: AtomicU64::new(0),
+            shell_activity: Mutex::new(shell_activity),
         })
     }
 
@@ -411,6 +502,10 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn write(&self, data: &str) -> Result<(), String> {
+        if let Some(activity) = self.shell_activity.lock().expect("shell activity poisoned").as_mut()
+        {
+            activity.invalidate();
+        }
         let mut writer = self.writer.lock().expect("terminal writer poisoned");
         writer
             .write_all(data.as_bytes())
@@ -468,6 +563,10 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn signal_foreground(&self, signal: SubprocessTerminalSignal) -> Result<u32, String> {
+        if let Some(activity) = self.shell_activity.lock().expect("shell activity poisoned").as_mut()
+        {
+            activity.invalidate();
+        }
         #[cfg(unix)]
         {
             let group = self
@@ -514,6 +613,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .wait_outcome_for(std::time::Duration::from_millis(self.grace_ms))
             .await
         {
+            self.dispose_shell_activity();
             return Ok(());
         }
         #[cfg(unix)]
@@ -523,7 +623,34 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .expect("terminal killer poisoned")
             .kill()
             .map_err(|error| error.to_string())?;
+        self.dispose_shell_activity();
         Ok(())
+    }
+}
+
+impl PortablePtyProcess {
+    /// Remove the private shell-integration startup directory exactly once.
+    fn dispose_shell_activity(&self) {
+        if let Some(activity) = self
+            .shell_activity
+            .lock()
+            .expect("shell activity poisoned")
+            .take()
+        {
+            activity.dispose();
+        }
+    }
+}
+
+impl Drop for PortablePtyProcess {
+    fn drop(&mut self) {
+        // RAII backstop for the private integration files: termination is the
+        // documented owner, but a dropped handle must never leak the directory.
+        if let Ok(mut guard) = self.shell_activity.lock()
+            && let Some(activity) = guard.take()
+        {
+            activity.dispose();
+        }
     }
 }
 
@@ -546,5 +673,82 @@ mod tests {
             .await
             .expect("shell lookup transport succeeds");
         assert!(shell.is_some(), "sh should resolve on POSIX test hosts");
+    }
+
+    fn spawn_spec(argv: &[&str]) -> TerminalSpawnSpec {
+        TerminalSpawnSpec {
+            argv: argv.iter().map(|arg| (*arg).to_owned()).collect(),
+            cwd: std::env::temp_dir().display().to_string(),
+            rows: 24,
+            cols: 80,
+            terminal_type: "xterm-256color".into(),
+            env: Default::default(),
+            shell_activity: true,
+            grace_ms: 500,
+        }
+    }
+
+    #[test]
+    fn explicit_env_entries_merge_over_the_scrubbed_base() {
+        let mut spec = spawn_spec(&["/bin/sh", "-i"]);
+        spec.env
+            .insert("DSH_SESSION_ID".into(), "session-explicit".into());
+        spec.env.insert("AMBIENT_KEY".into(), "explicit-wins".into());
+        let env = terminal_child_env(&spec);
+        // Explicit `DSH_*` and credential-shaped entries survive the scrub by
+        // deliberate caller opt-in, matching the oracle's childEnv.
+        assert_eq!(env.get("DSH_SESSION_ID"), Some(&"session-explicit".to_owned()));
+        assert_eq!(env.get("AMBIENT_KEY"), Some(&"explicit-wins".to_owned()));
+        // Ambient harness facts never leak implicitly.
+        assert!(!env.contains_key("DSH_SUBPROCESS_RUNNER"));
+    }
+
+    /// Live end-to-end launch of a plain interactive bash through the shell
+    /// integration: the rewrite must keep user startup files sourcing, the
+    /// prompt hooks must publish lifecycle evidence, and termination must
+    /// remove the private directory. Ignored by default because it spawns a
+    /// real PTY shell; run explicitly on unix hosts with bash >= 4.4.
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore]
+    async fn bash_integration_publishes_activity_and_cleans_up() {
+        let bash = ["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/bin/bash"]
+            .iter()
+            .find(|path| Path::new(path).exists())
+            .map(|path| (*path).to_owned());
+        let Some(bash) = bash else { return };
+        let mut spec = spawn_spec(&[&bash, "-i"]);
+        spec.env.insert("DSH_SESSION_ID".into(), "test-session".into());
+        let process = PortablePtyProcess::spawn(spec).expect("spawn integrated bash");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut integrated = false;
+        while std::time::Instant::now() < deadline {
+            let idle = {
+                let mut guard = process.shell_activity.lock().expect("shell activity poisoned");
+                guard.as_mut().is_some_and(|activity| {
+                    activity.inspect(process.pid).state
+                        == dsh_subprocess_subprocess_local::units::u104a::TerminalActivityState::Idle
+                })
+            };
+            if idle {
+                integrated = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        process.terminate().await.expect("terminate");
+        assert!(
+            process
+                .shell_activity
+                .lock()
+                .expect("shell activity poisoned")
+                .is_none(),
+            "termination disposes the integration directory"
+        );
+        // bash 3.2 (macOS /bin/bash) does not support the integration hooks;
+        // the script itself refuses them, so only bash >= 4.4 can publish.
+        if bash != "/bin/bash" {
+            assert!(integrated, "bash integration published idle evidence");
+        }
     }
 }
