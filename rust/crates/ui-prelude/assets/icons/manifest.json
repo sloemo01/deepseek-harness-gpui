@@ -1,0 +1,2246 @@
+{
+  "format": 1,
+  "iconFontFiles": [],
+  "sprite": "oracle builds a runtime DOM sprite; these files are exact serialized symbol documents",
+  "count": 248,
+  "entries": [
+    {
+      "file": "mail-unread-outline-regular.svg",
+      "glyph": "mail-unread-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5b465101ec7de756069eaff203ed58ca01c57a8f9d9fd95e621314e96ee8526b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "mail-unread-outline-medium.svg",
+      "glyph": "mail-unread-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "41486c057cd1ae5a81b53580bc1239a687190a3b1783387bf846f90a92f9caf1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "mail-read-outline-regular.svg",
+      "glyph": "mail-read-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "47d2b673887d7744344cd2efaaecb12454c96211457721afbf00aa5ef303eef8",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "mail-read-outline-medium.svg",
+      "glyph": "mail-read-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f8245f3419322f6a1228615de15f3c6e3c0deefc87f9b00856be034cc48b2277",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "remote-connection-outline-regular.svg",
+      "glyph": "remote-connection-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b79f58b2572d319fb544b036673897be5f85aca79ad26866c12c01d88bdea8d5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "remote-connection-outline-medium.svg",
+      "glyph": "remote-connection-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b79f58b2572d319fb544b036673897be5f85aca79ad26866c12c01d88bdea8d5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "layers-outline-regular.svg",
+      "glyph": "layers-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "603c3ae0eb842c92b7257eeac2a6404af8d2be765664a12e27bb6e51db6d911f",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "layers-outline-medium.svg",
+      "glyph": "layers-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b6e3111aca37a48013c70f2944709b381708f7d9c46b1cd0de759a1e3ec7ce64",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "save-outline-regular.svg",
+      "glyph": "save-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5c9c65ac6e3bc73deff4bcab72ecb11c708dc55448dabbedac860ad130164151",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "save-outline-medium.svg",
+      "glyph": "save-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9c1cb212d10cff031f93d03d6bc3c9b43d2eef7d61dcf127680497f3a34c3345",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "new-chat-outline-regular.svg",
+      "glyph": "new-chat-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f4d122ebd980ff142c95e08333f86427c66f8a323801f4e4f6f0ff5aec13e63d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "new-chat-outline-medium.svg",
+      "glyph": "new-chat-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c85020cf3b6ec1115d95755f3c28b4759589f7a7a70dcbb070da0664270dee54",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "search-outline-regular.svg",
+      "glyph": "search-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "edcc5d146400fc115b6122e5e80f083011f3e743a0b1ffd400fc3e08af677630",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "search-outline-medium.svg",
+      "glyph": "search-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5f3122723fdf1c14f1d3ae7f0c3f11acfc1d8039b5887a154dfb67be0ab36261",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "eye-outline-regular.svg",
+      "glyph": "eye-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "26d8da0fa9c30d2ecb4142d433c17abf21a2a4f95d9d5ebd26685a23256f1c3e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "eye-outline-medium.svg",
+      "glyph": "eye-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "51188fab3c304f67a04b9ecf3daa7a244e3c330a2db2b31886f922e5fde81d59",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "eye-off-outline-regular.svg",
+      "glyph": "eye-off-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a6cc2cceb7c99c7f29d4db97a0f7465f438c0f58a04a64d6b4f6c4b64f12b19f",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "eye-off-outline-medium.svg",
+      "glyph": "eye-off-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b1e0a6d5d74b436e7840d1af96ffcdae88ad2dcd0a3dc220d83e7c33ebf0d0ee",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "globe-outline-regular.svg",
+      "glyph": "globe-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "8ec090aa02f4dd0f10b04dac6dedbf8cdb2f6dd123de20589be847c7b1d7bcbd",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "globe-outline-medium.svg",
+      "glyph": "globe-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "f2afdeb240daf710692f8a89c68aed76f964f99cf88fcc2a1c27f382b1929d0b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "settings-outline-regular.svg",
+      "glyph": "settings-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "545ad6028468386920ecf6696bf43942a36501b0874c8f19465436928e30fdb6",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "settings-outline-medium.svg",
+      "glyph": "settings-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8333f7924e16b142ccce123f845c208a98aa351ece4334d3a4fdcea0d970d40a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "panel-left-outline-regular.svg",
+      "glyph": "panel-left-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "28e2f182d13b20608453ff20a07e576a3efe33b425e2de007c4660eb1cbe4a8d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "panel-left-outline-medium.svg",
+      "glyph": "panel-left-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "47572c7bd82f2331ab5b2c6ae4aef61df4a8ca6153771fb8288488de97698858",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "ellipsis-outline-regular.svg",
+      "glyph": "ellipsis-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d45838a479235bcaf8128eae500687e3ff38300d7f5df922a774d591f8aab3a9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "ellipsis-outline-medium.svg",
+      "glyph": "ellipsis-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8ec5686d38e39c3f1d68777458f4ff53890034849bbd050c47b524dc4e053575",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plus-outline-regular.svg",
+      "glyph": "plus-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0d69b99993a17cf56a76f2d087396b306da282e71833326fc5599823dd93ba12",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plus-outline-medium.svg",
+      "glyph": "plus-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b99ef0cd507be4e43d87da7f1da57563474a83e3f12166558461b1baf9fb21c4",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-outline-regular.svg",
+      "glyph": "check-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "23cfb4e09c6955691bade6fa6eca2d4c90ce30bfa6337bd6dc23cbeedf3f1f8d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-outline-medium.svg",
+      "glyph": "check-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "afb5cb8da47e08410fa68b6d663bc962102f16ef7f7dbe21c9c1a1c2afe15082",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "branch-outline-regular.svg",
+      "glyph": "branch-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "51cb507b030dd35c99bd94a0bf26933ef4c7e09b97aee279e3e61d5e7a422dc7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "branch-outline-medium.svg",
+      "glyph": "branch-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8bbd3c6b2709ec98f8daa18bd92f94ad11c2920bb59063f8d597b704b6ebfe52",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-down-outline-regular.svg",
+      "glyph": "chevron-down-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "55c605600dbcceaf45b9f7b2f5d58a6daaebd85dadce368c17a0ba62698b670c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-down-outline-medium.svg",
+      "glyph": "chevron-down-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "4fe5e34afdf74c8cb1e625ed24fc4beeae14d8fc70695186236b193b9aa61371",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-left-outline-regular.svg",
+      "glyph": "chevron-left-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "83d8063a3e59aee4b35094440f3c8a232791536bab64a4660506991679c7507c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-left-outline-medium.svg",
+      "glyph": "chevron-left-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "4de3abe17e894a3a864581ddd1d699b0fe684fb46b20d037f7949cc2ab1d1bd2",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-right-outline-regular.svg",
+      "glyph": "chevron-right-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "954429ce86181cca9af81dfb63e878045a92f83378a9a201970de249d4ba7f50",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-right-outline-medium.svg",
+      "glyph": "chevron-right-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "6a5274fb1f70522ec9ce125c36b673de034b4c6d494f400b84bd3c06f8788568",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "triangle-right-fill-regular.svg",
+      "glyph": "triangle-right-fill",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "8a43fa8ea491b3e051a0156440ec50da6092d47b489ec6b47d03d43c5410c4fc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "triangle-right-fill-medium.svg",
+      "glyph": "triangle-right-fill",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "cfc849dbbf52c79356cde768945533a44650ab67fb2933430d0690ed2dbe8177",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-up-outline-regular.svg",
+      "glyph": "chevron-up-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "b2d2f110fa03efe60b394717782eb695a36cbb1c44ac554efca559057d9a2dee",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevron-up-outline-medium.svg",
+      "glyph": "chevron-up-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "2ddad10013821407694bd3ba13734a8677e2652de7fb35f71005d868892694f0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-outline-regular.svg",
+      "glyph": "close-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5c68bb5c6a84e48b07a853f52f9aae366d639296861c420d96394b4a99a20132",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-outline-medium.svg",
+      "glyph": "close-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "13dc655288ef8aaa0265a31a32bba215784ca7ec514f780cdc362bd7d88259d0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-fill-regular.svg",
+      "glyph": "close-fill",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "a806ff71b2b765b995356e83f6e37d3d7590e6a26bb473ad51d1ef40e85072b8",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-fill-medium.svg",
+      "glyph": "close-fill",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "91c40455a4e92cd8653a1b93c80c86259f797b38cd3495fe4bcc5a59543a7abf",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-circle-fill-regular.svg",
+      "glyph": "close-circle-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "443db3515b4661a3144db2ee2bf1cf371d50b1c3f6d8ede3daedbdec9d98d8cc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "close-circle-fill-medium.svg",
+      "glyph": "close-circle-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "564c995f289b29b9b73522fa038cc10d03a3875d65b5aa6d729846e8cd90f230",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "copy-outline-regular.svg",
+      "glyph": "copy-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0c91f44e187a7aa8d3d040832b1cdae0a3d4e36d703493c3db41f5cc16b79068",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "copy-outline-medium.svg",
+      "glyph": "copy-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8238f48b9d6be38787b3887040665ef422eb110d1588c02dc90245378bdb599a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "refresh-outline-regular.svg",
+      "glyph": "refresh-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e2b6af62e836dff76c9161b33e3ec6bd90c8d7f4f0c19b3f687f316eab932949",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "refresh-outline-medium.svg",
+      "glyph": "refresh-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e31b85e6dee761e039fffa9e0597c3d9448a81701272cb873a7246036332e6a5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "like-outline-regular.svg",
+      "glyph": "like-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "acdcd0358dc56e3779f5ccd41baadb20927a6da9f16bb8fdd302504d2eb4de81",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "like-outline-medium.svg",
+      "glyph": "like-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "64b44e0e26574b3a6e86d7a2be5028d5f39c4547c15a4a500ceb77bb88f8d88d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "like-fill-regular.svg",
+      "glyph": "like-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "bafde30210da54ce977eada9ca35b177ee402f92b8489327df955ef044ffa832",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "like-fill-medium.svg",
+      "glyph": "like-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "30fd8a2a8878d63a49a1f9572776aef94265f166ab9e0aff33bbe5038c19a2d0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dislike-outline-regular.svg",
+      "glyph": "dislike-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "973beab75076908300ec27dfeceb6ffa2d1bed44abb97eb989a3a2e2d334ab9a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dislike-outline-medium.svg",
+      "glyph": "dislike-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9d54876b9ed2956834bc41efe4040c3e3b19cb392a2cdd9c68274b45265d8677",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dislike-fill-regular.svg",
+      "glyph": "dislike-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "6c6f8062bc5da295dcafc441572d2093de586bd68dc40f7862f33a85f2d94392",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dislike-fill-medium.svg",
+      "glyph": "dislike-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0f36114ed90f5a4cd3e8d7ddd29083ba25d05f2a8817ea65f21474bc9c288640",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "share-outline-regular.svg",
+      "glyph": "share-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2de59a6ddee70372c42f97c21df43638deb2dd52e07ae3595a7f1ba1104b42b0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "share-outline-medium.svg",
+      "glyph": "share-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2b2dcf400f2a8c002741c380fb4fa61900d1208c8ef35a7615c5dc377f16dee2",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "deliver-doc-regular.svg",
+      "glyph": "deliver-doc",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "001a5a5d081c342edfbbf43261950c79a6bcc2e2442659c203af93a51cbf8397",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "deliver-doc-medium.svg",
+      "glyph": "deliver-doc",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2093e7ad3a90dd2052b8bc6b89ec18e34897a5619d3890662470a40ad0879101",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "edit-outline-regular.svg",
+      "glyph": "edit-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "43c798ae3c3d0518412673ccb8204fb15524ed2c72c7f421b9b1b4cb0f8e473a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "edit-outline-medium.svg",
+      "glyph": "edit-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ad3a230f69c2349153772f067f660fcbec11084232dccdaa2286e5e3e38024d7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "think-outline-regular.svg",
+      "glyph": "think-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fbfdc9dae2f29445a8800e597e8b5d61c508956741d7cd7f424ce332afc6e4be",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "think-outline-medium.svg",
+      "glyph": "think-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "541edc3f163a365e97591cd2bf743944601942e111b99e6faf2a387b4a019bec",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "agent-preset-outline-regular.svg",
+      "glyph": "agent-preset-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d842f9895f31d5d9b6077a2e3c4142be6baf7b4ff4556252545bd7e921e452b1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "agent-preset-outline-medium.svg",
+      "glyph": "agent-preset-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d91897a017100911e19e9232fc124549459f7462cabffe31c51d950cc5a50f84",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "browse-outline-regular.svg",
+      "glyph": "browse-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2b8c6020f313836ccae2c3da5337101db45dc5688b797fe9a3dc933614aab2b6",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "browse-outline-medium.svg",
+      "glyph": "browse-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9f8a5b8bab08245597e9c32bc1869f5def06da202416bb35e46aa04a4d468ec9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "context-injection-outline-regular.svg",
+      "glyph": "context-injection-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5f48eda525e940041821fedf39a5a909751e0ffa3c045672816401238325fef1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "context-injection-outline-medium.svg",
+      "glyph": "context-injection-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c9dd3330d2911989d41c6d63550fbcc10d3546d4a66ad4b96c53706339cdb914",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "link-outline-regular.svg",
+      "glyph": "link-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cda99cdd37a378c114455139071099413fc8223620ff1a12bc69266afdd5a6c4",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "link-outline-medium.svg",
+      "glyph": "link-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4a0070533b45b0c977db0c13e10c5d70a149808e5d8b4fd980930f982a2c9217",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "right-up-outline-regular.svg",
+      "glyph": "right-up-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c2feef7f8c21ae4f2b56d34e75b0faf1077275906f7612ef15dc83e844624c78",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "right-up-outline-medium.svg",
+      "glyph": "right-up-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7ec1adde697a1a1c83b6de49e019e0c451c7e26b800255552fc67ca4eb304df4",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "enhance-outline-regular.svg",
+      "glyph": "enhance-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "02c61806c46dfc004a3e4017f42a0090fec48dc085848515d861ee21928c319e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "enhance-outline-medium.svg",
+      "glyph": "enhance-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3c863ed7ab776f8599920e65a5a6d5eb9cf32663a3db6e87d73ea427b41b70fc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "trash-outline-regular.svg",
+      "glyph": "trash-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3464204f9d0af4996e4918ec5d00e5b6801d8b22db9d4cef99c77cc67ed377d0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "trash-outline-medium.svg",
+      "glyph": "trash-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2811803664e6f162097eeef93334d0c1a3ee433396befa7d850b75f4c7895e77",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "warning-outline-regular.svg",
+      "glyph": "warning-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "48b1b99254609f8f54a52b753d2ee502f0fafba73a42d61e85f3e38dcf142fac",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "warning-outline-medium.svg",
+      "glyph": "warning-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0836ab79865de733d13fd6d41eb62a3d1aac0897048170f7cf617e8384cd6d2e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-circle-fill-regular.svg",
+      "glyph": "check-circle-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "442c989b2f2eec690bcb46f10f47e772ef0a654c85fac8fc6badaa2eb012d58c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-circle-fill-medium.svg",
+      "glyph": "check-circle-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e2d3211d3a34ad6befa352ff00984df57ed90820f7977912b9eaf47048646ddf",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "warning-triangle-outline-regular.svg",
+      "glyph": "warning-triangle-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "58ac4680884e3eb26e34c7f4e9a6df71986cbea8813c870e95ecbcb02810f1bb",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "warning-triangle-outline-medium.svg",
+      "glyph": "warning-triangle-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2af5fbe3e288c68848c6d9c702c2fff9e9a32c1dad96569139618f126986a311",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "user-outline-regular.svg",
+      "glyph": "user-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ee91bc59ef5fcfa6444558f4438063d11f7eba54b53726590008ce93a62228f5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "user-outline-medium.svg",
+      "glyph": "user-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "639c4bb26e02117f849b0c68f5ed4aedf1b17cb76b00a1193f68a5951d522aff",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "users-outline-regular.svg",
+      "glyph": "users-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "30de7a67177da1d118cd78b7813b52c46a441587375a42790655786bd40529d3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "users-outline-medium.svg",
+      "glyph": "users-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "08a697e86bf4fe715ad2c0ae0b41ec89ec89701db929a93828bd085988cedb53",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "paper-plane-outline-regular.svg",
+      "glyph": "paper-plane-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "02fd16b1ab58cc75780d7baeba1d8b06d3f560b632412759a0dece9dc716c88c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "paper-plane-outline-medium.svg",
+      "glyph": "paper-plane-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "70dc0a073fea210a015dbd02ffe73e542a125aa2efe785569b6e35df62d3e190",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "stop-fill-regular.svg",
+      "glyph": "stop-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a40663162bc1d8e967f6873783e38a049c147b5815f62d4a41d95428344cabff",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "stop-fill-medium.svg",
+      "glyph": "stop-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e5e76838ab8d0414d80de6a638112a3dc87144a3d290175644f3c4a7e8e2c730",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "paperclip-outline-regular.svg",
+      "glyph": "paperclip-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fefa9a00dacd7a7cac274f20d55aab97e2d3bb618ec3b1d53e7deb6af5a58ae2",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "paperclip-outline-medium.svg",
+      "glyph": "paperclip-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b546bf6c305c578c11b260049fba9a81c7f498aa012801d913808450a5c6742a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "loading-outline-regular.svg",
+      "glyph": "loading-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1030dfd1f6e317970f059584e4521fb8192d36d3a17b80a5f703dee7e38942d5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "loading-outline-medium.svg",
+      "glyph": "loading-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b46bb33504f182077297465ce4ad8946b5695fac6fa9e29747a0b10c65bafdf7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "download-outline-regular.svg",
+      "glyph": "download-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1d91ae3f19052fc6d37e835ad6514a415baaee64c1c470f74a0ebff8abffb64a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "download-outline-medium.svg",
+      "glyph": "download-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "442a8727825dbf8585216fd003be7a1badf54360dd6724ebcfa1dc671f2a0ba9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "upload-outline-regular.svg",
+      "glyph": "upload-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "efa470e64d26e57baa9f00c85ffe75507678272a93155a432cd760adc3592a74",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "upload-outline-medium.svg",
+      "glyph": "upload-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "99e6b1868a9ec76aa096d6c0d27441a46c5ca43618bef84b523afeb32b4eb5b3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "play-outline-regular.svg",
+      "glyph": "play-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d6e484ebdf72abade065804e60ebff94db5ea2c7293b17dd803cd74869c39c99",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "play-outline-medium.svg",
+      "glyph": "play-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5c3048bb93741f9bbf2de632407ecaa5d391ab14990dab41c002d6d16c2a741e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pause-outline-regular.svg",
+      "glyph": "pause-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8c5d40c45cf68be58d159d5d9b2dc3f2ddc2dc5d9aebf23c647cdda41b81bc0c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pause-outline-medium.svg",
+      "glyph": "pause-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cd986178d92418efedc7833aed51d1d9fa57ecf7ebfe709873fe86031085417d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "fullscreen-outline-regular.svg",
+      "glyph": "fullscreen-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a85aea805dcba73737ea8f80a06336e21f8d98ddcf649091b012b79e3ee15313",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "fullscreen-outline-medium.svg",
+      "glyph": "fullscreen-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4bbf3f1366b8ab7441ceb0e9dc53d6333ba39b717a9a5e32688620935199676e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "code-outline-regular.svg",
+      "glyph": "code-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c2869ca34d1d7de3bc591ff8b2afe78e7e20fb6e36c4f452f6fd745f5bfb4c9d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "code-outline-medium.svg",
+      "glyph": "code-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f8b326e287165a21946b044def4fb973e760d5dabc41a69c733f9ecc650c19f7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "cordis-plugin-outline-regular.svg",
+      "glyph": "cordis-plugin-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "18c5e395dc39337b9355b8edcd5b6d748f6a291916329bd1fc6df4c69d4958c1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "cordis-plugin-outline-medium.svg",
+      "glyph": "cordis-plugin-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "4a9a1615a6c98502421d18cb8a53a5816e6da92ae4f72f6e5b5918265fec2c47",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "api-outline-regular.svg",
+      "glyph": "api-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "ae7295acae41c65c9b8109e1595074b0a32d3bd3b04716f6c31965653e0dd129",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "api-outline-medium.svg",
+      "glyph": "api-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "4672ba977f09978714999cdb2f0474603ba023be62b7c4e0885aa2f6f0d5af25",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "personalization-outline-regular.svg",
+      "glyph": "personalization-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "86f64c78b93c3de658da5bbb837a1f6a6a6961ae1653d301afdf50cd7ca20eab",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "personalization-outline-medium.svg",
+      "glyph": "personalization-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1f72bda9e9b4c98203b4cd8cdc08fc3f0ee275b1f7405bbb5e2003edf1c8c4b9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "project-add-outline-regular.svg",
+      "glyph": "project-add-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3b173399004677bed4a8682dfd357d6c4b110ee9f1a525b26e8e1a38f80fed5e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "project-add-outline-medium.svg",
+      "glyph": "project-add-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "05f5655094e6f5f63c44923c3731e9b375b12a6a7d6d5f28d579df69e7f8da2c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-open-outline-regular.svg",
+      "glyph": "folder-open-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0f0a03826e3ae79339771d4ffdb4726a5ac24a3ac4325e5c4ff96e06ff3c1d9d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-open-outline-medium.svg",
+      "glyph": "folder-open-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e5ca6e2307e81f817b3b12e0f4d5fa21c0fdda631e3af4f95fb52a8ca785945a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-open-regular.svg",
+      "glyph": "folder-open",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a83d8165ac71621093d7fc16fed05e39d7281bc87b43b7dfc182161d87356349",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-open-medium.svg",
+      "glyph": "folder-open",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1615844c17c9c819abafe649a62c20f293d1e57b876f20a68709a8b346b49282",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-close-regular.svg",
+      "glyph": "folder-close",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3421b48f1771c711914ce3347879e4ea478aceb925030378df1d924ec3bef876",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "folder-close-medium.svg",
+      "glyph": "folder-close",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fa8d0c4b2f0bc5ad77f49fd112e91de74916e1bd85e249c353a4c1662d8e32f7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "tree-corner-regular.svg",
+      "glyph": "tree-corner",
+      "weight": "regular",
+      "size": 10,
+      "aspect": [
+        8,
+        10
+      ],
+      "sha256": "7c227d9f729f9cb5c7a3753cb023c870532a331a644e605be195885d945abc62",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "tree-corner-medium.svg",
+      "glyph": "tree-corner",
+      "weight": "medium",
+      "size": 10,
+      "aspect": [
+        8,
+        10
+      ],
+      "sha256": "c5f7b7c42ff53301963d648acec6fe128953a0cb91694fd19ebf17560ff74928",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "light-outline-regular.svg",
+      "glyph": "light-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3a84aee6ce02a82668095531897e215fdd58138f595e28196503e579c7bb594c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "light-outline-medium.svg",
+      "glyph": "light-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "36e83fa6585ddc4b6e1e0abebd0f865d776335d99b1983ecea65728e36a72d41",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dark-outline-regular.svg",
+      "glyph": "dark-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "3db3ba2b24f4b53f91210cbc660d380fbd0069fd01393db9afa13d4c40350e4a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "dark-outline-medium.svg",
+      "glyph": "dark-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "6529a575771ad3bd316bd3bbb38d2bf9f35cac709ae9a2ca17d1018fb6e065d8",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "followsystem-outline-regular.svg",
+      "glyph": "followsystem-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "16db085a2656641e24f2d3f7bac10bab90543a4061335d1193d01afe29c3d788",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "followsystem-outline-medium.svg",
+      "glyph": "followsystem-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ebeeace22657ef976fd730db7f128286f4d33d35385e5fd8c3109cb60ee68565",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "data-outline-regular.svg",
+      "glyph": "data-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9645203f673d390eac81a8fa5daf7be9624d8a8dc167838d1749427dd50d80f7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "data-outline-medium.svg",
+      "glyph": "data-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4c9148ea13e94bc75f28cf37939a05d191f417006cab5ede7801e05a7090fddc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "database-outline-regular.svg",
+      "glyph": "database-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f015e4221d601b3c3eb3cddae47b1583ae88d6bed85635486864a1019ad34c17",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "database-outline-medium.svg",
+      "glyph": "database-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cf1f276710b65886dd7bd1affb038306a4b29640e5ba9cb8009a6813db92f8ef",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "clock-outline-regular.svg",
+      "glyph": "clock-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4f5b5ab3b1d103023b4948b57fb4a83d97c5f970f5d5b251d2317b1886ccae6b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "clock-outline-medium.svg",
+      "glyph": "clock-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "15d0c9d5a343fc22caf405bed00a64152e44f586b174625a00182b01ec3c6dd9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "gauge-outline-regular.svg",
+      "glyph": "gauge-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9cc60685e806c3f3823b42275f51938b33bdfa590cff52c98c17aaffa80215b3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "gauge-outline-medium.svg",
+      "glyph": "gauge-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ceccea0a738ebb3f52e59f3fa33fcaf6d31501b7874a42d132767c809b0ecca2",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "send-outline-regular.svg",
+      "glyph": "send-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "be5dbcab44b124fb18efb925d27ac866879955d76e9f56825d38457e338aa212",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "send-outline-medium.svg",
+      "glyph": "send-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "35c16dd5e9a00a924fb225c3c571ff110077502379090b4db69d6f5243a8615d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "queue-outline-regular.svg",
+      "glyph": "queue-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "e1bdda4ca7e1f8afb3ff6ddb8a82d8a32aa85b4763ba056c9bca524d751a0f36",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "queue-outline-medium.svg",
+      "glyph": "queue-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "c77b22036022785f2f325b27bf38427f792b6f788bad0de04ecbea7a4181f25b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "checklist-outline-regular.svg",
+      "glyph": "checklist-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "de077df02ebccd88a2a409c4fa4c2d4763fa45041c660d94569ab6c40dcc29ad",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "checklist-outline-medium.svg",
+      "glyph": "checklist-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "bc6872dc92237149709dc86c940fc30696d75ca79b69b89fdf04e29a279229b0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "list-pen-outline-regular.svg",
+      "glyph": "list-pen-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "270d2a053d647166eebcec761444bdccb07349db64d7b78a3b132a0ac7c9b9fe",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "list-pen-outline-medium.svg",
+      "glyph": "list-pen-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fb551066975be9c0b3b309231db6f292c9fffc36c2431078bb9d30e7b7788355",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "files-diff-outline-regular.svg",
+      "glyph": "files-diff-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7e6b1aca982e200149d6ea9309496b1937b5a8b8a6e59c02a811e81f51bddb6c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "files-diff-outline-medium.svg",
+      "glyph": "files-diff-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e20fd331dd4e531b87b2983be8f7587a5d230e5a269f52dcd5451dc96188b6d8",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "goal-outline-regular.svg",
+      "glyph": "goal-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a13d1296bd17b6288e07ac112cd147bf4629e235e0595c23fad45d935018eb71",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "goal-outline-medium.svg",
+      "glyph": "goal-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f5f3e05714ba72d17fb558d1a806f50daa3f125f15d295af4881f03dacc7bc54",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "sparkle-regular.svg",
+      "glyph": "sparkle",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4de4b2609bd2f61f673fe0a27be45925b1e4bc0ef00f0c34ffd3effa50221654",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "sparkle-medium.svg",
+      "glyph": "sparkle",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4c8f552e24e8bc20afe20392ff07e78a2dcfa159c347dacf1ba04c6924de3deb",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "inspect-outline-regular.svg",
+      "glyph": "inspect-outline",
+      "weight": "regular",
+      "size": 12,
+      "aspect": null,
+      "sha256": "513e11ae39a578b389a92216744aaac8bf57d0ebe41a98e6f4d5ccd72382b860",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "inspect-outline-medium.svg",
+      "glyph": "inspect-outline",
+      "weight": "medium",
+      "size": 12,
+      "aspect": null,
+      "sha256": "7f60496a4b148712e4daa48edf6dd99e35b9cbd700930b2f60eb333d0065c69b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "skill-outline-regular.svg",
+      "glyph": "skill-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "634113593c3ad8737be18d9732cddacb009d0271f201533b172097ded2501811",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "skill-outline-medium.svg",
+      "glyph": "skill-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "10273303b39514694bbad18ea2a7b5ac8375aca9de6d95aa7b77052f4ee557a7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "question-outline-regular.svg",
+      "glyph": "question-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "b86bdee779e9c69a68495ca45dbe279f3422de7ae0aa727ec738109070d49f16",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "question-outline-medium.svg",
+      "glyph": "question-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "27231699eb541b8a1aa1e318e912045a2de61db3263a17242c9880e898997afd",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "info-outline-regular.svg",
+      "glyph": "info-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "37ffc580201b3fe6253c2722f2579e1933807722d447a0eb7148b1181e032dcc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "info-outline-medium.svg",
+      "glyph": "info-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "c68218ac44a7de085e5913490b8734a70e1bc24a69a3ed0a08722b86aa9d4722",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plugin-pinwheel-outline-regular.svg",
+      "glyph": "plugin-pinwheel-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cf8388bc77122f0717f3cc1e65557a393e8b0ecbbf05af58733ec35ad0da2be3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plugin-pinwheel-outline-medium.svg",
+      "glyph": "plugin-pinwheel-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "276a92f32459c651a46b8c2632281402489ce29d78361976abebe4ed5f78db20",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "alarm-clock-outline-regular.svg",
+      "glyph": "alarm-clock-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "139aad6d81fdd3813b0970b4e1fed7c43c0b521302fea60879d27ae515bae0ed",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "alarm-clock-outline-medium.svg",
+      "glyph": "alarm-clock-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "02437d82b637e0b67a01581326ea4c0c009bccae8d6778129c9b84a5c99e1f4c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-outline-regular.svg",
+      "glyph": "archive-outline",
+      "weight": "regular",
+      "size": 20,
+      "aspect": null,
+      "sha256": "105f097a0ac8fcf9eaacb36fd827cfaff4312c8f89be86f2f6ac92ae527d7079",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-outline-medium.svg",
+      "glyph": "archive-outline",
+      "weight": "medium",
+      "size": 20,
+      "aspect": null,
+      "sha256": "64310b9e63c6d85cf3d170c180c5a24ea227ee45454d46c8d5896fafa8362239",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "wrap-lines-outline-regular.svg",
+      "glyph": "wrap-lines-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b83395353e789d3f005a0072a37900ba2e5c55a08a8f2a30dd3c9727a3fd7494",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "wrap-lines-outline-medium.svg",
+      "glyph": "wrap-lines-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "0168b5d13409fa9aacb1b8851013acf68a0955e626f155a8ad577cc855f2c471",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "nowrap-fill-regular.svg",
+      "glyph": "nowrap-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1ef17c6f14c7c80764aed8c9168475f80efb9a8f5242628a045ab8e9b5dad009",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "nowrap-fill-medium.svg",
+      "glyph": "nowrap-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1ef17c6f14c7c80764aed8c9168475f80efb9a8f5242628a045ab8e9b5dad009",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "wrap-fill-regular.svg",
+      "glyph": "wrap-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "dd99155bc2c40eea35e31d6a7c0208d8e4619ee578788f6361be1a5c9baa2459",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "wrap-fill-medium.svg",
+      "glyph": "wrap-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "dd99155bc2c40eea35e31d6a7c0208d8e4619ee578788f6361be1a5c9baa2459",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "compare-split-outline-regular.svg",
+      "glyph": "compare-split-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1ee3faff89c626d598a98aed499a0db1372c61f7ad89c2ec760d78e0d82cd9d7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "compare-split-outline-medium.svg",
+      "glyph": "compare-split-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "be514c03f22a422f674d025d19c248edd24b33b53fb0a9a3a0742a5aea690717",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plan-outline-regular.svg",
+      "glyph": "plan-outline",
+      "weight": "regular",
+      "size": 14,
+      "aspect": null,
+      "sha256": "270d2a053d647166eebcec761444bdccb07349db64d7b78a3b132a0ac7c9b9fe",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "plan-outline-medium.svg",
+      "glyph": "plan-outline",
+      "weight": "medium",
+      "size": 14,
+      "aspect": null,
+      "sha256": "fb551066975be9c0b3b309231db6f292c9fffc36c2431078bb9d30e7b7788355",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "compact-outline-regular.svg",
+      "glyph": "compact-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d670490004302d2eb8e982627d06d67b39b6a52d24838903f25158ba1344690b",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "compact-outline-medium.svg",
+      "glyph": "compact-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7630c220713db39e4b69f172c96858f1f9d033263bb448930eb565c30f490b50",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "shield-outline-regular.svg",
+      "glyph": "shield-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a1e9b3ffae60c44ca32553d80582e3c5ffbf01e394dac00f52ba50cc38174b24",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "shield-outline-medium.svg",
+      "glyph": "shield-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c0b08e0e3545157a1e7911c5e75b99e649bb3f469295e9d7e5c6cb322f3170b5",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-circle-outline-regular.svg",
+      "glyph": "check-circle-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "442c989b2f2eec690bcb46f10f47e772ef0a654c85fac8fc6badaa2eb012d58c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "check-circle-outline-medium.svg",
+      "glyph": "check-circle-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "e2d3211d3a34ad6befa352ff00984df57ed90820f7977912b9eaf47048646ddf",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "unarchive-outline-regular.svg",
+      "glyph": "unarchive-outline",
+      "weight": "regular",
+      "size": 20,
+      "aspect": null,
+      "sha256": "6d16558a2719e74fa8bf19166720f18ecab53cd34131efb9f2d9c7606ec04c02",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "unarchive-outline-medium.svg",
+      "glyph": "unarchive-outline",
+      "weight": "medium",
+      "size": 20,
+      "aspect": null,
+      "sha256": "d5b250c0d7136ceabf238b9e372a3309e589d72e4bd94bbe9e0534e715250cbc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pin-outline-regular.svg",
+      "glyph": "pin-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4d897b4e7382a86fd3c25e5dee29678d5a7ed27c8a6829ea0157d997d2bf5048",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pin-outline-medium.svg",
+      "glyph": "pin-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "02d391e8258cb0a327c2ec4b8b8cb62c0dac3dffc0b5b3f10d96418bcafe373e",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pin-fill-regular.svg",
+      "glyph": "pin-fill",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "5fbc14c06032f45960e7c27af6423f062a507267576610a60fd023d40e772271",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "pin-fill-medium.svg",
+      "glyph": "pin-fill",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2637409a0bda7c6fcd6df9fe4a31ffe16c0a2f21e940e81dbbfa2d3ecbe2f00f",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "flat-list-outline-regular.svg",
+      "glyph": "flat-list-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4c32a9790e6d41f3bdd8516b2561080a867ce1416412564d4c3379232007fd4a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "flat-list-outline-medium.svg",
+      "glyph": "flat-list-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "4fc573a0ec986f42abe7a943622132f4766c4e01b0bfa3b04ba3b467d0a1f9df",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "workspace-tree-outline-regular.svg",
+      "glyph": "workspace-tree-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1edf9dc17e70cf7efc795e4ccfef49de445d0581ecd6a0afe232e89ee0b444f9",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "workspace-tree-outline-medium.svg",
+      "glyph": "workspace-tree-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cf262b5bd5f9e71d0028281977ec4f17032085ba5a7ddb3c893560dd6107e394",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevrons-up-down-outline-regular.svg",
+      "glyph": "chevrons-up-down-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f603e043a3e74d7d1eb7da69ba38a0eae1ad01425b4cbbb0e08aaa8e5f798bfc",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "chevrons-up-down-outline-medium.svg",
+      "glyph": "chevrons-up-down-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "986f9500b704ba9b8155fed844d502557d9d4d9382879892f4c486cdc352fcd1",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "drag-handle-outline-regular.svg",
+      "glyph": "drag-handle-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "c46f07bb815e058e0c60ac0bfb3ad88fbff2e2dec915abb371c3e07a2bf0acba",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "drag-handle-outline-medium.svg",
+      "glyph": "drag-handle-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "353491f8bb376b5d853cbe46a85e5b550ca06a4d40290e223de052b1ecc69ba3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-off-outline-regular.svg",
+      "glyph": "archive-off-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "8bcdb9ade48b984f205f8ea31ddf30eca1aefd72242cdf51cff9e19309418e0c",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-off-outline-medium.svg",
+      "glyph": "archive-off-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "181d6a9df01afcb93c262cdbe6a3ec47c62c9adc8bfcf58f9f5aeff4d644401a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-check-outline-regular.svg",
+      "glyph": "archive-check-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "111a17154f5afb2d916e2326719bf43f305b20444faf29c4689940dea43dcc09",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "archive-check-outline-medium.svg",
+      "glyph": "archive-check-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "781f82d481693b8f99849c0986fed4baf5330b536169c976814b3ee7335503f8",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "sliders-two-outline-regular.svg",
+      "glyph": "sliders-two-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cf62ac54eebc05b43fe6b951d5ca745137f53096e36618321800be25ba065f1d",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "sliders-two-outline-medium.svg",
+      "glyph": "sliders-two-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a3b0ba2cea3814c29ce52f975dffc3beabc4f25af6126fb0bef17fc72510f28a",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "microphone-outline-regular.svg",
+      "glyph": "microphone-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "46604626cd9b27c0124bea8907e5eed393ff3522edb529adaab4777a5f3f79b3",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "microphone-outline-medium.svg",
+      "glyph": "microphone-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9fa375520e02e533e2a6e78f9107e133e1144fe513e99a57b256977b358c33b0",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "apps-add-outline-regular.svg",
+      "glyph": "apps-add-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d16699b0bd797a57a597cf049ea882fbaf847b2e3d08e4e738c5e6fc13c8bd50",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "apps-add-outline-medium.svg",
+      "glyph": "apps-add-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "9ff928ce4f89c0d31fb36f8a2b25312fca1fc631011aca712d8d382588e79453",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "apps-add-compact-outline-regular.svg",
+      "glyph": "apps-add-compact-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "024da0395c0dec9ee1ab5db247f312ef14c39ffb1daca8b16a3ed8d2ec8f7fc7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "apps-add-compact-outline-medium.svg",
+      "glyph": "apps-add-compact-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "b802b50a42ce93245fe8210c094f6196f5b925e17be2006f7b4ae6a5fd1bbab7",
+      "provenance": "packages/client/ui-primitives/src/icons/artwork.ts"
+    },
+    {
+      "file": "compass-outline-regular.svg",
+      "glyph": "compass-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "44823456be8fa24c73be75d1805b6e376942282d926efded4ba2725efd9ce514",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "compass-outline-medium.svg",
+      "glyph": "compass-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "26b5045b6a79b230973f775f43987e73149111a4802402994314fa6674963c9c",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sidebar-right-fullscreen-regular.svg",
+      "glyph": "sidebar-right-fullscreen",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2734448cffca8afdd2df19c7df4e7579d872819438b8949f01f1b7623f57ca01",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sidebar-right-fullscreen-medium.svg",
+      "glyph": "sidebar-right-fullscreen",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2734448cffca8afdd2df19c7df4e7579d872819438b8949f01f1b7623f57ca01",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sidebar-right-exit-fullscreen-regular.svg",
+      "glyph": "sidebar-right-exit-fullscreen",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ded17a3d95189d14872e285f39a691a0cdff3a96c9acacfcb6c1a3b09f47cf41",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "sidebar-right-exit-fullscreen-medium.svg",
+      "glyph": "sidebar-right-exit-fullscreen",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7909dbf31b6817142325ee127b2d61f3d82e78b99bcf5ce98e89ed58931fb73f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-send-exact-regular.svg",
+      "glyph": "composer-send-exact",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f754b703a9f3d8368aeaccfd40f8502c62e9e163d9689eb47d8dd4557b7d7054",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-send-exact-medium.svg",
+      "glyph": "composer-send-exact",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "f754b703a9f3d8368aeaccfd40f8502c62e9e163d9689eb47d8dd4557b7d7054",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-sending-exact-regular.svg",
+      "glyph": "composer-sending-exact",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "84aca447e6548bdf1e45fe3e4f0a3b28b1ece56647da56595508a49c7b1e9e39",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-sending-exact-medium.svg",
+      "glyph": "composer-sending-exact",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "84aca447e6548bdf1e45fe3e4f0a3b28b1ece56647da56595508a49c7b1e9e39",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-stop-exact-regular.svg",
+      "glyph": "composer-stop-exact",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d56c799565e864363168f04361c81f2e34930866227e41e025b070d28bbb46c7",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "composer-stop-exact-medium.svg",
+      "glyph": "composer-stop-exact",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "d56c799565e864363168f04361c81f2e34930866227e41e025b070d28bbb46c7",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "cube-outline-regular.svg",
+      "glyph": "cube-outline",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1e33664bcb98e59cb0d1b5405331a44b740579e2cf2ac9c4d891d6660322430f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "cube-outline-medium.svg",
+      "glyph": "cube-outline",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "1e33664bcb98e59cb0d1b5405331a44b740579e2cf2ac9c4d891d6660322430f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-more-regular.svg",
+      "glyph": "guide-more",
+      "weight": "regular",
+      "size": 22,
+      "aspect": null,
+      "sha256": "b184cc21923025aab26882c9a3c16ef79335a57bc97ccfbdd409c3fc4ff8883d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-more-medium.svg",
+      "glyph": "guide-more",
+      "weight": "medium",
+      "size": 22,
+      "aspect": null,
+      "sha256": "b184cc21923025aab26882c9a3c16ef79335a57bc97ccfbdd409c3fc4ff8883d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-files-regular.svg",
+      "glyph": "guide-files",
+      "weight": "regular",
+      "size": 36,
+      "aspect": null,
+      "sha256": "95aae2dc6b47698a892ab551d97352a0316a9fb2e7cdb009d6380690404372db",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-files-medium.svg",
+      "glyph": "guide-files",
+      "weight": "medium",
+      "size": 36,
+      "aspect": null,
+      "sha256": "95aae2dc6b47698a892ab551d97352a0316a9fb2e7cdb009d6380690404372db",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-terminal-regular.svg",
+      "glyph": "guide-terminal",
+      "weight": "regular",
+      "size": 36,
+      "aspect": null,
+      "sha256": "e21af83999d217fa92ad0243d3d49b7f156be7d63b6e48ca98a290ec1dcf232f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-terminal-medium.svg",
+      "glyph": "guide-terminal",
+      "weight": "medium",
+      "size": 36,
+      "aspect": null,
+      "sha256": "e21af83999d217fa92ad0243d3d49b7f156be7d63b6e48ca98a290ec1dcf232f",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-browser-regular.svg",
+      "glyph": "guide-browser",
+      "weight": "regular",
+      "size": 36,
+      "aspect": null,
+      "sha256": "bbd02eeedada2f46b159f28a8336997ecf49ac5b346d4c44614207b7b4484fba",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "guide-browser-medium.svg",
+      "glyph": "guide-browser",
+      "weight": "medium",
+      "size": 36,
+      "aspect": null,
+      "sha256": "bbd02eeedada2f46b159f28a8336997ecf49ac5b346d4c44614207b7b4484fba",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-read-only-regular.svg",
+      "glyph": "permission-read-only",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a573dc8fbca02484061480479423c5abd8a9be5bb7445cf6184d0a98f53373b9",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-read-only-medium.svg",
+      "glyph": "permission-read-only",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a3181b4f33a9f488c9bbd2f2e5be93c6070777ae11f50ad0dfa12b6c10682325",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-workspace-write-regular.svg",
+      "glyph": "permission-workspace-write",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "33bacd9d6bb6a6de3f4a0c845c1a83ef369c01623c58a9bb4a047808873db9e7",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-workspace-write-medium.svg",
+      "glyph": "permission-workspace-write",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "cd52dd483fc2a4b05b5d3151fd8ffbced4a82ea639df02d719750aac64db6b86",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-full-access-regular.svg",
+      "glyph": "permission-full-access",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "795f4c0cf804f9152cacf354489412d5ffb810946360df9f9a527fc31aa9b263",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-full-access-medium.svg",
+      "glyph": "permission-full-access",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "fb906edf437fda3c74ebc18259e2a0316bf7df0f48b7fa77d4af72e9d9c2f01a",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-auto-review-regular.svg",
+      "glyph": "permission-auto-review",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "59266d791ab172e984bf60a39a4560bc69ab3097a71a9286bcc1c3328b422385",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "permission-auto-review-medium.svg",
+      "glyph": "permission-auto-review",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "be07f9b476832aa0e51c4cc05a49577031137e25581369f7d042c5d427f8b3fb",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-image-regular.svg",
+      "glyph": "link-image",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "32f8288572f93e588544a6db38ccbf30f15881240341f59c35633d0f7941c7e2",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-image-medium.svg",
+      "glyph": "link-image",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "2952adff572088729d125786c9d1feba92e0f028e54169f9f572e4901220c578",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-document-regular.svg",
+      "glyph": "link-document",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "ac8eb47744ab85be2a24ec3c0c4a09f7d04dbcd71f717dde44b82425f8c75c7d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-document-medium.svg",
+      "glyph": "link-document",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "55a972ba2d0ee96d010baa66bebc0342d10089736c1ab80dc7ee9deaf0f3b7c5",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-other-regular.svg",
+      "glyph": "link-other",
+      "weight": "regular",
+      "size": 16,
+      "aspect": null,
+      "sha256": "a0b57e38145554b8f2a515e44bb09a93217272eac4549b27e785ecebbf22c16d",
+      "provenance": "exact oracle inline artwork asset"
+    },
+    {
+      "file": "link-other-medium.svg",
+      "glyph": "link-other",
+      "weight": "medium",
+      "size": 16,
+      "aspect": null,
+      "sha256": "7a30d20a02b75c8959f9dc755745e626133bcddf6447c3cc74c2cb00652b6f6b",
+      "provenance": "exact oracle inline artwork asset"
+    }
+  ]
+}

@@ -14,10 +14,7 @@ pub struct PackageAsset {
 }
 
 /// Exact contents of `icon.svg`.
-pub const ICON_SVG: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../../packages/experimental/cot-translation-bundle/icon.svg"
-));
+pub const ICON_SVG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/icon.svg"));
 
 /// Exact contents of `locale/de.json`.
 pub const LOCALE_DE_JSON: &str = r##"{
@@ -108,16 +105,12 @@ pub const DETAIL_ZH_MARKDOWN: &str = r##"![展开的思考行从英文翻译成�
 "##;
 
 /// Exact contents of `docs/preview.svg`.
-pub const PREVIEW_SVG: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../../packages/experimental/cot-translation-bundle/docs/preview.svg"
-));
+pub const PREVIEW_SVG: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/preview.svg"));
 
 /// Exact contents of `docs/preview.zh.svg`.
-pub const PREVIEW_ZH_SVG: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../../packages/experimental/cot-translation-bundle/docs/preview.zh.svg"
-));
+pub const PREVIEW_ZH_SVG: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/preview.zh.svg"));
 
 /// Every presentation asset exported or consumed by the oracle package.
 pub const PRESENTATION_ASSETS: &[PackageAsset] = &[

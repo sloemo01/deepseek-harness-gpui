@@ -92,12 +92,22 @@ pub enum PermissionIconKind {
     AutoReview,
 }
 
-const READ_ONLY: &str = r#"<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="3"/>"#;
-const WORKSPACE_WRITE: &str =
-    r#"<path d="M4 20h16"/><path d="m5 15 9.5-9.5a2.1 2.1 0 0 1 3 3L8 18l-4 1z"/>"#;
-const FULL_ACCESS: &str = r#"<path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z"/><path d="m8.5 12 2.4 2.4 4.8-5"/>"#;
-const AUTO_REVIEW: &str =
-    r#"<path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z"/><path d="M12 7v5l3 2"/>"#;
+const READ_ONLY: &str = r#"<path vector-effect="non-scaling-stroke" d="M5.08545 8.13775L7.18455 10.2368C7.26636 10.3187 7.4003 10.3142 7.47649 10.2271L11.5148 5.61194" stroke="currentColor"/><path vector-effect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" stroke-linejoin="round"/>"#;
+const WORKSPACE_WRITE: &str = r#"<path vector-effect="non-scaling-stroke" d="M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035" stroke="currentColor" stroke-linejoin="round"/><path vector-effect="non-scaling-stroke" d="M5.5 6.5H10.5M5.5 10H8.5" stroke="currentColor"/><path vector-effect="non-scaling-stroke" d="M10.37865 13.47795L14.23015 8.23882M12.5 13H15.5" stroke="currentColor"/>"#;
+const FULL_ACCESS: &str = r#"<path vector-effect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" stroke-linejoin="round"/><path vector-effect="non-scaling-stroke" d="M8 4.5V10" stroke="currentColor"/><path vector-effect="non-scaling-stroke" d="M8 11V12" stroke="currentColor"/>"#;
+const AUTO_REVIEW: &str = r#"<path vector-effect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" stroke-linejoin="round"/><path vector-effect="non-scaling-stroke" d="M5.75 10.15L8 4.95L10.25 10.15M6.5 8.5H9.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>"#;
+
+fn permission_svg_img(path_data: &str, size: f32, stroke_width: f32) -> Img {
+    let source = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 16 16" fill="none" aria-hidden="true" stroke-width="{stroke_width}">{path_data}</svg>"#
+    );
+    img(std::sync::Arc::new(Image::from_bytes(
+        ImageFormat::Svg,
+        source.into_bytes(),
+    )))
+    .w(px(size))
+    .h(px(size))
+}
 
 pub fn permission_icon_path(kind: PermissionIconKind) -> &'static str {
     match kind {
@@ -112,7 +122,7 @@ pub fn permission_icon(kind: PermissionIconKind, size: f32, medium: bool) -> imp
     let stroke = if medium { 1.3 } else { 1.0 };
     div()
         .flex_none()
-        .child(svg_img(permission_icon_path(kind), size, stroke))
+        .child(permission_svg_img(permission_icon_path(kind), size, stroke))
 }
 
 pub fn permission_icon_label(kind: PermissionIconKind) -> SharedString {
