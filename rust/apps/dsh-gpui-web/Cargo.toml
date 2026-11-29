@@ -1,0 +1,24 @@
+[package]
+name = "dsh-gpui-web"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Browser build of the native GPUI client. The wasm32 artifact is a client of
+# the dsh-web server; see ../../vendor/GPUI-WASM-PLAN.md. Natively the library
+# is empty and only the artifact builder binary is meaningful.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "dsh-gpui-web-build"
+path = "src/bin/dsh-gpui-web-build.rs"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1.7"
+gpui = { workspace = true }
+js-sys = { workspace = true }
+log = "0.4"
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true, features = ["console", "Window"] }

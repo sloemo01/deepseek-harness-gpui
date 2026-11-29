@@ -28,9 +28,9 @@ vec4 to_device_position_impl(vec2 position) {
     return vec4(device_position, 0.0, 1.0);
 }
 
-vec2 unit_vertex() {
-    return vec2(float(gl_VertexID & 1), 0.5 * float(gl_VertexID & 2));
-}
+// A macro rather than a function: COMMON is also prepended to fragment
+// shaders, where gl_VertexID does not exist.
+#define unit_vertex() vec2(float(gl_VertexID & 1), 0.5 * float(gl_VertexID & 2))
 
 vec4 distance_from_clip_rect_impl(vec2 position, vec4 clip_bounds) {
     vec2 tl = position - clip_bounds.xy;
