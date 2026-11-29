@@ -9,7 +9,6 @@ use std::future::Future;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as SyncMutex};
 use std::time::Duration;
 
@@ -2273,7 +2272,6 @@ pub struct BrowserBackend {
     projections: Arc<SessionProjectionRuntime>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
-    next_projection_token: AtomicU64,
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     /// Canonical slash-command registry owning the `commands/list` Remote
@@ -2665,7 +2663,6 @@ impl BrowserBackend {
             projections,
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
-            next_projection_token: AtomicU64::new(1),
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             skills: crate::skills::BrowserSkills::new()?,
@@ -2782,7 +2779,7 @@ impl BrowserBackend {
         if let Some(token) = tokens.get(session_id) {
             return *token;
         }
-        let token = self.next_projection_token.fetch_add(1, Ordering::Relaxed);
+        let token = self.projections.allocate_facade_token();
         tokens.insert(session_id.to_owned(), token);
         self.projection_session_ids
             .lock()
@@ -6120,6 +6117,7 @@ fn finish_dispatcher(
 mod tests {
     use super::*;
     use std::collections::{HashMap, HashSet};
+    use std::sync::atomic::Ordering;
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
     use dsh_api_session_controller::units::u002::agent::{
@@ -7967,6 +7965,53 @@ mod tests {
             .await
             .expect("projections read");
         assert_eq!(value["asOfSeq"], json!(0));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn cold_catalog_projection_does_not_shadow_live_title_updates() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let cold = minted_session_id();
+        let cold_header = CoreSessionHeader::new(cold.clone(), 0);
+        let cold_event = event("session/title", 0, json!({"title": "Previous session"}))
+            .expect("cold title event");
+        let cold_hints = backend
+            .projection_hints_for_session(cold.as_str(), &cold_header, Arc::new(vec![cold_event]))
+            .expect("cold session summary");
+        assert_eq!(cold_hints.values["title"], json!("Previous session"));
+
+        let mut control = backend.session_control_stream().await.expect("control stream");
+        let baseline = control.next().await.unwrap().unwrap().unwrap();
+        assert_eq!(baseline["type"], "baseline");
+        let created = backend
+            .session_create(SessionCreateRequest::default())
+            .await
+            .expect("create live session");
+        let live = created["sessionId"].as_str().expect("live session id");
+        backend
+            .session_rename(SessionRenameRequest {
+                session_id: live.into(),
+                title: "Current session".into(),
+            })
+            .await
+            .expect("commit live title");
+
+        let changes = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let frame = control.next().await.unwrap().unwrap().unwrap();
+                if frame["sessionId"] == live
+                    && let Some(title) = frame["changes"]
+                        .as_array()
+                        .and_then(|changes| changes.iter().find(|change| change["key"] == "title"))
+                {
+                    break title["val"].clone();
+                }
+            }
+        })
+        .await
+        .expect("live title reaches session/control after cold list read");
+        assert_eq!(changes, json!("Current session"));
         let _ = std::fs::remove_dir_all(root);
     }
 

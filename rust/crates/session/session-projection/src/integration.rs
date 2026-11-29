@@ -190,6 +190,11 @@ impl SessionProjectionRuntime {
         &self.registry
     }
 
+    /// Allocate a registry-wide identity for a live or cold projection facade.
+    pub fn allocate_facade_token(&self) -> u64 {
+        self.next_token.fetch_add(1, Ordering::Relaxed)
+    }
+
     /// Register one definition, recording the registration for the runtime's
     /// lifetime. Sharing/conflict failures propagate unchanged.
     pub fn register(
@@ -257,7 +262,7 @@ impl SessionProjectionRuntime {
     /// non-empty logs and the first driven event lazily folds the backlog in
     /// commit order before the live event, exactly the oracle's catch-up.
     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
-        let token = self.next_token.fetch_add(1, Ordering::Relaxed);
+        let token = self.allocate_facade_token();
         let facade = Arc::new(LiveProjectionSession {
             token,
             session: session.clone(),
