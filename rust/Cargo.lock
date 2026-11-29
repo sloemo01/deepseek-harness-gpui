@@ -2215,6 +2215,7 @@ dependencies = [
  "dsh-host-directory-picker-native",
  "dsh-host-frontend-static",
  "dsh-host-webserver",
+ "dsh-interaction-commands",
  "dsh-llm-llm",
  "dsh-prelude",
  "dsh-session-session-persistence",
