@@ -28,11 +28,13 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
 };
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
 use dsh_bundle_web_app::units::u099c::parse_public_url;
+use dsh_cordis::js_bridge::{EvalScope, JsCompatFacade};
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
     InMemoryCredentialProvider, ProcessOwner,
 };
 use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
+use dsh_interaction_permission_presets::units::u006b::service::PermissionPresetsConfigFile;
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 
 /// Bounded shell HTML input consumed once during launcher validation.
@@ -318,13 +320,15 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
     };
     config.app.public_url = options.public_url.clone();
 
-    let profile = open_profile(&config).await?;
-    let result = serve_profile(config, options.public_url, &profile).await;
+    let (profile, permissions) = open_profile(&config).await?;
+    let result = serve_profile(config, options.public_url, &profile, permissions).await;
     profile.shutdown().await;
     result
 }
 
-async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> {
+async fn open_profile(
+    config: &WebHostConfig,
+) -> Result<(ProfileRuntime, Option<PermissionPresetsConfigFile>), String> {
     let cwd = env::current_dir().map_err(|error| error.to_string())?;
     let user_home = env::var_os("HOME")
         .or_else(|| env::var_os("USERPROFILE"))
@@ -370,6 +374,29 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
     let ProfileResolution { profile: resolution_profile, resolution, bridge } =
         prepare_profile_resolution(&profile, &installation, &home, &mut registry)
             .map_err(|error| error.to_string())?;
+    let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
+        row.get("name").and_then(serde_json::Value::as_str)
+            == Some("@deepseek-ai/dsh-permission-presets")
+            && row.get("disabled").and_then(serde_json::Value::as_bool) != Some(true)
+    }) {
+        let scope = EvalScope {
+            env: environment.values(),
+            cwd: Some(cwd.clone()),
+            dsh_home: Some(home.clone()),
+            ..EvalScope::default()
+        }
+        .with_service(
+            "profileContext",
+            serde_json::json!({"name": profile.name, "dir": profile.directory}),
+        );
+        let resolved = JsCompatFacade::new(bridge.clone())
+            .interpolate_value(row.get("config").unwrap_or(&serde_json::json!({})), &scope)
+            .await
+            .map_err(|error| error.to_string())?;
+        Some(serde_json::from_value(resolved).map_err(|error| error.to_string())?)
+    } else {
+        None
+    };
     let plugin_packages = PluginPackagesPlugin::new(PluginPackagesConfig {
         resolution: Some(resolution),
     });
@@ -425,7 +452,7 @@ async fn open_profile(config: &WebHostConfig) -> Result<ProfileRuntime, String> 
                 );
             }
             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
-            Ok(profile)
+            Ok((profile, permissions))
         }
         BootOutcome::Exited(code) => Err(format!("web profile exited before the server started ({code})")),
     }
@@ -435,6 +462,7 @@ async fn serve_profile(
     config: WebHostConfig,
     public_url: Option<String>,
     profile: &ProfileRuntime,
+    permissions: Option<PermissionPresetsConfigFile>,
 ) -> Result<(), String> {
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
@@ -462,6 +490,7 @@ async fn serve_profile(
             .iter()
             .any(|entry| dsh_client_connection::units::u139a::trust::is_remote_authority(entry)),
         Some(&profile.booted.runtime),
+        permissions,
     )
     .await?;
     let events = profile
