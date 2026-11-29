@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
-use dsh_core_agent::{Agent, CancelCause, InboxTarget, UserMessage};
+use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
 use dsh_core_agent_loop::units::u029a::{
     ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
 };
@@ -2227,30 +2227,47 @@ impl AgentTurnComposer {
     }
 
     async fn drive(self: &Arc<Self>) {
-        loop {
-            if self.agent.is_disposed() {
-                return;
-            }
-            let boundary = self.agent.turn_boundary();
-            let turn = boundary.last_turn.saturating_add(1);
-            let signal = match self.agent.begin_driver_turn(turn) {
-                Ok(signal) => signal,
-                Err(error) => {
-                    *self
-                        .last_error
-                        .lock()
-                        .expect("composer error lock poisoned") = Some(error.to_string());
-                    return;
-                }
-            };
-            let Some(selection) = self.agent.model_current() else {
-                self.agent.end_driver_turn(boundary.last_turn);
+        if self.agent.is_disposed() {
+            return;
+        }
+        let boundary = self.agent.turn_boundary();
+        let turn = boundary.last_turn.saturating_add(1);
+        let signal = match self.agent.begin_driver_turn(turn) {
+            Ok(signal) => signal,
+            Err(error) => {
                 *self
                     .last_error
                     .lock()
-                    .expect("composer error lock poisoned") =
-                    Some("agent has no model selection for turn execution".into());
+                    .expect("composer error lock poisoned") = Some(error.to_string());
                 return;
+            }
+        };
+        let outcome = self.drive_continuous(signal).await;
+        let committed_turn = self.agent.turn_boundary().last_turn;
+        self.agent.end_driver_turn(committed_turn);
+        if let Err(error) = outcome {
+            *self
+                .last_error
+                .lock()
+                .expect("composer error lock poisoned") = Some(error);
+        }
+    }
+
+    /// Drain the queued tail inside the running phase admitted by `drive`.
+    /// Oracle `ReactLoopAgent.kick` replaces only the per-turn abort controller
+    /// between turns; it does not retire the driver or publish idle until the
+    /// inbox is empty. The composer copies no tail into a side cache: each turn
+    /// claims one durable inbox occurrence at a time, providing backpressure
+    /// through the existing inbox rather than an unbounded driver buffer.
+    /// Returning `Err` records an untracked driver failure; durable turn
+    /// terminals remain the product-visible outcome.
+    async fn drive_continuous(&self, first_signal: Cancellation) -> Result<(), String> {
+        let mut signal = first_signal;
+        loop {
+            let boundary = self.agent.turn_boundary();
+            let turn = boundary.last_turn.saturating_add(1);
+            let Some(selection) = self.agent.model_current() else {
+                return Err("agent has no model selection for turn execution".into());
             };
             let route = ModelRoute {
                 provider: selection.provider,
@@ -2265,38 +2282,50 @@ impl AgentTurnComposer {
                         route,
                         messages: Vec::new(),
                     },
-                    Some(signal),
+                    Some(signal.clone()),
                 )
                 .await;
-            let committed_turn = self.agent.turn_boundary().last_turn;
-            self.agent.end_driver_turn(committed_turn);
-            match result {
-                Ok(
-                    TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked,
-                ) => {}
-                Ok(TurnEndReason::Aborted {
-                    reason: CancelCause::User | CancelCause::Parent,
-                }) => {}
-                Ok(TurnEndReason::Aborted { .. }) => return,
-                Ok(TurnEndReason::Error { .. }) => {
-                    // A durable error terminal is the product-visible outcome,
-                    // not an untracked driver failure. The headless runner maps
-                    // that terminal exactly instead of rejecting the run.
-                    return;
-                }
-                Err(error) => {
-                    if !has_durable_turn_end(&self.agent, turn) {
-                        *self
-                            .last_error
-                            .lock()
-                            .expect("composer error lock poisoned") = Some(error.to_string());
+            let completed_without_abort = matches!(
+                &result,
+                Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked)
+            );
+            let can_continue = completed_without_abort
+                || matches!(
+                    &result,
+                    Ok(TurnEndReason::Aborted {
+                        reason: CancelCause::User | CancelCause::Parent,
+                    })
+                );
+            if !can_continue {
+                match result {
+                    Ok(TurnEndReason::Aborted { .. }) => return Ok(()),
+                    Ok(TurnEndReason::Error { .. }) => {
+                        // A durable error terminal is the product-visible outcome,
+                        // not an untracked driver failure. The headless runner maps
+                        // that terminal exactly instead of rejecting the run.
+                        return Ok(());
                     }
-                    return;
+                    Err(error) => {
+                        if has_durable_turn_end(&self.agent, turn) {
+                            return Ok(());
+                        }
+                        return Err(error.to_string());
+                    }
+                    Ok(
+                        TurnEndReason::Completed
+                        | TurnEndReason::MaxTokens
+                        | TurnEndReason::Blocked,
+                    ) => unreachable!("completed turns can continue"),
                 }
             }
             if !self.agent.inbox_state().has_pending() {
-                return;
+                return Ok(());
             }
+            let next_turn = self.agent.turn_boundary().last_turn.saturating_add(1);
+            signal = self
+                .agent
+                .renew_driver_turn(next_turn, completed_without_abort)
+                .map_err(|error| error.to_string())?;
         }
     }
 }

@@ -1108,6 +1108,46 @@ impl Agent {
         Ok(signal)
     }
 
+    /// Renew cancellation ownership for the next turn inside one continuous
+    /// running driver phase. This mirrors the oracle replacing
+    /// `phase.abort` without publishing idle while its live driver drains a
+    /// queued tail. `carry_cause` is true only when the prior turn completed
+    /// without consuming cancellation; it preserves a cancellation that raced
+    /// the inter-turn boundary instead of attributing it to that completed
+    /// turn. A turn that already settled as aborted consumed its cause and
+    /// therefore renews with `carry_cause: false`.
+    ///
+    /// No cache or queue is retained here: the replaced `CancelSource` is
+    /// dropped when this frame returns, while previously issued receiver
+    /// clones remain owned by their settled turn.
+    pub fn renew_driver_turn(
+        &self,
+        turn: u64,
+        carry_cause: bool,
+    ) -> Result<Cancellation, AgentError> {
+        let (replacement, signal) = CancelSource::new();
+        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+        match &mut guard.phase {
+            Phase::Running {
+                cancel,
+                turn: active_turn,
+                wake_requested,
+            } => {
+                if carry_cause && let Some(cause) = cancel.cause() {
+                    replacement.cancel(cause);
+                }
+                *cancel = replacement;
+                *active_turn = turn;
+                *wake_requested = false;
+                Ok(signal)
+            }
+            Phase::Idle { .. } | Phase::Maintenance { .. } => Err(AgentError::Busy(format!(
+                "agent \"{}\" has no running driver turn to renew",
+                self.id()
+            ))),
+        }
+    }
+
     /// Release a running phase back to idle after the driver retires.
     /// `last_turn` is the last committed turn number.
     pub fn end_driver_turn(&self, last_turn: u64) {
@@ -1721,6 +1761,27 @@ mod tests {
         assert_eq!(
             *transitions.lock().unwrap(),
             vec![AgentRuntimeStatus::Running, AgentRuntimeStatus::Idle]
+        );
+    }
+
+    #[test]
+    fn renewing_a_driver_turn_replaces_cancellation_without_a_status_transition() {
+        let agent = compose("s-13-renewal");
+        let transitions = Arc::new(Mutex::new(Vec::new()));
+        let sink = transitions.clone();
+        agent.observe_status(move |status| {
+            sink.lock().unwrap().push(status);
+        });
+        let first = agent.begin_driver_turn(1).unwrap();
+        let renewed = agent.renew_driver_turn(2, false).unwrap();
+        assert_eq!(agent.active_turn(), Some(2));
+        agent.cancel(CancelCause::User, false).unwrap();
+        assert_eq!(first.cause(), None);
+        assert_eq!(renewed.cause(), Some(CancelCause::User));
+        assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+        assert_eq!(
+            *transitions.lock().unwrap(),
+            vec![AgentRuntimeStatus::Running]
         );
     }
 
