@@ -159,6 +159,11 @@ use dsh_client_ui_reference::units::u147c::{
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
 use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
 use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
+use dsh_client_ui_session_panel::units::u126b::{
+    ENVIRONMENT_SECTION_ID, SessionPanelSectionEntry, SessionPanelState, SessionPanelVisibility,
+    copy_for_locale as session_panel_copy, presentation_of as session_panel_presentation_of,
+    project_row as session_panel_project_row, session_panel, session_panel_toggle,
+};
 use dsh_client_ui_settings_account::units::u152b::{
     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
@@ -252,6 +257,18 @@ use dsh_client_ui_theme::units::u138b::{
     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
     shortcuts::{Gesture as FontSizeGesture, match_font_size_gesture},
 };
+use dsh_client_ui_trajectory::units::u132a::event_projection::AssistantBlock as TrajectoryAssistantBlock;
+use dsh_client_ui_trajectory::units::u132a::facade::{
+    AssistantMessageNode, AssistantTiming, ConversationLocation as TrajectoryConversationLocation,
+    ConversationNode as TrajectoryConversationNode, InputNode, InputNodeKind, PartialAssistant,
+    RunningToolCall, RunningToolCallPhase, ToolCallRef, ToolError as TrajectoryToolError,
+    ToolResultNode, TrajectoryLayoutInput,
+};
+use dsh_client_ui_trajectory::units::u132a::layout::derive_trajectory_layout;
+use dsh_client_ui_trajectory::units::u132a::{
+    TrajectoryLocale, Translator as TrajectoryTranslator,
+};
+use dsh_client_ui_trajectory::units::u136b::{TrajectoryTable, TrajectoryTableSnapshot};
 use dsh_client_ui_workflow_run::units::u156c::{SessionId, SubagentAddress, WorkflowRunPanel};
 use dsh_client_ui_workspace::units::u163a::locales::workspace_copy;
 use dsh_client_ui_workspace::units::u163a::model as ui_workspace_model;
@@ -286,11 +303,11 @@ use dsh_ui_prelude::components::{
 };
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity,
-    ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent, KeyUpEvent,
-    ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions, anchored,
-    deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, ElementId,
+    Entity, ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent,
+    KeyUpEvent, ListAlignment, ListState, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ScrollHandle, SharedString, Styled, Subscription, Task, Timer, Window, actions,
+    anchored, deferred, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use dsh_ui_prelude::layout::{self, SidebarPresentation};
 use dsh_ui_prelude::locale::ns;
@@ -321,6 +338,488 @@ use workspace_files::{
 };
 
 const MAX_RESIDENT_TURN_TAILS: usize = 256;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NativeSessionView {
+    Chat,
+    Trajectory,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NativeHeaderMenu {
+    Views,
+    Actions,
+}
+
+fn native_trajectory_locale(locale: Locale) -> TrajectoryLocale {
+    match locale {
+        Locale::Zh => TrajectoryLocale::Zh,
+        Locale::En => TrajectoryLocale::En,
+        Locale::Ja => TrajectoryLocale::Ja,
+        Locale::Es => TrajectoryLocale::Es,
+        Locale::Fr => TrajectoryLocale::Fr,
+        Locale::De => TrajectoryLocale::De,
+        Locale::Ru => TrajectoryLocale::Ru,
+        Locale::Pt => TrajectoryLocale::Pt,
+    }
+}
+
+fn trajectory_input_kind(event_type: &str) -> Option<InputNodeKind> {
+    match event_type {
+        "user/message" => Some(InputNodeKind::User),
+        "user/steering" | "steering" => Some(InputNodeKind::Steering),
+        "context/inject" | "context/injection" | "system/inject" => Some(InputNodeKind::Context),
+        _ => None,
+    }
+}
+
+fn trajectory_assistant_block(block: &Value) -> TrajectoryAssistantBlock {
+    match block.get("type").and_then(Value::as_str) {
+        Some("text") => TrajectoryAssistantBlock::Text {
+            text: block
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        },
+        Some("reasoning") => TrajectoryAssistantBlock::Reasoning {
+            text: block
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        },
+        Some("image") => TrajectoryAssistantBlock::Image {
+            attachment: block.get("attachment").cloned().unwrap_or(Value::Null),
+        },
+        Some("tool-call" | "tool_call") => TrajectoryAssistantBlock::ToolCall {
+            call_id: block
+                .get("id")
+                .or_else(|| block.get("callId"))
+                .or_else(|| block.get("call_id"))
+                .map(|value| match value {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                })
+                .unwrap_or_default(),
+            name: block
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            args_raw: block
+                .get("arguments")
+                .or_else(|| block.get("args"))
+                .or_else(|| block.get("argsRaw"))
+                .map(|value| match value {
+                    Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                })
+                .unwrap_or_default(),
+        },
+        _ => TrajectoryAssistantBlock::Other(block.clone()),
+    }
+}
+
+fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+    let mut nodes = Vec::new();
+    let mut event_locations = HashMap::new();
+    let mut running_calls = Vec::new();
+    let mut partial: Option<PartialAssistant> = None;
+    let mut partial_blocks: BTreeMap<(u32, u32, usize), TrajectoryAssistantBlock> = BTreeMap::new();
+    let mut partial_key: Option<(u32, u32)> = None;
+    for event in events {
+        let seq = event.seq;
+        let time = event.time as f64;
+        let turn = event
+            .data
+            .get("turn")
+            .and_then(Value::as_u64)
+            .map(|turn| turn as u32);
+        let step = event
+            .data
+            .get("step")
+            .and_then(Value::as_u64)
+            .map(|step| step as u32);
+        if let (Some(turn), step) = (turn, step) {
+            event_locations.insert(seq, TrajectoryConversationLocation { turn, step });
+        }
+        match event.type_name.as_str() {
+            kind if trajectory_input_kind(kind).is_some() => {
+                let content = event
+                    .data
+                    .get("content")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                if !content.is_empty() {
+                    nodes.push(TrajectoryConversationNode::Input(InputNode {
+                        seq,
+                        time,
+                        kind: trajectory_input_kind(kind).expect("kind checked above"),
+                        content,
+                        source: event.data.get("source").cloned(),
+                    }));
+                }
+            }
+            "assistant/message" if event.is_append_surface() => {
+                let blocks = event
+                    .data
+                    .get("message")
+                    .and_then(|message| message.get("content"))
+                    .and_then(Value::as_array)
+                    .map(|blocks| blocks.iter().map(trajectory_assistant_block).collect())
+                    .unwrap_or_default();
+                if let (Some(turn), Some(step)) = (turn, step) {
+                    nodes.push(TrajectoryConversationNode::Assistant(
+                        AssistantMessageNode {
+                            seq,
+                            time,
+                            turn,
+                            step,
+                            blocks,
+                            usage: event.data.get("usage").cloned(),
+                            timing: Some(AssistantTiming {
+                                step_start_time: None,
+                                first_token_time: event
+                                    .data
+                                    .get("firstTokenTime")
+                                    .and_then(Value::as_f64),
+                            }),
+                            interrupted: event
+                                .data
+                                .get("interrupted")
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false),
+                        },
+                    ));
+                }
+            }
+            "assistant/live-chunk" => {
+                if let (Some(turn), Some(step), Some(chunk)) = (turn, step, event.data.get("chunk"))
+                {
+                    partial_key = Some((turn, step));
+                    let index = chunk
+                        .get("index")
+                        .and_then(Value::as_u64)
+                        .unwrap_or_default() as usize;
+                    let key = (turn, step, index);
+                    match chunk.get("type").and_then(Value::as_str) {
+                        Some("text-delta") => {
+                            let delta = chunk
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            match partial_blocks.entry(key).or_insert_with(|| {
+                                TrajectoryAssistantBlock::Text {
+                                    text: String::new(),
+                                }
+                            }) {
+                                TrajectoryAssistantBlock::Text { text } => text.push_str(delta),
+                                _ => {}
+                            }
+                        }
+                        Some("reasoning-delta") => {
+                            let delta = chunk
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            match partial_blocks.entry(key).or_insert_with(|| {
+                                TrajectoryAssistantBlock::Reasoning {
+                                    text: String::new(),
+                                }
+                            }) {
+                                TrajectoryAssistantBlock::Reasoning { text } => {
+                                    text.push_str(delta)
+                                }
+                                _ => {}
+                            }
+                        }
+                        Some("tool-call-delta") => {
+                            let call_id = chunk
+                                .get("id")
+                                .map(|value| match value {
+                                    Value::String(text) => text.clone(),
+                                    other => other.to_string(),
+                                })
+                                .unwrap_or_default();
+                            let name = chunk
+                                .get("name")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned();
+                            let delta = chunk
+                                .get("argumentsDelta")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            match partial_blocks.entry(key).or_insert_with(|| {
+                                TrajectoryAssistantBlock::ToolCall {
+                                    call_id,
+                                    name,
+                                    args_raw: String::new(),
+                                }
+                            }) {
+                                TrajectoryAssistantBlock::ToolCall { args_raw, .. } => {
+                                    args_raw.push_str(delta)
+                                }
+                                _ => {}
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            "tool/call" => {
+                if let (Some(turn), Some(step)) = (turn, step) {
+                    running_calls.push(RunningToolCall {
+                        call_id: event
+                            .data
+                            .get("callId")
+                            .or_else(|| event.data.get("id"))
+                            .map(|value| match value {
+                                Value::String(text) => text.clone(),
+                                other => other.to_string(),
+                            })
+                            .unwrap_or_default(),
+                        name: event
+                            .data
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        args_raw: event
+                            .data
+                            .get("arguments")
+                            .or_else(|| event.data.get("args"))
+                            .map(|value| match value {
+                                Value::String(text) => text.clone(),
+                                other => other.to_string(),
+                            })
+                            .unwrap_or_default(),
+                        time,
+                        turn,
+                        step,
+                        phase: RunningToolCallPhase::Running,
+                        sub_calls: Vec::new(),
+                    });
+                }
+            }
+            "tool/result" => {
+                let call_id = event
+                    .data
+                    .get("callId")
+                    .or_else(|| event.data.get("id"))
+                    .map(|value| match value {
+                        Value::String(text) => text.clone(),
+                        other => other.to_string(),
+                    })
+                    .unwrap_or_default();
+                running_calls.retain(|call| call.call_id != call_id);
+                let error = event.data.get("error").and_then(|error| {
+                    Some(TrajectoryToolError {
+                        name: error.get("name")?.as_str()?.to_owned(),
+                        code: error.get("code")?.as_str()?.to_owned(),
+                    })
+                });
+                nodes.push(TrajectoryConversationNode::ToolResult(ToolResultNode {
+                    seq,
+                    call_id,
+                    call: event
+                        .data
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(|name| ToolCallRef {
+                            name: name.to_owned(),
+                            args_raw: event
+                                .data
+                                .get("arguments")
+                                .or_else(|| event.data.get("args"))
+                                .map(|value| match value {
+                                    Value::String(text) => text.clone(),
+                                    other => other.to_string(),
+                                })
+                                .unwrap_or_default(),
+                        }),
+                    content: event
+                        .data
+                        .get("content")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default(),
+                    call_time: event.data.get("callTime").and_then(Value::as_f64),
+                    time,
+                    is_error: event
+                        .data
+                        .get("isError")
+                        .or_else(|| event.data.get("is_error"))
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    error,
+                    sub_calls: Vec::new(),
+                }));
+            }
+            "compaction/start" | "compaction/end" | "compaction/summary" => {
+                nodes.push(TrajectoryConversationNode::Compaction { seq, time });
+            }
+            _ => {}
+        }
+    }
+    if let Some((turn, step)) = partial_key {
+        let blocks = partial_blocks
+            .into_iter()
+            .filter(|((block_turn, block_step, _), _)| *block_turn == turn && *block_step == step)
+            .map(|(_, block)| block)
+            .collect::<Vec<_>>();
+        if !blocks.is_empty() {
+            partial = Some(PartialAssistant {
+                turn,
+                step,
+                blocks,
+                timing: None,
+            });
+        }
+    }
+    TrajectoryLayoutInput {
+        system_prompts: Vec::new(),
+        nodes,
+        event_locations,
+        partial,
+        running_calls,
+        requests: Vec::new(),
+        call_schemas: HashMap::new(),
+    }
+}
+
+fn native_trajectory_turns(
+    entries: &[CentralEvent],
+    locale: Locale,
+) -> Vec<dsh_client_ui_trajectory::units::u132a::TrajectoryTurnModel> {
+    let input = trajectory_events_layout(entries);
+    derive_trajectory_layout(
+        &input,
+        &TrajectoryTranslator::new(native_trajectory_locale(locale)),
+    )
+}
+
+fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
+    let mut out = String::new();
+    for row in &snapshot.rows {
+        match row {
+            BrowserTranscriptRow::Assistant(row) => {
+                let text = row
+                    .blocks
+                    .iter()
+                    .filter_map(|block| match block {
+                        dsh_client_ui_chat::browser::BrowserAssistantBlock::Text { text } => {
+                            Some(text.as_str())
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                if !text.trim().is_empty() {
+                    out.push_str("## Assistant\n\n");
+                    out.push_str(text.trim());
+                    out.push_str("\n\n");
+                }
+            }
+            BrowserTranscriptRow::Surface(row) if row.kind == "user" || row.kind == "steering" => {
+                let text = content_text(&row.content);
+                if !text.trim().is_empty() {
+                    out.push_str("## User\n\n");
+                    out.push_str(text.trim());
+                    out.push_str("\n\n");
+                }
+            }
+            BrowserTranscriptRow::Tool(row) => {
+                out.push_str("## Tool: ");
+                out.push_str(&row.call.name);
+                out.push_str("\n\n```json\n");
+                out.push_str(&row.call.args_raw);
+                out.push_str("\n```\n\n");
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn native_session_project_row(path: &str, cx: &App) -> AnyElement {
+    let p = cx.theme().palette;
+    let home = std::env::var("HOME").ok();
+    let shown =
+        dsh_client_ui_session_panel::units::u126b::abbreviate_home_path(path, home.as_deref());
+    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts_of(&shown);
+    div()
+        .id("session-panel-project")
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .min_h(px(36.0))
+        .px(px(10.0))
+        .rounded(px(radius::SM))
+        .child(
+            icon("folder-close")
+                .size(16.0)
+                .color(p.alias_label_secondary),
+        )
+        .child(
+            div()
+                .flex()
+                .min_w_0()
+                .flex_1()
+                .items_baseline()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .text_color(p.alias_label_primary)
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .text_color(p.alias_label_tertiary)
+                        .text_size(px(12.0))
+                        .child(directory),
+                ),
+        )
+        .child(
+            icon("ellipsis-outline")
+                .size(16.0)
+                .color(p.alias_label_tertiary),
+        )
+        .into_any_element()
+}
+
+fn native_header_menu_row(
+    id: impl Into<ElementId>,
+    glyph: &'static str,
+    label: impl Into<SharedString>,
+    action: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui::Stateful<Div> {
+    let p = cx.theme().palette;
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .h(px(32.0))
+        .px(px(12.0))
+        .rounded(px(radius::SM))
+        .cursor_pointer()
+        .text_size(px(13.0))
+        .text_color(p.alias_label_primary)
+        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        .on_click(action)
+        .child(icon(glyph).size(16.0).color(p.alias_label_secondary))
+        .child(label.into())
+}
 
 actions!(
     dsh,
@@ -1495,7 +1994,6 @@ fn project_browser_snapshot(
             }),
         workspace_access,
         session_access,
-        session_reading_ready: true,
         file_manager_available: true,
         finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
@@ -3296,6 +3794,11 @@ struct HarnessShell {
     right_more_menu_open: bool,
     right_unpinned_guide_entries: BTreeSet<String>,
     runtime: Entity<ChatRuntime>,
+    session_view: NativeSessionView,
+    header_menu: Option<NativeHeaderMenu>,
+    session_panel_state: SessionPanelState,
+    trajectory_table: Entity<TrajectoryTable>,
+    session_open_target: Entity<OpenTargetButton>,
     usage_open_turns: BTreeSet<u32>,
     copied_turn: Option<(u32, u64)>,
     backend_revision: u64,
@@ -3317,6 +3820,7 @@ struct HarnessShell {
     files_navigator: Entity<FilesNavigatorView>,
     document_preview: Entity<DocumentPreview>,
     open_target: Entity<OpenTargetButton>,
+    session_open_path_cell: Rc<RefCell<Option<String>>>,
     open_toast: Entity<OpenInAppToast>,
     open_toast_source: Rc<OpenInAppToastSource>,
     workspace: Option<Arc<WorkspaceBackend>>,
@@ -3354,6 +3858,8 @@ struct HarnessShell {
     open_path_cell: Rc<RefCell<Option<String>>>,
     open_execute: Execute,
     open_report: Report,
+    session_open_execute: Execute,
+    session_open_report: Report,
     runtime_handle: tokio::runtime::Handle,
     shortcut_system: shortcuts::ShortcutSystem,
     shortcut_reference: Entity<ReferenceView>,
@@ -3736,10 +4242,12 @@ impl HarnessShell {
                         runtime.backend_state.clone(),
                     )
                 });
-            if let Some(events) = central_events
-                && let Err(error) = this.central_engine.replace_window(events)
-            {
-                eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+            if let Some(events) = central_events {
+                let trajectory_events = events.clone();
+                if let Err(error) = this.central_engine.replace_window(events) {
+                    eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+                }
+                this.sync_trajectory_events(&trajectory_events, cx);
             }
             if revision != this.backend_revision {
                 this.backend_revision = revision;
@@ -4232,6 +4740,46 @@ impl HarnessShell {
                 refresh: None,
             })
         });
+        let session_open_path_cell = Rc::new(RefCell::new(None::<String>));
+        let session_execute = {
+            let handle = runtime_handle.clone();
+            let session_open_path_cell = session_open_path_cell.clone();
+            Rc::new(move |operation: OpenTargetOperation| {
+                let path = session_open_path_cell.borrow().clone();
+                let handle = handle.clone();
+                Box::pin(async move {
+                    let Some(path) = path else {
+                        return OpenInAppOutcome::Failed(OpenInAppPathFailure::OpenError);
+                    };
+                    let (tx, rx) = tokio::sync::oneshot::channel();
+                    handle.spawn(async move {
+                        let outcome = open_target_path(&path, operation).await;
+                        let _ = tx.send(outcome);
+                    });
+                    rx.await
+                        .unwrap_or(OpenInAppOutcome::Failed(OpenInAppPathFailure::OpenError))
+                }) as futures::future::LocalBoxFuture<'static, OpenInAppOutcome>
+            })
+        };
+        let session_open_execute = session_execute.clone();
+        let session_open_report = report.clone();
+        let session_open_target = cx.new(|_| {
+            OpenTargetButton::new(OpenTargetSpec {
+                kind: OpenTargetKind::Directory,
+                applications: Vec::new(),
+                default_id: None,
+                failed: false,
+                busy: false,
+                loading: true,
+                prominent: false,
+                shortcut_keys: None,
+                execute: session_execute,
+                report: report.clone(),
+                refresh: None,
+            })
+        });
+        let trajectory_table =
+            cx.new(|cx| TrajectoryTable::new(native_trajectory_locale(locale), cx));
         let files_events = cx.observe(&files_navigator, |this, navigator, cx| {
             this.navigator_changed(navigator, cx);
         });
@@ -4714,6 +5262,11 @@ impl HarnessShell {
             right_more_menu_open: false,
             right_unpinned_guide_entries: BTreeSet::new(),
             runtime,
+            session_view: NativeSessionView::Chat,
+            header_menu: None,
+            session_panel_state: SessionPanelState::default(),
+            trajectory_table,
+            session_open_target,
             usage_open_turns: BTreeSet::new(),
             copied_turn: None,
             backend_revision: initial_backend_revision,
@@ -4735,6 +5288,7 @@ impl HarnessShell {
             files_navigator,
             document_preview,
             open_target,
+            session_open_path_cell,
             open_toast,
             open_toast_source,
             manual_workspace,
@@ -4777,6 +5331,8 @@ impl HarnessShell {
             open_path_cell,
             open_execute: execute.clone(),
             open_report: report.clone(),
+            session_open_execute,
+            session_open_report,
             runtime_handle,
             shortcut_system,
             shortcut_reference,
@@ -7811,9 +8367,11 @@ impl HarnessShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let trajectory_events = events.clone();
         if let Err(error) = self.central_engine.replace_window(events) {
             eprintln!("dsh-gpui: conversation engine rejected window: {error}");
         }
+        self.sync_trajectory_events(&trajectory_events, cx);
         self.sync_workflow_panels(window, cx);
         cx.notify();
     }
@@ -7836,6 +8394,23 @@ impl HarnessShell {
                 eprintln!("dsh-gpui: conversation engine rejected event: {error}");
             }
         }
+    }
+
+    fn sync_trajectory_events(&mut self, events: &[CentralEvent], cx: &mut Context<Self>) {
+        let locale = cx
+            .try_global::<Catalog>()
+            .map_or(Locale::En, |catalog| catalog.locale());
+        let turns = native_trajectory_turns(events, locale);
+        self.trajectory_table.update(cx, |table, cx| {
+            table.update_snapshot(
+                TrajectoryTableSnapshot {
+                    turns,
+                    string_wrapping_default: true,
+                    ..TrajectoryTableSnapshot::default()
+                },
+                cx,
+            );
+        });
     }
 
     fn sync_workflow_panels(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -8397,6 +8972,23 @@ impl HarnessShell {
         };
         self.open_target.update(cx, |view, cx| {
             view.update_spec(spec, cx);
+        });
+        let applications = self.open_applications(locale);
+        let session_spec = OpenTargetSpec {
+            kind: OpenTargetKind::Directory,
+            default_id: applications.first().map(|app| app.id.clone()),
+            applications,
+            failed: false,
+            busy: false,
+            loading: false,
+            prominent: false,
+            shortcut_keys: None,
+            execute: self.session_open_execute.clone(),
+            report: self.session_open_report.clone(),
+            refresh: None,
+        };
+        self.session_open_target.update(cx, |view, cx| {
+            view.update_spec(session_spec, cx);
         });
     }
 
@@ -9200,16 +9792,20 @@ impl HarnessShell {
         match binding {
             Some(Ok(backend)) => {
                 *self.open_path_cell.borrow_mut() = Some(backend.root().display().to_string());
+                *self.session_open_path_cell.borrow_mut() =
+                    Some(backend.root().display().to_string());
                 self.workspace = Some(backend);
                 self.workspace_error = None;
             }
             Some(Err(error)) => {
                 *self.open_path_cell.borrow_mut() = None;
+                *self.session_open_path_cell.borrow_mut() = None;
                 self.workspace = None;
                 self.workspace_error = Some(error);
             }
             None => {
                 *self.open_path_cell.borrow_mut() = None;
+                *self.session_open_path_cell.borrow_mut() = None;
                 self.workspace = None;
                 self.workspace_error = None;
             }
@@ -9756,10 +10352,6 @@ impl HarnessShell {
             WorkspaceBrowserEvent::RequestSearch => {
                 self.workspace_search_request = self.workspace_search_request.wrapping_add(1);
                 self.publish_workspace_snapshot(cx);
-            }
-            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
-                // Read-state persistence is session-status seam work owned
-                // elsewhere; the projection already derives unread display.
             }
             WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
             WorkspaceBrowserEvent::CloseAddWorkspace => {}
@@ -16863,57 +17455,244 @@ impl HarnessShell {
                 _ => None,
             })
             .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"));
+        let session_key = compaction_session
+            .as_ref()
+            .map(|session| session.as_str().to_owned())
+            .unwrap_or_else(|| "offline".to_owned());
+        if session_present {
+            self.session_panel_state
+                .attach_probe(&session_key, "conversation-frame");
+            self.session_panel_state
+                .set_probe_width("conversation-frame", 0.0);
+        }
+        let panel_copy = session_panel_copy(chat_locale);
+        let panel_visibility = self.session_panel_state.visibility();
+        let panel_visibility_snapshot = panel_visibility.get_snapshot();
+        let panel_presentation =
+            session_panel_presentation_of(false, &panel_visibility_snapshot, &session_key);
+        let panel_open = panel_presentation
+            != dsh_client_ui_session_panel::units::u126b::SessionPanelPresentation::Hidden;
+        let panel_toggle = {
+            let entity = cx.weak_entity();
+            let toggle_session_key = session_key.clone();
+            let toggle: Rc<dyn Fn(&str, &mut Window, &mut App)> =
+                Rc::new(move |_session, _, cx| {
+                    let session_key = toggle_session_key.clone();
+                    let _ = entity.update(cx, |this, cx| {
+                        this.session_panel_state.toggle(&session_key);
+                        cx.notify();
+                    });
+                });
+            let toggle_available = session_present && self.session_view == NativeSessionView::Chat;
+            session_panel_toggle(
+                &session_key,
+                toggle_available,
+                panel_open,
+                panel_copy.panel_name,
+                if panel_open {
+                    panel_copy.toggle_hide.to_owned()
+                } else if toggle_available {
+                    panel_copy.toggle_show.to_owned()
+                } else {
+                    panel_copy.toggle_unavailable.to_owned()
+                },
+                None,
+                toggle,
+                cx,
+            )
+        };
+        let title_row = if blank {
+            div().flex().flex_1().min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
+        } else {
+            let mut row = div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
+                .child(
+                    truncated(title)
+                        .max_w(px(220.0))
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_primary),
+                );
+            if let Some(label) = agent_preset_header_label(
+                agent_preset_session
+                    .as_ref()
+                    .and_then(|session| session.agent_preset.as_deref()),
+                &agent_preset_roster,
+                column,
+                &agent_preset_copy,
+                cx,
+            ) {
+                row = row.child(label);
+            }
+            row
+        };
+        let actions_menu_button = icon_button("session-actions-menu", "ellipsis-outline", 16.0, cx)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.header_menu = if this.header_menu == Some(NativeHeaderMenu::Actions) {
+                    None
+                } else {
+                    Some(NativeHeaderMenu::Actions)
+                };
+                cx.notify();
+            }));
+        let views_menu_button = div()
+            .id("conversation-views-menu")
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(22.0))
+            .mt(px(-3.0))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(p.alias_label_secondary)
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.header_menu = if this.header_menu == Some(NativeHeaderMenu::Views) {
+                    None
+                } else {
+                    Some(NativeHeaderMenu::Views)
+                };
+                cx.notify();
+            }))
+            .child(icon("ellipsis-outline").size(14.0));
+        let make_tab = |id: &'static str,
+                        label: &'static str,
+                        active: bool,
+                        view: NativeSessionView,
+                        cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .relative()
+                .flex()
+                .items_center()
+                .min_h(px(35.0))
+                .px(px(10.0))
+                .mt(px(-10.0))
+                .pt(px(10.0))
+                .pb(px(9.0))
+                .cursor_pointer()
+                .text_size(px(13.0))
+                .line_height(px(16.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(if active {
+                    p.alias_state_business_primary
+                } else {
+                    p.alias_label_tertiary
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.session_view = view;
+                    cx.notify();
+                }))
+                .child(label)
+                .when(active, |tab| {
+                    tab.child(
+                        div()
+                            .absolute()
+                            .left(px(10.0))
+                            .right(px(10.0))
+                            .bottom(px(0.0))
+                            .h(px(2.0))
+                            .rounded(px(radius::PILL))
+                            .bg(p.alias_state_business_primary),
+                    )
+                })
+        };
+        let tabs = (!blank).then(|| {
+            div()
+                .flex()
+                .items_start()
+                .w_full()
+                .mt(px(10.0))
+                .pl(px(8.0))
+                .gap(px(20.0))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(32.0))
+                        .min_h(px(25.0))
+                        .child(make_tab(
+                            "conversation-view-chat",
+                            "Chat",
+                            self.session_view == NativeSessionView::Chat,
+                            NativeSessionView::Chat,
+                            cx,
+                        ))
+                        .child(make_tab(
+                            "conversation-view-trajectory",
+                            "Trajectory",
+                            self.session_view == NativeSessionView::Trajectory,
+                            NativeSessionView::Trajectory,
+                            cx,
+                        )),
+                )
+                .child(views_menu_button)
+        });
         let header = div()
             .flex()
+            .flex_col()
             .flex_none()
-            .items_start()
             .w_full()
             .min_h(px(if blank { 40.0 } else { conv::HEADER_MIN_HEIGHT }))
             .pt(px(conv::HEADER_PADDING_TOP))
             .pl(px(conv::HEADER_PADDING_LEFT + clearance))
             .pr(px(conv::HEADER_PADDING_RIGHT))
+            .border_b(px(0.5))
+            .border_color(p.alias_border_l3)
             .window_drag_region()
-            .when(!blank, |h| {
-                let mut title_row = div()
+            .child(
+                div()
                     .flex()
                     .items_center()
-                    .gap(px(6.0))
-                    .min_w_0()
                     .min_h(px(conv::TITLE_ROW_MIN_HEIGHT))
+                    .child(title_row)
+                    .when(!blank && session_present, |h| {
+                        h.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .gap(px(8.0))
+                                .ml(px(20.0))
+                                .child(self.session_open_target.clone())
+                                .child(panel_toggle)
+                                .child(actions_menu_button),
+                        )
+                    })
                     .child(
-                        truncated(title)
-                            .text_size(px(16.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(p.alias_label_primary),
-                    );
-                if let Some(label) = agent_preset_header_label(
-                    agent_preset_session
-                        .as_ref()
-                        .and_then(|session| session.agent_preset.as_deref()),
-                    &agent_preset_roster,
-                    column,
-                    &agent_preset_copy,
-                    cx,
-                ) {
-                    title_row = title_row.child(label);
-                }
-                h.child(title_row)
-            })
-            .child(div().flex_1())
-            .when(
-                session_present && !self.terminal_sidebar.is_expanded(),
-                |h| {
-                    h.child(
-                        icon_button("expand-right-sidebar", "panel-left-outline", 16.0, cx)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.toggle_terminal(&ToggleTerminal, window, cx)
-                            })),
-                    )
-                },
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .ml(px(8.0))
+                            .when(
+                                session_present && !self.terminal_sidebar.is_expanded(),
+                                |h| {
+                                    h.child(
+                                        icon_button(
+                                            "expand-right-sidebar",
+                                            "panel-left-outline",
+                                            16.0,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
+                                                this.toggle_terminal(&ToggleTerminal, window, cx)
+                                            }),
+                                        ),
+                                    )
+                                },
+                            )
+                            .when(platform.has_custom_titlebar(), |h| {
+                                h.child(windows_caption_controls(cx))
+                            }),
+                    ),
             )
-            .when(platform.has_custom_titlebar(), |h| {
-                h.child(windows_caption_controls(cx))
-            });
+            .when_some(tabs, |h, tabs| h.child(tabs));
         let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
         let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
             workspace_choices
@@ -17002,6 +17781,14 @@ impl HarnessShell {
                         .child(self.agent_preset_seat.clone())
                         .child(self.composer(true, column, &snapshot, window, cx)),
                 )
+                .into_any_element()
+        } else if self.session_view == NativeSessionView::Trajectory {
+            div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .child(self.trajectory_table.clone())
                 .into_any_element()
         } else {
             let width = conv::chat_content_width(column);
@@ -17548,7 +18335,162 @@ impl HarnessShell {
                 )
                 .into_any_element()
         };
+        let menu_overlay = self.header_menu.and_then(|menu| {
+            if blank || !session_present {
+                return None;
+            }
+            let entity = cx.weak_entity();
+            let close = move |cx: &mut App| {
+                let _ = entity.update(cx, |this, cx| {
+                    this.header_menu = None;
+                    cx.notify();
+                });
+            };
+            let close = Rc::new(close);
+            let mut rows = div().flex().flex_col().p(px(4.0));
+            if menu == NativeHeaderMenu::Views {
+                for (index, label) in ["Browse other plugins", "Create your plugin"]
+                    .iter()
+                    .enumerate()
+                {
+                    let close = close.clone();
+                    rows = rows.child(native_header_menu_row(
+                        if index == 0 {
+                            "conversation-view-menu-browse"
+                        } else {
+                            "conversation-view-menu-create"
+                        },
+                        if index == 0 {
+                            "browse-outline"
+                        } else {
+                            "plus-outline"
+                        },
+                        *label,
+                        move |_, _, cx| {
+                            close(cx);
+                        },
+                        cx,
+                    ));
+                }
+            } else {
+                let markdown = native_session_markdown(&snapshot);
+                let copy_close = close.clone();
+                rows = rows.child(native_header_menu_row(
+                    "session-copy-markdown",
+                    "copy-outline",
+                    "Copy Session as Markdown",
+                    move |_, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+                        copy_close(cx);
+                    },
+                    cx,
+                ));
+                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+                let download_close = close.clone();
+                rows = rows.child(native_header_menu_row(
+                    "session-download-log",
+                    "download-outline",
+                    "Download session log",
+                    move |_, _, cx| {
+                        let path = std::env::var("HOME")
+                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+                        let _ = std::fs::write(path, log.clone());
+                        download_close(cx);
+                    },
+                    cx,
+                ));
+                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+                let open_path = self.session_open_path_cell.borrow().clone();
+                let open_close = close.clone();
+                rows = rows.child(native_header_menu_row(
+                    "session-open-in",
+                    "folder-open-outline",
+                    "Open in",
+                    move |_, _, cx| {
+                        if let Some(path) = &open_path {
+                            let _ = std::process::Command::new("open").arg(path).spawn();
+                        }
+                        open_close(cx);
+                    },
+                    cx,
+                ));
+                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+                let feedback_close = close.clone();
+                rows = rows.child(native_header_menu_row(
+                    "session-feedback",
+                    "share-outline",
+                    "Feedback",
+                    move |_, _, cx| {
+                        let _ = std::process::Command::new("open")
+                            .arg("https://github.com/deepseek-ai/deepseek-harness/issues")
+                            .spawn();
+                        feedback_close(cx);
+                    },
+                    cx,
+                ));
+            }
+            let (top, right) = if menu == NativeHeaderMenu::Views {
+                (72.0, column - 96.0)
+            } else {
+                (38.0, 44.0)
+            };
+            Some(
+                div()
+                    .absolute()
+                    .top(px(top))
+                    .right(px(right))
+                    .child(
+                        rows.w(px(240.0))
+                            .rounded(px(radius::MD))
+                            .border(px(1.0))
+                            .border_color(p.alias_border_l2)
+                            .bg(p.alias_bg_layer_2)
+                            .shadow(cx.theme().elevation_prominent(p.alias_border_l1)),
+                    )
+                    .into_any_element(),
+            )
+        });
+        let session_panel_overlay = (panel_open && session_present).then(|| {
+            let path = self
+                .session_open_path_cell
+                .borrow()
+                .clone()
+                .unwrap_or_else(|| session_key.clone());
+            let entry = SessionPanelSectionEntry {
+                id: ENVIRONMENT_SECTION_ID.to_owned(),
+                label: panel_copy.section_environment.to_owned(),
+                order: 0,
+            };
+            let row = native_session_project_row(&path, cx);
+            session_panel(
+                dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+                    presentation: panel_presentation,
+                    sections: vec![
+                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+                            entry,
+                            actions: None,
+                            body: Some(row),
+                        },
+                    ],
+                    aside_gutter: 360.0,
+                    aside_width: 360.0,
+                    end_reserve_max: 348.0,
+                    viewport_height: 800.0,
+                    composer_height: 120.0,
+                    reserve_requested: false,
+                    motion_phase: None,
+                    dragged_section: None,
+                    drop_target: None,
+                    hovered_head: None,
+                    movable_shown_sections: 0,
+                    reduced_motion: false,
+                },
+                cx,
+            )
+        });
         div()
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
@@ -17560,6 +18502,10 @@ impl HarnessShell {
             .debug_selector(|| "conversation-column".into())
             .child(header)
             .child(body)
+            .when_some(menu_overlay, |root, overlay| root.child(overlay))
+            .when_some(session_panel_overlay, |root, panel| {
+                root.child(div().absolute().top(px(76.0)).right(px(12.0)).child(panel))
+            })
     }
 }
 
