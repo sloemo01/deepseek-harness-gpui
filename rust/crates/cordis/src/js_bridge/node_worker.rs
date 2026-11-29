@@ -3873,6 +3873,11 @@ function makeContextView(scope, effectiveEnv) {
     if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
       return serviceRegistry[name];
     }
+    // The native activation seam serializes loader rows into scope.services as
+    // a carrier for hydrateBridgeLoaderEntries(); those rows are not the oracle
+    // loader service. Always expose the live facade reconstructed in this worker
+    // so `ctx.loader.entries()` keeps the oracle method shape.
+    if (name === 'loader' && serviceRegistry.loader !== undefined) return serviceRegistry.loader;
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
     if (serviceNames.has(name)) return {};

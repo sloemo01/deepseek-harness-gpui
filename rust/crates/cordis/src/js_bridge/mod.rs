@@ -1886,6 +1886,8 @@ export async function apply(ctx) {
   const builtin = await loader.import('cordis:probeBuiltin');
   ctx.provide('loaderImportResult', {
     importType: typeof loader.import,
+    entriesType: typeof loader.entries,
+    entriesValue: [...loader.entries()].map((entry) => entry.id),
     packageValue: loader.unwrapExports(imported)?.value,
     builtinValue: builtin?.value,
     located: loader.locate(ctx.fiber),
@@ -1914,6 +1916,8 @@ export async function apply(ctx) {
                 .0,
             json!({
                 "importType": "function",
+                "entriesType": "function",
+                "entriesValue": [],
                 "packageValue": "imported-profile-package",
                 "builtinValue": "builtin-value",
                 "located": "uses-loader",
