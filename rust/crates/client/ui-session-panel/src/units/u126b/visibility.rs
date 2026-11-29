@@ -203,6 +203,9 @@ impl SessionPanelState {
     /// Attach a probe. It enters without room, exactly as a browser probe does
     /// before the first resize observation (or permanently when no observer exists).
     pub fn attach_probe(&mut self, session_id: &str, probe: &str) {
+        if self.owners.get(probe).is_some_and(|owner| owner != session_id) {
+            self.detach_probe(probe);
+        }
         self.report(Some(session_id), probe, Some(false));
     }
 
@@ -384,6 +387,19 @@ mod tests {
         state.set_probe_width("main", 1.0);
         assert!(Rc::ptr_eq(&probes, &state.probes()));
         assert!(Rc::ptr_eq(&dockable, &state.dockable()));
+    }
+
+    #[test]
+    fn reattaching_a_probe_moves_the_toggle_to_the_new_session() {
+        let mut state = SessionPanelState::default();
+        state.attach_probe("a", "main");
+        state.toggle("a");
+        state.attach_probe("b", "main");
+        assert_eq!(state.visibility_snapshot().overlay, None);
+        assert!(!state.dockable().contains_key("a"));
+        assert_eq!(state.dockable().get("b"), Some(&false));
+        state.toggle("b");
+        assert_eq!(state.visibility_snapshot().overlay.as_deref(), Some("b"));
     }
 
     #[test]
