@@ -1,5 +1,6 @@
 //! Running Turn clock and whale-tail indicator.
 
+use dsh_client_ui_primitives::units::u131b::text_shimmer;
 use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div, img, px};
 use dsh_ui_prelude::{ActiveTheme, Locale};
 
@@ -39,10 +40,26 @@ pub fn render_running_whale_tail(cx: &App) -> AnyElement {
 }
 
 /// Show live elapsed time after the current Turn's content without announcing ticks.
+/// The compatibility entry keeps motion enabled for hosts that have not yet
+/// propagated a reduced-motion fact.
 pub fn render_running_status(
     start_time_ms: Option<i64>,
     now_ms: i64,
     holding: bool,
+    locale: Locale,
+    cx: &App,
+) -> AnyElement {
+    render_running_status_with_motion(start_time_ms, now_ms, holding, false, locale, cx)
+}
+
+/// Exact running row presentation with the host's reduced-motion fact. Active
+/// text uses the shared shimmer primitive; reduced motion suppresses its sweep
+/// while retaining the selectable base label.
+pub fn render_running_status_with_motion(
+    start_time_ms: Option<i64>,
+    now_ms: i64,
+    holding: bool,
+    reduced_motion: bool,
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
@@ -80,7 +97,7 @@ pub fn render_running_status(
                 .mt(px(4.0))
                 .h(px(28.0 + delta))
                 .child(render_running_whale_tail(cx))
-                .child(div().min_w_0().child(label)),
+                .child(text_shimmer(label, true, reduced_motion, cx)),
         )
         .into_any_element()
 }

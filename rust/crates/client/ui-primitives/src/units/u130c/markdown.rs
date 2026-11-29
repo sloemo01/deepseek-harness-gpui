@@ -70,21 +70,7 @@ pub struct InlineMarkdown {
 
 /// Whether a filesystem prefix makes a Markdown destination unambiguously local.
 pub fn is_explicit_file_path(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    if value.starts_with('/') || value.starts_with('\\') {
-        return true;
-    }
-    if value.starts_with("./")
-        || value.starts_with(".\\")
-        || value.starts_with("../")
-        || value.starts_with("..\\")
-    {
-        return true;
-    }
-    bytes.len() >= 3
-        && bytes[0].is_ascii_alphabetic()
-        && bytes[1] == b':'
-        && (bytes[2] == b'/' || bytes[2] == b'\\')
+    crate::units::u146c::is_explicit_file_path(value)
 }
 
 fn url_scheme(value: &str) -> Option<String> {
@@ -103,77 +89,32 @@ fn url_scheme(value: &str) -> Option<String> {
     }
 }
 
-/// Normalize a URI enough for scheme and route security decisions without
-/// silently accepting embedded ASCII whitespace or control characters.
+/// Normalize a destination exactly as `normalizeUri` does before the renderer
+/// makes scheme and image-route decisions. The active Markdown surface shares
+/// the direct renderer's implementation rather than approximating URL escaping.
 pub fn normalize_uri(value: &str) -> String {
-    value
-        .chars()
-        .filter(|ch| !matches!(ch, '\t' | '\n' | '\r'))
-        .collect()
+    crate::units::u133c::uri::normalize_uri(value)
 }
 
 /// External links reject executable and embedded-document protocols. Relative
 /// and fragment-only destinations are inert in the native renderer.
 pub fn sanitize_url(url: &str) -> String {
-    if is_explicit_file_path(url) {
-        return String::new();
-    }
-    let Some(scheme) = url_scheme(url) else {
-        return String::new();
-    };
-    if matches!(scheme.as_str(), "javascript" | "vbscript" | "data" | "blob") {
-        String::new()
-    } else {
-        url.to_owned()
-    }
+    crate::units::u133c::uri::sanitize_url(url)
 }
 
 pub fn remote_image_url(url: &str) -> Option<String> {
-    matches!(url_scheme(url)?.as_str(), "http" | "https").then(|| url.to_owned())
+    crate::units::u133c::uri::remote_image_url(url)
 }
 
-pub const DESKTOP_MEDIA_ROUTES: [&str; 3] = [
-    "dsh-app://app/api/file?",
-    "dsh-app://app/api/plugin-market/detail-file?",
-    "dsh-app://app/api/plugin-manager/detail-file?",
-];
+pub const DESKTOP_MEDIA_ROUTES: [&str; 3] = crate::units::u133c::uri::DESKTOP_MEDIA_ROUTES;
 
 pub fn vocabulary_image_url(url: &str) -> Option<String> {
-    if let Some(scheme) = url_scheme(url) {
-        if matches!(scheme.as_str(), "http" | "https" | "blob" | "data") {
-            return Some(url.to_owned());
-        }
-    }
-    DESKTOP_MEDIA_ROUTES
-        .iter()
-        .any(|route| url.starts_with(route))
-        .then(|| url.to_owned())
+    crate::units::u133c::uri::vocabulary_image_url(url)
 }
 
 /// Tag a Host file-route image URL with its mount's load number.
 pub fn fresh_image_url(url: &str, load: u64) -> String {
-    let Some(scheme_end) = url.find("://") else {
-        return url.to_owned();
-    };
-    let after_host = &url[scheme_end + 3..];
-    let Some(slash) = after_host.find('/') else {
-        return url.to_owned();
-    };
-    let path_end = after_host[slash..]
-        .find(['?', '#'])
-        .map_or(after_host.len(), |index| slash + index);
-    if !after_host[slash..path_end].ends_with("/api/file") {
-        return url.to_owned();
-    }
-    let fragment_at = url.find('#');
-    let without_fragment = fragment_at.map_or(url, |index| &url[..index]);
-    let fragment = fragment_at.map_or("", |index| &url[index..]);
-    let separator = if without_fragment.contains('?') {
-        "&"
-    } else {
-        "?"
-    };
-    format!("{without_fragment}{separator}load={load}{fragment}")
+    crate::units::u133c::uri::fresh_image_url(url, load)
 }
 
 pub fn image_source(
@@ -181,14 +122,7 @@ pub fn image_source(
     path_images: Option<&MarkdownPathImages>,
     load: u64,
 ) -> Option<String> {
-    let normalized = normalize_uri(url);
-    let sanitized = sanitize_url(&normalized);
-    if let Some(remote) = remote_image_url(&sanitized) {
-        return Some(remote);
-    }
-    let rewritten = path_images.and_then(|resolve| resolve(url))?;
-    let allowed = vocabulary_image_url(&rewritten)?;
-    Some(fresh_image_url(&allowed, load))
+    crate::units::u133c::uri::image_source(url, path_images.map(Rc::as_ref), load)
 }
 
 /// One decoded local Markdown file destination and its optional first line.
@@ -198,113 +132,14 @@ pub struct MarkdownFileLink {
     pub line: Option<u64>,
 }
 
-fn percent_decode_path(value: &str) -> Option<String> {
-    let bytes = value.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] != b'%' {
-            decoded.push(bytes[at]);
-            at += 1;
-            continue;
-        }
-        if at + 2 >= bytes.len() {
-            return None;
-        }
-        let hex = |byte: u8| -> Option<u8> {
-            match byte {
-                b'0'..=b'9' => Some(byte - b'0'),
-                b'a'..=b'f' => Some(byte - b'a' + 10),
-                b'A'..=b'F' => Some(byte - b'A' + 10),
-                _ => None,
-            }
-        };
-        decoded.push(hex(bytes[at + 1])? * 16 + hex(bytes[at + 2])?);
-        at += 3;
-    }
-    String::from_utf8(decoded).ok()
-}
-
-fn decimal_suffix(destination: &str) -> Option<(&str, u64, Option<u64>)> {
-    for (colon, _) in destination.match_indices(':') {
-        let suffix = &destination[colon + 1..];
-        if suffix.is_empty() || !suffix.as_bytes()[0].is_ascii_digit() {
-            continue;
-        }
-        let numeric = |part: &str| {
-            if part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit()) {
-                None
-            } else {
-                part.parse::<u64>().ok()
-            }
-        };
-        if let Some(line) = numeric(suffix) {
-            return Some((&destination[..colon], line, None));
-        }
-        if let Some((first, last)) = suffix.split_once('-')
-            && let (Some(line), Some(end)) = (numeric(first), numeric(last))
-        {
-            return Some((&destination[..colon], line, Some(end)));
-        }
-        if let Some((first, column)) = suffix.split_once(':')
-            && numeric(first).is_some()
-            && numeric(column).is_some()
-        {
-            return numeric(first).map(|line| (&destination[..colon], line, None));
-        }
-    }
-    None
-}
-
 /// Decode an explicit local file destination with `#Lx[-Ly]` or `:x[-y]`,
 /// `:x:y` suffixes. Query-bearing, fragment-only, malformed-percent, control,
 /// and non-file absolute URLs are rejected exactly at this boundary.
 pub fn parse_file_link(value: &str) -> Option<MarkdownFileLink> {
-    let hash = value.find('#');
-    let destination = hash.map_or(value, |index| &value[..index]);
-    if destination.contains('?') {
-        return None;
-    }
-    let mut path = percent_decode_path(destination)?;
-    if path.is_empty() || path.chars().any(|ch| ch.is_control() || ch == '\u{7f}') {
-        return None;
-    }
-    if !is_explicit_file_path(&path) && url_scheme(&path).is_some() {
-        return None;
-    }
-    let mut line = None;
-    if hash.is_none()
-        && let Some((base, first, end)) = decimal_suffix(destination)
-    {
-        if let Some(base) = percent_decode_path(base) {
-            path = base;
-        }
-        let final_line = end.unwrap_or(first);
-        if first >= 1 && final_line >= first {
-            line = Some(first);
-        }
-    } else if let Some(hash) = hash {
-        let fragment = &value[hash + 1..];
-        if let Some(body) = fragment.strip_prefix('L') {
-            let parsed = match body.split_once("-L") {
-                Some((first, end)) => match (first.parse::<u64>(), end.parse::<u64>()) {
-                    (Ok(first), Ok(end)) => Some((first, end)),
-                    _ => None,
-                },
-                None => body.parse::<u64>().ok().map(|first| (first, first)),
-            };
-            if let Some((first, end)) = parsed
-                && first >= 1
-                && end >= first
-            {
-                line = Some(first);
-            }
-        }
-    }
-    if path.is_empty() {
-        return None;
-    }
-    Some(MarkdownFileLink { path, line })
+    crate::units::u146c::parse_file_link(value).map(|link| MarkdownFileLink {
+        path: link.path,
+        line: link.line,
+    })
 }
 
 /// The complete inline-code value when it is exactly an absolute HTTP(S) URL.
@@ -1336,6 +1171,9 @@ mod tests {
             sanitize_url("https://example.com/x"),
             "https://example.com/x"
         );
+        assert_eq!(normalize_uri("https://x.com/a b"), "https://x.com/a%20b");
+        assert_eq!(normalize_uri("https://x.com/你"), "https://x.com/%E4%BD%A0");
+        assert_eq!(normalize_uri("https://x.com/a%20b"), "https://x.com/a%20b");
         assert!(is_explicit_file_path("./README.md"));
         assert!(is_explicit_file_path("C:\\docs\\a.md"));
     }
@@ -1379,6 +1217,20 @@ mod tests {
         assert_eq!(parse_file_link("https://example.com/a"), None);
         assert_eq!(parse_file_link("./a?x"), None);
         assert_eq!(parse_file_link("./a%ZZ"), None);
+        assert_eq!(
+            parse_file_link("./a.md:0"),
+            Some(MarkdownFileLink {
+                path: "./a.md".to_owned(),
+                line: None,
+            })
+        );
+        assert_eq!(
+            parse_file_link("./a.md:8-4"),
+            Some(MarkdownFileLink {
+                path: "./a.md".to_owned(),
+                line: None,
+            })
+        );
         assert_eq!(
             inline_code_http_url("https://example.com"),
             Some("https://example.com")

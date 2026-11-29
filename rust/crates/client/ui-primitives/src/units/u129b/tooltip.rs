@@ -150,7 +150,8 @@ pub fn place_tooltip(input: TooltipPlacementInput) -> TooltipPlacement {
 }
 
 /// Shared suppression state for nested tooltip owners. Descendant owners call
-/// `set_active`; ancestors read `suppressed` exactly as the React context value did.
+/// `set_active` on the ancestor channel; the owner reads its own descendant
+/// channel while rendering, matching the React context provider/consumer split.
 #[derive(Clone, Default)]
 pub struct TooltipSuppression {
     active: Rc<RefCell<usize>>,
@@ -483,6 +484,7 @@ pub struct TooltipView {
     only_when_clipped: bool,
     clipped: Option<Rc<dyn Fn() -> bool>>,
     suppression: Option<TooltipSuppression>,
+    descendants: TooltipSuppression,
     show_generation: u64,
     host: PrimitiveHostFacts,
 }
@@ -519,6 +521,7 @@ impl TooltipView {
             only_when_clipped,
             clipped: None,
             suppression: None,
+            descendants: TooltipSuppression::default(),
             show_generation: 0,
             host: PrimitiveHostFacts::default(),
         }
@@ -550,14 +553,25 @@ impl TooltipView {
         self
     }
 
+    /// Attach the ancestor suppression channel. Nested anchors receive
+    /// [`Self::descendant_suppression`], never this inbound channel; consuming
+    /// the inbound channel here would suppress the bubble by its own visibility.
     pub fn with_suppression(mut self, suppression: TooltipSuppression) -> Self {
         self.suppression = Some(suppression);
         self
     }
 
+    /// The channel nested tooltip owners announce through while this owner is
+    /// visible. Clone it into the child owner's `with_suppression`.
+    pub fn descendant_suppression(&self) -> TooltipSuppression {
+        self.descendants.clone()
+    }
+
     pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
         self.cancel_show();
+        let was_visible = self.model.visible;
         self.model.set_disabled(disabled);
+        self.sync_announcement(was_visible);
         cx.notify();
     }
 
@@ -576,7 +590,9 @@ impl TooltipView {
 
     pub fn blur(&mut self, cx: &mut Context<Self>) {
         self.cancel_show();
+        let was_visible = self.model.visible;
         self.model.blur();
+        self.sync_announcement(was_visible);
         cx.notify();
     }
 
@@ -585,7 +601,9 @@ impl TooltipView {
             return false;
         }
         self.cancel_show();
+        let was_visible = self.model.visible;
         self.model.dismiss();
+        self.sync_announcement(was_visible);
         cx.notify();
         true
     }
@@ -600,6 +618,18 @@ impl TooltipView {
         }
     }
 
+    /// Balance ancestor notification with visibility transitions. Every exit
+    /// path — pointer leave, ordinary click, disable, blur, Escape/Tab, and
+    /// unmount — must withdraw the descendant suppression it raised; otherwise
+    /// the enclosing tooltip remains suppressed forever.
+    fn sync_announcement(&self, was_visible: bool) {
+        match (was_visible, self.model.visible) {
+            (false, true) => self.announce(true),
+            (true, false) => self.announce(false),
+            _ => {}
+        }
+    }
+
     fn show(&mut self, cx: &mut Context<Self>) {
         if self.model.disabled {
             return;
@@ -607,8 +637,9 @@ impl TooltipView {
         if self.only_when_clipped && !self.clipped.as_ref().is_some_and(|probe| probe()) {
             return;
         }
+        let was_visible = self.model.visible;
         if self.model.show() {
-            self.announce(true);
+            self.sync_announcement(was_visible);
             cx.notify();
         }
     }
@@ -635,9 +666,7 @@ impl TooltipView {
     fn withdraw(&mut self, cx: &mut Context<Self>) {
         let was_visible = self.model.visible;
         self.model.withdraw();
-        if was_visible {
-            self.announce(false);
-        }
+        self.sync_announcement(was_visible);
         cx.notify();
     }
 }
@@ -652,11 +681,7 @@ impl Drop for TooltipView {
 
 impl Render for TooltipView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let suppressed = self
-            .suppression
-            .as_ref()
-            .is_some_and(TooltipSuppression::suppressed)
-            || self.model.suppressed;
+        let suppressed = self.descendants.suppressed() || self.model.suppressed;
         let visible = self.model.visible && !self.model.disabled && !suppressed;
         let mut root = div()
             .id("tooltip-anchor")
@@ -671,7 +696,9 @@ impl Render for TooltipView {
                     }
                 } else {
                     this.cancel_show();
+                    let was_visible = this.model.visible;
                     this.model.pointer_leave();
+                    this.sync_announcement(was_visible);
                     cx.notify();
                 }
             }))
@@ -684,7 +711,9 @@ impl Render for TooltipView {
             )
             .on_click(cx.listener(|this, _, _, cx| {
                 this.cancel_show();
+                let was_visible = this.model.visible;
                 this.model.click();
+                this.sync_announcement(was_visible);
                 cx.notify();
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
@@ -848,5 +877,42 @@ mod tests {
         assert!(placement.overflow);
         assert_eq!(placement.left, 12.0);
         assert_eq!(placement.top, 12.0);
+    }
+
+    #[test]
+    fn suppression_channels_are_directional_and_balanced() {
+        let ancestor = TooltipSuppression::default();
+        let owner = TooltipView::new(
+            Rc::new(|| div().into_any_element()),
+            "label",
+            TooltipSide::Right,
+            TooltipAlign::Center,
+            0,
+            0,
+            8.0,
+            false,
+            None,
+            false,
+            false,
+        )
+        .with_suppression(ancestor.clone());
+        let descendant_channel = owner.descendant_suppression();
+        descendant_channel.set_active(true);
+        assert!(descendant_channel.suppressed());
+        assert!(!ancestor.suppressed());
+        descendant_channel.set_active(false);
+        assert!(!descendant_channel.suppressed());
+    }
+
+    #[test]
+    fn suppression_count_tracks_overlapping_descendants() {
+        let channel = TooltipSuppression::default();
+        channel.set_active(true);
+        channel.set_active(true);
+        assert!(channel.suppressed());
+        channel.set_active(false);
+        assert!(channel.suppressed());
+        channel.set_active(false);
+        assert!(!channel.suppressed());
     }
 }
