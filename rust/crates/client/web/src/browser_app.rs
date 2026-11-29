@@ -13767,7 +13767,7 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
             <div class="st-overlay" role="presentation">
                 <div class="st-mask" aria-hidden="true" on:click=close></div>
                 <div class="st-panel" data-modal-root role="dialog" aria-modal="true" aria-labelledby="st-title" data-shortcut-modal="settings" tabindex="-1">
-                    <div class="st-navTitle" id="st-title" tabindex="-1">{move || settings_copy(&state.locale.get(), "settings", "title")}</div>
+                    <div class="st-navTitle" id="st-title" tabindex="-1"><span style="display: contents">{move || settings_copy(&state.locale.get(), "settings", "title")}</span></div>
                     <nav class="st-nav"><div class="st-navList">
                         <SettingsNavButton state=state section=SettingsSectionId::General icon=settings_icon(16).into_any()/>
                         <SettingsNavButton state=state section=SettingsSectionId::Models icon=data_icon(16).into_any()/>
@@ -13775,7 +13775,7 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                         <SettingsNavButton state=state section=SettingsSectionId::AgentPresets icon=agent_preset_icon(16).into_any()/>
                         <SettingsNavButton state=state section=SettingsSectionId::RemoteConnection icon=remote_connection_icon(16).into_any()/>
                     </div></nav>
-                    <div class="st-header"><div class="st-actions"><button type="button" class="st-openDocument" on:click=open_document>{move || settings_copy(&state.locale.get(), "settings", "openDocument")}</button></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
+                    <div class="st-header"><div class="st-actions"><button type="button" class="st-openDocument" on:click=open_document>{move || settings_copy(&state.locale.get(), "settings", "openDocument")}</button></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel"><span style="display: contents">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></span></button></div>
                     <div class="st-options">
                         <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
                             <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
@@ -15751,7 +15751,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 ));
               }
             }></div>
-            <Show when=empty><div class="ib-placeholder">{move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" })}</div></Show>
+            <Show when=empty><div class="ib-placeholder"><span style="display: contents">{move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" })}</span></div></Show>
           </div></div>
           <div class="ib-row">
             <div class="ib-tools"><button type="button" class="ib-add" aria-label=move || copy_value(&locale.get(), "conversation:input.commands") aria-haspopup="listbox" aria-expanded=move || state.composer_menu.get().is_some_and(|menu| menu.trigger == '/').to_string() on:mousedown=move |event| event.prevent_default() on:click=move |_| {
