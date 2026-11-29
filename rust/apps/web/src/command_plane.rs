@@ -27,7 +27,7 @@ use dsh_api_session_controller::units::u002::catalog::{
 use dsh_api_session_controller::units::u002::commands::{
     AgentDefaultModelFacade, AttachmentFailure, CommandLogger, CommandProjectionFacade,
     FileUploadFacade, ForkSeedFacade, ForkSessionQueryFacade, LlmCommandFacade,
-    PromptUploadBinding, StoredImage, WorkspaceFacade, WorkspaceRegistryFacade,
+    PromptUploadBinding, SessionTitleFacade, StoredImage, WorkspaceFacade, WorkspaceRegistryFacade,
 };
 use dsh_api_session_controller::units::u002::composer::ModelApiKeyResolver;
 use dsh_api_session_controller::units::u002::composition::NativeSessionServices;
@@ -626,6 +626,60 @@ impl CommandProjectionFacade for RuntimeProjections {
     }
 }
 
+/// Host registration adapter of the canonical `modelSelection` projection.
+/// The fold, wire view, and validation boundaries live in the owner crate
+/// `ui-model-selection` (`u142b`); this unit only adapts the registry's JSON
+/// contract, exactly as the oracle's agent-loop service registers
+/// `modelSelectionProjectionDefinition` at init. Clients consume only the
+/// wire view `{lastUsed, next}` and never re-fold history.
+pub struct ModelSelectionProjectionUnit;
+
+impl SessionProjection for ModelSelectionProjectionUnit {
+    fn id(&self) -> &str {
+        dsh_client_ui_model_selection::units::u142b::MODEL_SELECTION_PROJECTION_KEY
+    }
+
+    fn version(&self) -> u32 {
+        dsh_client_ui_model_selection::units::u142b::MODEL_SELECTION_STATE_VERSION
+    }
+
+    fn initial_state(&self) -> Value {
+        dsh_client_ui_model_selection::units::u142b::model_selection_projection_initial_json()
+    }
+
+    fn apply(&self, state: &Value, event: &ProjectionEvent) -> Value {
+        dsh_client_ui_model_selection::units::u142b::apply_model_selection_projection_json(
+            state,
+            event.kind.as_str(),
+            &event.data,
+        )
+    }
+
+    fn validate_state(&self, state: &Value) -> bool {
+        dsh_client_ui_model_selection::units::u142b::model_selection_state_wire_valid(state)
+    }
+
+    fn validate_view(&self, view: &Value) -> bool {
+        dsh_client_ui_model_selection::units::u142b::model_selection_projection_wire_valid(view)
+    }
+
+    fn has_wire_view(&self) -> bool {
+        true
+    }
+
+    fn wire_view(&self, state: &Value) -> Option<Value> {
+        Some(
+            dsh_client_ui_model_selection::units::u142b::model_selection_projection_wire_view_json(
+                state,
+            ),
+        )
+    }
+
+    fn wire_summary(&self) -> bool {
+        dsh_client_ui_model_selection::units::u142b::MODEL_SELECTION_PROJECTION_SUMMARY
+    }
+}
+
 /// Central-registry adapter of the oracle's continuation projection. The pure
 /// fold lives in `u010b`; this unit only adapts the registry's JSON state and
 /// event vocabulary, exactly as the oracle registers
@@ -807,6 +861,7 @@ pub fn command_plane_services(
     turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
     route: ComposedModelRoute,
     default_cwd: String,
+    titles: Option<Arc<dyn SessionTitleFacade>>,
 ) -> (NativeSessionServices, CommandPlaneShared) {
     let host = Arc::new(OnceLock::new());
     let fallback_selection = ModelSelection {
@@ -846,7 +901,7 @@ pub fn command_plane_services(
         )),
         default_model,
         logger: Arc::new(TracingCommandLogger),
-        titles: None,
+        titles,
         attachments: Arc::new(StoreAttachments::new(attachments)),
         file_uploads: Arc::new(UploadPlaneFileUploads {
             uploads,
