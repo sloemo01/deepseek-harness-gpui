@@ -7007,6 +7007,10 @@ body {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+  pointer-events: none;
+}
+
+.rs-panel[data-sidebar-right-open] .rs-panelBody {
   pointer-events: auto;
 }
 
