@@ -2242,8 +2242,8 @@ const workerEvents = {
     return dispatch();
   },
   on(name, listener, options) {
-    const dispose = registerEventListener(name, listener, options, currentActivation?.ctx ?? null);
-    if (currentActivation) currentActivation.disposers.push(dispose);
+    const dispose = registerEventListener(name, listener, options, activationContext.getStore()?.ctx ?? null);
+    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
     return dispose;
   },
   once(name, listener, options) {
@@ -2285,24 +2285,25 @@ function scheduleInjectCallback(pending) {
   // not race with sibling injections.
   queueMicrotask(() => {
     if (pending.activation && !pending.activation.active) return;
-    const previous = currentActivation;
-    if (pending.activation) currentActivation = pending.activation;
-    try {
-      const result = pending.callback(Object.create(pending.ctx));
-      if (result && typeof result.then === 'function') {
-        // Oracle inject bodies may be async fibers. Their eventual rejection is
-        // a plugin activation diagnostic, never a worker-process fatal
-        // unhandled rejection: one plugin must not take every other plugin's
-        // live callbacks down with it.
-        Promise.resolve(result).catch((error) => {
-          writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
-        });
+    // AsyncLocalStorage carries the owning activation across every await and
+    // timer spawned inside the body, so deferred captures attribute to the
+    // same fiber instead of depending on synchronous global-restore timing.
+    activationContext.run(pending.activation ?? null, () => {
+      try {
+        const result = pending.callback(Object.create(pending.ctx));
+        if (result && typeof result.then === 'function') {
+          // Oracle inject bodies may be async fibers. Their eventual rejection is
+          // a plugin activation diagnostic, never a worker-process fatal
+          // unhandled rejection: one plugin must not take every other plugin's
+          // live callbacks down with it.
+          Promise.resolve(result).catch((error) => {
+            writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+          });
+        }
+      } catch (error) {
+        writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
       }
-    } catch (error) {
-      writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
-    } finally {
-      currentActivation = previous;
-    }
+    });
   });
 }
 
@@ -2705,7 +2706,7 @@ const llmStreamStates = new Map();
 const webUpgradeCallbacks = new Map();
 let nextCallbackId = 1;
 let nextLlmStreamId = 1;
-let currentActivation = null;
+const activationContext = new AsyncLocalStorage();
 const invocationContext = new AsyncLocalStorage();
 const pendingHostInvocations = new Map();
 let nextHostInvocationId = 1;
@@ -2788,7 +2789,7 @@ function makeToolsProjection() {
       const callbackId = `tool-cb-${nextCallbackId++}`;
       toolCallbacks.set(callbackId, definition);
       registrations.set(definition.name, { definition, callbackId });
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.toolCaptures.push({
           callbackId,
@@ -3093,7 +3094,7 @@ function makeSessionProjectionsProjection() {
         }
         return Promise.resolve();
       };
-      if (currentActivation) currentActivation.disposers.push(release);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(release);
       const handle = {
         async dispose() { await release(); },
         stateOf(session) {
@@ -3124,13 +3125,13 @@ function makeSessionProjectionsProjection() {
     onChanged(listener) {
       listeners.add(listener);
       const dispose = () => { listeners.delete(listener); };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     onEventChanged(listener) {
       eventListeners.add(listener);
       const dispose = () => { eventListeners.delete(listener); };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     snapshot(session, keys) {
@@ -3339,7 +3340,7 @@ function makeSystemPromptProjection() {
       if (map.get(item.name) === item) map.delete(item.name);
       changed();
     };
-    if (currentActivation) currentActivation.disposers.push(dispose);
+    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
     return dispose;
   };
   const resolveText = async (text, input) => {
@@ -3367,7 +3368,7 @@ function makeSystemPromptProjection() {
       const dispose = registerNamed(sections, 'section', spec);
       const callbackId = `prompt-cb-${nextCallbackId++}`;
       promptCallbacks.set(callbackId, spec);
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.promptSectionCaptures.push({
           callbackId,
@@ -3402,7 +3403,7 @@ function makeSystemPromptProjection() {
         if (variables.get(name) === registration) variables.delete(name);
         changed();
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     getSectionOrder(key) {
@@ -3431,7 +3432,7 @@ function makeSystemPromptProjection() {
     onChanged(listener) {
       listeners.add(listener);
       const dispose = () => listeners.delete(listener);
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     async assemble(input = {}) {
@@ -3484,7 +3485,7 @@ function makeSystemPromptProjection() {
         promptCallbacks.delete(callbackId);
         changed();
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       changed();
       return dispose;
     },
@@ -3525,7 +3526,7 @@ function captureWebRoute(kind, path, route, resourceStyle, auth) {
   // conservative projection is 'required' so admission never widens beyond
   // what the selector could have decided.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   const capture = {
     callbackId,
     kind,
@@ -3570,7 +3571,7 @@ function captureWebUpgrade(path, route, auth) {
   // rule defaults to 'required' and a function selector projects to the
   // conservative 'required' because it cannot cross the bridge.
   const capturedAuth = typeof auth === 'string' ? auth : 'required';
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   if (activation) {
     activation.webUpgradeCaptures.push({
       callbackId,
@@ -3589,7 +3590,7 @@ function captureWebUpgrade(path, route, auth) {
 function captureWebIndexTap(transform) {
   const callbackId = `web-index-tap-cb-${nextCallbackId++}`;
   webIndexTapCallbacks.set(callbackId, transform);
-  const activation = currentActivation;
+  const activation = activationContext.getStore();
   if (activation) {
     activation.webIndexTapCaptures.push({ callbackId });
     activation.disposers.push(() => {
@@ -3973,7 +3974,7 @@ function makeLlmProjection() {
         notifyAdapterTopology('llm/disposeAdapter', { callbackId });
         emitAdaptersUpdated();
       };
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.llmAdapterCaptures.push(record.capture);
         activation.disposers.push(dispose);
@@ -4027,9 +4028,9 @@ function makeLlmProjection() {
         held = [];
         emitAdaptersUpdated();
       };
-      if (currentActivation) {
-        currentActivation.llmDirectoryCaptures.push(capture);
-        currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) {
+        activationContext.getStore().llmDirectoryCaptures.push(capture);
+        activationContext.getStore().disposers.push(dispose);
       }
       const handle = () => dispose();
       handle.replace = (next) => {
@@ -4052,7 +4053,7 @@ function makeLlmProjection() {
       const dispose = () => {
         if (discoveries.get(settingsNs) === discover) discoveries.delete(settingsNs);
       };
-      if (currentActivation) currentActivation.disposers.push(dispose);
+      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
       return dispose;
     },
     async discoverModels(settingsNs, request, signal) {
@@ -5339,7 +5340,21 @@ async function handleActivate(params) {
         webRouteCaptures: activation.webRouteCaptures,
         webIndexTapCaptures: activation.webIndexTapCaptures,
         webUpgradeCaptures: activation.webUpgradeCaptures,
+        llmAdapterCaptures: activation.llmAdapterCaptures,
+        llmDirectoryCaptures: activation.llmDirectoryCaptures,
       };
+      // A nested fiber belongs to the owner's activation frame: while the
+      // owner is uncommitted the child's captures travel inside the same
+      // frame, and once the owner commits the child's registrations commit
+      // live exactly like the owner's own post-commit registrations. The
+      // commit flag therefore delegates to the owner; without it every nested
+      // capture takes the frame path forever (silently dropped once the frame
+      // has been reported) and every nested disposal skips the native
+      // topology disposal, orphaning the mirrored route so later invocations
+      // fail with "unknown web route callback".
+      Object.defineProperty(childActivation, 'committed', {
+        get: () => activation.committed,
+      });
       const childPendingEffects = [];
       const childLogger = createLoggerService({
         fallbackName: () => resolveFiberDisplayName(childFiber, nestedPlugin?.name ?? resolvedName),
@@ -5534,9 +5549,7 @@ async function handleActivate(params) {
       if (!Array.isArray(activation.children)) activation.children = [];
       activation.children.push(disposeChild);
 
-      const childReady = (async () => {
-        const previous = currentActivation;
-        currentActivation = childActivation;
+      const childReady = (async () => activationContext.run(childActivation, async () => {
         try {
           childFiber.state = FIBER_STATE.LOADING;
           const resolvedConfig = await validateConfig(config);
@@ -5553,10 +5566,8 @@ async function handleActivate(params) {
           childFiber.state = FIBER_STATE.FAILED;
           await disposeChild();
           throw error;
-        } finally {
-          currentActivation = previous;
         }
-      })();
+      }))();
       // cordis reports abandoned fiber failures through the runtime instead of
       // crashing the process. Keep the returned thenable rejecting for callers
       // that observe it, but mark one copy handled and retain diagnostics.
@@ -5793,9 +5804,10 @@ async function handleActivate(params) {
 
   try {
     let applyResult;
-    const previous = currentActivation;
-    currentActivation = activation;
-    try {
+    // The activation owns every capture whose registering call descends from
+    // this apply, including continuations after the body's own awaits;
+    // oracle registrations commit against the fiber regardless of timing.
+    activationContext.run(activation, () => {
       if (typeof plugin === 'function') {
         if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
           applyResult = plugin.apply(proxiedCtx, resolvedConfig);
@@ -5810,9 +5822,7 @@ async function handleActivate(params) {
       } else {
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }
-    } finally {
-      currentActivation = previous;
-    }
+    });
     await applyResult;
     if (pendingEffects.length > 0) {
       await Promise.all(pendingEffects);
