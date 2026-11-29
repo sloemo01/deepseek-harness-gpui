@@ -148,6 +148,7 @@ impl WorkspaceRegistryFacade for BackendWorkspaceRegistry {
 /// reports exactly what the turn pipeline can execute, so availability checks
 /// and prompt admission stay truthful instead of advertising routes nothing
 /// can serve.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComposedModelRoute {
     pub provider: String,
     pub model: String,
