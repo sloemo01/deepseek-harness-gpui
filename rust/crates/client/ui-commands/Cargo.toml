@@ -9,3 +9,4 @@ publish = false
 dsh-prelude = { path = "../../prelude" }
 dsh-client-ui-input-trigger = { path = "../ui-input-trigger" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-util-text-search = { path = "../../util/text-search" }
