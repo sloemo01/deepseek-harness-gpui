@@ -351,18 +351,25 @@ impl PluginManager {
         Ok(leaf_rows(&compose_entries(&[rows])))
     }
 
-    /// Read current plugins. Without a host inventory snapshot this returns the
-    /// injected empty inventory rather than inventing live module state.
-    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
-        let rows = self.composed_profile_rows()?;
-        let inventory = if let Some(facade) = &self.inventory_facade {
+    /// Current Loader-projection rows before management patch addressing.
+    /// The inventory facade owns freshness; this read keeps no second cache.
+    /// Without a host inventory snapshot this returns the injected empty
+    /// inventory rather than inventing live module state.
+    pub fn inventory_entries(&self) -> Vec<PluginInfo> {
+        if let Some(facade) = &self.inventory_facade {
             facade.plugin_inventory()
         } else {
             self.inventory
                 .lock()
                 .map(|rows| rows.clone())
                 .unwrap_or_default()
-        };
+        }
+    }
+
+    /// Read current plugins with oracle management patch addressing.
+    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
+        let rows = self.composed_profile_rows()?;
+        let inventory = self.inventory_entries();
         Ok(inventory
             .into_iter()
             .map(|mut entry| {
@@ -1847,6 +1854,51 @@ pub trait PluginInventoryFacade: Send + Sync {
     fn plugin_inventory(&self) -> Vec<PluginInfo>;
 }
 
+/// Loader-backed inventory projection. The Loader service already owns the
+/// bounded entry table; this facade translates it at each read and retains no
+/// snapshot cache of its own.
+struct LoaderPluginInventoryFacade {
+    loader: dsh_vendor_loader::units::u101b::LoaderService,
+    packages: Option<Arc<dsh_boot_app_boot::units::u093d::PluginPackages>>,
+    parent_url: Option<String>,
+}
+
+impl PluginInventoryFacade for LoaderPluginInventoryFacade {
+    fn plugin_inventory(&self) -> Vec<PluginInfo> {
+        let entries = self.loader.entries();
+        let disabled_groups = entries
+            .iter()
+            .filter(|entry| entry.is_tree && entry.disabled)
+            .map(|entry| format!("{}:", entry.id))
+            .collect::<Vec<_>>();
+        entries
+            .into_iter()
+            .filter(|entry| !entry.is_tree)
+            .map(|entry| {
+                let group_disabled = disabled_groups
+                    .iter()
+                    .any(|prefix| entry.id.starts_with(prefix));
+                let meta = self
+                    .packages
+                    .as_ref()
+                    .zip(self.parent_url.as_deref())
+                    .and_then(|(packages, parent)| packages.meta_of(&entry.name, parent))
+                    .and_then(|meta| serde_json::to_value(meta).ok());
+                PluginInfo {
+                    entry_id: entry.id,
+                    module_name: entry.name,
+                    meta,
+                    enabled: !entry.disabled && !group_disabled,
+                    fiber_phase: entry.fiber_live.then_some(PluginFiberPhase::Active),
+                    diagnostic: None,
+                    patch_id: None,
+                    read_only_reason: None,
+                }
+            })
+            .collect()
+    }
+}
+
 /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
 /// this narrow interface lets production construction prove presence while test
 /// or embedding owners supply the exact runtime they own.
@@ -2131,7 +2183,19 @@ impl Plugin for PluginManagerPlugin {
         if let Some(hmr) = hmr {
             manager = manager.with_hmr(hmr);
         }
-        if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory") {
+        if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
+            let packages =
+                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+            let parent_url = url::Url::from_directory_path(&profile.dir)
+                .ok()
+                .map(|url| url.to_string());
+            manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {
+                loader: (*loader).clone(),
+                packages,
+                parent_url,
+            }));
+        } else if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory")
+        {
             manager = manager.with_inventory_facade(inventory.as_ref().clone());
         }
         let manager = Arc::new(manager);
