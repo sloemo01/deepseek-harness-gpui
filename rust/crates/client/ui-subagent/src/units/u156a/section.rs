@@ -1,6 +1,7 @@
 //! Session-panel subagents section, progress phrase, and running indicator.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{AnyElement, App, Context, Entity, Render, Window, div, px};
@@ -10,6 +11,13 @@ use dsh_ui_prelude::{ActiveTheme, FocusRing, InputModality, icon};
 use super::copy::SubagentCopy;
 use super::model::*;
 use super::tree::{CatalogActions, CatalogTreeView};
+
+/// `font-variant-numeric: tabular-nums` on the oracle text family.
+fn tabular_font(cx: &App) -> dsh_ui_prelude::gpui::Font {
+    let mut font = dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+    font.features = dsh_ui_prelude::gpui::FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
+    font
+}
 
 /// Data passed to the Session panel's fold factory.
 pub struct FoldProps {
@@ -248,6 +256,7 @@ impl Render for SubagentsProgressView {
             .whitespace_nowrap()
             .text_ellipsis()
             .text_color(p.alias_label_tertiary)
+            .font(tabular_font(cx))
             .text_size(px(12.0))
             .line_height(px(18.0))
             .child(self.progress.clone())
