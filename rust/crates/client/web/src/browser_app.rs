@@ -12676,26 +12676,10 @@ async fn load_plugins_inventory(state: ShellState) {
             state.plugins_entries.set(Vec::new());
         }
         _ => {
-            let mut rows = inventory_entries.clone();
-            if rows.is_empty() {
-                rows = inventory
-                    .get("agentPresets")
-                    .and_then(Value::as_array)
-                    .and_then(|presets| {
-                        presets
-                            .iter()
-                            .find(|preset| plugin_bool(preset, "isDefault"))
-                            .or_else(|| presets.first())
-                    })
-                    .and_then(|preset| preset.get("rows"))
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-            }
-            state.plugins_entries.set(rows.clone());
-            state
-                .plugins_bundles
-                .set(Some(rows.iter().map(plugin_inventory_package).collect()));
+            // The oracle client renders only what `pluginManager` answers;
+            // it never synthesizes package cards from raw inventory rows.
+            state.plugins_entries.set(Vec::new());
+            state.plugins_bundles.set(Some(Vec::new()));
         }
     }
     state.plugins_loading.set(false);
@@ -13873,7 +13857,10 @@ fn plugin_header_part(bar: &web_sys::HtmlElement, name: &str) -> Option<web_sys:
 
 fn plugin_header_snapshot(
     clone: &web_sys::HtmlElement,
-) -> (f64, std::collections::HashMap<&'static str, PluginHeaderBox>) {
+) -> (
+    f64,
+    std::collections::HashMap<&'static str, PluginHeaderBox>,
+) {
     let head = clone
         .query_selector("header")
         .ok()
@@ -13908,7 +13895,10 @@ fn plugin_header_snapshot(
 fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
     use std::cell::RefCell;
     use std::rc::Rc;
-    let Some(body) = bar.parent_element().and_then(|parent| parent.dyn_into::<web_sys::HtmlElement>().ok()) else {
+    let Some(body) = bar
+        .parent_element()
+        .and_then(|parent| parent.dyn_into::<web_sys::HtmlElement>().ok())
+    else {
         return Box::new(|| {});
     };
     struct Shared {
@@ -13977,7 +13967,9 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
                     }
                 }
             }
-            let paint = shared_ref.compact_height.max(shared_ref.rest_height - offset);
+            let paint = shared_ref
+                .compact_height
+                .max(shared_ref.rest_height - offset);
             bar.style()
                 .set_property("--plugin-header-paint-height", &format!("{paint}px"))
                 .ok();
@@ -13996,7 +13988,10 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
             }
             let scrollbar_width = (body.offset_width() - body.client_width()) as f64;
             body.style()
-                .set_property("--plugin-page-scrollbar-width", &format!("{scrollbar_width}px"))
+                .set_property(
+                    "--plugin-page-scrollbar-width",
+                    &format!("{scrollbar_width}px"),
+                )
                 .ok();
             let Some(clone_node) = bar
                 .clone_node_with_deep(true)
@@ -14050,7 +14045,10 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
                 let mut to = compact.1.get(name).copied().unwrap_or(from);
                 let mut clip = None;
                 if name == "intro" || (name == "title" && has_tabs) {
-                    to = PluginHeaderBox { y: -from.height, ..from };
+                    to = PluginHeaderBox {
+                        y: -from.height,
+                        ..from
+                    };
                     if name == "intro" && !has_tabs {
                         if let Some(title) = compact_title {
                             let clip_start = (from.y - title.y - title.height).max(0.0);
@@ -14087,13 +14085,19 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
                 .set_property("--plugin-header-rest-height", &format!("{rest_height}px"))
                 .ok();
             bar.style()
-                .set_property("--plugin-header-compact-height", &format!("{compact_height}px"))
+                .set_property(
+                    "--plugin-header-compact-height",
+                    &format!("{compact_height}px"),
+                )
                 .ok();
             bar.style()
                 .set_property("--plugin-header-travel", &format!("{distance}px"))
                 .ok();
             body.style()
-                .set_property("--plugin-header-scroll-padding", &format!("{}px", compact_height + 8.0))
+                .set_property(
+                    "--plugin-header-scroll-padding",
+                    &format!("{}px", compact_height + 8.0),
+                )
                 .ok();
             bar.set_attribute("data-natural", "").ok();
             {
@@ -14118,7 +14122,8 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
             measure();
         }) as Box<dyn FnMut()>
     });
-    let resize_observer = web_sys::ResizeObserver::new(resize_callback.as_ref().unchecked_ref()).ok();
+    let resize_observer =
+        web_sys::ResizeObserver::new(resize_callback.as_ref().unchecked_ref()).ok();
     if let Some(observer) = &resize_observer {
         observer.observe(&body);
     }
@@ -14134,13 +14139,16 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
         .ok()
         .flatten()
         .and_then(|header| {
-            let observer = web_sys::MutationObserver::new(mutation_callback.as_ref().unchecked_ref()).ok()?;
+            let observer =
+                web_sys::MutationObserver::new(mutation_callback.as_ref().unchecked_ref()).ok()?;
             let init = web_sys::MutationObserverInit::new();
             init.set_child_list(true);
             init.set_character_data(true);
             init.set_subtree(true);
             init.set_attributes(true);
-            init.set_attribute_filter(&js_sys::Array::of1(&wasm_bindgen::JsValue::from_str("hidden")));
+            init.set_attribute_filter(&js_sys::Array::of1(&wasm_bindgen::JsValue::from_str(
+                "hidden",
+            )));
             observer.observe_with_options(&header, &init).ok()?;
             Some(observer)
         });
@@ -14167,7 +14175,10 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
         .map(|document| document.fonts());
     if let Some(fonts) = &fonts_target {
         fonts
-            .add_event_listener_with_callback("loadingdone", fonts_callback.as_ref().unchecked_ref())
+            .add_event_listener_with_callback(
+                "loadingdone",
+                fonts_callback.as_ref().unchecked_ref(),
+            )
             .ok();
     }
 
@@ -14179,15 +14190,25 @@ fn attach_plugin_header(bar: &web_sys::HtmlElement) -> Box<dyn FnOnce()> {
         if let Some(observer) = mutation_observer {
             observer.disconnect();
         }
-        body.remove_event_listener_with_callback("scroll", scroll_callback.as_ref().unchecked_ref())
-            .ok();
+        body.remove_event_listener_with_callback(
+            "scroll",
+            scroll_callback.as_ref().unchecked_ref(),
+        )
+        .ok();
         if let Some(fonts) = &fonts_target {
             fonts
-                .remove_event_listener_with_callback("loadingdone", fonts_callback.as_ref().unchecked_ref())
+                .remove_event_listener_with_callback(
+                    "loadingdone",
+                    fonts_callback.as_ref().unchecked_ref(),
+                )
                 .ok();
         }
-        body.style().remove_property("--plugin-header-scroll-padding").ok();
-        body.style().remove_property("--plugin-page-scrollbar-width").ok();
+        body.style()
+            .remove_property("--plugin-header-scroll-padding")
+            .ok();
+        body.style()
+            .remove_property("--plugin-page-scrollbar-width")
+            .ok();
         resize_callback.forget();
         mutation_callback.forget();
         scroll_callback.forget();
@@ -14200,7 +14221,8 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
     let locale = state.locale;
     let refresh = move |_| spawn_plugins_reload(state);
     let plugin_bar_ref = NodeRef::<leptos::html::Div>::new();
-    let plugin_header_dispose: StoredValue<Option<Box<dyn FnOnce()>>, LocalStorage> = StoredValue::new_local(None);
+    let plugin_header_dispose: StoredValue<Option<Box<dyn FnOnce()>>, LocalStorage> =
+        StoredValue::new_local(None);
     Effect::new(move |_| {
         let Some(element) = plugin_bar_ref.get() else {
             return;
