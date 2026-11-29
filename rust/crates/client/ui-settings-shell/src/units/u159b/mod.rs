@@ -107,19 +107,9 @@ pub struct ShellCardState {
 }
 
 fn format_number(value: Option<f64>) -> String {
-    match value {
-        Some(v) if v == 0.0 => "0".into(),
-        Some(v) if v.abs() >= 1e21 || v.abs() < 1e-6 => {
-            let exp = format!("{v:e}");
-            if let Some((base, e)) = exp.split_once('e').filter(|(_, e)| !e.starts_with('-')) {
-                format!("{base}e+{e}")
-            } else {
-                exp
-            }
-        }
-        Some(v) => v.to_string(),
-        None => String::new(),
-    }
+    value.map_or_else(String::new, |value| {
+        ryu_js::Buffer::new().format(value).to_owned()
+    })
 }
 
 fn ecmascript_whitespace(ch: char) -> bool {
@@ -139,6 +129,57 @@ fn ecmascript_whitespace(ch: char) -> bool {
     )
 }
 
+fn parse_power_of_two_radix(digits: &str, radix: u32) -> Option<f64> {
+    let digit_bits = radix.trailing_zeros();
+    let mut significand = 0u64;
+    let mut significand_bits = 0u32;
+    let mut extra_bits = 0u64;
+    let mut round = false;
+    let mut sticky = false;
+    for digit in digits.chars() {
+        let digit = u64::from(digit.to_digit(radix)?);
+        for bit_index in (0..digit_bits).rev() {
+            let bit = (digit >> bit_index) & 1;
+            if significand_bits == 0 {
+                if bit == 0 {
+                    continue;
+                }
+                significand = 1;
+                significand_bits = 1;
+                continue;
+            }
+            if significand_bits < 53 {
+                significand = (significand << 1) | bit;
+                significand_bits += 1;
+            } else {
+                if extra_bits == 0 {
+                    round = bit != 0;
+                } else {
+                    sticky |= bit != 0;
+                }
+                extra_bits += 1;
+            }
+        }
+    }
+    if significand_bits == 0 {
+        return Some(0.);
+    }
+    if round && (sticky || significand & 1 != 0) {
+        significand += 1;
+        if significand == 1u64 << 53 {
+            significand >>= 1;
+            extra_bits += 1;
+        }
+    }
+    let width = 64 - significand.leading_zeros();
+    let exponent = extra_bits.checked_add(u64::from(width - 1))?;
+    if exponent > 1023 {
+        return Some(f64::INFINITY);
+    }
+    let fraction = (significand << (53 - width)) & ((1u64 << 52) - 1);
+    Some(f64::from_bits(((exponent + 1023) << 52) | fraction))
+}
+
 fn parse_number(text: &str) -> Option<Operation> {
     let trimmed = text.trim_matches(ecmascript_whitespace);
     if trimmed.is_empty() {
@@ -155,9 +196,7 @@ fn parse_number(text: &str) -> Option<Operation> {
         if digits.is_empty() {
             return None;
         }
-        digits.chars().try_fold(0.0, |acc, d| {
-            Some(acc * f64::from(radix) + f64::from(d.to_digit(radix)?))
-        })?
+        parse_power_of_two_radix(digits, radix)?
     } else {
         trimmed.parse::<f64>().ok()?
     };
@@ -848,6 +887,24 @@ mod tests {
         assert_eq!(format_number(Some(0.0000001)), "1e-7");
         assert_eq!(format_number(Some(1e21)), "1e+21");
         assert_eq!(format_number(Some(-1e21)), "-1e+21");
+        assert_eq!(
+            format_number(Some(f64::from_bits(0xc2322400ce518400))),
+            "-77913443921.51562"
+        );
+        assert_eq!(format_number(Some(5e-324)), "5e-324");
+        assert_eq!(
+            format_number(Some(1.7976931348623157e308)),
+            "1.7976931348623157e+308"
+        );
+
+        let Some(Operation::Set(tie_down)) = parse_number("0x20000000000001") else {
+            panic!("hex integer parses")
+        };
+        assert_eq!(tie_down.to_bits(), 0x4340000000000000);
+        let Some(Operation::Set(tie_up)) = parse_number("0x20000000000003") else {
+            panic!("hex integer parses")
+        };
+        assert_eq!(tie_up.to_bits(), 0x4340000000000002);
     }
 
     #[test]

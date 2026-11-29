@@ -104,16 +104,21 @@ pub fn parse_capacity(input: &str) -> Option<f64> {
     })
 }
 
+/// ECMAScript `String(number)` for values copied between drafts and wire data.
+pub(crate) fn js_number_string(value: f64) -> String {
+    ryu_js::Buffer::new().format(value).to_owned()
+}
+
 /// Display an integral capacity using K/M only for exact multiples.
 pub fn format_capacity(value: f64) -> String {
     if value > 0.0 && value.fract() == 0.0 {
         for (scale, suffix) in [(1_000_000.0, "M"), (1_000.0, "K")] {
             if value % scale == 0.0 {
-                return format!("{}{suffix}", value / scale);
+                return format!("{}{suffix}", js_number_string(value / scale));
             }
         }
     }
-    value.to_string()
+    js_number_string(value)
 }
 
 /// GPUI reports DOM arrow keys in lowercase arrow form; map the two oracle
@@ -322,7 +327,19 @@ pub fn change_effort(entries: &mut EffortEntries, index: usize, to: String, fixe
 
 #[cfg(test)]
 mod tests {
-    use super::reorder_key_delta;
+    use super::{format_capacity, reorder_key_delta};
+
+    #[test]
+    fn capacity_formatting_is_ecmascript_string_conversion() {
+        assert_eq!(format_capacity(256_000.0), "256K");
+        assert_eq!(format_capacity(2_000_000.0), "2M");
+        assert_eq!(
+            format_capacity(f64::from_bits(0xc2322400ce518400)),
+            "-77913443921.51562"
+        );
+        assert_eq!(format_capacity(1e21), "1000000000000000M");
+        assert_eq!(format_capacity(f64::NAN), "NaN");
+    }
 
     #[test]
     fn arrow_keys_match_gpui_key_names() {
