@@ -142,6 +142,13 @@ impl RpcRouter {
         self.gateway.as_ref()
     }
 
+    /// Whether one unary endpoint is registered on this router. Coverage
+    /// assertions use this structural check instead of invoking endpoints
+    /// whose real effects (pickers, workspace mutation) a test must not trigger.
+    pub fn has_endpoint(&self, endpoint: &str) -> bool {
+        self.endpoints.contains_key(endpoint)
+    }
+
     pub fn register(
         &mut self,
         endpoint: impl Into<String>,
