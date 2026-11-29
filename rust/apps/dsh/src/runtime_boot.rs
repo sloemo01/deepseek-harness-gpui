@@ -1809,6 +1809,7 @@ mod tests {
             None,
             Some(registry),
             Some(test_permission_facts(&composition, &project, &home).await),
+            None,
         )
         .await
         .expect("desktop remote composition installs");
