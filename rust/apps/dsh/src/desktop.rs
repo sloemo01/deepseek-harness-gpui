@@ -23,7 +23,7 @@ use dsh_host::{
 };
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use std::path::PathBuf;
-use std::{process::ExitCode, sync::Arc};
+use std::{io, process::ExitCode, sync::Arc};
 use tokio::{
     io::BufReader,
     net::unix::{OwnedReadHalf, OwnedWriteHalf},
@@ -122,13 +122,55 @@ async fn wait_for_boot(
     }
 }
 
+fn validate_control_socket(fd: i32) -> io::Result<()> {
+    let mut stat = unsafe { std::mem::zeroed::<libc::stat>() };
+    if unsafe { libc::fstat(fd, &mut stat) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if stat.st_mode & libc::S_IFMT != libc::S_IFSOCK {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("inherited descriptor {fd} is not a socket"),
+        ));
+    }
+    let mut address = unsafe { std::mem::zeroed::<libc::sockaddr_storage>() };
+    let mut length = size_of::<libc::sockaddr_storage>() as libc::socklen_t;
+    if unsafe {
+        libc::getsockname(
+            fd,
+            &mut address as *mut _ as *mut libc::sockaddr,
+            &mut length,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    if i32::from(address.ss_family) != libc::AF_UNIX {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("inherited descriptor {fd} is not a Unix-domain socket"),
+        ));
+    }
+    Ok(())
+}
+
 pub async fn run(
     signals: crate::Signals,
     runtime_dir: Option<PathBuf>,
     project_dir: Option<PathBuf>,
 ) -> anyhow::Result<ExitCode> {
-    // SAFETY: the desktop shell installs a socket we own at this fd; nothing
-    // else in this process uses it.
+    // Validate before taking ownership: when a broken launcher leaves fd 3
+    // absent, tokio may legitimately allocate that number for its own kqueue.
+    // Treating that descriptor as the channel would double-close the runtime
+    // driver and abort a worker with EBADF while polling.
+    validate_control_socket(control::transport::CHILD_CONTROL_FD).map_err(|error| {
+        anyhow::anyhow!(
+            "desktop control channel is unavailable at fd {}: {error}",
+            control::transport::CHILD_CONTROL_FD
+        )
+    })?;
+    // SAFETY: validation above proves the shell-installed Unix socket exists;
+    // the launcher contract makes this process its sole Rust owner.
     let stream = unsafe { control::transport::adopt(control::transport::CHILD_CONTROL_FD) }
         .map_err(|error| anyhow::anyhow!("desktop control channel is unavailable: {error}"))?;
     let (read, write) = stream.into_split();
@@ -496,5 +538,40 @@ async fn next_message(
                 }
             }
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::validate_control_socket;
+    use std::os::fd::AsRawFd;
+
+    #[test]
+    fn control_socket_validation_rejects_absent_non_socket_and_non_unix_descriptors() {
+        assert!(validate_control_socket(-1).is_err());
+
+        let file = tempfile::tempfile().unwrap();
+        let error = validate_control_socket(file.as_raw_fd()).unwrap_err();
+        assert!(error.to_string().contains("is not a socket"));
+
+        let tcp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let error = validate_control_socket(tcp.as_raw_fd()).unwrap_err();
+        assert!(error.to_string().contains("is not a Unix-domain socket"));
+    }
+
+    #[test]
+    fn control_socket_validation_accepts_a_unix_socketpair() {
+        let (_parent, child) = std::os::unix::net::UnixStream::pair().unwrap();
+        validate_control_socket(child.as_raw_fd()).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn control_socket_validation_rejects_a_kqueue_without_owning_it() {
+        let kqueue = unsafe { libc::kqueue() };
+        assert!(kqueue >= 0);
+        let error = validate_control_socket(kqueue).unwrap_err();
+        assert!(error.to_string().contains("is not a socket"));
+        assert_eq!(unsafe { libc::close(kqueue) }, 0);
     }
 }
