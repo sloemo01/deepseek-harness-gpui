@@ -5303,6 +5303,13 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
             let updated_at = session.updated_at;
             let archived = archived_ids.iter().any(|id| id == &session.id);
             let pinned = pinned_ids.iter().any(|id| id == &session.id);
+            let approval_session = session.id.clone();
+            let awaiting_approval = Memo::new(move |_| {
+                !archived && state.pending_interactions.with(|items| items.iter().any(|item| {
+                    matches!(item, BrowserPendingInteraction::Approval(approval)
+                        if approval.agent_id == approval_session)
+                }))
+            });
             view! {
               <div class=move || {
                   let selected = state.session_id.get().as_deref() == Some(selected_id.as_str());
@@ -5344,7 +5351,13 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                     }
                   }
                 }>
-                <span class="wr-slot">{(!archived && running).then(|| state_dot("ongoing"))}</span>
+                <span class="wr-slot" aria-label=move || awaiting_approval.get().then(|| copy_value(&locale.get(), "workspace:status.waitingApproval"))>
+                  {move || if awaiting_approval.get() {
+                    Some(state_dot("warning"))
+                  } else {
+                    (!archived && running).then(|| state_dot("ongoing"))
+                  }}
+                </span>
                 <span class="wr-title" on:dblclick=move |event| {
                   if blank || archived {
                     return;
@@ -5358,7 +5371,11 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                   }));
                 }>{display_title.clone()}</span>
                 {(!blank).then(|| view! {
-                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
+                  <span class="wr-rowResting"><span class=move || if awaiting_approval.get() { "wr-time" } else { "wr-time wr-timestamp" } aria-hidden=move || awaiting_approval.get().then_some("true")>{move || if awaiting_approval.get() {
+                    copy_value(&locale.get(), "workspace:status.compact.approval")
+                  } else {
+                    relative_time_label(updated_at, &locale.get())
+                  }}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
                   <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
                     event.stop_propagation();
                     if action_id.is_empty() {
