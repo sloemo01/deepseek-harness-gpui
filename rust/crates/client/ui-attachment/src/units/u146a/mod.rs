@@ -4,6 +4,7 @@
 //! listeners. This unit keeps the behavioral decisions platform-neutral here and
 //! isolates GPUI composition in `view.rs`.
 
+mod artwork;
 mod copy;
 mod view;
 
