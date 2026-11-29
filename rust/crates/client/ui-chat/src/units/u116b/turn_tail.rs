@@ -3,8 +3,8 @@
 use dsh_ui_prelude::gpui::prelude::*;
 use std::collections::BTreeMap;
 
-use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, div, px};
 use dsh_ui_prelude::Locale;
+use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, div, px};
 
 use crate::units::u115a::model::{
     AssistantBlock, AssistantChatData, ChatNode, ChatNodeData, TurnTailChatData,
