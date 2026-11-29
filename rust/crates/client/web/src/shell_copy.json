@@ -420,6 +420,16 @@
       "ru": "Выберите предустановку агента для вашей новой задачи",
       "pt": "Escolha a predefinição de agente para sua nova tarefa"
     },
+    "headerHint": {
+      "en": "The agent preset chosen when this task started",
+      "zh": "本任务的 Agent 预设，在任务开始时确定",
+      "ja": "このタスクの開始時に選択されたエージェントプリセット",
+      "es": "El agente preestablecido elegido cuando comenzó esta tarea",
+      "fr": "Le préréglage d'agent choisi au démarrage de cette tâche",
+      "de": "Die Agentenvoreinstellung, die beim Start dieser Aufgabe ausgewählt wurde",
+      "ru": "Предварительная настройка агента, выбранная при запуске этой задачи",
+      "pt": "A predefinição do agente escolhida quando esta tarefa foi iniciada"
+    },
     "presetStandardName": {
       "en": "Standard mode",
       "zh": "标准模式",
