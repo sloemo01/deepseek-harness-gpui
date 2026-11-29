@@ -10,6 +10,7 @@
 pub mod agent_plane_bridge;
 pub mod compatibility;
 mod composition;
+mod deepseek_auth_bridge;
 mod environment;
 mod factories;
 mod host_factories;

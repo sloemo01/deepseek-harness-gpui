@@ -216,6 +216,7 @@ impl JsToolMirror for ToolRegistryMirror {
                             "session": {
                                 "id": session_id,
                                 "workingDirectory": projected_cwd,
+                                "requestContext": session.request_context().ok().flatten(),
                                 "header": {
                                     "id": session_id,
                                     "cwd": header.cwd,
