@@ -211,15 +211,93 @@ pub fn official_on_demand_catalog() -> Vec<OfficialBundleCatalogEntry> {
         OfficialBundleCatalogEntry {
             package_name: "@deepseek-ai/dsh-subagent-claude-code",
             platforms: None,
-            title: HashMap::from([("de", "Claude Code-Subagent"), ("en", "Claude Code subagent"), ("es", "Subagente Claude Code"), ("fr", "Sous-agent Claude Code"), ("ja", "Claude Code サブエージェント"), ("pt", "Claude Code subagente"), ("ru", "Субагент Claude Code"), ("zh", "Claude Code 子智能体")]),
-            description: HashMap::from([("de", "Delegieren Sie eine Aufgabe an Claude Code, indem Sie dessen native Authentifizierung und Einstellungen verwenden."), ("en", "Delegate one task to Claude Code using its native authentication and settings."), ("es", "Delegue una tarea a Claude Code utilizando su autenticación y configuración nativas."), ("fr", "Déléguez une tâche à Claude Code à l’aide de son authentification et de ses paramètres natifs."), ("ja", "Claude Code のネイティブの認証と設定を使用して、単独のタスクを委派します。"), ("pt", "Delegue uma tarefa a Claude Code usando sua autenticação e configurações nativas."), ("ru", "Делегируйте одну задачу Claude Code, используя его встроенную аутентификацию и настройки."), ("zh", "使用 Claude Code 原生认证和设置委派单个任务。")]),
+            title: HashMap::from([
+                ("de", "Claude Code-Subagent"),
+                ("en", "Claude Code subagent"),
+                ("es", "Subagente Claude Code"),
+                ("fr", "Sous-agent Claude Code"),
+                ("ja", "Claude Code サブエージェント"),
+                ("pt", "Claude Code subagente"),
+                ("ru", "Субагент Claude Code"),
+                ("zh", "Claude Code 子智能体"),
+            ]),
+            description: HashMap::from([
+                (
+                    "de",
+                    "Delegieren Sie eine Aufgabe an Claude Code, indem Sie dessen native Authentifizierung und Einstellungen verwenden.",
+                ),
+                (
+                    "en",
+                    "Delegate one task to Claude Code using its native authentication and settings.",
+                ),
+                (
+                    "es",
+                    "Delegue una tarea a Claude Code utilizando su autenticación y configuración nativas.",
+                ),
+                (
+                    "fr",
+                    "Déléguez une tâche à Claude Code à l’aide de son authentification et de ses paramètres natifs.",
+                ),
+                (
+                    "ja",
+                    "Claude Code のネイティブの認証と設定を使用して、単独のタスクを委派します。",
+                ),
+                (
+                    "pt",
+                    "Delegue uma tarefa a Claude Code usando sua autenticação e configurações nativas.",
+                ),
+                (
+                    "ru",
+                    "Делегируйте одну задачу Claude Code, используя его встроенную аутентификацию и настройки.",
+                ),
+                ("zh", "使用 Claude Code 原生认证和设置委派单个任务。"),
+            ]),
             icon: SUBAGENT_ICON,
         },
         OfficialBundleCatalogEntry {
             package_name: "@deepseek-ai/dsh-subagent-codex",
             platforms: None,
-            title: HashMap::from([("de", "Codex-Subagent"), ("en", "Codex subagent"), ("es", "Subagente Codex"), ("fr", "Sous-agent Codex"), ("ja", "Codex サブエージェント"), ("pt", "Codex subagente"), ("ru", "Субагент Codex"), ("zh", "Codex 子智能体")]),
-            description: HashMap::from([("de", "Delegieren Sie eine Aufgabe an Codex, indem Sie dessen native Authentifizierung und Einstellungen verwenden."), ("en", "Delegate one task to Codex using its native authentication and settings."), ("es", "Delegue una tarea a Codex utilizando su autenticación y configuración nativas."), ("fr", "Déléguez une tâche à Codex à l’aide de son authentification et de ses paramètres natifs."), ("ja", "Codex のネイティブの認証と設定を使用して、単独のタスクを委派します。"), ("pt", "Delegue uma tarefa a Codex usando sua autenticação e configurações nativas."), ("ru", "Делегируйте одну задачу Codex, используя его встроенную аутентификацию и настройки."), ("zh", "使用 Codex 原生认证和设置委派单个任务。")]),
+            title: HashMap::from([
+                ("de", "Codex-Subagent"),
+                ("en", "Codex subagent"),
+                ("es", "Subagente Codex"),
+                ("fr", "Sous-agent Codex"),
+                ("ja", "Codex サブエージェント"),
+                ("pt", "Codex subagente"),
+                ("ru", "Субагент Codex"),
+                ("zh", "Codex 子智能体"),
+            ]),
+            description: HashMap::from([
+                (
+                    "de",
+                    "Delegieren Sie eine Aufgabe an Codex, indem Sie dessen native Authentifizierung und Einstellungen verwenden.",
+                ),
+                (
+                    "en",
+                    "Delegate one task to Codex using its native authentication and settings.",
+                ),
+                (
+                    "es",
+                    "Delegue una tarea a Codex utilizando su autenticación y configuración nativas.",
+                ),
+                (
+                    "fr",
+                    "Déléguez une tâche à Codex à l’aide de son authentification et de ses paramètres natifs.",
+                ),
+                (
+                    "ja",
+                    "Codex のネイティブの認証と設定を使用して、単独のタスクを委派します。",
+                ),
+                (
+                    "pt",
+                    "Delegue uma tarefa a Codex usando sua autenticação e configurações nativas.",
+                ),
+                (
+                    "ru",
+                    "Делегируйте одну задачу Codex, используя его встроенную аутентификацию и настройки.",
+                ),
+                ("zh", "使用 Codex 原生认证和设置委派单个任务。"),
+            ]),
             icon: SUBAGENT_ICON,
         },
     ]
