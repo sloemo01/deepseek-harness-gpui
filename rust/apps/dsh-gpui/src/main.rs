@@ -105,7 +105,7 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
-use dsh_client_ui_conversation::units::u117a::{InputPhase, InputSubmitMode};
+use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
 };
@@ -149,7 +149,12 @@ use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
 };
 use dsh_client_ui_primitives::units::u146c::shortcut_keys as render_shortcut_keys;
-use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
+use dsh_client_ui_reference::units::u147c::{
+    CandidateKind as ReferenceCandidateKind, CandidateRow as ReferenceCandidateRow,
+    FileCandidateInput, Kind as ReferenceKind, RowIcon as ReferenceRowIcon, SessionCandidateInput,
+    Translator as ReferenceTranslator, absolute_mention, crumbs_for, file_candidate,
+    format_mention, next_mention, parse_candidate, session_candidate,
+};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
 use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
 use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
@@ -234,6 +239,7 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
     terminal_status, terminal_visible_rows,
 };
+use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
 use dsh_client_ui_skill::units::u154c::row::{
     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
 };
@@ -750,6 +756,49 @@ struct NativeCommandDescriptor {
     name: String,
     description: String,
     input: Option<NativeCommandInputDescriptor>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeSkillEntry {
+    name: String,
+    description: String,
+    model_invocable: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeSkillCatalog {
+    skills: Vec<NativeSkillEntry>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeFileReferenceCandidate {
+    path: String,
+    kind: ReferenceCandidateKind,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeSessionReferenceCandidate {
+    session_id: String,
+    label: String,
+    display_title: Option<String>,
+    cwd: Option<String>,
+    same_workspace: bool,
+    created_at: i64,
+    mention: String,
+}
+
+/// Live `@` completion generation owned by the shell. Rows are the exact
+/// ui-reference projection; endpoint absence/ failure publishes an empty ready
+/// generation rather than manufacturing browser-side workspace scans.
+#[derive(Clone, Debug)]
+struct NativeReferenceMenu {
+    hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+    generation: u64,
+    loading: bool,
+    drilled: bool,
+    rows: Vec<ReferenceCandidateRow>,
 }
 
 #[derive(Default)]
@@ -3140,6 +3189,8 @@ struct HarnessShell {
     composer_stats_dispatch: StatsPillDispatch,
     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
     command_catalog_loading: BTreeSet<String>,
+    skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+    skill_catalog_loading: BTreeSet<String>,
     command_menu_candidates: Rc<
         RefCell<
             Vec<(
@@ -3149,6 +3200,12 @@ struct HarnessShell {
         >,
     >,
     command_menu_highlight: usize,
+    command_menu_dismissed: Option<(usize, String)>,
+    reference_menu: Rc<RefCell<Option<NativeReferenceMenu>>>,
+    reference_menu_highlight: usize,
+    reference_menu_dismissed: Option<(usize, String)>,
+    reference_menu_drilled: Option<(usize, String)>,
+    reference_menu_generation: u64,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3547,14 +3604,45 @@ impl HarnessShell {
                             this.command_catalog
                                 .get(session_id.as_str())
                                 .and_then(|commands| {
-                                    commands.iter().find(|command| command.name == name)
+                                    commands.iter().find(|command| {
+                                        command.name == name
+                                            || (matches!(
+                                                command.name.as_str(),
+                                                "goal"
+                                                    | "plan"
+                                                    | "feedback"
+                                                    | "compact"
+                                                    | "permission"
+                                                    | "export"
+                                            ) && cx
+                                                .t("command", &format!("token.{}", command.name))
+                                                == name)
+                                    })
                                 })
                                 .cloned()
                         });
                     if let Some(command) = command {
-                        let bare = trimmed == format!("/{}", command.name);
+                        let canonical = format!("/{}", command.name);
+                        let bare = trimmed == canonical
+                            || (matches!(
+                                command.name.as_str(),
+                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                            ) && trimmed
+                                == format!(
+                                    "/{}",
+                                    cx.t("command", &format!("token.{}", command.name))
+                                ));
                         if bare || command.input.is_some() {
-                            this.execute_command_line(trimmed.to_owned(), true, cx);
+                            let separator = trimmed.find(char::is_whitespace);
+                            let args = separator
+                                .map(|index| trimmed[index..].trim_start())
+                                .unwrap_or("");
+                            let line = if args.is_empty() {
+                                canonical
+                            } else {
+                                format!("{canonical} {args}")
+                            };
+                            this.execute_command_line(line, true, cx);
                             return;
                         }
                     }
@@ -4505,8 +4593,16 @@ impl HarnessShell {
             composer_stats_dispatch,
             command_catalog: BTreeMap::new(),
             command_catalog_loading: BTreeSet::new(),
+            skill_catalog: BTreeMap::new(),
+            skill_catalog_loading: BTreeSet::new(),
             command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
             command_menu_highlight: 0,
+            command_menu_dismissed: None,
+            reference_menu: Rc::new(RefCell::new(None)),
+            reference_menu_highlight: 0,
+            reference_menu_dismissed: None,
+            reference_menu_drilled: None,
+            reference_menu_generation: 0,
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -9730,6 +9826,35 @@ impl HarnessShell {
         .detach();
     }
 
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn replace_composer_span(
         &mut self,
         start: usize,
@@ -9746,9 +9871,12 @@ impl HarnessShell {
             return;
         }
         draft.replace_range(start..end, replacement);
+        let caret = start + replacement.len();
         self.composer.update(cx, |bar, cx| {
             bar.editor().update(cx, |input, cx| {
-                input.set_draft(Draft::new(&draft), cx);
+                let mut next = Draft::new(&draft);
+                next.select_to(caret, false);
+                input.set_draft(next, cx);
             });
         });
     }
@@ -9777,6 +9905,42 @@ impl HarnessShell {
     }
 
     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let reference_menu = self.reference_menu.borrow().clone();
+        if let Some(menu) = reference_menu {
+            match key {
+                "escape" => {
+                    self.reference_menu_dismissed =
+                        Some((menu.hit.span.start, menu.hit.query.clone()));
+                    self.reference_menu.replace(None);
+                    self.reference_menu_highlight = 0;
+                    cx.notify();
+                }
+                _ if menu.rows.is_empty() => {}
+                "up" | "down" | "home" | "end" => {
+                    let len = menu.rows.len();
+                    let current = self.reference_menu_highlight.min(len - 1);
+                    self.reference_menu_highlight = match key {
+                        "home" => 0,
+                        "end" => len - 1,
+                        "up" => (current + len - 1) % len,
+                        _ => (current + 1) % len,
+                    };
+                    cx.notify();
+                }
+                "enter" | "tab" => {
+                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+                    let row = menu.rows[index].clone();
+                    self.pick_reference_candidate(
+                        row.clone(),
+                        menu.hit.clone(),
+                        key == "tab" && row.drill,
+                        cx,
+                    );
+                }
+                _ => {}
+            }
+            return;
+        }
         let candidates = self.command_menu_candidates.borrow().clone();
         if candidates.is_empty() {
             return;
@@ -9802,8 +9966,9 @@ impl HarnessShell {
             "escape" => {
                 let index = self.command_menu_highlight.min(candidates.len() - 1);
                 let hit = candidates[index].1.clone();
-                self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+                self.command_menu_dismissed = Some((hit.span.start, hit.query));
                 self.command_menu_highlight = 0;
+                cx.notify();
             }
             _ => {}
         }
@@ -9816,16 +9981,520 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         if command.input.is_some() {
-            self.replace_composer_span(
-                hit.span.start,
-                hit.span.end,
-                &format!("/{} ", command.name),
-                cx,
-            );
+            let shown = if matches!(
+                command.name.as_str(),
+                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+            ) {
+                cx.t("command", &format!("token.{}", command.name))
+                    .to_string()
+            } else {
+                command.name.clone()
+            };
+            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
         } else {
             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
             self.execute_command_line(format!("/{}", command.name), false, cx);
         }
+    }
+
+    fn ensure_reference_menu(
+        &mut self,
+        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+            if self.reference_menu.borrow().is_some() {
+                self.reference_menu.replace(None);
+                self.reference_menu_highlight = 0;
+            }
+            return;
+        }
+        if self
+            .reference_menu_dismissed
+            .as_ref()
+            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+        {
+            self.reference_menu.replace(None);
+            return;
+        }
+        if self
+            .reference_menu
+            .borrow()
+            .as_ref()
+            .is_some_and(|menu| menu.hit == *hit)
+        {
+            return;
+        }
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => {
+                    self.reference_menu.replace(None);
+                    return;
+                }
+            }
+        };
+        self.reference_menu_generation += 1;
+        let generation = self.reference_menu_generation;
+        self.reference_menu_highlight = 0;
+        let drilled = self
+            .reference_menu_drilled
+            .as_ref()
+            .is_some_and(|(start, mention)| {
+                *start == hit.span.start
+                    && mention
+                        .strip_prefix("@\"")
+                        .or_else(|| mention.strip_prefix('@'))
+                        .unwrap_or(mention)
+                        == hit.query
+            });
+        self.reference_menu.replace(Some(NativeReferenceMenu {
+            hit: hit.clone(),
+            generation,
+            loading: true,
+            drilled,
+            rows: Vec::new(),
+        }));
+        let locale = cx.global::<Catalog>().locale();
+        let session_key = session_id.as_str().to_owned();
+        let summaries = self
+            .runtime
+            .read(cx)
+            .sessions
+            .as_ref()
+            .map(|sessions| sessions.list_snapshot().by_id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(id, row)| {
+                (
+                    id.as_str().to_owned(),
+                    (
+                        row.parent_id.map(|parent| parent.as_str().to_owned()),
+                        row.origin,
+                        row.updated_at,
+                    ),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let reference_menu = self.reference_menu.clone();
+        let hit = hit.clone();
+        cx.spawn(async move |this, cx| {
+            let query = hit.query.clone();
+            let files = client
+                .unary_args::<Vec<NativeFileReferenceCandidate>>(
+                    "fileReferences/list",
+                    json!({ "agentId": session_id.clone(), "query": query.clone() }),
+                )
+                .await;
+            let sessions = if hit.quoted {
+                Ok(Vec::new())
+            } else {
+                client
+                    .unary_args::<Vec<NativeSessionReferenceCandidate>>(
+                        "sessionReferenceResolver/candidates",
+                        json!({ "agentId": session_id, "query": query }),
+                    )
+                    .await
+            };
+            let _ = this.update(cx, move |_this, cx| {
+                let current = reference_menu.borrow().as_ref().map(|menu| menu.generation);
+                if current != Some(generation) {
+                    return;
+                }
+                let translator = ReferenceTranslator::new(locale);
+                let with_location =
+                    crumbs_for(&hit.query, hit.quoted, drilled, &translator).is_none();
+                let mut rows = Vec::new();
+                if let Ok(files) = files {
+                    for file in files {
+                        rows.extend(file_candidate(
+                            &FileCandidateInput {
+                                path: &file.path,
+                                kind: file.kind,
+                            },
+                            hit.quoted,
+                            with_location,
+                            &translator,
+                        ));
+                    }
+                }
+                if let Ok(candidates) = sessions {
+                    let now = chrono::Utc::now().timestamp_millis();
+                    let home = std::env::var("HOME").ok();
+                    let mut children = Vec::new();
+                    let mut ordinary = Vec::new();
+                    for candidate in candidates {
+                        let summary = summaries.get(&candidate.session_id);
+                        let child = summary.is_some_and(|(_, origin, _)| {
+                            *origin == Some(api::SessionOrigin::Subagent)
+                        }) && summary.is_some_and(|(parent, _, _)| {
+                            parent.as_deref() == Some(session_key.as_str())
+                        });
+                        let updated_at = summary
+                            .map(|(_, _, updated_at)| *updated_at)
+                            .unwrap_or(candidate.created_at);
+                        let section = if child {
+                            translator.t(
+                                dsh_client_ui_reference::units::u147c::CopyKey::SectionSubagents,
+                            )
+                        } else {
+                            translator
+                                .t(dsh_client_ui_reference::units::u147c::CopyKey::SectionSessions)
+                        };
+                        let row = session_candidate(
+                            &SessionCandidateInput {
+                                mention: &candidate.mention,
+                                cwd: candidate.cwd.as_deref(),
+                                same_workspace: candidate.same_workspace,
+                            },
+                            candidate
+                                .display_title
+                                .as_deref()
+                                .unwrap_or(candidate.label.as_str()),
+                            updated_at,
+                            now,
+                            home.as_deref(),
+                            &section,
+                            &translator,
+                        );
+                        if child {
+                            children.push(row);
+                        } else {
+                            ordinary.push(row);
+                        }
+                    }
+                    rows.extend(children);
+                    rows.extend(ordinary);
+                }
+                rows.truncate(32);
+                if rows.is_empty() {
+                    reference_menu.replace(None);
+                } else if let Some(menu) = reference_menu.borrow_mut().as_mut() {
+                    menu.loading = false;
+                    menu.rows = rows;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn pick_reference_candidate(
+        &mut self,
+        row: ReferenceCandidateRow,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        drill: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let parsed = parse_candidate(Some(&row.value)).and_then(Result::ok);
+        let Some(value) = parsed else { return };
+        let replacement = match value {
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                file_kind,
+                mention,
+                ..
+            } if file_kind == ReferenceCandidateKind::Directory && drill => mention,
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                mention,
+                ..
+            } => {
+                let cwd = self
+                    .runtime
+                    .read(cx)
+                    .active_session_id
+                    .as_ref()
+                    .and_then(|session_id| {
+                        self.runtime
+                            .read(cx)
+                            .sessions
+                            .as_ref()?
+                            .list_snapshot()
+                            .by_id
+                            .get(session_id)
+                            .and_then(|row| row.cwd.clone())
+                    });
+                let mention = absolute_mention(&mention, cwd.as_deref());
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::Session {
+                mention,
+                ..
+            } => {
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+        };
+        self.replace_composer_span(hit.span.start, hit.span.end, &replacement, cx);
+        if drill {
+            self.reference_menu_drilled = Some((hit.span.start, replacement));
+            self.reference_menu_highlight = 0;
+        } else {
+            self.reference_menu_drilled = None;
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+        }
+        cx.notify();
+    }
+
+    fn reference_menu_overlay(
+        &self,
+        menu: NativeReferenceMenu,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        if menu.loading && menu.rows.is_empty() {
+            for width in [0.32_f32, 0.48] {
+                list = list.child(
+                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+                        div()
+                            .h(px(18.0))
+                            .w(relative(width))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_bg_skeleton),
+                    ),
+                );
+            }
+        }
+        let active_index = self.reference_menu_highlight;
+        let mut last_section: Option<String> = None;
+        for (row_index, row) in menu.rows.iter().cloned().enumerate() {
+            if Some(&row.section) != last_section.as_ref() {
+                let first = last_section.is_none();
+                last_section = Some(row.section.clone());
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .min_h(px(23.0))
+                        .px(px(8.0))
+                        .pt(px(5.0))
+                        .pb(px(2.0))
+                        .when(!first, |heading| heading.mt(px(3.0)))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_tertiary)
+                        .child(row.section.clone()),
+                );
+            }
+            let row_shell = shell.clone();
+            let row_hit = menu.hit.clone();
+            let pick_row = row.clone();
+            let drill_shell = shell.clone();
+            let drill_hit = menu.hit.clone();
+            let drill_row = row.clone();
+            let glyph = match row.icon {
+                ReferenceRowIcon::File => "browse-outline",
+                ReferenceRowIcon::Folder => "folder-close",
+                ReferenceRowIcon::Session => "session-outline",
+            };
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("reference-row-{row_index}")))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w_full()
+                    .min_h(px(34.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
+                    .when(row_index == active_index, |element| {
+                        element.bg(p.alias_interactive_bg_hover)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = row_shell.update(cx, |this, cx| {
+                            this.pick_reference_candidate(
+                                pick_row.clone(),
+                                row_hit.clone(),
+                                false,
+                                cx,
+                            );
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(14.0))
+                            .text_color(p.alias_menu_icon)
+                            .child(icon(glyph).size(14.0)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .child(row.name.clone()),
+                    )
+                    .when_some(row.description.clone(), |element, description| {
+                        element.child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_right()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(description),
+                        )
+                    })
+                    .when(row.drill, |element| {
+                        element.child(
+                            div()
+                                .id(SharedString::from(format!("reference-drill-{row_index}")))
+                                .flex_none()
+                                .size(px(18.0))
+                                .rounded(px(radius::XS))
+                                .items_center()
+                                .justify_center()
+                                .text_color(p.alias_menu_icon)
+                                .hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = drill_shell.update(cx, |this, cx| {
+                                        this.pick_reference_candidate(
+                                            drill_row.clone(),
+                                            drill_hit.clone(),
+                                            true,
+                                            cx,
+                                        );
+                                    });
+                                })
+                                .child(icon("chevron-right-outline").size(12.0)),
+                        )
+                    }),
+            );
+        }
+        let translator = ReferenceTranslator::new(locale);
+        let breadcrumbs = crumbs_for(&menu.hit.query, menu.hit.quoted, menu.drilled, &translator)
+            .map(|trail| {
+                let mut children: Vec<AnyElement> = Vec::new();
+                for (index, crumb) in trail.into_iter().enumerate() {
+                    if index > 0 {
+                        children.push(
+                            div()
+                                .flex_none()
+                                .text_color(p.alias_menu_icon)
+                                .child(icon("chevron-right-outline").size(10.0))
+                                .into_any_element(),
+                        );
+                    }
+                    let current = crumb.current;
+                    let crumb_shell = shell.clone();
+                    let crumb_hit = menu.hit.clone();
+                    let row = ReferenceCandidateRow {
+                        name: crumb.label.clone(),
+                        description: None,
+                        icon: ReferenceRowIcon::Folder,
+                        section: String::new(),
+                        value: crumb.value,
+                        drill: true,
+                    };
+                    children.push(
+                        div()
+                            .id(SharedString::from(format!("reference-crumb-{index}")))
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .px(px(5.0))
+                            .py(px(2.0))
+                            .rounded(px(radius::SM))
+                            .text_size(px(11.0))
+                            .line_height(px(16.0))
+                            .text_color(if current {
+                                p.alias_label_primary
+                            } else {
+                                p.alias_label_tertiary
+                            })
+                            .when(!current, |element| {
+                                element.cursor_pointer().hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                            })
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                cx.stop_propagation();
+                                if current {
+                                    return;
+                                }
+                                let _ = crumb_shell.update(cx, |this, cx| {
+                                    this.pick_reference_candidate(
+                                        row.clone(),
+                                        crumb_hit.clone(),
+                                        true,
+                                        cx,
+                                    );
+                                });
+                            })
+                            .child(crumb.label)
+                            .into_any_element(),
+                    );
+                }
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap(px(2.0))
+                    .px(px(3.0))
+                    .pt(px(3.0))
+                    .pb(px(5.0))
+                    .mb(px(2.0))
+                    .border_b(px(0.5))
+                    .border_color(p.alias_border_l1)
+                    .children(children)
+                    .into_any_element()
+            });
+        div()
+            .absolute()
+            .bottom_full()
+            .left_0()
+            .right_0()
+            .mb(px(4.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .when_some(breadcrumbs, |menu, breadcrumbs| menu.child(breadcrumbs))
+            .child(list)
+            .into_any_element()
     }
 
     fn command_menu_overlay(
@@ -9837,8 +10506,6 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
-        let locale = cx.global::<Catalog>().locale();
-        let query = hit.query.to_lowercase();
         let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
             .into_iter()
             .filter(|command| {
@@ -9875,13 +10542,17 @@ impl HarnessShell {
                 };
                 (command, label, description, section)
             })
-            .filter(|(command, label, description, _)| {
-                query.is_empty()
-                    || command.name.to_lowercase().contains(&query)
-                    || label.to_lowercase().contains(&query)
-                    || description.to_lowercase().contains(&query)
-            })
             .collect();
+        if !hit.query.is_empty() {
+            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+                rows,
+                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+                    substring: Vec::new(),
+                },
+            );
+            rows = index.search(&hit.query).into_iter().cloned().collect();
+        }
         rows.sort_by_key(|(command, _, _, _)| {
             if hit.query.is_empty() {
                 match command.name.as_str() {
@@ -9953,6 +10624,15 @@ impl HarnessShell {
             let row_shell = shell.clone();
             let name = command.name.clone();
             let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+            let glyph = match command.name.as_str() {
+                "goal" => Some("goal-outline"),
+                "plan" => Some("plan-outline"),
+                "feedback" => Some("paper-plane-outline"),
+                "compact" => Some("compact-outline"),
+                "permission" => Some("shield-outline"),
+                "export" => Some("download-outline"),
+                _ => None,
+            };
             list = list.child(
                 div()
                     .id(SharedString::from(format!(
@@ -9980,6 +10660,15 @@ impl HarnessShell {
                         let _ = row_shell.update(cx, |this, cx| {
                             this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
                         });
+                    })
+                    .when_some(glyph, |row, glyph| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .size(px(14.0))
+                                .text_color(p.alias_menu_icon)
+                                .child(icon(glyph).size(14.0)),
+                        )
                     })
                     .child(
                         div()
@@ -14976,29 +15665,57 @@ impl HarnessShell {
         let locale = cx.global::<Catalog>().locale();
         let language = locale.code();
         self.ensure_command_catalog(cx);
+        self.ensure_skill_catalog(cx);
         let draft = self.composer_draft_text(cx);
+        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
         let trigger_hit = detect_trigger(
             &draft,
-            draft.len(),
+            caret,
             TriggerGuard {
                 tier: GuardTier::Plain,
             },
         );
-        let slash_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
-            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
-        }) && self
-            .runtime
-            .read(cx)
-            .active_session_id
-            .as_ref()
-            .is_some_and(|session_id| {
-                let key = session_id.as_str();
-                self.command_catalog_loading.contains(key)
-                    || self
-                        .command_catalog
-                        .get(key)
-                        .is_some_and(|commands| !commands.is_empty())
-            });
+        if let Some(hit) = &trigger_hit {
+            self.ensure_reference_menu(hit, cx);
+        } else {
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+            self.reference_menu_dismissed = None;
+            self.reference_menu_drilled = None;
+            self.command_menu_dismissed = None;
+        }
+        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+        }) && self.reference_menu.borrow().is_some();
+        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+            self.command_menu_dismissed
+                .as_ref()
+                .is_some_and(|(start, query)| {
+                    *start == hit.span.start && hit.query.starts_with(query)
+                })
+        });
+        let slash_trigger_open = !command_menu_dismissed
+            && trigger_hit.as_ref().is_some_and(|hit| {
+                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+            })
+            && self
+                .runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .is_some_and(|session_id| {
+                    let key = session_id.as_str();
+                    self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key)
+                        || self
+                            .command_catalog
+                            .get(key)
+                            .is_some_and(|commands| !commands.is_empty())
+                        || self
+                            .skill_catalog
+                            .get(key)
+                            .is_some_and(|skills| !skills.is_empty())
+                });
         let (
             projections,
             session_present,
@@ -15112,6 +15829,36 @@ impl HarnessShell {
             ComposerPlaceholderMode::Hero => "placeholder.hero",
             ComposerPlaceholderMode::Session => "placeholder.default",
         };
+        let command_claim = if draft.starts_with('/') {
+            self.runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+                .and_then(|commands| {
+                    commands.iter().find_map(|command| {
+                        let input = command.input.as_ref()?;
+                        let shown = if matches!(
+                            command.name.as_str(),
+                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                        ) {
+                            cx.t("command", &format!("token.{}", command.name))
+                                .to_string()
+                        } else {
+                            command.name.clone()
+                        };
+                        let token = format!("/{shown} ");
+                        draft.starts_with(&token).then(|| CommandClaim {
+                            name: command.name.clone(),
+                            token,
+                            hint: Some(input.hint.clone()),
+                            attachments: input.attachments.then_some(true),
+                        })
+                    })
+                })
+        } else {
+            None
+        };
         let facts = InputBarFacts {
             live_input: session_present,
             live_keyboard: session_present,
@@ -15122,10 +15869,12 @@ impl HarnessShell {
             queue_len,
             phase: if self.composer_submitting {
                 InputPhase::Sending
+            } else if command_claim.is_some() {
+                InputPhase::Claimed
             } else {
                 InputPhase::Plain
             },
-            claim: None,
+            claim: command_claim,
             inert: !session_present,
             blocked: false,
             removed,
@@ -15139,8 +15888,8 @@ impl HarnessShell {
             continuable_subagent,
             plan_active,
             has_goal,
-            command_menu_open: slash_trigger_open,
-            enter_claimed: slash_trigger_open,
+            command_menu_open: slash_trigger_open || reference_trigger_open,
+            enter_claimed: slash_trigger_open || reference_trigger_open,
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
             workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
@@ -15163,20 +15912,54 @@ impl HarnessShell {
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
         let permission_seat = self.permission_session_picker.clone();
-        let command_menu = trigger_hit
-            .filter(|hit| {
-                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
-            })
-            .and_then(|hit| {
-                let session_id = self.runtime.read(cx).active_session_id.clone()?;
-                let key = session_id.as_str();
-                let loading = self.command_catalog_loading.contains(key);
-                let commands = self.command_catalog.get(key).cloned().unwrap_or_default();
-                if !loading && commands.is_empty() {
-                    return None;
-                }
-                Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
-            });
+        let command_menu = if reference_trigger_open {
+            self.reference_menu
+                .borrow()
+                .clone()
+                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+        } else if !command_menu_dismissed {
+            trigger_hit
+                .filter(|hit| {
+                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+                })
+                .and_then(|hit| {
+                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                    let key = session_id.as_str();
+                    let loading = self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key);
+                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                    if let Some(skills) = self.skill_catalog.get(key) {
+                        for skill in skills {
+                            if commands.iter().any(|command| command.name == skill.name) {
+                                continue;
+                            }
+                            let description = if skill.model_invocable {
+                                skill.description.clone()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    skill_message(locale, SkillKey::UserOnly),
+                                    skill.description
+                                )
+                            };
+                            commands.push(NativeCommandDescriptor {
+                                name: skill.name.clone(),
+                                description,
+                                input: Some(NativeCommandInputDescriptor {
+                                    hint: String::new(),
+                                    attachments: false,
+                                }),
+                            });
+                        }
+                    }
+                    if !loading && commands.is_empty() {
+                        return None;
+                    }
+                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+                })
+        } else {
+            None
+        };
         let command_menu = Rc::new(RefCell::new(command_menu));
         let stats_renderer = stats_pills_dock_slot_renderer(
             activity,
