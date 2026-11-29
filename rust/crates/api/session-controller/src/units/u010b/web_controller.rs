@@ -2,10 +2,10 @@
 
 use crate::units::u003::remote::CancelToken;
 use crate::units::u003::wire::{
-    RemoteFailure, SessionAddress, SessionAssistantStreamBaseline, SessionFollowFrame,
-    SessionFollowRequest, SessionHistoryRecord, SessionId, SessionOrigin,
-    SessionProjectionBaseline, SessionTurnWindow, SessionWireEvent, SessionWireHeader,
-    SubagentMode,
+    AssistantStreamOutcome, RemoteFailure, SessionAddress, SessionAssistantStreamBaseline,
+    SessionAssistantStreamFrame, SessionFollowFrame, SessionFollowRequest, SessionHistoryRecord,
+    SessionId, SessionOrigin, SessionProjectionBaseline, SessionTurnWindow, SessionWireEvent,
+    SessionWireHeader, SubagentMode,
 };
 use crate::units::u010b::assistant_streams::{
     AssistantStreamListener, SessionAssistantStreamsListener,
@@ -143,7 +143,7 @@ pub struct WebSessionObservation {
     pub header: SessionWireHeader,
     pub inherited_event_count: i64,
     pub persisted_event_count: Option<i64>,
-    pub events: Vec<SessionWireEvent>,
+    pub events: Arc<Vec<SessionWireEvent>>,
     pub cursor: i64,
     pub projections: Option<SessionProjectionBaseline>,
     leases: Arc<AtomicUsize>,
@@ -164,7 +164,7 @@ impl WebSessionObservation {
             header,
             inherited_event_count,
             persisted_event_count,
-            events,
+            events: Arc::new(events),
             cursor,
             projections,
             leases: Arc::new(AtomicUsize::new(1)),
@@ -189,7 +189,7 @@ impl Clone for WebSessionObservation {
             header: self.header.clone(),
             inherited_event_count: self.inherited_event_count,
             persisted_event_count: self.persisted_event_count,
-            events: self.events.clone(),
+            events: Arc::clone(&self.events),
             cursor: self.cursor,
             projections: self.projections.clone(),
             leases: Arc::clone(&self.leases),
@@ -204,6 +204,10 @@ impl Drop for WebSessionObservation {
 }
 
 /// Raw history notification buffered before an opening cut is known.
+///
+/// Integrations must use bounded channels for these notifications. `Created`
+/// shares its immutable snapshot through `Arc`, so fan-out does not copy a
+/// cold session prefix once per follower.
 #[derive(Clone, Debug)]
 pub enum WebEventNotification {
     Event {
@@ -214,11 +218,16 @@ pub enum WebEventNotification {
     Created {
         first_live_seq: i64,
         end: i64,
-        events: Vec<SessionWireEvent>,
+        events: Arc<Vec<SessionWireEvent>>,
+    },
+    /// The bounded host queue overflowed or its producer failed. Follow streams
+    /// surface this instead of silently skipping durable sequence numbers.
+    Failed {
+        error: RemoteFailure,
     },
 }
 
-pub type WebEventReceiver = mpsc::UnboundedReceiver<WebEventNotification>;
+pub type WebEventReceiver = mpsc::Receiver<WebEventNotification>;
 
 /// Passive reading and listener construction seam supplied by the host integration.
 #[async_trait]
@@ -329,7 +338,7 @@ pub fn history(
         cursor,
         records: events
             .into_iter()
-            .map(|event| SessionHistoryRecord { event })
+            .map(SessionHistoryRecord::event)
             .collect(),
         has_more,
     })
@@ -464,7 +473,7 @@ pub fn event_item(
             }
             let mut required = next;
             let mut selected = Vec::new();
-            for event in events {
+            for event in events.iter() {
                 if event.seq < start {
                     continue;
                 }
@@ -474,10 +483,11 @@ pub fn event_item(
                     }
                 }
                 required = Some(event.seq + 1);
-                selected.push(event);
+                selected.push(event.clone());
             }
             Ok((selected, required))
         }
+        WebEventNotification::Failed { error } => Err(error),
     }
 }
 
@@ -625,17 +635,46 @@ impl<H: WebHistoryController + ?Sized + 'static> WebController<H> {
                             Err(error) => return Some((Err(error), State::Done)),
                         },
                         Selected::Assistant(Some(item)) => {
-                            return Some((
-                                Ok(SessionFollowFrame::AssistantStream { frame: item.frame }),
-                                State::Opened {
-                                    opening,
-                                    next_required,
-                                    events_open,
-                                    assistant_open,
-                                    signal,
-                                    pending,
-                                },
-                            ));
+                            // Assistant settlement publishes its end frame only
+                            // after the durable commit returns. The two Rust
+                            // channels can otherwise reorder that commit behind
+                            // the end frame; drain the bounded event queue up
+                            // to the settlement seq before exposing either one.
+                            let settlement_seq = match &item.frame {
+                                SessionAssistantStreamFrame::End {
+                                    outcome: AssistantStreamOutcome::Committed { seq, .. },
+                                    ..
+                                } => Some(*seq),
+                                _ => None,
+                            };
+                            if let Some(settlement_seq) = settlement_seq {
+                                while next_required
+                                    .is_some_and(|required| required <= settlement_seq)
+                                {
+                                    let Some(notification) = opening.event_receiver.recv().await
+                                    else {
+                                        return Some((
+                                            Err(internal(
+                                                "session event stream closed before assistant settlement",
+                                            )),
+                                            State::Done,
+                                        ));
+                                    };
+                                    match event_item(notification, next_required) {
+                                        Ok((events, next)) => {
+                                            next_required = next;
+                                            pending.extend(events.into_iter().map(|event| {
+                                                Ok(SessionFollowFrame::Event { event })
+                                            }));
+                                        }
+                                        Err(error) => return Some((Err(error), State::Done)),
+                                    }
+                                }
+                            }
+                            pending.push_back(Ok(SessionFollowFrame::AssistantStream {
+                                frame: item.frame,
+                            }));
+                            continue;
                         }
                     }
                 },

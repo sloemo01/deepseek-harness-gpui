@@ -37,10 +37,9 @@ use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelS
 use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
-    AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
-    SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
-    SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
-    SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+    AssistantStreamOutcome, SESSION_SEARCH_RESULT_LIMIT, SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
+    SessionAddress, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
+    SessionCreateValue, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
@@ -48,6 +47,10 @@ use dsh_api_session_controller::units::u003::wire::{
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+};
+use dsh_api_session_controller::units::u010b::web_controller::{
+    WebController, WebEventNotification, WebEventReceiver, WebHistoryController,
+    WebObservationSource, WebSessionObservation,
 };
 use dsh_api_settings_controller::units::u006b::{
     self as settings_controller, SettingsController, StaticServiceLocator,
@@ -217,6 +220,16 @@ fn serving_failure(
         _ => serde_json::Map::new(),
     };
     RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+fn session_wire_failure(
+    error: RemoteFailure,
+) -> dsh_api_session_controller::units::u003::wire::RemoteFailure {
+    dsh_api_session_controller::units::u003::wire::RemoteFailure::new(
+        error.code,
+        error.message,
+        Value::Object(error.details),
+    )
 }
 
 fn settings_controller_failure(error: settings_controller::RemoteFailure) -> RemoteFailure {
@@ -1946,6 +1959,14 @@ async fn activate_legacy_tooling(
     })
 }
 
+/// One live-session observer installation. The gate serializes the initial
+/// created-history notification before any observer notification so followers
+/// can heal activation-time history without reordering or copying it.
+struct SessionEventForwarding {
+    object_id: u64,
+    _gate: Arc<SyncMutex<()>>,
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1954,7 +1975,7 @@ pub struct BrowserBackend {
     session_cwds: TerminalSessionCwdMap,
     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
-    session_events: broadcast::Sender<(String, SessionWireEvent)>,
+    session_events: broadcast::Sender<(String, WebEventNotification)>,
     control_events: broadcast::Sender<SessionControlFrame>,
     workspace_mutations: Mutex<()>,
     directory_picker: ComposedDirectoryPicker,
@@ -1976,7 +1997,7 @@ pub struct BrowserBackend {
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
-    session_event_objects: SyncMutex<HashMap<String, u64>>,
+    session_event_objects: SyncMutex<HashMap<String, SessionEventForwarding>>,
     account: AccountBackend,
     settings: SettingsBackend,
     shortcuts: BrowserShortcutsBackend,
@@ -2051,6 +2072,114 @@ impl Drop for BrowserBackend {
                 let _ = runtime.close_all().await;
             });
         }
+    }
+}
+
+/// Per-follower committed-event queue. The broadcast hub is already bounded at
+/// 1024 entries; this per-connection bound caps follower memory and converts
+/// overflow into a loud stream failure rather than a silent durable-seq gap.
+const SESSION_FOLLOW_EVENT_QUEUE: usize = 1024;
+
+#[async_trait]
+impl WebHistoryController for BrowserBackend {
+    async fn using_observation(
+        &self,
+        session_id: &WireSessionId,
+        projection: bool,
+        signal: &dsh_api_session_controller::units::u003::remote::CancelToken,
+    ) -> Result<WebSessionObservation, dsh_api_session_controller::units::u003::wire::RemoteFailure>
+    {
+        signal.throw_if_cancelled()?;
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let (source, header, events) =
+            if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
+                (WebObservationSource::Live, agent.header(), agent.events())
+            } else {
+                let (header, events) = self
+                    .read_session(session_id.as_str())
+                    .await
+                    .map_err(session_wire_failure)?;
+                (WebObservationSource::Prepared, header, events)
+            };
+        signal.throw_if_cancelled()?;
+        let cursor = events
+            .last()
+            .map(|event| event.seq.get() as i64)
+            .unwrap_or(-1);
+        let inherited_event_count = find_inherited_event_count(&events).get() as i64;
+        let persisted_event_count = match source {
+            WebObservationSource::Live => None,
+            WebObservationSource::Prepared => Some(events.len() as i64),
+        };
+        let wire_events = events.iter().map(wire_event).collect::<Vec<_>>();
+        let projections = if projection {
+            let facade = self.projection_facade(session_id.as_str(), &header, Arc::new(events));
+            Some(self.projection_baseline(&facade))
+        } else {
+            None
+        };
+        Ok(WebSessionObservation::new(
+            source,
+            wire_header(&header),
+            inherited_event_count,
+            persisted_event_count,
+            wire_events,
+            cursor,
+            projections,
+        ))
+    }
+
+    fn subscribe_events(
+        &self,
+        session_id: &WireSessionId,
+        signal: &dsh_api_session_controller::units::u003::remote::CancelToken,
+    ) -> WebEventReceiver {
+        // Subscribe before installing activation forwarding so the initial
+        // created-history notification is visible to this follower. The shared
+        // broadcast and this per-connection channel are both bounded; overflow
+        // is a protocol failure, never a dropped event.
+        let mut broadcast = self.session_events.subscribe();
+        self.forward_live_session_events(session_id.as_str());
+        let (sender, receiver) = tokio::sync::mpsc::channel(SESSION_FOLLOW_EVENT_QUEUE);
+        let session_key = session_id.as_str().to_owned();
+        let signal = signal.clone();
+        tokio::spawn(async move {
+            loop {
+                let received = tokio::select! {
+                    _ = signal.cancelled() => break,
+                    received = broadcast.recv() => received,
+                };
+                match received {
+                    Ok((id, item)) => {
+                        if id != session_key {
+                            continue;
+                        }
+                        if sender.send(item).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        let _ = sender
+                            .send(WebEventNotification::Failed {
+                                error: dsh_api_session_controller::units::u003::wire::RemoteFailure::internal(
+                                    "session follow stream lagged",
+                                ),
+                            })
+                            .await;
+                        break;
+                    }
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+        receiver
+    }
+
+    fn streams_listener(
+        &self,
+    ) -> Arc<dsh_api_session_controller::units::u010b::assistant_streams::SessionAssistantStreamsListener>
+{
+        self.agent_host.assistant_streams()
     }
 }
 
@@ -2454,7 +2583,10 @@ impl BrowserBackend {
     /// Forward committed events of the exact materialized Session object into
     /// the Host follow stream. The object id guard survives cold close/resume:
     /// a replacement object receives one fresh observer while the live object
-    /// never duplicates its forwarding.
+    /// never duplicates its forwarding. First publication is a created-history
+    /// notification whose snapshot shares one `Arc`; the gate prevents a
+    /// concurrent append from overtaking it, while later duplicate seqs are
+    /// ignored by the central follow transform.
     fn forward_live_session_events(&self, session_id: &str) {
         let id = CoreSessionId::from(session_id);
         let Some(session) = self.runtime.materialized_session(&id) else {
@@ -2462,15 +2594,57 @@ impl BrowserBackend {
         };
         let object_id = session.object_id();
         let mut forwarded = self.session_event_objects.lock().expect("poisoned");
-        if forwarded.get(session_id) == Some(&object_id) {
+        if forwarded
+            .get(session_id)
+            .is_some_and(|forwarding| forwarding.object_id == object_id)
+        {
             return;
         }
+        let gate = Arc::new(SyncMutex::new(()));
+        let observer_gate = Arc::clone(&gate);
         let sender = self.session_events.clone();
         let key = session_id.to_owned();
-        let _observer = session.observe(Arc::new(move |event| {
-            let _ = sender.send((key.clone(), wire_event(event)));
-        }));
-        forwarded.insert(session_id.to_owned(), object_id);
+        {
+            let _gate = gate.lock().expect("session forwarding gate poisoned");
+            let _observer = session.observe(Arc::new(move |event| {
+                let _gate = observer_gate
+                    .lock()
+                    .expect("session forwarding gate poisoned");
+                let _ = sender.send((
+                    key.clone(),
+                    WebEventNotification::Event {
+                        event: wire_event(event),
+                    },
+                ));
+            }));
+            let first_live_seq = session.first_live_seq().get() as i64;
+            let events = Arc::new(
+                session
+                    .events_from(first_live_seq as usize, usize::MAX)
+                    .iter()
+                    .map(wire_event)
+                    .collect::<Vec<_>>(),
+            );
+            let end = events
+                .last()
+                .map(|event| event.seq + 1)
+                .unwrap_or(first_live_seq);
+            let _ = self.session_events.send((
+                session_id.to_owned(),
+                WebEventNotification::Created {
+                    first_live_seq,
+                    end,
+                    events,
+                },
+            ));
+        }
+        forwarded.insert(
+            session_id.to_owned(),
+            SessionEventForwarding {
+                object_id,
+                _gate: gate,
+            },
+        );
     }
 
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
@@ -2547,11 +2721,9 @@ impl BrowserBackend {
                     .drive(&facade, &projection_event(item));
             }
         }
-        for item in &events {
-            let _ = self
-                .session_events
-                .send((session_id.to_owned(), wire_event(item)));
-        }
+        // The live-session observer installed above is the single commit-time
+        // event publication path. Publishing the same committed batch here as
+        // well would emit every event twice on follow streams.
         Ok(())
     }
 
@@ -3788,196 +3960,53 @@ impl BrowserBackend {
     }
 
     async fn session_follow_stream(
-        &self,
+        self: &Arc<Self>,
         request: SessionFollowRequest,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
-        let session_id = match request.address {
-            SessionAddress::Session { session_id } => session_id,
-            SessionAddress::Subagent { .. } => {
-                return Err(failure(
-                    "session/unavailable",
-                    "subagent follow is not composed by the Rust browser backend yet",
-                ));
-            }
-        };
-        // Oracle opening order (`WebController.follow`): the committed-event
-        // subscription and the assistant-stream binding both exist before the
-        // opening read, so nothing committed or streamed in between is lost.
-        let mut receiver = self.session_events.subscribe();
-        if request.activate == Some(true) {
-            self.agent_host
-                .resolve_agent(session_id.as_str())
-                .await
-                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
-        }
-        self.forward_live_session_events(session_id.as_str());
-        let assistant_binding = if request.assistant_stream == Some(true) {
-            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
-            self.agent_host
-                .assistant_streams()
-                .bind(session_id.clone(), signal.clone())
-                .ok()
-                .map(|listener| (listener, signal))
-        } else {
-            None
-        };
-        let core_id = CoreSessionId::from(session_id.as_str());
-        let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
-            (agent.header(), agent.events())
-        } else {
-            self.read_session(session_id.as_str()).await?
-        };
-        let cursor = events
-            .last()
-            .map(|event| event.seq.get() as i64)
-            .unwrap_or(-1);
-        let events = Arc::new(events);
-        let facade = self.projection_facade(session_id.as_str(), &header, Arc::clone(&events));
-        let projections = self.projection_baseline(&facade);
-        let records = events
-            .iter()
-            .map(
-                |event| dsh_api_session_controller::units::u003::wire::SessionEventEntry {
-                    event: wire_event(event),
-                },
-            )
-            .collect::<Vec<_>>();
-        let mut assistant_stream = None;
-        if let Some((listener, _)) = &assistant_binding {
-            let (baseline, ordinal) = listener.snapshot();
-            assistant_stream = Some(baseline);
-            listener.set_ordinal_cut(ordinal);
-        }
-        let snapshot = SessionFollowFrame::Snapshot {
-            header: wire_header(&header),
-            cursor,
-            records,
-            has_more: false,
-            projections,
-            assistant_stream,
-        };
-        let session_key = session_id.as_str().to_owned();
-        Ok(stream! {
-            yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
-            // Dropping the stream cancels the binding signal, completing the
-            // hub's cancellation watcher instead of leaking it per connection.
-            let _assistant = assistant_binding.map(|(listener, signal)| {
-                struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
-                impl Drop for CancelOnDrop {
-                    fn drop(&mut self) {
-                        self.0.cancel();
+        // The oracle has one WebController owning opening pagination, passive
+        // event subscriptions, assistant-stream rebasing, activation, and gap
+        // checks. The browser backend supplies only host observations through
+        // WebHistoryController; it must not fork that wire behavior locally.
+        let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+        let backend = Arc::clone(self);
+        let promote = Arc::new(move |observation: WebSessionObservation| {
+            let backend = Arc::clone(&backend);
+            tokio::spawn(async move {
+                let session_id = observation.header.id.clone();
+                // The retained observation is the activation lease: it stays
+                // alive until resume settles, exactly like the oracle promote
+                // task, while follow itself opens without awaiting activation.
+                let _lease = observation;
+                match backend.agent_host.resolve_agent(session_id.as_str()).await {
+                    Ok(_) => backend.forward_live_session_events(session_id.as_str()),
+                    Err(error) => {
+                        tracing::warn!(
+                            session_id = session_id.as_str(),
+                            %error,
+                            "background session activation failed"
+                        );
                     }
                 }
-                (listener, CancelOnDrop(signal))
             });
-            let listener = _assistant.as_ref().map(|(listener, _)| listener);
-            let mut assistant_open = listener.is_some();
-            enum Follow {
-                Event(String, dsh_api_session_controller::units::u003::wire::SessionWireEvent),
-                Assistant(dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry),
-                Lagged,
-                AssistantClosed,
-                Closed,
+            Ok(())
+        });
+        let controller = Arc::new(WebController::new(Arc::clone(self), promote));
+        let mut inner = controller.follow(request, signal.clone());
+        struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
+        impl Drop for CancelOnDrop {
+            fn drop(&mut self) {
+                self.0.cancel();
             }
-            // Events drained past a settlement point wait here; being older
-            // than anything that can still arrive, they always flush first.
-            let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
-            loop {
-                while let Some(pending) = pending_events.pop_front() {
-                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
-                }
-                let selected = tokio::select! {
-                    received = receiver.recv() => {
-                        match received {
-                            Ok((id, event)) => Follow::Event(id, event),
-                            Err(broadcast::error::RecvError::Lagged(_)) => Follow::Lagged,
-                            Err(broadcast::error::RecvError::Closed) => Follow::Closed,
-                        }
-                    }
-                    frame = async {
-                        match listener {
-                            Some(listener) if assistant_open => listener.next().await,
-                            _ => std::future::pending().await,
-                        }
-                    } => {
-                        match frame {
-                            Some(entry) => Follow::Assistant(entry),
-                            None => Follow::AssistantClosed,
-                        }
-                    }
-                };
-                match selected {
-                    Follow::Event(id, event) => {
-                        if id != session_key || event.seq <= cursor {
-                            continue;
-                        }
-                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
-                    }
-                    Follow::Assistant(entry) => {
-                        // A terminal frame is published only after its durable
-                        // settlement commit returns, and both sends are
-                        // synchronous in the one producer task, so the committed
-                        // event is already buffered in the broadcast channel
-                        // whenever the end frame exists. Draining up to that
-                        // settlement seq first preserves the oracle's
-                        // single-queue commit-before-end invariant across the
-                        // two transport channels; anything newer stays pending.
-                        let settlement_seq = match &entry.frame {
-                            dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
-                                outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
-                                ..
-                            } => Some(*seq),
-                            _ => None,
-                        };
-                        if let Some(settlement_seq) = settlement_seq {
-                            let mut lagged = false;
-                            let mut settled = false;
-                            while !settled {
-                                match receiver.try_recv() {
-                                    Ok((id, event)) => {
-                                        if id == session_key && event.seq <= cursor {
-                                            settled = event.seq == settlement_seq;
-                                            continue;
-                                        }
-                                        if id != session_key {
-                                            continue;
-                                        }
-                                        settled = event.seq == settlement_seq;
-                                        pending_events.push_back(event);
-                                    }
-                                    Err(broadcast::error::TryRecvError::Empty) => break,
-                                    Err(broadcast::error::TryRecvError::Lagged(_)) => {
-                                        lagged = true;
-                                        break;
-                                    }
-                                    Err(broadcast::error::TryRecvError::Closed) => break,
-                                }
-                            }
-                            if lagged {
-                                yield Err(failure("gateway/internal", "session follow stream lagged"));
-                                break;
-                            }
-                            while let Some(front) = pending_events.front() {
-                                if front.seq > settlement_seq {
-                                    break;
-                                }
-                                let event = pending_events.pop_front().expect("front exists");
-                                yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
-                            }
-                        }
-                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
-                    }
-                    Follow::AssistantClosed => {
-                        assistant_open = false;
-                    }
-                    Follow::Lagged => {
-                        yield Err(failure("gateway/internal", "session follow stream lagged"));
-                        break;
-                    }
-                    Follow::Closed => break,
-                }
+        }
+        Ok(stream! {
+            let _cancel = CancelOnDrop(signal);
+            while let Some(frame) = inner.next().await {
+                yield frame
+                    .map(|frame| Some(serde_json::to_value(frame).unwrap_or(Value::Null)))
+                    .map_err(serving_failure);
             }
-        }.boxed())
+        }
+        .boxed())
     }
 }
 
@@ -5943,6 +5972,27 @@ mod tests {
     }
 
     #[test]
+    fn follow_history_record_wire_carries_explicit_event_type() {
+        let record = dsh_api_session_controller::units::u003::wire::SessionHistoryRecord::event(
+            SessionWireEvent {
+                event_type: "user/message".to_owned(),
+                seq: 0,
+                time: 1,
+                data: json!({}),
+                ignorable: None,
+                source_event_seqs: None,
+                surface_op: Some(json!("append")),
+            },
+        );
+        let value = serde_json::to_value(&record).expect("serialize history record");
+        assert_eq!(value["type"], json!("event"));
+        assert_eq!(value["event"]["type"], json!("user/message"));
+        let round_trip: dsh_api_session_controller::units::u003::wire::SessionHistoryRecord =
+            serde_json::from_value(value).expect("deserialize oracle-shaped history record");
+        assert_eq!(round_trip, record);
+    }
+
+    #[test]
     fn assistant_stream_wire_uses_oracle_field_names() {
         let outcome = serde_json::to_value(AssistantStreamOutcome::Committed {
             event_type:
@@ -6005,6 +6055,174 @@ mod tests {
         assert_eq!(live["type"], json!("event"));
         assert_eq!(live["event"]["type"], json!("turn/start"));
         assert_eq!(live["event"]["data"]["turn"], json!(1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_snapshot_applies_oracle_message_window() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let events = (0..3)
+            .map(|index| {
+                event(
+                    "user/message",
+                    index,
+                    json!({
+                        "id": format!("user-{index}"),
+                        "role": "user",
+                        "content": [{"type":"text","text":format!("message {index}")}],
+                        "source": {"kind":"user"}
+                    }),
+                )
+                .expect("message event")
+            })
+            .collect::<Vec<_>>();
+        backend
+            .append_events(&session_id, events)
+            .await
+            .expect("append message history");
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: Some(2),
+                turn_window: None,
+                activate: None,
+                assistant_stream: None,
+            })
+            .await
+            .expect("follow stream");
+        let snapshot = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok")
+            .expect("snapshot value");
+        assert_eq!(snapshot["type"], json!("snapshot"));
+        assert_eq!(snapshot["cursor"], json!(2));
+        assert_eq!(snapshot["hasMore"], json!(true));
+        let records = snapshot["records"].as_array().expect("records array");
+        assert_eq!(records.len(), 2, "maxMessages bounds the opening records");
+        assert_eq!(records[0]["event"]["seq"], json!(1));
+        assert_eq!(records[1]["event"]["seq"], json!(2));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_stream_commits_assistant_event_before_terminal_frame() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let composition = AgentCompositionRequest {
+            session_id: session_id.clone(),
+            cwd: None,
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: backend.default_model.clone(),
+            is_seeded: false,
+        };
+        AgentHostFacade::resume_agent(&backend.agent_host, composition)
+            .await
+            .expect("resume agent");
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("follow stream");
+        let snapshot = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok")
+            .expect("snapshot value");
+        assert_eq!(snapshot["type"], json!("snapshot"));
+        let core_id = CoreSessionId::from(session_id.as_str());
+        let agent = backend
+            .agent_host
+            .live_registry()
+            .get(&core_id)
+            .expect("live agent");
+        let composer = backend
+            .agent_host
+            .facade_for(agent.clone())
+            .turn_composer()
+            .expect("turn composer");
+        let turn_session =
+            dsh_api_session_controller::units::u002::composer::LiveAgentTurnSession::new(
+                agent.clone(),
+                composer.frames(),
+            );
+        use dsh_core_agent_loop::TurnSession as _;
+        let start: AssistantFrame = serde_json::from_value(json!({
+            "type": "start",
+            "attemptId": "attempt-ordered",
+            "revision": 1,
+            "turn": 1,
+            "step": 1
+        }))
+        .expect("start frame");
+        turn_session.publish_assistant_frame(start);
+        let started = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("assistant start arrives live")
+            .expect("start frame")
+            .expect("frame ok")
+            .expect("start value");
+        assert_eq!(started["type"], json!("assistant-stream"));
+        assert_eq!(started["frame"]["type"], json!("start"));
+        let committed = agent
+            .append_surface_event(
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                        "id": "assistant-ordered",
+                        "role": "assistant",
+                        "content": [{"type":"text","text":"settled"}],
+                        "source": {"kind":"model","provider":"fixture","model":"fixture"}
+                    },
+                    "stream": []
+                }),
+                json!("append"),
+                None,
+            )
+            .expect("commit assistant message");
+        let seq = committed.seq.get() as i64;
+        let end: AssistantFrame = serde_json::from_value(json!({
+            "type": "end",
+            "attemptId": "attempt-ordered",
+            "revision": 2,
+            "index": 0,
+            "outcome": {"kind":"committed","eventType":"assistant/message","seq":seq}
+        }))
+        .expect("end frame");
+        turn_session.publish_assistant_frame(end);
+        let durable = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("durable commit arrives before end")
+            .expect("event frame")
+            .expect("frame ok")
+            .expect("event value");
+        assert_eq!(durable["type"], json!("event"));
+        assert_eq!(durable["event"]["type"], json!("assistant/message"));
+        assert_eq!(durable["event"]["seq"], json!(seq));
+        let terminal = tokio::time::timeout(std::time::Duration::from_secs(1), stream.next())
+            .await
+            .expect("terminal assistant frame follows its commit")
+            .expect("end frame")
+            .expect("frame ok")
+            .expect("end value");
+        assert_eq!(terminal["type"], json!("assistant-stream"));
+        assert_eq!(terminal["frame"]["type"], json!("end"));
+        assert_eq!(terminal["frame"]["outcome"]["seq"], json!(seq));
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -26,9 +26,7 @@ pub fn history_records(
     entries
         .iter()
         .map(|entry| match entry {
-            SessionEventLikeEntry::Event(event) => Ok(SessionHistoryRecord {
-                event: event.clone(),
-            }),
+            SessionEventLikeEntry::Event(event) => Ok(SessionHistoryRecord::event(event.clone())),
             SessionEventLikeEntry::Transient(_) => {
                 Err("history_records requires durable event entries".to_owned())
             }
@@ -48,5 +46,5 @@ pub fn history_record_last_seq(record: &SessionHistoryRecord) -> i64 {
 
 /// Convenience conversion from one validated event envelope to its transport record.
 pub fn history_record_for(event: SessionWireEvent) -> SessionHistoryRecord {
-    SessionHistoryRecord { event }
+    SessionHistoryRecord::event(event)
 }

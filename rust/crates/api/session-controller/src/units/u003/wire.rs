@@ -763,10 +763,23 @@ pub struct SessionWireEvent {
 }
 
 /// One raw Session event in the Remote journal.
+///
+/// The oracle wire entry carries an explicit sibling `type: "event"` field;
+/// it is not an enum discriminator injected by Serde.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename = "event")]
 pub struct SessionEventEntry {
+    #[serde(rename = "type")]
+    pub entry_type: String,
     pub event: SessionWireEvent,
+}
+
+impl SessionEventEntry {
+    pub fn event(event: SessionWireEvent) -> Self {
+        Self {
+            entry_type: "event".to_owned(),
+            event,
+        }
+    }
 }
 
 pub type SessionHistoryRecord = SessionEventEntry;
