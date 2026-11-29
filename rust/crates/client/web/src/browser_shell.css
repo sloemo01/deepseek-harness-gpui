@@ -6119,22 +6119,26 @@ body {
 
 /* packages/client/ui-stats-pills/src/client/StatsPills.module.css (Rust browser keys). */
 .st-anchor {
-  flex: 0 0 auto;
+  display: inline-flex;
+  min-width: 0;
   font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
   line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
 }
 
 .st-pill {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 22px;
+  max-width: 100%;
   padding: 1px 8px;
+  border: none;
   border-radius: var(--dsw-radius-sm);
+  background: transparent;
   color: var(--dsw-alias-label-tertiary);
+  font: inherit;
   font-variant-numeric: tabular-nums;
+  line-height: inherit;
   white-space: nowrap;
 }
 
@@ -6239,6 +6243,10 @@ body {
 
 .tm-column > :not([hidden]) ~ :not([hidden]) {
   margin-top: var(--dsh-chat-flow-gap, 4px);
+}
+.tm-column > [data-chat-flow-kind='turn-process'],
+.tm-column > [data-chat-flow-kind='turn-process'] + :not([hidden]) {
+  --dsh-chat-flow-gap: 16px;
 }
 
 /* packages/client/ui-chat/src/client/chat/MessageItem.module.css (user row keys mechanically prefixed tm-). */
@@ -9754,6 +9762,25 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .tm-assistantActionRow {
   display: flex;
   justify-content: flex-start;
+}
+.tt-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tt-tailActions {
+  margin-top: 4px;
+  margin-left: -6px;
+}
+@media (hover: hover) {
+  [data-actions-reveal='hover'] .mia-actions {
+    opacity: 0;
+    transition: opacity 80ms ease;
+  }
+  [data-actions-reveal='hover']:hover .mia-actions,
+  [data-actions-reveal='hover']:focus-within .mia-actions {
+    opacity: 1;
+  }
 }
 
 .tm-changesCard {
