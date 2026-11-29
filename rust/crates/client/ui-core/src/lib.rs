@@ -15,6 +15,7 @@ pub mod locale;
 pub mod markdown;
 pub mod scroll;
 pub mod shortcuts;
+pub mod states;
 pub mod theme;
 pub mod trajectory;
 pub mod workspace;
