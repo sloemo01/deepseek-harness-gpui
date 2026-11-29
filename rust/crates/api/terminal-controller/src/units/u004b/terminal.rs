@@ -662,7 +662,6 @@ impl BrowserTerminal {
         let followers = {
             let mut state = self.state.lock().expect("browser terminal state poisoned");
             state.closed = true;
-            state.screen_disposed = true;
             state
                 .followers
                 .drain()
@@ -672,6 +671,9 @@ impl BrowserTerminal {
         for follower in followers {
             follower.finish();
         }
+        let mut state = self.state.lock().expect("browser terminal state poisoned");
+        state.screen_disposed = true;
+        state.screen.dispose();
         Ok(())
     }
 
@@ -854,7 +856,7 @@ pub struct TerminalScreenMark {
 
 impl TerminalScreenMark {
     pub fn lines(&mut self) -> Result<TerminalScreenMarkLines, AgentTerminalError> {
-        let mut state = self
+        let state = self
             .terminal_state
             .lock()
             .expect("browser terminal state poisoned");

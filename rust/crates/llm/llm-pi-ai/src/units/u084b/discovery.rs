@@ -225,8 +225,11 @@ pub fn usable_probe_key(raw: &str) -> Result<String, LlmError> {
     Ok(value.to_owned())
 }
 
-pub type ApiKeyResolver =
-    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
+pub type ApiKeyResolver = Arc<
+    dyn Fn() -> Pin<Box<dyn Future<Output = Result<Option<String>, LlmError>> + Send>>
+        + Send
+        + Sync,
+>;
 
 /// Host-owned profile inputs a configuration draft deliberately omits.
 #[derive(Clone, Default)]
@@ -333,7 +336,7 @@ pub async fn discover_models_with_catalog(
             .as_ref()
             .and_then(|profile| profile.resolve_api_key.clone())
         {
-            Some(resolve) => resolve().await,
+            Some(resolve) => resolve().await?,
             None => None,
         },
     };
@@ -482,5 +485,36 @@ mod tests {
         assert_eq!(usable_probe_key("  abc-123  ").unwrap(), "abc-123");
         assert!(usable_probe_key(" ").unwrap_err().failure.code == "INVALID_CREDENTIAL");
         assert!(usable_probe_key("bad\nkey").is_err());
+    }
+
+    /// Live endpoint proof for the NVIDIA NIM OpenAI-compatible listing. Run
+    /// explicitly with NVIDIA_NIM_API_KEY set; sandboxed migration lanes do not
+    /// receive that secret.
+    #[tokio::test]
+    #[ignore = "requires NVIDIA_NIM_API_KEY and network access"]
+    async fn live_nvidia_nim_model_discovery_lists_chat_models() {
+        let Some(key) = std::env::var("NVIDIA_NIM_API_KEY")
+            .ok()
+            .filter(|value| !value.is_empty())
+        else {
+            panic!("NVIDIA_NIM_API_KEY is required for this ignored live test");
+        };
+        let models = discover_models_with_catalog(
+            LlmModelDiscoveryOperation {
+                provider: Some("nim-live".into()),
+                base_url: Some("https://integrate.api.nvidia.com/v1".into()),
+                api: Some("openai-completions".into()),
+                api_key: Some(key),
+                signal: None,
+            },
+            None,
+            None,
+        )
+        .await
+        .expect("NVIDIA NIM model listing succeeds");
+        assert!(
+            models.iter().any(|model| model.id.contains("nemotron")),
+            "NVIDIA NIM listing should contain a Nemotron chat model: {models:?}"
+        );
     }
 }

@@ -275,7 +275,6 @@ mod server {
         };
 
         let (io, socket) = dsh_host_webserver::units::u007c::web_upgrade_socket_pair();
-        let handler = route.handler.clone();
         let invocation = dsh_host_webserver::units::u007c::WebUpgradeInvocation {
             request: auth_request,
             peer,
@@ -286,7 +285,10 @@ mod server {
             match upgrade_future.await {
                 Ok(upgraded) => {
                     tokio::spawn(drive_upgraded_socket(upgraded, io));
-                    handler(invocation).await;
+                    if let Err(error) = webserver.serve_upgrade(route, invocation).await {
+                        tracing::warn!(%error, "web upgrade waterfall failed");
+                        let _ = socket.destroy().await;
+                    }
                 }
                 Err(error) => {
                     socket.mark_destroyed();

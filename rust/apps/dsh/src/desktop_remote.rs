@@ -1370,6 +1370,45 @@ mod tests {
             "NVIDIA discovery returned no catalog models: {discovered}"
         );
 
+        let discovery_rejected = unary(
+            state.clone(),
+            "llm/discoverModels",
+            json!({
+                "settingsNs":"llm-pi-ai",
+                "request":{"provider":"hand-declared-without-endpoint"}
+            }),
+        )
+        .await;
+        assert_eq!(discovery_rejected["result"]["ok"], false);
+        assert_eq!(
+            discovery_rejected["result"]["error"]["code"],
+            "llm/model-discovery-rejected"
+        );
+        assert_eq!(
+            discovery_rejected["result"]["error"]["details"],
+            json!({"settingsNs":"llm-pi-ai"}),
+            "oracle RemoteError details omit baseURL when the request omits it: {discovery_rejected}"
+        );
+
+        // DeepSeek provider adapters expose their catalogs through listModels;
+        // unlike pi-ai they do not offer draft-endpoint interrogation.
+        let deepseek_discovery = unary(
+            state.clone(),
+            "llm/discoverModels",
+            json!({
+                "settingsNs":"llm-deepseek",
+                "request":{"provider":"deepseek-official"}
+            }),
+        )
+        .await;
+        assert_eq!(deepseek_discovery["result"]["ok"], false);
+        assert!(
+            deepseek_discovery["result"]["error"]["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("no model discovery is registered")),
+            "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+        );
+
         let catalog = unary(state, "session/modelCatalog", json!({})).await;
         assert_eq!(
             catalog["result"]["ok"], true,
