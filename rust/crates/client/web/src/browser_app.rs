@@ -13497,8 +13497,30 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
         "pluginManager:openDetail",
         &[("name", title.clone())],
     );
+    let rows = package
+        .get("rows")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let has_error = package.get("error").is_some_and(|error| !error.is_null());
+    let all_rows_detached = rows
+        .iter()
+        .all(|row| row.get("entryId").is_none_or(Value::is_null));
+    let any_row_failed = rows.iter().any(|row| {
+        row.get("phase").and_then(Value::as_str) == Some("failed")
+            || row.get("fiberPhase").and_then(Value::as_str) == Some("failed")
+    });
+    let status = if enabled && has_error && all_rows_detached {
+        "not-running"
+    } else if has_error || (enabled && any_row_failed) {
+        "problem"
+    } else if enabled {
+        "running"
+    } else {
+        "disabled"
+    };
     view! {
-        <li class="pg-card pg-cardLink" data-plugin-package=name.clone()>
+        <li class="pg-card pg-cardLink" data-plugin-package=name.clone() data-plugin-status=status>
             <div class="pg-cardHead">
                 <span class="pg-artwork" aria-hidden="true">{artwork}</span>
                 <div class="pg-cardMain">
