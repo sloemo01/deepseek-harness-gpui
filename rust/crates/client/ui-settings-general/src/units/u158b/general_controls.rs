@@ -210,6 +210,13 @@ pub fn normalize_font_family(value: &str) -> String {
         .join(", ")
 }
 
+/// Oracle `RiskConfirmation` state for the permission row. `acknowledged` is
+/// the checkbox; the confirm action is inert until it is true.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PermissionRiskConfirmation {
+    pub acknowledged: bool,
+}
+
 /// Live accepted values read by the General controls. Feature selectors which
 /// the oracle publishes optimistically are updated by the reducer; controlled
 /// switches are not flipped here because the oracle repaints them only from
@@ -217,6 +224,10 @@ pub fn normalize_font_family(value: &str) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GeneralControlsState {
     pub permission: Option<String>,
+    /// Client-side full-access risk dialog state. This gate is not an
+    /// authorization boundary; it only reproduces the oracle's explicit
+    /// acknowledgement interaction before the preference write is requested.
+    pub permission_confirmation: Option<PermissionRiskConfirmation>,
     pub language: String,
     pub theme: ThemePreference,
     pub text_font_size: u32,
@@ -250,6 +261,7 @@ impl GeneralControlsState {
     pub fn for_client(desktop: bool) -> Self {
         Self {
             permission: None,
+            permission_confirmation: None,
             language: "en".into(),
             theme: ThemePreference::System,
             text_font_size: FontRole::Text.size_spec().default,
@@ -805,6 +817,8 @@ pub fn project_general_control_rows(
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneralControlIntent {
     SelectPermission(String),
+    SetFullAccessAcknowledged(bool),
+    CancelFullAccessPermission,
     ConfirmFullAccessPermission,
     SelectLanguage(String),
     SelectTheme(ThemePreference),
@@ -862,11 +876,13 @@ fn select_permission(
         return ignored();
     }
     if preset == FULL_ACCESS_PRESET && !bypass_gate {
+        state.permission_confirmation = Some(PermissionRiskConfirmation::default());
         return GeneralControlOutcome {
             confirm_full_access: true,
             ..GeneralControlOutcome::default()
         };
     }
+    state.permission_confirmation = None;
     // Permission is descriptor-controlled rather than optimistic: the row's
     // accepted value changes only when the settings mirror fold is adopted.
     outcome(Some(GeneralSettingsMutation::text(
@@ -888,19 +904,28 @@ pub fn apply_general_control_intent(
         GeneralControlIntent::SelectPermission(preset) => {
             Ok(select_permission(state, preset, false))
         }
+        GeneralControlIntent::SetFullAccessAcknowledged(acknowledged) => {
+            if let Some(confirmation) = &mut state.permission_confirmation {
+                confirmation.acknowledged = acknowledged;
+            }
+            Ok(outcome(None))
+        }
+        GeneralControlIntent::CancelFullAccessPermission => {
+            state.permission_confirmation = None;
+            Ok(outcome(None))
+        }
         GeneralControlIntent::ConfirmFullAccessPermission => {
-            let Some(preset) = state
-                .permission
-                .clone()
-                .filter(|preset| preset == FULL_ACCESS_PRESET)
-            else {
-                return Ok(select_permission(
-                    state,
-                    FULL_ACCESS_PRESET.to_owned(),
-                    true,
-                ));
+            let Some(confirmation) = state.permission_confirmation else {
+                return Ok(ignored());
             };
-            Ok(select_permission(state, preset, true))
+            if !confirmation.acknowledged {
+                return Ok(ignored());
+            }
+            Ok(select_permission(
+                state,
+                FULL_ACCESS_PRESET.to_owned(),
+                true,
+            ))
         }
         GeneralControlIntent::SelectLanguage(language) => {
             if !LANGUAGE_OPTIONS.contains(&language.as_str()) {
@@ -1180,6 +1205,25 @@ mod tests {
         assert!(outcome.confirm_full_access);
         assert!(outcome.mutation.is_none());
         assert_eq!(state.permission.as_deref(), Some("workspace-write"));
+        assert_eq!(
+            state.permission_confirmation,
+            Some(PermissionRiskConfirmation {
+                acknowledged: false
+            })
+        );
+        assert!(
+            apply_general_control_intent(
+                &mut state,
+                GeneralControlIntent::ConfirmFullAccessPermission,
+            )
+            .expect("unacknowledged confirmation")
+            .ignored
+        );
+        apply_general_control_intent(
+            &mut state,
+            GeneralControlIntent::SetFullAccessAcknowledged(true),
+        )
+        .expect("acknowledge risk");
         let confirmed = apply_general_control_intent(
             &mut state,
             GeneralControlIntent::ConfirmFullAccessPermission,
