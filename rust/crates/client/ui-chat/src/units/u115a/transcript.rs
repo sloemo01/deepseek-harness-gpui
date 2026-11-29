@@ -11,6 +11,10 @@ use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,
 };
+use dsh_client_ui_user_questions::units::u123b::{question_reply_bubble, question_reply_clipboard};
+use dsh_client_ui_user_questions::units::u123c::reply::{
+    QuestionReplyData, call_questions, reply_pairs_of, settled_reply_data,
+};
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, StyledText, Window};
 use dsh_ui_prelude::locale::Catalog;
@@ -83,6 +87,10 @@ pub enum Row {
         text: String,
         attachments: Vec<String>,
         actions_visible: bool,
+    },
+    QuestionReply {
+        seq: u64,
+        data: Box<QuestionReplyData>,
     },
     Assistant {
         seq: u64,
@@ -177,6 +185,7 @@ impl Row {
     pub fn seq(&self) -> u64 {
         match self {
             Self::User { seq, .. }
+            | Self::QuestionReply { seq, .. }
             | Self::Assistant { seq, .. }
             | Self::Reasoning { seq, .. }
             | Self::Process { seq, .. }
@@ -490,9 +499,36 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
         is_error: call.is_error,
         metadata,
     });
+    if let Some((seq, data)) = browser_tool_question_reply(call) {
+        rows(Row::QuestionReply {
+            seq,
+            data: Box::new(data),
+        });
+    }
     for child in &call.sub_calls {
         push_browser_tool(rows, child, depth + 1);
     }
+}
+
+fn browser_tool_question_reply(call: &BrowserToolCall) -> Option<(u64, QuestionReplyData)> {
+    let head = call.call.as_ref()?;
+    if head.name != "ask_user_question" || call.is_error {
+        return None;
+    }
+    let [content] = call.result_content.as_slice() else {
+        return None;
+    };
+    if content["type"] != "text" {
+        return None;
+    }
+    let questions = call_questions(&serde_json::from_str(&head.args_raw).ok()?)?;
+    let data = settled_reply_data(
+        &questions,
+        content["text"].as_str()?,
+        &call.call_id,
+        call.result_time? as u64,
+    )?;
+    Some((browser_seq(call.result_seq?), data))
 }
 
 fn surface_content_text(row: &BrowserSurfaceRow) -> String {
@@ -593,6 +629,25 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                 }),
                 "context" => {
                     let source = row.source.clone().unwrap_or(serde_json::Value::Null);
+                    if source["kind"] == "user-question-reply"
+                        && source["outcome"] == "answered"
+                        && let Some(call_id) = source["callId"].as_str()
+                    {
+                        let text = surface_content_text(row);
+                        let pairs = reply_pairs_of(&text);
+                        out(Row::QuestionReply {
+                            seq,
+                            data: Box::new(QuestionReplyData {
+                                call_id: call_id.into(),
+                                outcome: "answered".into(),
+                                questions: pairs.questions,
+                                answers: pairs.answers,
+                                text,
+                                time: row.time as u64,
+                            }),
+                        });
+                        return;
+                    }
                     let producer = crate::units::u115c::context_producer(&source);
                     let form = crate::units::u115c::context_form(&source);
                     let content = row
@@ -828,6 +883,9 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
         }
+        Row::QuestionReply { data, .. } => {
+            clip_budget(&mut data.text, field_budget);
+        }
         Row::Reasoning { text, language, .. } => {
             clip_budget(text, field_budget);
             clip_budget(language, 32);
@@ -1053,6 +1111,27 @@ pub fn row_resident_bytes(row: &Row) -> usize {
             text, attachments, ..
         } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
         Row::Assistant { text, .. } => text.len(),
+        Row::QuestionReply { data, .. } => {
+            data.text.len()
+                + data.call_id.len()
+                + data.outcome.len()
+                + data
+                    .questions
+                    .iter()
+                    .map(|q| {
+                        q.id.len() + q.question.len() + q.header.as_ref().map_or(0, String::len)
+                    })
+                    .sum::<usize>()
+                + data
+                    .answers
+                    .iter()
+                    .map(|a| {
+                        a.id.len()
+                            + a.selected.iter().map(String::len).sum::<usize>()
+                            + a.custom.as_ref().map_or(0, String::len)
+                    })
+                    .sum::<usize>()
+        }
         Row::Reasoning { text, language, .. } => text.len() + language.len(),
         Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
             text.len()
@@ -1813,6 +1892,19 @@ fn render_row_impl(
 ) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
+        Row::QuestionReply { data, .. } => {
+            let locale = render_locale(cx);
+            let text = question_reply_clipboard(data, locale);
+            question_reply_bubble(
+                data,
+                locale,
+                false,
+                Rc::new(move |_, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                }),
+                cx,
+            )
+        }
         Row::TurnTail { data, .. } => {
             let interaction =
                 interaction.expect("rendering a turn-tail row requires shell interaction state");
@@ -2165,9 +2257,48 @@ pub fn render_transcript(snapshot: &ConversationSnapshot, lang: &str, cx: &App) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::browser::{BrowserEvent, BrowserTranscriptAssembler};
     use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
     use dsh_ui_prelude::serde_json::json;
 
+    #[test]
+    fn answered_ask_has_a_separate_reply_at_the_result() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        let arguments = serde_json::json!({
+            "questions": [{"id":"label","header":"Label selection","question":"Which label?"}]
+        });
+        let append = |kind, seq, data| BrowserEvent {
+            surface_op: Some(json!("append")),
+            ..BrowserEvent::durable(kind, seq, seq * 10.0, data)
+        };
+        assembler.apply(append(
+            "tool/call",
+            2.0,
+            serde_json::json!({
+                "turn":1,"step":1,"callId":"ask","name":"ask_user_question",
+                "arguments":arguments.to_string()
+            }),
+        ));
+        assert!(
+            !browser_rows(&assembler.snapshot(), "en")
+                .iter()
+                .any(|row| matches!(row, Row::QuestionReply { .. }))
+        );
+        assembler.apply(append(
+            "tool/result", 5.0,
+            serde_json::json!({
+                "turn":1,"step":1,"message":{"source":{"callId":"ask"},"content":[
+                    {"type":"text","text":r#"{"answers":[{"id":"label","selected":["Read Result"]}]}"#}
+                ],"isError":false}
+            }),
+        ));
+        let rows = browser_rows(&assembler.snapshot(), "en");
+        assert!(matches!(rows.as_slice(), [
+            Row::Tool { .. }, Row::QuestionReply { seq, data }
+        ] if *seq == browser_seq(5.0) && data.time == 50
+            && data.questions[0].question == "Which label?"
+            && data.answers[0].selected == ["Read Result"]));
+    }
     fn ev(seq: u64, kind: &str, data: dsh_ui_prelude::serde_json::Value) -> Event {
         Event {
             kind: kind.into(),
