@@ -894,14 +894,23 @@ pub trait JsBridge: Send + Sync {
     async fn invoke_agent_pre_step(
         &self,
         invocation: JsPreStepInvocation,
+        host: Arc<dyn JsToolInvocationHost>,
     ) -> Result<JsPreStepOutcome, JsBridgeError> {
-        let _ = invocation;
+        let _ = (invocation, host);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "invoke_agent_pre_step",
             reason: format!(
                 "{} backend does not capture agent pre-step listeners",
                 self.backend_name()
             ),
+        })
+    }
+
+    async fn set_web_app_url(&self, url: &str) -> Result<(), JsBridgeError> {
+        let _ = url;
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "set_web_app_url",
+            reason: format!("{} backend does not project Web startup", self.backend_name()),
         })
     }
 
@@ -1291,6 +1300,9 @@ impl JsCompatFacade {
 #[serde(rename_all = "camelCase")]
 pub struct JsPreStepInvocation {
     pub agent_id: String,
+    pub session_cwd: Option<String>,
+    pub parent_session_id: Option<String>,
+    pub next_step_inbox: Vec<Value>,
     pub turn: u64,
     pub step: u64,
     pub model_selection: Value,
@@ -1313,6 +1325,16 @@ pub struct JsPreStepInvocation {
 #[serde(rename_all = "camelCase")]
 pub struct JsPreStepOutcome {
     pub decision: Value,
+    #[serde(default)]
+    pub inbox_edits: Vec<JsPreStepInboxEdit>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum JsPreStepInboxEdit {
+    Prepend { message: Value },
+    Replace { id: String, message: Value },
+    Remove { id: String },
 }
 
 /// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].

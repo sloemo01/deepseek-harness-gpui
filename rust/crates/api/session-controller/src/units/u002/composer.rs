@@ -10,7 +10,9 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
-use dsh_cordis::js_bridge::{JsBridge, JsPreStepInvocation};
+use dsh_cordis::js_bridge::{
+    JsBridge, JsPreStepInboxEdit, JsPreStepInvocation, JsToolInvocationHost,
+};
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
 use dsh_core_agent::{Agent, CancelCause, Cancellation, InboxTarget, UserMessage};
@@ -25,6 +27,7 @@ use dsh_core_agent_loop::{
     TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
 };
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
+use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_system_prompt::units::u042a::{
     PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission, SystemMessageDraft,
     SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
@@ -828,6 +831,7 @@ impl TurnHooks for AgentHookDispatcher {
 struct JsPreStepBridgeListener {
     bridge: Arc<dyn JsBridge>,
     agent: Arc<Agent>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
     mirrored_len: Mutex<usize>,
 }
 
@@ -862,8 +866,18 @@ impl PreStepListener for JsPreStepBridgeListener {
                     format!("failed to serialize session event mirror suffix: {error}"),
                 )
             })?;
+        let header = self.agent.header();
         let invocation = JsPreStepInvocation {
             agent_id: self.agent.id().as_str().to_owned(),
+            session_cwd: header.cwd,
+            parent_session_id: header.parent_session.map(|id| id.to_string()),
+            next_step_inbox: self
+                .agent
+                .inbox_state()
+                .next_step
+                .into_iter()
+                .map(UserMessage::into_value)
+                .collect(),
             turn: input.position.turn,
             step: input.position.step,
             model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
@@ -881,13 +895,36 @@ impl PreStepListener for JsPreStepBridgeListener {
                 .collect(),
             session_events,
             inherited_event_count: Some(self.agent.inherited_event_count().get()),
-            routing_key: None,
+            routing_key: self
+                .preset_registry
+                .as_ref()
+                .and_then(|registry| registry.generation_key_for_scope(self.agent.scope_key().id())),
         };
         let outcome = self
             .bridge
-            .invoke_agent_pre_step(invocation)
+            .invoke_agent_pre_step(
+                invocation,
+                Arc::new(PreStepSessionHost(self.agent.clone())),
+            )
             .await
             .map_err(|error| failure("JS_PRE_STEP_FAILED", error.to_string()))?;
+        for edit in outcome.inbox_edits {
+            match edit {
+                JsPreStepInboxEdit::Prepend { message } => self.agent.inbox_prepend(
+                    InboxTarget::NextStep,
+                    UserMessage::from_value(message).map_err(session_failure)?,
+                ).map_err(session_failure)?,
+                JsPreStepInboxEdit::Replace { id, message } => {
+                    self.agent.replace_inbox_message(
+                        &id,
+                        UserMessage::from_value(message).map_err(session_failure)?,
+                    ).map_err(session_failure)?;
+                }
+                JsPreStepInboxEdit::Remove { id } => {
+                    self.agent.remove_inbox_message(&id).map_err(session_failure)?;
+                }
+            }
+        }
         *self
             .mirrored_len
             .lock()
@@ -921,6 +958,44 @@ impl PreStepListener for JsPreStepBridgeListener {
                 format!("agent pre-step waterfall returned invalid kind {other:?}"),
             )),
         }
+    }
+}
+
+struct PreStepSessionHost(Arc<Agent>);
+
+#[async_trait]
+impl JsToolInvocationHost for PreStepSessionHost {
+    async fn invoke_service(&self, service: &str, method: &str, args: Value) -> Result<Value, String> {
+        let kind = args.get("kind").and_then(Value::as_str);
+        if (service, method, kind) != ("session", "append", Some("workspace-root/change")) {
+            return Err("unsupported mirrored pre-step session operation".into());
+        }
+        let from = args
+            .get("from")
+            .and_then(Value::as_u64)
+            .and_then(|seq| usize::try_from(seq).ok())
+            .ok_or("missing mirrored session sequence")?;
+        let data = args
+            .get("data")
+            .filter(|data| data.get("cwd").and_then(Value::as_str).is_some())
+            .ok_or("missing working directory")?;
+        let session = self.0.session();
+        if from > session.len() {
+            return Err("mirrored sequence is ahead of the native session".into());
+        }
+        let committed = session
+            .append(SessionEventInput {
+                kind: "workspace-root/change".into(),
+                data: data.clone(),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .map_err(|error| error.to_string())?;
+        let events = session.events_from(from, committed.seq.get() as usize + 1 - from);
+        dsh_prelude::serde_json::to_value(events)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -2194,6 +2269,7 @@ pub struct TurnCompositionServices {
     pub system_prompt: Arc<SystemPrompt>,
     default_executor: Option<Arc<ToolExecutorRegistration>>,
     js_bridge: Option<Arc<dyn JsBridge>>,
+    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
 }
 
 impl TurnCompositionServices {
@@ -2208,6 +2284,7 @@ impl TurnCompositionServices {
             system_prompt: Arc::new(SystemPrompt::new()),
             default_executor,
             js_bridge: None,
+            preset_registry: None,
         }
     }
 
@@ -2217,6 +2294,14 @@ impl TurnCompositionServices {
     /// worker own turn control or durable writes.
     pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
         self.js_bridge = Some(bridge);
+        self
+    }
+
+    pub fn with_preset_registry(
+        mut self,
+        registry: Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>,
+    ) -> Self {
+        self.preset_registry = Some(registry);
         self
     }
 
@@ -2303,6 +2388,7 @@ impl AgentTurnComposer {
                 Arc::new(JsPreStepBridgeListener {
                     bridge: bridge.clone(),
                     agent: agent.clone(),
+                    preset_registry: services.preset_registry.clone(),
                     mirrored_len: Mutex::new(0),
                 }),
             )

@@ -695,7 +695,7 @@ mod tests {
 export const name = 'context-injection-fixture';
 export function apply(ctx) {
   ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
-  ctx.on('agent/pre-step', async ({ turn, step }, next) => {
+  ctx.on('agent/pre-step', async ({ agent, turn, step }, next) => {
     const decision = await next();
     if (decision.kind !== 'enter') return decision;
     const row = (kind, form, extra = {}) => ({
@@ -704,6 +704,17 @@ export function apply(ctx) {
       content: [{ type: 'text', text: `${kind} fixture` }],
       source: { kind, form, ...extra },
     });
+    if (turn === 1 && step === 1) {
+      agent.session.append('workspace-root/change', { cwd: '/tmp' });
+      const pending = row('inbox-test', 'snapshot');
+      agent.inbox.prepend('next-step', pending);
+      if (agent.inbox.nextStep[0] !== pending || !agent.inbox.remove(pending.id)) {
+        throw new Error('pre-step inbox does not reflect its edits');
+      }
+    }
+    if (turn === 2 && !agent.session.events.some((event) => event.type === 'workspace-root/change')) {
+      throw new Error('native working directory write missing from session mirror');
+    }
     decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
     decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
     return decision;
@@ -806,6 +817,18 @@ export function apply(ctx) {
         );
         assert_eq!(
             rows.iter().filter(|kind| *kind == "runtime-context").count(),
+            1
+        );
+        assert!(agent.events().iter().any(|event| {
+            event.kind == "agent/inbox/spliced"
+                && event.data.pointer("/inserted/0/id").and_then(Value::as_str)
+                    == Some("inbox-test-1-1")
+        }));
+        assert!(agent.inbox_state().next_step.is_empty());
+        assert_eq!(
+            agent.events().iter().filter(|event| {
+                event.kind == "workspace-root/change" && event.data == json!({ "cwd": "/tmp" })
+            }).count(),
             1
         );
         bridge.shutdown().await.expect("shutdown bridge");
