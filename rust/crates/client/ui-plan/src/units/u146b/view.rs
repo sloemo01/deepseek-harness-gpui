@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use dsh_ui_prelude::{
-    ActiveTheme, FocusRing, InputModality, Locale,
+    ActiveTheme, InputModality, Locale,
     components::truncated,
     gpui::{
         AnyElement, App, Context, Div, ElementId, FocusHandle, FontWeight, Path, PathBuilder,
@@ -9,7 +9,7 @@ use dsh_ui_prelude::{
         px,
     },
     icon,
-    metrics::radius,
+    metrics::{focus as focus_metrics, radius},
 };
 
 use super::{
@@ -41,35 +41,182 @@ impl Render for TextTooltip {
     }
 }
 
-/// Keyboard/click activation shared by the card, review opener, and chip.
-///
-/// The oracle focus ring is a positive-offset `:focus-visible` outline on every
-/// one of these surfaces, so the outward spread-shadow ring is the native
-/// counterpart; an inset border ring would eat the card's own 0.5px border.
-fn press(body: Div, id: impl Into<ElementId>, run: Action, cx: &App) -> Stateful<Div> {
-    press_inner(body, id, None, run, cx)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KeyActivation {
+    Ignore,
+    Prevent,
+    Activate,
 }
 
+fn enter_key(key: &str) -> bool {
+    key.eq_ignore_ascii_case("enter")
+}
+
+fn space_key(key: &str) -> bool {
+    matches!(key, "space" | "Space" | " ")
+}
+
+/// Chrome's HTML button activation, which the oracle inherits: Enter activates
+/// on keydown (including auto-repeat) when no command/ctrl/alt chord is held;
+/// Shift+Enter remains activation. Space prevents scrolling on keydown and
+/// activates on keyup even when a modifier is held.
+fn key_down_activation(key: &str, modifiers: dsh_ui_prelude::gpui::Modifiers) -> KeyActivation {
+    if enter_key(key)
+        && !(modifiers.control || modifiers.alt || modifiers.platform || modifiers.function)
+    {
+        return KeyActivation::Activate;
+    }
+    if space_key(key) {
+        return KeyActivation::Prevent;
+    }
+    KeyActivation::Ignore
+}
+
+fn key_up_activation(key: &str) -> KeyActivation {
+    if space_key(key) {
+        KeyActivation::Activate
+    } else {
+        KeyActivation::Ignore
+    }
+}
+
+/// Keyboard/click activation shared by the card, review opener, and chip.
+///
+/// The oracle paints a positive-offset `:focus-visible` outline without making
+/// the outline part of the button hitbox. The focus frame is the exact-size
+/// interactive control; the ring is an absolutely positioned child outside its
+/// layout box. Transparent guard strips cover only the outset halo and prevent
+/// GPUI's focus-on-mouse-down default there, while `HitboxBehavior::Normal`
+/// still lets the gesture reach whatever is underneath.
+fn press(
+    body: Div,
+    id: impl Into<ElementId>,
+    ring_offset: f32,
+    inner_radius: f32,
+    tooltip: Option<SharedString>,
+    run: Action,
+    cx: &App,
+) -> Stateful<Div> {
+    press_inner(body, id, None, ring_offset, inner_radius, tooltip, run, cx)
+}
+
+fn outline_radius(inner_radius: f32, ring_offset: f32, ring_width: f32) -> f32 {
+    if inner_radius == 0.0 {
+        0.0
+    } else {
+        inner_radius + ring_offset + ring_width
+    }
+}
+
+fn ring_mouse_guards(outset: f32) -> [Div; 4] {
+    [
+        div()
+            .absolute()
+            .left(px(-outset))
+            .right(px(-outset))
+            .top(px(-outset))
+            .h(px(outset))
+            .capture_any_mouse_down(|_, window, _| window.prevent_default()),
+        div()
+            .absolute()
+            .left(px(-outset))
+            .right(px(-outset))
+            .bottom(px(-outset))
+            .h(px(outset))
+            .capture_any_mouse_down(|_, window, _| window.prevent_default()),
+        div()
+            .absolute()
+            .left(px(-outset))
+            .top(px(0.))
+            .bottom(px(0.))
+            .w(px(outset))
+            .capture_any_mouse_down(|_, window, _| window.prevent_default()),
+        div()
+            .absolute()
+            .right(px(-outset))
+            .top(px(0.))
+            .bottom(px(0.))
+            .w(px(outset))
+            .capture_any_mouse_down(|_, window, _| window.prevent_default()),
+    ]
+}
+
+#[allow(clippy::too_many_arguments)]
 fn press_inner(
     body: Div,
     id: impl Into<ElementId>,
     focus: Option<&FocusHandle>,
+    ring_offset: f32,
+    inner_radius: f32,
+    tooltip: Option<SharedString>,
     run: Action,
     cx: &App,
 ) -> Stateful<Div> {
-    let keyboard = run.clone();
-    let body = body.id(id).tab_index(0);
-    let body = match focus {
-        Some(handle) => body.track_focus(handle),
-        None => body.focusable(),
-    };
-    body.focus_ring(cx)
+    let click = run.clone();
+    let enter = run.clone();
+    let space = run;
+    let id = id.into();
+    let control_id = ElementId::NamedChild(Box::new(id.clone()), "control".into());
+    let ring_id = ElementId::NamedChild(Box::new(id.clone()), "focus-ring".into());
+    let mut control = body
+        .id(control_id)
         .cursor_pointer()
-        .on_click(move |_, window, cx| run(window, cx))
+        .on_click(move |event, window, cx| {
+            if !event.is_keyboard() && event.standard_click() {
+                click(window, cx);
+            }
+        });
+    if let Some(tooltip) = tooltip {
+        control =
+            control.tooltip(move |_, cx: &mut App| cx.new(|_| TextTooltip(tooltip.clone())).into());
+    }
+    let ring_width = focus_metrics::RING_WIDTH;
+    let outset = ring_offset + ring_width;
+    let ring_color = cx.theme().focus_ring_color();
+    let mut ring = div()
+        .id(ring_id)
+        .absolute()
+        .left(px(-outset))
+        .right(px(-outset))
+        .top(px(-outset))
+        .bottom(px(-outset))
+        .border(px(ring_width))
+        .border_color(dsh_ui_prelude::gpui::transparent_black())
+        .rounded(px(outline_radius(inner_radius, ring_offset, ring_width)))
+        .focusable();
+    if InputModality::current(cx) == InputModality::Keyboard {
+        ring = ring.in_focus(move |style| style.border_color(ring_color));
+    }
+    let frame = div()
+        .relative()
+        .child(ring)
+        .children(ring_mouse_guards(outset))
+        .child(control);
+    let frame = frame.id(id).tab_index(0);
+    let frame = match focus {
+        Some(handle) => frame.track_focus(handle),
+        None => frame.focusable(),
+    };
+    frame
         .on_key_down(move |event, window, cx| {
-            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+            match key_down_activation(event.keystroke.key.as_str(), event.keystroke.modifiers) {
+                KeyActivation::Ignore => {}
+                KeyActivation::Prevent => {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                }
+                KeyActivation::Activate => {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    enter(window, cx);
+                }
+            }
+        })
+        .on_key_up(move |event, window, cx| {
+            if key_up_activation(event.keystroke.key.as_str()) == KeyActivation::Activate {
+                window.prevent_default();
                 cx.stop_propagation();
-                keyboard(window, cx);
+                space(window, cx);
             }
         })
 }
@@ -332,15 +479,18 @@ pub fn cards(plans: &[Plan], locale: Locale, open: OpenPlan, cx: &App) -> Option
                                 .text_size(px(12.))
                                 .line_height(px(18.))
                                 .child(message(locale, "preview.action")),
-                        ),
+                        )
+                        .hover(move |style| style.bg(p.alias_card_fill_hover)),
                     (
                         ElementId::from("plan-card"),
                         SharedString::from(plan.call_id.clone()),
                     ),
+                    3.,
+                    radius::LG,
+                    None,
                     Rc::new(move |window, cx| open(&id, window, cx)),
                     cx,
                 )
-                .hover(move |style| style.bg(p.alias_card_fill_hover))
             })),
     )
 }
@@ -423,13 +573,15 @@ pub fn review_link(locale: Locale, open: Action, cx: &App) -> Stateful<Div> {
             .items_center()
             .text_color(p.alias_label_secondary)
             .child(message(locale, "preview.full"))
-            .child(icon("chevron-right-outline").size(14.)),
+            .child(icon("chevron-right-outline").size(14.))
+            .hover(move |style| style.text_color(p.alias_label_primary)),
         "plan-review-full",
+        3.,
+        0.,
+        Some(label),
         open,
         cx,
     )
-    .tooltip(move |_, cx: &mut App| cx.new(|_| TextTooltip(label.clone())).into())
-    .hover(move |style| style.text_color(p.alias_label_primary))
 }
 
 /// Host projection for the plan-mode chip. `None` means the projection itself
@@ -622,10 +774,17 @@ pub fn mode_chip(
     let chip = if disabled {
         chip.opacity(0.6).into_any_element()
     } else {
-        press_inner(chip, "plan-mode-exit", Some(focus), exit_plan, cx)
-            .tooltip(move |_, cx: &mut App| cx.new(|_| TextTooltip(title.clone())).into())
-            .hover(move |style| style.bg(hover_fill))
-            .into_any_element()
+        press_inner(
+            chip.hover(move |style| style.bg(hover_fill)),
+            "plan-mode-exit",
+            Some(focus),
+            2.,
+            radius::SM,
+            Some(title),
+            exit_plan,
+            cx,
+        )
+        .into_any_element()
     };
     Some(
         div()
@@ -775,6 +934,37 @@ mod tests {
                 assert!(!message(locale, key).is_empty());
             }
         }
+    }
+
+    #[test]
+    fn button_keyboard_activation_matches_the_html_oracle() {
+        use dsh_ui_prelude::gpui::Modifiers;
+        let none = Modifiers::default();
+        let shift = Modifiers {
+            shift: true,
+            ..none
+        };
+        let control = Modifiers {
+            control: true,
+            ..none
+        };
+        assert_eq!(key_down_activation("enter", none), KeyActivation::Activate);
+        assert_eq!(key_down_activation("enter", shift), KeyActivation::Activate);
+        assert_eq!(key_down_activation("enter", control), KeyActivation::Ignore);
+        assert_eq!(key_down_activation("space", none), KeyActivation::Prevent);
+        assert_eq!(
+            key_down_activation("space", control),
+            KeyActivation::Prevent
+        );
+        assert_eq!(key_up_activation("space"), KeyActivation::Activate);
+        assert_eq!(key_up_activation("enter"), KeyActivation::Ignore);
+        assert_eq!(key_down_activation("a", none), KeyActivation::Ignore);
+    }
+
+    #[test]
+    fn css_outline_radius_stays_square_for_square_controls() {
+        assert_eq!(outline_radius(0., 3., 2.), 0.);
+        assert_eq!(outline_radius(8., 2., 2.), 12.);
     }
 
     #[test]
