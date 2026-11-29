@@ -9,6 +9,8 @@ pub const ANCHOR_GAP: f32 = 4.0;
 /// Primary context-menu card width bounds before the viewport clamp.
 pub const MIN_WIDTH: f32 = 144.0;
 pub const MAX_WIDTH: f32 = 360.0;
+/// Child submenu cards use a slightly wider minimum in the oracle stylesheet.
+pub const SUBMENU_MIN_WIDTH: f32 = 163.0;
 /// Regular row metrics.
 pub const ROW_HEIGHT: f32 = 34.0;
 pub const ITEM_PADDING_X: f32 = 8.0;
@@ -166,6 +168,72 @@ pub fn submenu_needs_page(parent: Rect, child_width: f32, viewport_width: f32) -
     !right && !left
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubmenuLayout {
+    SideRight,
+    SideLeft,
+    Page,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SubmenuRect {
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub max_height: f32,
+    pub layout: SubmenuLayout,
+}
+
+/// Resolve the oracle child-card placement. Side placement tops the child at
+/// the parent row unless its measured height would cross the layout viewport;
+/// the only horizontal fallback is the parent's left side. When neither side
+/// fits, the child becomes the single-panel page at the parent card's origin
+/// and inherits at least the parent width.
+pub fn place_submenu(
+    parent: Rect,
+    row_offset: f32,
+    width: f32,
+    height: f32,
+    viewport: Viewport,
+) -> SubmenuRect {
+    let width = width.min(viewport.width - VIEWPORT_MARGIN * 2.0).max(0.0);
+    let height = height.min(viewport.height - VIEWPORT_MARGIN * 2.0).max(0.0);
+    let right_fits = parent.right + ANCHOR_GAP + width <= viewport.width - VIEWPORT_MARGIN;
+    let left_fits = parent.left - ANCHOR_GAP - width >= VIEWPORT_MARGIN;
+    if right_fits || left_fits {
+        let row_top = parent.top + row_offset;
+        let below_limit = viewport.height - VIEWPORT_MARGIN - height;
+        let top = row_top.min(below_limit).max(VIEWPORT_MARGIN);
+        return SubmenuRect {
+            left: if right_fits {
+                parent.right + ANCHOR_GAP
+            } else {
+                parent.left - ANCHOR_GAP - width
+            },
+            top,
+            width,
+            max_height: (viewport.height - top - VIEWPORT_MARGIN).max(0.0),
+            layout: if right_fits {
+                SubmenuLayout::SideRight
+            } else {
+                SubmenuLayout::SideLeft
+            },
+        };
+    }
+    let left = parent.left.max(VIEWPORT_MARGIN);
+    let top = parent.top.max(VIEWPORT_MARGIN);
+    SubmenuRect {
+        left,
+        top,
+        width: width
+            .max(parent.width())
+            .min(viewport.width - VIEWPORT_MARGIN * 2.0)
+            .max(0.0),
+        max_height: (viewport.height - top - VIEWPORT_MARGIN).max(0.0),
+        layout: SubmenuLayout::Page,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +316,41 @@ mod tests {
             163.0,
             500.0
         ));
+    }
+
+    #[test]
+    fn submenu_side_matches_the_oracle_open_in_geometry() {
+        let parent = Rect::new(100.0, 324.0, 279.0625, 583.0);
+        let placed = place_submenu(
+            parent,
+            180.5,
+            163.0,
+            110.0,
+            Viewport {
+                width: 1440.0,
+                height: 900.0,
+            },
+        );
+        assert_eq!(placed.layout, SubmenuLayout::SideRight);
+        assert_eq!((placed.left, placed.top), (283.0625, 504.5));
+    }
+
+    #[test]
+    fn submenu_uses_the_left_fallback_then_the_parent_page() {
+        let viewport = Viewport {
+            width: 500.0,
+            height: 400.0,
+        };
+        let parent = Rect::new(320.0, 20.0, 470.0, 180.0);
+        let placed = place_submenu(parent, 34.0, 163.0, 110.0, viewport);
+        assert_eq!(placed.layout, SubmenuLayout::SideLeft);
+        assert_eq!(placed.left, 153.0);
+        let narrow = Rect::new(170.0, 20.0, 330.0, 180.0);
+        let placed = place_submenu(narrow, 34.0, 163.0, 110.0, viewport);
+        assert_eq!(placed.layout, SubmenuLayout::Page);
+        assert_eq!(
+            (placed.left, placed.top, placed.width),
+            (170.0, 20.0, 163.0)
+        );
     }
 }
