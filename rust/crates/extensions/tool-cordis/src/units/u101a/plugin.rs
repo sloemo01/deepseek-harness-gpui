@@ -147,6 +147,15 @@ impl ToolCordisPlugin {
             .ok_or_else(|| {
                 anyhow!("{SESSION_PLUGIN_NAME} requires injected service cordisInspect")
             })?;
+        self.apply_with_services(ctx, tools, &inspect).await
+    }
+
+    pub async fn apply_with_services(
+        &self,
+        ctx: &Context,
+        tools: &CordisToolsHandle,
+        inspect: &CordisInspectHandle,
+    ) -> Result<()> {
         let registration = tools
             .register_cordis_inspect(CordisInspectTool::new(inspect.0.clone()))
             .map_err(|message| anyhow!("{message}"))?;
@@ -250,8 +259,8 @@ mod tests {
             }))
         }
 
-        fn list(&self) -> Vec<CordisInspectProviderView> {
-            vec![]
+        async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
+            Ok(vec![])
         }
 
         async fn query(

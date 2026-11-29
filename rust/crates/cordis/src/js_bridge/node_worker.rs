@@ -963,6 +963,25 @@ impl JsBridge for NodeJsBridge {
         })
     }
 
+    async fn invoke_cordis_inspect(
+        &self,
+        invocation_id: &str,
+        request: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let response = self.call_worker_with_timeout(
+            "invokeCordisInspect",
+            json!({ "invocationId": invocation_id, "request": request }),
+            Duration::from_secs(120),
+        ).await?;
+        if !response.ok {
+            return Err(JsBridgeError::RuntimeTransport {
+                message: response.error.map(|error| error.message)
+                    .unwrap_or_else(|| "Cordis inspection failed".to_owned()),
+            });
+        }
+        Ok(response.result)
+    }
+
     async fn invoke_command(
         &self,
         callback_id: &str,
@@ -2855,6 +2874,9 @@ function makeToolsProjection() {
     has(name, scope) {
       return definitions(scope).has(name);
     },
+    getAll(scope) {
+      return [...definitions(scope).values()].map(record => record.definition);
+    },
     *entries(scope) {
       for (const [name, record] of definitions(scope)) {
         yield [name, record.definition];
@@ -3391,6 +3413,11 @@ function makeSystemPromptProjection() {
   // plugin code observes the same registry contract.
   const sections = new Map();
   const contexts = new Map();
+  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+  const visibleNamed = (layers, scope) => new Map([
+    ...(layers.get(undefined) ?? []),
+    ...(layers.get(scopeOf(scope)) ?? []),
+  ]);
   const variables = new Map();
   const suppressed = new Set();
   const listeners = new Set();
@@ -3399,7 +3426,7 @@ function makeSystemPromptProjection() {
     version += 1;
     for (const listener of [...listeners]) listener(version);
   };
-  const registerNamed = (map, kind, item) => {
+  const registerNamed = (layers, kind, item) => {
     if (!item || typeof item !== 'object') {
       throw new TypeError(`systemPrompt.${kind} expects an object`);
     }
@@ -3408,6 +3435,13 @@ function makeSystemPromptProjection() {
     }
     if (!Number.isFinite(item.order)) {
       throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+    }
+    const activation = activationContext.getStore();
+    const key = activation?.commandScope;
+    let map = layers.get(key);
+    if (!map) {
+      map = new Map();
+      layers.set(key, map);
     }
     if (map.has(item.name)) {
       throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
@@ -3419,9 +3453,10 @@ function makeSystemPromptProjection() {
       if (disposed) return;
       disposed = true;
       if (map.get(item.name) === item) map.delete(item.name);
+      if (map.size === 0) layers.delete(key);
       changed();
     };
-    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+    activation?.disposers.push(dispose);
     return dispose;
   };
   const resolveText = async (text, input) => {
@@ -3501,12 +3536,13 @@ function makeSystemPromptProjection() {
       changed();
     },
     refreshContext(name) {
+      const visible = visibleNamed(contexts);
       if (name !== undefined) {
-        const context = contexts.get(name);
+        const context = visible.get(name);
         if (context === undefined) throw new Error(`prompt context "${name}" is not registered`);
         context.refreshAt = Date.now();
       } else {
-        for (const context of contexts.values()) context.refreshAt = Date.now();
+        for (const context of visible.values()) context.refreshAt = Date.now();
       }
       changed();
     },
@@ -3529,8 +3565,8 @@ function makeSystemPromptProjection() {
         if (kind === 'context') runtimeContexts.push(spec);
         else completeSections.push(spec);
       };
-      for (const spec of sections.values()) addSpec('section', spec);
-      for (const spec of contexts.values()) addSpec('context', spec);
+      for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
       completeSections.sort(byOrder);
       runtimeContexts.sort(byOrder);
@@ -5986,6 +6022,24 @@ async function handleDispose(params) {
 
 const activeInvocations = new Map();
 
+async function handleInvokeCordisInspect({ invocationId, request }) {
+  const inspect = serviceRegistry.cordisInspect;
+  if (!inspect) throw new Error('Cordis inspection is unavailable');
+  if (request.kind === 'list') return { data: sanitizeJson(inspect.list()) };
+  if (request.kind !== 'query') throw new Error('unknown Cordis inspection operation');
+  const controller = new AbortController();
+  activeInvocations.set(invocationId, controller);
+  try {
+    const { platform, provider, method, input, agent } = request;
+    const result = await inspect.query(platform, provider, method, input, agent, controller.signal);
+    return { data: sanitizeJson(result) };
+  } catch (error) {
+    return { error: { message: error?.message ?? String(error), code: error?.code, name: error?.name } };
+  } finally {
+    activeInvocations.delete(invocationId);
+  }
+}
+
 async function handleInvoke(params) {
   const { callbackId, invocationId, kind, args, exec, value } = params;
   const definition = toolCallbacks.get(callbackId);
@@ -6845,6 +6899,8 @@ rl.on('line', async (line) => {
       result = await handleInvokePreStep(params);
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
+    } else if (method === 'invokeCordisInspect') {
+      result = await handleInvokeCordisInspect(params);
     } else if (method === 'invokeCommand') {
       result = await handleInvokeCommand(params);
     } else if (method === 'invokeWebRoute') {
@@ -7269,6 +7325,48 @@ try {
   }
   if (prompt.getContextOrder('UNBOUNDED_DYNAMIC_KEY') !== undefined) {
     throw new Error('unknown context order allocated a dynamic cache entry');
+  }
+  const addPrompt = (text) => {
+    prompt.section({ name: 'tool:read', order: 1000, text });
+    prompt.context({ name: 'subagent:identity', order: 100, text });
+  };
+  addPrompt('root');
+  const first = { commandScope: 11, disposers: [], promptSectionCaptures: [] };
+  const second = { commandScope: 12, disposers: [], promptSectionCaptures: [] };
+  activationContext.run(first, () => addPrompt('first'));
+  activationContext.run(second, () => addPrompt('second'));
+  let sameScopeRejected = false;
+  try {
+    activationContext.run(first, () => addPrompt('duplicate'));
+  } catch (error) {
+    sameScopeRejected = error.message.includes('prompt section name conflict');
+  }
+  if (!sameScopeRejected
+      || (await prompt.assemble({ scope: 11 })).text !== 'first\n\nfirst'
+      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond'
+      || (await prompt.assemble()).text !== 'root\n\nroot') {
+    throw new Error('prompt registrations did not isolate by preset scope');
+  }
+  for (const dispose of first.disposers.reverse()) dispose();
+  if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
+      || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+    throw new Error('disposed prompt registrations leaked across preset scopes');
+  }
+  serviceRegistry.cordisInspect = {
+    list: () => [{ id: 'tools', platform: 'host' }],
+    async query(platform, provider, method, input, agent, signal) {
+      if (method === 'unknown') throw Object.assign(new Error('unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+      return { platform, provider, method, input, agent, aborted: signal.aborted };
+    },
+  };
+  const directory = await handleInvokeCordisInspect({ request: { kind: 'list' } });
+  const query = { kind: 'query', platform: 'host', provider: 'tools', method: 'list', input: null, agent: { id: 'agent', routingKey: 12 } };
+  const result = await handleInvokeCordisInspect({ invocationId: 'inspect-test', request: query });
+  const failure = await handleInvokeCordisInspect({ invocationId: 'inspect-test-error', request: { ...query, method: 'unknown' } });
+  if (directory.data[0].id !== 'tools' || result.data.agent.routingKey !== 12
+      || result.data.aborted || failure.error.code !== 'INSPECT_METHOD_NOT_FOUND'
+      || activeInvocations.size !== 0) {
+    throw new Error('Cordis inspection bridge lost provider, agent, or error facts');
   }
   console.log('worker-memory-assertions-passed');
   process.exit(0);

@@ -856,6 +856,18 @@ pub trait JsBridge: Send + Sync {
         scope: &EvalScope,
     ) -> Result<EvalValue, JsBridgeError>;
 
+    async fn invoke_cordis_inspect(
+        &self,
+        invocation_id: &str,
+        request: Value,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (invocation_id, request);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_cordis_inspect",
+            reason: format!("{} backend does not host Cordis inspection", self.backend_name()),
+        })
+    }
+
     /// Resolve and inspect a JS plugin module without running `apply`.
     async fn inspect_plugin(
         &self,

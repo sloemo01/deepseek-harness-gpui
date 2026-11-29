@@ -8,7 +8,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::presets::{PRESET_ROUTING_SCOPE_SERVICE, PresetRoutingScope};
 use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
@@ -19,7 +18,10 @@ use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
 use dsh_client_modules::units::u137b::{
     BundleRequest, ClientModuleRegistry, boot_injections, release_for_version,
 };
-use dsh_cordis::{Context, Plugin};
+use dsh_cordis::{
+    Context, Plugin,
+    js_bridge::{JS_BRIDGE_SERVICE_KEY, JsBridge, JsCompatFacade},
+};
 use dsh_core_agent::{Agent, LiveAgentRegistry};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::units::u029a::{
@@ -36,11 +38,12 @@ use dsh_core_system_prompt::units::u042a::{
     },
 };
 use dsh_core_scope::units::u041a::ScopeKey;
-use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext};
 use dsh_extensions_tool_cordis::units::u101a::{
-    AbortSignal, AgentHandle, CordisInspectTool, CordisToolsFacade, CordisToolsHandle,
-    RegistrationDisposer, ToolExecutionContext,
+    AbortSignal, AgentHandle, CordisInspectFacade, CordisInspectHandle, CordisInspectProviderView,
+    CordisInspectTool, CordisToolsFacade, CordisToolsHandle, HostCordisInspectProviderRegistration,
+    InspectPlatform, InspectQueryFailure, RegistrationDisposer, ToolExecutionContext,
 };
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{
@@ -61,7 +64,7 @@ use dsh_llm_llm_pi_ai::units::u084b::plugin::PiAiPlugin;
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
-    serde_json::{self, Value},
+    serde_json::{self, Value, json},
 };
 use dsh_session_session_checkpoint_policy::units::u038a::SessionCheckpointPolicyPlugin;
 use dsh_session_session_projection::integration::{
@@ -714,10 +717,114 @@ impl Plugin for NativeToolCordisPlugin {
     async fn apply(&self, ctx: &Context) -> Result<()> {
         let registry = ctx.get::<ToolRegistry>("tools")
             .ok_or_else(|| anyhow!("tool-cordis requires injected service tools"))?;
-        let scope = ctx.get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
-            .map(|routing| ScopeKey::from_routing_id(routing.key()));
+        let scope = ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE).as_deref().copied();
         let tools = CordisToolsHandle::new(Arc::new(CordisToolRegistry { registry, scope }));
-        ToolCordisPlugin::new().apply_with_tools(ctx, &tools).await
+        let inspect = match ctx.get::<CordisInspectHandle>("cordisInspect") {
+            Some(inspect) => (*inspect).clone(),
+            None => {
+                let bridge = ctx.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY)
+                    .ok_or_else(|| anyhow!("tool-cordis requires injected service cordisInspect"))?;
+                let inspect = BridgeCordisInspect { bridge: bridge.bridge().clone(), scope };
+                inspect.list().await?;
+                CordisInspectHandle::new(Arc::new(inspect))
+            }
+        };
+        ToolCordisPlugin::new().apply_with_services(ctx, &tools, &inspect).await
+    }
+}
+
+struct BridgeCordisInspect {
+    bridge: Arc<dyn JsBridge>,
+    scope: Option<ScopeKey>,
+}
+
+struct CordisInspectInvocation {
+    bridge: Arc<dyn JsBridge>,
+    id: String,
+    pending: bool,
+}
+
+impl Drop for CordisInspectInvocation {
+    fn drop(&mut self) {
+        if self.pending {
+            let bridge = self.bridge.clone();
+            let id = self.id.clone();
+            if let Ok(runtime) = dsh_prelude::tokio::runtime::Handle::try_current() {
+                runtime.spawn(async move {
+                    if let Err(error) = bridge.abort_invocation(&id, None).await {
+                        dsh_prelude::tracing::debug!(%error, "Cordis inspect cancellation failed");
+                    }
+                });
+            }
+        }
+    }
+}
+
+fn inspect_bridge_failure(error: impl std::fmt::Display) -> InspectQueryFailure {
+    InspectQueryFailure::new(error.to_string(), Some("INSPECT_FAILED".into()))
+}
+
+impl BridgeCordisInspect {
+    async fn invoke(&self, request: Value) -> Result<Value, InspectQueryFailure> {
+        let mut invocation = CordisInspectInvocation {
+            bridge: self.bridge.clone(),
+            id: dsh_prelude::uuid::Uuid::new_v4().to_string(),
+            pending: request["kind"] == "query",
+        };
+        let result = self.bridge.invoke_cordis_inspect(&invocation.id, request).await
+            .map_err(inspect_bridge_failure)?;
+        invocation.pending = false;
+        if let Some(error) = result.get("error") {
+            return Err(InspectQueryFailure {
+                message: error["message"].as_str().unwrap_or("Cordis inspection failed").to_owned(),
+                code: error["code"].as_str().map(str::to_owned),
+                name: error["name"].as_str().map(str::to_owned),
+            });
+        }
+        result.get("data").cloned().ok_or_else(|| inspect_bridge_failure("missing Cordis inspection result"))
+    }
+}
+
+#[async_trait]
+impl CordisInspectFacade for BridgeCordisInspect {
+    fn register(
+        &self,
+        _: HostCordisInspectProviderRegistration,
+    ) -> Result<Box<dyn RegistrationDisposer>, String> {
+        Err("Cordis inspect providers are owned by the Host worker".into())
+    }
+
+    async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
+        serde_json::from_value(self.invoke(json!({"kind": "list"})).await?)
+            .map_err(inspect_bridge_failure)
+    }
+
+    async fn query(
+        &self,
+        platform: InspectPlatform,
+        provider: &str,
+        method: &str,
+        input: Option<Value>,
+        agent: AgentHandle,
+        signal: AbortSignal,
+    ) -> Result<Value, InspectQueryFailure> {
+        if signal.is_aborted() {
+            return Err(InspectQueryFailure::new("Cordis inspection aborted", Some("TOOL_ABORTED".into())));
+        }
+        let agent = agent.downcast_ref::<Agent>().ok_or_else(|| {
+            inspect_bridge_failure("Cordis inspection requires a native Agent")
+        })?;
+        let mut request = json!({
+            "kind": "query",
+            "platform": platform,
+            "provider": provider,
+            "method": method,
+            "agent": { "id": agent.id().as_str(), "routingKey": self.scope.map(ScopeKey::id) },
+        });
+        if let Some(input) = input {
+            request["input"] = input;
+        }
+        self.invoke(request).await
     }
 }
 

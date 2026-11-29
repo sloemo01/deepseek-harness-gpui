@@ -74,7 +74,7 @@ impl CordisInspectTool {
         }
         let object = args.as_object().expect("validated object root");
         let Some(query) = object.get("query") else {
-            let providers = serde_json::to_value(self.inspect.list())
+            let providers = serde_json::to_value(self.inspect.list().await?)
                 .expect("inspect provider manifests serialize as JSON");
             return Ok(object_value([("providers", providers)]));
         };
@@ -372,8 +372,8 @@ mod tests {
             unreachable!()
         }
 
-        fn list(&self) -> Vec<CordisInspectProviderView> {
-            self.listed.clone()
+        async fn list(&self) -> Result<Vec<CordisInspectProviderView>, InspectQueryFailure> {
+            Ok(self.listed.clone())
         }
 
         async fn query(
