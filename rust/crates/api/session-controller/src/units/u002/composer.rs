@@ -929,6 +929,7 @@ pub struct LiveAgentTurnSession {
     agent: Arc<Agent>,
     frames: Arc<AssistantFrameHub>,
     system_prompt: Arc<SystemPrompt>,
+    js_runtime_context: bool,
     prompt_capture: Mutex<Option<PromptCapture>>,
 }
 
@@ -950,8 +951,17 @@ impl LiveAgentTurnSession {
             agent,
             frames,
             system_prompt,
+            js_runtime_context: false,
             prompt_capture: Mutex::new(None),
         }
+    }
+
+    fn native_runtime_sections(
+        &self,
+        assembly: &PromptAssembly,
+    ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
+        let sections = runtime_sections(assembly)?;
+        Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
     }
 }
 
@@ -1042,7 +1052,8 @@ fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection,
         let source = event
             .data
             .get("message")
-            .and_then(|message| message.get("source"))?;
+            .unwrap_or(&event.data)
+            .get("source")?;
         if source.get("kind").and_then(Value::as_str) != Some("runtime-context") {
             return None;
         }
@@ -1062,10 +1073,9 @@ fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection,
 
 fn projected_runtime_context(
     agent: &Agent,
-    assembly: &PromptAssembly,
+    sections: &[RuntimeSnapshotSection],
 ) -> Result<Option<dsh_core_agent_loop::units::u029a::ProjectedReminder>, Failure> {
-    let sections = runtime_sections(assembly)?;
-    Ok(restore_runtime_projection(agent)?.project(&sections))
+    Ok(restore_runtime_projection(agent)?.project(sections))
 }
 
 fn parse_system_draft(message: &Value) -> Option<SystemMessageDraft> {
@@ -1319,7 +1329,9 @@ impl TurnSession for LiveAgentTurnSession {
             .lock()
             .expect("prompt capture lock poisoned") = Some(PromptCapture { sections });
         let mut messages = claimed;
-        if let Some(projected) = projected_runtime_context(&self.agent, &assembly)? {
+        if let Some(sections) = self.native_runtime_sections(&assembly)?
+            && let Some(projected) = projected_runtime_context(&self.agent, &sections)?
+        {
             messages.push(runtime_context_message(&projected));
         }
         Ok(messages)
@@ -1343,7 +1355,7 @@ impl TurnSession for LiveAgentTurnSession {
         };
         self.admit_system_updates(position, &sections, !first_attempt)?;
 
-        let fresh = self.assemble_prompt()?;
+        let native_runtime = self.native_runtime_sections(&self.assemble_prompt()?)?;
         let mut admitted_runtime = false;
         if first_attempt {
             for message in messages {
@@ -1353,9 +1365,9 @@ impl TurnSession for LiveAgentTurnSession {
                     .and_then(|source| source.get("kind"))
                     .and_then(Value::as_str)
                     == Some("runtime-context");
-                if is_runtime {
+                if is_runtime && let Some(sections) = &native_runtime {
                     admitted_runtime = true;
-                    if let Some(projected) = projected_runtime_context(&self.agent, &fresh)? {
+                    if let Some(projected) = projected_runtime_context(&self.agent, sections)? {
                         self.commit(TurnEvent::Input {
                             position,
                             message: runtime_context_message(&projected),
@@ -1372,7 +1384,8 @@ impl TurnSession for LiveAgentTurnSession {
             }
         }
         if (!first_attempt || !admitted_runtime)
-            && let Some(projected) = projected_runtime_context(&self.agent, &fresh)?
+            && let Some(sections) = &native_runtime
+            && let Some(projected) = projected_runtime_context(&self.agent, sections)?
         {
             self.commit(TurnEvent::Input {
                 position,
@@ -2263,11 +2276,13 @@ pub struct AgentTurnComposer {
 impl AgentTurnComposer {
     pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
         let frames = Arc::new(AssistantFrameHub::default());
-        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+        let mut session = LiveAgentTurnSession::with_system_prompt(
             agent.clone(),
             frames,
             services.system_prompt.clone(),
-        ));
+        );
+        session.js_runtime_context = services.js_bridge.is_some();
+        let session = Arc::new(session);
         let tools = Arc::new(CanonicalToolResolver::new(
             agent.clone(),
             services.tool_registry,
