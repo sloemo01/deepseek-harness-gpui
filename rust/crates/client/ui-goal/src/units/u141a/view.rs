@@ -1,19 +1,179 @@
 use dsh_ui_prelude::{
     ActiveTheme, FocusRing, Locale,
-    components::truncated,
     composer::{ComposerInput, ComposerInputEvent, Draft},
     gpui::{
-        App, Context, Div, Entity, EntityInputHandler, EventEmitter, Focusable, FontWeight,
-        IntoElement, Render, SharedString, Stateful, Subscription, Window, div, prelude::*, px,
+        App, Bounds, Context, Div, Element, ElementId, Entity, EntityInputHandler, EventEmitter,
+        Focusable, FontWeight, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels,
+        Render, ShapedLine, SharedString, Stateful, Style, Subscription, TextRun, Window, div,
+        prelude::*, px, relative, size,
     },
     icon,
 };
+
+use unicode_segmentation::UnicodeSegmentation;
 
 use super::{
     Activation, ActivationSnapshot, Command, Goal, GoalRef, Phase, Strip, Verb,
     copy::message,
     slots::{GoalBarModel, SlotSnapshot},
 };
+
+fn collapsed_nowrap_text(text: &str) -> String {
+    let mut collapsed = String::with_capacity(text.len());
+    let mut pending_space = false;
+    for character in text.chars() {
+        if character.is_whitespace() {
+            pending_space = !collapsed.is_empty();
+        } else {
+            if pending_space {
+                collapsed.push(' ');
+                pending_space = false;
+            }
+            collapsed.push(character);
+        }
+    }
+    collapsed
+}
+
+struct EllipsizedLine {
+    line: ShapedLine,
+    line_height: Pixels,
+}
+
+/// GPUI's cached text measurement can resolve a flex-basis-zero text node
+/// before Taffy assigns its final width. This element owns shaping after that
+/// width exists, preserving the oracle's visible ellipsis instead of a clip.
+struct EllipsizedText {
+    text: SharedString,
+}
+
+impl IntoElement for EllipsizedText {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for EllipsizedText {
+    type RequestLayoutState = ();
+    type PrepaintState = EllipsizedLine;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        _cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let text_style = window.text_style();
+        let font_size = text_style.font_size.to_pixels(window.rem_size());
+        let line_height = text_style
+            .line_height
+            .to_pixels(font_size.into(), window.rem_size());
+        let style = Style {
+            size: size(relative(1.).into(), line_height.into()),
+            min_size: size(px(0.).into(), line_height.into()),
+            ..Style::default()
+        };
+        (window.request_layout(style, [], _cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        _cx: &mut App,
+    ) -> Self::PrepaintState {
+        let text_style = window.text_style();
+        let font_size = text_style.font_size.to_pixels(window.rem_size());
+        let line_height = text_style
+            .line_height
+            .to_pixels(font_size.into(), window.rem_size());
+        let shape = |text: SharedString, len: usize| {
+            window.text_system().shape_line(
+                text,
+                font_size,
+                &[TextRun {
+                    len,
+                    font: text_style.font(),
+                    color: text_style.color,
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                }],
+                None,
+            )
+        };
+        let collapsed = SharedString::from(collapsed_nowrap_text(&self.text));
+        let full = shape(collapsed.clone(), collapsed.len());
+        let line = if full.width <= bounds.size.width {
+            full
+        } else {
+            let ellipsis = "…";
+            let ends: Vec<usize> = std::iter::once(0)
+                .chain(
+                    collapsed
+                        .grapheme_indices(true)
+                        .map(|(index, grapheme)| index + grapheme.len()),
+                )
+                .collect();
+            let mut low = 0;
+            let mut high = ends.len() - 1;
+            while low < high {
+                let middle = (low + high + 1) / 2;
+                let mut candidate = String::with_capacity(ends[middle] + ellipsis.len());
+                candidate.push_str(&collapsed[..ends[middle]]);
+                candidate.push_str(ellipsis);
+                let len = candidate.len();
+                if shape(SharedString::from(candidate), len).width <= bounds.size.width {
+                    low = middle;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            let mut truncated = String::with_capacity(ends[low] + ellipsis.len());
+            truncated.push_str(&collapsed[..ends[low]]);
+            truncated.push_str(ellipsis);
+            let len = truncated.len();
+            shape(SharedString::from(truncated), len)
+        };
+        EllipsizedLine { line, line_height }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        layout: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let _ = layout
+            .line
+            .paint(bounds.origin, layout.line_height, window, cx);
+    }
+}
+
+fn ellipsized(text: impl Into<SharedString>) -> Div {
+    div()
+        .min_w_0()
+        .overflow_hidden()
+        .child(EllipsizedText { text: text.into() })
+}
 
 /// Geometry projected from the conversation root's composer axis. The field
 /// names mirror the CSS custom properties whose arithmetic the oracle uses.
@@ -369,7 +529,7 @@ impl Render for GoalStrip {
             .shadow(theme.elevation_panel(p.alias_border_l1));
         let actions = div().flex().items_center().gap(px(8.)).flex_none();
         let error = self.strip.error.clone().map(|error| {
-            truncated(error)
+            ellipsized(error)
                 .flex_1()
                 .min_w_0()
                 .text_size(px(12.))
@@ -528,7 +688,7 @@ impl Render for GoalStrip {
                             .child(message(self.locale, label)),
                     )
                     .child(
-                        truncated(goal.objective.clone())
+                        ellipsized(goal.objective.clone())
                             .flex_1()
                             .min_w_0()
                             .text_size(px(13.))
@@ -566,7 +726,14 @@ impl Render for GoalStrip {
 
 #[cfg(test)]
 mod tests {
-    use super::{EditorEnterAction, GoalStripGeometry, editor_enter_action};
+    use super::{EditorEnterAction, GoalStripGeometry, collapsed_nowrap_text, editor_enter_action};
+
+    #[test]
+    fn collapsed_nowrap_text_matches_css_white_space_collapsing() {
+        assert_eq!(collapsed_nowrap_text("  alpha\n \t beta  "), "alpha beta");
+        assert_eq!(collapsed_nowrap_text("alpha beta"), "alpha beta");
+        assert_eq!(collapsed_nowrap_text(" \n\t "), "");
+    }
 
     #[test]
     fn enter_policy_preserves_inline_editor_modifier_behavior() {
@@ -629,6 +796,13 @@ mod tests {
 
         assert_eq!(GoalStripGeometry::main_content_width(1_000.0, None), 680.0);
         assert_eq!(GoalStripGeometry::main_content_width(2_000.0, None), 880.0);
+
+        // Live oracle at a 1280px viewport: column 1000px, resolved chat
+        // 680px, card calc(680px + 32px), dock parent 993px.
+        let live = GoalStripGeometry::main(1_000.0, None);
+        assert_eq!(live.composer_card_max_width, 712.0);
+        assert_eq!(live.bar_max_width(), 680.0);
+        assert_eq!(live.dock_width(993.0), 929.0);
         assert_eq!(
             GoalStripGeometry::main_content_width(1_000.0, Some(500.0)),
             640.0
