@@ -478,17 +478,7 @@ impl PresentedOpenController {
 }
 
 fn application_escape(value: &str) -> String {
-    let mut out = String::new();
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            out.push(byte as char);
-        } else if byte == b' ' {
-            out.push('+');
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
+    wire::encode_uri_component(value)
 }
 
 /// Host-side service seam used by the route handlers. Every method mirrors the
@@ -518,10 +508,11 @@ pub trait HostServices: Send + Sync {
 
 fn coordinate(value: Option<&str>) -> Option<i64> {
     let value = value?;
+    let parsed = value.parse::<i64>().ok()?;
     (!value.is_empty()
         && value.bytes().all(|b| b.is_ascii_digit())
-        && value.parse::<i64>().is_ok_and(|v| v >= 0))
-    .then(|| value.parse().expect("checked integer"))
+        && (0..=wire::MAX_ROUTE_SAFE_INTEGER).contains(&parsed))
+    .then_some(parsed)
 }
 
 fn query_pairs(query: &str) -> HashMap<String, String> {
