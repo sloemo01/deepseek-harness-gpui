@@ -9,12 +9,13 @@
 use std::io;
 
 use dsh_prelude::tokio::fs;
+use dsh_prelude::tokio::io::AsyncReadExt;
 use sha1::{Digest, Sha1};
 use url::Url;
 
 use super::model::{
     AbortSignal, AuthRequirement, Config, HTML_MIME, IndexRenderer, Method, PeerScope, ServeError,
-    StaticRequest, StaticResponse,
+    StaticFileBody, StaticRequest, StaticResponse,
 };
 use super::path;
 
@@ -143,6 +144,7 @@ impl FallbackResource {
                 status: 405,
                 headers: vec![("allow".to_owned(), "GET, HEAD".to_owned())],
                 body: Vec::new(),
+                body_file: None,
             });
         }
         throw_if_request_aborted(signal)?;
@@ -167,15 +169,15 @@ impl FallbackResource {
         request: &StaticRequest,
         target: &str,
     ) -> Result<StaticResponse, ServeError> {
-        let body = match fs::read(target).await {
-            Ok(body) => body,
+        let file = match read_file_bounded(target).await {
+            Ok(file) => file,
             Err(error) if is_static_miss(&error) => return Ok(StaticResponse::empty(404)),
             Err(error) => return Err(ServeError::Io(error)),
         };
 
         // Weak because gzip can change the transferred bytes. The digest uses
         // the exact file bytes and base64url without padding.
-        let etag = format!("W/\"{}\"", sha1_base64url(&body));
+        let etag = format!("W/\"{}\"", file.etag);
         let cache_control = if is_hash_addressed(target) {
             "public, max-age=31536000, immutable"
         } else {
@@ -190,6 +192,7 @@ impl FallbackResource {
                 status: 304,
                 headers: cache,
                 body: Vec::new(),
+                body_file: None,
             });
         }
 
@@ -203,12 +206,24 @@ impl FallbackResource {
                 status: 200,
                 headers,
                 body: Vec::new(),
+                body_file: None,
             });
         }
+        let (body, body_file) = match file.inline {
+            Some(body) => (body, None),
+            None => (
+                Vec::new(),
+                Some(StaticFileBody {
+                    path: target.to_owned(),
+                    len: file.len,
+                }),
+            ),
+        };
         Ok(StaticResponse {
             status: 200,
             headers,
             body,
+            body_file,
         })
     }
 
@@ -251,14 +266,58 @@ impl FallbackResource {
                 status: 200,
                 headers,
                 body: Vec::new(),
+                body_file: None,
             });
         }
         Ok(StaticResponse {
             status: 200,
             headers,
             body,
+            body_file: None,
         })
     }
+}
+
+/// Inline-file cap for static assets. Files above this size are hashed in
+/// fixed-size chunks and streamed by the transport owner; files at or below it
+/// retain the original single-response byte representation.
+const INLINE_STATIC_FILE_BYTES: usize = 256 * 1024;
+const STATIC_FILE_CHUNK_BYTES: usize = 64 * 1024;
+
+struct StaticFileBytes {
+    len: u64,
+    etag: String,
+    inline: Option<Vec<u8>>,
+}
+
+async fn read_file_bounded(path: &str) -> io::Result<StaticFileBytes> {
+    let mut file = fs::File::open(path).await?;
+    let metadata_len = file.metadata().await?.len();
+    let mut hasher = Sha1::new();
+    let mut chunk = vec![0; STATIC_FILE_CHUNK_BYTES];
+    let mut inline = (metadata_len <= INLINE_STATIC_FILE_BYTES as u64).then(Vec::new);
+    let mut len = 0_u64;
+    loop {
+        let read = file.read(&mut chunk).await?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&chunk[..read]);
+        len += read as u64;
+        if let Some(bytes) = inline.as_mut() {
+            if bytes.len() + read <= INLINE_STATIC_FILE_BYTES {
+                bytes.extend_from_slice(&chunk[..read]);
+            } else {
+                inline = None;
+            }
+        }
+    }
+    let digest = hasher.finalize();
+    Ok(StaticFileBytes {
+        len,
+        etag: base64url_without_padding(&digest),
+        inline,
+    })
 }
 
 /// Insert the exact document base after the first `<head>` opening tag matched
@@ -379,13 +438,6 @@ fn hex_value(byte: u8) -> Option<u8> {
         b'A'..=b'F' => Some(byte - b'A' + 10),
         _ => None,
     }
-}
-
-fn sha1_base64url(bytes: &[u8]) -> String {
-    let mut hasher = Sha1::new();
-    hasher.update(bytes);
-    let digest = hasher.finalize();
-    base64url_without_padding(&digest)
 }
 
 fn base64url_without_padding(bytes: &[u8]) -> String {

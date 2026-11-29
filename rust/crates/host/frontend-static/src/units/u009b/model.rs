@@ -105,14 +105,26 @@ impl StaticRequest {
     }
 }
 
+/// A large regular file whose bytes are streamed by the socket adapter rather
+/// than retained in the response allocation. `len` is the length observed while
+/// the ETag pass read the file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StaticFileBody {
+    pub path: String,
+    pub len: u64,
+}
+
 /// A wire-neutral response carrying the exact status, headers, and bytes the
-/// fallback produced. HEAD responses have an empty body after all GET-time
+/// fallback produced. Small bodies are inline in `body`; large regular files
+/// are carried by `body_file` so transport owners can stream them without a
+/// file-sized heap allocation. HEAD responses have neither after all GET-time
 /// reads, validation, rendering, and error behavior have run.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StaticResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    pub body_file: Option<StaticFileBody>,
 }
 
 impl StaticResponse {
@@ -121,6 +133,7 @@ impl StaticResponse {
             status,
             headers: Vec::new(),
             body: Vec::new(),
+            body_file: None,
         }
     }
 

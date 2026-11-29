@@ -5868,13 +5868,24 @@ mod tests {
             "NVIDIA_NIM_API_KEY is required"
         );
         let (backend, session_id, root) = backend_with_session().await;
-        backend.session_prompt(SessionPromptRequest {
-            request_id: "request-nim-skill-gesture".into(), session_id: session_id.as_str().into(),
-            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
-            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                text: "/dsh-doc In one word: what kind of documentation is this?".into(),
-            }], client_time_zone: None,
-        }, None).await.expect("prompt accepted");
+        backend
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-nim-skill-gesture".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "/dsh-doc In one word: what kind of documentation is this?"
+                                .into(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
+            .await
+            .expect("prompt accepted");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
         loop {
             let (_header, events) = backend

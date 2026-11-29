@@ -165,6 +165,26 @@ fn serves_assets_with_exact_mime_revalidation_and_head_semantics() {
 }
 
 #[test]
+fn files_above_inline_cap_are_streamed_after_chunked_etag_validation() {
+    let dist = Dist::new();
+    let resource = dist.resource();
+    let bytes = vec![b'x'; INLINE_STATIC_FILE_BYTES + 1];
+    fs::write(dist.root.join("large-12345678.wasm"), &bytes).expect("large wasm");
+
+    let response = serve(&resource, &request("/large-12345678.wasm")).expect("large asset");
+    assert_eq!(response.status, 200);
+    assert!(response.body.is_empty());
+    let file = response.body_file.as_ref().expect("streamed file body");
+    assert_eq!(file.len, bytes.len() as u64);
+    assert_eq!(fs::read(&file.path).expect("stream source"), bytes);
+
+    let mut hasher = Sha1::new();
+    hasher.update(&bytes);
+    let expected = format!("W/\"{}\"", base64url_without_padding(&hasher.finalize()));
+    assert_eq!(response.header("etag"), Some(expected.as_str()));
+}
+
+#[test]
 fn renders_only_root_and_index_with_base_before_injected_markup() {
     let dist = Dist::new();
     let resource = dist.resource();

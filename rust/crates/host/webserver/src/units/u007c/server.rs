@@ -134,14 +134,24 @@ pub enum WebRouteKind {
     Prefix,
 }
 
-/// One HTTP response produced by a resource. Bodies are bytes in the core
-/// contract; host adapters can stream large bodies without changing routing.
+/// A regular file whose response bytes are streamed by the socket adapter.
+/// `len` is the length observed by the resource while validating the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebFileBody {
+    pub path: String,
+    pub len: u64,
+}
+
+/// One HTTP response produced by a resource. Small bodies are inline bytes;
+/// large regular files are carried as `body_file` so host adapters can stream
+/// them without changing routing or retaining file-sized heap allocations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WebResponse {
     pub status: u16,
     pub status_text: Option<String>,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    pub body_file: Option<WebFileBody>,
 }
 
 impl WebResponse {
@@ -151,6 +161,7 @@ impl WebResponse {
             status_text: None,
             headers: Vec::new(),
             body: body.into(),
+            body_file: None,
         }
     }
     pub fn empty(status: u16) -> Self {
@@ -1032,6 +1043,7 @@ impl WebServer {
         let mut response = (responder.resource)(request.clone(), Some(peer)).await;
         if request.method == "HEAD" {
             response.body.clear();
+            response.body_file = None;
         }
         Ok(response)
     }
@@ -1090,6 +1102,7 @@ impl WebServer {
                 let mut response = (responder.resource)(request.clone(), peer).await;
                 if request.method == "HEAD" {
                     response.body.clear();
+                    response.body_file = None;
                 }
                 response
             }
