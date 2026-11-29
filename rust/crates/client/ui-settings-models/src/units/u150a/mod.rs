@@ -16,7 +16,7 @@ mod model_rows;
 
 pub(crate) use crate::units::u155b::{
     InputField, ModelDraft, ModelsCopy, append_effort, change_effort, effort_choices,
-    format_capacity, initial_efforts, parse_capacity,
+    format_capacity, initial_efforts, parse_capacity, reorder_key_delta,
 };
 pub(crate) use controls::{FieldChange, FieldInput};
 

@@ -29,5 +29,5 @@ pub use scrollbar::{
     SCROLLBAR_THUMB_BORDER, SCROLLBAR_THUMB_RADIUS, SCROLLBAR_TRACK_MARGIN, SCROLLBAR_WIDTH,
     ScrollbarElevation,
 };
-pub use sheet::{Scheme, compose_sheet, resolve_token, resolve_vars};
+pub use sheet::{Scheme, compose_sheet, compose_snapshot_sheet, resolve_token, resolve_vars};
 pub use typography::{FontLadder, FontSpec, secondary_content_size};

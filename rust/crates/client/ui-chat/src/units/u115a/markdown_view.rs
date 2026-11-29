@@ -48,7 +48,7 @@ fn push_inline(
                 out.highlights.push((
                     start..end,
                     HighlightStyle {
-                        background_color: Some(palette.alias_bg_layer_2.into()),
+                        background_color: Some(palette.alias_markdown_inline_code.into()),
                         ..style
                     },
                 ));
@@ -70,7 +70,8 @@ fn push_inline(
                 let mut nested = style;
                 let mut link = None;
                 match tag {
-                    Tag::Strong => nested.font_weight = Some(FontWeight::BOLD),
+                    // `.markdown strong { font-weight: 600 }` in the oracle sheet.
+                    Tag::Strong => nested.font_weight = Some(FontWeight::SEMIBOLD),
                     Tag::Emphasis => nested.font_style = Some(FontStyle::Italic),
                     Tag::Strikethrough => {
                         nested.strikethrough = Some(StrikethroughStyle {
@@ -81,9 +82,9 @@ fn push_inline(
                     Tag::Link {
                         dest_url, title, ..
                     } => {
-                        nested.color = Some(palette.alias_state_business_primary.into());
+                        nested.color = Some(palette.alias_link.into());
                         nested.underline = Some(UnderlineStyle {
-                            color: Some(palette.alias_state_business_primary.into()),
+                            color: Some(palette.alias_link.into()),
                             thickness: px(1.0),
                             wavy: false,
                         });
@@ -159,13 +160,13 @@ fn block_container(tag: &Tag<'_>, children: AnyElement, cx: &App) -> AnyElement 
     match tag {
         Tag::BlockQuote(_) => div()
             .border_l(px(2.0))
-            .border_color(p.alias_border_l2)
-            .pl(px(12.0))
-            .text_color(p.alias_label_secondary)
+            .border_color(p.alias_label_caption)
+            .pl(px(14.0))
             .child(children)
             .into_any_element(),
         Tag::List(first) => {
-            let list = div().flex().flex_col().gap(px(4.0));
+            // `li:not(:first-child) { margin-top: 6px }` in the oracle sheet.
+            let list = div().flex().flex_col().gap(px(6.0));
             let start = first.unwrap_or(1);
             // Item numbers are supplied by the children renderer through ordered_list_item.
             let _ = start;
@@ -187,6 +188,7 @@ fn markdown_list_item(
     handler: Option<&MarkdownLinkHandler>,
     cx: &App,
 ) -> AnyElement {
+    let base = cx.theme().typography.markdown_base();
     div()
         .flex()
         .flex_row()
@@ -195,10 +197,10 @@ fn markdown_list_item(
         .child(
             div()
                 .flex_none()
-                .w(px(20.0))
-                .text_size(px(14.0))
-                .line_height(px(24.0))
-                .text_color(cx.theme().palette.alias_label_tertiary)
+                .w(px(18.0))
+                .text_size(px(base.size))
+                .line_height(px(base.line_height))
+                .text_color(cx.theme().palette.alias_label_secondary)
                 .child(marker),
         )
         .child(
@@ -207,7 +209,7 @@ fn markdown_list_item(
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .gap(px(4.0))
+                .gap(px(8.0))
                 .children(
                     node.children
                         .iter()
@@ -226,55 +228,62 @@ pub fn markdown_block(
 ) -> AnyElement {
     let p = cx.theme().palette;
     match &node.kind {
-        MarkdownKind::CodeBlock { info, text } => div()
-            .flex()
-            .flex_col()
-            .rounded(px(8.0))
-            .bg(p.alias_bg_layer_1)
-            .border(px(0.5))
-            .border_color(p.alias_border_l2)
-            .child(
-                div()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .border_b(px(0.5))
-                    .border_color(p.alias_border_l2)
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(info.clone().unwrap_or_else(|| "text".into())),
-            )
-            .child(
-                div()
-                    .px(px(12.0))
-                    .py(px(10.0))
-                    .font_family("monospace")
-                    .text_size(px(13.0))
-                    .line_height(px(20.0))
-                    .child(text.clone()),
-            )
-            .into_any_element(),
+        // Oracle CodeBlock: radius-lg code-block background, banner in the
+        // banner tone with an 11/18 code-family infostring, 16px content
+        // padding, content in the markdown code-block font (11/19 + delta).
+        MarkdownKind::CodeBlock { info, text } => {
+            let scale = &cx.theme().typography;
+            let code_delta = scale.code_font_size - 11.0;
+            div()
+                .flex()
+                .flex_col()
+                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                .bg(p.alias_markdown_code_block)
+                .child(
+                    div()
+                        .px(px(14.0))
+                        .py(px(9.0))
+                        .rounded_t(px(dsh_ui_prelude::metrics::radius::LG))
+                        .bg(p.alias_markdown_code_block_banner)
+                        .font_family(cx.theme().typography.code_family.clone())
+                        .text_size(px(11.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_primary)
+                        .child(info.clone().unwrap_or_else(|| "text".into())),
+                )
+                .child(
+                    div()
+                        .p(px(16.0))
+                        .font_family(cx.theme().typography.code_family.clone())
+                        .text_size(px(scale.code_font_size))
+                        .line_height(px(19.0 + code_delta))
+                        .child(text.clone()),
+                )
+                .into_any_element()
+        }
         MarkdownKind::Container(tag) => {
             let inline = inline_markdown(&node.children, &p);
             match tag {
-                Tag::Paragraph => div()
-                    .text_size(px(14.0))
-                    .line_height(px(24.0))
-                    .child(styled_inline(inline, handler))
-                    .into_any_element(),
+                Tag::Paragraph => {
+                    let base = cx.theme().typography.markdown_base();
+                    div()
+                        .text_size(px(base.size))
+                        .line_height(px(base.line_height))
+                        .child(styled_inline(inline, handler))
+                        .into_any_element()
+                }
                 Tag::Heading { level, .. } => {
-                    let (size, line) = match level {
-                        dsh_ui_prelude::markdown::HeadingLevel::H1 => (24.0, 32.0),
-                        dsh_ui_prelude::markdown::HeadingLevel::H2 => (20.0, 28.0),
-                        dsh_ui_prelude::markdown::HeadingLevel::H3 => (17.0, 24.0),
-                        _ => (14.0, 24.0),
+                    let scale = &cx.theme().typography;
+                    let token = match level {
+                        dsh_ui_prelude::markdown::HeadingLevel::H1 => scale.markdown_h1(),
+                        dsh_ui_prelude::markdown::HeadingLevel::H2 => scale.markdown_h2(),
+                        dsh_ui_prelude::markdown::HeadingLevel::H3 => scale.markdown_h3(),
+                        _ => scale.markdown_h4(),
                     };
                     div()
-                        .mt(px(4.0))
-                        .mb(px(2.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_size(px(size))
-                        .line_height(px(line))
+                        .font_weight(token.weight)
+                        .text_size(px(token.size))
+                        .line_height(px(token.line_height))
                         .child(styled_inline(inline, handler))
                         .into_any_element()
                 }
@@ -284,7 +293,7 @@ pub fn markdown_block(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(4.0))
+                        .gap(px(6.0))
                         .children(node.children.iter().enumerate().map(|(index, child)| {
                             if matches!(child.kind, MarkdownKind::Container(Tag::Item)) {
                                 let marker = if ordered {
@@ -300,10 +309,11 @@ pub fn markdown_block(
                         .into_any_element()
                 }
                 Tag::BlockQuote(_) | Tag::Item => {
+                    // `li > p { margin: 8px 0 }` collapses to an 8px inner gap.
                     let content = div()
                         .flex()
                         .flex_col()
-                        .gap(px(4.0))
+                        .gap(px(8.0))
                         .children(
                             node.children
                                 .iter()
@@ -335,31 +345,38 @@ pub fn markdown_block(
                             .map(|child| markdown_block(child, handler, cx)),
                     )
                     .into_any_element(),
-                Tag::TableCell => div()
-                    .flex_1()
-                    .min_w_0()
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .text_size(px(13.0))
-                    .line_height(px(20.0))
-                    .child(styled_inline(inline, handler))
-                    .into_any_element(),
-                _ => div()
-                    .text_size(px(14.0))
-                    .line_height(px(24.0))
-                    .child(styled_inline(inline, handler))
-                    .into_any_element(),
+                Tag::TableCell => {
+                    let table = cx.theme().typography.markdown_table();
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .px(px(8.0))
+                        .py(px(6.0))
+                        .text_size(px(table.size))
+                        .line_height(px(table.line_height))
+                        .child(styled_inline(inline, handler))
+                        .into_any_element()
+                }
+                _ => {
+                    let base = cx.theme().typography.markdown_base();
+                    div()
+                        .text_size(px(base.size))
+                        .line_height(px(base.line_height))
+                        .child(styled_inline(inline, handler))
+                        .into_any_element()
+                }
             }
         }
         MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
         MarkdownKind::InlineCode(code) => div()
-            .font_family("monospace")
-            .bg(p.alias_bg_layer_2)
+            .font_family(cx.theme().typography.code_family.clone())
+            .bg(p.alias_markdown_inline_code)
             .child(code.clone())
             .into_any_element(),
         MarkdownKind::SoftBreak | MarkdownKind::HardBreak => div().h(px(12.0)).into_any_element(),
+        // `.markdown hr { margin: 32px 0; height: 0.5px }` in the oracle sheet.
         MarkdownKind::Rule => div()
-            .my(px(8.0))
+            .my(px(32.0))
             .h(px(0.5))
             .bg(p.alias_border_l2)
             .into_any_element(),
@@ -378,10 +395,12 @@ pub fn markdown_document(
     handler: Option<&MarkdownLinkHandler>,
     cx: &App,
 ) -> AnyElement {
+    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+    // 16px vertical margins that collapse to a 16px inter-block gap.
     div()
         .flex()
         .flex_col()
-        .gap(px(8.0))
+        .gap(px(16.0))
         .min_w_0()
         .children(
             parse(source)
@@ -410,7 +429,10 @@ mod tests {
         assert!(!inline.text.contains('*'));
         assert_eq!(inline.highlights.len(), 1, "{inline:?}");
         assert_eq!(inline.highlights[0].0, 0..inline.text.len());
-        assert_eq!(inline.highlights[0].1.font_weight, Some(FontWeight::BOLD));
+        assert_eq!(
+            inline.highlights[0].1.font_weight,
+            Some(FontWeight::SEMIBOLD)
+        );
     }
 
     #[test]
@@ -424,7 +446,7 @@ mod tests {
             inline
                 .highlights
                 .iter()
-                .any(|(_, style)| style.font_weight == Some(FontWeight::BOLD))
+                .any(|(_, style)| style.font_weight == Some(FontWeight::SEMIBOLD))
         );
     }
 }

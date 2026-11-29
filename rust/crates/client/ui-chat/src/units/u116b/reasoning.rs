@@ -148,20 +148,21 @@ pub fn render_reasoning_row(
         return div().into_any_element();
     }
     let palette = cx.theme().palette;
-    let header_color = if model.running {
-        palette.alias_label_deep_diving
-    } else {
-        palette.alias_label_secondary
-    };
+    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+    // the running state reads through the shimmer rather than a hue change.
+    let header_color = palette.alias_label_tertiary;
+    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+    let delta = cx.theme().typography.delta();
     let mut header = div()
         .flex()
         .flex_row()
         .items_center()
         .gap(px(6.0))
-        .h(px(24.0))
+        .h(px(24.0 + delta))
         .overflow_hidden()
-        .text_size(px(13.0))
-        .line_height(px(20.0))
+        .text_size(px(cx.theme().typography.secondary_size()))
+        .line_height(px(24.0 + delta))
         .text_color(header_color)
         .child(div().flex_none().child(icon("think-outline").size(14.0)))
         .child(t(locale, "message.think"));
@@ -201,7 +202,7 @@ pub fn render_reasoning_row(
     );
     let mut root = div().flex().flex_col().min_w_0().child(header);
     if !model.expanded {
-        root = root.h(px(24.0));
+        root = root.h(px(24.0 + delta));
     }
     if model.expanded {
         let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));

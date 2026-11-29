@@ -5,12 +5,13 @@
 //! save/discard footer, registering into `plugins.item` at order 10.
 
 pub mod locales;
+mod view;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use dsh_ui_prelude::gpui::{AnyElement, App, Div, FontWeight, Rgba, Window, prelude::*};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, px};
+use dsh_ui_prelude::gpui::{AnyElement, App, Div, Rgba, Window, prelude::*};
+use dsh_ui_prelude::{FocusRing, Locale};
 
 pub const LOCALE_NAMESPACE: &str = "settings.subagent";
 pub const SUBAGENT_NS: &str = "subagent";
@@ -42,8 +43,8 @@ impl LimitField {
 
     pub const fn input_id(self) -> &'static str {
         match self {
-            Self::MaxDepth => "plugin-config-subagent-max-depth",
-            Self::MaxActiveSubagents => "plugin-config-subagent-max-active",
+            Self::MaxDepth => "plugin-config-subagent-depth",
+            Self::MaxActiveSubagents => "plugin-config-subagent-capacity",
         }
     }
 }
@@ -115,16 +116,100 @@ fn format_int(value: Option<i64>) -> String {
     value.map(|v| v.to_string()).unwrap_or_default()
 }
 
+fn parse_prefixed_js_integer(text: &str, radix: u32) -> Option<f64> {
+    if text.is_empty() {
+        return None;
+    }
+    let mut value = 0.0_f64;
+    for digit in text.chars() {
+        let digit = digit.to_digit(radix)?;
+        value = value * f64::from(radix) + f64::from(digit);
+    }
+    Some(value)
+}
+
+fn parse_decimal_js_number(text: &str) -> Option<f64> {
+    let (negative, unsigned) = if let Some(rest) = text.strip_prefix('-') {
+        (true, rest)
+    } else if let Some(rest) = text.strip_prefix('+') {
+        (false, rest)
+    } else {
+        (false, text)
+    };
+    if unsigned == "Infinity" {
+        return Some(if negative {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        });
+    }
+    let bytes = unsigned.as_bytes();
+    let mut index = 0;
+    let mut integer_digits = 0;
+    while index < bytes.len() && bytes[index].is_ascii_digit() {
+        index += 1;
+        integer_digits += 1;
+    }
+    let mut fraction_digits = 0;
+    if index < bytes.len() && bytes[index] == b'.' {
+        index += 1;
+        while index < bytes.len() && bytes[index].is_ascii_digit() {
+            index += 1;
+            fraction_digits += 1;
+        }
+    }
+    if integer_digits + fraction_digits == 0 {
+        return None;
+    }
+    if index < bytes.len() && matches!(bytes[index], b'e' | b'E') {
+        index += 1;
+        if index < bytes.len() && matches!(bytes[index], b'+' | b'-') {
+            index += 1;
+        }
+        let exponent_start = index;
+        while index < bytes.len() && bytes[index].is_ascii_digit() {
+            index += 1;
+        }
+        if index == exponent_start {
+            return None;
+        }
+    }
+    if index != bytes.len() {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// JavaScript `Number(trimmed)` for the numeric-string forms the oracle's
+/// settings field accepts before its safe-integer refinement.
+fn parse_js_number(text: &str) -> Option<f64> {
+    if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        return parse_prefixed_js_integer(hex, 16);
+    }
+    if let Some(binary) = text.strip_prefix("0b").or_else(|| text.strip_prefix("0B")) {
+        return parse_prefixed_js_integer(binary, 2);
+    }
+    if let Some(octal) = text.strip_prefix("0o").or_else(|| text.strip_prefix("0O")) {
+        return parse_prefixed_js_integer(octal, 8);
+    }
+    parse_decimal_js_number(text)
+}
+
 fn parse_limit(text: &str, minimum: i64) -> Option<LimitOperation> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return Some(LimitOperation::Unset);
     }
-    if trimmed == "-0" {
+    let parsed = parse_js_number(trimmed)?;
+    if !parsed.is_finite()
+        || parsed.fract() != 0.0
+        || parsed < minimum as f64
+        || parsed > 9_007_199_254_740_991.0
+        || (parsed == 0.0 && parsed.is_sign_negative())
+    {
         return None;
     }
-    let parsed: i64 = trimmed.parse().ok()?;
-    (parsed >= minimum && parsed <= 9_007_199_254_740_991).then_some(LimitOperation::Set(parsed))
+    Some(LimitOperation::Set(parsed as i64))
 }
 
 #[derive(Default)]
@@ -132,6 +217,7 @@ pub struct SubagentLimitsController {
     accepted: LimitsSnapshot,
     depth_draft: Option<Draft>,
     active_draft: Option<Draft>,
+    staged_order: Vec<LimitField>,
     baseline: Option<u64>,
     saving: bool,
     failed: bool,
@@ -156,6 +242,13 @@ impl SubagentLimitsController {
     fn stage(&mut self, field: LimitField, draft: Draft) {
         if !self.has_draft() {
             self.baseline = self.accepted.revision;
+        }
+        let already_staged = match field {
+            LimitField::MaxDepth => self.depth_draft.is_some(),
+            LimitField::MaxActiveSubagents => self.active_draft.is_some(),
+        };
+        if !already_staged {
+            self.staged_order.push(field);
         }
         match field {
             LimitField::MaxDepth => self.depth_draft = Some(draft),
@@ -185,6 +278,7 @@ impl SubagentLimitsController {
     pub fn discard(&mut self) {
         self.depth_draft = None;
         self.active_draft = None;
+        self.staged_order.clear();
         self.baseline = None;
         self.failed = false;
     }
@@ -254,18 +348,14 @@ impl SubagentLimitsController {
             return None;
         }
         let mut mutations = Vec::new();
-        for (field, snap, draft) in [
-            (
-                LimitField::MaxDepth,
-                self.accepted.max_depth,
-                self.depth_draft.as_ref(),
-            ),
-            (
-                LimitField::MaxActiveSubagents,
-                self.accepted.max_active_subagents,
-                self.active_draft.as_ref(),
-            ),
-        ] {
+        for field in self.staged_order.clone() {
+            let (snap, draft) = match field {
+                LimitField::MaxDepth => (self.accepted.max_depth, self.depth_draft.as_ref()),
+                LimitField::MaxActiveSubagents => (
+                    self.accepted.max_active_subagents,
+                    self.active_draft.as_ref(),
+                ),
+            };
             match Self::plan_field(field, snap, draft) {
                 Some(Some(op)) => mutations.push(LimitMutation {
                     path: [field.key()],
@@ -377,8 +467,19 @@ pub fn subagent_model_candidates(
     stored: &[AllowedSubagentModel],
     selected: &BTreeSet<String>,
 ) -> Vec<SubagentModelCandidate> {
-    let mut stored_by_key: BTreeMap<String, &AllowedSubagentModel> =
-        stored.iter().map(|r| (r.key(), r)).collect();
+    let mut stored_positions: BTreeMap<String, usize> = BTreeMap::new();
+    let mut stored_routes: Vec<(String, &AllowedSubagentModel)> = Vec::new();
+    for route in stored {
+        let key = route.key();
+        if let Some(position) = stored_positions.get(&key).copied() {
+            stored_routes[position].1 = route;
+        } else {
+            stored_positions.insert(key.clone(), stored_routes.len());
+            stored_routes.push((key, route));
+        }
+    }
+
+    let mut matched = BTreeSet::new();
     let mut out = Vec::new();
     for group in groups {
         for model in &group.models {
@@ -387,7 +488,7 @@ pub fn subagent_model_candidates(
                 model: model.id.clone(),
             };
             let key = route.key();
-            stored_by_key.remove(&key);
+            matched.insert(key.clone());
             out.push(SubagentModelCandidate {
                 provider: route.provider,
                 model: route.model,
@@ -399,7 +500,10 @@ pub fn subagent_model_candidates(
             });
         }
     }
-    for (key, route) in stored_by_key {
+    for (key, route) in stored_routes {
+        if matched.contains(&key) {
+            continue;
+        }
         out.push(SubagentModelCandidate {
             provider: route.provider.clone(),
             model: route.model.clone(),
@@ -428,7 +532,7 @@ pub struct SubagentModelSelectionController {
     catalog_status: CatalogStatus,
     catalog_partial: bool,
     draft_enabled: Option<bool>,
-    draft_routes: Option<BTreeMap<String, AllowedSubagentModel>>,
+    draft_routes: Option<Vec<(String, AllowedSubagentModel)>>,
     draft_revision: Option<u64>,
     saving: bool,
     failed: bool,
@@ -471,10 +575,16 @@ impl SubagentModelSelectionController {
         self.catalog_status = CatalogStatus::Error;
     }
 
-    pub fn reset_connection(&mut self) {
-        self.catalog_groups.clear();
-        self.catalog_partial = false;
+    pub fn refresh_catalog(&mut self) {
         self.catalog_status = CatalogStatus::Idle;
+        self.catalog_partial = false;
+    }
+
+    pub fn reset_connection(&mut self) {
+        self.saving = false;
+        self.clear_draft();
+        self.catalog_groups.clear();
+        self.refresh_catalog();
     }
 
     fn effective_enabled(&self) -> bool {
@@ -483,9 +593,31 @@ impl SubagentModelSelectionController {
 
     fn desired_routes(&self) -> Vec<AllowedSubagentModel> {
         match &self.draft_routes {
-            Some(map) => map.values().cloned().collect(),
+            Some(routes) => routes.iter().map(|(_, route)| route.clone()).collect(),
             None => self.accepted.allowed_models.clone(),
         }
+    }
+
+    fn retained_routes(&self) -> Vec<AllowedSubagentModel> {
+        let mut retained = self.accepted.allowed_models.clone();
+        if let Some(routes) = &self.draft_routes {
+            for (_, route) in routes {
+                let key = route.key();
+                if !retained.iter().any(|existing| existing.key() == key) {
+                    retained.push(route.clone());
+                }
+            }
+        }
+        retained
+    }
+
+    fn candidates(&self) -> Vec<SubagentModelCandidate> {
+        let selected: BTreeSet<String> = self
+            .desired_routes()
+            .iter()
+            .map(AllowedSubagentModel::key)
+            .collect();
+        subagent_model_candidates(&self.catalog_groups, &self.retained_routes(), &selected)
     }
 
     fn ensure_draft(&mut self) {
@@ -511,7 +643,10 @@ impl SubagentModelSelectionController {
     }
 
     pub fn toggle_enabled(&mut self) {
-        if !self.accepted.writable || self.saving {
+        if self.accepted.availability != Availability::Ready
+            || !self.accepted.writable
+            || self.saving
+        {
             return;
         }
         self.ensure_draft();
@@ -521,21 +656,28 @@ impl SubagentModelSelectionController {
     }
 
     pub fn toggle_model(&mut self, key: &str) {
-        if !self.accepted.writable || self.saving {
+        if !self.effective_enabled() || self.saving || !self.accepted.writable {
             return;
         }
+        let Some(candidate) = self
+            .candidates()
+            .into_iter()
+            .find(|candidate| candidate.key == key)
+        else {
+            return;
+        };
         self.ensure_draft();
         if let Some(routes) = &mut self.draft_routes {
-            if routes.remove(key).is_none() {
-                if let Some((provider, model)) = key.split_once('\0') {
-                    routes.insert(
-                        key.to_string(),
-                        AllowedSubagentModel {
-                            provider: provider.to_string(),
-                            model: model.to_string(),
-                        },
-                    );
-                }
+            if let Some(position) = routes.iter().position(|(route_key, _)| route_key == key) {
+                routes.remove(position);
+            } else {
+                routes.push((
+                    key.to_string(),
+                    AllowedSubagentModel {
+                        provider: candidate.provider,
+                        model: candidate.model,
+                    },
+                ));
             }
         }
         self.failed = false;
@@ -556,11 +698,7 @@ impl SubagentModelSelectionController {
             && (enabled != self.accepted.enabled
                 || !same_routes(&self.accepted.allowed_models, &desired));
         let invalid = enabled && selected.is_empty();
-        let candidates = subagent_model_candidates(
-            &self.catalog_groups,
-            &self.accepted.allowed_models,
-            &selected,
-        );
+        let candidates = self.candidates();
         SubagentModelSelectionCardState {
             available: self.accepted.availability == Availability::Ready,
             writable: self.accepted.writable,
@@ -580,6 +718,10 @@ impl SubagentModelSelectionController {
         let st = self.state();
         if !st.available || !st.writable || !st.dirty || st.invalid || st.conflicted || self.saving
         {
+            return None;
+        }
+        if self.draft_routes.is_some() && self.accepted.revision != self.draft_revision {
+            self.conflicted = true;
             return None;
         }
         self.saving = true;
@@ -754,417 +896,7 @@ pub fn render_page(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let p = cx.theme().palette;
-    let shell = subagent_card_shell(limits, models);
-
-    if !shell.available {
-        return div()
-            .p(px(16.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .text_color(p.alias_label_tertiary)
-            .child(copy(locale, "unavailable"));
-    }
-
-    let mut root = div().flex().flex_col().gap(px(20.0)).w_full();
-
-    if !shell.writable {
-        root = root.child(
-            div()
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(8.0))
-                .bg(p.alias_interactive_bg_hover)
-                .text_size(px(12.0))
-                .line_height(px(18.0))
-                .text_color(p.alias_label_secondary)
-                .child(copy(locale, "readOnly")),
-        );
-    }
-
-    if limits.available {
-        let mut section = div().flex().flex_col().gap(px(12.0)).child(
-            div()
-                .text_size(px(15.0))
-                .line_height(px(22.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.alias_label_primary)
-                .child(copy(locale, "subagentLimitsTitle")),
-        );
-
-        for (field, field_state, label_key, hint_key, invalid_key, reset_id) in [
-            (
-                LimitField::MaxDepth,
-                &limits.max_depth,
-                "subagentMaxDepth",
-                "subagentMaxDepthHint",
-                "subagentMaxDepthInvalid",
-                "subagent-reset-depth",
-            ),
-            (
-                LimitField::MaxActiveSubagents,
-                &limits.max_active_subagents,
-                "subagentMaxActive",
-                "subagentMaxActiveHint",
-                "subagentMaxActiveInvalid",
-                "subagent-reset-active",
-            ),
-        ] {
-            let label = copy(locale, label_key);
-            let hint = copy(locale, hint_key);
-            let mut header = div().flex().items_center().gap(px(8.0)).child(
-                div()
-                    .text_size(px(14.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(p.alias_label_primary)
-                    .child(label),
-            );
-            if field_state.overridden {
-                header = header.child(
-                    div()
-                        .px(px(6.0))
-                        .py(px(1.0))
-                        .rounded(px(999.0))
-                        .bg(p.alias_interactive_bg_hover)
-                        .text_size(px(11.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(copy(locale, "overridden")),
-                );
-                if limits.writable && !shell.saving {
-                    header = header.child(action_button(
-                        reset_id,
-                        div()
-                            .ml_auto()
-                            .px(px(6.0))
-                            .py(px(2.0))
-                            .rounded(px(6.0))
-                            .text_size(px(12.0))
-                            .text_color(p.alias_label_secondary)
-                            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                            .child(copy(locale, "reset")),
-                        Gesture::ResetLimit(field),
-                        dispatch,
-                        cx,
-                    ));
-                }
-            }
-            let input_el = input.render(
-                InputSpec {
-                    field,
-                    id: field.input_id(),
-                    label,
-                    description: hint,
-                    text: &field_state.text,
-                    writable: limits.writable && !shell.saving,
-                    invalid: field_state.invalid,
-                    border: if field_state.invalid {
-                        p.alias_state_error_primary
-                    } else {
-                        p.alias_border_l1
-                    },
-                    focused_border: p.alias_brand_primary,
-                    fill: p.alias_bg_layer_2,
-                    ink: p.alias_label_primary,
-                },
-                dispatch,
-                window,
-                cx,
-            );
-            let mut field_col = div()
-                .flex()
-                .flex_col()
-                .gap(px(6.0))
-                .child(header)
-                .child(input_el)
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(hint),
-                );
-            if field_state.invalid {
-                field_col = field_col.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(copy(locale, invalid_key)),
-                );
-            }
-            section = section.child(field_col);
-        }
-
-        root = root.child(section);
-    }
-
-    if models.available {
-        let mut section = div().flex().flex_col().gap(px(12.0)).child(
-            div()
-                .text_size(px(15.0))
-                .line_height(px(22.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.alias_label_primary)
-                .child(copy(locale, "subagentModelSelectionTitle")),
-        );
-
-        let switch_bg = if models.enabled {
-            p.alias_brand_primary
-        } else {
-            p.alias_border_l1
-        };
-        let switch_track = div()
-            .flex()
-            .items_center()
-            .w(px(36.0))
-            .h(px(20.0))
-            .p(px(2.0))
-            .rounded(px(999.0))
-            .bg(switch_bg)
-            .justify_end()
-            .when(!models.enabled, |d| d.justify_start())
-            .child(
-                div()
-                    .size(px(16.0))
-                    .rounded(px(999.0))
-                    .bg(p.alias_label_on_color),
-            );
-        let switch_el: AnyElement = if models.writable && !shell.saving {
-            action_button(
-                "subagent-model-selection-toggle",
-                switch_track,
-                Gesture::ToggleEnabled,
-                dispatch,
-                cx,
-            )
-            .into_any_element()
-        } else {
-            switch_track.into_any_element()
-        };
-
-        section = section
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .child(
-                        div()
-                            .text_size(px(14.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(p.alias_label_primary)
-                            .child(copy(locale, "subagentModelSelectionToggle")),
-                    )
-                    .child(switch_el),
-            )
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(copy(
-                        locale,
-                        if models.enabled {
-                            "subagentModelSelectionChoose"
-                        } else {
-                            "subagentModelSelectionOff"
-                        },
-                    )),
-            );
-
-        if models.enabled {
-            if models.catalog_status == CatalogStatus::Loading {
-                section = section.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(copy(locale, "subagentModelSelectionLoading")),
-                );
-            }
-            if models.catalog_status == CatalogStatus::Error {
-                section = section.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(copy(locale, "subagentModelSelectionLoadFailed"))
-                        .child(action_button(
-                            "subagent-catalog-retry",
-                            div()
-                                .px(px(8.0))
-                                .py(px(3.0))
-                                .rounded(px(6.0))
-                                .bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                                .child(copy(locale, "subagentModelSelectionRetry")),
-                            Gesture::RetryCatalog,
-                            dispatch,
-                            cx,
-                        )),
-                );
-            }
-            if models.catalog_partial {
-                section = section.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(copy(locale, "subagentModelSelectionPartial")),
-                );
-            }
-            if !models.candidates.is_empty() {
-                let mut list = div().flex().flex_col().gap(px(6.0)).child(
-                    div()
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_secondary)
-                        .child(copy(locale, "subagentModelSelectionAllowed")),
-                );
-                for (idx, candidate) in models.candidates.iter().enumerate() {
-                    let row = div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .px(px(10.0))
-                        .py(px(6.0))
-                        .rounded(px(8.0))
-                        .border_1()
-                        .border_color(if candidate.selected {
-                            p.alias_brand_primary
-                        } else {
-                            p.alias_border_l2
-                        })
-                        .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                        .child(
-                            div()
-                                .size(px(16.0))
-                                .rounded(px(4.0))
-                                .border_1()
-                                .border_color(if candidate.selected {
-                                    p.alias_brand_primary
-                                } else {
-                                    p.alias_border_l1
-                                })
-                                .when(candidate.selected, |d| d.bg(p.alias_brand_primary)),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .min_w_0()
-                                .flex_1()
-                                .child(
-                                    div()
-                                        .text_size(px(13.0))
-                                        .text_color(p.alias_label_primary)
-                                        .child(candidate.model_name.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(11.0))
-                                        .text_color(p.alias_label_tertiary)
-                                        .child(format!(
-                                            "{} · {}/{}",
-                                            candidate.provider_name,
-                                            candidate.provider,
-                                            candidate.model
-                                        )),
-                                ),
-                        );
-                    let row_el: AnyElement = if models.writable && !shell.saving {
-                        action_button(
-                            ("subagent-model-row", idx),
-                            row,
-                            Gesture::ToggleModel(candidate.key.clone()),
-                            dispatch,
-                            cx,
-                        )
-                        .into_any_element()
-                    } else {
-                        row.into_any_element()
-                    };
-                    list = list.child(row_el);
-                }
-                section = section.child(list);
-            } else if models.catalog_status == CatalogStatus::Ready {
-                section = section.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(copy(locale, "subagentModelSelectionEmpty")),
-                );
-            }
-            if models.invalid {
-                section = section.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(copy(locale, "subagentModelSelectionRequired")),
-                );
-            }
-        }
-        if models.conflicted {
-            section = section.child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(p.alias_state_warn_primary)
-                    .child(copy(locale, "subagentModelSelectionConflict")),
-            );
-        }
-
-        root = root.child(section);
-    }
-
-    if shell.failed {
-        root = root.child(
-            div()
-                .text_size(px(12.0))
-                .text_color(p.alias_state_error_primary)
-                .child(copy(locale, "saveFailed")),
-        );
-    }
-
-    if shell.writable {
-        let can_save = shell.dirty && !shell.invalid && !shell.saving;
-        let save_label = if shell.saving {
-            copy(locale, "saving")
-        } else {
-            copy(locale, "save")
-        };
-        let save_btn = div()
-            .px(px(14.0))
-            .py(px(6.0))
-            .rounded(px(8.0))
-            .text_size(px(13.0))
-            .font_weight(FontWeight::MEDIUM)
-            .bg(if can_save {
-                p.alias_brand_primary
-            } else {
-                p.alias_interactive_bg_hover
-            })
-            .text_color(if can_save {
-                p.alias_label_on_color
-            } else {
-                p.alias_label_tertiary
-            })
-            .child(save_label);
-        let save_el: AnyElement = if can_save {
-            action_button(
-                "subagent-settings-save",
-                save_btn,
-                Gesture::Save,
-                dispatch,
-                cx,
-            )
-            .into_any_element()
-        } else {
-            save_btn.into_any_element()
-        };
-        root = root.child(div().flex().justify_end().child(save_el));
-    }
-
-    root
+    view::render_page(limits, models, locale, input, dispatch, window, cx)
 }
 
 #[cfg(test)]
@@ -1210,13 +942,30 @@ mod tests {
         assert!(ctrl.state().max_active_subagents.invalid);
         assert!(ctrl.begin_save().is_none());
 
-        ctrl.edit(LimitField::MaxActiveSubagents, "8".into());
-        ctrl.edit(LimitField::MaxDepth, "0".into());
+        ctrl.edit(LimitField::MaxActiveSubagents, "1e1".into());
+        ctrl.edit(LimitField::MaxDepth, "0x10".into());
         assert!(!ctrl.state().invalid);
         let mutations = ctrl.begin_save().expect("valid mutations");
         assert_eq!(mutations.len(), 2);
-        assert_eq!(mutations[0].op, LimitOperation::Set(0));
-        assert_eq!(mutations[1].op, LimitOperation::Set(8));
+        assert_eq!(mutations[0].path, ["maxActiveSubagents"]);
+        assert_eq!(mutations[0].op, LimitOperation::Set(10));
+        assert_eq!(mutations[1].path, ["maxDepth"]);
+        assert_eq!(mutations[1].op, LimitOperation::Set(16));
+    }
+
+    #[test]
+    fn limits_use_javascript_number_semantics_before_integer_validation() {
+        assert_eq!(parse_limit(" 1.0 ", 0), Some(LimitOperation::Set(1)));
+        assert_eq!(parse_limit("0b11", 0), Some(LimitOperation::Set(3)));
+        assert_eq!(parse_limit("0o10", 0), Some(LimitOperation::Set(8)));
+        assert_eq!(parse_limit("+2", 0), Some(LimitOperation::Set(2)));
+        assert_eq!(parse_limit("", 0), Some(LimitOperation::Unset));
+        assert_eq!(parse_limit("-0", 0), None);
+        assert_eq!(parse_limit("-0.0", 0), None);
+        assert_eq!(parse_limit("+0x10", 0), None);
+        assert_eq!(parse_limit("1.5", 0), None);
+        assert_eq!(parse_limit("9007199254740992", 0), None);
+        assert_eq!(parse_limit("Infinity", 0), None);
     }
 
     #[test]
@@ -1260,5 +1009,119 @@ mod tests {
         });
         assert!(ctrl.state().conflicted);
         assert!(ctrl.begin_save().is_none());
+    }
+
+    fn model_fixture() -> SubagentModelSelectionController {
+        let mut ctrl = SubagentModelSelectionController::new(ModelSelectionSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(7),
+            enabled: true,
+            allowed_models: vec![
+                AllowedSubagentModel {
+                    provider: "zeta".into(),
+                    model: "z".into(),
+                },
+                AllowedSubagentModel {
+                    provider: "alpha".into(),
+                    model: "a".into(),
+                },
+            ],
+        });
+        ctrl.publish_catalog(
+            vec![
+                ModelProviderGroup {
+                    id: "alpha".into(),
+                    name: "Alpha".into(),
+                    models: vec![CatalogModel {
+                        id: "a".into(),
+                        name: "Alpha A".into(),
+                    }],
+                },
+                ModelProviderGroup {
+                    id: "ceta".into(),
+                    name: "Ceta".into(),
+                    models: vec![CatalogModel {
+                        id: "c".into(),
+                        name: "Ceta C".into(),
+                    }],
+                },
+                ModelProviderGroup {
+                    id: "zeta".into(),
+                    name: "Zeta".into(),
+                    models: vec![CatalogModel {
+                        id: "z".into(),
+                        name: "Zeta Z".into(),
+                    }],
+                },
+            ],
+            false,
+        );
+        ctrl
+    }
+
+    #[test]
+    fn model_draft_preserves_map_insertion_order_and_opaque_candidate_routes() {
+        let mut ctrl = model_fixture();
+        ctrl.toggle_model("ceta\0c");
+        ctrl.toggle_model("zeta\0z");
+        ctrl.toggle_model("zeta\0z");
+        let mutation = ctrl.begin_save().expect("ordered model mutation");
+        let order: Vec<_> = mutation
+            .allowed_models
+            .iter()
+            .map(|route| (route.provider.as_str(), route.model.as_str()))
+            .collect();
+        assert_eq!(order, vec![("alpha", "a"), ("ceta", "c"), ("zeta", "z")]);
+
+        let before = ctrl.state().candidates.len();
+        ctrl.toggle_model("unknown\0route");
+        assert_eq!(ctrl.state().candidates.len(), before);
+    }
+
+    #[test]
+    fn model_toggle_requires_enabled_and_retains_draft_only_routes() {
+        let mut ctrl = model_fixture();
+        ctrl.publish_accepted(ModelSelectionSnapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(7),
+            enabled: false,
+            allowed_models: vec![],
+        });
+        ctrl.toggle_model("alpha\0a");
+        assert!(!ctrl.state().dirty);
+
+        ctrl.toggle_enabled();
+        ctrl.toggle_model("alpha\0a");
+        assert!(ctrl.state().dirty);
+        ctrl.publish_catalog(vec![], false);
+        let state = ctrl.state();
+        let alpha = state
+            .candidates
+            .iter()
+            .find(|candidate| candidate.key == "alpha\0a")
+            .expect("draft-only route remains removable/visible");
+        assert!(!alpha.available);
+        assert!(alpha.selected);
+    }
+
+    #[test]
+    fn model_reset_connection_discards_draft_and_catalog_like_oracle() {
+        let mut ctrl = model_fixture();
+        ctrl.toggle_model("ceta\0c");
+        assert!(ctrl.state().dirty);
+        ctrl.reset_connection();
+        let state = ctrl.state();
+        assert!(!state.dirty);
+        assert!(!state.conflicted);
+        assert_eq!(state.catalog_status, CatalogStatus::Idle);
+        assert_eq!(state.candidates.len(), 2);
+        assert!(
+            state
+                .candidates
+                .iter()
+                .all(|candidate| !candidate.available)
+        );
     }
 }

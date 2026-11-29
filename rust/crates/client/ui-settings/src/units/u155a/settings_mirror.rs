@@ -1,6 +1,6 @@
 use super::{
-    Listener, SettingsDescribeView, SettingsNamespaceView, SettingsRemote, Spawn, Subscription,
-    observable::SnapshotStore,
+    Listener, RemoteFailure, SettingsDescribeView, SettingsNamespaceView, SettingsRemote, Spawn,
+    Subscription, observable::SnapshotStore,
 };
 use dsh_prelude::futures::{
     FutureExt,
@@ -19,6 +19,14 @@ pub enum MirrorStatus {
     Ready,
 }
 
+/// Structural ceiling for one mirrored Host document. The ceiling is far
+/// above the shipped composition and turns a faulty Host answer into a visible
+/// mirror error rather than unbounded resident growth.
+pub const MAX_MIRRORED_SETTINGS_NAMESPACES: usize = 256;
+pub const MAX_MIRRORED_NAMESPACE_BYTES: usize = 256;
+pub const SETTINGS_NAMESPACE_BUDGET_ERROR: &str =
+    "settings describe namespace memory budget exceeded";
+
 /// Last good Host document. Rows have stable identity across unrelated writes.
 #[derive(Clone, Debug)]
 pub struct MirroredDocument {
@@ -27,13 +35,23 @@ pub struct MirroredDocument {
     pub has_document: bool,
 }
 
-impl From<SettingsDescribeView> for MirroredDocument {
-    fn from(view: SettingsDescribeView) -> Self {
-        Self {
+impl TryFrom<SettingsDescribeView> for MirroredDocument {
+    type Error = String;
+
+    fn try_from(view: SettingsDescribeView) -> Result<Self, Self::Error> {
+        if view.namespaces.len() > MAX_MIRRORED_SETTINGS_NAMESPACES
+            || view
+                .namespaces
+                .iter()
+                .any(|row| row.ns.len() > MAX_MIRRORED_NAMESPACE_BYTES)
+        {
+            return Err(SETTINGS_NAMESPACE_BUDGET_ERROR.to_owned());
+        }
+        Ok(Self {
             namespaces: view.namespaces.into_iter().map(Rc::new).collect(),
             writable: view.writable,
             has_document: view.has_document,
-        }
+        })
     }
 }
 
@@ -161,6 +179,15 @@ impl SettingsDescribeMirror {
             }
         }
         if !found {
+            if document.namespaces.len() >= MAX_MIRRORED_SETTINGS_NAMESPACES
+                || view.ns.len() > MAX_MIRRORED_NAMESPACE_BYTES
+            {
+                self.0.store.publish(SettingsMirrorSnapshot {
+                    error: Some(SETTINGS_NAMESPACE_BUDGET_ERROR.to_owned()),
+                    ..(*before).clone()
+                });
+                return;
+            }
             document.namespaces.push(view);
         }
         self.0.store.publish(SettingsMirrorSnapshot {
@@ -193,12 +220,18 @@ impl SettingsDescribeMirror {
             }
             self.0.rerun.set(false);
             let generation = self.advance_generation();
-            let outcome = self.0.remote.describe().await;
+            let outcome = self
+                .0
+                .remote
+                .describe()
+                .await
+                .map_err(RemoteFailure::message)
+                .and_then(MirroredDocument::try_from);
             if generation == self.0.generation.get() {
                 let snapshot = match outcome {
-                    Ok(view) => SettingsMirrorSnapshot {
+                    Ok(document) => SettingsMirrorSnapshot {
                         status: MirrorStatus::Ready,
-                        view: Some(Rc::new(view.into())),
+                        view: Some(Rc::new(document)),
                         error: None,
                     },
                     Err(error) => {
@@ -210,7 +243,7 @@ impl SettingsDescribeMirror {
                                 MirrorStatus::Idle
                             },
                             view: held.view.clone(),
-                            error: Some(error.message()),
+                            error: Some(error),
                         }
                     }
                 };

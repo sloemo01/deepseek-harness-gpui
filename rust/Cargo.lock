@@ -2797,6 +2797,7 @@ dependencies = [
  "dsh-client-ui-input-trigger",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
 ]
 
 [[package]]
@@ -2987,8 +2988,10 @@ dependencies = [
 name = "dsh-client-ui-model-selection"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-commands",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
  "serde",
 ]
 
@@ -3122,6 +3125,8 @@ dependencies = [
 name = "dsh-client-ui-session-panel"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-store",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
 ]
@@ -3130,7 +3135,10 @@ dependencies = [
 name = "dsh-client-ui-session-status"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-chat",
+ "dsh-client-ui-conversation",
  "dsh-core-session",
+ "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-ui-prelude",
  "serde",
@@ -3161,6 +3169,7 @@ version = "0.0.0"
 dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
+ "ryu-js",
 ]
 
 [[package]]
@@ -3345,10 +3354,12 @@ name = "dsh-client-ui-trajectory"
 version = "0.0.0"
 dependencies = [
  "dsh-client-ui-core",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "dsh-util-values",
  "indexmap",
+ "lyon",
  "pulldown-cmark",
  "serde",
  "thiserror 2.0.21",
@@ -4778,6 +4789,7 @@ dependencies = [
  "dsh-prelude",
  "dsh-ui-prelude",
  "dsh-util-text-search",
+ "dsh-util-workspace-path",
  "dsh-workspace-workspace",
  "futures",
  "gpui",

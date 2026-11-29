@@ -2095,8 +2095,9 @@ impl Translator {
         self.locale
     }
 
-    /// Raw dictionary lookup without interpolation; falls back to English,
-    /// then to the key itself, so a missing copy line never renders blank.
+    /// Raw dictionary lookup without interpolation. Lookup follows the client
+    /// locale contract: the active trajectory dictionary, English trajectory,
+    /// then the shared `common` namespace in the active language and English.
     pub fn text(&self, key: &str) -> String {
         let table = self.locale.table();
         if let Some((_, value)) = table.iter().find(|(k, _)| *k == key) {
@@ -2105,17 +2106,26 @@ impl Translator {
         if let Some((_, value)) = EN.iter().find(|(k, _)| *k == key) {
             return (*value).to_string();
         }
-        key.to_string()
+        let locale = match self.locale {
+            TrajectoryLocale::Zh => dsh_client_ui_core::locale::Locale::Zh,
+            TrajectoryLocale::En => dsh_client_ui_core::locale::Locale::En,
+            TrajectoryLocale::Ja => dsh_client_ui_core::locale::Locale::Ja,
+            TrajectoryLocale::Es => dsh_client_ui_core::locale::Locale::Es,
+            TrajectoryLocale::Fr => dsh_client_ui_core::locale::Locale::Fr,
+            TrajectoryLocale::De => dsh_client_ui_core::locale::Locale::De,
+            TrajectoryLocale::Ru => dsh_client_ui_core::locale::Locale::Ru,
+            TrajectoryLocale::Pt => dsh_client_ui_core::locale::Locale::Pt,
+        };
+        dsh_client_ui_core::locale::MessageCatalog::new(locale)
+            .lookup(dsh_client_ui_core::locale::ns::COMMON, key)
+            .unwrap_or(key)
+            .to_string()
     }
 
     /// Translate `key` and substitute each `{name}` hole with its parameter,
     /// matching the TypeScript `TranslateNS` interpolation contract.
     pub fn t(&self, key: &str, params: &[(&str, &str)]) -> String {
-        let mut text = self.text(key);
-        for (name, value) in params {
-            text = text.replace(&format!("{{{name}}}"), value);
-        }
-        text
+        dsh_client_ui_core::locale::interpolate(&self.text(key), params)
     }
 }
 

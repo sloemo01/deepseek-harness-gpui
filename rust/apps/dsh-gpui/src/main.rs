@@ -145,6 +145,7 @@ use dsh_client_ui_permission_presets::units::u147b::{
     Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
 };
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
+use dsh_client_ui_primitives::units::u129a::FileTypeIcon;
 use dsh_client_ui_primitives::units::u131b::controls::{
     StateDotAppearance, StateDotState, state_dot,
 };
@@ -213,6 +214,7 @@ use dsh_client_ui_sidebar_browser::units::u169b::{
     BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
 };
 use dsh_client_ui_sidebar_documentpreview::units::u164a::{
+    document::basename_of,
     face::document_content,
     model::ExcelLimits,
     registry::{
@@ -234,7 +236,7 @@ use dsh_client_ui_sidebar_files::units::u162c::default_search_preferences;
 use dsh_client_ui_sidebar_right::units::u161a::{
     SidebarPaneKind, SidebarPaneState, SidebarRightController, SidebarRightLayout,
     SidebarRightView, SidebarTabState, clamp_floating_position, clamp_split_ratio, close_tab,
-    occurrence_key, open_tab, sidebar_copy,
+    float_tab, occurrence_key, open_tab, sidebar_copy,
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, rename_commit,
@@ -301,6 +303,7 @@ use dsh_ui_prelude::{
     ActiveTheme, Appearance, Catalog, DshAssets, Elevation, FishLogo, FocusRing, InputModality,
     Locale, Localize, Platform, Theme, WindowDragRegion, icon,
 };
+use dsh_util_workspace_path::units::u076c::{FileAddress, file_address_for, parse_file_address};
 use futures::future::{FutureExt, LocalBoxFuture};
 use futures::{SinkExt, StreamExt};
 use models_settings::NativeModelsSection;
@@ -1492,6 +1495,7 @@ fn project_browser_snapshot(
             }),
         workspace_access,
         session_access,
+        session_reading_ready: true,
         file_manager_available: true,
         finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
@@ -3296,6 +3300,7 @@ struct HarnessShell {
     copied_turn: Option<(u32, u64)>,
     backend_revision: u64,
     transcript_list: ListState,
+    transcript_scrolled_up: bool,
     transcript_limits: ResidencyLimits,
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
@@ -4713,6 +4718,7 @@ impl HarnessShell {
             copied_turn: None,
             backend_revision: initial_backend_revision,
             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+            transcript_scrolled_up: false,
             transcript_limits: ResidencyLimits::default(),
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
@@ -8299,7 +8305,8 @@ impl HarnessShell {
         .detach();
     }
 
-    fn select_workspace_file(&mut self, path: String, cx: &mut Context<Self>) {
+    /// Update the document owner for one workspace file without changing tab layout.
+    fn activate_document_path(&mut self, path: String, cx: &mut Context<Self>) {
         if self.selected_file.as_deref() == Some(path.as_str()) {
             return;
         }
@@ -8317,6 +8324,38 @@ impl HarnessShell {
         self.update_open_target(cx);
         self.load_selected_document(cx);
         cx.notify();
+    }
+
+    /// Open a workspace file through the oracle's `text` resource-claiming tab type.
+    /// The complete resource address is both occurrence identity and content key,
+    /// so two same-named files remain distinct while repeat opens reveal one tab.
+    fn open_workspace_file_preview(&mut self, path: String, cx: &mut Context<Self>) -> String {
+        self.activate_document_path(path.clone(), cx);
+        let cwd = self
+            .workspace
+            .as_ref()
+            .map(|workspace| workspace.root().display().to_string());
+        let address = file_address_for(&self.session_id.0, cwd.as_deref(), &path);
+        let title = basename_of(&address);
+        let key = self.terminal_sidebar.open_content(
+            "text",
+            Some(address.clone()),
+            Some(address),
+            Some(title),
+        );
+        self.terminal_sidebar.hidden = false;
+        cx.notify();
+        key
+    }
+
+    fn select_workspace_file(&mut self, path: String, cx: &mut Context<Self>) {
+        self.activate_document_path(path.clone(), cx);
+        if self
+            .active_right_tab()
+            .is_some_and(|tab| tab.id == "files" || tab.page == "files")
+        {
+            self.open_workspace_file_preview(path, cx);
+        }
     }
 
     fn open_applications(&self, locale: Locale) -> Vec<OpenTargetApplication> {
@@ -9717,6 +9756,10 @@ impl HarnessShell {
             WorkspaceBrowserEvent::RequestSearch => {
                 self.workspace_search_request = self.workspace_search_request.wrapping_add(1);
                 self.publish_workspace_snapshot(cx);
+            }
+            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+                // Read-state persistence is session-status seam work owned
+                // elsewhere; the projection already derives unread display.
             }
             WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
             WorkspaceBrowserEvent::CloseAddWorkspace => {}
@@ -13228,6 +13271,12 @@ impl HarnessShell {
                         .into_any_element(),
                         "files" => inline_svg(GUIDE_FILES_ARTWORK_SVG, 16.0).into_any_element(),
                         "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+                        "text" => {
+                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+                                .size(16.0)
+                                .render(cx)
+                                .into_any_element()
+                        }
                         _ => icon("api-outline").size(16.0).into_any_element(),
                     })
                     .when(agent_controlled, |this| {
@@ -13531,18 +13580,18 @@ impl HarnessShell {
                 }
                 body = body.child(row);
             }
-            const ROW_HEIGHT: f32 = 18.0;
+            let row_height = terminal_line_height;
             const OVERSCAN_ROWS: usize = 4;
             let rows = terminal_visible_rows(&state.styled_screen);
             let row_count = rows.len();
             let total_rows = row_count.max(1);
             let scroll_top = (-f32::from(terminal_scroll.offset().y)).max(0.0);
-            let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(ROW_HEIGHT);
+            let viewport_height = f32::from(terminal_scroll.bounds().size.height).max(row_height);
             let (first, last) = terminal_row_window(
                 row_count,
                 scroll_top,
                 viewport_height,
-                ROW_HEIGHT,
+                row_height,
                 OVERSCAN_ROWS,
             );
             let trailing_rows = total_rows.saturating_sub(last);
@@ -13556,11 +13605,11 @@ impl HarnessShell {
                 .flex()
                 .flex_col()
                 .min_w_0()
-                .h(px(total_rows as f32 * ROW_HEIGHT))
-                .child(div().flex_none().h(px(first as f32 * ROW_HEIGHT)))
+                .h(px(total_rows as f32 * row_height))
+                .child(div().flex_none().h(px(first as f32 * row_height)))
                 .children(rows[first..last].iter().map(|row| {
                     div()
-                        .h(px(ROW_HEIGHT))
+                        .h(px(row_height))
                         .whitespace_nowrap()
                         .child(terminal_row_styled_text(
                             row,
@@ -13570,23 +13619,7 @@ impl HarnessShell {
                         ))
                         .into_any_element()
                 }))
-                .child(div().flex_none().h(px(trailing_rows as f32 * ROW_HEIGHT)));
-            if focused
-                && state.process_state == Some(TerminalProcessState::Running)
-                && !cursor_hidden
-            {
-                screen_rows = screen_rows.child(
-                    div()
-                        .absolute()
-                        .left(px(cursor_col as f32 * 7.8))
-                        .top(px(cursor_row as f32 * ROW_HEIGHT))
-                        .w(px(8.0))
-                        .h(px(ROW_HEIGHT - 1.0))
-                        .rounded(px(1.0))
-                        .bg(cursor_fill)
-                        .opacity(0.75),
-                );
-            }
+                .child(div().flex_none().h(px(trailing_rows as f32 * row_height)));
             body = body.child(
                 div()
                     .id("terminal-screen")
@@ -13630,7 +13663,7 @@ impl HarnessShell {
                                     .w(px(terminal_cell_width.max(4.0)))
                                     .h(px((terminal_line_height - 1.0).max(4.0)))
                                     .rounded(px(1.0))
-                                    .bg(p.alias_state_business_primary)
+                                    .bg(cursor_fill)
                                     .opacity(0.75),
                             )
                         },
@@ -13772,6 +13805,38 @@ impl HarnessShell {
                         .child(self.files_navigator.clone()),
                 ),
             );
+        } else if active_tab_kind.as_deref() == Some("text") {
+            let resource = active_tab
+                .as_ref()
+                .and_then(|tab| tab.resource.as_deref())
+                .map(str::to_owned);
+            let addressed_path = resource
+                .as_deref()
+                .and_then(|address| match parse_file_address(address)? {
+                    FileAddress::Session { path, .. } | FileAddress::Absolute { path } => {
+                        Some(path)
+                    }
+                });
+            let workspace_path = addressed_path.and_then(|path| {
+                self.workspace.as_ref().and_then(|workspace| {
+                    workspace.workspace_relative(&path).or_else(|| {
+                        let root = workspace.root().to_string_lossy().replace('\\', "/");
+                        path.strip_prefix(&format!("{root}/"))
+                            .map(|relative| relative.trim_matches('/').to_owned())
+                    })
+                })
+            });
+            if let Some(path) = workspace_path {
+                self.activate_document_path(path, cx);
+                body = body.child(self.document_preview.clone());
+            } else {
+                body = body.child(
+                    div()
+                        .p(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                );
+            }
         } else if active_tab_kind.as_deref() == Some("browser") {
             if let Some(key) = active_tab_key.clone() {
                 let browser = self.ensure_browser_view(&key, cx);
@@ -14311,7 +14376,8 @@ impl HarnessShell {
         if let Some(file_menu) = self.file_context_menu.clone() {
             #[derive(Clone, Copy)]
             enum FileMenuAction {
-                Open,
+                OpenInSidebar,
+                OpenInFloat,
                 OpenExternal,
                 Reveal,
                 NewFile,
@@ -14321,16 +14387,48 @@ impl HarnessShell {
                 CopyPath,
             }
 
-            let items: Vec<(usize, &str, FileMenuAction)> = vec![
-                (0, "Open", FileMenuAction::Open),
-                (1, "Open in app", FileMenuAction::OpenExternal),
-                (2, "Reveal in Finder", FileMenuAction::Reveal),
-                (3, "New file", FileMenuAction::NewFile),
-                (4, "New folder", FileMenuAction::NewFolder),
-                (5, "Rename", FileMenuAction::Rename),
-                (6, "Delete", FileMenuAction::Delete),
-                (7, "Copy path", FileMenuAction::CopyPath),
-            ];
+            let locale = cx.global::<Catalog>().locale();
+            let reveal_label = open_in_app_message(locale, "menu.finder");
+            let mut items: Vec<(usize, String, FileMenuAction)> = if file_menu.directory {
+                vec![
+                    (0, reveal_label, FileMenuAction::Reveal),
+                    (
+                        1,
+                        open_in_app_message(locale, "menu.copyDirectoryPath"),
+                        FileMenuAction::CopyPath,
+                    ),
+                ]
+            } else {
+                vec![
+                    (
+                        0,
+                        open_in_app_message(locale, "menu.openInSidebar"),
+                        FileMenuAction::OpenInSidebar,
+                    ),
+                    (
+                        1,
+                        open_in_app_message(locale, "menu.openInFloat"),
+                        FileMenuAction::OpenInFloat,
+                    ),
+                    (2, reveal_label, FileMenuAction::Reveal),
+                    (
+                        3,
+                        open_in_app_message(locale, "menu.defaultApp"),
+                        FileMenuAction::OpenExternal,
+                    ),
+                    (
+                        4,
+                        open_in_app_message(locale, "menu.copyPath"),
+                        FileMenuAction::CopyPath,
+                    ),
+                ]
+            };
+            items.extend([
+                (5, "New file".to_owned(), FileMenuAction::NewFile),
+                (6, "New folder".to_owned(), FileMenuAction::NewFolder),
+                (7, "Rename".to_owned(), FileMenuAction::Rename),
+                (8, "Delete".to_owned(), FileMenuAction::Delete),
+            ]);
             let mut menu = div()
                 .id("workspace-file-context-menu")
                 .flex()
@@ -14358,14 +14456,17 @@ impl HarnessShell {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.file_context_menu = None;
                             match action {
-                                FileMenuAction::Open => {
-                                    if directory {
-                                        this.files_navigator.update(cx, |view, cx| {
-                                            view.controller.toggle(&menu_path);
-                                            cx.notify();
-                                        });
-                                    } else {
-                                        this.select_workspace_file(menu_path.clone(), cx);
+                                FileMenuAction::OpenInSidebar => {
+                                    if !directory {
+                                        this.open_workspace_file_preview(menu_path.clone(), cx);
+                                    }
+                                }
+                                FileMenuAction::OpenInFloat => {
+                                    if !directory {
+                                        let key =
+                                            this.open_workspace_file_preview(menu_path.clone(), cx);
+                                        let _ = float_tab(&mut this.terminal_sidebar.layout, &key);
+                                        this.terminal_sidebar.layout.revision += 1;
                                     }
                                 }
                                 FileMenuAction::OpenExternal => {
@@ -17160,6 +17261,17 @@ impl HarnessShell {
                     _ => None,
                 })
                 .max();
+            let transcript_scroll_entity = cx.entity();
+            self.transcript_list
+                .set_scroll_handler(move |event, _, cx| {
+                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+                        if this.transcript_scrolled_up != scrolled_up {
+                            this.transcript_scrolled_up = scrolled_up;
+                            cx.notify();
+                        }
+                    });
+                });
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
                 let system_prompt_interaction;
@@ -17383,12 +17495,50 @@ impl HarnessShell {
                 .flex_col()
                 .flex_1()
                 .min_h_0()
-                .child(list_scroll_area(
-                    &self.transcript_list,
-                    Elevation::L1,
-                    transcript_list,
-                    cx,
-                ))
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .child(list_scroll_area(
+                            &self.transcript_list,
+                            Elevation::L1,
+                            transcript_list,
+                            cx,
+                        ))
+                        .when(self.transcript_scrolled_up, |container| {
+                            container.child(
+                                div()
+                                    .id("conversation-scroll-to-bottom")
+                                    .absolute()
+                                    .right(px(24.0))
+                                    .bottom(px(16.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .size(px(34.0))
+                                    .rounded(px(17.0))
+                                    .bg(p.alias_button_floating_fill)
+                                    .shadow_lg()
+                                    .cursor_pointer()
+                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if row_count > 0 {
+                                            this.transcript_list
+                                                .scroll_to_reveal_item(row_count - 1);
+                                        }
+                                        this.transcript_scrolled_up = false;
+                                        cx.stop_propagation();
+                                        cx.notify();
+                                    }))
+                                    .child(
+                                        icon("chevron-down-outline")
+                                            .size(16.0)
+                                            .color(p.alias_label_primary),
+                                    ),
+                            )
+                        }),
+                )
                 .child(
                     div()
                         .when(shell_phase == ConversationShellPhase::Settling, |seat| {

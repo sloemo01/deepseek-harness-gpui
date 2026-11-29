@@ -331,10 +331,7 @@ pub fn render_turn_process_footer(
         return div().into_any_element();
     };
     let p = cx.theme().palette;
-    let mut duration_font = dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
-    duration_font.features =
-        dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
-    let mut label = div()
+    let label = div()
         .flex()
         .flex_row()
         .items_center()
@@ -342,15 +339,12 @@ pub fn render_turn_process_footer(
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()
-        .child(content.label);
-    for part in content.duration_parts {
-        let part_text = part.text;
-        label = label.child(
-            div()
-                .when(part.numeric, |d| d.font(duration_font.clone()))
-                .child(part_text),
-        );
-    }
+        .child(crate::units::u115a::transcript::duration_label_styled_text(
+            &content.label,
+            &content.duration_parts,
+            p.alias_label_tertiary.into(),
+            cx,
+        ));
     let delta = cx.theme().typography.delta();
     let mut row = div()
         .flex()
