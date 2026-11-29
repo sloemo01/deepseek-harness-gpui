@@ -1994,6 +1994,7 @@ fn project_browser_snapshot(
             }),
         workspace_access,
         session_access,
+        session_reading_ready: true,
         file_manager_available: true,
         finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
@@ -10203,6 +10204,10 @@ impl HarnessShell {
             WorkspaceBrowserEvent::RequestSearch => {
                 self.workspace_search_request = self.workspace_search_request.wrapping_add(1);
                 self.publish_workspace_snapshot(cx);
+            }
+            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+                // Read-state persistence is session-status seam work owned
+                // elsewhere; the projection already derives unread display.
             }
             WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
             WorkspaceBrowserEvent::CloseAddWorkspace => {}
