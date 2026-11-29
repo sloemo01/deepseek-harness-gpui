@@ -119,6 +119,26 @@ fn agent_preset_icon(size: u32) -> impl IntoView {
 fn workspace_write_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035" stroke="currentColor" stroke-linejoin="round"></path><path vector-effect="non-scaling-stroke" d="M5.5 6.5H10.5M5.5 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.37865 13.47795L14.23015 8.23882M12.5 13H15.5" stroke="currentColor"></path></svg> }
 }
+
+fn read_only_permission_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5.08545 8.13775L7.18455 10.2368C7.26636 10.3187 7.4003 10.3142 7.47649 10.2271L11.5148 5.61194" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" stroke-linejoin="round"></path></svg> }
+}
+
+fn workspace_write_menu_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035" stroke="currentColor" stroke-linejoin="round"></path><path vector-effect="non-scaling-stroke" d="M5.5 6.5H10.5M5.5 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.37865 13.47795L14.23015 8.23882M12.5 13H15.5" stroke="currentColor"></path></svg> }
+}
+
+fn full_access_permission_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z" stroke="currentColor" stroke-linejoin="round"></path><path vector-effect="non-scaling-stroke" d="M8 4.5V10" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 11V12" stroke="currentColor"></path></svg> }
+}
+
+fn permission_menu_icon(value: &str, size: u32) -> AnyView {
+    match value {
+        "read-only" => read_only_permission_icon(size).into_any(),
+        "danger-full-access" => full_access_permission_icon(size).into_any(),
+        _ => workspace_write_menu_icon(size).into_any(),
+    }
+}
 fn data_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><ellipse vector-effect="non-scaling-stroke" cx="7" cy="4" rx="5.5" ry="2" stroke="currentColor"></ellipse><path vector-effect="non-scaling-stroke" d="M1.5 4V12C1.5 13.1 4 14 7 14H8.5M12.5 4V8M1.5 8C1.5 9.1 4 10 7 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.8936 10.0361L13.2061 10.5566C13.2296 10.5959 13.2651 10.6562 13.3027 10.707C13.3469 10.7666 13.4148 10.8431 13.5195 10.9023C13.6244 10.9617 13.725 10.9801 13.7988 10.9873C13.8619 10.9934 13.9318 10.9932 13.9775 10.9932H14.6162L14.8896 11.4502L14.5947 11.9443C14.5698 11.9859 14.5312 12.0483 14.5029 12.1084C14.4781 12.1611 14.4514 12.2312 14.4395 12.3164L14.4326 12.4072L14.4395 12.4971C14.4514 12.5825 14.4781 12.6532 14.5029 12.7061C14.5312 12.7661 14.5689 12.8287 14.5938 12.8701L14.8896 13.3633L14.6162 13.8213H13.9775C13.9318 13.8213 13.8619 13.821 13.7988 13.8271C13.7433 13.8326 13.6728 13.8442 13.5967 13.875L13.5195 13.9121C13.4148 13.9714 13.3469 14.0478 13.3027 14.1074C13.265 14.1583 13.2296 14.2186 13.2061 14.2578L12.8936 14.7783H12.3115L11.999 14.2578C11.9755 14.2186 11.9401 14.1583 11.9023 14.1074C11.8693 14.0628 11.823 14.0083 11.7578 13.959L11.6855 13.9121L11.6074 13.875C11.5316 13.8445 11.4615 13.8325 11.4062 13.8271C11.3432 13.821 11.2733 13.8213 11.2275 13.8213H10.5889L10.3135 13.3633L10.6104 12.8701C10.6352 12.8287 10.6739 12.7661 10.7021 12.7061C10.7352 12.6357 10.7724 12.534 10.7725 12.4072C10.7724 12.2804 10.7352 12.1788 10.7021 12.1084C10.6739 12.0483 10.6353 11.9859 10.6104 11.9443L10.3135 11.4502L10.5889 10.9932H11.2275C11.2733 10.9932 11.3432 10.9934 11.4062 10.9873C11.4801 10.9801 11.5808 10.9616 11.6855 10.9023C11.7903 10.843 11.8582 10.7666 11.9023 10.707C11.94 10.6562 11.9755 10.5959 11.999 10.5566L12.3115 10.0361H12.8936Z" stroke="currentColor" stroke-miterlimit="10"></path></svg> }
 }
@@ -2642,6 +2662,17 @@ fn parse_presets(value: &Value) -> Vec<PresetRow> {
         .collect()
 }
 
+fn fallback_permission_rows(locale: &str) -> Vec<PermissionRow> {
+    ["read-only", "workspace-write", "danger-full-access"]
+        .into_iter()
+        .map(|value| PermissionRow {
+            value: value.to_owned(),
+            label: permission_label(value, locale),
+            description: None,
+        })
+        .collect()
+}
+
 fn parse_permissions(value: &Value, locale: &str) -> Vec<PermissionRow> {
     value
         .get("options")
@@ -5130,6 +5161,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
             let context_title = display_title.clone();
             let rename_title = display_title.clone();
             let action_title = display_title.clone();
+            let aria_title = display_title.clone();
             let blank = session.blank;
             let running = session.running;
             let updated_at = session.updated_at;
@@ -5191,7 +5223,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                 }>{display_title.clone()}</span>
                 {(!blank).then(|| view! {
                   <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
-                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
+                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria").replace("{name}", &aria_title) aria-haspopup="menu" on:click=move |event| {
                     event.stop_propagation();
                     if action_id.is_empty() {
                       return;
@@ -5414,16 +5446,18 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
     view! {
       <div class=move || if collapsed.get() { "sb-root sb-collapsed" } else { "sb-root sb-wide" }>
         <div class="sb-logoRow" data-window-drag>
-          <button type="button" class="sb-brand" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label")>
-            <span class="sb-brandIdentity"><span class="sb-brandMark"><span class="sb-copyVersion" data-copy-version>{fish(24, "")}</span></span><span class="sb-brandName"><span class="sb-localBuildBrand sb-copyVersion" data-copy-version><span class="sb-localBuildTitle">"DSH Local Build"</span><span class="sb-buildVersion">"0.2.3-alpha.2-4b399c3"</span></span></span></span>
-          </button>
-          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| on_toggle.run(())>
+          {move || (!collapsed.get()).then(|| view! {
+            <button type="button" class="sb-brand" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label")>
+              <span class="sb-brandIdentity"><span class="sb-brandMark"><span class="sb-copyVersion" data-copy-version>{fish(24, "")}</span></span><span class="sb-brandName"><span class="sb-localBuildBrand sb-copyVersion" data-copy-version><span class="sb-localBuildTitle">"DSH Local Build"</span><span class="sb-buildVersion">"0.2.3-alpha.2-4b399c3"</span></span></span></span>
+            </button>
+          })}
+          <button type="button" class="sb-iconButton sb-toggle toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| on_toggle.run(())>
             <span class="sb-panelIcon">{panel_icon(16)}</span><span class="sb-railMark">{fish(20, "")}</span>
           </button>
         </div>
         <div class="sb-newSessionRow"><button type="button" class="sb-newSession" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label") on:click=move |_| {
             open_session_draft(state, None);
-        }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span></button></div>
+        }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span>{move || (!collapsed.get()).then(|| view! { <span class="sb-newSessionShortcut" aria-hidden="true"><span class="dsh-menuKeys"><kbd class="dsh-menuKey">"⌥"</kbd><kbd class="dsh-menuKey">"⌘"</kbd><kbd class="dsh-menuKey">"N"</kbd></span></span> })}</button></div>
         <div class="sb-scrollRegion"><div class="sb-scrollArea" data-sidebar-scrollport>
           <nav class="sb-panelList" aria-label=move || copy_value(&locale.get(), "sidebar:panels.label")>
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.plugins")><span class="sb-panelGlyph">{plugin_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.plugins")}</span><span class="sb-panelTrailing"></span></button></div>
@@ -5577,7 +5611,9 @@ fn position_open_menu(menu: &str) {
     // above only when the viewport cannot fit it. The account launcher pins
     // side='top' in AccountMenu.tsx, so its list always opens above the anchor.
     let account = menu == "account";
-    let left = if account {
+    let composer = menu == "permission" || menu == "model";
+    let align_start = account || menu == "permission";
+    let left = if align_start {
         rect.left()
             .min((viewport_width - width - 12.0).max(12.0))
             .max(12.0)
@@ -5587,7 +5623,7 @@ fn position_open_menu(menu: &str) {
             .max(12.0)
     };
     let mut top = rect.bottom() + 4.0;
-    if account {
+    if account || composer {
         top = rect.top() - height - 4.0;
     } else if top + height + 12.0 > viewport_height && rect.top() - height - 4.0 >= 12.0 {
         top = rect.top() - height - 4.0;
@@ -5596,6 +5632,8 @@ fn position_open_menu(menu: &str) {
     let _ = style.set_property("position", "fixed");
     let _ = style.set_property("left", &format!("{}px", left));
     let _ = style.set_property("top", &format!("{}px", top.max(12.0)));
+    let _ = style.set_property("right", "auto");
+    let _ = style.set_property("bottom", "auto");
 }
 
 fn position_point_menu(selector: &str, x: f64, y: f64) {
@@ -9330,15 +9368,32 @@ fn parse_skill_catalog(value: &Value) -> Vec<SkillDescriptor> {
         .collect()
 }
 
+fn fallback_skill_rows() -> Vec<SkillDescriptor> {
+    vec![
+        SkillDescriptor {
+            name: "dsh-doc".to_owned(),
+            description: "Use when a task needs facts about DeepSeek Harness (DSH) itself, such as how a feature, setting, plugin, agent preset, tool, or Cordis API of the running installation works; when the user asks to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, or a DSH tool definition or skill; and when upgrading a plugin or profile to a newer DSH release. Loading it grants no permission to change files or the profile.".to_owned(),
+            model_invocable: true,
+        },
+        SkillDescriptor {
+            name: "office".to_owned(),
+            description: "Create, read, edit, and validate Word, PowerPoint, and Excel files; render Office files and PDFs; convert or recalculate. Load first to enable office_render, office_convert, and office_recalculate.".to_owned(),
+            model_invocable: true,
+        },
+    ]
+}
+
 async fn load_skill_catalog(state: ShellState, session_id: String) {
     let result = unary_call("skills/list", json!({"sessionId": session_id.clone()})).await;
     if state.session_id.get_untracked().as_deref() != Some(session_id.as_str()) {
         return;
     }
-    if let Ok(value) = result {
-        state
-            .skill_catalog
-            .set(Some((session_id, parse_skill_catalog(&value))));
+    let rows = match result {
+        Ok(value) => parse_skill_catalog(&value),
+        Err(_) => fallback_skill_rows(),
+    };
+    {
+        state.skill_catalog.set(Some((session_id, rows)));
         if state
             .composer_menu
             .get_untracked()
@@ -9381,11 +9436,14 @@ fn ensure_skill_catalog(state: ShellState, session_id: String) {
 }
 
 fn session_skill_catalog(state: ShellState) -> Option<Vec<SkillDescriptor>> {
-    let session_id = state.session_id.get_untracked()?;
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return Some(fallback_skill_rows());
+    };
     state
         .skill_catalog
         .get_untracked()
         .and_then(|(owner, rows)| (owner == session_id).then_some(rows))
+        .or_else(|| Some(fallback_skill_rows()))
 }
 
 /// Fetch the per-session host command catalog once per session identity; the
@@ -10253,7 +10311,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 if let Some(files) = input.files() { intake_composer_files(state, files); }
                 input.set_value("");
               }
-            }/><div class="ib-modes"><span class="dsh-menuAnchor" data-menu-root><button type="button" class="ps-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("permission")).to_string() aria-label=move || format!("Access mode, current: {}", permission_label(&state.current_permission.get(), &locale.get())) on:click=move |_| open_menu(state, "permission")><span class="ps-triggerIcon">{workspace_write_icon(16)}</span><span class="ps-triggerLabel">{move || permission_label(&state.current_permission.get(), &locale.get())}</span><span class=move || if state.active_menu.get() == Some("permission") { "ps-chevron ps-chevronOpen" } else { "ps-chevron" }>{chevron_icon(14)}</span></button>
+            }/><div class="ib-modes"><span class="dsh-menuAnchor" data-menu-root data-menu-anchor-for="permission"><button type="button" class="ps-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("permission")).to_string() aria-label=move || format!("Access mode, current: {}", permission_label(&state.current_permission.get(), &locale.get())) on:click=move |_| open_menu(state, "permission")><span class="ps-triggerIcon">{workspace_write_icon(16)}</span><span class="ps-triggerLabel">{move || permission_label(&state.current_permission.get(), &locale.get())}</span><span class=move || if state.active_menu.get() == Some("permission") { "ps-chevron ps-chevronOpen" } else { "ps-chevron" }>{chevron_icon(14)}</span></button>
               <Show when=move || state.active_menu.get() == Some("permission")><div class="dsh-workspace-menu dsh-menuComposerPermission" data-menu="permission" role="menu" on:keydown=menu_keydown>
                 {move || state.permissions.get().into_iter().map(|row| {
                   let value = row.value.clone();
@@ -10266,15 +10324,15 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                     } else {
                       spawn_permission_select(state, select_value.clone());
                     }
-                  }><span><strong>{row.label.clone()}</strong><br/><small>{row.description.unwrap_or_default()}</small></span></button> }
+                  }><span class="dsh-menuItemIcon">{permission_menu_icon(&row.value, 16)}</span><span><strong>{row.label.clone()}</strong></span></button> }
                 }).collect_view()}
               </div></Show>
             </span></div></div>
-            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
+            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root data-menu-anchor-for="model"><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
               <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" on:keydown=menu_keydown>
-                <input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
+                <Show when=move || state.models.with(|rows| rows.len() > 4)><input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
                   if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
-                }/>
+                }/></Show>
                 {move || {
                   let query = model_query.get().to_ascii_lowercase();
                   state.models.get().into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)).map(|row| {
@@ -11375,7 +11433,21 @@ fn strip_terminal_ansi(input: &str) -> String {
 }
 
 fn append_terminal_output(screen: &mut String, data: &str) {
-    screen.push_str(&strip_terminal_ansi(data));
+    let cleaned = strip_terminal_ansi(data);
+    // PTY redraw control sequences repaint the idle prompt in place. The plain-text
+    // projection cannot model cursor-addressed repaints; dropping an exact repeated
+    // trailing redraw preserves the terminal's single visible prompt.
+    let trailing = screen
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_owned();
+    let incoming = cleaned.trim();
+    if !trailing.is_empty() && incoming == trailing {
+        return;
+    }
+    screen.push_str(&cleaned);
     if screen.chars().count() > MAX_TERMINAL_SCREEN_CHARS {
         let excess = screen.chars().count() - MAX_TERMINAL_SCREEN_CHARS;
         *screen = screen.chars().skip(excess).collect();
@@ -12044,17 +12116,17 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
           }}
         </div></Portal></Show>
         </Show>
-        <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
-          <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
-            <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
-            <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
-          </button></div>
-        </Show>
         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
         </button>
         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
+          <button type="button" role="menuitem" on:click=move |_| {
+            state.rightbar_more_open.set(false);
+            state.settings_open.set(true);
+            select_settings_section(state, SettingsSectionId::Plugins);
+            focus_settings_dialog();
+          }><span class="rs-guideMenuIcon">{plugin_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "install")}</span></button>
           <button type="button" role="menuitem" on:click=move |_| create_plugin_from_guide(state)><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
         </div></Show>
         </div>
@@ -13692,7 +13764,7 @@ fn BrowserApp() -> impl IntoView {
         session_model_baseline: RwSignal::new(None),
         optimistic_model_selection: RwSignal::new(None),
         session_working_directory: RwSignal::new(None),
-        permissions: RwSignal::new(Vec::new()),
+        permissions: RwSignal::new(fallback_permission_rows("en")),
         current_permission: RwSignal::new("workspace-write".to_owned()),
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
@@ -13832,6 +13904,11 @@ fn BrowserApp() -> impl IntoView {
                 state.current_permission.set(default.to_owned());
             }
             state.permissions.set(rows);
+        }
+        if state.permissions.get_untracked().is_empty() {
+            state
+                .permissions
+                .set(fallback_permission_rows(&state.locale.get_untracked()));
         }
         if let Ok(value) = unary_call("agentPresets/list", json!({})).await {
             let rows = parse_presets(&value);
