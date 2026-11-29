@@ -11,7 +11,7 @@ const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 const sourceRoot = path.resolve(config.sourceRoot);
 const outputParent = path.resolve(config.outputParent);
 const requestedEntries = [...new Set(config.entries || [])].sort();
-const materializerVersion = 3;
+const materializerVersion = 5;
 
 function packageRoot(specifier) {
   const parts = specifier.split('/');
@@ -245,6 +245,45 @@ for (const entry of requestedEntries) {
   }
 }
 
+function packageDependencyNames(pkg) {
+  return [
+    ...Object.keys(pkg.manifest.dependencies ?? {}),
+    ...Object.keys(pkg.manifest.peerDependencies ?? {}),
+    ...Object.keys(pkg.manifest.optionalDependencies ?? {}),
+  ];
+}
+
+// Mirror the oracle installation dependency closure in source checkouts. Peer
+// dependencies are part of that closure because service packages are often
+// peers of implementations while remaining direct imports of out-of-tree
+// plugins. Binary-only workspace packages may have no TypeScript entrypoint;
+// they are still copied into the payload, but there is no module graph to scan.
+function scanInstallationDependencyClosure() {
+  const installationName = config.installationPackage || '@deepseek-ai/dsh';
+  const installation = workspacePackages.get(installationName);
+  if (!installation) return;
+  const queued = [installation];
+  const visited = new Set([installation.name]);
+  while (queued.length) {
+    const pkg = queued.shift();
+    for (const dependency of packageDependencyNames(pkg)) {
+      const dependencyPackage = workspacePackages.get(dependency);
+      if (!dependencyPackage) {
+        noteExternal(dependency, pkg);
+        continue;
+      }
+      if (visited.has(dependency)) continue;
+      visited.add(dependency);
+      neededPackages.set(dependency, dependencyPackage);
+      queued.push(dependencyPackage);
+      const resolved = resolvePackageSource(dependency);
+      if (resolved) scanFile(resolved.file);
+    }
+  }
+}
+
+scanInstallationDependencyClosure();
+
 function lockedVersion(importerRel, dependency) {
   const lockPath = path.join(sourceRoot, 'pnpm-lock.yaml');
   if (!fs.existsSync(lockPath)) return undefined;
@@ -309,7 +348,8 @@ if (fs.existsSync(markerPath)) {
   // The boot report can exceed the 64 KiB pipe chunk observed when a macOS
   // Node child writes one long stdout line to Rust's Command::output. Return
   // only a tiny envelope; the parent reads the complete report from disk.
-  console.log(JSON.stringify({ root: outDir, report: markerPath, cached: true }));
+  const envelope = JSON.stringify({ root: outDir, report: markerPath, cached: true });
+  await new Promise((resolve) => process.stdout.write(`${envelope}\n`, resolve));
   process.exit(0);
 }
 
@@ -351,6 +391,32 @@ try {
     run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
   }
 
+  const installedPackages = [];
+  const installedRoot = path.join(tmpDir, 'node_modules');
+  const addInstalledPackage = (dir) => {
+    const file = path.join(dir, 'package.json');
+    if (!fs.existsSync(file)) return;
+    try {
+      const manifest = readJson(file);
+      if (manifest?.name && !workspacePackages.has(manifest.name)) {
+        installedPackages.push({ name: manifest.name, dir, version: manifest.version });
+      }
+    } catch {}
+  };
+  if (fs.existsSync(installedRoot)) {
+    for (const entry of fs.readdirSync(installedRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+      const dir = path.join(installedRoot, entry.name);
+      if (entry.name.startsWith('@')) {
+        for (const scoped of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (scoped.isDirectory()) addInstalledPackage(path.join(dir, scoped.name));
+        }
+      } else {
+        addInstalledPackage(dir);
+      }
+    }
+  }
+
   const compiledFiles = [];
   for (const file of [...scannedFiles].sort()) {
     const pkg = packageForFile(file);
@@ -358,8 +424,6 @@ try {
     const relative = path.relative(path.join(pkg.dir, 'src'), file);
     if (relative.startsWith('..')) continue;
     const outputRelative = relative.replace(/\.tsx?$/, '.js');
-    const target = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
     const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
       fileName: file,
       compilerOptions: {
@@ -374,8 +438,14 @@ try {
         sourceMap: false,
       },
     }).outputText;
-    fs.writeFileSync(target, output);
-    compiledFiles.push(path.relative(tmpDir, target));
+    for (const target of [
+      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+    ]) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, output);
+      compiledFiles.push(path.relative(tmpDir, target));
+    }
   }
 
   const copyAliasedOutput = (pkg, target) => {
@@ -412,7 +482,7 @@ try {
   const report = {
     key: generationKey,
     root: tmpDir,
-    packages: materializedPackages,
+    packages: [...materializedPackages, ...installedPackages],
     externals: Object.fromEntries(externalInstalls),
     scannedFiles: scannedFiles.size,
     compiledFiles: compiledFiles.length,

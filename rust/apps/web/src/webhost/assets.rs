@@ -53,12 +53,18 @@ struct WebIndexRenderer {
 }
 
 impl IndexRenderer<StaticPeer> for WebIndexRenderer {
-    fn render_index(
+    async fn render_index(
         &self,
         html: &str,
         peer: &StaticPeer,
     ) -> Result<String, dsh_prelude::anyhow::Error> {
-        Ok(self.webserver.render_index(html, &peer.0))
+        // The Rust/WASM product has no handwritten JavaScript bootstrap; only
+        // extension-owned rows use the full injection renderer.
+        if self.webserver.collect_index_injections(&peer.0).is_empty() {
+            self.webserver.apply_index_taps(html).await
+        } else {
+            self.webserver.render_index(html, &peer.0).await
+        }
     }
 }
 

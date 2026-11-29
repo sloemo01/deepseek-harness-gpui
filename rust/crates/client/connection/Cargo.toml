@@ -17,6 +17,8 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 tokio = { workspace = true }
 dsh-cordis = { path = "../../cordis" }
+dsh-host-webserver = { path = "../../host/webserver" }
+tokio-util = { version = "0.7", features = ["rt"] }
 futures = { workspace = true }
 rand = "0.9"
 reqwest = { workspace = true }

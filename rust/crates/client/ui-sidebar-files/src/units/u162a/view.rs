@@ -6,6 +6,7 @@ use dsh_ui_prelude::gpui::{
     px,
 };
 use dsh_ui_prelude::locale::Catalog;
+use dsh_ui_prelude::metrics::radius;
 use dsh_ui_prelude::{ActiveTheme, Locale, icon};
 
 use super::controller::FilesController;
@@ -32,6 +33,7 @@ pub struct FilesNavigatorView {
     pub controller: FilesController,
     focus: FocusHandle,
     editing_search: bool,
+    fill_width: bool,
 }
 
 impl FilesNavigatorView {
@@ -40,7 +42,17 @@ impl FilesNavigatorView {
             controller,
             focus: cx.focus_handle(),
             editing_search: false,
+            fill_width: false,
         }
+    }
+
+    pub fn set_fill_width(&mut self, fill_width: bool) {
+        self.fill_width = fill_width;
+    }
+
+    pub fn toggle_search(&mut self) {
+        let next = !self.controller.state().search_visible;
+        self.controller.set_search_visible(next);
     }
 
     fn search_row(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -119,27 +131,51 @@ impl Render for FilesNavigatorView {
         let width = self.controller.state().width;
         let mut root = div()
             .h_full()
-            .w(px(if state_open { width } else { 0.0 }))
+            .when(self.fill_width, |this| this.w_full())
+            .when(!self.fill_width, |this| {
+                this.w(px(if state_open { width } else { 0.0 }))
+            })
             .when(!state_open, |this| this.overflow_hidden())
             .flex()
             .flex_col()
             .bg(p.alias_bg_base)
-            .border_r_1()
-            .border_color(p.alias_border_l1)
+            .when(!self.fill_width, |this| {
+                this.border_l(px(0.5)).border_color(p.alias_border_l3)
+            })
             .text_color(p.alias_label_primary)
             .text_size(px(13.0));
         if !state_open {
             return root;
         }
-        root = root.child(self.search_row(cx));
+        if self.controller.state().search_visible || !self.controller.state().query.is_empty() {
+            root = root.child(self.search_row(cx));
+        }
         let rows = self.controller.rows();
-        let mut list = div().flex().flex_col().flex_1().min_h_0().py(px(4.0));
-        if rows.is_empty() {
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .pt(px(8.0))
+            .pb(px(8.0))
+            .pl(px(8.0))
+            .pr(px(2.0));
+        if self.controller.state().root_loading {
             list = list.child(
                 div()
-                    .px(px(14.0))
-                    .py(px(12.0))
-                    .text_color(p.alias_label_secondary)
+                    .px(px(10.0))
+                    .py(px(3.0))
+                    .text_size(px(12.0))
+                    .text_color(p.alias_label_tertiary)
+                    .child(files_copy(cx, "loading", &[])),
+            );
+        } else if rows.is_empty() {
+            list = list.child(
+                div()
+                    .px(px(10.0))
+                    .py(px(3.0))
+                    .text_size(px(12.0))
+                    .text_color(p.alias_label_tertiary)
                     .child(files_copy(
                         cx,
                         if self.controller.state().query.is_empty() {
@@ -158,26 +194,23 @@ impl Render for FilesNavigatorView {
                     .id(SharedString::from(format!("file-row-{path}")))
                     .flex()
                     .items_center()
-                    .h(px(24.0))
-                    .pr(px(8.0))
-                    .gap(px(4.0))
-                    .pl(px(8.0 + row.depth as f32 * 14.0))
+                    .py(px(5.0))
+                    .pr(px(10.0))
+                    .gap(px(6.0))
+                    .pl(px(10.0 + row.depth as f32 * 22.0))
                     .cursor_pointer()
-                    .text_color(if selected {
-                        p.alias_label_on_color
-                    } else {
-                        p.alias_label_primary
-                    })
+                    .rounded(px(radius::MD))
+                    .text_color(p.alias_label_primary)
                     .bg(if selected {
-                        p.alias_border_selected
+                        p.alias_interactive_bg_active
                     } else {
                         p.alias_bg_base
                     })
                     .hover(move |style| {
                         if selected {
-                            style
+                            style.bg(p.alias_interactive_bg_active)
                         } else {
-                            style.bg(p.alias_bg_layer_1)
+                            style.bg(p.alias_interactive_bg_hover)
                         }
                     })
                     .on_mouse_down(
@@ -197,13 +230,21 @@ impl Render for FilesNavigatorView {
                         } else {
                             "folder-close"
                         })
-                        .size(13.0),
+                        .size(16.0)
+                        .color(p.alias_label_tertiary),
                     ),
                     EntryKind::File => {
-                        item.child(FileTypeIcon::path(row.name.clone()).size(13.0).render(cx))
+                        item.child(FileTypeIcon::path(row.name.clone()).size(16.0).render(cx))
                     }
                 }
-                .child(row.name.clone());
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .child(row.name.clone()),
+                );
                 list = list.child(item);
             }
         }

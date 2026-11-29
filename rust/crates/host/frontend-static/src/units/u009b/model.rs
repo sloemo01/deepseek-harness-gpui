@@ -170,8 +170,8 @@ impl PeerScope for LivePeer {
 /// Cross-lane webserver facade for `ctx.webServer.renderIndex(html, peer)`.
 /// Implementations run structured injection rows first and raw index taps
 /// second; this crate supplies the resulting document base afterwards.
-pub trait IndexRenderer<P: ?Sized>: Send + Sync {
-    fn render_index(&self, html: &str, peer: &P) -> Result<String, anyhow::Error>;
+pub trait IndexRenderer<P: ?Sized + Sync>: Send + Sync {
+    async fn render_index(&self, html: &str, peer: &P) -> Result<String, anyhow::Error>;
 }
 
 /// The fallback auth classes used by the host webserver seat.

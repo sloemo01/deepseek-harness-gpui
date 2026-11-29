@@ -213,6 +213,9 @@ async fn serve_web(
         .get::<JsServiceValue>(WEB_STARTUP_SERVICE)
         .map(|stored| serde_json::from_value::<WebStartup>(stored.0.clone()))
         .transpose()?;
+    let public_url = startup
+        .as_ref()
+        .and_then(|values| values.public_url.clone());
     let listen = web_listen(startup)?;
     if let Some(warning) = &listen.exposure_warning {
         tracing::warn!("{warning}");
@@ -225,11 +228,18 @@ async fn serve_web(
         .booted
         .runtime
         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+    let entry_webserver = host_webserver.clone();
     let state = Arc::new(match host_webserver {
         Some(webserver) => HostState::default().with_webserver(webserver),
         None => HostState::default(),
     });
     let options = listen.options;
+    let entry_protocol = if options.tls.is_some() {
+        "https:"
+    } else {
+        "http:"
+    };
+    let entry_bind = options.bind;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {
         let _ = stopped.await;
@@ -244,6 +254,18 @@ async fn serve_web(
         };
     }
     runtime.mark_transport_ready();
+    if let Some(webserver) = entry_webserver {
+        let advertised = public_url.unwrap_or_else(|| {
+            let host = match entry_bind.ip() {
+                std::net::IpAddr::V6(address) => format!("[{address}]"),
+                address => address.to_string(),
+            };
+            format!("{}//{}:{}", entry_protocol, host, entry_bind.port())
+        });
+        for entry in webserver.collect_entry_urls(&advertised) {
+            println!("{}: {}", entry.label, entry.url);
+        }
+    }
     let trigger = loop {
         if let Some(code) = *exit_events.borrow() {
             break Trigger::Natural(code);

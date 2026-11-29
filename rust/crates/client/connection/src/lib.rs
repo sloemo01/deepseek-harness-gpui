@@ -5,8 +5,15 @@
 //! layout with idiomatic crate modules after the behavior is available.
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod host;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod http_rpc;
 pub mod units;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use host::{
+    ConnectionAuthentication, HostAuthenticationProvider, HostConnectionService, HostPeer,
+    HostPeerAdmission, trust_request_from_web,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use http_rpc::{HttpUnaryRpc, UnaryRpcError};

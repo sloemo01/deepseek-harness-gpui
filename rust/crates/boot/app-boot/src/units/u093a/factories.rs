@@ -8,10 +8,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::subagent_service::{NativeSubagentService, SubagentProviderDescriptor};
 use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
 use dsh_account_deepseek_auth::units::u004a::{
     CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
 };
+use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+use dsh_bundle_headless::units::u103a::runner::HeadlessTreeWorkService;
 use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
 use dsh_cordis::{Context, Plugin};
 use dsh_core_agent::LiveAgentRegistry;
@@ -135,6 +138,9 @@ impl Plugin for BrowserOnlyHostNoopPlugin {
         Ok(())
     }
 }
+
+#[path = "authentication_token.rs"]
+pub(crate) mod authentication_token;
 
 struct CredentialsLocalFactory;
 
@@ -560,7 +566,16 @@ impl NativeFactory for ClientModulesFactory {
     }
 }
 
-struct ConnectionPlugin;
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConnectionConfig {
+    #[serde(default)]
+    trusted_hosts: Vec<String>,
+}
+
+struct ConnectionPlugin {
+    config: ConnectionConfig,
+}
 
 #[async_trait]
 impl Plugin for ConnectionPlugin {
@@ -569,8 +584,22 @@ impl Plugin for ConnectionPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        dsh_client_connection::units::u139b::service::apply(ctx, None)
-            .map_err(|error| anyhow!("{error}"))
+        let connection =
+            dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
+        ctx.provide("connection", connection.clone())?;
+        ctx.provide("connection.authentication", connection.authentication())?;
+        if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+        {
+            let guard = connection.install_webserver_admission(&webserver);
+            ctx.effect(move || async move {
+                guard.dispose();
+            })?;
+        }
+        let shutdown = connection.clone();
+        ctx.effect(move || async move {
+            shutdown.dispose();
+        })?;
+        Ok(())
     }
 }
 
@@ -581,8 +610,9 @@ impl NativeFactory for ConnectionFactory {
         &[]
     }
 
-    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
-        Ok(Arc::new(ConnectionPlugin))
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: ConnectionConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(ConnectionPlugin { config }))
     }
 }
 
@@ -1126,6 +1156,155 @@ impl Plugin for AgentLoopPlugin {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubagentRowConfig {
+    #[serde(default = "default_subagent_max_depth")]
+    max_depth: usize,
+    #[serde(default = "default_subagent_max_active")]
+    max_active_subagents: usize,
+}
+
+fn default_subagent_max_depth() -> usize {
+    1
+}
+
+fn default_subagent_max_active() -> usize {
+    8
+}
+
+struct SubagentFactory([String; 4]);
+
+impl NativeFactory for SubagentFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentPlugin { config }))
+    }
+}
+
+struct SubagentPlugin {
+    config: SubagentRowConfig,
+}
+
+#[async_trait]
+impl Plugin for SubagentPlugin {
+    fn name(&self) -> &'static str {
+        "subagent"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let agents = ctx
+            .get::<LiveAgentRegistry>("agents")
+            .ok_or_else(|| anyhow!("subagent: missing required service agents"))?;
+        let persistence = ctx
+            .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                "sessionPersistenceRuntime",
+            )
+            .ok_or_else(|| {
+                anyhow!("subagent: missing required service sessionPersistenceRuntime")
+            })?;
+        let tools = ctx
+            .get::<ToolRegistry>("tools")
+            .ok_or_else(|| anyhow!("subagent: missing required service tools"))?;
+        let system_prompt = ctx
+            .get::<SystemPrompt>("systemPrompt")
+            .ok_or_else(|| anyhow!("subagent: missing required service systemPrompt"))?;
+        let composition = TurnCompositionServices::nvidia_nim_smoke(tools.clone())
+            .with_system_prompt(system_prompt);
+        let service = NativeSubagentService::new(
+            (*agents).clone(),
+            persistence.as_ref().clone(),
+            composition,
+            self.config.max_depth,
+            self.config.max_active_subagents,
+        );
+        let tree_work: Arc<dyn dsh_bundle_headless::units::u103a::runner::HeadlessTreeWork> =
+            service.clone();
+        ctx.provide("subagents", Arc::new(HeadlessTreeWorkService(tree_work)))?;
+        ctx.provide("subagents.runtime", service)?;
+        Ok(())
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubagentProviderRowConfig {
+    #[serde(default)]
+    provider_name: Option<String>,
+}
+
+struct SpawnSubagentProviderFactory([String; 1]);
+
+impl NativeFactory for SpawnSubagentProviderFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentProviderRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentProviderPlugin {
+            provider_name: config.provider_name.unwrap_or_else(|| "spawn".into()),
+            fork: false,
+        }))
+    }
+}
+
+struct ForkSubagentProviderFactory([String; 1]);
+
+impl NativeFactory for ForkSubagentProviderFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: SubagentProviderRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(SubagentProviderPlugin {
+            provider_name: config.provider_name.unwrap_or_else(|| "fork".into()),
+            fork: true,
+        }))
+    }
+}
+
+struct SubagentProviderPlugin {
+    provider_name: String,
+    fork: bool,
+}
+
+#[async_trait]
+impl Plugin for SubagentProviderPlugin {
+    fn name(&self) -> &'static str {
+        if self.fork {
+            "subagent-fork-in-process"
+        } else {
+            "subagent-spawn-in-process"
+        }
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let service = ctx
+            .get::<NativeSubagentService>("subagents.runtime")
+            .ok_or_else(|| anyhow!("{}: missing required service subagents", self.name()))?;
+        let descriptor = if self.fork {
+            SubagentProviderDescriptor::fork(self.provider_name.clone())
+        } else {
+            SubagentProviderDescriptor::spawn(self.provider_name.clone())
+        };
+        service
+            .register_provider(descriptor)
+            .map_err(|error| anyhow!(error))?;
+        let unregister = service.clone();
+        let name = self.provider_name.clone();
+        ctx.effect(move || async move {
+            unregister.unregister_provider(&name);
+        })?;
+        Ok(())
+    }
+}
+
 struct AgentLoopFactory([String; 6]);
 
 impl NativeFactory for AgentLoopFactory {
@@ -1243,6 +1422,23 @@ pub fn register_core_factories(registry: &mut Registry) {
         Arc::new(TurnOutlineFactory(["sessionProjections".into()])),
     );
     registry.register_default(
+        "@deepseek-ai/dsh-subagent",
+        Arc::new(SubagentFactory([
+            "agents".into(),
+            "sessionPersistenceRuntime".into(),
+            "tools".into(),
+            "systemPrompt".into(),
+        ])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-subagent-spawn-in-process",
+        Arc::new(SpawnSubagentProviderFactory(["subagents".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-subagent-fork-in-process",
+        Arc::new(ForkSubagentProviderFactory(["subagents".into()])),
+    );
+    registry.register_default(
         "@deepseek-ai/dsh-tool-cordis",
         Arc::new(ToolCordisFactory(["tools".into(), "cordisInspect".into()])),
     );
@@ -1270,6 +1466,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     for name in BROWSER_ONLY_HOST_NOOP_ROWS {
         registry.register_default(*name, Arc::new(BrowserOnlyHostNoopFactory));
     }
+    registry.register_default(
+        "@deepseek-ai/dsh-host-authentication-token",
+        Arc::new(authentication_token::AuthenticationTokenFactory::new()),
+    );
     super::sandbox_factories::register_sandbox_factories(registry);
 }
 
@@ -1297,6 +1497,8 @@ mod tests {
 
     #[tokio::test]
     async fn web_connection_rows_boot_natively() {
+        let root = tempfile::tempdir().unwrap();
+        let credential_home = root.path().to_string_lossy().to_string();
         let entries = vec![
             json!({
                 "id": "webserver",
@@ -1332,10 +1534,19 @@ mod tests {
                 "inject": ["webStartup"],
                 "config": { "trustedHosts": [] }
             }),
+            json!({
+                "id": "credentials-local",
+                "name": "@deepseek-ai/dsh-credentials-local",
+                "config": { "dshHome": credential_home, "watch": false }
+            }),
+            json!({
+                "id": "authentication-token",
+                "name": "@deepseek-ai/dsh-host-authentication-token",
+                "config": {}
+            }),
         ];
         let tree = dsh_vendor_include::units::u102a::compose(entries, Vec::new(), |_, _| {})
             .expect("test entries compose");
-        let root = tempfile::tempdir().unwrap();
         let composition = super::super::Composition {
             name: "desktop".into(),
             directory: root.path().to_owned(),
@@ -1358,6 +1569,8 @@ mod tests {
                 "web-runtime".into(),
                 "modules".into(),
                 "connection".into(),
+                "credentials-local".into(),
+                "authentication-token".into(),
             ],
             &[&StartupProvider],
         )
@@ -1373,6 +1586,50 @@ mod tests {
         assert!(booted.active.iter().any(|row| row == "web-runtime"));
         assert!(booted.active.iter().any(|row| row == "modules"));
         assert!(booted.active.iter().any(|row| row == "connection"));
+        assert!(
+            booted
+                .active
+                .iter()
+                .any(|row| row == "authentication-token")
+        );
+        assert!(booted.runtime.has("connection.authentication"));
+        let webserver = booted
+            .runtime
+            .get::<WebServer>("webServer")
+            .expect("webServer service mounted");
+        let guard = webserver
+            .register(dsh_host_webserver::units::u007c::WebResourceRoute {
+                kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
+                path: "/protected".into(),
+                resource: dsh_host_webserver::units::u007c::resource(|_, _| async {
+                    dsh_host_webserver::units::u007c::WebResponse::new(200, b"ok".to_vec())
+                }),
+                auth: dsh_host_webserver::units::u007c::WebAuthenticationRule::Fixed(
+                    dsh_host_webserver::units::u007c::WebAuthPolicy::Required,
+                ),
+            })
+            .expect("test route registers");
+        let response = webserver
+            .serve_http(dsh_host_webserver::units::u007c::WebResourceRequest {
+                method: "GET".into(),
+                url: "http://x/protected".into(),
+                headers: vec![("host".into(), "127.0.0.1:3080".into())],
+                body: Vec::new(),
+                signal: None,
+            })
+            .await;
+        assert_eq!(response.status, 401);
+        let connect = webserver
+            .serve_http(dsh_host_webserver::units::u007c::WebResourceRequest {
+                method: "GET".into(),
+                url: "http://x/connect?token=wrong".into(),
+                headers: vec![("host".into(), "127.0.0.1:3080".into())],
+                body: Vec::new(),
+                signal: None,
+            })
+            .await;
+        assert_eq!(connect.status, 401);
+        guard.dispose();
         booted.runtime.shutdown().await;
     }
 }
@@ -1515,6 +1772,9 @@ mod core_chain_tests {
     }
     #[dsh_prelude::tokio::test]
     async fn llm_provider_factories_activate_and_expose_production_catalogs() {
+        // The NIM route's declared models list only once its credential
+        // reference resolves; no other test in this binary reads this variable.
+        unsafe { std::env::set_var("NVIDIA_NIM_API_KEY", "nvapi-test-fixture-key") };
         let mut registry = Registry::default();
         register_core_factories(&mut registry);
         let root = tempfile::tempdir().unwrap();

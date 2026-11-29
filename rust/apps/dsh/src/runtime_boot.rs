@@ -428,10 +428,17 @@ fn materialize_legacy_payload(
     let script_path = output_parent.join("legacy-payload-materializer.mjs");
     std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
         .with_context(|| format!("write {}", script_path.display()))?;
+    let installation_package =
+        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+            .ok()
+            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
     let config = serde_json::json!({
         "sourceRoot": install_directory,
         "outputParent": output_parent,
         "entries": entries,
+        "installationPackage": installation_package,
     });
     let config_path = output_parent.join("legacy-payload-materializer.config.json");
     std::fs::write(&config_path, serde_json::to_vec(&config)?)
@@ -740,36 +747,50 @@ fn write_resolution_loader(
     home: &Path,
     resolution: &app_boot::RuntimeResolution,
 ) -> Result<PathBuf> {
-    let packages = resolution
+    let entries = resolution
         .entries
         .iter()
         .map(|entry| {
             (
                 entry.name.clone(),
-                entry.package_dir.to_string_lossy().into_owned(),
+                serde_json::json!({
+                    "packageDir": entry.package_dir.to_string_lossy(),
+                    "declarer": entry.declarer.to_string_lossy(),
+                    "scope": entry.scope,
+                }),
             )
         })
         .collect::<BTreeMap<_, _>>();
-    let packages_json = serde_json::to_string(&packages)?;
-    let source = format!(
-        r#"import {{ createRequire }} from 'node:module';
-import {{ pathToFileURL }} from 'node:url';
-import {{ join }} from 'node:path';
-import {{ existsSync, readFileSync }} from 'node:fs';
+    let resolution_json = serde_json::to_string(&serde_json::json!({
+        "profilesDir": resolution.profiles_dir.to_string_lossy(),
+        "profileDir": resolution.profile_dir.as_ref().map(|path| path.to_string_lossy()),
+        "localPackageNames": resolution.local_package_names,
+        "entries": entries,
+        "linkedRoots": resolution.linked_roots.iter().map(|root| serde_json::json!({
+            "name": root.name,
+            "realPath": root.real_path.to_string_lossy(),
+        })).collect::<Vec<_>>(),
+    }))?;
+    let source = r#"import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join, sep } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 
-const packages = new Map(Object.entries({packages_json}));
+const runtimeResolution = __RUNTIME_RESOLUTION_JSON__;
+const packages = new Map(Object.entries(runtimeResolution.entries));
+const localPackageNames = new Set(runtimeResolution.localPackageNames);
 const requires = new Map();
 const manifests = new Map();
 
-function packageRoot(specifier) {{
-  if (specifier.startsWith('@')) {{
+function packageRoot(specifier) {
+  if (specifier.startsWith('@')) {
     const parts = specifier.split('/');
     return parts.length >= 2 ? parts.slice(0, 2).join('/') : specifier;
-  }}
+  }
   return specifier.split('/')[0];
-}}
+}
 
-function isBare(specifier) {{
+function isBare(specifier) {
   return !specifier.startsWith('node:')
     && !specifier.startsWith('file:')
     && !specifier.startsWith('./')
@@ -777,89 +798,217 @@ function isBare(specifier) {{
     && !specifier.startsWith('/')
     && !specifier.startsWith('#')
     && !/^[A-Za-z]:[\\/]/.test(specifier);
-}}
+}
 
-function manifest(dir) {{
+function trailing(path) {
+  return path.endsWith(sep) ? path : `${path}${sep}`;
+}
+
+function canonical(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function manifest(dir) {
   let value = manifests.get(dir);
-  if (!value) {{
+  if (!value) {
     value = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     manifests.set(dir, value);
-  }}
+  }
   return value;
-}}
+}
 
-function conditionalTarget(value) {{
+function conditionalTarget(value) {
   if (typeof value === 'string') return value;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  for (const key of Object.keys(value)) {{
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const nested = conditionalTarget(item);
+      if (nested) return nested;
+    }
+    return undefined;
+  }
+  if (!value || typeof value !== 'object') return undefined;
+  for (const key of Object.keys(value)) {
     if (key === 'types') continue;
-    if (key === 'node' || key === 'import' || key === 'default') {{
+    if (key === 'node' || key === 'import' || key === 'default') {
       const nested = conditionalTarget(value[key]);
       if (nested) return nested;
-    }}
-  }}
+    }
+  }
   return undefined;
-}}
+}
 
-function exportTarget(exportsField, subpath) {{
-  if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return undefined;
-  if (!Object.keys(exportsField).some((key) => key.startsWith('.'))) {{
+function exportTarget(exportsField, subpath) {
+  if (typeof exportsField === 'string' || Array.isArray(exportsField)) {
     return subpath === '.' ? conditionalTarget(exportsField) : undefined;
-  }}
+  }
+  if (!exportsField || typeof exportsField !== 'object') return undefined;
+  if (!Object.keys(exportsField).some((key) => key.startsWith('.'))) {
+    return subpath === '.' ? conditionalTarget(exportsField) : undefined;
+  }
   const exact = conditionalTarget(exportsField[subpath]);
   if (exact) return exact;
-  for (const [pattern, replacement] of Object.entries(exportsField)) {{
+  for (const [pattern, replacement] of Object.entries(exportsField)) {
     if (!pattern.includes('*')) continue;
     const [prefix, suffix] = pattern.split('*');
     if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const star = subpath.slice(prefix.length, subpath.length - suffix.length);
     const target = conditionalTarget(replacement);
     if (typeof target === 'string') return target.replaceAll('*', star);
-  }}
+  }
   return undefined;
-}}
+}
 
-function resolveAsEsm(specifier, dir) {{
+function resolveAsEsm(specifier, dir) {
   const root = packageRoot(specifier);
-  const subpath = specifier === root ? '.' : `.${{specifier.slice(root.length)}}`;
+  const subpath = specifier === root ? '.' : `.${specifier.slice(root.length)}`;
   const packageManifest = manifest(dir);
   let target = exportTarget(packageManifest.exports, subpath);
   if (!target && subpath === '.') target = packageManifest.main;
-  if (typeof target === 'string' && target.startsWith('./')) {{
+  if (typeof target === 'string' && target.startsWith('./')) {
     const file = join(dir, target.slice(2));
     if (existsSync(file)) return file;
-  }}
-  if (!packageManifest.exports && subpath !== '.') {{
+  }
+  if (!packageManifest.exports && subpath !== '.') {
     const file = join(dir, subpath.slice(2));
-    for (const candidate of [file, `${{file}}.js`, `${{file}}.mjs`, join(file, 'index.js'), join(file, 'index.mjs')]) {{
+    for (const candidate of [file, `${file}.js`, `${file}.mjs`, join(file, 'index.js'), join(file, 'index.mjs')]) {
       if (existsSync(candidate)) return candidate;
-    }}
-  }}
+    }
+  }
   return undefined;
-}}
+}
 
-export async function resolve(specifier, context, nextResolve) {{
+function parentFile(parentURL) {
+  if (!parentURL || !parentURL.startsWith('file:')) return undefined;
+  try {
+    return fileURLToPath(parentURL);
+  } catch {
+    return undefined;
+  }
+}
+
+function profileLayer(parent) {
+  const profilesPrefix = trailing(canonical(runtimeResolution.profilesDir));
+  const canonicalParent = canonical(parent);
+  if (!canonicalParent.startsWith(profilesPrefix)) return undefined;
+  const rest = canonicalParent.slice(profilesPrefix.length);
+  const profileName = rest.split(sep)[0];
+  if (!profileName) return undefined;
+  const profileDir = join(canonical(runtimeResolution.profilesDir), profileName);
+  const activeDir = runtimeResolution.profileDir ? canonical(runtimeResolution.profileDir) : undefined;
+  return {
+    localPrefix: trailing(profileDir),
+    active: activeDir !== undefined && canonical(profileDir) === activeDir,
+  };
+}
+
+function localPackageCandidate(searchPath, name) {
+  const candidate = join(searchPath, name);
+  const stat = statSync(candidate, { throwIfNoEntry: false });
+  return stat?.isDirectory() === true ? candidate : undefined;
+}
+
+function hasLocalProfileCandidate(specifier, parent, layer) {
+  const name = packageRoot(specifier);
+  const searchPaths = createRequire(parent).resolve.paths(name) || [];
+  for (const searchPath of searchPaths) {
+    if (!searchPath.startsWith(layer.localPrefix)) break;
+    if (localPackageCandidate(searchPath, name)) return true;
+  }
+  return false;
+}
+
+function selfReferenceName(parent) {
+  let current = dirname(parent);
+  while (true) {
+    const manifestPath = join(current, 'package.json');
+    if (existsSync(manifestPath)) {
+      try {
+        const packageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        return typeof packageManifest.name === 'string' && packageManifest.exports != null
+          ? packageManifest.name
+          : false;
+      } catch {
+        return false;
+      }
+    }
+    if (basenameIsNodeModules(current)) return false;
+    const next = dirname(current);
+    if (next === current) return false;
+    current = next;
+  }
+}
+
+function basenameIsNodeModules(path) {
+  return path.split(sep).pop() === 'node_modules';
+}
+
+function interceptionResolution(specifier, entry) {
+  const dir = entry.packageDir;
+  try {
+    const resolved = resolveAsEsm(specifier, dir);
+    if (resolved) return { url: pathToFileURL(resolved).href, shortCircuit: true };
+  } catch {}
+  try {
+    let req = requires.get(dir);
+    if (!req) {
+      req = createRequire(join(dir, 'package.json'));
+      requires.set(dir, req);
+    }
+    const resolved = req.resolve(specifier);
+    if (existsSync(resolved)) return { url: pathToFileURL(resolved).href, shortCircuit: true };
+  } catch {}
+  return undefined;
+}
+
+function linkedRootInterception(specifier, parent) {
+  const root = runtimeResolution.linkedRoots.find((candidate) => canonical(parent).startsWith(trailing(canonical(candidate.realPath))));
+  if (!root) return undefined;
+  const name = packageRoot(specifier);
+  const entry = packages.get(name);
+  if (!entry) return undefined;
+  const searchPaths = createRequire(parent).resolve.paths(name) || [];
+  for (const searchPath of searchPaths) {
+    const directory = dirname(searchPath);
+    const manifestPath = join(directory, 'package.json');
+    if (existsSync(manifestPath)) {
+      try {
+        const packageManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        if (packageManifest.peerDependencies && Object.hasOwn(packageManifest.peerDependencies, name)) {
+          return interceptionResolution(specifier, entry);
+        }
+      } catch {}
+    }
+    if (localPackageCandidate(searchPath, name)) return undefined;
+  }
+  return undefined;
+}
+
+export async function resolve(specifier, context, nextResolve) {
   if (!isBare(specifier)) return nextResolve(specifier, context);
-  const dir = packages.get(packageRoot(specifier));
-  if (dir) {{
-    try {{
-      const resolved = resolveAsEsm(specifier, dir);
-      if (resolved) return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
-    }} catch {{}}
-    try {{
-      let req = requires.get(dir);
-      if (!req) {{
-        req = createRequire(join(dir, 'package.json'));
-        requires.set(dir, req);
-      }}
-      const resolved = req.resolve(specifier);
-      if (existsSync(resolved)) return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
-    }} catch {{}}
-  }}
+  const parent = parentFile(context.parentURL);
+  if (!parent) return nextResolve(specifier, context);
+  const name = packageRoot(specifier);
+  const layer = profileLayer(parent);
+  if (layer) {
+    if (selfReferenceName(parent) === name) return nextResolve(specifier, context);
+    if (layer.active && localPackageNames.has(name)) return nextResolve(specifier, context);
+    if (hasLocalProfileCandidate(specifier, parent, layer)) return nextResolve(specifier, context);
+    const entry = packages.get(name);
+    if (entry && (entry.scope === 'installation' || layer.active)) {
+      const resolved = interceptionResolution(specifier, entry);
+      if (resolved) return resolved;
+    }
+    return nextResolve(specifier, context);
+  }
+  const linked = linkedRootInterception(specifier, parent);
+  if (linked) return linked;
   return nextResolve(specifier, context);
-}}
-"#
-    );
+}
+"#.replace("__RUNTIME_RESOLUTION_JSON__", &resolution_json);
     let path = home.join("legacy-runtime-resolution-loader.mjs");
     std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
     Ok(path)

@@ -2294,6 +2294,10 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "dsh-account-deepseek-auth",
+ "dsh-api-gateway",
+ "dsh-api-remote-access",
+ "dsh-api-remotes",
+ "dsh-api-session-controller",
  "dsh-bundle-acp-app",
  "dsh-bundle-base",
  "dsh-bundle-headless",
@@ -2301,12 +2305,14 @@ dependencies = [
  "dsh-bundle-sdk-minimal",
  "dsh-bundle-web-app",
  "dsh-client-connection",
+ "dsh-client-connection-trust",
  "dsh-client-modules",
  "dsh-cordis",
  "dsh-core",
  "dsh-core-agent",
  "dsh-core-agent-default-model",
  "dsh-core-agent-loop",
+ "dsh-core-scope",
  "dsh-core-session",
  "dsh-core-system-prompt",
  "dsh-core-tools",
@@ -2315,6 +2321,7 @@ dependencies = [
  "dsh-credentials-credentials-local",
  "dsh-extensions-tool-cordis",
  "dsh-host",
+ "dsh-host-authentication-token",
  "dsh-host-directory-picker",
  "dsh-host-directory-picker-browse",
  "dsh-host-directory-picker-native",
@@ -2334,6 +2341,7 @@ dependencies = [
  "dsh-preset-persona",
  "dsh-sandbox-sandbox",
  "dsh-sandbox-sandbox-local",
+ "dsh-sandbox-sandbox-policy",
  "dsh-session-session-checkpoint-policy",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
@@ -2490,8 +2498,13 @@ dependencies = [
  "dsh-core-session",
  "dsh-core-system-prompt",
  "dsh-core-tools",
+ "dsh-interaction-permission-presets",
+ "dsh-interaction-user-approval",
  "dsh-prelude",
+ "dsh-sandbox-sandbox",
+ "dsh-sandbox-sandbox-policy",
  "dsh-session-session-persistence",
+ "dsh-session-session-projection",
  "dsh-vendor-loader",
  "serde",
  "serde_json",
@@ -2557,6 +2570,7 @@ dependencies = [
  "async-trait",
  "dsh-client-connection-trust",
  "dsh-cordis",
+ "dsh-host-webserver",
  "dsh-prelude",
  "dsh-ui-prelude",
  "futures",
@@ -2566,6 +2580,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.27.0",
+ "tokio-util",
  "tracing",
  "uuid",
 ]
@@ -3145,6 +3160,7 @@ dependencies = [
 name = "dsh-client-ui-settings-account"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
 ]
@@ -3824,11 +3840,13 @@ dependencies = [
  "dsh-prelude",
  "futures",
  "libc",
+ "rowan",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+ "yaml-edit",
  "yaml-rust2",
 ]
 
@@ -4772,6 +4790,7 @@ dependencies = [
  "dsh-host-open-in-app",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
  "dsh-util-workspace-path",
  "dsh-workspace-workspace",
  "futures",
@@ -5093,6 +5112,7 @@ name = "dsh-jobs-jobs-local"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "dsh-core-scope",
  "dsh-prelude",
  "serde",
  "serde_json",
@@ -5500,8 +5520,11 @@ dependencies = [
 name = "dsh-sandbox-sandbox-policy"
 version = "0.0.0"
 dependencies = [
+ "dsh-core-agent",
+ "dsh-core-session",
  "dsh-prelude",
  "dsh-sandbox-sandbox",
+ "dsh-session-session-projection",
 ]
 
 [[package]]

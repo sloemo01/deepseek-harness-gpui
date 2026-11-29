@@ -64,7 +64,7 @@ fn request(path: &str) -> StaticRequest {
 struct PassthroughRenderer;
 
 impl IndexRenderer<LivePeer> for PassthroughRenderer {
-    fn render_index(&self, html: &str, _peer: &LivePeer) -> Result<String, anyhow::Error> {
+    async fn render_index(&self, html: &str, _peer: &LivePeer) -> Result<String, anyhow::Error> {
         Ok(html.replace("<head>", "<head><script>window.__T__=1</script>"))
     }
 }
@@ -297,9 +297,9 @@ fn abort_and_peer_disposal_reject_before_index_injection() {
     struct CountingRenderer<'a>(&'a AtomicUsize);
     impl<P> IndexRenderer<P> for CountingRenderer<'_>
     where
-        P: ?Sized,
+        P: ?Sized + Sync,
     {
-        fn render_index(&self, html: &str, _peer: &P) -> Result<String, anyhow::Error> {
+        async fn render_index(&self, html: &str, _peer: &P) -> Result<String, anyhow::Error> {
             self.0.fetch_add(1, Ordering::SeqCst);
             Ok(html.to_owned())
         }

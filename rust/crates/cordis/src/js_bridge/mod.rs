@@ -501,6 +501,17 @@ pub struct JsWebRouteResponse {
     pub body_base64: Option<String>,
 }
 
+/// One `webServer.tapIndex` call captured from a JS plugin.
+///
+/// The html-to-html transform stays live in the bridge backend under
+/// `callback_id`. It carries no other serializable state: the oracle contract
+/// is a pure document transform and every input document crosses at invocation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebIndexTapCapture {
+    pub callback_id: String,
+}
+
 /// Native mirror sink for captured JS web route registrations.
 ///
 /// Implemented by the canonical host-webserver owner (see
@@ -514,6 +525,15 @@ pub trait JsWebRouteMirror: Send + Sync {
     fn mirror_route(
         &self,
         capture: &JsWebRouteCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+
+    /// Mirror one captured index transform into the native webserver index
+    /// chain. The implementation preserves global registration order relative
+    /// to other activations by mirroring at the same point activation commits.
+    fn mirror_index_tap(
+        &self,
+        capture: &JsWebIndexTapCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
 }
@@ -544,6 +564,8 @@ pub struct JsActivation {
     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
     #[serde(default)]
     pub web_route_captures: Vec<JsWebRouteCapture>,
+    #[serde(default)]
+    pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -641,6 +663,25 @@ pub trait JsBridge: Send + Sync {
             operation: "invoke_web_route",
             reason: format!(
                 "{} backend does not capture web route callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Invoke one captured raw index transform inside the bridge backend.
+    /// The oracle function is a pure synchronous html-to-html transform; the
+    /// future represents only cross-process transport, not a widened plugin
+    /// contract.
+    async fn invoke_web_index_tap(
+        &self,
+        callback_id: &str,
+        html: &str,
+    ) -> Result<String, JsBridgeError> {
+        let _ = (callback_id, html);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_web_index_tap",
+            reason: format!(
+                "{} backend does not capture web index taps",
                 self.backend_name()
             ),
         })
@@ -833,8 +874,13 @@ impl JsCompatFacade {
     }
 }
 
-/// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`]
-/// and shuts down its backend during runtime teardown (after all consumer JS plugins dispose).
+/// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].
+///
+/// The owning provider shuts down its backend during runtime teardown (after
+/// all consumer JS plugins dispose). Scoped runtimes use [`JsBridgeProvider::shared`]
+/// for the same facade without owning the process-wide worker: their disposal
+/// must not erase live service objects belonging to the root realm or other
+/// still-active scoped realms.
 pub struct JsBridgeProvider {
     facade: Arc<JsCompatFacade>,
     shutdown_on_dispose: bool,
@@ -848,10 +894,10 @@ impl JsBridgeProvider {
         }
     }
 
-    /// Mount the facade without owning backend process lifetime. Scoped preset
-    /// realms share the application bridge; tearing down one realm must not
-    /// kill activations mounted by the host or sibling realms.
-    pub fn new_shared(bridge: Arc<dyn JsBridge>) -> Self {
+    /// Mount the facade for a runtime whose lifetime is nested inside the
+    /// runtime that owns `bridge`. The backend remains alive when this scope
+    /// is disposed; the owning provider shuts it down at process teardown.
+    pub fn shared(bridge: Arc<dyn JsBridge>) -> Self {
         Self {
             facade: Arc::new(JsCompatFacade::new(bridge)),
             shutdown_on_dispose: false,
@@ -993,6 +1039,7 @@ impl Plugin for JsBridgePlugin {
                 provided = activation.provided_services.len(),
                 tools = activation.tool_captures.len(),
                 routes = activation.web_route_captures.len(),
+                index_taps = activation.web_index_tap_captures.len(),
                 "js plugin activated"
             );
         }
@@ -1026,7 +1073,8 @@ impl Plugin for JsBridgePlugin {
                     .map_err(anyhow::Error::msg)?;
             }
         }
-        if !activation.web_route_captures.is_empty()
+        if (!activation.web_route_captures.is_empty()
+            || !activation.web_index_tap_captures.is_empty())
             && let Some(mirror) =
                 ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
@@ -1034,6 +1082,12 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_route(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+            for capture in &activation.web_index_tap_captures {
+                mirror
+                    .0
+                    .mirror_index_tap(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }

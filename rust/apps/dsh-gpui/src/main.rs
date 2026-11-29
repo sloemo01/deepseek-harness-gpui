@@ -115,7 +115,7 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
-use dsh_client_ui_conversation::units::u117a::{InputPhase, InputSubmitMode};
+use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
 };
@@ -161,7 +161,16 @@ use dsh_client_ui_permission_presets::units::u147b::{
     Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
 };
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
-use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
+use dsh_client_ui_primitives::units::u131b::controls::{
+    StateDotAppearance, StateDotState, state_dot,
+};
+use dsh_client_ui_primitives::units::u146c::shortcut_keys as render_shortcut_keys;
+use dsh_client_ui_reference::units::u147c::{
+    CandidateKind as ReferenceCandidateKind, CandidateRow as ReferenceCandidateRow,
+    FileCandidateInput, Kind as ReferenceKind, RowIcon as ReferenceRowIcon, SessionCandidateInput,
+    Translator as ReferenceTranslator, absolute_mention, crumbs_for, file_candidate,
+    format_mention, next_mention, parse_candidate, session_candidate,
+};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
 use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
 use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
@@ -246,6 +255,7 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
     terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
     terminal_status, terminal_visible_rows,
 };
+use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
 use dsh_client_ui_skill::units::u154c::row::{
     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
 };
@@ -974,6 +984,49 @@ impl FileUploadProvider for GpuiFileUploadProvider {
     }
 }
 
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeSkillEntry {
+    name: String,
+    description: String,
+    model_invocable: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeSkillCatalog {
+    skills: Vec<NativeSkillEntry>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeFileReferenceCandidate {
+    path: String,
+    kind: ReferenceCandidateKind,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeSessionReferenceCandidate {
+    session_id: String,
+    label: String,
+    display_title: Option<String>,
+    cwd: Option<String>,
+    same_workspace: bool,
+    created_at: i64,
+    mention: String,
+}
+
+/// Live `@` completion generation owned by the shell. Rows are the exact
+/// ui-reference projection; endpoint absence/ failure publishes an empty ready
+/// generation rather than manufacturing browser-side workspace scans.
+#[derive(Clone, Debug)]
+struct NativeReferenceMenu {
+    hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+    generation: u64,
+    loading: bool,
+    drilled: bool,
+    rows: Vec<ReferenceCandidateRow>,
+}
+
 #[derive(Default)]
 struct ChatRuntime {
     assembler: BrowserTranscriptAssembler,
@@ -1578,16 +1631,6 @@ fn install_session_runtime(
     });
 }
 
-/// Oracle sidebar-right state starts collapsed; opening a tab is the operation
-/// that expands the column (`ui-dockkit/src/engine/initial.ts`). The Rust layout
-/// type currently defaults to expanded for legacy callers, so terminal-owned
-/// session layouts correct the seed at this composition boundary.
-fn collapsed_sidebar_right_layout() -> SidebarRightLayout {
-    let mut layout = SidebarRightLayout::default();
-    layout.expanded = false;
-    layout
-}
-
 /// Oracle `PluginArtworkTerminal`, converted as SVG bytes rather than redrawn with native shapes.
 const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg>"##;
 
@@ -1631,6 +1674,25 @@ fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
     gpui::img(Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Svg,
         svg.as_bytes().to_vec(),
+    )))
+    .size(px(size))
+    .flex_none()
+}
+
+fn rgba_svg_hex(color: gpui::Rgba) -> String {
+    format!(
+        "#{:02X}{:02X}{:02X}",
+        (color.r.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.g.clamp(0.0, 1.0) * 255.0).round() as u8,
+        (color.b.clamp(0.0, 1.0) * 255.0).round() as u8,
+    )
+}
+
+fn inline_svg_current_color(svg: &str, size: f32, color: gpui::Rgba) -> gpui::Img {
+    let recolored = svg.replace("currentColor", &rgba_svg_hex(color));
+    gpui::img(Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Svg,
+        recolored.into_bytes(),
     )))
     .size(px(size))
     .flex_none()
@@ -3130,6 +3192,15 @@ impl SettingsOnboardingMount {
     }
 }
 
+/// One ordered onboarding persistence write. `patch` merges into the
+/// `ui-settings-account` progress; `preferences` carries the active chat and
+/// developer-tool values a completion must persist before its done marker,
+/// mirroring the oracle `onboarding-state.ts` serialized write pipeline.
+struct OnboardingWrite {
+    patch: Value,
+    preferences: Option<(String, String, bool)>,
+}
+
 struct AccountSignInChoice {
     account: Entity<AccountUi>,
 }
@@ -3438,6 +3509,9 @@ struct HarnessShell {
     onboarding_mount: Option<SettingsOnboardingMount>,
     onboarding_use_api_key: Rc<RefCell<Option<Rc<dyn Fn(&mut Window, &mut App)>>>>,
     onboarding_api_key_requested: bool,
+    onboarding_write_active: Option<OnboardingWrite>,
+    onboarding_write_queue: std::collections::VecDeque<OnboardingWrite>,
+    onboarding_write_failed: Option<OnboardingWrite>,
     settings_sections: settings_composition::SettingsSectionRegistry,
     _settings_section_registrations: Vec<settings_composition::SettingsSectionRegistration>,
     settings_panel_focus: SettingsPanelFocus,
@@ -3556,6 +3630,8 @@ struct HarnessShell {
     stop_sequence_ms: Arc<AtomicU64>,
     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
     command_catalog_loading: BTreeSet<String>,
+    skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+    skill_catalog_loading: BTreeSet<String>,
     command_menu_candidates: Rc<
         RefCell<
             Vec<(
@@ -3565,7 +3641,12 @@ struct HarnessShell {
         >,
     >,
     command_menu_highlight: usize,
-    command_menu_dismissed: Option<(usize, usize, String, bool)>,
+    command_menu_dismissed: Option<(usize, String)>,
+    reference_menu: Rc<RefCell<Option<NativeReferenceMenu>>>,
+    reference_menu_highlight: usize,
+    reference_menu_dismissed: Option<(usize, String)>,
+    reference_menu_drilled: Option<(usize, String)>,
+    reference_menu_generation: u64,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3770,6 +3851,14 @@ fn render_agent_presets_settings_section(
     shell.agent_preset_section.clone().into_any_element()
 }
 
+fn render_remote_connection_settings_section(
+    shell: &mut HarnessShell,
+    _: &mut Window,
+    cx: &mut Context<'_, HarnessShell>,
+) -> gpui::AnyElement {
+    shell.remote_connection_settings_body(cx).into_any_element()
+}
+
 fn render_account_settings_section(
     shell: &mut HarnessShell,
     window: &mut Window,
@@ -3826,6 +3915,14 @@ fn register_product_settings_sections(
             20,
             localized_section_label(|locale| AgentPresetCopy::new(locale).t("nav").to_string()),
             harness_section_factory(render_agent_presets_settings_section),
+        )),
+        registry.register(SettingsSectionContribution::new(
+            "remote-connection",
+            25,
+            localized_section_label(|locale| {
+                remote_connection::remote_connection_copy(locale.code(), "title").to_owned()
+            }),
+            harness_section_factory(render_remote_connection_settings_section),
         )),
     ]
 }
@@ -3960,26 +4057,47 @@ impl HarnessShell {
                             this.command_catalog
                                 .get(session_id.as_str())
                                 .and_then(|commands| {
-                                    commands.iter().find(|command| command.name == name)
+                                    commands.iter().find(|command| {
+                                        command.name == name
+                                            || (matches!(
+                                                command.name.as_str(),
+                                                "goal"
+                                                    | "plan"
+                                                    | "feedback"
+                                                    | "compact"
+                                                    | "permission"
+                                                    | "export"
+                                            ) && cx
+                                                .t("command", &format!("token.{}", command.name))
+                                                == name)
+                                    })
                                 })
                                 .cloned()
                         });
                     if let Some(command) = command {
-                        let bare = trimmed == format!("/{}", command.name);
-                        if bare && command.input.is_some() {
-                            let claimed = format!("/{} ", command.name);
-                            this.composer.update(cx, |bar, cx| {
-                                bar.editor().update(cx, |input, cx| {
-                                    input.set_draft(Draft::new(&claimed), cx);
-                                });
-                            });
-                            this.composer_claim = Some(command);
-                            cx.notify();
-                            return;
-                        }
-                        if bare {
-                            this.composer_claim = None;
-                            this.execute_command_line(trimmed.to_owned(), true, cx);
+                        let canonical = format!("/{}", command.name);
+                        let bare = trimmed == canonical
+                            || (matches!(
+                                command.name.as_str(),
+                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                            ) && trimmed
+                                == format!(
+                                    "/{}",
+                                    cx.t("command", &format!("token.{}", command.name))
+                                ));
+                        if bare || command.input.is_some() {
+                            let separator = trimmed.find(char::is_whitespace);
+                            let args = separator
+                                .map(|index| trimmed[index..].trim_start())
+                                .unwrap_or("");
+                            let line = if args.is_empty() {
+                                canonical
+                            } else {
+                                format!("{canonical} {args}")
+                            };
+                            if !this.execute_claimed_command(line.clone(), cx) {
+                                this.execute_command_line(line, true, cx);
+                            }
                             return;
                         }
                     }
@@ -4830,6 +4948,9 @@ impl HarnessShell {
             onboarding_mount: None,
             onboarding_use_api_key,
             onboarding_api_key_requested: false,
+            onboarding_write_active: None,
+            onboarding_write_queue: std::collections::VecDeque::new(),
+            onboarding_write_failed: None,
             settings_sections,
             _settings_section_registrations: settings_section_registrations,
             settings_panel_focus: SettingsPanelFocus::new(cx),
@@ -4955,9 +5076,16 @@ impl HarnessShell {
             stop_sequence_ms,
             command_catalog: BTreeMap::new(),
             command_catalog_loading: BTreeSet::new(),
+            skill_catalog: BTreeMap::new(),
+            skill_catalog_loading: BTreeSet::new(),
             command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
             command_menu_highlight: 0,
             command_menu_dismissed: None,
+            reference_menu: Rc::new(RefCell::new(None)),
+            reference_menu_highlight: 0,
+            reference_menu_dismissed: None,
+            reference_menu_drilled: None,
+            reference_menu_generation: 0,
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -5793,6 +5921,7 @@ impl HarnessShell {
                     self.request_settings_describe(cx);
                 }
             },
+            "settings/update" => self.settle_onboarding_write(event.result, cx),
             "permissionPresets/events-ready" => {
                 self.permission_connection_generation =
                     self.permission_connection_generation.saturating_add(1);
@@ -6147,49 +6276,7 @@ impl HarnessShell {
         {
             self.session_log_upload = enabled;
         }
-        if let Some(progress) = self.settings_values.get("ui-settings-account") {
-            use dsh_client_ui_settings_account::units::u152b as account_ui_model;
-            let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
-            let step = match value.get("step").and_then(Value::as_str) {
-                Some("credit") => account_ui_model::Step::Credit,
-                Some("purpose") => account_ui_model::Step::Purpose,
-                Some("process") => account_ui_model::Step::Process,
-                Some("done") => account_ui_model::Step::Done,
-                _ => account_ui_model::Step::Welcome,
-            };
-            let purpose = match value.get("purpose").and_then(Value::as_str) {
-                Some("office") => Some(account_ui_model::Purpose::Office),
-                Some("development") => Some(account_ui_model::Purpose::Development),
-                Some("both") => Some(account_ui_model::Purpose::Both),
-                _ => None,
-            };
-            let process = match value.get("process").and_then(Value::as_str) {
-                Some("standard") => Some(account_ui_model::Process::Standard),
-                Some("detailed") => Some(account_ui_model::Process::Detailed),
-                Some("compact") => Some(account_ui_model::Process::Compact),
-                _ => None,
-            };
-            let signed_in = self
-                .account_state
-                .as_ref()
-                .and_then(|state| state.get("status"))
-                .and_then(Value::as_str)
-                == Some("credential-stored");
-            self.account_ui.update(cx, |ui, cx| {
-                ui.set_onboarding(
-                    account_ui_model::Onboarding {
-                        visible: signed_in && step != account_ui_model::Step::Done,
-                        status: account_ui_model::Status::Ready,
-                        settings_error: false,
-                        step,
-                        purpose,
-                        process,
-                        credit_funded: false,
-                    },
-                    cx,
-                );
-            });
-        }
+        self.sync_account_onboarding(cx);
         if let Some(enabled) = self
             .setting("action-cards", "enabled")
             .and_then(Value::as_bool)
@@ -6930,70 +7017,52 @@ impl HarnessShell {
             }
             AccountCommand::Onboarding(change) => {
                 use dsh_client_ui_settings_account::units::u152b as account_ui_model;
-                let onboarding_preferences = match &change {
-                    account_ui_model::OnboardingChange::Complete => {
-                        Some(self.onboarding_completion_preferences("completed"))
-                    }
-                    account_ui_model::OnboardingChange::Skip => {
-                        Some(self.onboarding_completion_preferences("skipped"))
-                    }
-                    _ => None,
-                };
-                let patch = match change {
-                    account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
-                        account_ui_model::Step::Welcome => "welcome",
-                        account_ui_model::Step::Credit => "credit",
-                        account_ui_model::Step::Purpose => "purpose",
-                        account_ui_model::Step::Process => "process",
-                        account_ui_model::Step::Done => "done",
-                    }}),
-                    account_ui_model::OnboardingChange::Purpose(purpose) => {
-                        json!({"purpose": purpose.map(|purpose| match purpose {
-                            account_ui_model::Purpose::Office => "office",
-                            account_ui_model::Purpose::Development => "development",
-                            account_ui_model::Purpose::Both => "both",
-                        })})
-                    }
-                    account_ui_model::OnboardingChange::Process(process) => {
-                        json!({"process": match process {
-                            account_ui_model::Process::Compact => "compact",
-                            account_ui_model::Process::Standard => "standard",
-                            account_ui_model::Process::Detailed => "detailed",
-                        }})
-                    }
-                    account_ui_model::OnboardingChange::Complete => {
-                        self.onboarding_completion_patch("completed")
-                    }
-                    account_ui_model::OnboardingChange::Skip => {
-                        self.onboarding_completion_patch("skipped")
-                    }
-                    account_ui_model::OnboardingChange::Retry => json!({}),
-                };
-                let revision = self
-                    .settings_values
-                    .get("ui-settings-account")
-                    .and_then(|row| row.get("revision"))
-                    .and_then(Value::as_u64);
-                let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
-                if let Some(revision) = revision {
-                    args["expectedRevision"] = json!(revision);
+                if matches!(change, account_ui_model::OnboardingChange::Retry) {
+                    self.retry_onboarding_write(cx);
+                } else {
+                    let preferences = match &change {
+                        account_ui_model::OnboardingChange::Complete => {
+                            Some(self.onboarding_completion_preferences("completed"))
+                        }
+                        account_ui_model::OnboardingChange::Skip => {
+                            Some(self.onboarding_completion_preferences("skipped"))
+                        }
+                        _ => None,
+                    };
+                    let patch = match change {
+                        account_ui_model::OnboardingChange::Step(step) => {
+                            json!({"step": match step {
+                                account_ui_model::Step::Welcome => "welcome",
+                                account_ui_model::Step::Credit => "credit",
+                                account_ui_model::Step::Purpose => "purpose",
+                                account_ui_model::Step::Process => "process",
+                                account_ui_model::Step::Done => "done",
+                            }})
+                        }
+                        account_ui_model::OnboardingChange::Purpose(purpose) => {
+                            json!({"purpose": purpose.map(|purpose| match purpose {
+                                account_ui_model::Purpose::Office => "office",
+                                account_ui_model::Purpose::Development => "development",
+                                account_ui_model::Purpose::Both => "both",
+                            })})
+                        }
+                        account_ui_model::OnboardingChange::Process(process) => {
+                            json!({"process": match process {
+                                account_ui_model::Process::Compact => "compact",
+                                account_ui_model::Process::Standard => "standard",
+                                account_ui_model::Process::Detailed => "detailed",
+                            }})
+                        }
+                        account_ui_model::OnboardingChange::Complete => {
+                            self.onboarding_completion_patch("completed")
+                        }
+                        account_ui_model::OnboardingChange::Skip => {
+                            self.onboarding_completion_patch("skipped")
+                        }
+                        account_ui_model::OnboardingChange::Retry => unreachable!(),
+                    };
+                    self.enqueue_onboarding_write(OnboardingWrite { patch, preferences }, cx);
                 }
-                // The oracle applies active chat/developer-tool preferences
-                // before the durable completion marker so a refused preference
-                // write can never leave a falsely completed installation.
-                if let Some((process, usage, developer_tools)) = onboarding_preferences {
-                    self.persist_settings_ops(
-                        "ui-chat",
-                        vec![
-                            json!({"op": "set", "path": ["transcriptView"], "value": process}),
-                            json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
-                        ],
-                    );
-                    self.persist_setting("ui-settings", "enabled", json!(developer_tools));
-                }
-                self.host_bridge
-                    .spawn_rpc_named("settings/update", args, self.host_events.clone());
-                self.request_settings_describe(cx);
             }
             AccountCommand::AvatarFailed { .. }
             | AccountCommand::SetModelOnboarding(_)
@@ -7018,6 +7087,199 @@ impl HarnessShell {
             }
         }
         cx.notify();
+    }
+
+    /// Project the durable onboarding progress, the write pipeline's state and
+    /// the account sign-in fact into the presentation model, mirroring the
+    /// oracle `onboarding-state.ts` derivation the persistence owner publishes.
+    fn sync_account_onboarding(&mut self, cx: &mut Context<Self>) {
+        use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+        let Some(progress) = self.settings_values.get("ui-settings-account").cloned() else {
+            return;
+        };
+        let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
+        let step = match value.get("step").and_then(Value::as_str) {
+            Some("credit") => account_ui_model::Step::Credit,
+            Some("purpose") => account_ui_model::Step::Purpose,
+            Some("process") => account_ui_model::Step::Process,
+            Some("done") => account_ui_model::Step::Done,
+            _ => account_ui_model::Step::Welcome,
+        };
+        let purpose = match value.get("purpose").and_then(Value::as_str) {
+            Some("office") => Some(account_ui_model::Purpose::Office),
+            Some("development") => Some(account_ui_model::Purpose::Development),
+            Some("both") => Some(account_ui_model::Purpose::Both),
+            _ => None,
+        };
+        let process = match value.get("process").and_then(Value::as_str) {
+            Some("standard") => Some(account_ui_model::Process::Standard),
+            Some("detailed") => Some(account_ui_model::Process::Detailed),
+            Some("compact") => Some(account_ui_model::Process::Compact),
+            _ => None,
+        };
+        let signed_in = self
+            .account_state
+            .as_ref()
+            .and_then(|state| state.get("status"))
+            .and_then(Value::as_str)
+            == Some("credential-stored");
+        let settings_error = self.onboarding_write_failed.is_some();
+        let status = if settings_error {
+            account_ui_model::Status::Error
+        } else if self.onboarding_write_active.is_some() {
+            account_ui_model::Status::Saving
+        } else {
+            account_ui_model::Status::Ready
+        };
+        self.account_ui.update(cx, |ui, cx| {
+            ui.set_onboarding(
+                account_ui_model::Onboarding {
+                    visible: signed_in && step != account_ui_model::Step::Done,
+                    status,
+                    settings_error,
+                    step,
+                    purpose,
+                    process,
+                    credit_funded: false,
+                },
+                cx,
+            );
+        });
+    }
+
+    /// Queue one onboarding persistence write behind any in-flight write, the
+    /// oracle's serialized `updates` chain. Every write carries the complete
+    /// next progress exactly like the oracle's `save`, so a retried or
+    /// superseded write never loses the fields an earlier write edited. The
+    /// base is the latest queued or in-flight write's intended progress, the
+    /// oracle's draft chaining, falling back to the durable value or the fresh
+    /// installation default. A fresh edit abandons the retry evidence of the
+    /// write it supersedes.
+    fn enqueue_onboarding_write(&mut self, mut write: OnboardingWrite, cx: &mut Context<Self>) {
+        self.onboarding_write_failed = None;
+        let base = self
+            .onboarding_write_queue
+            .back()
+            .map(|queued| queued.patch.clone())
+            .or_else(|| {
+                self.onboarding_write_active
+                    .as_ref()
+                    .map(|active| active.patch.clone())
+            })
+            .unwrap_or_else(|| {
+                self.setting("ui-settings-account", "version")
+                    .map(|_| {
+                        self.settings_values
+                            .get("ui-settings-account")
+                            .and_then(|row| row.get("value"))
+                            .cloned()
+                            .unwrap_or_else(|| json!({}))
+                    })
+                    .unwrap_or_else(|| {
+                        json!({
+                            "version": 1,
+                            "step": "welcome",
+                            "purpose": null,
+                            "process": null,
+                            "completion": null,
+                            "usage": "compact",
+                            "developerTools": false,
+                        })
+                    })
+            });
+        let mut merged = base.clone();
+        if let (Some(edits), Some(base)) = (write.patch.as_object(), merged.as_object_mut()) {
+            for (key, value) in edits {
+                base.insert(key.clone(), value.clone());
+            }
+        } else {
+            merged = write.patch.clone();
+        }
+        write.patch = merged;
+        if self.onboarding_write_active.is_some() {
+            self.onboarding_write_queue.push_back(write);
+        } else {
+            self.dispatch_onboarding_write(write, cx);
+        }
+        self.sync_account_onboarding(cx);
+    }
+
+    /// Retry the last refused write with its full preference pipeline, or the
+    /// initial settings read when no write has failed, as the oracle's
+    /// `retry()` does.
+    fn retry_onboarding_write(&mut self, cx: &mut Context<Self>) {
+        if self.onboarding_write_active.is_some() {
+            return;
+        }
+        if let Some(write) = self.onboarding_write_failed.take() {
+            self.dispatch_onboarding_write(write, cx);
+        } else {
+            self.request_settings_describe(cx);
+        }
+        self.sync_account_onboarding(cx);
+    }
+
+    /// Dispatch one write: active preferences first so a refused preference
+    /// write can never leave a falsely completed installation, then the
+    /// revision-checked progress patch. The revision is read at dispatch time
+    /// so queued and retried writes never carry a stale expectation.
+    fn dispatch_onboarding_write(&mut self, write: OnboardingWrite, cx: &mut Context<Self>) {
+        if let Some((process, usage, developer_tools)) = &write.preferences {
+            self.persist_settings_ops(
+                "ui-chat",
+                vec![
+                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+                ],
+            );
+            self.persist_setting("ui-settings", "enabled", json!(developer_tools));
+        }
+        let revision = self
+            .settings_values
+            .get("ui-settings-account")
+            .and_then(|row| row.get("revision"))
+            .and_then(Value::as_u64);
+        let mut args = json!({ "ns": "ui-settings-account", "patch": write.patch.clone() });
+        if let Some(revision) = revision {
+            args["expectedRevision"] = json!(revision);
+        }
+        self.host_bridge
+            .spawn_rpc_named("settings/update", args, self.host_events.clone());
+        self.onboarding_write_active = Some(write);
+        self.request_settings_describe(cx);
+    }
+
+    /// Settle the in-flight onboarding write. Success clears the retry
+    /// evidence exactly like the oracle's `save` and folds the returned
+    /// namespace view into the shell; refusal keeps the write for `retry()`.
+    /// Either way the serialized chain advances to the next queued write.
+    fn settle_onboarding_write(&mut self, result: Result<Value, String>, cx: &mut Context<Self>) {
+        let write = self.onboarding_write_active.take();
+        match result {
+            Ok(value) => {
+                self.onboarding_write_failed = None;
+                if Self::wire_json_allowed(&value)
+                    && value.get("ns").and_then(Value::as_str) == Some("ui-settings-account")
+                {
+                    self.accept_settings_namespace(value, cx);
+                }
+            }
+            Err(error) => {
+                self.settings_error = Some(error);
+                if let Some(write) = write {
+                    self.onboarding_write_failed = Some(write);
+                }
+                // The dispatch-time describe can settle before the write it
+                // overlaps; reread so the shell never keeps a pre-write value.
+                self.request_settings_describe(cx);
+            }
+        }
+        if self.onboarding_write_active.is_none()
+            && let Some(next) = self.onboarding_write_queue.pop_front()
+        {
+            self.dispatch_onboarding_write(next, cx);
+        }
+        self.sync_account_onboarding(cx);
     }
 
     fn onboarding_completion_preferences(&self, outcome: &str) -> (String, String, bool) {
@@ -8309,6 +8571,10 @@ impl HarnessShell {
         }
         self.scan_in_flight = true;
         self.scan_pending = false;
+        self.files_navigator.update(cx, |view, cx| {
+            view.controller.set_root_loading(true);
+            cx.notify();
+        });
         let expanded: Vec<String> = self.loaded_dirs.iter().cloned().collect();
         cx.spawn(async move |this, cx| {
             let scan = cx
@@ -8317,6 +8583,10 @@ impl HarnessShell {
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.scan_in_flight = false;
+                this.files_navigator.update(cx, |view, cx| {
+                    view.controller.set_root_loading(false);
+                    cx.notify();
+                });
                 if generation == this.scan_generation {
                     match scan {
                         Ok(scan) => {
@@ -10657,6 +10927,35 @@ impl HarnessShell {
         .detach();
     }
 
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn replace_composer_span(
         &mut self,
         start: usize,
@@ -10673,9 +10972,12 @@ impl HarnessShell {
             return;
         }
         draft.replace_range(start..end, replacement);
+        let caret = start + replacement.len();
         self.composer.update(cx, |bar, cx| {
             bar.editor().update(cx, |input, cx| {
-                input.set_draft(Draft::new(&draft), cx);
+                let mut next = Draft::new(&draft);
+                next.select_to(caret, false);
+                input.set_draft(next, cx);
             });
         });
     }
@@ -10871,6 +11173,42 @@ impl HarnessShell {
     }
 
     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let reference_menu = self.reference_menu.borrow().clone();
+        if let Some(menu) = reference_menu {
+            match key {
+                "escape" => {
+                    self.reference_menu_dismissed =
+                        Some((menu.hit.span.start, menu.hit.query.clone()));
+                    self.reference_menu.replace(None);
+                    self.reference_menu_highlight = 0;
+                    cx.notify();
+                }
+                _ if menu.rows.is_empty() => {}
+                "up" | "down" | "home" | "end" => {
+                    let len = menu.rows.len();
+                    let current = self.reference_menu_highlight.min(len - 1);
+                    self.reference_menu_highlight = match key {
+                        "home" => 0,
+                        "end" => len - 1,
+                        "up" => (current + len - 1) % len,
+                        _ => (current + 1) % len,
+                    };
+                    cx.notify();
+                }
+                "enter" | "tab" => {
+                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+                    let row = menu.rows[index].clone();
+                    self.pick_reference_candidate(
+                        row.clone(),
+                        menu.hit.clone(),
+                        key == "tab" && row.drill,
+                        cx,
+                    );
+                }
+                _ => {}
+            }
+            return;
+        }
         let candidates = self.command_menu_candidates.borrow().clone();
         if candidates.is_empty() {
             return;
@@ -10896,8 +11234,7 @@ impl HarnessShell {
             "escape" => {
                 let index = self.command_menu_highlight.min(candidates.len() - 1);
                 let hit = candidates[index].1.clone();
-                self.command_menu_dismissed =
-                    Some((hit.span.start, hit.span.end, hit.query, hit.quoted));
+                self.command_menu_dismissed = Some((hit.span.start, hit.query));
                 self.command_menu_highlight = 0;
                 cx.notify();
             }
@@ -10915,18 +11252,521 @@ impl HarnessShell {
             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
             self.pick_composer_files(cx);
         } else if command.input.is_some() {
-            self.replace_composer_span(
-                hit.span.start,
-                hit.span.end,
-                &format!("/{} ", command.name),
-                cx,
-            );
-            self.composer_claim = Some(command);
+            let shown = if matches!(
+                command.name.as_str(),
+                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+            ) {
+                cx.t("command", &format!("token.{}", command.name))
+                    .to_string()
+            } else {
+                command.name.clone()
+            };
+            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
         } else {
             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
             self.composer_claim = None;
             self.execute_command_line(format!("/{}", command.name), false, cx);
         }
+    }
+
+    fn ensure_reference_menu(
+        &mut self,
+        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+            if self.reference_menu.borrow().is_some() {
+                self.reference_menu.replace(None);
+                self.reference_menu_highlight = 0;
+            }
+            return;
+        }
+        if self
+            .reference_menu_dismissed
+            .as_ref()
+            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+        {
+            self.reference_menu.replace(None);
+            return;
+        }
+        if self
+            .reference_menu
+            .borrow()
+            .as_ref()
+            .is_some_and(|menu| menu.hit == *hit)
+        {
+            return;
+        }
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => {
+                    self.reference_menu.replace(None);
+                    return;
+                }
+            }
+        };
+        self.reference_menu_generation += 1;
+        let generation = self.reference_menu_generation;
+        self.reference_menu_highlight = 0;
+        let drilled = self
+            .reference_menu_drilled
+            .as_ref()
+            .is_some_and(|(start, mention)| {
+                *start == hit.span.start
+                    && mention
+                        .strip_prefix("@\"")
+                        .or_else(|| mention.strip_prefix('@'))
+                        .unwrap_or(mention)
+                        == hit.query
+            });
+        self.reference_menu.replace(Some(NativeReferenceMenu {
+            hit: hit.clone(),
+            generation,
+            loading: true,
+            drilled,
+            rows: Vec::new(),
+        }));
+        let locale = cx.global::<Catalog>().locale();
+        let session_key = session_id.as_str().to_owned();
+        let summaries = self
+            .runtime
+            .read(cx)
+            .sessions
+            .as_ref()
+            .map(|sessions| sessions.list_snapshot().by_id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(id, row)| {
+                (
+                    id.as_str().to_owned(),
+                    (
+                        row.parent_id.map(|parent| parent.as_str().to_owned()),
+                        row.origin,
+                        row.updated_at,
+                    ),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let reference_menu = self.reference_menu.clone();
+        let hit = hit.clone();
+        cx.spawn(async move |this, cx| {
+            let query = hit.query.clone();
+            let files = client
+                .unary_args::<Vec<NativeFileReferenceCandidate>>(
+                    "fileReferences/list",
+                    json!({ "agentId": session_id.clone(), "query": query.clone() }),
+                )
+                .await;
+            let sessions = if hit.quoted {
+                Ok(Vec::new())
+            } else {
+                client
+                    .unary_args::<Vec<NativeSessionReferenceCandidate>>(
+                        "sessionReferenceResolver/candidates",
+                        json!({ "agentId": session_id, "query": query }),
+                    )
+                    .await
+            };
+            let _ = this.update(cx, move |_this, cx| {
+                let current = reference_menu.borrow().as_ref().map(|menu| menu.generation);
+                if current != Some(generation) {
+                    return;
+                }
+                let translator = ReferenceTranslator::new(locale);
+                let with_location =
+                    crumbs_for(&hit.query, hit.quoted, drilled, &translator).is_none();
+                let mut rows = Vec::new();
+                if let Ok(files) = files {
+                    for file in files {
+                        rows.extend(file_candidate(
+                            &FileCandidateInput {
+                                path: &file.path,
+                                kind: file.kind,
+                            },
+                            hit.quoted,
+                            with_location,
+                            &translator,
+                        ));
+                    }
+                }
+                if let Ok(candidates) = sessions {
+                    let now = chrono::Utc::now().timestamp_millis();
+                    let home = std::env::var("HOME").ok();
+                    let mut children = Vec::new();
+                    let mut ordinary = Vec::new();
+                    for candidate in candidates {
+                        let summary = summaries.get(&candidate.session_id);
+                        let child = summary.is_some_and(|(_, origin, _)| {
+                            *origin == Some(api::SessionOrigin::Subagent)
+                        }) && summary.is_some_and(|(parent, _, _)| {
+                            parent.as_deref() == Some(session_key.as_str())
+                        });
+                        let updated_at = summary
+                            .map(|(_, _, updated_at)| *updated_at)
+                            .unwrap_or(candidate.created_at);
+                        let section = if child {
+                            translator.t(
+                                dsh_client_ui_reference::units::u147c::CopyKey::SectionSubagents,
+                            )
+                        } else {
+                            translator
+                                .t(dsh_client_ui_reference::units::u147c::CopyKey::SectionSessions)
+                        };
+                        let row = session_candidate(
+                            &SessionCandidateInput {
+                                mention: &candidate.mention,
+                                cwd: candidate.cwd.as_deref(),
+                                same_workspace: candidate.same_workspace,
+                            },
+                            candidate
+                                .display_title
+                                .as_deref()
+                                .unwrap_or(candidate.label.as_str()),
+                            updated_at,
+                            now,
+                            home.as_deref(),
+                            &section,
+                            &translator,
+                        );
+                        if child {
+                            children.push(row);
+                        } else {
+                            ordinary.push(row);
+                        }
+                    }
+                    rows.extend(children);
+                    rows.extend(ordinary);
+                }
+                rows.truncate(32);
+                if rows.is_empty() {
+                    reference_menu.replace(None);
+                } else if let Some(menu) = reference_menu.borrow_mut().as_mut() {
+                    menu.loading = false;
+                    menu.rows = rows;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn pick_reference_candidate(
+        &mut self,
+        row: ReferenceCandidateRow,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        drill: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let parsed = parse_candidate(Some(&row.value)).and_then(Result::ok);
+        let Some(value) = parsed else { return };
+        let replacement = match value {
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                file_kind,
+                mention,
+                ..
+            } if file_kind == ReferenceCandidateKind::Directory && drill => mention,
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                mention,
+                ..
+            } => {
+                let cwd = self
+                    .runtime
+                    .read(cx)
+                    .active_session_id
+                    .as_ref()
+                    .and_then(|session_id| {
+                        self.runtime
+                            .read(cx)
+                            .sessions
+                            .as_ref()?
+                            .list_snapshot()
+                            .by_id
+                            .get(session_id)
+                            .and_then(|row| row.cwd.clone())
+                    });
+                let mention = absolute_mention(&mention, cwd.as_deref());
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::Session {
+                mention,
+                ..
+            } => {
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+        };
+        self.replace_composer_span(hit.span.start, hit.span.end, &replacement, cx);
+        if drill {
+            self.reference_menu_drilled = Some((hit.span.start, replacement));
+            self.reference_menu_highlight = 0;
+        } else {
+            self.reference_menu_drilled = None;
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+        }
+        cx.notify();
+    }
+
+    fn reference_menu_overlay(
+        &self,
+        menu: NativeReferenceMenu,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        if menu.loading && menu.rows.is_empty() {
+            for width in [0.32_f32, 0.48] {
+                list = list.child(
+                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+                        div()
+                            .h(px(18.0))
+                            .w(relative(width))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_bg_skeleton),
+                    ),
+                );
+            }
+        }
+        let active_index = self.reference_menu_highlight;
+        let mut last_section: Option<String> = None;
+        for (row_index, row) in menu.rows.iter().cloned().enumerate() {
+            if Some(&row.section) != last_section.as_ref() {
+                let first = last_section.is_none();
+                last_section = Some(row.section.clone());
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .min_h(px(23.0))
+                        .px(px(8.0))
+                        .pt(px(5.0))
+                        .pb(px(2.0))
+                        .when(!first, |heading| heading.mt(px(3.0)))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_tertiary)
+                        .child(row.section.clone()),
+                );
+            }
+            let row_shell = shell.clone();
+            let row_hit = menu.hit.clone();
+            let pick_row = row.clone();
+            let drill_shell = shell.clone();
+            let drill_hit = menu.hit.clone();
+            let drill_row = row.clone();
+            let glyph = match row.icon {
+                ReferenceRowIcon::File => "browse-outline",
+                ReferenceRowIcon::Folder => "folder-close",
+                ReferenceRowIcon::Session => "session-outline",
+            };
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("reference-row-{row_index}")))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w_full()
+                    .min_h(px(34.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
+                    .when(row_index == active_index, |element| {
+                        element.bg(p.alias_interactive_bg_hover)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = row_shell.update(cx, |this, cx| {
+                            this.pick_reference_candidate(
+                                pick_row.clone(),
+                                row_hit.clone(),
+                                false,
+                                cx,
+                            );
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(14.0))
+                            .text_color(p.alias_menu_icon)
+                            .child(icon(glyph).size(14.0)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .child(row.name.clone()),
+                    )
+                    .when_some(row.description.clone(), |element, description| {
+                        element.child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_right()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(description),
+                        )
+                    })
+                    .when(row.drill, |element| {
+                        element.child(
+                            div()
+                                .id(SharedString::from(format!("reference-drill-{row_index}")))
+                                .flex_none()
+                                .size(px(18.0))
+                                .rounded(px(radius::XS))
+                                .items_center()
+                                .justify_center()
+                                .text_color(p.alias_menu_icon)
+                                .hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = drill_shell.update(cx, |this, cx| {
+                                        this.pick_reference_candidate(
+                                            drill_row.clone(),
+                                            drill_hit.clone(),
+                                            true,
+                                            cx,
+                                        );
+                                    });
+                                })
+                                .child(icon("chevron-right-outline").size(12.0)),
+                        )
+                    }),
+            );
+        }
+        let translator = ReferenceTranslator::new(locale);
+        let breadcrumbs = crumbs_for(&menu.hit.query, menu.hit.quoted, menu.drilled, &translator)
+            .map(|trail| {
+                let mut children: Vec<AnyElement> = Vec::new();
+                for (index, crumb) in trail.into_iter().enumerate() {
+                    if index > 0 {
+                        children.push(
+                            div()
+                                .flex_none()
+                                .text_color(p.alias_menu_icon)
+                                .child(icon("chevron-right-outline").size(10.0))
+                                .into_any_element(),
+                        );
+                    }
+                    let current = crumb.current;
+                    let crumb_shell = shell.clone();
+                    let crumb_hit = menu.hit.clone();
+                    let row = ReferenceCandidateRow {
+                        name: crumb.label.clone(),
+                        description: None,
+                        icon: ReferenceRowIcon::Folder,
+                        section: String::new(),
+                        value: crumb.value,
+                        drill: true,
+                    };
+                    children.push(
+                        div()
+                            .id(SharedString::from(format!("reference-crumb-{index}")))
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .px(px(5.0))
+                            .py(px(2.0))
+                            .rounded(px(radius::SM))
+                            .text_size(px(11.0))
+                            .line_height(px(16.0))
+                            .text_color(if current {
+                                p.alias_label_primary
+                            } else {
+                                p.alias_label_tertiary
+                            })
+                            .when(!current, |element| {
+                                element.cursor_pointer().hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                            })
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                cx.stop_propagation();
+                                if current {
+                                    return;
+                                }
+                                let _ = crumb_shell.update(cx, |this, cx| {
+                                    this.pick_reference_candidate(
+                                        row.clone(),
+                                        crumb_hit.clone(),
+                                        true,
+                                        cx,
+                                    );
+                                });
+                            })
+                            .child(crumb.label)
+                            .into_any_element(),
+                    );
+                }
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap(px(2.0))
+                    .px(px(3.0))
+                    .pt(px(3.0))
+                    .pb(px(5.0))
+                    .mb(px(2.0))
+                    .border_b(px(0.5))
+                    .border_color(p.alias_border_l1)
+                    .children(children)
+                    .into_any_element()
+            });
+        div()
+            .absolute()
+            .bottom_full()
+            .left_0()
+            .right_0()
+            .mb(px(4.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .when_some(breadcrumbs, |menu, breadcrumbs| menu.child(breadcrumbs))
+            .child(list)
+            .into_any_element()
     }
 
     fn command_menu_overlay(
@@ -10938,8 +11778,6 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
-        let locale = cx.global::<Catalog>().locale();
-        let query = hit.query.to_lowercase();
         let mut commands = commands;
         if hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
             && !commands.iter().any(|command| command.name == "file")
@@ -10989,13 +11827,17 @@ impl HarnessShell {
                 };
                 (command, label, description, section)
             })
-            .filter(|(command, label, description, _)| {
-                query.is_empty()
-                    || command.name.to_lowercase().contains(&query)
-                    || label.to_lowercase().contains(&query)
-                    || description.to_lowercase().contains(&query)
-            })
             .collect();
+        if !hit.query.is_empty() {
+            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+                rows,
+                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+                    substring: Vec::new(),
+                },
+            );
+            rows = index.search(&hit.query).into_iter().cloned().collect();
+        }
         rows.sort_by_key(|(command, _, _, _)| {
             if hit.query.is_empty() {
                 match command.name.as_str() {
@@ -11067,6 +11909,15 @@ impl HarnessShell {
             let row_shell = shell.clone();
             let name = command.name.clone();
             let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+            let glyph = match command.name.as_str() {
+                "goal" => Some("goal-outline"),
+                "plan" => Some("plan-outline"),
+                "feedback" => Some("paper-plane-outline"),
+                "compact" => Some("compact-outline"),
+                "permission" => Some("shield-outline"),
+                "export" => Some("download-outline"),
+                _ => None,
+            };
             list = list.child(
                 div()
                     .id(SharedString::from(format!(
@@ -11094,6 +11945,15 @@ impl HarnessShell {
                         let _ = row_shell.update(cx, |this, cx| {
                             this.pick_command_candidate(row_command.clone(), row_hit.clone(), cx);
                         });
+                    })
+                    .when_some(glyph, |row, glyph| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .size(px(14.0))
+                                .text_color(p.alias_menu_icon)
+                                .child(icon(glyph).size(14.0)),
+                        )
                     })
                     .child(
                         div()
@@ -11429,7 +12289,7 @@ impl HarnessShell {
                 tier: GuardTier::Plain,
             },
         ) {
-            let key = (hit.span.start, hit.span.end, hit.query.clone(), hit.quoted);
+            let key = (hit.span.start, hit.query.clone());
             if self.command_menu_dismissed.as_ref() == Some(&key) {
                 self.command_menu_dismissed = None;
             } else {
@@ -11475,6 +12335,10 @@ impl HarnessShell {
             cx.notify();
             return;
         };
+        let guide_key = self
+            .active_right_tab()
+            .filter(|tab| tab.guide)
+            .map(|tab| occurrence_key(&tab));
         let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
         if let Some(shell) = shell.as_deref() {
             service.select_shell(shell);
@@ -11495,7 +12359,13 @@ impl HarnessShell {
             .or_default()
             .mount(&view);
         self.terminal_error = None;
-        self.terminal_sidebar.layout.primary.active = Some(key);
+        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        if let Some(guide_key) = guide_key {
+            self.terminal_sidebar.close(&guide_key);
+            self.terminal_sidebar.layout.expanded = true;
+            self.terminal_sidebar.hidden = false;
+            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        }
         self.sync_terminal_retention();
         self.ensure_terminal_watch();
         window.focus(&self.terminal_focus);
@@ -11572,10 +12442,7 @@ impl HarnessShell {
         let previous = self.terminal_sidebar.session_id.clone();
         self.terminal_layouts
             .insert(previous, self.terminal_sidebar.layout.clone());
-        self.terminal_sidebar.layout = self
-            .terminal_layouts
-            .remove(&session)
-            .unwrap_or_else(collapsed_sidebar_right_layout);
+        self.terminal_sidebar.layout = self.terminal_layouts.remove(&session).unwrap_or_default();
         self.terminal_sidebar.session_id = session;
         self.terminal_sidebar.hidden = !self.terminal_sidebar.layout.expanded;
         self.sync_terminal_retention();
@@ -11754,18 +12621,29 @@ impl HarnessShell {
             self.terminal_sidebar.hidden = false;
             return key;
         }
+        let guide_key = self
+            .active_right_tab()
+            .filter(|tab| tab.guide)
+            .map(|tab| occurrence_key(&tab));
         let content = uuid::Uuid::new_v4().to_string();
-        self.terminal_sidebar.open_content(
+        let key = self.terminal_sidebar.open_content(
             kind,
             Some(format!("sidebar://{kind}/{content}")),
             Some(content),
             Some(title),
-        )
+        );
+        if let Some(guide_key) = guide_key {
+            self.terminal_sidebar.close(&guide_key);
+            self.terminal_sidebar.layout.expanded = true;
+            self.terminal_sidebar.hidden = false;
+            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+        }
+        key
     }
 
     fn open_files_page(&mut self) -> String {
         self.files_open = true;
-        self.open_dock_page("files", "Workspace files".into())
+        self.open_dock_page("files", "Files".into())
     }
 
     fn open_browser_page(&mut self) -> String {
@@ -11871,7 +12749,7 @@ impl HarnessShell {
         } else {
             self.terminal_layouts
                 .entry(session.to_owned())
-                .or_insert_with(collapsed_sidebar_right_layout)
+                .or_insert_with(SidebarRightLayout::default)
         }
     }
 
@@ -12760,10 +13638,20 @@ impl HarnessShell {
                         .as_ref()
                         .is_some_and(|state| state.phase == DesktopUpdatePhase::Installing);
                     let locale = cx.global::<Catalog>().locale();
+                    let account_shortcut = self.settings_shortcut().keys;
                     let mut footer = div().flex().flex_none().items_center().gap(px(4.0)).child(
                         div().flex().flex_1().min_w_0().child(
-                            self.account_ui
-                                .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                            self.account_ui.update(cx, |ui, cx| {
+                                ui.set_shell(
+                                    locale,
+                                    true,
+                                    (!account_shortcut.is_empty())
+                                        .then_some(account_shortcut.clone()),
+                                    false,
+                                    cx,
+                                );
+                                ui.render_menu(window, cx)
+                            }),
                         ),
                     );
                     if !installing {
@@ -12826,10 +13714,20 @@ impl HarnessShell {
                 .child(self.panel_navigation(false, window, cx))
                 .child(div().flex_1())
                 .child(self.account_ui.read(cx).render_notices())
-                .child(
-                    self.account_ui
-                        .update(cx, |ui, cx| ui.render_menu(window, cx)),
-                )
+                .child({
+                    let locale = cx.global::<Catalog>().locale();
+                    let account_shortcut = self.settings_shortcut().keys;
+                    self.account_ui.update(cx, |ui, cx| {
+                        ui.set_shell(
+                            locale,
+                            false,
+                            (!account_shortcut.is_empty()).then_some(account_shortcut.clone()),
+                            false,
+                            cx,
+                        );
+                        ui.render_menu(window, cx)
+                    })
+                })
         };
         root.child(content)
     }
@@ -13116,13 +14014,19 @@ impl HarnessShell {
         let pane = self
             .right_pane(pane_id)
             .unwrap_or_else(|| SidebarPaneState::new(pane_id, SidebarPaneKind::Primary));
-        let theme = cx.theme();
-        let p = theme.palette;
+        let (platform, p) = {
+            let theme = cx.theme();
+            (theme.platform, theme.palette)
+        };
         let title = terminal_copy(cx, "title", &[]);
         let new_label = terminal_copy(cx, "new", &[]);
         let active_tab = self.right_tab_in_pane(&pane);
         let active_tab_key = active_tab.as_ref().map(occurrence_key);
         let active_tab_kind = active_tab.as_ref().map(|tab| tab.id.clone());
+        if active_tab_kind.as_deref() != Some("files") {
+            self.files_navigator
+                .update(cx, |view, _| view.set_fill_width(false));
+        }
         let body_height = (height - 38.0).max(80.0);
         let terminal_size = self.theme_snapshot.font_sizes.get(FontRole::Terminal) as f32;
         let terminal_scale = terminal_size / 13.0;
@@ -13201,6 +14105,13 @@ impl HarnessShell {
             .min_w_0()
             .overflow_x_scroll()
             .track_scroll(&strip_scroll);
+        let docked_tab_count = self.terminal_sidebar.layout.primary.tabs.len()
+            + self
+                .terminal_sidebar
+                .layout
+                .secondary
+                .as_ref()
+                .map_or(0, |pane| pane.tabs.len());
         for tab in pane.tabs.clone() {
             let key = occurrence_key(&tab);
             let active_key = pane.active.as_deref() == Some(key.as_str());
@@ -13209,11 +14120,15 @@ impl HarnessShell {
                 .terminal_views
                 .get(&view_key)
                 .and_then(|view| view.state.get_snapshot().info);
-            let terminal_title = host_info
-                .as_ref()
-                .map(|info| info.title.clone())
-                .or(tab.title.clone())
-                .unwrap_or_else(|| title.to_string());
+            let terminal_title = if tab.guide {
+                sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+            } else {
+                host_info
+                    .as_ref()
+                    .map(|info| info.title.clone())
+                    .or(tab.title.clone())
+                    .unwrap_or_else(|| title.to_string())
+            };
             let agent_controlled = host_info.as_ref().is_some_and(|info| {
                 info.origin == HostTerminalParty::Agent && info.control == HostTerminalParty::Agent
             });
@@ -13227,6 +14142,7 @@ impl HarnessShell {
             let select_key = key.clone();
             let close_key = key.clone();
             let menu_key = key.clone();
+            let hide_close = tab.guide && !floating && docked_tab_count == 1;
             let drag_key = key.clone();
             let drag_pane_id = pane.id.clone();
             chips = chips.child(
@@ -13281,7 +14197,17 @@ impl HarnessShell {
                         window.focus(&this.terminal_focus);
                         cx.notify();
                     }))
-                    .child(icon("api-outline").size(16.0))
+                    .child(match tab.id.as_str() {
+                        "guide" => inline_svg_current_color(
+                            GUIDE_COMPASS_SVG,
+                            16.0,
+                            p.alias_label_tertiary,
+                        )
+                        .into_any_element(),
+                        "files" => inline_svg(GUIDE_FILES_ARTWORK_SVG, 16.0).into_any_element(),
+                        "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+                        _ => icon("api-outline").size(16.0).into_any_element(),
+                    })
                     .when(agent_controlled, |this| {
                         this.child(
                             div()
@@ -13307,23 +14233,25 @@ impl HarnessShell {
                         )
                     })
                     .child(truncated(terminal_title))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("terminal-close-{close_key}")))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(20.0))
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.close_terminal_tab(&close_key);
-                                cx.stop_propagation();
-                                cx.notify();
-                            }))
-                            .child(icon("close-outline").size(14.0)),
-                    ),
+                    .when(!hide_close, |this| {
+                        this.child(
+                            div()
+                                .id(SharedString::from(format!("terminal-close-{close_key}")))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(px(20.0))
+                                .rounded(px(6.0))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.close_terminal_tab(&close_key);
+                                    cx.stop_propagation();
+                                    cx.notify();
+                                }))
+                                .child(icon("close-outline").size(14.0)),
+                        )
+                    }),
             );
         }
         strip = strip.child(chips);
@@ -13678,6 +14606,90 @@ impl HarnessShell {
                 );
             }
         } else if active_tab_kind.as_deref() == Some("files") {
+            self.files_navigator
+                .update(cx, |view, _| view.set_fill_width(true));
+            let root_path = self
+                .workspace
+                .as_ref()
+                .map(|workspace| workspace.root().display().to_string())
+                .unwrap_or_default();
+            let search_open = self
+                .files_navigator
+                .read(cx)
+                .controller
+                .state()
+                .search_visible;
+            let mut header = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.0))
+                .h(px(38.0))
+                .pl(px(16.0))
+                .pr(px(6.0))
+                .border_b(px(0.5))
+                .border_color(p.alias_border_l3)
+                .text_size(px(13.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .mr(px(12.0))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_color(p.alias_label_primary)
+                        .child(truncated(root_path)),
+                )
+                .child(
+                    div()
+                        .id("files-page-reload")
+                        .size(px(28.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_secondary)
+                        .hover(move |style| {
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.refresh_workspace(cx);
+                        }))
+                        .child(icon("refresh-outline").size(15.0)),
+                )
+                .child(
+                    div()
+                        .id("files-page-search-toggle")
+                        .size(px(28.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.0))
+                        .cursor_pointer()
+                        .text_color(if search_open {
+                            p.alias_label_primary
+                        } else {
+                            p.alias_label_secondary
+                        })
+                        .when(search_open, |this| this.bg(p.alias_interactive_bg_active))
+                        .hover(move |style| {
+                            style
+                                .bg(p.alias_interactive_bg_hover)
+                                .text_color(p.alias_label_primary)
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.files_navigator.update(cx, |view, cx| {
+                                view.toggle_search();
+                                cx.notify();
+                            });
+                        }))
+                        .child(icon("search-outline").size(15.0)),
+                );
             let mut files_body = div()
                 .flex()
                 .flex_col()
@@ -13685,17 +14697,8 @@ impl HarnessShell {
                 .min_h_0()
                 .min_w_0()
                 .overflow_hidden()
-                .bg(p.alias_bg_base);
-            if self.base_entries.is_empty() && !self.scan_in_flight {
-                files_body = files_body.child(
-                    div()
-                        .px(px(12.0))
-                        .py(px(5.0))
-                        .bg(p.alias_bg_layer_2)
-                        .text_color(p.alias_label_secondary)
-                        .child(files_copy(cx, "loading", &[])),
-                );
-            }
+                .bg(p.alias_bg_base)
+                .child(header);
             if let Some(error) = self.workspace_error.clone() {
                 files_body = files_body.child(
                     div()
@@ -13710,25 +14713,10 @@ impl HarnessShell {
                 files_body.child(
                     div()
                         .flex()
-                        .flex_row()
                         .flex_1()
                         .min_h_0()
                         .min_w_0()
-                        .child(
-                            div()
-                                .flex_none()
-                                .h_full()
-                                .border_r(px(0.5))
-                                .border_color(p.alias_border_l4)
-                                .child(self.files_navigator.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .min_h_0()
-                                .child(self.document_preview.clone()),
-                        ),
+                        .child(self.files_navigator.clone()),
                 ),
             );
         } else if active_tab_kind.as_deref() == Some("browser") {
@@ -13745,14 +14733,16 @@ impl HarnessShell {
             }
         } else {
             let description = terminal_copy(cx, "description", &[]);
+            let terminal_entry_title = terminal_copy(cx, "new", &[]);
             let mut guide = div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .gap(px(16.0))
-                .p(px(24.0))
+                .gap(px(14.0))
+                .px(px(24.0))
+                .py(px(14.0))
                 .id("terminal-guide-scroll")
                 .overflow_y_scroll()
                 .child(
@@ -13762,7 +14752,11 @@ impl HarnessShell {
                         .h(px(56.0))
                         .mb(px(16.0))
                         .text_color(p.specific_guide_hero)
-                        .child(inline_svg(GUIDE_COMPASS_SVG, 56.0)),
+                        .child(inline_svg_current_color(
+                            GUIDE_COMPASS_SVG,
+                            56.0,
+                            p.specific_guide_hero,
+                        )),
                 );
 
             let trigger = div()
@@ -13920,11 +14914,14 @@ impl HarnessShell {
                 .gap(px(4.0))
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
                         .text_size(px(14.0))
                         .line_height(px(19.6))
                         .text_color(p.alias_label_primary)
                         .truncate()
-                        .child(title.clone()),
+                        .child(terminal_entry_title.clone()),
                 )
                 .child(shell_anchor);
 
@@ -13943,10 +14940,15 @@ impl HarnessShell {
                         .truncate()
                         .child(description),
                 );
-            let shortcut_modifier = if theme.platform == Platform::MacOs {
+            let shortcut_modifier = if platform == Platform::MacOs {
                 "⌃"
             } else {
                 "Ctrl"
+            };
+            let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+                vec!["⌥", "⌘", "P"]
+            } else {
+                vec!["Ctrl", "Alt", "P"]
             };
             if !self
                 .right_unpinned_guide_entries
@@ -13964,7 +14966,7 @@ impl HarnessShell {
                         .px(px(20.0))
                         .py(px(14.0))
                         .overflow_hidden()
-                        .rounded(px(12.0))
+                        .rounded(px(radius::XL))
                         .border(px(0.5))
                         .border_color(p.alias_border_l3)
                         .bg(p.alias_bg_layer_1)
@@ -14006,7 +15008,8 @@ impl HarnessShell {
                                         .truncate()
                                         .child("Browse files in this session's workspace"),
                                 ),
-                        ),
+                        )
+                        .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
                 );
             }
             guide = guide.child(
@@ -14021,7 +15024,7 @@ impl HarnessShell {
                     .px(px(20.0))
                     .py(px(14.0))
                     .overflow_hidden()
-                    .rounded(px(12.0))
+                    .rounded(px(radius::XL))
                     .border(px(0.5))
                     .border_color(p.alias_border_l3)
                     .bg(p.alias_bg_layer_1)
@@ -14040,78 +15043,8 @@ impl HarnessShell {
                             .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
                     )
                     .child(card_text)
-                    .child(
-                        div()
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .gap(px(3.0))
-                            .text_size(px(12.0))
-                            .line_height(px(16.0))
-                            .text_color(p.alias_label_tertiary)
-                            .whitespace_nowrap()
-                            .child(shortcut_modifier)
-                            .child("`"),
-                    ),
+                    .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
             );
-            if !self.right_unpinned_guide_entries.contains("browser:new") {
-                guide = guide.child(
-                    div()
-                        .id("guide-entry-browser-new")
-                        .flex()
-                        .items_center()
-                        .gap(px(14.0))
-                        .w(px(380.0))
-                        .max_w_full()
-                        .min_h(px(56.0))
-                        .px(px(20.0))
-                        .py(px(14.0))
-                        .overflow_hidden()
-                        .rounded(px(12.0))
-                        .border(px(0.5))
-                        .border_color(p.alias_border_l3)
-                        .bg(p.alias_bg_layer_1)
-                        .cursor_pointer()
-                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_browser_page();
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .flex_none()
-                                .w(px(26.0))
-                                .h(px(26.0))
-                                .items_center()
-                                .justify_center()
-                                .child(inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 26.0)),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .gap(px(3.0))
-                                .child(
-                                    div()
-                                        .text_size(px(14.0))
-                                        .line_height(px(19.6))
-                                        .text_color(p.alias_label_primary)
-                                        .truncate()
-                                        .child("Browser"),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(11.0))
-                                        .line_height(px(15.4))
-                                        .text_color(p.alias_label_tertiary)
-                                        .truncate()
-                                        .child("Browse web pages"),
-                                ),
-                        ),
-                );
-            }
             let mut more_card = div()
                 .id("guide-entry-more-tools")
                 .relative()
@@ -14124,7 +15057,7 @@ impl HarnessShell {
                 .px(px(20.0))
                 .py(px(14.0))
                 .overflow_hidden()
-                .rounded(px(12.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
                 .border_color(p.alias_border_l3)
                 .bg(if self.right_more_menu_open {
@@ -14233,48 +15166,9 @@ impl HarnessShell {
                 ));
             }
             guide = guide.child(more_card);
-            if self.terminal_shells_requested {
-                guide = guide.child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(terminal_copy(cx, "shellLoading", &[])),
-                );
-            } else if let Some(error) = &self.terminal_error {
-                guide = guide
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .text_color(p.alias_label_primary)
-                            .child(terminal_copy(cx, "failed", &[("message", error)])),
-                    )
-                    .child(
-                        div()
-                            .id("terminal-shells-retry")
-                            .h(px(24.0))
-                            .px(px(9.0))
-                            .flex()
-                            .items_center()
-                            .rounded(px(6.0))
-                            .cursor_pointer()
-                            .bg(p.alias_button_tool_bar_fill)
-                            .text_color(p.alias_label_primary)
-                            .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.request_terminal_shells(cx);
-                                cx.notify();
-                            }))
-                            .child(terminal_copy(cx, "retry", &[])),
-                    );
-            } else if self.terminal_shells.is_empty() {
-                guide = guide.child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(terminal_copy(cx, "shellEmpty", &[])),
-                );
-            }
+            // Oracle `.guide::after`: a collapsible tenth-height trailing
+            // basis lifts the centred capsule chain by five percent of the pane.
+            guide = guide.child(div().flex_shrink().h(relative(0.10)));
             body = body.child(guide);
         }
 
@@ -14464,10 +15358,9 @@ impl HarnessShell {
     fn settings_rows(&self, cx: &App) -> Rc<Vec<SettingsSectionRow>> {
         let locale = cx.global::<Catalog>().locale();
         let rows = self.settings_sections.rows(locale);
-        if !self.remote_connection_available
-            || rows
-                .iter()
-                .any(|row| row.id.as_str() == "remote-connection")
+        if rows
+            .iter()
+            .any(|row| row.id.as_str() == "remote-connection")
         {
             return rows;
         }
@@ -14520,7 +15413,11 @@ impl HarnessShell {
                 self.create_remote_connection_composition();
             }
             Err(error) if remote_connection_method_missing(&error) => {
-                self.remote_connection_available = false;
+                // The oracle mounts the generated facade before it knows whether the
+                // Host exports the method; endpoint absence must therefore settle as
+                // the panel's load-failure state rather than a perpetual spinner.
+                self.remote_connection_available = true;
+                self.create_remote_connection_composition();
             }
             Err(error)
                 if !error.code.starts_with("gateway/") && !error.code.starts_with("transport/") =>
@@ -14533,6 +15430,11 @@ impl HarnessShell {
                 // Host startup/transport failure is not evidence of absence; retry on next open.
                 self.remote_connection_probe_started = false;
             }
+        }
+        if self.remote_connection.is_some()
+            && self.settings_state.active_id.as_deref() == Some("remote-connection")
+        {
+            self.activate_remote_connection_settings(cx);
         }
         cx.notify();
     }
@@ -14748,20 +15650,33 @@ impl HarnessShell {
         let language = locale.code();
         let t = |key: &str| remote_connection::remote_connection_copy(language, key);
         let p = cx.theme().palette;
-        let mut section = div().flex().flex_col().w_full().gap(px(18.0)).child(
+        let mut error_fill = p.alias_state_error_primary;
+        error_fill.a = 0.1;
+        let mut caution_stroke = p.alias_state_warn_primary;
+        caution_stroke.a = 0.4;
+        let mut section = div().flex().flex_col().w_full().gap(px(12.0)).child(
             div()
-                .text_size(px(20.0))
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(16.0))
+                .line_height(px(24.0))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(p.alias_label_primary)
                 .child(t("title")),
         );
         let Some(composition) = self.remote_connection.clone() else {
-            return section.child(
+            return div().flex().flex_col().w_full().gap(px(12.0)).child(
                 div()
-                    .py(px(12.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(t("loading")),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(160.0))
+                    .child(state_dot(
+                        StateDotState::Ongoing,
+                        Some(20.0),
+                        StateDotAppearance::Dot,
+                        false,
+                        "remote-connection-loading",
+                        cx,
+                    )),
             );
         };
 
@@ -14769,41 +15684,69 @@ impl HarnessShell {
         let link_state = composition.login_link.store.get_snapshot();
         let approval_state = composition.approval.state.get_snapshot();
         if remote_connection::section_initial_loading(&connection_state) {
-            section = section.child(
+            return div().flex().flex_col().w_full().gap(px(12.0)).child(
                 div()
-                    .py(px(12.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(t("loading")),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .min_h(px(160.0))
+                    .child(state_dot(
+                        StateDotState::Ongoing,
+                        Some(20.0),
+                        StateDotAppearance::Dot,
+                        false,
+                        "remote-connection-initial-loading",
+                        cx,
+                    )),
             );
-        } else {
-            match remote_connection::connection_notice(&connection_state, |key| t(key).to_owned()) {
+        }
+        {
+            let notice =
+                remote_connection::connection_notice(&connection_state, |key| t(key).to_owned());
+            let access_card_top_margin = matches!(notice, ConnectionNoticeModel::Description);
+            match notice {
                 ConnectionNoticeModel::Hidden => {}
                 ConnectionNoticeModel::Description => {
                     section = section.child(
                         div()
-                            .text_size(px(13.0))
-                            .line_height(px(20.0))
-                            .text_color(p.alias_label_secondary)
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_tertiary)
                             .child(t("addressDescription")),
                     );
                 }
                 ConnectionNoticeModel::Caution { message, steps } => {
-                    let mut caution = div()
+                    let mut caution_body = div()
                         .flex()
                         .flex_col()
-                        .gap(px(5.0))
-                        .p(px(12.0))
-                        .rounded(px(radius::MD))
-                        .bg(p.alias_bg_layer_2)
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_state_error_primary)
+                        .gap(px(4.0))
+                        .min_w_0()
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
                         .child(message);
                     for step in steps {
-                        caution = caution.child(step);
+                        caution_body = caution_body.child(step);
                     }
-                    section = section.child(caution);
+                    section = section.child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap(px(8.0))
+                            .p(px(12.0))
+                            .rounded(px(radius::LG))
+                            .border(px(0.5))
+                            .border_color(caution_stroke)
+                            .bg(p.alias_state_warn_tertiary)
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .mt(px(2.0))
+                                    .text_color(p.alias_state_warn_primary)
+                                    .child(icon("warning-outline").size(16.0)),
+                            )
+                            .child(caution_body),
+                    );
                 }
             }
 
@@ -14811,15 +15754,17 @@ impl HarnessShell {
             let mut access_card = div()
                 .flex()
                 .flex_col()
-                .gap(px(12.0))
-                .p(px(14.0))
-                .rounded(px(radius::LG))
+                .gap(px(16.0))
+                .when(access_card_top_margin, |this| this.mt(px(12.0)))
+                .p(px(16.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_module_platform)
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_2)
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_primary)
                         .child(t("addressTitle")),
@@ -14839,7 +15784,12 @@ impl HarnessShell {
                 access_card = access_card
                     .child(
                         div()
-                            .text_size(px(12.0))
+                            .px(px(12.0))
+                            .py(px(10.0))
+                            .rounded(px(radius::MD))
+                            .bg(error_fill)
+                            .text_size(px(13.0))
+                            .line_height(px(20.0))
                             .text_color(p.alias_state_error_primary)
                             .child(t(key)),
                     )
@@ -14877,18 +15827,20 @@ impl HarnessShell {
                     div()
                         .flex()
                         .items_center()
-                        .justify_between()
-                        .gap(px(10.0))
+                        .gap(px(12.0))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
+                                .h(px(28.0))
+                                .items_center()
                                 .px(px(10.0))
-                                .py(px(8.0))
-                                .rounded(px(radius::MD))
-                                .bg(p.alias_bg_layer_2)
-                                .text_size(px(12.0))
-                                .text_color(p.alias_label_secondary)
+                                .rounded(px(radius::SM))
+                                .border(px(0.5))
+                                .border_color(p.alias_border_l2)
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .text_color(p.alias_label_primary)
                                 .child(truncated(displayed_url)),
                         )
                         .child(copy),
@@ -14956,12 +15908,12 @@ impl HarnessShell {
                 let mut qr_card = div()
                     .flex()
                     .flex_col()
-                    .gap(px(12.0))
-                    .p(px(14.0))
-                    .rounded(px(radius::LG))
+                    .gap(px(16.0))
+                    .p(px(16.0))
+                    .rounded(px(radius::XL))
                     .border(px(0.5))
-                    .border_color(p.alias_border_l2)
-                    .bg(p.alias_bg_module_platform)
+                    .border_color(p.alias_border_l4)
+                    .bg(p.alias_bg_layer_2)
                     .child(
                         div()
                             .flex()
@@ -14970,7 +15922,8 @@ impl HarnessShell {
                             .gap(px(12.0))
                             .child(
                                 div()
-                                    .text_size(px(15.0))
+                                    .text_size(px(14.0))
+                                    .line_height(px(22.0))
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(p.alias_label_primary)
                                     .child(t("qrTitle")),
@@ -14978,7 +15931,7 @@ impl HarnessShell {
                             .child(actions),
                     );
                 if qr.show_qr_body {
-                    let mut body = div().flex().flex_col().gap(px(10.0));
+                    let mut body = div().flex().flex_col().gap(px(12.0));
                     if let Some(url) = qr.visible_ticket_url.clone() {
                         body = body.child(
                             div()
@@ -15095,40 +16048,46 @@ impl HarnessShell {
             let mut pairing_card = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.0))
-                .p(px(14.0))
-                .rounded(px(radius::LG))
+                .gap(px(16.0))
+                .p(px(16.0))
+                .rounded(px(radius::XL))
                 .border(px(0.5))
-                .border_color(p.alias_border_l2)
-                .bg(p.alias_bg_module_platform)
+                .border_color(p.alias_border_l4)
+                .bg(p.alias_bg_layer_2)
                 .child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(p.alias_label_primary)
                         .child(t("pairing.title")),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
                         .text_color(p.alias_label_secondary)
                         .child(t("pairing.description")),
                 );
             match pairing_outcome {
                 None => {
                     pairing_card = pairing_card.child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(p.alias_label_secondary)
-                            .child(t("pairing.loading")),
+                        div().flex().justify_center().py(px(16.0)).child(state_dot(
+                            StateDotState::Ongoing,
+                            None,
+                            StateDotAppearance::Dot,
+                            false,
+                            "remote-pairing-loading",
+                            cx,
+                        )),
                     );
                 }
                 Some(RemoteOutcome::Err { .. }) => {
                     pairing_card = pairing_card
                         .child(
                             div()
-                                .text_size(px(12.0))
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
                                 .text_color(p.alias_state_error_primary)
                                 .child(t("pairing.readFailed")),
                         )
@@ -16168,6 +17127,7 @@ impl HarnessShell {
         self.ensure_command_catalog(cx);
         self.ensure_composer_file_lifecycle(cx);
         self.pump_composer_uploads();
+        self.ensure_skill_catalog(cx);
         let draft = self.composer_draft_text(cx);
         self.sync_composer_claim(&draft, cx);
         let attachments = self.composer_attachments();
@@ -16183,55 +17143,55 @@ impl HarnessShell {
                 &self.composer_uploads,
                 self.current_composer_image_limits(cx),
             );
-        let detected_trigger_hit = detect_trigger(
+        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+        let trigger_hit = detect_trigger(
             &draft,
-            draft.len(),
+            caret,
             TriggerGuard {
                 tier: GuardTier::Plain,
             },
         );
-        if let Some(hit) = &detected_trigger_hit {
-            let same =
-                self.command_menu_dismissed
-                    .as_ref()
-                    .is_some_and(|(start, end, query, quoted)| {
-                        *start == hit.span.start
-                            && *end == hit.span.end
-                            && query == &hit.query
-                            && *quoted == hit.quoted
-                    });
-            if !same {
-                self.command_menu_dismissed = None;
-            }
+        if let Some(hit) = &trigger_hit {
+            self.ensure_reference_menu(hit, cx);
         } else {
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+            self.reference_menu_dismissed = None;
+            self.reference_menu_drilled = None;
             self.command_menu_dismissed = None;
         }
-        let trigger_hit = detected_trigger_hit.filter(|hit| {
-            !self
-                .command_menu_dismissed
+        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+        }) && self.reference_menu.borrow().is_some();
+        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+            self.command_menu_dismissed
                 .as_ref()
-                .is_some_and(|(start, end, query, quoted)| {
-                    *start == hit.span.start
-                        && *end == hit.span.end
-                        && query == &hit.query
-                        && *quoted == hit.quoted
+                .is_some_and(|(start, query)| {
+                    *start == hit.span.start && hit.query.starts_with(query)
                 })
         });
-        let slash_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
-            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
-        }) && self
-            .runtime
-            .read(cx)
-            .active_session_id
-            .as_ref()
-            .is_some_and(|session_id| {
-                let key = session_id.as_str();
-                self.command_catalog_loading.contains(key)
-                    || self
-                        .command_catalog
-                        .get(key)
-                        .is_some_and(|commands| !commands.is_empty())
-            });
+        let slash_trigger_open = !command_menu_dismissed
+            && trigger_hit.as_ref().is_some_and(|hit| {
+                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+            })
+            && self
+                .runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .is_some_and(|session_id| {
+                    let key = session_id.as_str();
+                    self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key)
+                        || self
+                            .command_catalog
+                            .get(key)
+                            .is_some_and(|commands| !commands.is_empty())
+                        || self
+                            .skill_catalog
+                            .get(key)
+                            .is_some_and(|skills| !skills.is_empty())
+                });
         let (
             projections,
             session_present,
@@ -16345,6 +17305,36 @@ impl HarnessShell {
             ComposerPlaceholderMode::Hero => "placeholder.hero",
             ComposerPlaceholderMode::Session => "placeholder.default",
         };
+        let command_claim = if draft.starts_with('/') {
+            self.runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+                .and_then(|commands| {
+                    commands.iter().find_map(|command| {
+                        let input = command.input.as_ref()?;
+                        let shown = if matches!(
+                            command.name.as_str(),
+                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                        ) {
+                            cx.t("command", &format!("token.{}", command.name))
+                                .to_string()
+                        } else {
+                            command.name.clone()
+                        };
+                        let token = format!("/{shown} ");
+                        draft.starts_with(&token).then(|| CommandClaim {
+                            name: command.name.clone(),
+                            token,
+                            hint: Some(input.hint.clone()),
+                            attachments: input.attachments.then_some(true),
+                        })
+                    })
+                })
+        } else {
+            None
+        };
         let facts = InputBarFacts {
             live_input: session_present,
             live_keyboard: session_present,
@@ -16355,21 +17345,12 @@ impl HarnessShell {
             queue_len,
             phase: if self.composer_submitting {
                 InputPhase::Sending
-            } else if self.composer_claim.is_some() {
+            } else if command_claim.is_some() {
                 InputPhase::Claimed
             } else {
                 InputPhase::Plain
             },
-            claim: self.composer_claim.as_ref().and_then(|claim| {
-                claim.input.as_ref().map(|input| {
-                    dsh_client_ui_conversation::units::u117a::CommandClaim {
-                        name: claim.name.clone(),
-                        token: format!("/{} ", claim.name),
-                        hint: Some(input.hint.clone()),
-                        attachments: input.attachments.then_some(true),
-                    }
-                })
-            }),
+            claim: command_claim,
             inert: !session_present,
             blocked: false,
             removed,
@@ -16383,8 +17364,8 @@ impl HarnessShell {
             continuable_subagent,
             plan_active,
             has_goal,
-            command_menu_open: slash_trigger_open,
-            enter_claimed: slash_trigger_open,
+            command_menu_open: slash_trigger_open || reference_trigger_open,
+            enter_claimed: slash_trigger_open || reference_trigger_open,
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
             workspace_trigger_available: true,
             workspace_picker_open: self.workspace_picker_open,
@@ -16407,20 +17388,54 @@ impl HarnessShell {
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
         let permission_seat = self.permission_session_picker.clone();
-        let command_menu = trigger_hit
-            .filter(|hit| {
-                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
-            })
-            .and_then(|hit| {
-                let session_id = self.runtime.read(cx).active_session_id.clone()?;
-                let key = session_id.as_str();
-                let loading = self.command_catalog_loading.contains(key);
-                let commands = self.command_catalog.get(key).cloned().unwrap_or_default();
-                if !loading && commands.is_empty() {
-                    return None;
-                }
-                Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
-            });
+        let command_menu = if reference_trigger_open {
+            self.reference_menu
+                .borrow()
+                .clone()
+                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+        } else if !command_menu_dismissed {
+            trigger_hit
+                .filter(|hit| {
+                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+                })
+                .and_then(|hit| {
+                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                    let key = session_id.as_str();
+                    let loading = self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key);
+                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                    if let Some(skills) = self.skill_catalog.get(key) {
+                        for skill in skills {
+                            if commands.iter().any(|command| command.name == skill.name) {
+                                continue;
+                            }
+                            let description = if skill.model_invocable {
+                                skill.description.clone()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    skill_message(locale, SkillKey::UserOnly),
+                                    skill.description
+                                )
+                            };
+                            commands.push(NativeCommandDescriptor {
+                                name: skill.name.clone(),
+                                description,
+                                input: Some(NativeCommandInputDescriptor {
+                                    hint: String::new(),
+                                    attachments: false,
+                                }),
+                            });
+                        }
+                    }
+                    if !loading && commands.is_empty() {
+                        return None;
+                    }
+                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+                })
+        } else {
+            None
+        };
         let command_menu = Rc::new(RefCell::new(command_menu));
         let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(cx)));
         let stats_renderer = stats_pills_dock_slot_renderer(
@@ -16649,7 +17664,6 @@ impl HarnessShell {
             .try_global::<Catalog>()
             .map_or(Locale::En, |catalog| catalog.locale());
         let chat_language = chat_locale.code();
-        let right_expanded = self.right_sidebar.read(cx).controller.is_expanded();
         let clearance = if self.sidebar_open {
             0.0
         } else {
@@ -16721,20 +17735,17 @@ impl HarnessShell {
                 h.child(title_row)
             })
             .child(div().flex_1())
-            .when(!blank, |h| h.child(terminal_header_button))
-            .when(session_present && !right_expanded, |h| {
-                h.child(
-                    icon_button("expand-right-sidebar", "panel-left-outline", 16.0, cx).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.right_sidebar.update(cx, |view, cx| {
-                                view.controller.toggle_expanded();
-                                cx.notify();
-                            });
-                            cx.notify();
-                        }),
-                    ),
-                )
-            })
+            .when(
+                session_present && !self.terminal_sidebar.is_expanded(),
+                |h| {
+                    h.child(
+                        icon_button("expand-right-sidebar", "panel-left-outline", 16.0, cx)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_terminal(&ToggleTerminal, window, cx)
+                            })),
+                    )
+                },
+            )
             .when(platform.has_custom_titlebar(), |h| {
                 h.child(windows_caption_controls(cx))
             });
@@ -17395,9 +18406,14 @@ impl Render for HarnessShell {
             )
         };
         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
-        let terminal_fullscreen = terminal_expanded && self.terminal_sidebar.layout.fullscreen;
+        let terminal_fullscreen =
+            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
         let terminal_requested = if terminal_expanded {
-            self.terminal_sidebar.layout.width
+            if self.terminal_sidebar.layout.width_customized {
+                self.terminal_sidebar.layout.width
+            } else {
+                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+            }
         } else {
             0.0
         };

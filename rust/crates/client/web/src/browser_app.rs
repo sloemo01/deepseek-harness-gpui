@@ -61,7 +61,9 @@ use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
-use crate::webclient::settings::BrowserSettingsSnapshot;
+use crate::webclient::settings::{
+    BrowserSettingsSnapshot, SettingsSectionId, credential_refs_for_snapshot,
+};
 use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
 
@@ -87,6 +89,14 @@ fn sliders_icon(size: u32) -> impl IntoView {
 }
 fn plugin_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="-.5 -.5 17 17" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.16143 6.59068L1.75205 8.00006L3.10619 9.35419L2.39908 10.0613L0.832948 8.49517C0.559581 8.2218 0.559582 7.77831 0.832948 7.50494L2.45432 5.88357L3.16143 6.59068ZM8.49511 15.1671C8.22176 15.4405 7.77826 15.4404 7.50489 15.1671L5.93461 13.5968L6.64172 12.8897L8 14.248L9.40938 12.8386L10.1165 13.5457L8.49511 15.1671ZM15.1671 7.50494C15.4403 7.7782 15.4401 8.22179 15.1671 8.49517L13.652 10.0102L12.9449 9.30309L14.248 8.00006L12.8897 6.64178L13.5968 5.93467L15.1671 7.50494ZM9.35414 3.10624L8 1.7521L6.69696 3.05514L5.98986 2.34803L7.50489 0.833003C7.77828 0.559981 8.22186 0.559752 8.49511 0.833003L10.0612 2.39913L9.35414 3.10624Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="1.76221" stroke="currentColor"></circle></svg> }
+}
+/// Exact oracle `personalization-outline` medium artwork used for the Settings Plugins nav row.
+fn personalization_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.25 7.16357C3.20417 7.32247 3.17778 7.48993 3.17773 7.66357C3.17773 7.83698 3.20336 8.00486 3.24902 8.16357H1.85742V7.16357H3.25ZM14.1426 8.16357H6.71484C6.76052 8.00485 6.78613 7.837 6.78613 7.66357C6.78609 7.48991 6.75971 7.32249 6.71387 7.16357H14.1426V8.16357Z" fill="currentColor"></path><path d="M9.1377 11.9092C9.08596 12.0666 9.05668 12.2344 9.05664 12.4092C9.05664 12.5838 9.08606 12.7518 9.1377 12.9092H1.85742V11.9092H9.1377ZM14.1426 12.9092H12.1816C12.2332 12.7519 12.2617 12.5838 12.2617 12.4092C12.2617 12.2345 12.2333 12.0666 12.1816 11.9092H14.1426V12.9092Z" fill="currentColor"></path><path d="M9.1123 3.09106C9.06138 3.24865 9.03324 3.41653 9.0332 3.59106C9.0332 3.76549 9.06148 3.93355 9.1123 4.09106H1.85742V3.09106H9.1123ZM14.1426 4.09106H12.207C12.2578 3.93358 12.2861 3.76545 12.2861 3.59106C12.2861 3.41657 12.2579 3.24862 12.207 3.09106H14.1426V4.09106Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="4.97065" cy="7.66401" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="12.4091" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="3.59101" r="1.35151" stroke="currentColor"></circle></svg> }
+}
+/// Exact oracle `remote-connection-outline` medium artwork (fill-only phone glyph).
+fn remote_connection_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M10.3574 5.02295C10.3574 4.18592 10.3566 3.60598 10.3086 3.16162C10.2617 2.72854 10.1758 2.49535 10.0527 2.32568C9.95376 2.18922 9.83369 2.06924 9.69727 1.97022C9.5276 1.84716 9.29444 1.76026 8.86133 1.71338C8.41698 1.6653 7.83709 1.66455 7 1.66455C6.16301 1.66455 5.58302 1.66533 5.13867 1.71338C4.70548 1.76026 4.47242 1.84714 4.30274 1.97022C4.16621 2.06926 4.04631 2.18916 3.94727 2.32568C3.82419 2.49537 3.73731 2.72843 3.69043 3.16162C3.64238 3.60597 3.6416 4.18596 3.6416 5.02295V8.97705C3.6416 9.814 3.64239 10.394 3.69043 10.8384C3.73731 11.2716 3.82419 11.5046 3.94727 11.6743C4.04634 11.8109 4.16615 11.9317 4.30274 12.0308C4.47239 12.1537 4.70575 12.2398 5.13867 12.2866C5.58302 12.3347 6.163 12.3355 7 12.3355C7.83709 12.3355 8.41698 12.3347 8.86133 12.2866C9.29443 12.2397 9.5276 12.1538 9.69727 12.0308C9.83387 11.9317 9.95365 11.8109 10.0527 11.6743C10.1757 11.5047 10.2617 11.2714 10.3086 10.8384C10.3566 10.394 10.3574 9.81403 10.3574 8.97705V5.02295ZM11.5576 8.97705C11.5576 9.78758 11.5586 10.4443 11.502 10.9683C11.444 11.5033 11.3204 11.9713 11.0244 12.3794C10.851 12.6184 10.6404 12.8281 10.4014 13.0015C9.9932 13.2975 9.52537 13.4211 8.99024 13.479C8.46635 13.5357 7.81041 13.5347 7 13.5347C6.18948 13.5347 5.53273 13.5357 5.00879 13.479C4.47385 13.4211 4.0057 13.2974 3.59766 13.0015C3.35882 12.8282 3.14886 12.6182 2.97559 12.3794C2.67961 11.9713 2.55597 11.5032 2.49805 10.9683C2.44135 10.4443 2.44238 9.78758 2.44238 8.97705V5.02295C2.44238 4.21243 2.44135 3.55568 2.49805 3.03174C2.55598 2.4968 2.67962 2.02866 2.97559 1.62061C3.14887 1.38177 3.35883 1.17182 3.59766 0.998536C4.00571 0.70257 4.47385 0.578927 5.00879 0.520997C5.53273 0.464302 6.18948 0.465333 7 0.465333C7.81041 0.465333 8.46635 0.464308 8.99024 0.520997C9.52537 0.578905 9.9932 0.702489 10.4014 0.998536C10.6404 1.17191 10.851 1.38158 11.0244 1.62061C11.3204 2.02867 11.444 2.49678 11.502 3.03174C11.5586 3.55568 11.5576 4.21243 11.5576 5.02295V8.97705Z" fill="currentColor"></path><path d="M8.75829 10.2657V11.3653H5.24071V10.2657H8.75829Z" fill="currentColor"></path></svg> }
 }
 fn clock_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="6.5" stroke="currentColor"></circle><path vector-effect="non-scaling-stroke" d="M8 4V8.5L11 10" stroke="currentColor"></path></svg> }
@@ -668,6 +678,16 @@ enum BrowserAttachmentState {
     Failed(String),
 }
 
+/// Clipboard payload and visual face of one atomic composer reference chip.
+/// Only inserted rows are remembered; typed plain text stays plain text, as in
+/// the oracle. The vector is session-local and strictly bounded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ComposerReferenceToken {
+    token: String,
+    label: String,
+    appearance: &'static str,
+}
+
 #[derive(Clone, Debug)]
 struct BrowserAttachment {
     id: String,
@@ -677,6 +697,7 @@ struct BrowserAttachment {
     preview_url: Option<String>,
     receipt_id: Option<String>,
     state: BrowserAttachmentState,
+    progress: u8,
     retry_file: Option<web_sys::File>,
 }
 
@@ -697,6 +718,17 @@ struct ComposerMenuItem {
 struct SlashCommandDescriptor {
     name: String,
     description: String,
+    has_input: bool,
+    hint: Option<String>,
+}
+
+/// Host-published user-invocable skill row (`skills/list`). Skills deliberately
+/// stay plain-text slash references: the Host pre-step boundary owns expansion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SkillDescriptor {
+    name: String,
+    description: String,
+    model_invocable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1030,6 +1062,9 @@ struct ShellState {
     draft: RwSignal<String>,
     attachments: RwSignal<Vec<BrowserAttachment>>,
     composer_menu: RwSignal<Option<ComposerTriggerMenu>>,
+    composer_reference_tokens: RwSignal<Vec<ComposerReferenceToken>>,
+    /// Active leading-input command claim `(canonical execute token, shown draft token)`.
+    composer_command_claim: RwSignal<Option<(String, String, Option<String>)>>,
     composer_menu_generation: RwSignal<u64>,
     /// `(session id, rows)` of the host command catalog once `commands/list`
     /// answered for that session; `None` until the first answer arrives.
@@ -1037,6 +1072,11 @@ struct ShellState {
     /// Session identities whose catalog fetch already ran (answered or not);
     /// bounds the lazy fetch to one attempt per session.
     command_catalog_attempted: RwSignal<Vec<String>>,
+    /// `(session id, rows)` of the host skill catalog once `skills/list`
+    /// answered for that session; `None` until the first answer arrives.
+    skill_catalog: RwSignal<Option<(String, Vec<SkillDescriptor>)>>,
+    /// Session identities whose skill fetch already ran (answered or not).
+    skill_catalog_attempted: RwSignal<Vec<String>>,
     workspaces: RwSignal<Vec<WorkspaceRow>>,
     selected_workspace: RwSignal<Option<String>>,
     workspace_expansion: RwSignal<Vec<(String, bool)>>,
@@ -1116,6 +1156,9 @@ struct ShellState {
     expanded_turns: RwSignal<Vec<u64>>,
     rightbar_active: RwSignal<Option<String>>,
     rightbar_more_open: RwSignal<bool>,
+    terminal_shell: RwSignal<String>,
+    preset_dialog_open: RwSignal<bool>,
+    preset_guide: RwSignal<Option<(String, String)>>,
     layout: RwSignal<ShellLayout>,
 }
 
@@ -1232,8 +1275,7 @@ fn detect_locale() -> String {
 }
 
 fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
-    let locale = Locale::from_tag(locale).unwrap_or_default();
-    MessageCatalog::new(locale).text(namespace, key)
+    copy_value(locale, &format!("{namespace}:{key}"))
 }
 
 fn typed_settings_value<'a>(
@@ -1413,6 +1455,25 @@ async fn load_host_settings(state: ShellState) -> Result<(), String> {
     apply_host_settings_snapshot(state);
     settle_settings_connection(state, generation, started_ms, result.is_ok());
     result.map_err(|error| error.message)
+}
+
+fn select_settings_section(state: ShellState, section: SettingsSectionId) {
+    let controller = state.settings_controller.get_value();
+    controller.select_section(section);
+    publish_settings_snapshot(state);
+    if matches!(
+        section,
+        SettingsSectionId::Models | SettingsSectionId::AgentPresets
+    ) {
+        wasm_bindgen_futures::spawn_local(async move {
+            let controller = state.settings_controller.get_value();
+            let _ = controller.load_model_catalog().await;
+            let _ = controller.load_agent_presets().await;
+            let refs = credential_refs_for_snapshot(&controller.snapshot());
+            let _ = controller.load_credentials(&refs).await;
+            publish_settings_snapshot(state);
+        });
+    }
 }
 
 fn permission_label(value: &str, locale: &str) -> String {
@@ -3253,6 +3314,134 @@ fn select_session(state: ShellState, session_id: String) {
     spawn_session_follow(state, session_id);
 }
 
+fn clear_composer_text(state: ShellState) {
+    state.composer_reference_tokens.set(Vec::new());
+    state.composer_command_claim.set(None);
+    state.draft.set(String::new());
+    state.composer_menu.set(None);
+    if let Some(element) = composer_input_element() {
+        element.set_text_content(Some(""));
+    }
+}
+
+/// Execute one Host command through the same `commands/execute` admission
+/// boundary as the oracle. `None` means the line named no host command.
+async fn execute_slash_command(
+    state: ShellState,
+    session_id: String,
+    line: String,
+    attachments: Vec<Value>,
+) -> bool {
+    let result = unary_call(
+        "commands/execute",
+        json!({"agentId": session_id, "line": line, "submittedAttachments": attachments}),
+    )
+    .await;
+    match result {
+        Ok(value) if !value.is_null() => {
+            let failed = value
+                .get("result")
+                .and_then(|result| result.get("kind"))
+                .and_then(Value::as_str)
+                == Some("error");
+            if failed {
+                let text = value
+                    .get("result")
+                    .and_then(|result| result.get("text"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("Command failed");
+                state.notice.set(Some(text.to_owned()));
+                false
+            } else {
+                clear_composer_text(state);
+                clear_ready_composer_attachments(state);
+                state.notice.set(None);
+                refresh_sessions(state).await;
+                refresh_transcript(state).await;
+                true
+            }
+        }
+        Ok(_) => {
+            state
+                .notice
+                .set(Some("Unknown or unavailable slash command".to_owned()));
+            false
+        }
+        Err(error) => {
+            state.notice.set(Some(format!("Command failed: {error}")));
+            false
+        }
+    }
+}
+
+fn insert_composer_reference(state: ShellState, item: ComposerMenuItem) {
+    let token = item.insert.trim_end().to_owned();
+    if token.is_empty() {
+        return;
+    }
+    state.composer_reference_tokens.update(|rows| {
+        rows.retain(|row| row.token != token);
+        rows.push(ComposerReferenceToken {
+            token: token.clone(),
+            label: item.label.clone(),
+            appearance: item.kind,
+        });
+        rows.truncate(64);
+    });
+    replace_composer_trigger(state, format!("{token} "));
+}
+
+fn activate_composer_menu_item(state: ShellState, item: ComposerMenuItem) {
+    match item.action {
+        "pick-file" => {
+            replace_composer_trigger(state, String::new());
+            click_composer_file_input();
+        }
+        "open-model" => {
+            replace_composer_trigger(state, String::new());
+            open_menu(state, "model");
+        }
+        "open-permission" => {
+            replace_composer_trigger(state, String::new());
+            open_menu(state, "permission");
+        }
+        "claim" => {
+            let canonical = format!("/{} ", item.name);
+            let shown = item.insert.clone();
+            let hint = session_command_catalog(state)
+                .and_then(|rows| rows.into_iter().find(|row| row.name == item.name))
+                .and_then(|row| row.hint);
+            state
+                .composer_command_claim
+                .set(Some((canonical, shown.clone(), hint)));
+            replace_composer_trigger(state, shown);
+        }
+        "execute" => {
+            replace_composer_trigger(state, String::new());
+            if let Some(session_id) = state.session_id.get_untracked() {
+                wasm_bindgen_futures::spawn_local(async move {
+                    let _ = execute_slash_command(
+                        state,
+                        session_id,
+                        format!("/{}", item.name),
+                        Vec::new(),
+                    )
+                    .await;
+                });
+            }
+        }
+        _ if item.insert.starts_with('@') => insert_composer_reference(state, item),
+        _ => replace_composer_trigger(state, item.insert),
+    }
+}
+
+fn line_matches_claim(line: &str, token: &str) -> bool {
+    line == token
+        || line
+            .strip_prefix(token)
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+}
+
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
     // Oracle useNewSession: the first prompt materializes the draft session.
@@ -3288,6 +3477,97 @@ async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
             "conversation:attachment.pending",
         )));
         return;
+    }
+    if text.starts_with('/') {
+        if let Some((canonical, shown, _hint)) = state.composer_command_claim.get_untracked() {
+            let shown_prefix = shown.trim_end().to_owned();
+            let matches_claim = line_matches_claim(&text, &shown_prefix)
+                || line_matches_claim(&text, canonical.trim_end());
+            if matches_claim {
+                state.sending.set(true);
+                let prefix_len = if line_matches_claim(&text, &shown_prefix) {
+                    shown_prefix.len()
+                } else {
+                    canonical.trim_end().len()
+                };
+                let args = text[prefix_len.min(text.len())..].trim_start().to_owned();
+                let submitted = attachments
+                    .iter()
+                    .filter_map(|row| row.receipt_id.clone())
+                    .map(|receipt_id| json!({"type":"file","receiptId":receipt_id}))
+                    .collect::<Vec<_>>();
+                let settled = execute_slash_command(
+                    state,
+                    session_id.clone(),
+                    format!("{canonical}{args}"),
+                    submitted,
+                )
+                .await;
+                state.sending.set(false);
+                let _ = settled;
+                return;
+            }
+            state.composer_command_claim.set(None);
+        }
+        let line = text.clone();
+        let token = line.split_whitespace().next().unwrap_or_default();
+        let bare = token.len() == line.len();
+        if bare && token == "/model" {
+            clear_composer_text(state);
+            open_menu(state, "model");
+            return;
+        }
+        if bare && token == "/permission" {
+            clear_composer_text(state);
+            open_menu(state, "permission");
+            return;
+        }
+        let command_name = token.trim_start_matches('/');
+        let command = session_command_catalog(state)
+            .unwrap_or_else(|| {
+                [
+                    "goal",
+                    "plan",
+                    "feedback",
+                    "compact",
+                    "permission",
+                    "export",
+                ]
+                .into_iter()
+                .map(|name| SlashCommandDescriptor {
+                    name: name.to_owned(),
+                    description: String::new(),
+                    has_input: matches!(name, "goal" | "plan" | "feedback"),
+                    hint: None,
+                })
+                .collect()
+            })
+            .into_iter()
+            .find(|row| row.name == command_name);
+        if let Some(command) = command {
+            if command.has_input {
+                // Oracle Enter on a host input command is the claim transition,
+                // never direct execution. A second Enter submits through the
+                // claim's canonical execute line.
+                let canonical = format!("/{} ", command.name);
+                state.composer_command_claim.set(Some((
+                    canonical,
+                    format!("{token} "),
+                    command.hint.clone(),
+                )));
+                state.composer_menu.set(None);
+                set_composer_text(state, text);
+                return;
+            }
+            if bare {
+                state.sending.set(true);
+                let settled =
+                    execute_slash_command(state, session_id.clone(), line, Vec::new()).await;
+                state.sending.set(false);
+                let _ = settled;
+                return;
+            }
+        }
     }
     state.sending.set(true);
     let running = current_session_running(state);
@@ -4465,9 +4745,15 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
               {move || (!collapsed.get()).then(|| view! { <SettingsConnectionIndicator state=state/> })}
               <Show when=move || state.active_menu.get() == Some("account")><Portal><div class="dsh-workspace-menu acct-signedOutMenu" data-menu="account" role="menu" on:keydown=menu_keydown>
                 <button type="button" role="menuitem" on:click=move |_| {
-                  state.active_menu.set(None);
                   state.settings_open.set(true);
+                  select_settings_section(state, SettingsSectionId::General);
                   focus_settings_dialog();
+                  // Closing this menu removes the clicked node; defer that
+                  // unmount until the event closure has returned.
+                  wasm_bindgen_futures::spawn_local(async move {
+                    gloo_timers::future::TimeoutFuture::new(0).await;
+                    state.active_menu.set(None);
+                  });
                 }><span class="acct-menuIcon">{settings_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "settings")}</span></button>
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
@@ -4665,6 +4951,23 @@ fn install_menu_lifecycle(state: ShellState) {
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
     click.forget();
+    // Oracle MenuView outside dismissal listens at pointerdown and deliberately
+    // ignores every point inside the composer card; this keeps composer focus
+    // semantics intact while outside presses close before the click resolves.
+    let pointer_state = state;
+    let pointer = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let inside_composer = event
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+            .and_then(|element| element.closest("[data-composer-card]").ok().flatten())
+            .is_some();
+        if !inside_composer {
+            pointer_state.composer_menu.set(None);
+        }
+    });
+    let _ =
+        document.add_event_listener_with_callback("pointerdown", pointer.as_ref().unchecked_ref());
+    pointer.forget();
     let key_state = state;
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
@@ -4707,12 +5010,17 @@ fn install_menu_lifecycle(state: ShellState) {
 }
 
 fn spawn_permission_select(state: ShellState, preset: String) {
+    // Oracle PermissionSelect never calls a direct preset mutation endpoint from
+    // the composer: it submits the user-visible `/permission <preset>` host
+    // command so the Host command admission path owns execution.
     state.current_permission.set(preset.clone());
     if let Some(session_id) = state.session_id.get_untracked() {
         wasm_bindgen_futures::spawn_local(async move {
-            let _ = unary_call(
-                "permissionPresets/set",
-                json!({"request":{"sessionId":session_id,"preset":preset}}),
+            let _ = execute_slash_command(
+                state,
+                session_id,
+                format!("/permission {preset}"),
+                Vec::new(),
             )
             .await;
         });
@@ -5562,6 +5870,7 @@ enum GeneralSettingKind {
     PerformanceUsage,
     EnterBehavior,
     Language,
+    LinkOpening,
 }
 
 fn general_setting_spec(
@@ -5609,6 +5918,13 @@ fn general_setting_spec(
             "settings.enter.title",
             "settings.enter.description",
         ),
+        GeneralSettingKind::LinkOpening => (
+            "ui-chat",
+            "linkOpening",
+            "chat",
+            "settings.links.title",
+            "settings.links.description",
+        ),
         GeneralSettingKind::Language => (
             "locale",
             "preference",
@@ -5643,6 +5959,10 @@ fn general_setting_options(kind: GeneralSettingKind) -> Vec<(&'static str, &'sta
             ("queue", "settings.enter.queue"),
             ("steer", "settings.enter.steer"),
         ],
+        GeneralSettingKind::LinkOpening => vec![
+            ("sidebar", "settings.links.sidebar"),
+            ("new-tab", "settings.links.newTab"),
+        ],
         GeneralSettingKind::Language => vec![
             ("zh", "language.zh"),
             ("en", "language.en"),
@@ -5676,6 +5996,9 @@ fn general_setting_value(state: ShellState, kind: GeneralSettingKind) -> String 
         GeneralSettingKind::PerformanceUsage => state.performance_usage.get(),
         GeneralSettingKind::EnterBehavior => submit_mode_as_str(state.busy_enter.get()).to_owned(),
         GeneralSettingKind::Language => state.locale.get(),
+        GeneralSettingKind::LinkOpening => {
+            state.chat_settings.get().link_opening.as_str().to_owned()
+        }
     }
 }
 
@@ -5702,6 +6025,7 @@ fn general_setting_menu_id(kind: GeneralSettingKind) -> &'static str {
         GeneralSettingKind::PerformanceUsage => "settings-performance-usage",
         GeneralSettingKind::EnterBehavior => "settings-enter-behavior",
         GeneralSettingKind::Language => "settings-language",
+        GeneralSettingKind::LinkOpening => "settings-link-opening",
     }
 }
 
@@ -5855,6 +6179,14 @@ fn FontSizeSettingRow(
             }
         });
     };
+    let increase_disabled = {
+        let pending_key = pending_key.clone();
+        move || current() >= spec.max || settings_field_disabled(state, &pending_key)
+    };
+    let decrease_disabled = {
+        let pending_key = pending_key.clone();
+        move || current() <= spec.min || settings_field_disabled(state, &pending_key)
+    };
     view! {
         <div class="st-prefRow st-fontSizeRow" data-settings-field=format!("ui-theme.{field}")>
             <div class="st-prefText">
@@ -5866,8 +6198,8 @@ fn FontSizeSettingRow(
             </div>
             <div class="st-fontControl">
                 <div class="st-stepper"><span class="st-stepperValue">{current}</span><span class="st-stepperArrows">
-                    <button type="button" class="st-stepperArrow" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &increase_key) disabled=move || current() >= spec.max || settings_field_disabled(state, &pending_key) on:click=move |_| step(1)>{chevron_icon(9)}</button>
-                    <button type="button" class="st-stepperArrow st-stepperDown" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &decrease_key) disabled=move || current() <= spec.min || settings_field_disabled(state, &pending_key) on:click=move |_| step(-1)>{chevron_icon(9)}</button>
+                    <button type="button" class="st-stepperArrow" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &increase_key) disabled=increase_disabled on:click=move |_| step(1)>{chevron_icon(9)}</button>
+                    <button type="button" class="st-stepperArrow st-stepperDown" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &decrease_key) disabled=decrease_disabled on:click=move |_| step(-1)>{chevron_icon(9)}</button>
                 </span></div>
                 <span class="st-fontUnit">{move || settings_copy(&state.locale.get(), "settings.theme", "fontSize.unit")}</span>
                 {expanded.map(|(open, controls)| view! {
@@ -5925,20 +6257,76 @@ fn FontFamilySettingRow(state: ShellState, role: FontRole) -> impl IntoView {
     }
 }
 
+fn spawn_settings_path_write(
+    state: ShellState,
+    key: &'static str,
+    ns: &'static str,
+    path: Vec<String>,
+    value: Value,
+) {
+    let controller = state.settings_controller.get_value();
+    mark_settings_write_pending(state, key);
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = controller
+            .mutate_settings_path(key.to_owned(), ns, path, value)
+            .await;
+        publish_settings_snapshot(state);
+        apply_host_settings_snapshot(state);
+        if let Err(error) = result {
+            state.notice.set(Some(error.message));
+        }
+    });
+}
+
+#[component]
+fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-field="permission.defaultPreset">
+            <div class="st-prefText">
+                <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), "settings.permission", "title")}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), "settings.permission", "description")}</div>
+            </div>
+            <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), "settings.permission", "title") disabled=true>
+                <span class="st-selectorLabel">{move || permission_label(&state.current_permission.get(), &state.locale.get())}</span>
+                <span class="st-selectorChevron">{chevron_icon(14)}</span>
+            </button>
+        </div>
+    }
+}
+
+#[component]
+fn DeveloperToolsSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-field="ui-settings.enabled">
+            <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"settings","developerTools.title")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"settings","developerTools.description")}</div></div>
+            <button type="button" class="st-switch st-switchOn" role="switch" aria-checked="true" aria-label=move || settings_copy(&state.locale.get(),"settings","developerTools.title") disabled=true><span class="st-switchThumb"></span></button>
+        </div>
+    }
+}
+
+#[component]
+fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-prefRow" data-settings-row="shortcuts">
+            <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
+            <button type="button" class="st-outlineButton st-shortcutEdit" aria-label=move || settings_copy(&state.locale.get(),"shortcuts","view") on:click=move |_| state.notice.set(Some("Keyboard shortcut editing is not exposed by the Rust web backend".to_owned()))>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+        </div>
+    }
+}
+
+#[component]
+fn CurrentVersionSettingsRow(state: ShellState) -> impl IntoView {
+    view! { <div class="st-currentVersion" data-settings-row="current-version">{move || settings_copy(&state.locale.get(),"settings","general.currentVersion").replace("{version}","0.2.3-alpha.2-4b399c3")}</div> }
+}
+
 #[component]
 fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
     let fonts_open = RwSignal::new(false);
     view! {
         <div class="st-section" data-settings-section-view="general">
+            <PermissionSettingsRow state=state/>
             <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
             <AppearanceCubesRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
-            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
-            </Show>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
             <div class="st-fontGroup">
                 <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
                 <div id="st-font-details" hidden=move || !fonts_open.get()>
@@ -5949,6 +6337,17 @@ fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
                     <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
                 </div>
             </div>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+            </Show>
+            <DeveloperToolsSettingsRow state=state/>
+            <ShortcutsSettingsRow state=state/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            <CurrentVersionSettingsRow state=state/>
         </div>
     }
 }
@@ -6003,9 +6402,310 @@ fn SettingsConnectionIndicator(state: ShellState) -> impl IntoView {
     }
 }
 
+fn warning_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 1.7 14.5 13.7H1.5L8 1.7Z" stroke="currentColor" stroke-linejoin="round"></path><path d="M8 6V9.6" stroke="currentColor" stroke-linecap="round"></path><circle cx="8" cy="11.7" r="0.65" fill="currentColor"></circle></svg> }
+}
+fn settings_section_key(section: SettingsSectionId) -> &'static str {
+    match section {
+        SettingsSectionId::General => "general.nav",
+        SettingsSectionId::Models => "nav",
+        SettingsSectionId::Plugins => "settingsEntry",
+        SettingsSectionId::Account => "menu",
+        SettingsSectionId::AgentPresets => "nav",
+        SettingsSectionId::RemoteConnection => "title",
+    }
+}
+
+fn settings_section_namespace(section: SettingsSectionId) -> &'static str {
+    match section {
+        SettingsSectionId::General => "settings",
+        SettingsSectionId::Models => "settings.models",
+        SettingsSectionId::Plugins => "pluginManager",
+        SettingsSectionId::Account => "settings.account",
+        SettingsSectionId::AgentPresets => "settings.agentPreset",
+        SettingsSectionId::RemoteConnection => "remoteConnection",
+    }
+}
+
+#[component]
+fn SettingsNavButton(
+    state: ShellState,
+    section: SettingsSectionId,
+    icon: AnyView,
+) -> impl IntoView {
+    let active = move || {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .active_section
+                .unwrap_or(SettingsSectionId::General)
+        }) == section
+    };
+    let namespace = settings_section_namespace(section);
+    let key = settings_section_key(section);
+    view! {
+        <button type="button" class=move || if active() { "st-navCell st-active" } else { "st-navCell" } aria-current=move || active().then_some("true") on:click=move |_| select_settings_section(state, section)>
+            <span class="st-navIcon" aria-hidden="true">{icon}</span><span class="st-navLabel">{move || settings_copy(&state.locale.get(), namespace, key)}</span>
+        </button>
+    }
+}
+
+#[component]
+fn SettingsSectionHeading(title: String, intro: String) -> impl IntoView {
+    view! { <header class="st-sectionHeader"><h2 class="st-sectionTitle">{title}</h2><p class="st-sectionIntro">{intro}</p></header> }
+}
+
+#[component]
+fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
+    let customized_open = RwSignal::new(false);
+    let editing = RwSignal::new(false);
+    let saving = RwSignal::new(false);
+    let key_value = RwSignal::new(String::new());
+    let save_error = RwSignal::new(None::<String>);
+    let credential = move || {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .credentials
+                .get("DEEPSEEK_API_KEY")
+                .cloned()
+                .unwrap_or_default()
+        })
+    };
+    let apply = move |_| {
+        let value = key_value.get_untracked();
+        if value.is_empty() || saving.get_untracked() {
+            return;
+        }
+        saving.set(true);
+        save_error.set(None);
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = controller
+                .save_credential("DEEPSEEK_API_KEY", &value, &["DEEPSEEK_API_KEY".to_owned()])
+                .await;
+            if result.is_ok() {
+                let _ = controller
+                    .load_credentials(&["DEEPSEEK_API_KEY".to_owned()])
+                    .await;
+                let _ = controller.load_model_catalog().await;
+                key_value.set(String::new());
+                editing.set(false);
+            }
+            publish_settings_snapshot(state);
+            saving.set(false);
+            if let Err(error) = result {
+                save_error.set(Some(error.message));
+            }
+        });
+    };
+    view! {
+        <div class="st-section st-models" data-settings-section-view="models">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
+            <section class="st-modelCard" aria-label="DeepSeek API">
+                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><span class="st-modelProviderIcon">{fish(28, "st-modelFish")}</span><div><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></div></header>
+                <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
+                    <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
+                    <p class="st-modelNotice">{move || if credential().configured { settings_copy(&state.locale.get(), "settings.models", "keySaved") } else { settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY") }}</p>
+                    {move || save_error.get().map(|error| view!{<div class="st-modelError" role="alert">{error}<button type="button" class="st-textButton" on:click=apply>{move || settings_copy(&state.locale.get(),"settings.models","retry")}</button></div>})}
+                </div>
+                <details class="st-modelCustomized" open=move || customized_open.get() on:toggle=move |event| customized_open.set(event_target::<web_sys::HtmlDetailsElement>(&event).open())>
+                    <summary>{move || settings_copy(&state.locale.get(), "settings.models", "customized")}</summary>
+                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")}</span><input class="st-modelInput" placeholder="https://api.deepseek.com/v1" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")/></div>
+                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryPolicy")}</span><button type="button" class="st-selector st-modelSelect"><span class="st-selectorLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryModeAlways")}</span><span class="st-selectorChevron">{chevron_icon(14)}</span></button></div>
+                </details>
+                <footer class="st-modelActions">{move || if credential().configured && !editing.get() {
+                    view!{<button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(true);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>}.into_any()
+                } else {
+                    view!{<>
+                        <button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(false);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "cancel")}</button>
+                        <button type="button" class="st-primaryButton" disabled=move || saving.get() || key_value.get().is_empty() on:click=apply>{move || if saving.get(){settings_copy(&state.locale.get(), "settings.models", "applying")}else{settings_copy(&state.locale.get(), "settings.models", "apply")}}</button>
+                    </>}.into_any()
+                }}</footer>
+            </section>
+            <button type="button" class="st-addProvider" on:click=move |_| state.notice.set(Some("Configurable provider discovery is not exposed by the Rust backend".to_owned()))>{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.models", "add")}</span></button>
+        </div>
+    }
+}
+
+fn preset_title_case(id: &str) -> String {
+    let mut chars = id.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
+}
+
+fn preset_guide_key(id: &str, key: &str) -> String {
+    format!("guide{}{key}", preset_title_case(id))
+}
+
+fn preset_guide_plain(text: &str) -> String {
+    text.lines()
+        .map(|line| {
+            let line = line.strip_prefix("### ").unwrap_or(line);
+            line.strip_prefix("> ").unwrap_or(line)
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn preset_has_guide(id: &str) -> bool {
+    matches!(id, "standard" | "ptc" | "minimal" | "cordis")
+}
+
+#[component]
+fn AgentPresetCard(
+    state: ShellState,
+    row: crate::webclient::settings::AgentPresetRow,
+) -> impl IntoView {
+    let id = row.id.clone();
+    let localized_key = format!(
+        "preset{}Name",
+        id.chars()
+            .next()
+            .map(|c| c.to_uppercase().collect::<String>())
+            .unwrap_or_default()
+            + &id[1..]
+    );
+    let description_key = format!(
+        "preset{}Description",
+        id.chars()
+            .next()
+            .map(|c| c.to_uppercase().collect::<String>())
+            .unwrap_or_default()
+            + &id[1..]
+    );
+    let name = row.name.clone().unwrap_or_else(|| {
+        settings_copy(
+            &state.locale.get_untracked(),
+            "settings.agentPreset",
+            &localized_key,
+        )
+    });
+    let description = row.description.clone().unwrap_or_else(|| {
+        settings_copy(
+            &state.locale.get_untracked(),
+            "settings.agentPreset",
+            &description_key,
+        )
+    });
+    let default = row.is_default;
+    let has_guide = preset_has_guide(&id);
+    view! {
+        <article class="st-presetCard" data-preset=id.clone()>
+            <div class="st-presetBody"><header class="st-presetHeader"><h3 class="st-presetName">{name}</h3><span class="st-presetId">{id.clone()}</span>{default.then(|| view! { <span class="st-presetDefault">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "inUse")}</span> })}</header><p class="st-presetDescription">{description}</p></div>
+            <footer class="st-presetFooter">
+                {has_guide.then(|| {
+                    let explanation_preset=id.clone();
+                    let usage_preset=id.clone();
+                    view! {
+                        <>
+                        <button type="button" class="st-textButton" on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "modeExplanation")}</button>
+                        <button type="button" class="st-textButton" on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "howToUse")}</button>
+                        </>
+                    }
+                })}
+                <button type="button" class="st-iconOnlyButton" aria-label=move || settings_copy(&state.locale.get(), "settings.agentPreset", "view") on:click={
+                    let preset=id.clone();
+                    move |_| {
+                        let preset=preset.clone();
+                        let controller=state.settings_controller.get_value();
+                        wasm_bindgen_futures::spawn_local(async move {
+                            match controller.read_agent_preset(&preset).await {
+                                Ok(())=>{publish_settings_snapshot(state);state.preset_dialog_open.set(true);}
+                                Err(error)=>state.notice.set(Some(error.message)),
+                            }
+                        });
+                    }
+                }>{external_icon(14)}</button>
+            </footer>
+        </article>
+    }
+}
+
+#[component]
+fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-section st-presets" data-settings-section-view="agent-presets">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "nav") intro=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "sectionIntro")/>
+            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "builtInGroup")}</h3>
+            <div class="st-presetGrid">{move || {
+                let mut rows = state.settings_snapshot.with(|snapshot| snapshot.presets.clone().unwrap_or_default().presets);
+                rows.sort_by_key(|row| row.order.unwrap_or(0.0) as i64);
+                rows.into_iter().map(|row| view! { <AgentPresetCard state=state row=row/> }).collect_view()
+            }}</div>
+            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "customGroup")}</h3>
+            <button type="button" class="st-presetCreate">{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "creatorDraft")}</span></button>
+            <Show when=move || state.preset_dialog_open.get()><Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_dialog_open.set(false)><section class="st-presetDialog" role="dialog" aria-modal="true" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","view") on:click=move |event| event.stop_propagation()>
+                <header class="st-dialogHeader"><h2>{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().and_then(|doc| doc.name.clone()).unwrap_or_else(|| settings_copy(&state.locale.get(),"settings.agentPreset","view")))}</h2><button type="button" class="st-dialogClose" aria-label=move || settings_copy(&state.locale.get(),"settings.agentPreset","close") on:click=move |_| state.preset_dialog_open.set(false)>{close_icon(16)}</button></header>
+                <pre class="st-presetDocument">{move || state.settings_snapshot.with(|snapshot| snapshot.preset_document.as_ref().map(|doc| doc.content.clone()).unwrap_or_default())}</pre>
+            </section></div></Portal></Show>
+            {move || state.preset_guide.get().map(|(preset, page)| {
+                let locale = state.locale.get();
+                let title = settings_copy(&locale, "settings.agentPreset", &format!("preset{}Name", preset_title_case(&preset)));
+                let intro = settings_copy(&locale, "settings.agentPreset", &preset_guide_key(&preset, "Intro"));
+                let body_key = preset_guide_key(&preset, if page == "usage" { "Usage" } else { "Explanation" });
+                let body = preset_guide_plain(&settings_copy(&locale, "settings.agentPreset", &body_key));
+                let explanation_selected = page != "usage";
+                let usage_selected = page == "usage";
+                let explanation_preset = preset.clone();
+                let usage_preset = preset.clone();
+                view! {
+                    <Portal><div class="st-dialogScrim" role="presentation" on:click=move |_| state.preset_guide.set(None)><section class="st-presetDialog st-presetGuideDialog" role="dialog" aria-modal="true" aria-label=title.clone() on:click=move |event| event.stop_propagation()>
+                        <header class="st-guideHeader"><div class="st-dialogHeader st-guideTitleRow"><h2>{title.clone()}</h2><button type="button" class="st-dialogClose" aria-label=settings_copy(&locale,"settings.agentPreset","close") on:click=move |_| state.preset_guide.set(None)>{close_icon(18)}</button></div><p class="st-guideIntro">{intro.clone()}</p></header>
+                        <div class="st-guideTabs" role="tablist" aria-label=settings_copy(&locale,"settings.agentPreset","guideSections")>
+                            <button type="button" role="tab" class=if explanation_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=explanation_selected.to_string() on:click={let preset=explanation_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "explanation".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","modeExplanation")}</button>
+                            <button type="button" role="tab" class=if usage_selected {"st-guideTab st-guideTabActive"} else {"st-guideTab"} aria-selected=usage_selected.to_string() on:click={let preset=usage_preset.clone(); move |_| state.preset_guide.set(Some((preset.clone(), "usage".to_owned())))}>{settings_copy(&locale,"settings.agentPreset","howToUse")}</button>
+                        </div>
+                        <div class="st-presetGuideBody" role="tabpanel" tabindex="0" data-guide-page=page.clone()>{body.clone()}</div>
+                    </section></div></Portal>
+                }
+            })}
+        </div>
+    }
+}
+
+#[component]
+fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-section st-plugins" data-settings-section-view="plugins">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "pluginManager", "settingsEntry") intro=settings_copy(&state.locale.get_untracked(), "pluginManager", "intro")/>
+            <section class="st-pluginEntryCard"><div class="st-pluginEntryText"><h3>{move || settings_copy(&state.locale.get(), "pluginManager", "title")}</h3><p>"Plugin inventory endpoints are not exposed by this browser backend."</p></div><button type="button" class="st-outlineButton" disabled=true>{move || settings_copy(&state.locale.get(), "pluginManager", "moreAction")}</button></section>
+        </div>
+    }
+}
+
+#[component]
+fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
+    let copied = RwSignal::new(false);
+    let copy_link = move |_| {
+        if let Some(window) = web_sys::window() {
+            let link = window.location().href().unwrap_or_default();
+            let clipboard = window.navigator().clipboard();
+            let _ = clipboard.write_text(&link);
+            copied.set(true);
+        }
+    };
+    view! {
+        <div class="st-section st-remote" data-settings-section-view="remote-connection">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "remoteConnection", "title") intro="".to_owned()/>
+            <div class="st-remoteCaution" role="note"><span class="st-cautionIcon">{warning_icon(18)}</span><p>{move || settings_copy(&state.locale.get(), "remoteConnection", "unreachable-host")}</p></div>
+            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "addressDescription")}</p><div class="st-remoteAddressRow"><code>{move || web_sys::window().and_then(|window| window.location().href().ok()).unwrap_or_default()}</code><button type="button" class="st-outlineButton" on:click=copy_link>{move || if copied.get() { settings_copy(&state.locale.get(), "remoteConnection", "linkCopied") } else { settings_copy(&state.locale.get(), "remoteConnection", "copyLink") }}</button></div></section>
+            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.description")}</p><div class="st-remoteEmpty" role="status">{state_dot("ongoing")}</div></section>
+        </div>
+    }
+}
+
 #[component]
 fn SettingsModal(state: ShellState) -> impl IntoView {
     let close = move |_| state.settings_open.set(false);
+    let open_document = move |_| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = controller.open_settings_document().await {
+                state.notice.set(Some(error.message));
+            }
+        });
+    };
     view! {
         <Show when=move || state.settings_open.get()>
             <Portal>
@@ -6014,16 +6714,25 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                 <div class="st-panel" data-modal-root role="dialog" aria-modal="true" aria-labelledby="st-title" data-shortcut-modal="settings" tabindex="-1">
                     <div class="st-navTitle" id="st-title" tabindex="-1">{move || settings_copy(&state.locale.get(), "settings", "title")}</div>
                     <nav class="st-nav"><div class="st-navList">
-                        <button type="button" class="st-navCell st-active" aria-current="true"><span class="st-navIcon" aria-hidden="true">{settings_icon(16)}</span><span class="st-navLabel">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</span></button>
+                        <SettingsNavButton state=state section=SettingsSectionId::General icon=settings_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::Models icon=data_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::Plugins icon=personalization_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::AgentPresets icon=agent_preset_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::RemoteConnection icon=remote_connection_icon(16).into_any()/>
                     </div></nav>
-                    <div class="st-header"><div class="st-actions"></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
+                    <div class="st-header"><div class="st-actions"><button type="button" class="st-openDocument" on:click=open_document>{move || settings_copy(&state.locale.get(), "settings", "openDocument")}</button></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
                     <div class="st-options">
                         <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
                             <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
                         </Show>
-                        <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }>
-                            <GeneralSettingsSection state=state/>
-                        </Show>
+                        {move || match state.settings_snapshot.with(|snapshot| snapshot.active_section.unwrap_or(SettingsSectionId::General)) {
+                            SettingsSectionId::General => view! { <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }><GeneralSettingsSection state=state/></Show> }.into_any(),
+                            SettingsSectionId::Models => view! { <ModelsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Plugins => view! { <PluginsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::AgentPresets => view! { <AgentPresetsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::RemoteConnection => view! { <RemoteConnectionSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Account => view! { <p class="st-sectionIntro">"Account settings are unavailable while signed out."</p> }.into_any(),
+                        }}
                     </div>
                 </div>
             </div>
@@ -6544,12 +7253,161 @@ fn cap_composer_text(text: String) -> String {
     text[..end].to_owned()
 }
 
+fn append_composer_reference_chip(
+    document: &web_sys::Document,
+    element: &web_sys::HtmlElement,
+    row: &ComposerReferenceToken,
+) {
+    let Ok(chip) = document.create_element("span") else {
+        return;
+    };
+    chip.set_attribute(
+        "class",
+        &format!("cr-reference cr-chip cr-{}", row.appearance),
+    )
+    .ok();
+    chip.set_attribute("contenteditable", "false").ok();
+    chip.set_attribute("data-composer-reference", &row.token)
+        .ok();
+    chip.set_attribute("title", &row.label).ok();
+    if let Ok(label) = document.create_element("span") {
+        label.set_attribute("class", "cr-label").ok();
+        label.set_text_content(Some(&row.label));
+        chip.append_child(&label).ok();
+    }
+    element.append_child(&chip).ok();
+}
+
+fn append_composer_command_chip(
+    document: &web_sys::Document,
+    element: &web_sys::HtmlElement,
+    token: &str,
+) {
+    let Ok(chip) = document.create_element("span") else {
+        return;
+    };
+    chip.set_attribute("class", "cr-reference cr-chip cr-command")
+        .ok();
+    chip.set_attribute("contenteditable", "false").ok();
+    chip.set_attribute("data-composer-command", token).ok();
+    if let Ok(label) = document.create_element("span") {
+        label.set_attribute("class", "cr-label").ok();
+        label.set_text_content(Some(token));
+        chip.append_child(&label).ok();
+    }
+    element.append_child(&chip).ok();
+}
+
+/// Render the logical draft as text plus atomic reference chips. The logical
+/// payload remains the oracle clipboard text; only the DecoratorNode-like
+/// visual occurrence is special DOM. Reconstructing bounded chip occurrences is
+/// intentional because contenteditable cannot otherwise expose atomic deletion
+/// and screen-reader boundaries in plain WASM DOM.
+fn render_composer_draft(state: ShellState, element: &web_sys::HtmlElement, text: &str) {
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        return;
+    };
+    element.set_text_content(Some(""));
+    let mut tokens = state.composer_reference_tokens.get_untracked();
+    tokens.retain(|row| !row.token.is_empty() && text.contains(&row.token));
+    tokens.sort_by_key(|row| std::cmp::Reverse(row.token.len()));
+    let mut cursor = 0usize;
+    if let Some((_canonical, shown, _hint)) = state.composer_command_claim.get_untracked() {
+        let token = shown.trim_end();
+        if !token.is_empty() && text.starts_with(token) {
+            append_composer_command_chip(&document, element, token);
+            cursor = token.len();
+        }
+    }
+    while cursor < text.len() {
+        let mut found: Option<(usize, ComposerReferenceToken)> = None;
+        for row in &tokens {
+            if let Some(relative) = text[cursor..].find(&row.token) {
+                let at = cursor + relative;
+                if found.as_ref().is_none_or(|(best, _)| at < *best) {
+                    found = Some((at, row.clone()));
+                }
+            }
+        }
+        let Some((at, row)) = found else {
+            break;
+        };
+        if at > cursor {
+            let text_node = document.create_text_node(&text[cursor..at]);
+            element.append_child(&text_node).ok();
+        }
+        append_composer_reference_chip(&document, element, &row);
+        cursor = at + row.token.len();
+    }
+    if cursor < text.len() {
+        let text_node = document.create_text_node(&text[cursor..]);
+        element.append_child(&text_node).ok();
+    }
+}
+
 fn set_composer_text(state: ShellState, text: String) {
     let text = cap_composer_text(text);
     state.draft.set(text.clone());
     if let Some(element) = composer_input_element() {
-        element.set_text_content(Some(&text));
+        render_composer_draft(state, &element, &text);
+        let _ = element.focus();
+        if let Some(selection) = web_sys::window()
+            .and_then(|window| window.get_selection().ok())
+            .flatten()
+        {
+            if let Some(Ok(range)) = web_sys::window()
+                .and_then(|window| window.document())
+                .map(|document| document.create_range())
+            {
+                range.select_node_contents(&element).ok();
+                range.collapse_with_to_start(false);
+                selection.remove_all_ranges().ok();
+                selection.add_range(&range).ok();
+            }
+        }
     }
+}
+
+/// Serialize the editor DOM back to logical clipboard text: atomic reference
+/// chips contribute their `data-composer-reference` payload, never their short
+/// display label. This is the browser equivalent of the oracle node's
+/// `clipboardText` export.
+fn append_serialized_composer_node(node: &web_sys::Node, out: &mut String) {
+    if node.node_type() == web_sys::Node::TEXT_NODE {
+        out.push_str(&node.text_content().unwrap_or_default());
+        return;
+    }
+    if let Some(element) = node.dyn_ref::<web_sys::Element>() {
+        if let Some(command) = element.get_attribute("data-composer-command") {
+            out.push_str(&command);
+            return;
+        }
+        if let Some(reference) = element.get_attribute("data-composer-reference") {
+            out.push_str(&reference);
+            return;
+        }
+        if element.tag_name().eq_ignore_ascii_case("BR") {
+            out.push('\n');
+            return;
+        }
+    }
+    let children = node.child_nodes();
+    for index in 0..children.length() {
+        if let Some(child) = children.item(index) {
+            append_serialized_composer_node(&child, out);
+        }
+    }
+    if let Some(element) = node.dyn_ref::<web_sys::Element>() {
+        if matches!(element.tag_name().as_str(), "DIV" | "P") {
+            out.push('\n');
+        }
+    }
+}
+
+fn composer_dom_text(element: &web_sys::HtmlElement) -> String {
+    let mut out = String::new();
+    append_serialized_composer_node(&element.clone().unchecked_into::<web_sys::Node>(), &mut out);
+    out.trim_end_matches('\n').to_owned()
 }
 
 fn composer_trigger_at_end(draft: &str) -> Option<(char, String, usize)> {
@@ -6624,51 +7482,58 @@ fn slash_query_matches(query: &str, name: &str, label: &str) -> bool {
 
 /// One catalog row in oracle candidate shape: built-in rows take the localized
 /// client face, every other row keeps its catalog description and spells its
-/// own name.
+/// own name. Input-bearing host commands insert their claim token; bare host
+/// commands execute directly, while client popup decorations keep their own actions.
 fn slash_catalog_row(descriptor: &SlashCommandDescriptor, locale: &str) -> ComposerMenuItem {
     let builtin = SLASH_BUILTIN_KINDS
         .iter()
         .any(|(name, _)| *name == descriptor.name);
-    if builtin {
-        let label = copy_value(locale, &format!("command:label.{}", descriptor.name));
-        let description = copy_value(locale, &format!("command:description.{}", descriptor.name));
-        let token = copy_value(locale, &format!("command:token.{}", descriptor.name));
-        return ComposerMenuItem {
-            name: descriptor.name.clone(),
-            label,
-            description,
-            insert: format!("/{token} "),
-            section: None,
-            kind: SLASH_BUILTIN_KINDS
+    let (label, description, token, kind) = if builtin {
+        (
+            copy_value(locale, &format!("command:label.{}", descriptor.name)),
+            copy_value(locale, &format!("command:description.{}", descriptor.name)),
+            copy_value(locale, &format!("command:token.{}", descriptor.name)),
+            SLASH_BUILTIN_KINDS
                 .iter()
                 .find(|(name, _)| *name == descriptor.name)
                 .map(|(_, kind)| *kind)
                 .unwrap_or("command"),
-            action: "insert",
-        };
-    }
+        )
+    } else {
+        (
+            descriptor.name.clone(),
+            descriptor.description.clone(),
+            descriptor.name.clone(),
+            "none",
+        )
+    };
+    let action = if descriptor.name == "permission" {
+        "open-permission"
+    } else if descriptor.has_input {
+        "claim"
+    } else {
+        "execute"
+    };
     ComposerMenuItem {
         name: descriptor.name.clone(),
-        label: descriptor.name.clone(),
-        description: descriptor.description.clone(),
-        insert: format!("/{} ", descriptor.name),
+        label,
+        description,
+        insert: format!("/{token} "),
         section: None,
-        kind: "command",
-        action: "insert",
+        kind,
+        action,
     }
 }
 
-/// Oracle `candidates()` + `sectionRows()`: the file contribution row, then
-/// the host catalog rows in catalog order; an empty query arranges the Add
-/// and Commands sections in usage order with unlisted rows closing Commands,
-/// a typed query ranks fuzzy matches without sections. Without a host answer
-/// the static built-in spelling stands in for the catalog so the menu keeps
-/// its exact shape (documented degradation: the oracle would surface the
-/// catalog failure instead).
+/// Oracle `candidates()` + `sectionRows()`: the file and model client
+/// contributions plus the host command catalog, followed by the independent
+/// skill source. An empty query arranges command rows in their Add/Commands
+/// sections; typed queries use the shared fuzzy filter over names and labels.
 fn slash_menu_items(
     query: &str,
     locale: &str,
     catalog: Option<&[SlashCommandDescriptor]>,
+    skills: Option<&[SkillDescriptor]>,
 ) -> Vec<ComposerMenuItem> {
     let query = query.to_lowercase();
     let static_fallback = [
@@ -6683,6 +7548,8 @@ fn slash_menu_items(
     .map(|name| SlashCommandDescriptor {
         name: name.to_owned(),
         description: copy_value(locale, &format!("command:description.{name}")),
+        has_input: matches!(name, "goal" | "plan" | "feedback"),
+        hint: None,
     })
     .collect::<Vec<_>>();
     let descriptors = catalog.unwrap_or(static_fallback.as_slice());
@@ -6706,8 +7573,49 @@ fn slash_menu_items(
         }
         rows.push(row);
     }
+    // `/model` is a client contribution in the oracle, never a host catalog row.
+    let model_label = copy_value(locale, "model:command.label");
+    if query.is_empty() || slash_query_matches(&query, "model", &model_label) {
+        rows.push(ComposerMenuItem {
+            name: "model".to_owned(),
+            label: model_label,
+            description: copy_value(locale, "model:command.description"),
+            insert: String::new(),
+            section: None,
+            kind: "model",
+            action: "open-model",
+        });
+    }
     if query.is_empty() {
         rows = slash_sectioned_rows(rows, locale);
+    }
+    let mut first_skill = true;
+    for skill in skills.unwrap_or(&[]) {
+        if !query.is_empty() && fuzzy_match_score(&query, &skill.name.to_lowercase()).is_none() {
+            continue;
+        }
+        let mut description = skill.description.clone();
+        if !skill.model_invocable {
+            description = format!(
+                "{} · {}",
+                copy_value(locale, "skill:menu.userOnly"),
+                description
+            );
+        }
+        rows.push(ComposerMenuItem {
+            name: skill.name.clone(),
+            label: skill.name.clone(),
+            description,
+            insert: format!("/{} ", skill.name),
+            section: if first_skill {
+                Some(copy_value(locale, "slash.menu:skill"))
+            } else {
+                None
+            },
+            kind: "none",
+            action: "insert",
+        });
+        first_skill = false;
     }
     rows.truncate(MAX_COMPOSER_MENU_ITEMS);
     rows
@@ -6768,6 +7676,7 @@ fn parse_command_catalog(value: &Value) -> Vec<SlashCommandDescriptor> {
             if name.is_empty() {
                 return None;
             }
+            let input = row.get("input");
             Some(SlashCommandDescriptor {
                 name,
                 description: row
@@ -6775,10 +7684,102 @@ fn parse_command_catalog(value: &Value) -> Vec<SlashCommandDescriptor> {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_owned(),
+                has_input: input.is_some(),
+                hint: input
+                    .and_then(|input| input.get("hint"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             })
         })
         .take(MAX_COMPOSER_MENU_ITEMS * 4)
         .collect()
+}
+
+/// Parse the host `skills/list` answer into bounded user-invocable rows.
+fn parse_skill_catalog(value: &Value) -> Vec<SkillDescriptor> {
+    value
+        .get("skills")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let name = row.get("name").and_then(Value::as_str)?.to_owned();
+            if name.is_empty() {
+                return None;
+            }
+            Some(SkillDescriptor {
+                name,
+                description: row
+                    .get("description")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                model_invocable: row
+                    .get("modelInvocable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true),
+            })
+        })
+        .take(MAX_COMPOSER_MENU_ITEMS * 4)
+        .collect()
+}
+
+async fn load_skill_catalog(state: ShellState, session_id: String) {
+    let result = unary_call("skills/list", json!({"sessionId": session_id.clone()})).await;
+    if state.session_id.get_untracked().as_deref() != Some(session_id.as_str()) {
+        return;
+    }
+    if let Ok(value) = result {
+        state
+            .skill_catalog
+            .set(Some((session_id, parse_skill_catalog(&value))));
+        if state
+            .composer_menu
+            .get_untracked()
+            .is_some_and(|menu| menu.trigger == '/')
+        {
+            state.composer_menu.update(|menu| {
+                if let Some(menu) = menu {
+                    let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
+                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
+                    menu.items = slash_menu_items(
+                        &menu.query,
+                        &state.locale.get_untracked(),
+                        catalog.as_deref(),
+                        skills.as_deref(),
+                    );
+                    if menu.highlight >= menu.items.len() {
+                        menu.highlight = menu.items.len().saturating_sub(1);
+                    }
+                }
+            });
+        }
+    }
+}
+
+fn ensure_skill_catalog(state: ShellState, session_id: String) {
+    if state
+        .skill_catalog_attempted
+        .get_untracked()
+        .iter()
+        .any(|id| id == &session_id)
+    {
+        return;
+    }
+    state.skill_catalog_attempted.update(|ids| {
+        if ids.len() < MAX_SESSION_ROWS {
+            ids.push(session_id.clone());
+        }
+    });
+    wasm_bindgen_futures::spawn_local(load_skill_catalog(state, session_id));
+}
+
+fn session_skill_catalog(state: ShellState) -> Option<Vec<SkillDescriptor>> {
+    let session_id = state.session_id.get_untracked()?;
+    state
+        .skill_catalog
+        .get_untracked()
+        .and_then(|(owner, rows)| (owner == session_id).then_some(rows))
 }
 
 /// Fetch the per-session host command catalog once per session identity; the
@@ -6803,10 +7804,12 @@ async fn load_command_catalog(state: ShellState, session_id: String) {
             state.composer_menu.update(|menu| {
                 if let Some(menu) = menu {
                     let catalog = state.command_catalog.get_untracked().map(|(_, rows)| rows);
+                    let skills = state.skill_catalog.get_untracked().map(|(_, rows)| rows);
                     menu.items = slash_menu_items(
                         &menu.query,
                         &state.locale.get_untracked(),
                         catalog.as_deref(),
+                        skills.as_deref(),
                     );
                     if menu.highlight >= menu.items.len() {
                         menu.highlight = menu.items.len().saturating_sub(1);
@@ -6846,10 +7849,17 @@ fn session_command_catalog(state: ShellState) -> Option<Vec<SlashCommandDescript
 
 fn open_slash_menu(state: ShellState, start: usize, query: String) {
     if let Some(session_id) = state.session_id.get_untracked() {
-        ensure_command_catalog(state, session_id);
+        ensure_command_catalog(state, session_id.clone());
+        ensure_skill_catalog(state, session_id);
     }
     let catalog = session_command_catalog(state);
-    let items = slash_menu_items(&query, &state.locale.get_untracked(), catalog.as_deref());
+    let skills = session_skill_catalog(state);
+    let items = slash_menu_items(
+        &query,
+        &state.locale.get_untracked(),
+        catalog.as_deref(),
+        skills.as_deref(),
+    );
     state
         .composer_menu
         .set((!items.is_empty()).then(|| ComposerTriggerMenu {
@@ -7183,6 +8193,13 @@ async fn upload_composer_file(
     image: bool,
 ) {
     let Some(session_id) = state.session_id.get_untracked() else {
+        state.attachments.update(|rows| {
+            if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
+                row.state = BrowserAttachmentState::Failed(
+                    "File upload requires a connected session".to_owned(),
+                );
+            }
+        });
         return;
     };
     let name = file.name();
@@ -7205,18 +8222,87 @@ async fn upload_composer_file(
             percent_encoding::utf8_percent_encode(&name, percent_encoding::NON_ALPHANUMERIC)
         ));
     }
-    let result = Request::post(&format!("/api/session/uploadFileBinary?{query}"))
-        .header("content-type", "application/octet-stream")
-        .body(file)
-        .map_err(|error| error.to_string());
-    let result = match result {
-        Ok(request) => match request.send().await {
-            Ok(response) => response.text().await.map_err(|error| error.to_string()),
-            Err(error) => Err(error.to_string()),
-        },
-        Err(error) => Err(error),
+    let bytes = match wasm_bindgen_futures::JsFuture::from(file.array_buffer()).await {
+        Ok(bytes) => js_sys::Uint8Array::new(&bytes),
+        Err(error) => {
+            state.attachments.update(|rows| {
+                if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
+                    row.state = BrowserAttachmentState::Failed(
+                        format!("File read failed: {error:?}")
+                            .chars()
+                            .take(240)
+                            .collect(),
+                    );
+                }
+            });
+            return;
+        }
     };
-    let parsed = result.and_then(|body| {
+    let result: Result<String, String> = async {
+        let xhr = web_sys::XmlHttpRequest::new().map_err(|error| format!("{error:?}"))?;
+        xhr.open_with_async(
+            "POST",
+            &format!("/api/session/uploadFileBinary?{query}"),
+            true,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        xhr.set_request_header("content-type", "application/octet-stream")
+            .map_err(|error| format!("{error:?}"))?;
+        let (sender, receiver) = futures::channel::oneshot::channel::<Result<String, String>>();
+        let sender = std::rc::Rc::new(std::cell::RefCell::new(Some(sender)));
+        let complete_sender = sender.clone();
+        let xhr_for_load = xhr.clone();
+        let load = wasm_bindgen::closure::Closure::once(move |_event: web_sys::Event| {
+            let status = xhr_for_load.status().unwrap_or(0);
+            let body = xhr_for_load
+                .response_text()
+                .unwrap_or_default()
+                .unwrap_or_default();
+            if let Some(sender) = complete_sender.borrow_mut().take() {
+                let _ = sender.send(if (200..300).contains(&status) {
+                    Ok(body)
+                } else {
+                    Err(format!("HTTP {status}"))
+                });
+            }
+        });
+        xhr.set_onload(Some(load.as_ref().unchecked_ref()));
+        load.forget();
+        let error_sender = sender.clone();
+        let error = wasm_bindgen::closure::Closure::once(move |_event: web_sys::Event| {
+            if let Some(sender) = error_sender.borrow_mut().take() {
+                let _ = sender.send(Err("File upload failed".to_owned()));
+            }
+        });
+        xhr.set_onerror(Some(error.as_ref().unchecked_ref()));
+        error.forget();
+        if let Ok(upload) = xhr.upload() {
+            let progress_state = state;
+            let progress_id = attachment_id.clone();
+            let progress = wasm_bindgen::closure::Closure::wrap(Box::new(
+                move |event: web_sys::ProgressEvent| {
+                    if event.length_computable() && event.total() > 0.0 {
+                        let value = ((event.loaded() / event.total()) * 100.0).round() as u8;
+                        progress_state.attachments.update(|rows| {
+                            if let Some(row) = rows.iter_mut().find(|row| row.id == progress_id) {
+                                row.progress = value.min(99);
+                            }
+                        });
+                    }
+                },
+            ) as Box<dyn FnMut(_)>);
+            upload.set_onprogress(Some(progress.as_ref().unchecked_ref()));
+            progress.forget();
+        }
+        let byte_vec = bytes.to_vec();
+        xhr.send_with_opt_u8_array(Some(&byte_vec))
+            .map_err(|error| format!("{error:?}"))?;
+        receiver
+            .await
+            .map_err(|_| "upload observer dropped".to_owned())?
+    }
+    .await
+    .and_then(|body| {
         let envelope: Value = serde_json::from_str(&body).map_err(|error| error.to_string())?;
         if envelope.get("ok").and_then(Value::as_bool) == Some(true) {
             envelope
@@ -7236,10 +8322,11 @@ async fn upload_composer_file(
     });
     state.attachments.update(|rows| {
         if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
-            match parsed {
+            match result {
                 Ok(receipt) => {
                     row.receipt_id = Some(receipt);
                     row.state = BrowserAttachmentState::Ready;
+                    row.progress = 100;
                 }
                 Err(error) => {
                     row.state = BrowserAttachmentState::Failed(error.chars().take(240).collect())
@@ -7248,7 +8335,6 @@ async fn upload_composer_file(
         }
     });
 }
-
 fn retry_composer_attachment(state: ShellState, attachment_id: String) {
     let file = state
         .attachments
@@ -7266,6 +8352,7 @@ fn retry_composer_attachment(state: ShellState, attachment_id: String) {
     state.attachments.update(|rows| {
         if let Some(row) = rows.iter_mut().find(|row| row.id == attachment_id) {
             row.state = BrowserAttachmentState::Uploading;
+            row.progress = 0;
         }
     });
     wasm_bindgen_futures::spawn_local(upload_composer_file(state, attachment_id, file, image));
@@ -7298,6 +8385,7 @@ fn intake_composer_files(state: ShellState, files: web_sys::FileList) {
                 preview_url,
                 receipt_id: None,
                 state: BrowserAttachmentState::Uploading,
+                progress: 0,
                 retry_file: Some(file.clone()),
             })
         });
@@ -7381,7 +8469,10 @@ fn ComposerAttachments(state: ShellState) -> impl IntoView {
           view! { <div class=if row.image { "ca-item ca-imageCard" } else { "ca-item ca-fileCard" } data-attachment-id=id.clone() data-state=if uploading { "uploading" } else if failed { "error" } else { "ready" }>
             {row.image.then(|| row.preview_url.clone().map(|url| view! { <img class="ca-image" src=url alt=row.name.clone()/> }))}
             {(!row.image).then(|| view! { <div class="ca-fileBody"><span class="ca-fileIcon">{file_icon(28)}</span><span class="ca-fileText"><strong>{row.name.clone()}</strong><small>{move || if uploading { copy_value(&locale.get(), "conversation:file.uploading") } else if failed { copy_value(&locale.get(), "conversation:file.uploadFailed") } else { file_meta_text(&file_name, file_size) }}</small></span></div> })}
-            {uploading.then(|| view! { <span class="ca-progress" aria-hidden="true"></span> })}
+            {uploading.then(|| {
+              let upload_name = row.name.clone();
+              view! { <progress class="ca-progress" max="100" value=row.progress aria-label=move || attachment_copy(&locale.get(), "conversation:file.uploading", &upload_name)></progress> }
+            })}
             {failed.then(|| {
               let retry_id = id.clone();
               let retry_name = row.name.clone();
@@ -7395,32 +8486,46 @@ fn ComposerAttachments(state: ShellState) -> impl IntoView {
     }
 }
 
+fn scroll_composer_menu_selection() {
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.query_selector(".it-rowSelected").ok().flatten())
+        {
+            let options = web_sys::ScrollIntoViewOptions::new();
+            options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+            element.scroll_into_view_with_scroll_into_view_options(&options);
+        }
+    });
+}
+
 #[component]
 fn ComposerInputMenu(state: ShellState) -> impl IntoView {
     view! {
       <Show when=move || state.composer_menu.get().is_some()>
         <div class="it-root" data-input-trigger-menu>{move || state.composer_menu.get().map(|menu| {
           let active_id = menu.items.get(menu.highlight).map(|row| format!("composer-menu-{}", row.name));
-          view! { <div class="it-viewport" role="listbox" aria-activedescendant=active_id>
+          view! { <div class="it-viewport" role="listbox" aria-label=copy_value(&state.locale.get(), "slash.menu:suggestions.aria") aria-activedescendant=active_id>
             {menu.pending.then(|| view! { <div class="it-row it-pending"><span class="it-title">{copy_value(&state.locale.get(), "slash.menu:loading")}</span></div> })}
             {menu.items.iter().enumerate().map(|(index, row)| {
               let item = row.clone();
               let selected = index == menu.highlight;
-              view! { <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mouseenter=move |_| state.composer_menu.update(|current| {
-                if let Some(current) = current { current.highlight = index; }
-              }) on:mousedown=move |event| {
-                event.prevent_default();
-                if item.action == "pick-file" {
-                  replace_composer_trigger(state, String::new());
-                  click_composer_file_input();
-                } else {
-                  replace_composer_trigger(state, item.insert.clone());
-                }
-              }>
-                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <span class="it-section">{section}</span> }))}
-                <span class=format!("it-icon it-icon-{}", item.kind)>{if item.kind == "folder" { folder_icon(16).into_any() } else if item.kind == "session" { new_chat_icon(16).into_any() } else if item.kind == "file" { paperclip_icon(16).into_any() } else if item.kind == "goal" { gauge_icon(16).into_any() } else if item.kind == "plan" { plan_file_icon(16).into_any() } else if item.kind == "feedback" { paper_plane_icon(16).into_any() } else if item.kind == "compact" { compact_icon(16).into_any() } else if item.kind == "permission" { workspace_write_icon(16).into_any() } else if item.kind == "export" { download_icon(16).into_any() } else { plus_icon(16).into_any() }}</span>
-                <span class="it-text"><span class="it-title">{item.label.clone()}</span><span class="it-alias">{item.name.clone()}</span><span class="it-description">{item.description.clone()}</span></span>
-              </button> }
+              view! { <>
+                {(index == 0 || menu.items.get(index - 1).and_then(|previous| previous.section.clone()) != item.section).then(|| item.section.clone().map(|section| view! { <div class="it-sectionTitle" role="presentation">{section}</div> }))}
+                <button type="button" id=format!("composer-menu-{}", item.name) class=if selected { "it-row it-rowSelected" } else { "it-row" } role="option" aria-selected=selected.to_string() on:mousemove=move |_| state.composer_menu.update(|current| {
+                  if let Some(current) = current { current.highlight = index; }
+                }) on:mousedown=move |event| {
+                  event.prevent_default();
+                  activate_composer_menu_item(state, item.clone());
+                }>
+                  {(item.kind != "none").then(|| view! { <span class=format!("it-icon it-icon-{}", item.kind)>{if item.kind == "folder" { folder_icon(14).into_any() } else if item.kind == "session" { new_chat_icon(14).into_any() } else if item.kind == "file" { paperclip_icon(14).into_any() } else if item.kind == "goal" { gauge_icon(14).into_any() } else if item.kind == "plan" { plan_file_icon(14).into_any() } else if item.kind == "feedback" { paper_plane_icon(14).into_any() } else if item.kind == "compact" { compact_icon(14).into_any() } else if item.kind == "permission" { workspace_write_icon(14).into_any() } else if item.kind == "export" { download_icon(14).into_any() } else if item.kind == "model" { data_icon(14).into_any() } else { plus_icon(14).into_any() }}</span> })}
+                  <span class="it-title">{item.label.clone()}</span>
+                  {(item.label.to_lowercase() != item.name.to_lowercase()).then(|| view! { <span class="it-alias">{item.name.clone()}</span> })}
+                  {(!item.description.is_empty()).then(|| view! { <span class="it-description">{item.description.clone()}</span> })}
+                  {(item.kind == "folder").then(|| view! { <span class="it-trailing"><span class="it-drillHintText">{copy_value(&state.locale.get(), "slash.menu:drill.hint")}</span><kbd class="it-drillHint">{copy_value(&state.locale.get(), "slash.menu:drill.key")}</kbd><span class="it-drill" role="button" aria-label=copy_value(&state.locale.get(), "slash.menu:drill.aria")>{chevron_icon(12)}</span></span> })}
+                </button>
+              </> }
             }).collect_view()}
           </div> }
         })}</div>
@@ -7451,10 +8556,16 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
           <div class="ib-overlayAnchor"><ComposerInputMenu state=state/></div>
           <div class="ib-scroll"><div class="ib-grow">
             <ComposerAttachments state=state/>
-            <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) data-composer-input data-placeholder=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) on:input=move |event| {
+            <div class="ib-input" data-command-hint=move || {
+              let draft = state.draft.get();
+              state.composer_command_claim.get().and_then(|(_, shown, hint)| {
+                let token = shown.trim_end();
+                (draft.trim_end() == token).then(|| hint.unwrap_or_default()).filter(|hint| !hint.is_empty())
+              }).unwrap_or_default()
+            } contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) data-composer-input data-placeholder=move || copy_value(&locale.get(), if hero { "conversation:placeholder.hero" } else { "conversation:placeholder.default" }) on:input=move |event| {
               if let Some(target) = event.target() {
                 let element: web_sys::HtmlElement = target.unchecked_into();
-                let text = if element.inner_text().is_empty() { element.text_content().unwrap_or_default() } else { element.inner_text() };
+                let text = composer_dom_text(&element);
                 let capped = cap_composer_text(text);
                 if capped.len() != element.inner_text().len() {
                   element.set_text_content(Some(&capped));
@@ -7479,19 +8590,17 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                       let len = menu.items.len();
                       if len > 0 { menu.highlight = if event.key() == "ArrowDown" { (menu.highlight + 1) % len } else { (menu.highlight + len - 1) % len }; }
                     });
+                    scroll_composer_menu_selection();
                     return;
                   }
                   "Enter" | "Tab" => {
                     event.prevent_default();
                     if let Some(item) = state.composer_menu.get_untracked().and_then(|menu| menu.items.get(menu.highlight).cloned()) {
-                      if item.action == "pick-file" {
-                        replace_composer_trigger(state, String::new());
-                        click_composer_file_input();
-                      } else if event.key() == "Tab" && item.kind == "folder" {
+                      if event.key() == "Tab" && item.kind == "folder" {
                         replace_composer_trigger(state, format!("@{}", item.name));
                         refresh_composer_menu(state);
                       } else {
-                        replace_composer_trigger(state, item.insert);
+                        activate_composer_menu_item(state, item);
                       }
                     }
                     return;
@@ -7602,6 +8711,10 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
           <h2>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.title") } else { copy_value(&locale.get(), "permission.access:confirm.title") }}</h2>
+          <button type="button" class="dsh-riskClose" aria-label=move || copy_value(&locale.get(), "common:close") on:click=move |_| {
+            permission_acknowledged.set(false);
+            permission_confirmation.set(None);
+          }>{close_icon(14)}</button>
           <p>{move || if permission_confirmation.get().as_deref() == Some("auto-review") { copy_value(&locale.get(), "permission.access:auto.confirm.description") } else { copy_value(&locale.get(), "permission.access:confirm.description") }}</p>
           <label class="dsh-riskAcknowledge"><input type="checkbox" on:change=move |event| {
             if let Some(target) = event.target() { permission_acknowledged.set(target.unchecked_into::<web_sys::HtmlInputElement>().checked()); }
@@ -8076,9 +9189,14 @@ async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
         }
     });
     let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
+    let shell_path = state.terminal_shell.get_untracked();
+    let mut terminal_request = json!({"id": terminal_id, "cols": 80, "rows": 24});
+    if !shell_path.is_empty() {
+        terminal_request["shellPath"] = json!(shell_path);
+    }
     let request = json!({
         "agentId": session_id,
-        "request": {"id": terminal_id, "cols": 80, "rows": 24},
+        "request": terminal_request,
     });
     match unary_call("terminal/create", request).await {
         Ok(value) => {
@@ -8569,29 +9687,84 @@ fn commit_browser_address(state: ShellState, tab_id: String) {
 #[component]
 fn RightbarGuide(state: ShellState) -> impl IntoView {
     let locale = state.locale;
+    let shell_rows = RwSignal::new(Vec::<(String, String)>::new());
+    let shell_selected = state.terminal_shell;
+    let shell_state = RwSignal::new("idle");
+    let load_shells = move |_| {
+        open_menu(state, "guide-terminal-shell");
+        shell_state.set("loading");
+        wasm_bindgen_futures::spawn_local(async move {
+            let Some(session_id) = state.session_id.get_untracked() else {
+                shell_state.set("error");
+                return;
+            };
+            match unary_call("terminal/shells", json!({"agentId": session_id})).await {
+                Ok(value) => {
+                    let rows = value
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|row| {
+                            Some((
+                                row.get("path")?.as_str()?.to_owned(),
+                                row.get("name")?.as_str()?.to_owned(),
+                            ))
+                        })
+                        .collect::<Vec<_>>();
+                    shell_rows.set(rows);
+                    shell_state.set("ready");
+                }
+                Err(_) => shell_state.set("error"),
+            }
+        });
+    };
     view! {
       <div class="rs-guide" data-sidebar-right-guide>
         <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts="Alt+Meta+KeyP" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌥ ⌘ P"</span>
         </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)>
+        <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
+          <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
-          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
-        </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
-          <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
-          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
-        </button></div>
+          <span class="rs-guideEntryText"><span class="rs-terminalTitleRow"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-terminalMenuAnchor" data-menu-root data-menu-anchor-for="guide-terminal-shell"><button type="button" class="rs-terminalShellTrigger" aria-label=move || copy_value(&locale.get(), "sidebarTerminal:shell") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("guide-terminal-shell")).to_string() on:click=load_shells>{chevron_down_icon(14)}</button></span></span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌃ `"</span>
+        </div>
+        <Show when=move || state.active_menu.get() == Some("guide-terminal-shell")><Portal><div class="st-menu rs-shellMenu" data-menu="guide-terminal-shell" role="menu" on:keydown=menu_keydown>
+          {move || {
+            if shell_state.get() == "loading" {
+              return view! { <button type="button" class="st-menuItem" disabled><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:shellLoading")}</span></button> }.into_any();
+            }
+            if shell_state.get() == "error" {
+              return view! { <button type="button" class="st-menuItem" on:click=load_shells><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:retry")}</span></button> }.into_any();
+            }
+            let rows = shell_rows.get();
+            if rows.is_empty() {
+              return view! { <button type="button" class="st-menuItem" disabled><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:shellEmpty")}</span></button> }.into_any();
+            }
+            rows.into_iter().map(|(path, name)| {
+              let selected_path = path.clone();
+              let click_path = path.clone();
+              let check_path = path.clone();
+              view! {
+              <button type="button" class="st-menuItem" role="menuitem" data-selected=move || (shell_selected.get() == selected_path).then_some("true") on:click=move |_| {
+                shell_selected.set(click_path.clone());
+                state.active_menu.set(None);
+                open_sidebar_kind(state, RightDockTabKind::Terminal);
+              }><span class="st-menuItemLabel">{name}</span>{move || (shell_selected.get() == check_path).then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}</button>
+              }
+            }).collect_view().into_any()
+          }}
+        </div></Portal></Show>
         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
         </button>
         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Files); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Terminal); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Browser); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
+          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin navigation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plugin_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "install")}</span></button>
+          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin creation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
         </div></Show>
         </div>
       </div>
@@ -8981,8 +10154,28 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
 #[component]
 fn RightSidebar(state: ShellState) -> impl IntoView {
     let locale = state.locale;
+    let panel_ref = NodeRef::<leptos::html::Div>::new();
+    // The oracle panel owns its width locally: AppFrame's track is only the
+    // layout concession, while this surface keeps the measured normal width and
+    // slides as one fixed box. CSSOM is required both by the continuous value
+    // and by the strict no-inline-style CSP.
+    Effect::new(move |_| {
+        let frame = state.layout.with(|layout| layout.frame());
+        let fullscreen = state.rightbar_fullscreen.get() || frame.rightbar.fullscreen();
+        let width = if fullscreen {
+            "calc(100vw + 1px)".to_owned()
+        } else {
+            format!("{:.0}px", frame.available_rightbar)
+        };
+        if let Some(panel) = panel_ref.get() {
+            let _ = panel
+                .unchecked_ref::<web_sys::HtmlElement>()
+                .style()
+                .set_property("--dsh-sidebar-right-panel-width", &width);
+        }
+    });
     view! {
-      <div class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
+      <div node_ref=panel_ref class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() || state.layout.with(|layout| layout.frame().rightbar.fullscreen()) { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
         <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
           <div class="rs-pane" data-dockkit-pane data-dockkit-column="0">
             <div class="rs-tabStrip" data-dockkit-strip>
@@ -9429,9 +10622,13 @@ fn BrowserApp() -> impl IntoView {
         draft: RwSignal::new(String::new()),
         attachments: RwSignal::new(Vec::new()),
         composer_menu: RwSignal::new(None),
+        composer_reference_tokens: RwSignal::new(Vec::new()),
+        composer_command_claim: RwSignal::new(None),
         composer_menu_generation: RwSignal::new(0),
         command_catalog: RwSignal::new(None),
         command_catalog_attempted: RwSignal::new(Vec::new()),
+        skill_catalog: RwSignal::new(None),
+        skill_catalog_attempted: RwSignal::new(Vec::new()),
         workspaces: RwSignal::new(Vec::new()),
         selected_workspace: RwSignal::new(None),
         workspace_expansion: RwSignal::new(load_workspace_expansion()),
@@ -9507,6 +10704,9 @@ fn BrowserApp() -> impl IntoView {
         expanded_turns: RwSignal::new(Vec::new()),
         rightbar_active: RwSignal::new(None),
         rightbar_more_open: RwSignal::new(false),
+        terminal_shell: RwSignal::new(String::new()),
+        preset_dialog_open: RwSignal::new(false),
+        preset_guide: RwSignal::new(None),
         layout,
     };
     wasm_bindgen_futures::spawn_local(async move {
