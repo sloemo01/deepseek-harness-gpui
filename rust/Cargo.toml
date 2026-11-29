@@ -465,3 +465,13 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = "0.3"
+
+# Disk-constrained shared build machines: full dependency debuginfo multiplies
+# the dev tree size several-fold without improving product debugging. Keep
+# line tables for workspace crates only; strip them from linked binaries.
+[profile.dev]
+debug = "line-tables-only"
+strip = "debuginfo"
+
+[profile.dev.package."*"]
+debug = 0
