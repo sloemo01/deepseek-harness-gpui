@@ -9044,6 +9044,10 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .st-modelActions { display:flex; justify-content:flex-end; gap:8px; }
 .st-primaryButton,.st-outlineButton { height:28px; padding:0 10px; border-radius:var(--dsw-radius-sm); font-size:12px; cursor:pointer; }
 .st-primaryButton { border:0; color:var(--dsw-alias-label-primary-foreground,#fff); background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary,#2563eb)); }
+.st-modelRowCard { min-height:52px; flex-direction:row; align-items:center; justify-content:space-between; padding:0 14px; }
+.st-modelRowMain { display:flex; align-items:center; gap:8px; min-width:0; }
+.st-modelStatus { width:8px; height:8px; flex:none; border-radius:50%; }
+.st-modelStatusMissing { background:var(--dsw-alias-label-quaternary,#8f98a3); }
 .st-primaryButton:hover:not(:disabled) { background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-button-primary-fill)); }
 .st-outlineButton { border:.5px solid var(--dsw-alias-border-l2); background:transparent; color:var(--dsw-alias-label-primary); }
 .st-outlineButton:disabled,.st-primaryButton:disabled { opacity:.45; cursor:not-allowed; }
