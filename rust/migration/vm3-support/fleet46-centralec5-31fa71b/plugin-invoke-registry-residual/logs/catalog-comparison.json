@@ -1,0 +1,121 @@
+{
+  "rust_rows": [
+    {
+      "definition_id": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history",
+      "input": null,
+      "record_input": null
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive",
+      "input": null,
+      "record_input": null
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>",
+        "attachments": false
+      },
+      "record_input": false
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      },
+      "record_input": null
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>",
+        "attachments": false
+      },
+      "record_input": null
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      },
+      "record_input": null
+    }
+  ],
+  "oracle_rows": [
+    {
+      "definition_id": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history",
+      "input": null,
+      "record_input": null,
+      "oracle_path": "packages/compaction/command-compact/src/index.ts"
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive",
+      "input": null,
+      "record_input": null,
+      "oracle_path": "packages/session-query/session-log-export/src/index.ts"
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>",
+        "attachments": false
+      },
+      "record_input": false,
+      "oracle_path": "packages/feedback/command-feedback/src/index.ts"
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      },
+      "record_input": null,
+      "oracle_path": "packages/goal/command-goal/src/index.ts"
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>",
+        "attachments": false
+      },
+      "record_input": null,
+      "oracle_path": "packages/interaction/permission-presets/src/index.ts"
+    },
+    {
+      "definition_id": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      },
+      "record_input": null,
+      "oracle_path": "packages/plan/plan-mode/src/index.ts"
+    }
+  ],
+  "exact_equal": true
+}

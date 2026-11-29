@@ -1,0 +1,34 @@
+## goal_activation exact-candidate references
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/command_handlers.rs:87:    goal_activation:
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/command_handlers.rs:151:            goal_activation: Arc::new(Mutex::new(HashMap::new())),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/command_handlers.rs:275:fn goal_activation_label(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/command_handlers.rs:371:            activation: goal_activation_label(self.activation()),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/command_handlers.rs:679:                    activation: self.context.goal_activation.clone(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-goal/src/units/u141a/README.md:18:  and `create_goal_activation_source` mirror the oracle checklist.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-goal/src/units/u141a/activation.rs:281:pub fn create_goal_activation_source(host: Rc<dyn ActivationHost>) -> GoalActivationSource {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-goal/src/units/u141a/mod.rs:14:    create_goal_activation_source, same_snapshot,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-goal/src/units/u141a/slots.rs:39:    pub goal_activation: GoalActivationSource,
+## GoalService construction/references in apps
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/command-goal/src/units/u035b/mod.rs:17:pub const PLUGIN_INJECT: [&str; 2] = ["commands", "goals"];
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/command-goal/src/units/u035b/mod.rs:938:        assert_eq!(PLUGIN_INJECT, ["commands", "goals"]);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:31:pub const INJECT: [&str; 3] = ["agents", "goals", "sessions"];
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:87:/// when successful, matching `ctx.goals`.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:88:pub trait GoalService: Send + Sync {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:137:    pub goals: Arc<dyn GoalService>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:147:        goals: Arc<dyn GoalService>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:373:        self.inner.services.goals.get(agent)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:395:                self.inner.services.goals.disarm(&agent)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:502:            self.inner.services.goals.block(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:548:                self.inner.services.goals.block(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:691:                            self.inner.services.goals.pause(&agent, &goal_ref(goal))?;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:919:                self.inner.services.goals.block(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal-round-driver/src/units/u029b/tests.rs:178:impl GoalService for TestGoals {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/mod.rs:16:    GoalAgent, GoalAgentRegistry, GoalProjectionStore, GoalService, GoalServiceConfig,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:86:pub struct GoalServiceConfig {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:91:impl Default for GoalServiceConfig {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:112:pub struct GoalService {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:113:    config: GoalServiceConfig,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:124:impl GoalService {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/goal/src/units/u039b/service.rs:126:        config: GoalServiceConfig,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/tool-goal/src/units/u037b/tests.rs:330:    assert_eq!(PLUGIN_INJECT, ["agents", "goals", "tools", "systemPrompt"]);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/goal/tool-goal/src/units/u037b/tool.rs:18:pub const PLUGIN_INJECT: [&str; 4] = ["agents", "goals", "tools", "systemPrompt"];

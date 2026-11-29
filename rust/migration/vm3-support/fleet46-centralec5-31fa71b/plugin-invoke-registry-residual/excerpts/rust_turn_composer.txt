@@ -1,0 +1,14 @@
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2130-2142
+ 2130	        let frames = Arc::new(AssistantFrameHub::default());
+ 2131	        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+ 2132	            agent.clone(),
+ 2133	            frames,
+ 2134	            services.system_prompt.clone(),
+ 2135	        ));
+ 2136	        let tools = Arc::new(CanonicalToolResolver::new(
+ 2137	            agent.clone(),
+ 2138	            services.tool_registry,
+ 2139	        ));
+ 2140	        let hooks = Arc::new(AgentHookDispatcher::new(
+ 2141	            Some(agent.scope_key()),
+ 2142	            services.system_prompt.scope_graph(),

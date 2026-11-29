@@ -1,0 +1,23 @@
+{
+  "base": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "segments": {
+    "request_model_catalog": {
+      "identical": true,
+      "fleet45_sha256": "3639ce89d9262ca6f9d8d42974debf23cddcf6a448399478ce718dec282b594a",
+      "fleet46_sha256": "3639ce89d9262ca6f9d8d42974debf23cddcf6a448399478ce718dec282b594a",
+      "fleet46_start_line": 6794
+    },
+    "select_model": {
+      "identical": true,
+      "fleet45_sha256": "2b456e3c323940a5e0e5d96138d07c2a61605dc90b0d9f1dbb48bd979ea85292",
+      "fleet46_sha256": "2b456e3c323940a5e0e5d96138d07c2a61605dc90b0d9f1dbb48bd979ea85292",
+      "fleet46_start_line": 6834
+    },
+    "model_picker_open_retry_match": {
+      "identical_line_present": true,
+      "fleet46_line": 5916
+    }
+  }
+}

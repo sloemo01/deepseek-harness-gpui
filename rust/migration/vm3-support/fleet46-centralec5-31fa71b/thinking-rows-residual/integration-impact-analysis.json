@@ -1,0 +1,30 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "assessed_at": "2026-11-29T06:42:17Z",
+  "changes_between_candidates_in_lane_scope": {
+    "changed_files_under_ui_chat_or_main": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-chat/src/browser_detail.rs (added)",
+      "rust/crates/client/ui-chat/src/leptos.rs",
+      "rust/crates/client/ui-chat/src/lib.rs"
+    ],
+    "lane_relevant_files_byte_identical": [
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+      "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+      "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs",
+      "rust/crates/client/ui-primitives/src/units/u131b/controls.rs",
+      "rust/crates/client/ui-core/src/chat/format.rs"
+    ],
+    "main_transcript_pipeline_segment_byte_identical": true,
+    "browser_detail_leptos_impact": "No lane-impacting impact found: additions render keyed bash tool detail for browser/Leptos SSR. They do not add reasoning running state, presentation-policy consumption, disclosure reset generation, paused elapsed input, shimmer translation/masks, or multi-frame PNG decoding. rust/apps/dsh-gpui/src/main.rs contains no leptos/browser_detail reference in the exact candidate.",
+    "backend_model_location_note": "Exact candidate moved/composes the native backend through rust/apps/web/src/backend.rs:3095-3156; it still constructs TurnCompositionServices::nvidia_nim_with_api_key_resolver at lines 3146-3149. This is relevant to runtime determinism but does not close any lane UI defect."
+  },
+  "verification_files": [
+    "relevant-source-hash-comparison.json",
+    "fleet45-to-candidate-relevant.diff",
+    "fleet45-to-candidate-relevant-token-scan.txt",
+    "static-structural-checks.json"
+  ]
+}

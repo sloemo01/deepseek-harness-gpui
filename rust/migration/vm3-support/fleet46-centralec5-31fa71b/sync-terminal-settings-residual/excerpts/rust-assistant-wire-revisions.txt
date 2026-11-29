@@ -1,0 +1,32 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/session-controller/src/units/u003/wire.rs | nl -ba | sed -n '852,882p'
+   852	#[serde(
+   853	    tag = "type",
+   854	    rename_all = "camelCase",
+   855	    rename_all_fields = "camelCase"
+   856	)]
+   857	pub enum SessionAssistantStreamFrame {
+   858	    Start {
+   859	        attempt_id: LlmAttemptId,
+   860	        revision: u64,
+   861	        started_after_seq: SessionSeqCursor,
+   862	        turn: u32,
+   863	        step: u32,
+   864	    },
+   865	    Chunk {
+   866	        attempt_id: LlmAttemptId,
+   867	        revision: u64,
+   868	        index: u64,
+   869	        time: i64,
+   870	        chunk: JsonValue,
+   871	    },
+   872	    End {
+   873	        attempt_id: LlmAttemptId,
+   874	        revision: u64,
+   875	        index: u64,
+   876	        outcome: AssistantStreamOutcome,
+   877	    },
+   878	}
+   879	
+   880	/// One contiguous backwards page of a Session log.
+   881	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   882	#[serde(rename_all = "camelCase")]

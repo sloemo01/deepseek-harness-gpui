@@ -1,0 +1,331 @@
+## guide column and hero — rust/apps/dsh-gpui/src/main.rs:16378-16401
+16378:             let mut guide = div()
+16379:                 .flex()
+16380:                 .flex_col()
+16381:                 .flex_1()
+16382:                 .items_center()
+16383:                 .justify_center()
+16384:                 .gap(px(14.0))
+16385:                 .px(px(24.0))
+16386:                 .py(px(14.0))
+16387:                 .id("terminal-guide-scroll")
+16388:                 .overflow_y_scroll()
+16389:                 .child(
+16390:                     div()
+16391:                         .flex_none()
+16392:                         .w(px(56.0))
+16393:                         .h(px(56.0))
+16394:                         .mb(px(16.0))
+16395:                         .text_color(p.specific_guide_hero)
+16396:                         .child(inline_svg_current_color(
+16397:                             GUIDE_COMPASS_SVG,
+16398:                             56.0,
+16399:                             p.specific_guide_hero,
+16400:                         )),
+16401:                 );
+
+## files shortcut/card — rust/apps/dsh-gpui/src/main.rs:16584-16655
+16584:             let shortcut_modifier = if platform == Platform::MacOs {
+16585:                 "⌃"
+16586:             } else {
+16587:                 "Ctrl"
+16588:             };
+16589:             let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+16590:                 vec!["⌥", "⌘", "P"]
+16591:             } else {
+16592:                 vec!["Ctrl", "Alt", "P"]
+16593:             };
+16594:             if !self
+16595:                 .right_unpinned_guide_entries
+16596:                 .contains("files:workspace")
+16597:             {
+16598:                 guide = guide.child(
+16599:                     div()
+16600:                         .id("guide-entry-files-workspace")
+16601:                         .flex()
+16602:                         .items_center()
+16603:                         .gap(px(14.0))
+16604:                         .w(px(380.0))
+16605:                         .max_w_full()
+16606:                         .min_h(px(56.0))
+16607:                         .px(px(20.0))
+16608:                         .py(px(14.0))
+16609:                         .overflow_hidden()
+16610:                         .rounded(px(radius::XL))
+16611:                         .border(px(0.5))
+16612:                         .border_color(p.alias_border_l3)
+16613:                         .bg(p.alias_bg_layer_1)
+16614:                         .cursor_pointer()
+16615:                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16616:                         .on_click(cx.listener(|this, _, _, cx| {
+16617:                             this.open_files_page();
+16618:                             cx.notify();
+16619:                         }))
+16620:                         .child(
+16621:                             div()
+16622:                                 .flex_none()
+16623:                                 .w(px(26.0))
+16624:                                 .h(px(26.0))
+16625:                                 .items_center()
+16626:                                 .justify_center()
+16627:                                 .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+16628:                         )
+16629:                         .child(
+16630:                             div()
+16631:                                 .flex()
+16632:                                 .flex_col()
+16633:                                 .flex_1()
+16634:                                 .min_w_0()
+16635:                                 .gap(px(3.0))
+16636:                                 .child(
+16637:                                     div()
+16638:                                         .text_size(px(14.0))
+16639:                                         .line_height(px(19.6))
+16640:                                         .text_color(p.alias_label_primary)
+16641:                                         .truncate()
+16642:                                         .child(files_copy(cx, "guide.title", &[])),
+16643:                                 )
+16644:                                 .child(
+16645:                                     div()
+16646:                                         .text_size(px(11.0))
+16647:                                         .line_height(px(15.4))
+16648:                                         .text_color(p.alias_label_tertiary)
+16649:                                         .truncate()
+16650:                                         .child(files_copy(cx, "guide.description", &[])),
+16651:                                 ),
+16652:                         )
+16653:                         .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+16654:                 );
+16655:             }
+
+## terminal card — rust/apps/dsh-gpui/src/main.rs:16656-16688
+16656:             guide = guide.child(
+16657:                 div()
+16658:                     .id("terminal-guide-entry")
+16659:                     .flex()
+16660:                     .items_center()
+16661:                     .gap(px(14.0))
+16662:                     .w(px(380.0))
+16663:                     .max_w_full()
+16664:                     .min_h(px(56.0))
+16665:                     .px(px(20.0))
+16666:                     .py(px(14.0))
+16667:                     .overflow_hidden()
+16668:                     .rounded(px(radius::XL))
+16669:                     .border(px(0.5))
+16670:                     .border_color(p.alias_border_l3)
+16671:                     .bg(p.alias_bg_layer_1)
+16672:                     .cursor_pointer()
+16673:                     .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16674:                     .on_click(cx.listener(|this, _, window, cx| {
+16675:                         this.open_terminal(None, window, cx);
+16676:                     }))
+16677:                     .child(
+16678:                         div()
+16679:                             .flex_none()
+16680:                             .w(px(26.0))
+16681:                             .h(px(26.0))
+16682:                             .items_center()
+16683:                             .justify_center()
+16684:                             .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+16685:                     )
+16686:                     .child(card_text)
+16687:                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+16688:             );
+
+## more card and browser menu action — rust/apps/dsh-gpui/src/main.rs:16689-16813
+16689:             let mut more_card = div()
+16690:                 .id("guide-entry-more-tools")
+16691:                 .relative()
+16692:                 .flex()
+16693:                 .items_center()
+16694:                 .gap(px(14.0))
+16695:                 .w(px(380.0))
+16696:                 .max_w_full()
+16697:                 .min_h(px(56.0))
+16698:                 .px(px(20.0))
+16699:                 .py(px(14.0))
+16700:                 .overflow_hidden()
+16701:                 .rounded(px(radius::XL))
+16702:                 .border(px(0.5))
+16703:                 .border_color(p.alias_border_l3)
+16704:                 .bg(if self.right_more_menu_open {
+16705:                     p.alias_interactive_bg_hover
+16706:                 } else {
+16707:                     p.alias_bg_layer_1
+16708:                 })
+16709:                 .cursor_pointer()
+16710:                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16711:                 .on_click(cx.listener(|this, _, _, cx| {
+16712:                     cx.stop_propagation();
+16713:                     this.right_more_menu_open = !this.right_more_menu_open;
+16714:                     cx.notify();
+16715:                 }))
+16716:                 .child(
+16717:                     div()
+16718:                         .flex_none()
+16719:                         .w(px(26.0))
+16720:                         .h(px(26.0))
+16721:                         .items_center()
+16722:                         .justify_center()
+16723:                         .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
+16724:                 )
+16725:                 .child(
+16726:                     div()
+16727:                         .flex()
+16728:                         .flex_col()
+16729:                         .flex_1()
+16730:                         .min_w_0()
+16731:                         .gap(px(3.0))
+16732:                         .child(
+16733:                             div()
+16734:                                 .text_size(px(14.0))
+16735:                                 .line_height(px(19.6))
+16736:                                 .text_color(p.alias_label_primary)
+16737:                                 .truncate()
+16738:                                 .child(sidebar_copy(cx, "tab.guide.more", &[])),
+16739:                         ),
+16740:                 );
+16741:             if self.right_more_menu_open {
+16742:                 let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+16743:                 let shell = cx.entity();
+16744:                 let menu_action: entry_customization::MenuAction =
+16745:                     Rc::new(move |_, action, window, cx| {
+16746:                         let _ = shell.update(cx, |this, cx| {
+16747:                             this.right_more_menu_open = false;
+16748:                             match action {
+16749:                                 entry_customization::Action::Open(id) => {
+16750:                                     if id.starts_with("terminal:") {
+16751:                                         this.open_terminal(None, window, cx);
+16752:                                     } else if id.starts_with("browser:") {
+16753:                                         this.open_browser_page();
+16754:                                     }
+16755:                                 }
+16756:                                 entry_customization::Action::Pin(id) => {
+16757:                                     this.right_unpinned_guide_entries.remove(id);
+16758:                                 }
+16759:                                 entry_customization::Action::Browse => {
+16760:                                     this.sidebar_state
+16761:                                         .select_panel(sidebar_shell::FIXED_PANEL_ID);
+16762:                                 }
+16763:                                 entry_customization::Action::Create => {
+16764:                                     this.start_rightbar_creator_draft(cx);
+16765:                                 }
+16766:                             }
+16767:                             cx.notify();
+16768:                         });
+16769:                     });
+16770:                 let secondary_ink = p.alias_label_secondary;
+16771:                 let entry_icon = move |request: EntryIconRequest<'_>| {
+16772:                     icon("plugin-pinwheel-outline")
+16773:                         .size(request.size as f32)
+16774:                         .color(secondary_ink)
+16775:                         .into_any_element()
+16776:                 };
+16777:                 let content = entry_customization::menu_content(
+16778:                     EntryRegion::Rightbar,
+16779:                     &menu_entries,
+16780:                     true,
+16781:                     cx.global::<Catalog>().locale(),
+16782:                     &entry_icon,
+16783:                     menu_action,
+16784:                     cx,
+16785:                 );
+16786:                 more_card = more_card.child(gpui::deferred(
+16787:                     div()
+16788:                         .id("right-guide-more-menu")
+16789:                         .absolute()
+16790:                         .top(relative(1.0))
+16791:                         .right_0()
+16792:                         .mt(px(4.0))
+16793:                         .child(
+16794:                             div()
+16795:                                 .min_w(px(380.0))
+16796:                                 .max_w(px(480.0))
+16797:                                 .p(px(4.0))
+16798:                                 .rounded(px(radius::LG))
+16799:                                 .bg(p.specific_menu)
+16800:                                 .shadow_lg()
+16801:                                 .child(content),
+16802:                         )
+16803:                         .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16804:                             this.right_more_menu_open = false;
+16805:                             cx.notify();
+16806:                         })),
+16807:                 ));
+16808:             }
+16809:             guide = guide.child(more_card);
+16810:             // Oracle `.guide::after`: a collapsible tenth-height trailing
+16811:             // basis lifts the centred capsule chain by five percent of the pane.
+16812:             guide = guide.child(div().flex_shrink().h(relative(0.10)));
+16813:             body = body.child(guide);
+
+## open_dock_page — rust/apps/dsh-gpui/src/main.rs:14098-14131
+14098:     fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+14099:         let existing = [&self.terminal_sidebar.layout.primary]
+14100:             .into_iter()
+14101:             .chain(self.terminal_sidebar.layout.secondary.iter())
+14102:             .chain(self.terminal_sidebar.layout.floating.values())
+14103:             .flat_map(|pane| pane.tabs.iter())
+14104:             .find(|tab| tab.id == kind)
+14105:             .map(occurrence_key);
+14106:         if let Some(key) = existing {
+14107:             self.select_terminal_tab(&key);
+14108:             self.terminal_sidebar.layout.expanded = true;
+14109:             self.terminal_sidebar.hidden = false;
+14110:             return key;
+14111:         }
+14112:         let guide_key = self
+14113:             .active_right_tab()
+14114:             .filter(|tab| tab.guide)
+14115:             .map(|tab| occurrence_key(&tab));
+14116:         let content = uuid::Uuid::new_v4().to_string();
+14117:         let key = self.terminal_sidebar.open_content(
+14118:             kind,
+14119:             Some(format!("sidebar://{kind}/{content}")),
+14120:             Some(content),
+14121:             Some(title),
+14122:         );
+14123:         if let Some(guide_key) = guide_key {
+14124:             self.terminal_sidebar.close(&guide_key);
+14125:             self.terminal_sidebar.layout.expanded = true;
+14126:             self.terminal_sidebar.hidden = false;
+14127:             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+14128:         }
+14129:         key
+14130:     }
+14131: 
+
+## toggle-files bindings — rust/apps/dsh-gpui/src/main.rs:21268-21299
+21268:         KeyBinding::new("secondary-n", NewSession, None),
+21269:         KeyBinding::new("tab", FocusNext, None),
+21270:         KeyBinding::new("shift-tab", FocusPrevious, None),
+21271:         KeyBinding::new("secondary-j", ToggleTerminal, None),
+21272:         KeyBinding::new("ctrl-`", NewTerminal, None),
+21273:         KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21274:         KeyBinding::new("cmd-q", Quit, None),
+21275:     ]
+21276: }
+21277: 
+21278: fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+21279:     let mut bindings = Vec::new();
+21280:     if command_keys {
+21281:         bindings.extend([
+21282:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21283:             KeyBinding::new("secondary-n", NewSession, None),
+21284:         ]);
+21285:     }
+21286:     bindings.extend([
+21287:         KeyBinding::new("tab", FocusNext, None),
+21288:         KeyBinding::new("shift-tab", FocusPrevious, None),
+21289:     ]);
+21290:     if command_keys {
+21291:         bindings.extend([
+21292:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21293:             KeyBinding::new("secondary-t", NewTerminal, None),
+21294:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21295:         ]);
+21296:     }
+21297:     bindings.push(KeyBinding::new("cmd-q", Quit, None));
+21298:     bindings
+21299: }

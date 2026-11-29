@@ -1,0 +1,9 @@
+{
+  "attempted_at": "2026-11-29T06:41:17.531830Z",
+  "lock_path": "/tmp/dsh46-runtime-lock",
+  "attempt": "os.mkdir",
+  "lane": "attachment-picker-chips",
+  "pid": 70657,
+  "acquired": false,
+  "owner": "lane=right-sidebar-start-cards-residual\npid=51054\nacquired=2026-11-29T06:40:32Z\n"
+}

@@ -1,0 +1,36 @@
+  1000	      expect(b.requestDraftInitialization).toHaveBeenCalledExactlyOnceWith(
+  1001	        b.sessions.retained[0]!.reference.binding, expected,
+  1002	      )
+  1003	      expect(b.requestDraftInitialization.mock.calls[0]![1]).not.toBe(options)
+  1004	    })
+  1005	
+  1006	    it.each(['workspace', 'session', 'panel', 'disposal'] as const)(
+  1007	      'never initializes a pending target superseded by %s', async (kind) => {
+  1008	        const b = bench({ workspaces: workspaceState([workspace('a'), workspace('b')]) })
+  1009	        const created = Promise.withResolvers<SessionId>()
+  1010	        b.sessions.create.mockReturnValueOnce(created.promise)
+  1011	        const opening = vi.spyOn(b.uiWorkspace, 'openWorkspace')
+  1012	        b.uiWorkspace.startSession(wid('a'), { prompt: 'late draft' })
+  1013	        const completion = lastOpening(opening)
+  1014	        expect(b.sessions.create).toHaveBeenCalledOnce()
+  1015	        expect(b.requestDraftInitialization).not.toHaveBeenCalled()
+  1016	
+  1017	        if (kind === 'workspace') {
+  1018	          b.uiWorkspace.startSession(wid('b'), { prompt: 'chosen draft' })
+  1019	          await lastOpening(opening)
+  1020	        } else if (kind === 'session') b.uiWorkspace.openSession(sid('chosen'))
+  1021	        else if (kind === 'panel') b.layout.selectPanel('other-panel' as MainPanelId)
+  1022	        else await b.ctx.fiber.dispose()
+  1023	        created.resolve(sid('late'))
+  1024	        await completion
+  1025	
+  1026	        expect(b.sessions.retained.some(item => item.reference.sessionId === sid('late'))).toBe(false)
+  1027	        expect(b.sessions.binding).not.toHaveBeenCalledWith(sid('late'))
+  1028	        if (kind === 'workspace') {
+  1029	          expect(b.requestDraftInitialization).toHaveBeenCalledExactlyOnceWith(
+  1030	            b.sessions.retained[0]!.reference.binding, { prompt: 'chosen draft' },
+  1031	          )
+  1032	        } else expect(b.requestDraftInitialization).not.toHaveBeenCalled()
+  1033	        expect(b.notify).not.toHaveBeenCalled()
+  1034	      },
+  1035	    )

@@ -1,0 +1,106 @@
+[
+  {
+    "area": "Pathful desktop picker classification/reference insertion",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-001",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Live File row availability and picker gate",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-002",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Continuable-subagent inline image drafts",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-003",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Upload progress/ready/error repaint invalidation",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-004",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Retry operation identity/stale progress guard",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-005",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Admission failure for non-ready image upload",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-006",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Pending echo/admission ownership lifecycle",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-007",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Session prompt/cancel exact access chrome",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-008",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "File row localization/icon/section parity",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-009",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Refusal tooltip click/tap pinning",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-010",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Image preview focus/Tab trap",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-011",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Session-scoped upload access lookup",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-012",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  },
+  {
+    "area": "Non-continuable subagent intake admission",
+    "oracle": "pass",
+    "candidate": "fail",
+    "defect": "APC-013",
+    "fleet45_overlap": "residual",
+    "result": "fail"
+  }
+]

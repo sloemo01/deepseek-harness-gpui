@@ -1,0 +1,105 @@
+{
+  "generated_at": "2026-11-29T06:41:04.719650Z",
+  "rows": [
+    {
+      "check": "runtime manifest candidate exact",
+      "result": "pass",
+      "evidence": "binary-verification.txt; candidate_commit and validation_head exactly 31fa71b4669701467269b310d760e99e69779a77; built_at 2026-11-29T06:28:47.371348+00:00"
+    },
+    {
+      "check": "binary sha256/size freshness",
+      "result": "pass",
+      "evidence": "binary-verification.txt; both hashes and sizes exactly match manifest"
+    },
+    {
+      "check": "runtime serialized interaction",
+      "result": "not-run-lock-contended",
+      "evidence": "runtime-lock-contention.json; five atomic mkdir attempts found other lane owners; no process launched and no lock stolen"
+    },
+    {
+      "check": "sidebarFiles dictionaries oracle parity",
+      "result": "pass",
+      "evidence": "sidebar-files-locale-diff.json: 424 oracle keys/424 Rust keys per aggregate totals, zero missing/extra/mismatched across zh/en/ja/es/fr/de/ru/pt"
+    },
+    {
+      "check": "raw locale keys in renderable file-search copy",
+      "result": "pass",
+      "evidence": "rendered-key-scan.json: zero missing dictionary keys for direct and dynamic renderable keys; raw-key fallback not reachable for those keys"
+    },
+    {
+      "check": "empty-search omission explanations integrated",
+      "result": "fail",
+      "evidence": "D2; main never calls set_search_omissions"
+    },
+    {
+      "check": "independent incomplete surface",
+      "result": "fail",
+      "evidence": "D3; incomplete merged into truncation"
+    },
+    {
+      "check": "localized failure plus retry integrated",
+      "result": "fail",
+      "evidence": "D4; raw workspace_error rendered; RetrySearch unhandled"
+    },
+    {
+      "check": "localized dock tab title",
+      "result": "fail",
+      "evidence": "D5; hardcoded \"Files\""
+    },
+    {
+      "check": "per-directory listing states integrated",
+      "result": "fail",
+      "evidence": "D6; set_directory_state never called"
+    },
+    {
+      "check": "noWorkspace localized state",
+      "result": "fail",
+      "evidence": "D7; no render path"
+    },
+    {
+      "check": "oracle result-count semantics",
+      "result": "fail",
+      "evidence": "D8; file-only count"
+    },
+    {
+      "check": "oracle fallback/interpolation semantics",
+      "result": "fail-latent",
+      "evidence": "D9"
+    },
+    {
+      "check": "nested row fill geometry",
+      "result": "fail",
+      "evidence": "D10"
+    },
+    {
+      "check": "Unicode natural sibling collation",
+      "result": "fail",
+      "evidence": "D11; numeric file2/file10 subcase passes but accented collation fails"
+    },
+    {
+      "check": "ripgrep backend contract",
+      "result": "fail",
+      "evidence": "D12"
+    },
+    {
+      "check": "search pending status",
+      "result": "fail",
+      "evidence": "D13"
+    },
+    {
+      "check": "Unicode highlight ranges",
+      "result": "fail",
+      "evidence": "D14 panic/mis-highlight probe"
+    },
+    {
+      "check": "refresh keeps settled rows",
+      "result": "fail",
+      "evidence": "D15"
+    },
+    {
+      "check": "fleet45 hardcoded context-menu file-operation strings",
+      "result": "stale-as-evidence",
+      "evidence": "active context menu no longer contains those actions; D5 remains narrowed to dock title"
+    }
+  ]
+}

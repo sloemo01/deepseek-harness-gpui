@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-11-29T06:42:11.800930Z",
+  "columns": [
+    "surface_or_edge",
+    "oracle_expectation",
+    "candidate_finding_at_31fa71b",
+    "status",
+    "fleet45_overlap"
+  ],
+  "rows": [
+    [
+      "trivial glob/grep execution through production hybrid/GPUI runtime",
+      "packaged ripgrep spawn through ctx.subprocess.spawn",
+      "no functional subprocess bridge/projection",
+      "fail",
+      "residual D9"
+    ],
+    [
+      "tool/result.meta for glob",
+      "shape paths, paths/truncated/total",
+      "mirror and narrow native registration hard-code presentation_meta None",
+      "fail",
+      "residual D1"
+    ],
+    [
+      "tool/result.meta for grep",
+      "shape matches, files/truncated/total",
+      "mirror and narrow native registration hard-code presentation_meta None",
+      "fail",
+      "residual D1"
+    ],
+    [
+      "presenters/concurrency",
+      "oracle presenters and isConcurrencySafe survive registration",
+      "mirror drops all; narrow native registration has concurrency but no presenters/meta",
+      "fail",
+      "residual D1"
+    ],
+    [
+      "session wire envelope if meta exists",
+      "root data.meta preserved in tool/result",
+      "composer preserves existing output meta at composer.rs:259-260",
+      "pass-static",
+      "unchanged pass; end-to-end still fails due D1"
+    ],
+    [
+      "over-cap glob recovery",
+      "complete sorted result spill + locator footer",
+      "post-execute isolated; no equivalent native listener",
+      "fail",
+      "residual D2"
+    ],
+    [
+      "over-cap grep recovery",
+      "complete formatted result spill + locator footer",
+      "post-execute isolated; no equivalent native listener",
+      "fail",
+      "residual D2"
+    ],
+    [
+      "production native registration/config/prompt",
+      "unconditional native product registration",
+      "explicit legacy admission and no native factory; narrow web smoke backend not production plugin surface",
+      "fail",
+      "residual D3"
+    ],
+    [
+      "over-cap glob sample order",
+      "grouped by top-level entry",
+      "interleaved round-robin order",
+      "fail",
+      "residual D4"
+    ],
+    [
+      "timeout/cancellation",
+      "SEARCH_ABORTED, signal-aware bounded subprocess",
+      "blocking output(), no signal/timeout/grace",
+      "fail",
+      "residual D5"
+    ],
+    [
+      "ripgrep binary",
+      "packaged @vscode/ripgrep",
+      "host rg/DSH_RG_PATH in native port",
+      "fail",
+      "residual D5"
+    ],
+    [
+      "Unicode literal argv",
+      "ASCII-only pruning predicate",
+      "Unicode alphanumeric pruning predicate",
+      "fail",
+      "residual D6"
+    ],
+    [
+      "malformed JSON scalar / non-u64 lines",
+      "oracle error/acceptance edges",
+      "scalar skipped; fractional/negative rejected",
+      "fail",
+      "residual D7"
+    ],
+    [
+      "basic cwd/worktree-relative display",
+      "live session cwd and toWorkdirRelative display",
+      "basic path projection plausible statically, but coordination defective",
+      "partial-static",
+      "residual D10"
+    ],
+    [
+      "worktree cleanup access lock",
+      "working-directory/access listener coordinates ensure/set",
+      "private mirror service/worker-local listeners/direct native cwd cannot coordinate",
+      "fail",
+      "residual D10"
+    ],
+    [
+      "search metadata narrowing",
+      "strict shape narrowing",
+      "u127a/cards.rs narrowing close/oracle-equivalent when metadata exists",
+      "pass-static",
+      "unchanged pass; metadata absent due D1"
+    ],
+    [
+      "search card visuals/interactions",
+      "summary/copy/collapse/expand/head-tail",
+      "simple list; wrong grep shown count; missing interactions",
+      "fail",
+      "residual D8"
+    ]
+  ]
+}

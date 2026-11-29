@@ -1,0 +1,72 @@
+[
+  {
+    "surface": "commands/list desktop host endpoint",
+    "candidate_static": "pass",
+    "fleet45_classification": "still fixed",
+    "evidence": "backend.rs:5426-5435 registers commands/list; desktop_remote.rs:709-724 derives owner routes from dispatcher inventory",
+    "runtime": "blocked-lock"
+  },
+  {
+    "surface": "commands/execute desktop host endpoint",
+    "candidate_static": "pass",
+    "fleet45_classification": "still fixed",
+    "evidence": "backend.rs:626-663 registers commands/execute; backend.rs:3284-3319 executes through backend CommandRuntime",
+    "runtime": "blocked-lock"
+  },
+  {
+    "surface": "first-party command registry/catalog composition",
+    "candidate_static": "pass",
+    "fleet45_classification": "still fixed",
+    "evidence": "backend.rs:3167-3174 composes CommandRuntime; command_handlers.rs:763-828 matches six oracle registrations",
+    "runtime": "blocked-lock"
+  },
+  {
+    "surface": "installed-plugin ctx.commands.register mirroring",
+    "candidate_static": "fail",
+    "fleet45_classification": "residual PIR-D1",
+    "evidence": "exact candidate git grep command|Command in rust/crates/cordis/src/js_bridge/mod.rs: zero hits; captures/mirror cover tools/prompt/web/llm only",
+    "runtime": "not viable without mirror"
+  },
+  {
+    "surface": "installed/legacy plugin ctx.tools.register reaching production model registry",
+    "candidate_static": "fail",
+    "fleet45_classification": "residual PIR-D2",
+    "evidence": "backend default legacy_tools None at backend.rs:1526-1535; production desktop uses BrowserBackend::open at desktop_remote.rs:678; desktop.rs:168-190 extracts llm/default-model/presets but no tools registry",
+    "runtime": "statically decisive"
+  },
+  {
+    "surface": "plugin_manager model tool in active GPUI model registry",
+    "candidate_static": "fail",
+    "fleet45_classification": "residual PIR-D3",
+    "evidence": "zero plugin_manager/PluginManagerTool mentions in active backend/session-controller/core tools; registry at backend.rs:3106-3120 receives bash/jobs/file only",
+    "runtime": "statically decisive"
+  },
+  {
+    "surface": "plugin_manager authorization adapter",
+    "candidate_static": "fail",
+    "fleet45_classification": "residual PIR-D4",
+    "evidence": "only trait/wrapper/key/consumption in u094c/tools.rs:382-522; no provider implementation; execute returns authorization_unavailable at lines 445-447",
+    "runtime": "masked by active registry absence"
+  },
+  {
+    "surface": "pluginManager/* UI Remote namespace",
+    "candidate_static": "pass",
+    "fleet45_classification": "still pass",
+    "evidence": "15 methods exact-order equal; manager.rs:2216-2232 vs oracle @Remote order",
+    "runtime": "blocked-lock"
+  },
+  {
+    "surface": "chat-visible command lifecycle state mapping",
+    "candidate_static": "partial-pass",
+    "fleet45_classification": "still pass for mapping",
+    "evidence": "u115a/transcript.rs:385-390 and 719-727 map absent/success/failure to running/ok/error and carry multiline body",
+    "runtime": "blocked-lock"
+  },
+  {
+    "surface": "chat command multiline disclosure/visual parity",
+    "candidate_static": "fail",
+    "fleet45_classification": "residual PIR-D5 (reported new in fleet45)",
+    "evidence": "u126a render_command_node_view has exactly one reference (declaration); live GPUI uses u115a at main.rs:20259-20266 and u115a always appends body at transcript.rs:1189-1198 without disclosure",
+    "runtime": "blocked-lock"
+  }
+]

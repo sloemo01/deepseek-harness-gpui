@@ -1,0 +1,60 @@
+--- rust/crates/client/connection/src/host.rs:208-242 at 31fa71b4669701467269b310d760e99e69779a77 ---
+208:     /// Verify credentials without applying a source policy. The first live
+209:     /// Peer wins; provider failures are logged and produce 503 when no later
+210:     /// provider succeeds.
+211:     pub fn authenticate(&self, request: &ConnectionTrustRequest) -> HostPeerAdmission {
+212:         if self.disposed.load(Ordering::SeqCst) || request.aborted || request.socket_destroyed {
+213:             return HostPeerAdmission::Rejection(401);
+214:         }
+215:         let mut failed = false;
+216:         for entry in self
+217:             .providers
+218:             .lock()
+219:             .expect("connection authentication poisoned")
+220:             .clone()
+221:         {
+222:             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+223:                 entry.provider.authenticate(request)
+224:             }));
+225:             let result = match result {
+226:                 Ok(result) => result,
+227:                 Err(_) => Err("provider panicked".to_owned()),
+228:             };
+229:             if self.disposed.load(Ordering::SeqCst) || request.aborted || request.socket_destroyed {
+230:                 return HostPeerAdmission::Rejection(401);
+231:             }
+232:             match result {
+233:                 Ok(Some(peer)) if peer.is_live() => return HostPeerAdmission::Peer(peer),
+234:                 Ok(Some(_)) | Ok(None) => {}
+235:                 Err(error) => {
+236:                     tracing::warn!("Connection authentication provider failed: {error}");
+237:                     failed = true;
+238:                 }
+239:             }
+240:         }
+241:         HostPeerAdmission::Rejection(if failed { 503 } else { 401 })
+242:     }
+--- rust/crates/client/connection/src/host.rs:326-348 at 31fa71b4669701467269b310d760e99e69779a77 ---
+326:     /// Compose the oracle `webserver/authorize` bail listener on one native
+327:     /// WebServer. Anonymous admission still passes the active source checks;
+328:     /// required admission must produce a live Peer.
+329:     pub fn install_webserver_admission(
+330:         self: &Arc<Self>,
+331:         webserver: &Arc<WebServer>,
+332:     ) -> dsh_host_webserver::units::u007c::RegistrationGuard {
+333:         let connection = self.clone();
+334:         let server = webserver.clone();
+335:         webserver.on_authorize(Arc::new(move |request, policy| {
+336:             let facts = trust_request_from_web(request);
+337:             if !connection.is_trusted(&facts, Some(server.host()), server.protocol()) {
+338:                 return Some(WebAdmission::deny(403));
+339:             }
+340:             if policy == WebAuthPolicy::Anonymous {
+341:                 return Some(WebAdmission::allow(None));
+342:             }
+343:             match connection.admit(&facts, Some(server.host()), server.protocol()) {
+344:                 HostPeerAdmission::Peer(peer) => Some(WebAdmission::allow(Some(peer.web_peer()))),
+345:                 HostPeerAdmission::Rejection(status) => Some(WebAdmission::deny(status)),
+346:             }
+347:         }))
+348:     }

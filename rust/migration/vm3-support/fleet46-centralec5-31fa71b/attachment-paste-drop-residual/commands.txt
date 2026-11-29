@@ -1,0 +1,11 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-paste-drop-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+find /Users/devin/dsh-fleet46-runtime -maxdepth 2 -type f -perm +111 -ls
+cat fleet45-central028-94dca89/attachment-paste-drop-residual/result.json
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/attachment/attachment-local rust/apps/dsh-gpui rust/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <paste/drop/intake patterns> 31fa71b4669701467269b310d760e99e69779a77 -- rust/...
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:<exact source files> | nl -ba | sed -n <evidence ranges>
+nl -ba ~/.cargo/registry/src/.../gpui-0.2.2/src/{platform.rs,platform/mac/platform.rs,elements/div.rs}
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle files> | sed -n <evidence ranges>
+python3 /tmp/build_ap_artifacts.py
+if [ -d /tmp/dsh46-runtime-lock ]; then cat /tmp/dsh46-runtime-lock/owner; fi

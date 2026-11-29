@@ -1,0 +1,53 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet45_to_candidate_relevant_file_equality": "static/file-equality-fleet45-to-candidate.json; all non-shell cancellation/queue/input object files byte-identical; rust/apps/dsh-gpui/src/main.rs differs because integration/visual parity work, but the cancellation failure path and InputBarFacts toast suppression below are still explicit exact-source code.",
+  "generated_at": "2026-11-29T06:36:40.054314Z",
+  "mechanical_checks": [
+    {
+      "candidate": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:179 uses facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "check": "primary stop derivation parity",
+      "note": "Rust boolean blocked is the projected presence fact; shape matches stop availability.",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376 uses running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "result": "pass"
+    },
+    {
+      "candidate": "input_bar.rs:730-731 emits InputBarEvent::Stop when decision.primary_stops; main.rs:5067 routes InputBarEvent::Stop to stop_composer",
+      "check": "primary click dispatches Stop",
+      "oracle": "InputBar.tsx:395-398 invokes stopAction when primaryStops",
+      "result": "pass"
+    },
+    {
+      "candidate": "input_bar.rs:1211 emits InputBarEvent::Stop from independent control",
+      "check": "independent stop control parity",
+      "oracle": "InputBar.tsx independent stop action excerpt in static/oracle-inputbar.txt",
+      "result": "pass"
+    },
+    {
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 stores prompt_error op Stop and marks dirty",
+      "check": "object cancellation stores promptError on failure",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:383-386 stores promptError op stop and marks dirty",
+      "result": "pass"
+    },
+    {
+      "candidate": "commands.rs:873 -> live.rs:297 -> core agent live.rs:983-1005 with keep_inbox true; regression test live.rs:1550",
+      "check": "host cancellation preserves inbox",
+      "oracle": "packages/api/session-controller/src/commands.ts:523-541 uses keepInbox: true",
+      "result": "pass"
+    },
+    {
+      "candidate": "git grep exact candidate over rust/apps has no prompt_error/promptError consumer (static/negative-grep-rust-apps-prompt-error.txt); main.rs:19122-19123 hardcodes notice=None and toast=None even though prompt_error.rs implements oracle copy",
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "oracle": "InputBar.tsx:71 reads promptError, 131-141 derives copy, 439-447 renders keyed Toast",
+      "result": "fail"
+    },
+    {
+      "candidate": "main.rs:13717-13726 writes cancellation failure into runtime.error; main.rs:19318-19320 reads runtime_error; main.rs:20019-20024 appends Row::Error",
+      "check": "cancellation failure does not become durable transcript row",
+      "oracle": "apply.ts:262-266 swallows cancel rejection because promptError is the surface; service.ts:553-558 documents failure surface and queue preservation",
+      "result": "fail"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_conclusion": "SCC-1 is residual at exact candidate: stop/cancel failures still bypass the oracle promptError composer toast and are routed into the shell transcript error-row channel."
+}

@@ -1,0 +1,36 @@
+## main transcript/view integration grep
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:108:    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:19827:            let browser_rows = browser_rows_tail_within(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:19869:            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+
+## transcript settings grep in main
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5827:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5829:                        ("collapseTiming", timing.as_str())
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5832:                        ("foldedReplies", replies.as_str())
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7477:            self.setting("ui-chat", "transcriptView")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7482:            .setting("ui-chat", "collapseTiming")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7487:            .setting("ui-chat", "foldedReplies")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7606:            self.setting("ui-chat", "transcriptView")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7611:            .setting("ui-chat", "collapseTiming")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7616:            .setting("ui-chat", "foldedReplies")
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:8487:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## process group implementation grep in ui-chat
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:51:    ToggleProcessGroup(String),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:82:        ChatGesture::ToggleProcessGroup(key) => {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:974:fn process_group_row(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1012:            toggle_dispatch(ChatGesture::ToggleProcessGroup(key.clone()), window, cx)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1395:        render_chat_node_with_process(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1410:fn render_chat_node_with_process(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1451:pub fn render_chat_node_with_state(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1459:    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1463:pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1464:    render_chat_node_with_state(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1810:pub fn render_chat(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/units/u115a/view.rs:1871:                        seat = seat.child(process_group_row(
+
+## browser_detail references
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/leptos.rs:342:        let input = crate::browser_detail::BashRowInput {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/leptos.rs:360:        let view = crate::browser_detail::bash_row_view(&input);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/leptos.rs:361:        let mut row = crate::browser_detail::bash_row_component(&view, false, true);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-chat/src/lib.rs:8:pub mod browser_detail;

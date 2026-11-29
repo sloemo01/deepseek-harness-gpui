@@ -1,0 +1,18 @@
+rust/apps/dsh-gpui/src/main.rs:20012-20028 at 31fa71b4669701467269b310d760e99e69779a77
+ 20012	                };
+ 20013	                compaction_bindings.push(Some(CompactionRowBinding {
+ 20014	                    available,
+ 20015	                    interaction,
+ 20016	                    open,
+ 20017	                }));
+ 20018	            }
+ 20019	            if let Some(error) = runtime_error {
+ 20020	                transcript_rows.push(Row::Error {
+ 20021	                    seq: 0,
+ 20022	                    text: error,
+ 20023	                });
+ 20024	                compaction_bindings.push(None);
+ 20025	            }
+ 20026	            let workflow_rows: Vec<_> = workflow_nodes
+ 20027	                .iter()
+ 20028	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())

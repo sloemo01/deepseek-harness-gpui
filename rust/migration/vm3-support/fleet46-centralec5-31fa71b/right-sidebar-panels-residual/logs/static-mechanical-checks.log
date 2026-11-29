@@ -1,0 +1,46 @@
+# exact candidate mechanical greps
+2026-11-29T06:36:08Z
+## browser production access
+## browser frame consumer
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:58:pub struct BrowserRenderRequest {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:22:    BrowserAddressState, BrowserFrameState, BrowserLoadError, BrowserRenderRequest,
+## integrated missing terminal
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:28:    MissingTerminal,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:38:            Self::MissingTerminal => "missingTerminal",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:299:        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",
+## shortcut bindings
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:866:        ToggleFiles,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:873:        NewTerminal,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:9783:    fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:13786:    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21272:        KeyBinding::new("ctrl-`", NewTerminal, None),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21273:        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21293:            KeyBinding::new("secondary-t", NewTerminal, None),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21294:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+## unavailable integrated refs
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:16360:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:16372:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),

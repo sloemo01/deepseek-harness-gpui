@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary, URLs, whitespace)",
+    "status": "pass",
+    "evidence": "u141b trigger unit blob hash is byte-identical to fleet45 (6e787d...) and mirrors oracle detect semantics."
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass",
+    "evidence": "main.rs:13259-13262 filters input-bearing rows outside leading position; oracle service.ts:250."
+  },
+  {
+    "surface": "empty-query usage ordering for rows that exist",
+    "status": "partial",
+    "evidence": "main.rs:13304-13320 implements file/goal/plan/feedback then compact/permission/model/export ordering, but model cannot be produced and canonical renamed rows/skills do not follow oracle semantics."
+  },
+  {
+    "surface": "typed query searches name/label and excludes description",
+    "status": "partial",
+    "evidence": "main.rs:13294-13302 key selection matches service.ts:251 structurally, but ordering fails SLASH-CATALOG-006."
+  },
+  {
+    "surface": "empty/no-match menu closure",
+    "status": "pass-with-residual",
+    "evidence": "main.rs:19195-19197 closes when combined rows are empty; independent generation semantics remain SLASH-CATALOG-010."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "two skeleton bars exist in command_menu_overlay but are aggregate rather than per-source."
+  },
+  {
+    "surface": "catalog contents: host + skill + client contributions",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-001 and SLASH-CATALOG-005."
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "partial",
+    "evidence": "typed resolution exists through definitionId; canonical presentation/ordering/icons still fail as SLASH-CATALOG-003."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-008."
+  },
+  {
+    "surface": "popupSelect product integration and states",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-002. Separate permission/model composer seats are not slash popupSelect integration."
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "SLASH-CATALOG-011 fixed structurally in ui-commands core but unreachable in product; shared ranking mismatch remains SLASH-CATALOG-006."
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-009."
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-004."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "pending-lock",
+    "evidence": "runtime_probe.py is waiting for atomic mkdir /tmp/dsh46-runtime-lock; no dsh/dsh-gpui process launched by this lane yet. This entry is updated before final result."
+  }
+]

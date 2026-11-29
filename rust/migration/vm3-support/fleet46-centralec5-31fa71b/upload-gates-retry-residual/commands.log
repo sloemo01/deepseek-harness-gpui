@@ -1,0 +1,4 @@
+2026-11-29T06:38:34Z mkdir artifact dirs
+2026-11-29T06:38:34Z shasum/stat runtime binaries into runtime-verify.txt
+2026-11-29T06:38:34Z python3 /tmp/f46_make_static.py (exact git show candidate/oracle extraction)
+2026-11-29T06:38:34Z copied and adapted fleet45 driver scripts; launching python3 driver/runtime_smoke.py waits for /tmp/dsh46-runtime-lock

@@ -1,0 +1,21 @@
+$ git grep sandbox_permissions|justification candidate -- rust/apps/web/src/backend.rs rust/crates/fs/tool-fs/src/units/u107a
+$ git grep oracle guidance candidate backend/composer
+$ git grep truncatedByBytes candidate fs/backend
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:1806:                "truncatedByBytes":{"type":"boolean"}
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:1818:                    truncated_by_bytes: value
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:1819:                        .get("truncatedByBytes")
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:52:    #[serde(rename = "truncatedByBytes", default, skip_serializing_if = "is_false")]
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:53:    pub truncated_by_bytes: bool,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:138:        truncated_by_bytes: window.truncated_by_bytes,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:147:            truncated_by_bytes: window.truncated_by_bytes,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:96:    pub truncated_by_bytes: bool,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:104:    pub truncated_by_bytes: bool,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:112:    truncated_by_bytes: bool,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:116:    !acc.truncated_by_bytes
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:130:        acc.truncated_by_bytes = true;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:224:    if !acc.truncated_by_bytes
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:239:        truncated_by_bytes: acc.truncated_by_bytes,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:250:    let footer = if outcome.truncated_by_bytes {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/text.rs:453:                    truncated_by_bytes: false,
+$ git diff relevant fleet45 candidate
+M	rust/apps/web/src/backend.rs

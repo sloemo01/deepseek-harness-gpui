@@ -1,0 +1,19 @@
+Exact candidate grep: deliver_settlement/JobEventFilter/attach_controller/SystemPrompt/subscribe in production files
+
+--- backend.rs ---
+2848:         let subscription = jobs.registry().subscribe(
+2850:             dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+2931:         self.inner.events.subscribe()
+3112:         let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+3589:         let mut receiver = self.control_events.subscribe();
+4215:         let mut receiver = self.workspace_events.subscribe();
+4870:         let mut receiver = self.session_events.subscribe();
+8694:         let controller = jobs.registry().attach_controller(None, "tool-jobs");
+
+--- desktop.rs ---
+(no matches)
+
+--- desktop_remote.rs ---
+(no matches)
+
+Interpretation: backend.rs subscription is API/UI event forwarding only; no production direct path invokes ToolJobsController.handle_event/deliver_settlement or installs the jobs prompt.

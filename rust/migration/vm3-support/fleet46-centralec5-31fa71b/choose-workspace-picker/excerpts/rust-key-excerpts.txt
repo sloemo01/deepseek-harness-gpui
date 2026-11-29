@@ -1,0 +1,580 @@
+
+## rust/crates/ui-prelude/src/navigation.rs
+### lines 21-26
+   21	const ROW_GAP: f32 = 2.0;
+   22	pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+   23	pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+   24	const TREE_INDENT: f32 = 12.0;
+   25	const SLOT_WIDTH: f32 = 16.0;
+   26	const SLOT_HEIGHT: f32 = 20.0;
+### lines 299-341
+  299	                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+  300	                    // GPUI also synthesizes a click on Enter/Space key-up.
+  301	                    if event.is_keyboard() {
+  302	                        return;
+  303	                    }
+  304	                    if let Some(index) = this.index_of(&click_id) {
+  305	                        cx.emit(this.rows[index].activation());
+  306	                    }
+  307	                }))
+  308	                .on_key_down(cx.listener(move |this, event, window, cx| {
+  309	                    if focus.is_focused(window) {
+  310	                        this.on_key(&id, event, window, cx);
+  311	                    }
+  312	                }))
+  313	        });
+  314	        let scroller = div()
+  315	            .id("navigation-scroll")
+  316	            .gap(px(if self.mode == NavigationMode::Tree {
+  317	                ROW_GAP
+  318	            } else {
+  319	                0.0
+  320	            }))
+  321	            .pb(px(if self.mode == NavigationMode::Tree {
+  322	                16.0
+  323	            } else {
+  324	                0.0
+  325	            }))
+  326	            .on_scroll_wheel(|_, window, _| window.refresh())
+  327	            .children(rows);
+  328	        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+  329	        match self.mode {
+  330	            NavigationMode::Tree => area,
+  331	            NavigationMode::WorkspacePicker => {
+  332	                area.flex_auto()
+  333	                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+  334	                        * WORKSPACE_CHOICE_HEIGHT))
+  335	            }
+  336	        }
+  337	    }
+  338	}
+  339	
+  340	#[derive(Debug, PartialEq, Eq)]
+  341	enum KeyboardCommand {
+### lines 372-391
+  372	fn keyboard_command(
+  373	    rows: &[NavigationRow],
+  374	    index: usize,
+  375	    mode: NavigationMode,
+  376	    key: &str,
+  377	) -> Option<KeyboardCommand> {
+  378	    use KeyboardCommand::{Emit, Focus};
+  379	
+  380	    let row = rows.get(index)?;
+  381	    match key {
+  382	        "up" if mode == NavigationMode::WorkspacePicker => {
+  383	            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+  384	        }
+  385	        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+  386	        "up" => index.checked_sub(1).map(Focus),
+  387	        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+  388	        "home" => Some(Focus(0)),
+  389	        "end" => Some(Focus(rows.len() - 1)),
+  390	        "enter" | "space" => Some(Emit(row.activation())),
+  391	        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+### lines 410-517
+  410	fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+  411	    let p = cx.theme().palette;
+  412	    let id = match row.id() {
+  413	        NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
+  414	        NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+  415	    };
+  416	    let (padding_left, padding_right, text_size) = match mode {
+  417	        NavigationMode::Tree => (
+  418	            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+  419	                + TREE_INDENT * row.depth() as f32,
+  420	            9.0,
+  421	            sidebar::FONT_SIZE,
+  422	        ),
+  423	        NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
+  424	    };
+  425	    let mut root = div()
+  426	        .id(id)
+  427	        .flex()
+  428	        .flex_none()
+  429	        .w_full()
+  430	        .h(px(mode.row_height()))
+  431	        .items_center()
+  432	        .min_w_0()
+  433	        .rounded(px(radius::MD))
+  434	        .cursor_pointer()
+  435	        .pl(px(padding_left))
+  436	        .pr(px(padding_right))
+  437	        .gap(px(sidebar::LABEL_GAP))
+  438	        .text_color(p.alias_label_primary)
+  439	        .text_size(px(text_size))
+  440	        .line_height(px(20.0))
+  441	        .hover(move |style| style.bg(p.alias_interactive_bg_hover));
+  442	    if row.selected() && mode == NavigationMode::Tree {
+  443	        root = root.bg(p.alias_interactive_bg_hover);
+  444	    }
+  445	
+  446	    match row {
+  447	        NavigationRow::WorkspaceGroup {
+  448	            title,
+  449	            expanded,
+  450	            contains_current,
+  451	            ..
+  452	        } => {
+  453	            let glyph = if *expanded {
+  454	                "folder-open"
+  455	            } else {
+  456	                "folder-close"
+  457	            };
+  458	            let color = if *contains_current {
+  459	                p.alias_state_business_primary
+  460	            } else {
+  461	                p.alias_label_tertiary
+  462	            };
+  463	            let triangle = svg()
+  464	                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+  465	                .size(px(SLOT_WIDTH))
+  466	                .text_color(p.alias_label_tertiary)
+  467	                .with_transformation(Transformation::rotate(radians(if *expanded {
+  468	                    TAU / 4.0
+  469	                } else {
+  470	                    0.0
+  471	                })));
+  472	            let group = "workspace-row";
+  473	            root.group(group)
+  474	                .child(
+  475	                    leading_slot()
+  476	                        .relative()
+  477	                        .child(
+  478	                            div()
+  479	                                .group_hover(group, |style| style.invisible())
+  480	                                .child(icon(glyph).color(color)),
+  481	                        )
+  482	                        .child(
+  483	                            div()
+  484	                                .absolute()
+  485	                                .inset_0()
+  486	                                .flex()
+  487	                                .items_center()
+  488	                                .justify_center()
+  489	                                .invisible()
+  490	                                .group_hover(group, |style| style.visible())
+  491	                                .child(triangle),
+  492	                        ),
+  493	                )
+  494	                .child(truncated(title.clone()).flex_1())
+  495	        }
+  496	        NavigationRow::WorkspaceChoice {
+  497	            title,
+  498	            detail,
+  499	            selected,
+  500	            ..
+  501	        } => root
+  502	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+  503	            .child(
+  504	                div()
+  505	                    .flex()
+  506	                    .flex_1()
+  507	                    .min_w_0()
+  508	                    .items_center()
+  509	                    .gap(px(4.0))
+  510	                    .child(truncated(title.clone()))
+  511	                    .children(detail.clone().map(|detail| {
+  512	                        truncated(detail)
+  513	                            .max_w(relative(0.5))
+  514	                            .text_color(p.alias_label_tertiary)
+  515	                    })),
+  516	            )
+  517	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+
+## rust/crates/ui-prelude/src/panel.rs
+### lines 52-89
+   52	/// Workspace-picker popover chrome. The shell owns its anchor, visibility, and
+   53	/// restoration of focus on close. Supply the choices and optional search/footer.
+   54	pub fn workspace_picker(
+   55	    header: Option<AnyElement>,
+   56	    choices: impl IntoElement,
+   57	    footer: Option<AnyElement>,
+   58	    cx: &App,
+   59	) -> Div {
+   60	    let theme = cx.theme();
+   61	    let p = theme.palette;
+   62	    div()
+   63	        .flex()
+   64	        .flex_col()
+   65	        .w_full()
+   66	        .min_w_0()
+   67	        .max_h_full()
+   68	        .overflow_hidden()
+   69	        .rounded(px(radius::LG))
+   70	        .p(px(4.0))
+   71	        .bg(p.alias_bg_layer_2)
+   72	        .shadow(theme.elevation_prominent(p.alias_border_l1))
+   73	        .children(header.map(|header| div().flex_none().child(header)))
+   74	        .child(
+   75	            div()
+   76	                .flex()
+   77	                .flex_col()
+   78	                .min_h_0()
+   79	                .overflow_hidden()
+   80	                .child(choices),
+   81	        )
+   82	        .children(footer.map(|footer| {
+   83	            div()
+   84	                .flex_none()
+   85	                .border_t(px(0.5))
+   86	                .border_color(p.alias_border_l2)
+   87	                .child(footer)
+   88	        }))
+   89	}
+
+## rust/crates/ui-prelude/src/composer_view.rs
+### lines 52-67
+   52	    placeholder: SharedString,
+   53	    layout: Option<DraftLayout>,
+   54	    mouse_selecting: bool,
+   55	    preferred_x: Option<Pixels>,
+   56	    can_submit: DraftGate,
+   57	    claim_enter: DraftGate,
+   58	    menu_open: DraftGate,
+   59	}
+   60	
+   61	impl ComposerInput {
+   62	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+   63	        Self {
+   64	            draft,
+   65	            focus: cx.focus_handle(),
+   66	            placeholder: placeholder.into(),
+   67	            layout: None,
+### lines 145-207
+  145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+  146	        if menu_open {
+  147	            let menu_key = match key {
+  148	                "up" | "down" | "escape" => Some(key),
+  149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+  150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+  151	                }
+  152	                _ => None,
+  153	            };
+  154	            if let Some(menu_key) = menu_key {
+  155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+  156	                window.prevent_default();
+  157	                cx.stop_propagation();
+  158	                return;
+  159	            }
+  160	        }
+  161	        if key == "escape" {
+  162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+  163	                held: event.is_held,
+  164	                composing: self.draft.is_composing(),
+  165	                control: mods.control,
+  166	                alt: mods.alt,
+  167	                shift: mods.shift,
+  168	                platform: mods.platform,
+  169	            }));
+  170	            window.prevent_default();
+  171	            cx.stop_propagation();
+  172	            return;
+  173	        }
+  174	        let mut overlay_claimed_enter = false;
+  175	        if key == "enter" {
+  176	            let mut gesture = EnterGesture {
+  177	                shift: mods.shift,
+  178	                control: mods.control,
+  179	                command: mods.platform,
+  180	                alt: mods.alt,
+  181	                composing: self.draft.composition_guard(),
+  182	                repeat: event.is_held,
+  183	                ..EnterGesture::default()
+  184	            };
+  185	            if gesture.resolve() == EnterAction::Consume {
+  186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+  187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+  188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+  189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+  190	                }
+  191	            }
+  192	            match gesture.resolve() {
+  193	                EnterAction::Pass => return,
+  194	                EnterAction::Consume => {
+  195	                    if overlay_claimed_enter {
+  196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+  197	                    }
+  198	                }
+  199	                EnterAction::Newline => {
+  200	                    let changed = self.draft.insert("\n");
+  201	                    self.edited(changed, cx);
+  202	                }
+  203	                EnterAction::Submit { modified } => {
+  204	                    cx.emit(ComposerInputEvent::Submit { modified })
+  205	                }
+  206	            }
+  207	        } else {
+
+## rust/crates/client/ui-core/src/workspace/text_search.rs
+### lines 151-181
+  151	#[derive(Clone, Debug)]
+  152	pub struct TextSearchIndex<T> {
+  153	    items: Vec<T>,
+  154	    keys: Vec<PreparedKeys>,
+  155	}
+  156	
+  157	impl<T: Clone> TextSearchIndex<T> {
+  158	    pub fn new(items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+  159	        let keys = items
+  160	            .iter()
+  161	            .map(|item| {
+  162	                let keys = keys(item);
+  163	                PreparedKeys {
+  164	                    fuzzy: keys
+  165	                        .fuzzy
+  166	                        .into_iter()
+  167	                        .filter(|v| !v.is_empty())
+  168	                        .map(|v| {
+  169	                            let stripped = strip(&v);
+  170	                            let folded = stripped.to_lowercase();
+  171	                            (stripped, folded)
+  172	                        })
+  173	                        .collect(),
+  174	                    substring: keys
+  175	                        .substring
+  176	                        .into_iter()
+  177	                        .filter(|v| !v.is_empty())
+  178	                        .map(|v| fold(&v))
+  179	                        .collect(),
+  180	                }
+  181	            })
+### lines 204-209
+  204	                for (_, name_folded) in &keys.fuzzy {
+  205	                    if name_folded.starts_with(folded) {
+  206	                        best = Some(best.map_or(FUZZY_PREFIX, |old| old.max(FUZZY_PREFIX)));
+  207	                    } else if name_folded.contains(folded) {
+  208	                        best = Some(best.map_or(FUZZY_SUBSTRING, |old| old.max(FUZZY_SUBSTRING)));
+  209	                    } else if let Some(score) = subsequence_score(stripped, name_folded) {
+
+## rust/crates/client/ui-core/src/states.rs
+### lines 17-24
+   17	/// `workspaceDisplayTitle`: the automatic first-use title reads in the active
+   18	/// language; user-supplied and other stored titles read verbatim.
+   19	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+   20	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+   21	        localized_default.to_owned()
+   22	    } else {
+   23	        title.to_owned()
+   24	    }
+### lines 76-106
+   76	/// Exact popover/loading/retry posture of `WorkspacePicker.tsx`.
+   77	#[derive(Clone, Debug, PartialEq, Eq)]
+   78	pub struct WorkspacePickerDecision {
+   79	    pub menu_is_empty: bool,
+   80	    pub list_settled: bool,
+   81	    pub add_is_the_only_entry: bool,
+   82	    pub menu_open: bool,
+   83	    pub loading_visible: bool,
+   84	    pub auto_open_directory_flow: bool,
+   85	    pub retry_enabled: bool,
+   86	}
+   87	
+   88	/// Resolve the empty-menu, pending-list, single-action shortcut, and
+   89	/// folder-error retry branches in the oracle picker.
+   90	pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+   91	    let menu_is_empty = !facts.pin_add && facts.add_entry_count == 0;
+   92	    let list_settled = facts.add_only || facts.workspace_phase == WorkspaceListPhase::Ready;
+   93	    let add_is_the_only_entry = !facts.pin_add && list_settled && facts.add_entry_count == 1;
+   94	    let menu_open = facts.open && !add_is_the_only_entry && !menu_is_empty;
+   95	    WorkspacePickerDecision {
+   96	        menu_is_empty,
+   97	        list_settled,
+   98	        add_is_the_only_entry,
+   99	        menu_open,
+  100	        loading_visible: facts.open
+  101	            && !add_is_the_only_entry
+  102	            && !menu_is_empty
+  103	            && facts.workspace_phase == WorkspaceListPhase::Pending,
+  104	        auto_open_directory_flow: facts.open && add_is_the_only_entry && !facts.flow_busy,
+  105	        retry_enabled: facts.flow_available,
+  106	    }
+### lines 207-216
+  207	/// Resolve the hero workspace chip label through the oracle precedence:
+  208	/// pending pick, owning Workspace, cwd bridge only while the list is loading,
+  209	/// otherwise the placeholder state (`None`).
+  210	pub fn hero_workspace_chip_title(
+  211	    facts: &HeroWorkspaceFacts,
+  212	    localized_default: &str,
+  213	) -> Option<String> {
+  214	    stored_hero_workspace_title(facts)
+  215	        .map(|stored| workspace_display_title(&stored, localized_default))
+  216	}
+
+## rust/crates/client/ui-conversation/src/units/u117c/hero.rs
+### lines 36-78
+   36	    div()
+   37	        .id("hero-workspace-chip")
+   38	        .h(px(metrics::CHIP_HEIGHT))
+   39	        .flex()
+   40	        .items_center()
+   41	        .gap(px(metrics::CHIP_GAP))
+   42	        .max_w(px(360.0))
+   43	        .px(px(metrics::CHIP_PADDING_X))
+   44	        .rounded(px(8.0))
+   45	        .cursor_pointer()
+   46	        .focusable()
+   47	        .tab_index(0)
+   48	        .focus_ring(cx)
+   49	        .text_size(px(13.0))
+   50	        .line_height(px(20.0))
+   51	        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+   52	        .text_color(palette.alias_label_primary)
+   53	        .when(menu_open, |style| {
+   54	            style.bg(palette.alias_interactive_bg_hover)
+   55	        })
+   56	        .on_click(move |_, window, cx| click(HeroGesture::ToggleWorkspaceMenu, window, cx))
+   57	        .child(
+   58	            icon(if label.is_some() {
+   59	                "folder-open"
+   60	            } else {
+   61	                "folder-close"
+   62	            })
+   63	            .size(16.0)
+   64	            .color(palette.alias_label_primary),
+   65	        )
+   66	        .child(
+   67	            div()
+   68	                .max_w(px(360.0))
+   69	                .overflow_hidden()
+   70	                .whitespace_nowrap()
+   71	                .text_ellipsis()
+   72	                .child(text),
+   73	        )
+   74	        .child(
+   75	            icon("chevron-down-outline")
+   76	                .size(12.0)
+   77	                .color(palette.alias_label_caption),
+   78	        )
+### lines 160-193
+  160	/// Hero/workspace row composition order. Slot content is supplied already
+  161	/// rendered so this unit stays inside its ownership boundary.
+  162	pub fn render_hero_workspace_row(
+  163	    chip: AnyElement,
+  164	    workspace_menu: Option<AnyElement>,
+  165	    agent_preset: Option<AnyElement>,
+  166	    options: Option<AnyElement>,
+  167	) -> AnyElement {
+  168	    let mut row = div()
+  169	        .flex()
+  170	        .items_center()
+  171	        .gap(px(metrics::WORKSPACE_ROW_GAP))
+  172	        .min_w(px(0.0))
+  173	        .mt(px(metrics::WORKSPACE_ROW_MARGIN_TOP))
+  174	        .pl(px(metrics::WORKSPACE_ROW_PADDING_LEFT))
+  175	        .pr(px(metrics::WORKSPACE_ROW_PADDING_RIGHT))
+  176	        .child(chip);
+  177	    if let Some(menu) = workspace_menu {
+  178	        row = row.child(menu);
+  179	    }
+  180	    if let Some(preset) = agent_preset {
+  181	        row = row.child(preset);
+  182	    }
+  183	    if let Some(options) = options {
+  184	        row = row.child(
+  185	            div()
+  186	                .ml_auto()
+  187	                .flex()
+  188	                .items_center()
+  189	                .gap(px(2.0))
+  190	                .child(options),
+  191	        );
+  192	    }
+  193	    row.into_any_element()
+
+## rust/crates/client/ui-conversation/src/units/u117c/session.rs
+### lines 419-505
+  419	pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+  420	
+  421	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+  422	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+  423	        localized_default.to_owned()
+  424	    } else {
+  425	        title.to_owned()
+  426	    }
+  427	}
+  428	
+  429	/// Workspace facts needed for hero chip resolution.
+  430	#[derive(Clone, Debug, PartialEq, Eq)]
+  431	pub struct WorkspaceSummary {
+  432	    pub workspace_id: String,
+  433	    pub title: String,
+  434	    pub session_ids: Vec<String>,
+  435	}
+  436	
+  437	/// Inputs of the chip label flow in `ConversationContent`.
+  438	#[derive(Clone, Debug, PartialEq, Eq)]
+  439	pub struct WorkspaceChipResolutionInput {
+  440	    pub session_id: Option<String>,
+  441	    pub cwd: Option<String>,
+  442	    pub workspaces_ready: bool,
+  443	    pub workspaces: Vec<WorkspaceSummary>,
+  444	    pub pending_workspace_id: Option<String>,
+  445	}
+  446	
+  447	fn stored_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {
+  448	    let session_workspace = input.session_id.as_ref().and_then(|session_id| {
+  449	        input
+  450	            .workspaces
+  451	            .iter()
+  452	            .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
+  453	    });
+  454	    let pending = input.pending_workspace_id.as_ref().and_then(|pending_id| {
+  455	        input
+  456	            .workspaces
+  457	            .iter()
+  458	            .find(|workspace| &workspace.workspace_id == pending_id)
+  459	    });
+  460	    pending
+  461	        .map(|workspace| workspace.title.clone())
+  462	        .or_else(|| {
+  463	            if input.session_id.is_none() {
+  464	                None
+  465	            } else if let Some(workspace) = session_workspace {
+  466	                Some(workspace.title.clone())
+  467	            } else if input.workspaces_ready || input.cwd.as_deref().unwrap_or("").is_empty() {
+  468	                None
+  469	            } else {
+  470	                input.cwd.as_deref().map(workspace_label)
+  471	            }
+  472	        })
+  473	}
+  474	
+  475	fn workspace_default_name(language: &str) -> &'static str {
+  476	    match language {
+  477	        "zh" => "默认工作区",
+  478	        "ja" => "デフォルトワークスペース",
+  479	        "de" => "Standardarbeitsbereich",
+  480	        "es" => "Espacio de trabajo predeterminado",
+  481	        "fr" => "Espace de travail par défaut",
+  482	        "pt" => "Espaço de trabalho padrão",
+  483	        "ru" => "Рабочая область по умолчанию",
+  484	        _ => "Default workspace",
+  485	    }
+  486	}
+  487	
+  488	/// English-locale convenience resolution retained for non-localized adapters.
+  489	/// Product renderers must use [`resolve_workspace_chip_title_for_language`].
+  490	pub fn resolve_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {
+  491	    resolve_workspace_chip_title_for_language(input, "en")
+  492	}
+  493	
+  494	/// Resolve the hero workspace chip label through the same top-down flow:
+  495	/// pending pick, owning workspace, cwd bridge while loading, otherwise placeholder.
+  496	pub fn resolve_workspace_chip_title_for_language(
+  497	    input: &WorkspaceChipResolutionInput,
+  498	    language: &str,
+  499	) -> Option<String> {
+  500	    let stored = stored_workspace_chip_title(input)?;
+  501	    Some(workspace_display_title(
+  502	        &stored,
+  503	        workspace_default_name(language),
+  504	    ))
+  505	}
+
+## rust/crates/client/ui-workspace/src/units/u163a/locales.rs
+### lines 250-253
+  250	    ("menu.addWorkspace", "Add workspace…"),
+  251	    ("picker.loading", "Loading workspaces…"),
+  252	    ("picker.search", "Search workspaces"),
+  253	    ("picker.noResults", "No matching workspaces"),

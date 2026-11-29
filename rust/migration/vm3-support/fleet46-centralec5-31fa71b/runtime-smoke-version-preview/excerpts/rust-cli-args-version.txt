@@ -1,0 +1,27 @@
+--- lines 26-35 ---
+    26	    Plugin {
+    27	        profile: String,
+    28	        args: Vec<String>,
+    29	    },
+    30	    Version(String),
+    31	    Help(String),
+    32	}
+    33	
+    34	/// Launcher parse failure. `exit_code` is zero only for help/version output.
+    35	#[derive(Clone, Debug, PartialEq, Eq)]
+--- lines 205-219 ---
+   205	/// Parse arguments after the executable name.
+   206	pub fn parse_dsh_args(
+   207	    argv: &[String],
+   208	    version: &str,
+   209	    manage_desktop_profile: bool,
+   210	) -> Result<DshInvocation, ArgsError> {
+   211	    if argv.is_empty() {
+   212	        return Err(ArgsError::usage("--profile <name> is required"));
+   213	    }
+   214	    if argv.len() == 1 && matches!(argv[0].as_str(), "-V" | "--version") {
+   215	        return Ok(DshInvocation::Version(version.to_owned()));
+   216	    }
+   217	    if argv.len() == 1 && matches!(argv[0].as_str(), "-h" | "--help") {
+   218	        return Ok(DshInvocation::Help(dsh_help(version)));
+   219	    }

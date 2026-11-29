@@ -1,0 +1,29 @@
+rust/apps/dsh-gpui/src/main.rs:19308-19335 at 31fa71b4669701467269b310d760e99e69779a77
+ 19308	        column: f32,
+ 19309	        window: &mut Window,
+ 19310	        cx: &mut Context<Self>,
+ 19311	    ) -> impl IntoElement {
+ 19312	        let theme = cx.theme();
+ 19313	        let p = theme.palette;
+ 19314	        let platform = theme.platform;
+ 19315	        let typography = theme.typography.clone();
+ 19316	        let terminal_header_button = self.terminal_header_button(cx);
+ 19317	        let (
+ 19318	            snapshot,
+ 19319	            runtime_error,
+ 19320	            turn_statuses,
+ 19321	            turn_tail_rows,
+ 19322	            session_running,
+ 19323	            running_turn_start_ms,
+ 19324	            compaction_session,
+ 19325	            session_connected,
+ 19326	            session_present,
+ 19327	            live_session_blank,
+ 19328	            live_awaiting_first_turn,
+ 19329	            live_prompt_attempted,
+ 19330	            live_open_state,
+ 19331	            selected_session_blank,
+ 19332	        ) = {
+ 19333	            let runtime_state = self.runtime.read(cx);
+ 19334	            (
+ 19335	                runtime_state.snapshot(),

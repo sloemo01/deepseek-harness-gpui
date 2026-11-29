@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-11-29T06:39:09Z",
+  "comparison": "exact immutable git-show regions, fleet45 candidate vs fleet46 candidate",
+  "regions": {
+    "guide_composition": {
+      "fleet45_lines": [
+        16182,
+        16617
+      ],
+      "candidate_lines": [
+        16378,
+        16813
+      ],
+      "fleet45_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "candidate_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "byte_identical": true
+    },
+    "open_dock_page": {
+      "fleet45_lines": [
+        13902,
+        13935
+      ],
+      "candidate_lines": [
+        14098,
+        14131
+      ],
+      "fleet45_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "candidate_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "byte_identical": true
+    },
+    "post_more_tail": {
+      "fleet45_lines": [
+        16613,
+        16616
+      ],
+      "candidate_lines": [
+        16809,
+        16812
+      ],
+      "fleet45_sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+      "candidate_sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+      "byte_identical": true
+    }
+  },
+  "conclusion": "all behavioral regions byte-identical; wave26/central ec5e99a5 changes shifted line numbers but did not alter guide composition or open_dock_page"
+}

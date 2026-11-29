@@ -1,0 +1,469 @@
+{
+  "generated_at": "2026-11-29T06:38:39.009517Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "verification": "Exact candidate files extracted with git show at 31fa71b. git diff fleet45 candidate 94dca89..31fa71b over picker implementation crates is empty; main.rs changed only in unrelated subagent/settings/command regions and exact-candidate picker logic was re-grepped line-by-line. Central helper functions exist but remain unreferenced by GPUI integration. All fleet45 failures therefore reproduce as exact-source contradictions rather than copied conclusions.",
+  "pass_fail_matrix": [
+    {
+      "id": "chip-base-geometry",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "HeroShell.module.css:152-176 (28px min-height, gap 4, padding 0 8, 13/20 medium, 360px cap, open fill)",
+      "rust": "u117c/hero.rs:36-78 implements same base box/icons/open fill",
+      "note": "Base geometry matches; missing hover fill is a separate defect."
+    },
+    {
+      "id": "hero-row-container-geometry",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "ConversationRoot.module.css:690-700 row geometry: flex, gap 2, margin-top 4, padding 0 16px 0 20px",
+      "rust": "main.rs:19773-19788 uses flex/items-center/gap 2/w-full/mt 4/pl 20/pr 16",
+      "note": "Row container matches; agent-seat composition fails separately."
+    },
+    {
+      "id": "inert-composer-basic-open",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "input-bar.client.spec.tsx:1820-1837 requires pointer/Enter/Space whole-capsule open requests",
+      "rust": "u119c/input_bar.rs:953-963 Enter/Space emit RequestWorkspace; :1026-1030 capsule click emits it",
+      "note": "Basic open gestures exist; repeated-open semantics fail separately."
+    },
+    {
+      "id": "row-click-and-row-focused-keys",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "Menu.tsx:405-420,431-497 row activation, arrows/home/end, row/menu Escape",
+      "rust": "ui-prelude/navigation.rs:299-311 click activation; :372-391 picker arrows/home/end/Enter/Space and row-focused Escape",
+      "note": "Only row-focused subset matches; search-focused and Tab semantics fail."
+    },
+    {
+      "id": "six-row-scroll-height",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "WorkspacePicker.tsx:234 and Menu.module.css:147-155 cap at six 34px rows",
+      "rust": "ui-prelude/navigation.rs:21-23 height 34/six rows; :331-334 computes min(rows,6)*34",
+      "note": "Visible row count/height matches."
+    },
+    {
+      "id": "search-copy-localized",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "WorkspacePicker.tsx:227-232 picker.search/noResults; :242 picker.loading",
+      "rust": "u163a/locales.rs:250-253 contains Add workspace/Search workspaces/Loading workspaces/No matching workspaces",
+      "note": "Copy exists, though loading/search wiring is defective."
+    },
+    {
+      "id": "path-suffix-disambiguation-present",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "oracle": "WorkspacePicker.tsx:127-146 computes distinguishingPathSuffixes and renders title plus suffix",
+      "rust": "u163a/view.rs:673-690 computes distinguishing_path_suffixes and projects detail",
+      "note": "Suffix projection exists; geometry mismatch counted separately."
+    },
+    {
+      "id": "outside-click-and-focus-restoration",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "oracle": "Menu.tsx:375-382 closes outside pointerdown; :411-420 Escape closes/refocuses anchor; :266-290 focus-return implementation",
+      "rust": "main.rs:10906-10910 only drops picker entity; escape_close_surface_open :9507-9514 omits picker; no workspace-picker on_mouse_down_out listener (other listeners at 14981/15851/16545/16803 are unrelated); no focus restoration in close_workspace_picker",
+      "reproduction": "Open picker, click neutral shell space or press Escape. Oracle closes and returns focus to invoking control; Rust leaves popover open on outside click and strands focus on row Escape."
+    },
+    {
+      "id": "composer-trigger-toggles-closed-while-open",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "input-bar.client.spec.tsx:1820-1837 inert capsule is repeated request-open control and cannot race outside close",
+      "rust": "u119c/input_bar.rs:1026-1030 emits RequestWorkspace for every capsule click, but main.rs:5094 and :5282 route it to toggle_workspace_picker; :10949-10952 closes whenever open",
+      "reproduction": "Open picker, click inert composer capsule again. Oracle remains open; Rust closes."
+    },
+    {
+      "id": "empty-list-auto-plus-and-loading-missing",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "oracle": "WorkspacePicker.tsx:180-194 auto-opens directory flow when add is the only settled entry; :242 loading status while phase pending",
+      "rust": "main.rs:10954-10956 always constructs WorkspacePicker(add_available=true, add_only=false); workspace_choice_projection :10913-10946 unwraps missing snapshot to empty without phase; u163a/view.rs has no loading render. Exact ui-core helper derive_workspace_picker states.rs:90-106 is unreferenced by main.rs",
+      "reproduction": "Use zero workspaces or a pending workspace list. Oracle opens directory flow/loading state; Rust shows only Add workspace and no loading."
+    },
+    {
+      "id": "add-flow-busy-and-error-contract-missing",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "oracle": "WorkspacePicker.tsx:91-113 disables menu actions while busy; :162-171,:244-259 persistent modal error with Cancel/Choose again",
+      "rust": "u163a/view.rs:607-610 set_add_busy has no caller; footer :661 emits even when busy; main.rs:10979-11019 keeps busy internal and failure becomes show_workspace_message; :11178-11190 is a four-second notice. workspace_folder_error view.rs:768 is unused",
+      "reproduction": "Start Add workspace and retry while busy or force failure. Oracle blocks racing actions and exposes retry dialog; Rust allows/stale-ignores gestures and shows transient text."
+    },
+    {
+      "id": "search-placeholder-and-initial-focus-wrong",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "oracle": "WorkspacePicker.tsx:227-233 controlled picker.search label; Menu.tsx:353-359 autofocuses search on mouse/keyboard open",
+      "rust": "u163a/view.rs:566 passes empty placeholder into ComposerInput::new (composer_view.rs:62-67 stores that parameter as placeholder); :603 focuses row via focus_current",
+      "reproduction": "Mouse-open picker with multiple workspaces. Oracle focuses Search workspaces field; Rust focuses row and placeholder is blank."
+    },
+    {
+      "id": "search-keyboard-contract-missing",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "critical",
+      "oracle": "Menu.tsx:405-410 Enter in search activates first row; :411-420 Escape closes; :431-465 Tab/Shift+Tab semantics; :482-497 arrows/Home/End walk from search",
+      "rust": "u163a/view.rs:568 enter arbitration; subscription :582-587 handles only DraftChanged. navigation.rs key processing is row-focus based; no picker Tab behavior in exact grep",
+      "reproduction": "Type a filter then press ArrowDown/Enter/Escape/Tab. Oracle navigates/selects/closes appropriately; Rust input consumes or ignores keys."
+    },
+    {
+      "id": "query-not-reset-when-search-hides",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "WorkspacePicker.tsx:84-86 clears query when closed or showSearch false",
+      "rust": "u163a/view.rs:612-618 replace_choices does not clear query; :720 hides field when choices <=1",
+      "reproduction": "Filter two rows down to one then remove the other workspace. Oracle reveals survivor without search; Rust can retain invisible query."
+    },
+    {
+      "id": "default-workspace-title-not-localized",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "WorkspacePicker.tsx:119-125 and ConversationContent.tsx:112-121 pass through workspaceDisplayTitle; default-workspace.ts:16-30 maps reserved title to localized Default workspace",
+      "rust": "main.rs:10937-10940 copies workspace.title raw; :19706-19715 uses raw choice title as chip. ui-core states.rs:19-24 and u117c/session.rs:421-505 helpers exist but exact grep shows main.rs does not reference workspace_display_title",
+      "reproduction": "Initialize automatic default workspace in English. Oracle displays Default workspace; Rust displays default-workspace."
+    },
+    {
+      "id": "fuzzy-search-semantics-diverge",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "WorkspacePicker.tsx:130-132 fuzzy title + substring path; text-search src/index.ts:92-110 preserves case and :183-205 word-start subsequence scoring",
+      "rust": "u163a/view.rs:699-702 additionally indexes opaque id as substring; ui-core workspace/text_search.rs:151-181 prepares stripped/folded, but :204-209 discards stripped key and passes folded lowercase to subsequence_score, hiding camel humps",
+      "reproduction": "Probe fooBar with br or Workspace with wsp; oracle matches, Rust does not. Probe compactRelease/compactBar with cpr; ranking reverses. Opaque id fragments also match only in Rust."
+    },
+    {
+      "id": "popover-placement-width-not-anchored-or-clamped",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "high",
+      "oracle": "Menu.module.css:29-37,43-120 anchor positioning with viewport margins, fallback, min 144/216 and max 360",
+      "rust": "main.rs:19784-19787 absolute top(30) left(20) inside hero row; ui-prelude/panel.rs:62-88 w_full only, no min/max width, viewport clamp, anchor fallback or flipping",
+      "reproduction": "Open near viewport edge/bottom or with short names. Oracle remains anchored/clamped; Rust fixed local offset/unclamped."
+    },
+    {
+      "id": "search-footer-no-results-geometry-mismatch",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "SearchField.module.css:1-35 bottom-hairline row-height+3.5 field, 14px icon/6px gap; Menu.module.css:147-167 scroll/footer spacing/hairline; :189-198 no-match one 34px row",
+      "rust": "u163a/view.rs:721-739 32px rounded bordered inset box with 16px icon; :741-750 no-results centered 72px block; footer :638-668 height 36, -4px margins, 12px padding, 8px gap; panel.rs:82-88 border footer",
+      "reproduction": "Compare pixels with several rows and a no-match query; dimensions and structure diverge."
+    },
+    {
+      "id": "choice-row-icon-check-suffix-geometry-mismatch",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "Menu.module.css:204-224 row metrics and :284-298 14x14 icons/checks; WorkspacePicker.module.css:23-41 suffix flex-none max 75%, no reserved trailing check when unselected",
+      "rust": "ui-prelude/navigation.rs:25-26 fixed 16x20 slots; :501-517 leading and always trailing slot, 14px check inside, suffix max 50%; row root :416-441 otherwise close",
+      "reproduction": "Compare duplicate/long titles; Rust allocates wider columns/truncates earlier."
+    },
+    {
+      "id": "workspace-chip-hover-fill-missing",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "low",
+      "oracle": "HeroShell.module.css:148-176 hover/open fill",
+      "rust": "u117c/hero.rs:53-55 fill only when menu_open; no hover style on chip",
+      "reproduction": "Hover Choose workspace without pressing; oracle fills, Rust remains transparent."
+    },
+    {
+      "id": "agent-preset-outside-hero-workspace-row",
+      "status": "fail",
+      "classification": "residual",
+      "severity": "medium",
+      "oracle": "ConversationContent.tsx:123-147 chip/picker/agent preset/options all inside heroWorkspaceRow",
+      "rust": "main.rs:19773-19788 closes row after picker and :19790 appends agent_preset_seat as next vertical child. u117c/hero.rs:162-193 composition helper exists but is unreferenced by main.rs",
+      "reproduction": "Open blank hero with presets. Oracle places preset beside chip in same row; Rust centers it in a separate row."
+    }
+  ],
+  "counts": {
+    "pass": 7,
+    "fail": 14,
+    "fixed": 0,
+    "residual": 14,
+    "new": 0
+  },
+  "defect_count": 14,
+  "search_probe": {
+    "title_count": 180,
+    "query_count": 154,
+    "membership_mismatch_count": 8,
+    "ordering_mismatch_count": 8,
+    "membership_examples": [
+      [
+        "wa",
+        [
+          "alphaWorkspace",
+          "betaWorkspace",
+          "compactWorkspace",
+          "fooWorkspace"
+        ],
+        []
+      ],
+      [
+        "sr",
+        [
+          "alphaScript",
+          "betaScript",
+          "compactScript",
+          "fooScript"
+        ],
+        []
+      ],
+      [
+        "wc",
+        [
+          "alphaWorkspace",
+          "betaWorkspace",
+          "compactWorkspace",
+          "fooWorkspace"
+        ],
+        []
+      ],
+      [
+        "br",
+        [
+          "alphaBar",
+          "compactBar",
+          "fooBar"
+        ],
+        []
+      ],
+      [
+        "csp",
+        [
+          "compactWorkspace",
+          "compact workspace",
+          "compact-workspace",
+          "compact_workspace"
+        ],
+        []
+      ],
+      [
+        "aab",
+        [
+          "alphaBar",
+          "alphaBaz"
+        ],
+        []
+      ],
+      [
+        "st",
+        [
+          "alphaScript",
+          "betaScript",
+          "compactScript",
+          "fooScript"
+        ],
+        []
+      ],
+      [
+        "wsp",
+        [
+          "Workspace",
+          "alpha workspace",
+          "alpha x workspace",
+          "alpha-workspace"
+        ],
+        []
+      ]
+    ],
+    "ordering_examples": [
+      [
+        "ars",
+        [
+          "alphaWorkspace",
+          "alphaRelease",
+          "alpha workspace",
+          "alpha-workspace",
+          "alpha_workspace",
+          "alpha release",
+          "alpha-release",
+          "alpha_release"
+        ],
+        [
+          "alphaRelease",
+          "alphaWorkspace",
+          "alpha release",
+          "alpha-release",
+          "alpha_release",
+          "alpha workspace",
+          "alpha-workspace",
+          "alpha_workspace"
+        ]
+      ],
+      [
+        "as",
+        [
+          "Release",
+          "alpha release",
+          "alpha x release",
+          "alpha-release",
+          "alphaRelease",
+          "alphaScript",
+          "alpha_release",
+          "alphaxxrelease"
+        ],
+        [
+          "Release",
+          "alpha release",
+          "alpha x release",
+          "alpha-release",
+          "alphaRelease",
+          "alphaScript",
+          "alpha_release",
+          "alphaxxrelease"
+        ]
+      ],
+      [
+        "bb",
+        [
+          "betaBar",
+          "betaBaz",
+          "beta bar",
+          "beta baz",
+          "beta-bar",
+          "beta-baz",
+          "beta_bar",
+          "beta_baz"
+        ],
+        [
+          "betaBar",
+          "betaBaz",
+          "beta bar",
+          "beta baz",
+          "beta-bar",
+          "beta-baz",
+          "beta_bar",
+          "beta_baz"
+        ]
+      ],
+      [
+        "bs",
+        [
+          "betaScript",
+          "beta script",
+          "beta-script",
+          "beta_script",
+          "beta x script",
+          "betaxxscript",
+          "betaWorkspace",
+          "betaRelease"
+        ],
+        [
+          "betaScript",
+          "beta script",
+          "beta-script",
+          "beta_script",
+          "betaxxscript",
+          "beta x script",
+          "betaWorkspace",
+          "betaRelease"
+        ]
+      ],
+      [
+        "cpr",
+        [
+          "compactRelease",
+          "compact release",
+          "compact-release",
+          "compact_release",
+          "compactBar",
+          "compactScript",
+          "compactWorkspace",
+          "compactxxrelease"
+        ],
+        [
+          "compactBar",
+          "compactRelease",
+          "compact bar",
+          "compact-bar",
+          "compact_bar",
+          "compact release",
+          "compact-release",
+          "compact_release"
+        ]
+      ],
+      [
+        "cr",
+        [
+          "Script",
+          "Transcript",
+          "alpha script",
+          "alpha x script",
+          "alpha-script",
+          "alphaScript",
+          "alpha_script",
+          "alphaxxscript"
+        ],
+        [
+          "Script",
+          "Transcript",
+          "alpha script",
+          "alpha x script",
+          "alpha-script",
+          "alphaScript",
+          "alpha_script",
+          "alphaxxscript"
+        ]
+      ],
+      [
+        "ac",
+        [
+          "Compact",
+          "Workspace",
+          "alpha workspace",
+          "alpha x workspace",
+          "alpha-workspace",
+          "alphaCopy",
+          "alphaWorkspace",
+          "alpha_workspace"
+        ],
+        [
+          "Compact",
+          "Workspace",
+          "alpha workspace",
+          "alpha x workspace",
+          "alpha-workspace",
+          "alphaCopy",
+          "alphaWorkspace",
+          "alpha_workspace"
+        ]
+      ],
+      [
+        "apr",
+        [
+          "alphaRelease",
+          "alpha release",
+          "alpha-release",
+          "alpha_release",
+          "alphaBar",
+          "alphaScript",
+          "alphaWorkspace",
+          "alphaxxrelease"
+        ],
+        [
+          "alphaRelease",
+          "alphaBar",
+          "alpha release",
+          "alpha-release",
+          "alpha_release",
+          "alpha bar",
+          "alpha-bar",
+          "alpha_bar"
+        ]
+      ]
+    ]
+  }
+}

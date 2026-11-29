@@ -1,0 +1,183 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "generated_at": "2026-11-29T06:36:52.506970Z",
+  "summary": {
+    "pass": 11,
+    "fail": 4,
+    "warning": 4,
+    "counted_defects": 4
+  },
+  "checks": [
+    {
+      "check": "exact locale copy keys",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_ref": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "notes": "0 mismatches across 25 keys x 8 locales"
+    },
+    {
+      "check": "compact duration 45230ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "notes": ""
+    },
+    {
+      "check": "compact duration 162000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "notes": ""
+    },
+    {
+      "check": "compact duration 100000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "notes": ""
+    },
+    {
+      "check": "compact duration 62000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "notes": ""
+    },
+    {
+      "check": "compact duration 800ms",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:280",
+      "notes": ""
+    },
+    {
+      "check": "cache-hit exact rounding matrix",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104",
+      "notes": "Python transcription of shared integer algorithm compared against oracle acceptance rows"
+    },
+    {
+      "check": "production fallback selection",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "confirmed",
+      "oracle_ref": "",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19034",
+      "notes": "The live composer fallback is the browser-row implementation, so browser-row semantics are user-visible."
+    },
+    {
+      "check": "window fallback decode with missing step start",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet45_overlap": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:220; rust/apps/dsh-gpui/src/main.rs:19034",
+      "notes": "Oracle decodeMs needs firstTokenTime only; Rust browser-row fallback nests decode under stepStartTime. The separate conversation-node fallback was fixed, but GPUI production does not use it."
+    },
+    {
+      "check": "window fallback recursive nested tool time",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet45_overlap": "residual",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:203; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:233",
+      "notes": "Oracle counts only the direct tool-result node pair; Rust browser tool_wall_ms recursively adds child subcalls. Root 4000→7000 plus child 5000→5500 yields 3000 oracle vs 3500 Rust."
+    },
+    {
+      "check": "context occupancy normal cases",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:33",
+      "notes": "projectedTokens preference, pressureTokens fallback, clamp, and zero-percent behavior match"
+    },
+    {
+      "check": "context occupancy zero-capacity edge",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37",
+      "notes": "Oracle propagates NaN for 0/0; Rust hard-codes 100%. Valid projections require positive capacity, so this remains non-counted."
+    },
+    {
+      "check": "stats popover own-trigger toggle",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "fixed",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:641; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:881; rust/apps/dsh-gpui/src/main.rs:20751",
+      "notes": "StatsPills trigger-toggle defect appears fixed structurally at the candidate."
+    },
+    {
+      "check": "context popover own-trigger toggle",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet45_overlap": "residual",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "notes": "Same GPUI capture/bubble ordering defect remains for ContextMeter; the StatsPills workaround was not ported."
+    },
+    {
+      "check": "stats popover Escape dismissal",
+      "status": "pass",
+      "counted_defect": false,
+      "fleet45_overlap": "fixed",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7573; rust/apps/dsh-gpui/src/main.rs:20748",
+      "notes": "Plain Escape after focus leaves the trigger is handled globally. Modified/IME Escape is still filtered before this branch; see warning."
+    },
+    {
+      "check": "context popover Escape dismissal",
+      "status": "fail",
+      "counted_defect": true,
+      "fleet45_overlap": "residual",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1305",
+      "notes": "Residual fleet45 defect, narrowed to ContextMeter after stats global Escape fix."
+    },
+    {
+      "check": "Escape modifier/IME exactness edge",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet45_overlap": "changed-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:9552",
+      "notes": "Plain-Escape behavior is fixed; this is a narrower residual exactness edge and is not separately counted."
+    },
+    {
+      "check": "static-to-interactive pill state transition",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-warning",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-265",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:4587",
+      "notes": "Performance-mode switches are reset, but projection/stat availability changes within detailed mode remain an edge residual."
+    },
+    {
+      "check": "sessionStats fractional output-token accounting",
+      "status": "warning",
+      "counted_defect": false,
+      "fleet45_overlap": "unchanged-warning",
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:80",
+      "notes": "Unreachable for normal integer provider usage but not exact oracle parity."
+    }
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "generated_at": "2026-11-29T06:38:52.723776Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "facts": {
+    "obs_key": 1737,
+    "new_local": 1772,
+    "read_bytes_cap": 156,
+    "schema_write": 1835,
+    "presentation_meta": 1898,
+    "register_native": 2053,
+    "from_utf16_lossy": 61,
+    "local_too_large": 376,
+    "local_mutex_field": 18,
+    "local_lock_write": 166,
+    "write_output_path": 185,
+    "cards_require_diffs": 155,
+    "cards_read_lang": 240,
+    "composer_empty_prompt": 2084,
+    "desktop_open_backend": 678,
+    "write_schema_has_sandbox_permissions": false,
+    "write_schema_has_justification": false,
+    "edit_schema_has_sandbox_permissions": false,
+    "edit_schema_has_justification": false,
+    "presentation_meta_has_lang": false,
+    "presentation_meta_has_diffs": false,
+    "window_read_result_has_truncatedByBytes": false,
+    "guidance_read_present": false,
+    "guidance_write_present": false,
+    "guidance_edit_present": false
+  },
+  "oracle_facts": {
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "read_stream_threshold": 21,
+    "read_streaming": 147,
+    "read_render_inference": 111,
+    "read_meta_lang": 126,
+    "write_schema_escalation": 84,
+    "write_policy": 118,
+    "write_meta_diffs": 107,
+    "edit_schema_escalation": 98,
+    "edit_policy": 124,
+    "edit_meta_diffs": 116,
+    "local_lock_map": 111,
+    "observation_owner_session": 40,
+    "sandboxed_fs": 55,
+    "base_fs_sandbox_mount": 554,
+    "read_lang_hint": 8
+  },
+  "checks": [
+    {
+      "check": "exact candidate source readable",
+      "result": "PASS",
+      "evidence": "git show 31fa71b4669701467269b310d760e99e69779a77:<path> succeeded for 9 production-relevant files"
+    },
+    {
+      "check": "production fs implementation unchanged since fleet45",
+      "result": "NO CHANGE",
+      "evidence": "{\"backend\": false, \"cards\": true, \"composer\": true, \"desktop_remote\": true, \"executor\": true, \"local\": true, \"text\": true, \"u107a_mod\": true, \"window\": true}"
+    },
+    {
+      "check": "backend native file-tool block unchanged since fleet45",
+      "result": "NO CHANGE",
+      "evidence": "old_sha256=eace6ae1f9fb33d5c3e73ad35dbe5d83774bf0c3a9105c42a839a1d2ced0cf4c candidate_sha256=eace6ae1f9fb33d5c3e73ad35dbe5d83774bf0c3a9105c42a839a1d2ced0cf4c"
+    },
+    {
+      "check": "RWE-01 mechanical parity",
+      "result": "FAIL",
+      "evidence": "candidate u107a/mod.rs:156 caps the whole read at max_file_bytes and local.rs:376 returns TooLarge; oracle read.ts:147 streams at/above streamMinSize",
+      "defect": "RWE-01"
+    },
+    {
+      "check": "RWE-02 mechanical parity",
+      "result": "FAIL",
+      "evidence": "production window ReadResult has no truncatedByBytes field (absent), while backend.rs:1818 defaults absent metadata to false; oracle read.ts:111 infers byte truncation mechanically before rendering",
+      "defect": "RWE-02"
+    },
+    {
+      "check": "RWE-03 mechanical parity",
+      "result": "FAIL",
+      "evidence": "backend presentation_meta block lines 1898-1915 has lang=False diffs=False; oracle write.ts:107 and edit.ts:116 compute diffs, read.ts:126 persists lang",
+      "defect": "RWE-03"
+    },
+    {
+      "check": "RWE-04 mechanical parity",
+      "result": "FAIL",
+      "evidence": "composer.rs:2084 constructs an empty SystemPrompt and backend/composer guidance booleans are False/False/False",
+      "defect": "RWE-04"
+    },
+    {
+      "check": "RWE-05 mechanical parity",
+      "result": "FAIL",
+      "evidence": "backend.rs:1772 constructs a fresh LocalFileSystem per tool execution; local.rs:18 keeps the mutex inside each provider, unlike oracle fs-local/index.ts:111 shared per-target lock map",
+      "defect": "RWE-05"
+    },
+    {
+      "check": "RWE-06 mechanical parity",
+      "result": "FAIL",
+      "evidence": "backend.rs:1737 keys observations by agent id, unlike oracle fs-observation-policy/index.ts:40 keying by actor.agent.session",
+      "defect": "RWE-06"
+    },
+    {
+      "check": "RWE-07 mechanical parity",
+      "result": "FAIL",
+      "evidence": "window.rs:61 uses String::from_utf16_lossy after taking UTF-16 units, replacing a split surrogate with U+FFFD",
+      "defect": "RWE-07"
+    },
+    {
+      "check": "RWE-08 mechanical parity",
+      "result": "FAIL",
+      "evidence": "desktop_remote.rs:678 opens BrowserBackend directly; backend write/edit schemas lack sandbox_permissions/justification and backend.rs:1772 uses plain LocalFileSystem; oracle base mounts fs-sandbox at cordis.patch.yml:554 and write/edit resolve policy at write.ts:118/edit.ts:124",
+      "defect": "RWE-08"
+    }
+  ],
+  "determinations": {
+    "RWE-01": {
+      "status": "residual",
+      "why": "candidate u107a/mod.rs:156 caps the whole read at max_file_bytes and local.rs:376 returns TooLarge; oracle read.ts:147 streams at/above streamMinSize"
+    },
+    "RWE-02": {
+      "status": "residual",
+      "why": "production window ReadResult has no truncatedByBytes field (absent), while backend.rs:1818 defaults absent metadata to false; oracle read.ts:111 infers byte truncation mechanically before rendering"
+    },
+    "RWE-03": {
+      "status": "residual",
+      "why": "backend presentation_meta block lines 1898-1915 has lang=False diffs=False; oracle write.ts:107 and edit.ts:116 compute diffs, read.ts:126 persists lang"
+    },
+    "RWE-04": {
+      "status": "residual",
+      "why": "composer.rs:2084 constructs an empty SystemPrompt and backend/composer guidance booleans are False/False/False"
+    },
+    "RWE-05": {
+      "status": "residual",
+      "why": "backend.rs:1772 constructs a fresh LocalFileSystem per tool execution; local.rs:18 keeps the mutex inside each provider, unlike oracle fs-local/index.ts:111 shared per-target lock map"
+    },
+    "RWE-06": {
+      "status": "residual",
+      "why": "backend.rs:1737 keys observations by agent id, unlike oracle fs-observation-policy/index.ts:40 keying by actor.agent.session"
+    },
+    "RWE-07": {
+      "status": "residual",
+      "why": "window.rs:61 uses String::from_utf16_lossy after taking UTF-16 units, replacing a split surrogate with U+FFFD"
+    },
+    "RWE-08": {
+      "status": "residual",
+      "why": "desktop_remote.rs:678 opens BrowserBackend directly; backend write/edit schemas lack sandbox_permissions/justification and backend.rs:1772 uses plain LocalFileSystem; oracle base mounts fs-sandbox at cordis.patch.yml:554 and write/edit resolve policy at write.ts:118/edit.ts:124"
+    }
+  },
+  "source_hashes": [
+    {
+      "key": "backend",
+      "path": "rust/apps/web/src/backend.rs",
+      "candidate_sha256": "115665960d532e65529da8de3325eb2687ed600d76528529cc10785f70577c1f",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "same_as_fleet45": false
+    },
+    {
+      "key": "cards",
+      "path": "rust/crates/client/ui-tool/src/units/u127a/cards.rs",
+      "candidate_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "fleet45_sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "composer",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "candidate_sha256": "9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade",
+      "fleet45_sha256": "9bd209733edb9dfd7440701f615a2f73d669f5b9c69c537a216b927f44558ade",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "desktop_remote",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "candidate_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "fleet45_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "executor",
+      "path": "rust/crates/fs/tool-fs/src/units/u107a/executor.rs",
+      "candidate_sha256": "27f571e243507c2f9c134bb0188070e8831a68e36d04362142b5ac2bd60561e8",
+      "fleet45_sha256": "27f571e243507c2f9c134bb0188070e8831a68e36d04362142b5ac2bd60561e8",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "local",
+      "path": "rust/crates/fs/fs-local/src/local.rs",
+      "candidate_sha256": "de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940",
+      "fleet45_sha256": "de38ef07b5040216e3e7982eeea92abedcff631215d1c937c979b866c1541940",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "text",
+      "path": "rust/crates/fs/tool-fs/src/units/u107a/text.rs",
+      "candidate_sha256": "4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a",
+      "fleet45_sha256": "4dabfd59342cc832c6aab844ccf0eae64b63303d07da9d6b3cb7abaebac1631a",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "u107a_mod",
+      "path": "rust/crates/fs/tool-fs/src/units/u107a/mod.rs",
+      "candidate_sha256": "b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104",
+      "fleet45_sha256": "b51c8085d7ade96d0cace023805fb769f3703a852ce8742567014bd8d97c9104",
+      "same_as_fleet45": true
+    },
+    {
+      "key": "window",
+      "path": "rust/crates/fs/tool-fs/src/units/u107a/window.rs",
+      "candidate_sha256": "ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41",
+      "fleet45_sha256": "ba773c056ecbc0d0a5f2c086ac6d9a4841ce5e61f8dd95a39cdedd607144fb41",
+      "same_as_fleet45": true
+    }
+  ]
+}

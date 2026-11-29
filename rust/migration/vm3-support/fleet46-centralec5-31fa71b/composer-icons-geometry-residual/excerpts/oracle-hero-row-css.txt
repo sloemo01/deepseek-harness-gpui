@@ -1,0 +1,13 @@
+--- packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:690-700 hero workspace row css @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 ---
+  690	.heroWorkspaceRow {
+  691	  display: flex;
+  692	  align-items: center;
+  693	  gap: 2px;
+  694	  min-width: 0;
+  695	  margin-top: 4px;
+  696	  /* figma drew px 8; left nudged +12 so the chip's folder glyph lines up
+  697	     closer to the card's inner controls below; right keeps the trailing
+  698	     preset seat off the card edge. */
+  699	  padding: 0 16px 0 20px;
+  700	}
+

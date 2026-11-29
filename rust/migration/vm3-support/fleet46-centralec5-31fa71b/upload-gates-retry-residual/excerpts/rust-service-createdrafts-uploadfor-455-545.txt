@@ -1,0 +1,91 @@
+  455	    pub async fn send_session(
+  456	        &self,
+  457	        session: &dyn ConversationSessionFace,
+  458	        text: &str,
+  459	        attachment_ids: &[String],
+  460	        mode: InputSubmitMode,
+  461	        request_id: Option<String>,
+  462	    ) -> Result<SubmitOutcome, String> {
+  463	        let attachments = self.resolve_draft_attachments(attachment_ids);
+  464	        if attachments.len() != attachment_ids.len() {
+  465	            return Err(
+  466	                "conversation.sendSession: one or more draft attachments are no longer available"
+  467	                    .into(),
+  468	            );
+  469	        }
+  470	        let uploads = self.inner.file_uploads.snapshot();
+  471	        let mut content = Vec::new();
+  472	        for attachment in &attachments {
+  473	            match attachment {
+  474	                ComposerAttachment::File(file) => {
+  475	                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+  476	                    else {
+  477	                        return Err("conversation.sendSession: one or more files have not finished uploading".into());
+  478	                    };
+  479	                    content.push(PromptContent::File {
+  480	                        receipt_id: receipt_id.clone(),
+  481	                    });
+  482	                }
+  483	                ComposerAttachment::Image(image) => {
+  484	                    if let Some(receipt_id) = uploads
+  485	                        .get(&image.id)
+  486	                        .and_then(DraftFileUpload::ready_receipt)
+  487	                    {
+  488	                        content.push(PromptContent::File {
+  489	                            receipt_id: receipt_id.to_owned(),
+  490	                        });
+  491	                    } else {
+  492	                        let encoded = encode_image(&image.file)?;
+  493	                        content.push(encoded);
+  494	                    }
+  495	                }
+  496	            }
+  497	        }
+  498	        if !text.is_empty() {
+  499	            content.push(PromptContent::Text {
+  500	                text: text.to_owned(),
+  501	            });
+  502	        }
+  503	        match session.prompt(content, mode, request_id).await {
+  504	            Ok(()) => Ok(SubmitOutcome::Success),
+  505	            Err(_) => Ok(SubmitOutcome::Error),
+  506	        }
+  507	    }
+  508	
+  509	    /// Create runtime-only draft attachments. Images use an internal preview
+  510	    /// identity; generic files and accepted images start background upload.
+  511	    pub fn create_drafts(
+  512	        &self,
+  513	        session_id: &str,
+  514	        files: &[DraftFile],
+  515	        upload_images: bool,
+  516	    ) -> Vec<ComposerAttachment> {
+  517	        let mut created = Vec::with_capacity(files.len());
+  518	        for file in files {
+  519	            let attachment = if is_image_media_type(&file.media_type) {
+  520	                let mut image = browser_draft_attachment(file.clone());
+  521	                probe_dimensions(&mut image);
+  522	                ComposerAttachment::Image(image)
+  523	            } else {
+  524	                ComposerAttachment::File(ComposerFileAttachment {
+  525	                    id: Uuid::new_v4().to_string(),
+  526	                    file: file.clone(),
+  527	                })
+  528	            };
+  529	            self.inner
+  530	                .draft_attachments
+  531	                .lock()
+  532	                .expect("draft attachments lock")
+  533	                .insert(attachment.id().to_owned(), attachment.clone());
+  534	            let should_upload = match &attachment {
+  535	                ComposerAttachment::Image(_) => upload_images,
+  536	                ComposerAttachment::File(_) => true,
+  537	            };
+  538	            if should_upload {
+  539	                self.begin_file_upload(session_id, &attachment);
+  540	            }
+  541	            created.push(attachment);
+  542	        }
+  543	        created
+  544	    }
+  545	

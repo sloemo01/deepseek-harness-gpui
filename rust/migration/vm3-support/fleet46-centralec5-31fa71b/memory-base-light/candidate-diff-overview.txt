@@ -1,0 +1,44 @@
+overall diff stat fleet45 candidate -> fleet46 candidate
+ rust/crates/client/ui-trajectory/Cargo.toml        |   35 +-
+ rust/crates/client/ui-trajectory/src/lib.rs        |   14 +
+ rust/crates/client/ui-trajectory/src/units/mod.rs  |    6 +
+ .../ui-trajectory/src/units/u132a/code_program.rs  |    4 +-
+ .../src/units/u132a/event_projection.rs            |    8 +-
+ .../client/ui-trajectory/src/units/u132a/facade.rs |    2 +-
+ .../client/ui-trajectory/src/units/u132a/layout.rs |    9 +-
+ .../ui-trajectory/src/units/u132a/search_index.rs  |    4 +-
+ .../client/ui-trajectory/src/units/u132a/tests.rs  |    2 +-
+ .../client/ui-trajectory/src/units/u142a/mod.rs    |    9 +-
+ .../ui-trajectory/src/units/u142a/timeline_view.rs |   22 +-
+ .../ui-trajectory/src/units/u142a/tooltip.rs       |   25 +-
+ rust/crates/client/ui-trajectory/src/web/ledger.rs |  173 ++
+ rust/crates/client/ui-trajectory/src/web/mod.rs    |   23 +
+ .../client/ui-trajectory/src/web/timeline.rs       |  862 +++++++++
+ .../crates/client/ui-trajectory/src/web/toolbar.rs |  154 ++
+ .../client/ui-trajectory/src/web/trajectory.css    |  867 +++++++++
+ rust/crates/client/ui-trajectory/src/web/view.rs   |  266 +++
+ rust/crates/client/web/Cargo.toml                  |    1 +
+ rust/crates/client/web/src/browser_app.rs          |  579 +++++-
+ rust/crates/client/web/src/browser_shell.css       |  584 ++++++
+ rust/crates/client/web/src/shell_copy.json         |  288 ++-
+ rust/crates/client/web/src/webclient/styling.rs    |   13 +
+ .../crates/llm/llm-pi-ai/src/units/u084b/plugin.rs |   17 +-
+ rust/crates/llm/llm-pi-ai/src/units/u084c/auth.rs  |   23 +-
+ .../src/units/u084c/openai_completions.rs          |   46 +
+ rust/crates/llm/llm/src/chat_completions/stream.rs |   59 +-
+ rust/crates/llm/llm/src/chat_completions/tests.rs  |   31 +
+ .../session/session-title/src/units/u037c/mod.rs   |   25 +
+ 52 files changed, 10357 insertions(+), 289 deletions(-)
+
+commits in range touching rust
+31fa71b46 Deduplicate web core agent dependency
+95db302a4 V30: wire host projection registration end-to-end
+910dd9d9e Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+80d1f010f feat(ui-trajectory): browser-renderable Leptos trajectory swimlane
+02e7568fa fix: mount missing browser oracle surfaces
+7b95881fc feat(ui-chat): oracle-exact bash detail rows and message action chrome for browser mount
+7af8eaec0 feat: port browser open-in session picker
+815f54cb6 fix: wire native shell settings and session panel
+d54e464c8 Fix OpenAI-compatible usage accounting
+4dfe2fdf8 feat: expose browser agent preset cards
+c7c879d4a feat(ui-commands): port oracle slash command catalog

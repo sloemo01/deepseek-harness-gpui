@@ -1,0 +1,4 @@
+2026-11-29T06:38:58.699226Z python3 inline validation extractor (saved command transcript in evidence.md)
+2026-11-29T06:38:58.699237Z git show/git grep exact candidate 31fa71b4669701467269b310d760e99e69779a77
+2026-11-29T06:38:58.699239Z sha256/stat verification of /Users/devin/dsh-fleet46-runtime/dsh and dsh-gpui
+2026-11-29T06:38:58.699240Z mkdir /tmp/dsh46-runtime-lock attempted; ownership observed, no launch

@@ -1,0 +1,72 @@
+{
+  "candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "generated_at": "2026-11-29T06:39:50.257351Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "behavior": "Detail row set/order/content, optional facts, compact/exact token formatting, cache-hit rounding, reasoning suffix",
+      "evidence": "Oracle TurnUsagePanel.tsx:34-38,65-103 and token-format.ts:9-98 mechanically mirror candidate usage.rs:19-117 plus ui-core format.rs:9-123. Candidate helpers and files are byte-identical to fleet45 validated implementation.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Usage action appears only for a closed/completed turn and only in detailed performance mode",
+      "evidence": "Oracle TurnTailNodeView.tsx:50,74-76; candidate turn_tail.rs:157-174 returns before actions when closing is absent and gates token_usage on detailed_usage. main.rs:20232-20247 passes detailed_usage.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Outside pointerdown closes panel",
+      "evidence": "Candidate usage.rs:325-333 emits CloseOutside and usage.rs:168-171 removes the open turn; oracle useDismissOnOutsidePointer.ts:24-32 closes on outside pointerdown.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Same-trigger completed click does not reopen immediately after its own outside close",
+      "evidence": "Candidate usage.rs:120-127,147-174 records position-keyed suppression and consumes the matching click position; controls.rs:22-29 preserves mouse down position.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Already-open panel survives trigger mouse-down until completed click",
+      "defect": "D6",
+      "evidence": "Trigger is outside deferred panel in usage.rs:317-334, so mouse-down on trigger is treated as outside; oracle root contains trigger in TurnUsagePanel.tsx:41-51.",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Press-drag-release-away leaves an already-open panel open because no click completed",
+      "defect": "D6",
+      "evidence": "Candidate closes at mouse-down before drag/release; oracle dismisses trigger presses as inside root and toggles only click.",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Keyboard activation of a sibling trigger leaves exactly one panel open",
+      "defect": "D3",
+      "evidence": "Candidate keyboard click carries no pointer position (controls.rs:20-29) and multi-member BTreeSet state has no sibling eviction (usage.rs:124-174); oracle capture click closes existing dialog (stat-dialog.ts:39-47).",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Plain unmodified Escape outside filtered regions closes panel",
+      "evidence": "Candidate main.rs:9576-9581 calls close_stats_popover_on_escape; main.rs:7573-7589 clears usage_open_turns and notifies.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Escape with modifiers/held/composition/terminal-region focus/active modal matches oracle",
+      "defect": "D7",
+      "evidence": "Candidate returns early for terminal region and filtered input before usage close (main.rs:9546-9575); oracle closes any Escape keydown (stat-dialog.ts:36-38).",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Panel clamps/flips within viewport and scrolls long content",
+      "defect": "D4",
+      "evidence": "Candidate fixed .bottom(36px)/.left(0) at usage.rs:320-324; mechanical_compare.json finds no max height or overflow scroll. Oracle stat-dialog.module.css:24-34,106-149 clamps/flips and scrolls.",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Session switch/replacement clears stale usage panels",
+      "evidence": "main.rs:10773,11954,20619 clear usage_open_turns on session/workspace replacement paths; mechanical fact session_switch_clears_usage=true.",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Runtime GUI click/Escape/outside dismissal probe",
+      "evidence": "A serialized exact-binary probe is being attempted; static verdicts above are independently decisive.",
+      "verdict": "pending-runtime"
+    }
+  ]
+}

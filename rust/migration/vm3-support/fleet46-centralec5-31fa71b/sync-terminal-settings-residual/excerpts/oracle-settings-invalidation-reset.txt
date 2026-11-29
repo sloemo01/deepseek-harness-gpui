@@ -1,0 +1,21 @@
+$ git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-settings/src/client/index.ts | nl -ba | sed -n '33,52p'
+    33	/** Provide shared forms and refresh them on document changes and reconnects.
+    34	 * @param ctx Client provider context.
+    35	 */
+    36	export function apply(ctx: Context): void {
+    37	  const schema = new SettingsSchemaService(ctx)
+    38	  // Persistence policy: every authenticated browser persists through the Host document
+    39	  // (.agents/notes/implemented/bug-fix/2026-09-15-authenticated-browser-host-preferences.md).
+    40	  const mirror = new SettingsDescribeMirror(ctx)
+    41	  ctx.effect(() => {
+    42	    const disposers = [
+    43	      ctx.remote.$on('settings/document-updated', () => { void mirror.load() }),
+    44	      ctx.on('connection/reset', () => { void mirror.load() }),
+    45	    ]
+    46	    // The first connection also emits connection/reset, so startup normally
+    47	    // costs two reads (budgeted in startup-rpc-budget.e2e.ts). The in-flight
+    48	    // fold does not merge them into one; it guarantees at most one pending
+    49	    // read at a time and that no invalidation arriving mid-read is lost.
+    50	    void mirror.ensure()
+    51	    return () => { for (const dispose of disposers) dispose() }
+    52	  }, 'ui-settings: describe mirror invalidations')

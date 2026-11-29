@@ -1,0 +1,922 @@
+===== packages/fs/tool-fs-search/src/index.ts:55-90 =====
+    55	  SEARCH_META_MAX_BYTES,
+    56	  SEARCH_STDERR_MAX_BYTES,
+    57	  SEARCH_TIMEOUT_MS,
+    58	  SearchError,
+    59	  previewLine,
+    60	  resolveRgPath,
+    61	  runRipgrep,
+    62	  toWorkdirRelative,
+    63	  trySaveFormattedResult,
+    64	} from './search-core.ts'
+    65	export type { GrepMatch, RipgrepRun, SearchErrorCode } from './search-core.ts'
+    66	
+    67	/** Cordis plugin name used by loader diagnostics. */
+    68	export const name = 'tool-fs-search'
+    69	
+    70	/** Services required by the search tool suite (`spillStore` is optional, read via `ctx.get()`). */
+    71	export const inject = ['tools', 'systemPrompt', 'subprocess', 'workingDirectory']
+    72	
+    73	/** Plugin config; over-cap glob sampling is an explicit deployment choice and the remaining fields have defaults. */
+    74	export interface Config {
+    75	  /** Whether an over-cap `glob` page is sampled across top-level entries instead of taking the modification-time head. */
+    76	  sampleOverCapGlobResults: boolean
+    77	  /** Max paths one `glob` call retains inline; later paths go to the formatted spill file. */
+    78	  globMaxResults?: number
+    79	  /** Max flat matches one `grep` call retains inline; later matches go to the formatted spill file. */
+    80	  grepMaxMatches?: number
+    81	  /** Max bytes retained for one matched-line preview (the cut preserves UTF-8 boundaries). */
+    82	  grepMaxLineBytes?: number
+    83	  /** Max bytes of one search's serialized `presentationMeta`; trailing groups/paths drop past it so the persisted card stays bounded. */
+    84	  searchMetaMaxBytes?: number
+    85	  /** Max complete raw `rg` stdout bytes a search will parse; larger raw output fails with `SEARCH_RAW_OUTPUT_OVERFLOW`. */
+    86	  rawOutputMaxBytes?: number
+    87	  /** Terminate-escalation grace (ms), handed to the subprocess seam and bounded by `MAX_TIMER_DELAY_MS`. */
+    88	  graceMs?: number
+    89	  /** Max bytes retained for one search's stderr tail; the excerpt is embedded in `SEARCH_*` error messages, never shown on success. */
+    90	  stderrMaxBytes?: number
+===== packages/fs/tool-fs-search/src/glob.ts:85-110 =====
+    85	 * prune unrelated subtrees through directory-name globs without changing the
+    86	 * search root, path separators, or symlink handling. The last matching glob
+    87	 * wins. A fixed 8 KiB budget bounds added argv bytes; larger additions retain
+    88	 * the original traversal, since even linear growth can exceed command-line limits.
+    89	 *
+    90	 * @param input - the validated arguments.
+    91	 * @returns the complete ripgrep argument vector (excluding the binary itself).
+    92	 */
+    93	export function buildGlobCommand(input: GlobInput): string[] {
+    94	  const directories = input.pattern.split('/').slice(0, -1)
+    95	  const pruning: string[] = []
+    96	  if (input.path === undefined && directories.length > 0
+    97	    && directories.every(part => /^[\w .-]+$/.test(part) && part !== '.' && part !== '..' && !GLOB_VCS_EXCLUDES.includes(part))) {
+    98	    // Trailing slashes admit directories only, never files with the same names.
+    99	    const directoryGlob = `--glob={${[...new Set(directories)].join(',')}}/`
+   100	    if (directoryGlob.length + '--glob=!**'.length + 2 <= 8 * 1024) {
+   101	      pruning.push('--glob=!**', directoryGlob)
+   102	    }
+   103	  }
+   104	  const parts = [
+   105	    '--files',
+   106	    ...pruning,
+   107	    `--glob=${input.pattern}`,
+   108	    '--sort=modified',
+   109	    '--no-ignore',
+   110	    '--hidden',
+===== packages/fs/tool-fs-search/src/glob.ts:175-225 =====
+   175	 *
+   176	 * Every top-level entry receives a slot before any receives a second; exhausted
+   177	 * groups drop out. Group order and order within each group follow `paths`, so a
+   178	 * flat result reproduces the modification-time head.
+   179	 *
+   180	 * @param paths - the complete result, in ripgrep's modification-time order.
+   181	 * @param maxItems - how many paths the page may hold; the caller has already established it is smaller than `paths`.
+   182	 * @param root - the search root in the same display-path space as `paths`.
+   183	 * @returns the page grouped by top-level entry, with the shown/total top-level spread.
+   184	 */
+   185	export function sampleAcrossTopLevel(paths: readonly string[], maxItems: number, root = '.'): GlobSample {
+   186	  type ActiveGroup = { key: string; items: string[]; index: number; current: string }
+   187	  const groups = new Map<string, string[]>()
+   188	  let active: ActiveGroup[] = []
+   189	  for (const path of paths) {
+   190	    const key = topLevelSegment(relativeToSearchRoot(path, root))
+   191	    const group = groups.get(key)
+   192	    if (group === undefined) {
+   193	      const items = [path]
+   194	      groups.set(key, items)
+   195	      active.push({ key, items, index: 0, current: path })
+   196	    } else {
+   197	      group.push(path)
+   198	    }
+   199	  }
+   200	  const taken = new Map<string, string[]>()
+   201	  let count = 0
+   202	  while (active.length > 0 && count < maxItems) {
+   203	    const nextActive: ActiveGroup[] = []
+   204	    for (const { key, items, index, current } of active) {
+   205	      if (count >= maxItems) break
+   206	      count += 1
+   207	      const bucket = taken.get(key)
+   208	      if (bucket === undefined) taken.set(key, [current])
+   209	      else bucket.push(current)
+   210	      const nextIndex = index + 1
+   211	      const nextPath = items[nextIndex]
+   212	      if (nextPath !== undefined) nextActive.push({ key, items, index: nextIndex, current: nextPath })
+   213	    }
+   214	    active = nextActive
+   215	  }
+   216	  return { items: [...taken.values()].flat(), shown: taken.size, total: groups.size }
+   217	}
+   218	
+   219	/**
+   220	 * Format a capped sampled page and its complete-result recovery path. A flat
+   221	 * result keeps the plain footer because its sample is the modification-time head.
+   222	 *
+   223	 * @param sample - the inline page and its top-level spread.
+   224	 * @param seen - how many paths the complete result holds; always more than the page.
+   225	 * @param spillRef - the saved complete-result reference, or `undefined` when unsaved.
+===== packages/fs/tool-fs-search/src/glob.ts:360-390 =====
+   360	      const all: string[] = []
+   361	      for (const line of run.stdout.split('\n')) {
+   362	        if (line.length === 0) continue
+   363	        const displayPath = toWorkdirRelative(line, run.workdir)
+   364	        all.push(displayPath)
+   365	      }
+   366	      return { root, paths: all }
+   367	    },
+   368	    presentCall: presentGlobCall,
+   369	    presentResult: presentGlobResult,
+   370	  })
+   371	  ctx.tools.register(tool)
+   372	
+   373	  ctx.on('tools/post-execute', async (exec, result, next) => {
+   374	    const decision = await next()
+   375	    const value = acceptedDirectCallValue(ctx, tool, exec, result, decision) as { root: string; paths: string[] } | undefined
+   376	    if (value === undefined) return decision
+   377	    const paths = value.paths
+   378	    if (paths.length <= caps.maxResults) return decision
+   379	    const spillRef = await trySaveFormattedResult(ctx, exec, 'glob-results.txt', paths.join('\n'))
+   380	    return {
+   381	      kind: 'accept',
+   382	      content: [{ type: 'text', text: renderGlobPaths(paths, caps, value.root, spillRef) }],
+   383	      ...decision.additionalContexts !== undefined ? { additionalContexts: decision.additionalContexts } : {},
+   384	    }
+   385	  })
+   386	}
+===== packages/fs/tool-fs-search/src/grep.ts:125-165 =====
+   125	  return new SearchError(`grep received malformed ripgrep --json output (${detail})`, 'SEARCH_FAILED', cause !== undefined ? { cause } : undefined)
+   126	}
+   127	
+   128	/**
+   129	 * Parse one `rg --json` NDJSON line into a match, `undefined` for the
+   130	 * non-match record types (`begin`/`end`/`context`/`summary`). A line that is
+   131	 * not JSON, or a `match` record missing its path / line number / line content,
+   132	 * throws {@link SearchError} `SEARCH_FAILED`. A match whose line is not valid
+   133	 * UTF-8 (ripgrep sends base64 `bytes` instead of `text`) yields a placeholder
+   134	 * preview rather than failing the whole search.
+   135	 */
+   136	function parseRecord(line: string): GrepMatch | undefined {
+   137	  let parsed: unknown
+   138	  try {
+   139	    parsed = JSON.parse(line)
+   140	  } catch (error: unknown) {
+   141	    throw malformedRecord('a line is not JSON', error)
+   142	  }
+   143	  if (typeof parsed !== 'object' || parsed === null) throw malformedRecord('a record is not an object')
+   144	  const record = parsed as { type?: unknown; data?: unknown }
+   145	  // Non-match record types (begin/end/context/summary — and any future type)
+   146	  // are transport framing, not results: skipped, not malformed.
+   147	  if (record.type !== 'match') return undefined
+   148	  if (typeof record.data !== 'object' || record.data === null) throw malformedRecord('a match record has no data')
+   149	  const data = record.data as { path?: unknown; line_number?: unknown; lines?: unknown }
+   150	  const pathText = typeof data.path === 'object' && data.path !== null ? (data.path as { text?: unknown }).text : undefined
+   151	  if (typeof pathText !== 'string') throw malformedRecord('a match record has no path text')
+   152	  if (typeof data.line_number !== 'number') throw malformedRecord('a match record has no line number')
+   153	  if (typeof data.lines !== 'object' || data.lines === null) throw malformedRecord('a match record has no line content')
+   154	  const lines = data.lines as { text?: unknown; bytes?: unknown }
+   155	  if (typeof lines.text === 'string') {
+   156	    return { path: pathText, lineNumber: data.line_number, line: lines.text.replace(/\r?\n$/, '') }
+   157	  }
+   158	  if (typeof lines.bytes === 'string') {
+   159	    return { path: pathText, lineNumber: data.line_number, line: '(line is not valid UTF-8)' }
+   160	  }
+   161	  throw malformedRecord('a match record has neither line text nor bytes')
+   162	}
+   163	
+   164	/**
+   165	 * Parse complete `rg --json` stdout into flat matches, in output order (ripgrep
+===== packages/fs/tool-fs-search/src/grep.ts:335-375 =====
+   335	          lineNumber: raw.lineNumber,
+   336	          line: raw.line,
+   337	        }
+   338	        all.push(match)
+   339	      }
+   340	      return { matches: all }
+   341	    },
+   342	    presentCall: presentGrepCall,
+   343	    presentResult: presentGrepResult,
+   344	  })
+   345	  ctx.tools.register(tool)
+   346	
+   347	  ctx.on('tools/post-execute', async (exec, result, next) => {
+   348	    const decision = await next()
+   349	    const value = acceptedDirectCallValue(ctx, tool, exec, result, decision) as { matches: GrepMatch[] } | undefined
+   350	    if (value === undefined) return decision
+   351	    const matches = value.matches
+   352	    if (matches.length <= caps.maxMatches) return decision
+   353	    // The spill artifact holds the COMPLETE result: preview each line, but keep
+   354	    // every match (no inline cap), so the recovery file is the full search.
+   355	    const previewedAll = matches.map(match => ({ ...match, line: previewLine(match.line, caps.maxLineBytes) }))
+   356	    const spillRef = await trySaveFormattedResult(
+   357	      ctx,
+   358	      exec,
+   359	      'grep-results.txt',
+   360	      `Found ${matches.length} ${matchNoun(matches.length)}\n\n${formatGrepMatches(previewedAll)}`,
+   361	    )
+   362	    return {
+   363	      kind: 'accept',
+   364	      content: [{
+   365	        type: 'text',
+   366	        text: formatRetainedGrep(retainGrepMatches(matches, caps.maxMatches, caps.maxLineBytes), spillRef),
+   367	      }],
+   368	      ...decision.additionalContexts !== undefined ? { additionalContexts: decision.additionalContexts } : {},
+   369	    }
+   370	  })
+   371	}
+===== packages/fs/tool-fs-search/src/search-core.ts:195-255 =====
+   195	  ctx: Context,
+   196	  exec: ToolExecution,
+   197	  toolName: string,
+   198	  argv: readonly string[],
+   199	  rawOutputMaxBytes: number,
+   200	  graceMs: number,
+   201	  stderrMaxBytes: number,
+   202	): Promise<RipgrepRun> {
+   203	  if (exec.signal.aborted) {
+   204	    throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+   205	  }
+   206	  const workdir = exec.agent === undefined
+   207	    ? process.cwd()
+   208	    : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   209	  let handle: SubprocessHandle
+   210	  try {
+   211	    handle = await spawnRipgrep(ctx.subprocess, {
+   212	      argv,
+   213	      cwd: workdir,
+   214	      stdio: {
+   215	        stdin: 'ignore',
+   216	        stdout: { maxBytes: rawOutputMaxBytes },
+   217	        stderr: { maxBytes: stderrMaxBytes },
+   218	      },
+   219	      graceMs,
+   220	      signal: exec.signal,
+   221	    } satisfies SubprocessSpawnSpec)
+   222	  } catch (error: unknown) {
+   223	    // Node's spawn() throws synchronously for a NUL in argv, and the local
+   224	    // impl can throw synchronously when the signal aborts between the check
+   225	    // above and this call (or when the platform-package resolution rejects).
+   226	    // The static narrowing that proves this re-check "always false" cannot
+   227	    // see AbortSignal state changes.
+   228	    // oxlint-disable-next-line typescript/no-unnecessary-condition
+   229	    if (exec.signal.aborted) {
+   230	      throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+   231	    }
+   232	    throw new SearchError(`${toolName} could not start its search command (ripgrep launch failed)`, 'SEARCH_FAILED', { cause: error })
+   233	  }
+   234	  let outcome: SubprocessOutcome
+   235	  try {
+   236	    outcome = await handle.done
+   237	  } catch (error: unknown) {
+   238	    throw new SearchError(`${toolName} subprocess failed before reporting an outcome (ripgrep provider failure)`, 'SEARCH_FAILED', { cause: error })
+   239	  }
+   240	  const stdout = handle.collected.stdout?.readFrom(0)
+   241	  const stderr = handle.collected.stderr?.readFrom(0)
+   242	  if (stdout === undefined || stderr === undefined) {
+   243	    throw new SearchError(`${toolName} search command produced no collected output streams`, 'SEARCH_FAILED')
+   244	  }
+   245	  // The signal can abort while the spawn is awaited; the static narrowing that
+   246	  // proves this re-check "always false" cannot see AbortSignal state changes.
+   247	  // oxlint-disable-next-line typescript/no-unnecessary-condition
+   248	  if (exec.signal.aborted) {
+   249	    throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+   250	  }
+   251	  if (outcome.signal !== null || outcome.exitCode === null) {
+   252	    throw new SearchError(`${toolName} search command was killed by signal ${outcome.signal ?? '(unknown)'}`, 'SEARCH_FAILED')
+   253	  }
+   254	  if (outcome.exitCode !== 0 && outcome.exitCode !== 1) {
+   255	    throw classifyRunFailure(toolName, outcome.exitCode, stderr.text, stderr.lossy)
+===== packages/util/ripgrep/src/index.ts:1-50 =====
+     1	/** Packaged ripgrep resolution and subprocess execution, independent of tool or Remote consumers. */
+     2	import { existsSync } from 'node:fs'
+     3	import { join, parse } from 'node:path'
+     4	import type { SubprocessHandle, SubprocessOutcome, SubprocessRuntime, SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+     5	
+     6	let rgPathPromise: Promise<string> | undefined
+     7	
+     8	/**
+     9	 * Resolve the packaged executable lazily, once per process. Single-file runtimes use an existing
+    10	 * `-rg` sidecar; Electron uses the unpacked ASAR path. Resolution failures reject
+    11	 * this call, not package loading. No system executable or remote fallback is used.
+    12	 * @returns the packaged executable's absolute path.
+    13	 */
+    14	export function resolveRgPath(): Promise<string> {
+    15	  rgPathPromise ??= Promise.resolve().then(async () => {
+    16	    const executable = parse(process.execPath)
+    17	    const executableSidecar = process.platform === 'win32'
+    18	      ? join(executable.dir, `${executable.name}-rg.exe`)
+    19	      : `${process.execPath}-rg`
+    20	    if ('pkg' in process && existsSync(executableSidecar)) return executableSidecar
+    21	    const dependency = (await import('@vscode/ripgrep')).rgPath
+    22	    return process.versions.electron === undefined
+    23	      ? dependency
+    24	      : dependency.replace(/\.asar(?=[\\/])/u, '.asar.unpacked')
+    25	  })
+    26	  return rgPathPromise
+    27	}
+    28	
+    29	/**
+    30	 * Start packaged ripgrep with explicit subprocess settings. `spec.argv` contains
+    31	 * only rg arguments, without an executable. This function prepends the resolved
+    32	 * rg executable path and `--no-config`, so ambient configuration cannot enable a
+    33	 * preprocessor. The caller owns exit classification and process cleanup.
+    34	 * @param subprocess - the composed subprocess service.
+    35	 * @param spec - cwd, rg arguments (without the executable), stdio, signal and termination grace.
+    36	 * @returns the live subprocess handle; resolution and synchronous spawn failures reject.
+    37	 */
+    38	export async function spawnRipgrep(subprocess: Pick<SubprocessRuntime, 'spawn'>, spec: SubprocessSpawnSpec): Promise<SubprocessHandle> {
+    39	  const executable = await resolveRgPath()
+    40	  return subprocess.spawn({ ...spec, argv: [executable, '--no-config', ...spec.argv] })
+    41	}
+    42	
+    43	/** Exit facts and whether the line consumer requested early termination. */
+    44	export interface RipgrepLinesResult {
+    45	  readonly outcome: SubprocessOutcome
+    46	  readonly stopped: boolean
+    47	}
+    48	
+    49	/**
+    50	 * Read UTF-8 stdout records without retaining the complete output. A false
+===== packages/client/ui-primitives/src/SearchBlock.tsx:85-160 =====
+    85	 */
+    86	type SearchRow =
+    87	  | { type: 'file'; path: string; count: number; index: number; collapsed: boolean }
+    88	  | { type: 'match'; lineNumber: number; line: string; key: string; fileIndex: number }
+    89	  | { type: 'path'; path: string }
+    90	
+    91	/**
+    92	 * The plain-text form the copy control writes: the whole structured result
+    93	 * regardless of the height cap or which groups are collapsed, so the clipboard
+    94	 * carries the result rather than what the card happens to be showing.
+    95	 * @param props - the card's props.
+    96	 * @returns the copyable text, or the empty string for an empty result.
+    97	 */
+    98	function copyText(props: SearchBlockProps): string {
+    99	  if (props.kind === 'paths') return props.paths.join('\n')
+   100	  return props.files
+   101	    .map(file => [file.path, ...file.matches.map(m => `${m.lineNumber}: ${m.line}`)].join('\n'))
+   102	    .join('\n\n')
+   103	}
+   104	
+   105	/**
+   106	 * Number of retained results the card holds: the matched-line count across all
+   107	 * files for a matches card, the path count for a paths card. This is the count
+   108	 * the banner summary reports against `total` when the result was capped.
+   109	 * @param props - the card's props.
+   110	 * @returns the retained result count.
+   111	 */
+   112	function shownCount(props: SearchBlockProps): number {
+   113	  return props.kind === 'paths'
+   114	    ? props.paths.length
+   115	    : props.files.reduce((sum, file) => sum + file.matches.length, 0)
+   116	}
+   117	
+   118	/**
+   119	 * The banner summary. When the search was capped it reads `显示 X / 共 N …` so
+   120	 * the retained count and the pre-cap total sit in one clause (mirroring the read
+   121	 * card's `显示 X / Y 行`); when it was not capped it is a plain count of what the
+   122	 * card holds. The unit — `处匹配 · K 个文件` for grep, `个路径` for glob — trails
+   123	 * the count either way.
+   124	 * @param props - the card's props.
+   125	 * @param shown - the retained result count from {@link shownCount}.
+   126	 * @param truncated - whether the search was capped.
+   127	 * @param total - the pre-cap total the truncation clause reports.
+   128	 * @returns the summary text.
+   129	 */
+   130	function summaryText(props: SearchBlockProps, shown: number, truncated: boolean, total: number): string {
+   131	  return props.kind === 'paths'
+   132	    ? props.labels.pathsSummary(shown, total, truncated)
+   133	    : props.labels.matchesSummary(shown, total, props.files.length, truncated)
+   134	}
+   135	
+   136	/**
+   137	 * Flatten a card's shape into its render rows, dropping a collapsed file
+   138	 * group's match rows.
+   139	 * @param props - the card's props.
+   140	 * @param collapsed - the set of collapsed file-group indices (matches only).
+   141	 * @returns the flattened rows in output order.
+   142	 */
+   143	function toRows(props: SearchBlockProps, collapsed: ReadonlySet<number>): SearchRow[] {
+   144	  if (props.kind === 'paths') return props.paths.map((path): SearchRow => ({ type: 'path', path }))
+   145	  const rows: SearchRow[] = []
+   146	  props.files.forEach((file, index) => {
+   147	    const isCollapsed = collapsed.has(index)
+   148	    rows.push({ type: 'file', path: file.path, count: file.matches.length, index, collapsed: isCollapsed })
+   149	    if (isCollapsed) return
+   150	    for (const match of file.matches) {
+   151	      rows.push({ type: 'match', lineNumber: match.lineNumber, line: match.line, key: `${index}:${match.lineNumber}`, fileIndex: index })
+   152	    }
+   153	  })
+   154	  return rows
+   155	}
+   156	
+   157	/**
+   158	 * A stable React key for a flattened render row: the group-scoped match key, a
+   159	 * file-index-scoped header key, or the path itself. Rows of different types
+   160	 * never collide, since each key carries its type prefix or the group index.
+===== packages/client/ui-primitives/src/SearchBlock.tsx:170-280 =====
+   170	}
+   171	
+   172	/**
+   173	 * Render a completed search as a grouped-matches or flat-path card.
+   174	 * @param props - see {@link SearchBlockProps}.
+   175	 * @returns the search block element.
+   176	 */
+   177	export function SearchBlock(props: SearchBlockProps) {
+   178	  const { truncated, total, maxLines = DEFAULT_SEARCH_MAX_LINES, className } = props
+   179	  const [expanded, setExpanded] = useState(false)
+   180	  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set())
+   181	
+   182	  // `props` is a fresh object each render, so memoizing on it never hits; the
+   183	  // flatten is cheap, so it runs inline keyed on the collapse set instead.
+   184	  const rows = toRows(props, collapsed)
+   185	  const shown = shownCount(props)
+   186	  const empty = rows.length === 0
+   187	  const { copied, onCopy } = useClipboardCopy(copyText(props))
+   188	
+   189	  const onToggle = useCallback(() => { setExpanded(value => !value) }, [])
+   190	
+   191	  const toggleFile = useCallback((index: number) => {
+   192	    setCollapsed((prev) => {
+   193	      const next = new Set(prev)
+   194	      if (next.has(index)) next.delete(index)
+   195	      else next.add(index)
+   196	      return next
+   197	    })
+   198	  }, [])
+   199	
+   200	  const { hidden, capped, headLines, tailLines } = headTailCap(rows.length, maxLines, expanded)
+   201	  const head = capped ? rows.slice(0, headLines) : rows
+   202	  const naturalTail = capped ? rows.slice(rows.length - tailLines) : []
+   203	  // When the tail slice begins inside a file's matches, its own header sits
+   204	  // above the cut and is not shown, so those rows could not be attributed to a
+   205	  // file. Restore the owning header at the top of the tail — unless the head
+   206	  // slice already carries it (a single large file), where it would duplicate.
+   207	  const tailLead = naturalTail[0]
+   208	  const tailHeader = tailLead?.type === 'match'
+   209	    && !head.some(row => row.type === 'file' && row.index === tailLead.fileIndex)
+   210	    ? rows.find((row): row is Extract<SearchRow, { type: 'file' }> =>
+   211	      row.type === 'file' && row.index === tailLead.fileIndex)
+   212	    : undefined
+   213	  // The restored header is itself a row. Left extra it would push the card to
+   214	  // maxLines + 1 and overstate `hidden` by one, so it consumes a tail slot: drop
+   215	  // the tail's first row (the match whose header this is) for it. Visible rows
+   216	  // hold at maxLines and `hidden` stays exact; the dropped match joins the
+   217	  // hidden middle.
+   218	  const tail = tailHeader === undefined ? naturalTail : naturalTail.slice(1)
+   219	
+   220	  const renderRow = (row: SearchRow): ReactNode => {
+   221	    if (row.type === 'path') return <div className={css.line}>{row.path}</div>
+   222	    if (row.type === 'match') {
+   223	      return (
+   224	        <div className={css.line}>
+   225	          <span className={css.lineNumber}>{row.lineNumber}: </span>
+   226	          {row.line}
+   227	        </div>
+   228	      )
+   229	    }
+   230	    return (
+   231	      <button
+   232	        type="button"
+   233	        className={css.fileHeader}
+   234	        aria-expanded={!row.collapsed}
+   235	        onClick={() => { toggleFile(row.index) }}
+   236	      >
+   237	        <span className={css.filePath}>{row.path}</span>
+   238	        <span className={css.fileCount}>{row.count}</span>
+   239	      </button>
+   240	    )
+   241	  }
+   242	
+   243	  return (
+   244	    <div className={clsx(css.block, className)} data-search={props.kind}>
+   245	      <div className={css.header}>
+   246	        <span className={css.summary}>{summaryText(props, shown, truncated, total)}</span>
+   247	        {!empty && (
+   248	          <button type="button" className={css.copyButton} onClick={onCopy}>
+   249	            {copied ? props.labels.copied : props.labels.copy}
+   250	          </button>
+   251	        )}
+   252	      </div>
+   253	      {empty
+   254	        ? <div className={css.empty}>{props.labels.noResults}</div>
+   255	        : (
+   256	          <div className={css.body}>
+   257	            {head.map(row => (
+   258	              <div key={rowKey(row)}>{renderRow(row)}</div>
+   259	            ))}
+   260	            {hidden > 0 && (
+   261	              <button
+   262	                type="button"
+   263	                className={css.expand}
+   264	                aria-expanded={expanded}
+   265	                aria-label={expanded ? props.labels.collapseAria : props.labels.expandAria(hidden)}
+   266	                onClick={onToggle}
+   267	              >
+   268	                {expanded ? props.labels.collapse : props.labels.expand(hidden)}
+   269	              </button>
+   270	            )}
+   271	            {tailHeader !== undefined && (
+   272	              <div key={`tailHeader:${rowKey(tailHeader)}`}>{renderRow(tailHeader)}</div>
+   273	            )}
+   274	            {tail.map(row => (
+   275	              <div key={rowKey(row)}>{renderRow(row)}</div>
+   276	            ))}
+   277	          </div>
+   278	        )}
+   279	    </div>
+   280	  )
+===== packages/experimental/worktree/src/archive.ts:75-100 =====
+    75	   * @param host - the service operations the module runs through.
+    76	   * @param projection - the `worktree` unit, read live and through the persisted cache.
+    77	   */
+    78	  constructor(
+    79	    private readonly ctx: Context,
+    80	    private readonly host: ReclamationHost,
+    81	    private readonly projection: ProjectionHandle<WorktreeProjectionState>,
+    82	  ) {
+    83	    // Listeners withdraw before the drain so a disposing service never fails
+    84	    // unrelated directory access or an unarchive with its own abort.
+    85	    ctx.on('working-directory/access', ({ agent, path, signal }, next) => {
+    86	      const target = path ?? ctx.workingDirectory.get(agent.session)
+    87	      const blocked = [...this.removing.keys()].find(root => within(root, target))
+    88	      if (blocked === undefined) return next()
+    89	      return this.host.exclusiveCheckout(blocked, async () => {
+    90	        signal.throwIfAborted()
+    91	        return await next()
+    92	      })
+    93	    })
+    94	    ctx.on('workspace/session-archived', ({ sessionId }) => { this.schedule(sessionId) })
+    95	    ctx.on('workspace/session-unarchiving', async ({ sessionId }) => {
+    96	      const attempt = this.attempts.get(sessionId)
+    97	      if (attempt === undefined) return
+    98	      attempt.cancelled = true
+    99	      await attempt.done
+   100	      this.attempts.delete(sessionId)
+===== packages/session/working-directory/src/index.ts:160-215 =====
+   160	   * Validate the current directory and restore the original project when it disappeared.
+   161	   * @param agent - live or unpublished Agent owning the Session.
+   162	   * @param signal - cancellation for filesystem inspection.
+   163	   * @returns the existing directory; recovery is committed before fulfillment. A notice failure is
+   164	   * warned without reverting the committed state.
+   165	   * @throws {@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also
+   166	   *   unavailable or the service is disposed, or the rejection of a `working-directory/access` listener.
+   167	   */
+   168	  ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
+   169	    return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
+   170	      const current = this.get(agent.session)
+   171	      const target = await this.ctx.fs.resolve(current, { signal: control })
+   172	      const info = await this.ctx.fs.stat(target, control)
+   173	      control.throwIfAborted()
+   174	      agent.ctx.fiber.assertActive()
+   175	      if (info?.type === 'directory') {
+   176	        if (this.workingDirectoryProjectionHandle.stateOf(agent.session) === null) {
+   177	          agent.session.append('workspace-root/change', { cwd: current })
+   178	        }
+   179	        return current
+   180	      }
+   181	      const original = agent.session.header.cwd ?? this.defaultDirectory
+   182	      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
+   183	        `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
+   184	        'WORKING_DIRECTORY_UNAVAILABLE',
+   185	      ))
+   186	      this.commit(agent, restored, true, control)
+   187	      return restored
+   188	    }))
+   189	  }
+   190	
+   191	  /**
+   192	   * Move one Session's directory to `path`. Existing processes keep their directories. Callers are
+   193	   * Host operations that chose the directory; a model-supplied path would move the workspace-write
+   194	   * boundary with it.
+   195	   * @param agent - live or unpublished Agent owning the Session.
+   196	   * @param path - absolute path or a path relative to its current directory.
+   197	   * @param signal - cancellation before the durable change.
+   198	   * @returns the canonical absolute directory, committed before fulfillment.
+   199	   * A notice failure is warned; the next request still receives the committed directory.
+   200	   * @throws {@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and
+   201	   *   `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a
+   202	   *   `working-directory/access` listener.
+   203	   */
+   204	  set(agent: Agent, path: string, signal?: AbortSignal): Promise<string> {
+   205	    return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path, signal: control }, async () => {
+   206	      if (path.length === 0) throw new WorkingDirectoryError('working-directory: path must not be empty', 'WORKING_DIRECTORY_INVALID')
+   207	      const directory = await this.directory(path, this.get(agent.session), control)
+   208	      this.commit(agent, directory, false, control)
+   209	      return directory
+   210	    }))
+   211	  }
+   212	
+   213	  private contextText(session: Session): string {
+   214	    return `Current working directory: ${JSON.stringify(this.get(session))}.`
+   215	  }
+===== packages/fs/tool-fs-search/src/glob.ts:281-370 =====
+   281	export function presentGlobCall(args: { pattern: string; path?: string }): GenericCallView {
+   282	  const where = args.path !== undefined ? ` in ${args.path}` : ''
+   283	  return { card: 'generic', title: `Glob ${args.pattern}${where}`, kind: 'search', rawInput: args.pattern }
+   284	}
+   285	
+   286	/**
+   287	 * Completed-call presentation: the search card projected from the result's
+   288	 * `presentationMeta` (the discovered path list, with the truncation signal). A UI
+   289	 * without a search card falls back to the raw `tool/result` content, so the view
+   290	 * carries no result text of its own. Malformed or absent metadata (an obsolete or
+   291	 * hand-edited replayed log) falls back to the generic card.
+   292	 *
+   293	 * @param _args - the raw tool arguments; unused, the view derives from the result.
+   294	 * @param result - the final model-facing tool result carrying the projected metadata.
+   295	 * @returns the search card view, or `undefined` for the generic fallback.
+   296	 */
+   297	export function presentGlobResult(_args: { pattern: string; path?: string }, result: ToolResult): SearchResultView | undefined {
+   298	  if (result.isError) return undefined
+   299	  const view = searchViewFromMeta(result.meta)
+   300	  if (view === undefined || view.shape !== 'paths') return undefined
+   301	  return view
+   302	}
+   303	
+   304	/**
+   305	 * Register the `glob` tool and its scope-aware system-prompt guidance.
+   306	 *
+   307	 * @param ctx - the plugin context; registrations are effects scoped to it, and
+   308	 *   execution uses its `subprocess` service.
+   309	 * @param caps - the deployment's resolved glob caps (plugin config after defaulting).
+   310	 */
+   311	export function applyGlobTool(ctx: Context, caps: GlobToolCaps): void {
+   312	  ctx.systemPrompt.section({
+   313	    name: 'tool:glob',
+   314	    order: ctx.systemPrompt.getSectionOrder('TOOL_GLOB'),
+   315	    text: ({ scope }) => ctx.tools.get('glob', scope) === undefined
+   316	      ? ''
+   317	      : 'Use the glob tool — not shell find — to discover files by path pattern.',
+   318	    retirement: 'The glob tool is no longer available. Its guidance no longer applies.',
+   319	  })
+   320	
+   321	  const overCapDescription = caps.sampleOverCapGlobResults ? 'is sampled across top-level entries' : 'keeps the first paths'
+   322	  const tool = defineTool({
+   323	    name: 'glob',
+   324	    description: 'Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. '
+   325	      + `Returns up to ${caps.maxResults} paths in modification-time order; a larger result ${overCapDescription} `
+   326	      + 'and reports where the complete list was saved.',
+   327	    parameters: {
+   328	      pattern: {
+   329	        type: 'string',
+   330	        required: true,
+   331	        description: 'Glob pattern to match file paths against (e.g. "**/*.ts", "src/**/*.test.js"). '
+   332	          + 'A pattern with no "/" matches the basename at any depth, so "*" and "*.ts" both search the whole tree; include a separator to anchor the depth.',
+   333	      },
+   334	      path: { type: 'string', description: 'Directory to search in. Defaults to the session workspace; a relative path resolves against it.' },
+   335	    },
+   336	    timeoutMs: caps.timeoutMs,
+   337	    // Path listing records no file observation; over-cap spilling runs in model-ordered post-execute.
+   338	    isConcurrencySafe: () => true,
+   339	    output: {
+   340	      schema: {
+   341	        type: 'object',
+   342	        additionalProperties: false,
+   343	        properties: {
+   344	          root: { type: 'string', required: true },
+   345	          paths: { type: 'array', required: true, items: { type: 'string' } },
+   346	        },
+   347	      },
+   348	      render: (_args, value) => [{ type: 'text', text: renderGlobPaths(value.paths, caps, value.root) }],
+   349	      presentationMeta: (_args, value) => {
+   350	        const page = globCardPage(value.paths, caps, value.root)
+   351	        return globSearchMeta({ items: page.items, truncated: page.truncated, seen: value.paths.length }, caps.maxMetaBytes)
+   352	      },
+   353	    },
+   354	    async execute(args, exec) {
+   355	      const input = parseGlobArgs(args)
+   356	      const run = await runRipgrep(ctx, exec, 'glob', buildGlobCommand(input), caps.rawOutputMaxBytes, caps.graceMs, caps.stderrMaxBytes)
+   357	      const root = input.path === undefined ? '.' : toWorkdirRelative(input.path, run.workdir)
+   358	      if (run.noMatches) return { root, paths: [] }
+   359	
+   360	      const all: string[] = []
+   361	      for (const line of run.stdout.split('\n')) {
+   362	        if (line.length === 0) continue
+   363	        const displayPath = toWorkdirRelative(line, run.workdir)
+   364	        all.push(displayPath)
+   365	      }
+   366	      return { root, paths: all }
+   367	    },
+   368	    presentCall: presentGlobCall,
+   369	    presentResult: presentGlobResult,
+   370	  })
+===== packages/fs/tool-fs-search/src/grep.ts:242-344 =====
+   242	export function presentGrepCall(args: { pattern: string; path?: string; include?: string }): GenericCallView {
+   243	  const where = args.path !== undefined ? ` in ${args.path}` : ''
+   244	  const filter = args.include !== undefined && args.include !== '' ? ` (${args.include})` : ''
+   245	  return { card: 'generic', title: `Grep ${args.pattern}${where}${filter}`, kind: 'search', rawInput: args.pattern }
+   246	}
+   247	
+   248	/**
+   249	 * Completed-call presentation: the search card projected from the result's
+   250	 * `presentationMeta` (matches grouped by file, with the truncation signal). A UI
+   251	 * without a search card falls back to the raw `tool/result` content, so the view
+   252	 * carries no result text of its own. Malformed or absent metadata (an obsolete or
+   253	 * hand-edited replayed log) falls back to the generic card.
+   254	 *
+   255	 * @param _args - the raw tool arguments; unused, the view derives from the result.
+   256	 * @param result - the final model-facing tool result carrying the projected metadata.
+   257	 * @returns the search card view, or `undefined` for the generic fallback.
+   258	 */
+   259	export function presentGrepResult(
+   260	  _args: { pattern: string; path?: string; include?: string },
+   261	  result: ToolResult,
+   262	): SearchResultView | undefined {
+   263	  if (result.isError) return undefined
+   264	  const view = searchViewFromMeta(result.meta)
+   265	  if (view === undefined || view.shape !== 'matches') return undefined
+   266	  return view
+   267	}
+   268	
+   269	/**
+   270	 * Register the `grep` tool and its scope-aware system-prompt guidance.
+   271	 *
+   272	 * @param ctx - the plugin context; registrations are effects scoped to it, and
+   273	 *   execution uses its `subprocess` service.
+   274	 * @param caps - the deployment's resolved grep caps (plugin config after defaulting).
+   275	 */
+   276	export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
+   277	  ctx.systemPrompt.section({
+   278	    name: 'tool:grep',
+   279	    order: ctx.systemPrompt.getSectionOrder('TOOL_GREP'),
+   280	    text: ({ scope }) => ctx.tools.get('grep', scope) === undefined
+   281	      ? ''
+   282	      : 'Use the grep tool — not shell grep or rg — to search file contents.'
+   283	        + (ctx.tools.get('read', scope) === undefined ? '' : ' Use read on a matched file when you need surrounding context.'),
+   284	    retirement: 'The grep tool is no longer available. Its guidance no longer applies.',
+   285	  })
+   286	
+   287	  const tool = defineTool({
+   288	    name: 'grep',
+   289	    description: 'Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. '
+   290	      + `Returns up to ${caps.maxMatches} matches; a larger result reports where the complete match list was saved.`,
+   291	    parameters: {
+   292	      pattern: { type: 'string', required: true, description: 'Regular expression to search for (ripgrep syntax).' },
+   293	      path: { type: 'string', description: 'File or directory to search. Defaults to the session workspace; a relative path resolves against it.' },
+   294	      include: { type: 'string', description: 'One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported.' },
+   295	    },
+   296	    timeoutMs: caps.timeoutMs,
+   297	    // Matches record no file observation; over-cap spilling runs in model-ordered post-execute.
+   298	    isConcurrencySafe: () => true,
+   299	    output: {
+   300	      schema: {
+   301	        type: 'object',
+   302	        additionalProperties: false,
+   303	        properties: {
+   304	          matches: {
+   305	            type: 'array',
+   306	            required: true,
+   307	            items: {
+   308	              type: 'object',
+   309	              additionalProperties: false,
+   310	              properties: {
+   311	                path: { type: 'string', required: true },
+   312	                lineNumber: { type: 'integer', required: true },
+   313	                line: { type: 'string', required: true },
+   314	              },
+   315	            },
+   316	          },
+   317	        },
+   318	      },
+   319	      render: (_args, value) => [{
+   320	        type: 'text',
+   321	        text: formatRetainedGrep(retainGrepMatches(value.matches, caps.maxMatches, caps.maxLineBytes)),
+   322	      }],
+   323	      presentationMeta: (_args, value) =>
+   324	        grepSearchMeta(retainGrepMatches(value.matches, caps.maxMatches, caps.maxLineBytes), caps.maxMetaBytes),
+   325	    },
+   326	    async execute(args, exec) {
+   327	      const input = parseGrepArgs(args)
+   328	      const run = await runRipgrep(ctx, exec, 'grep', buildGrepCommand(input), caps.rawOutputMaxBytes, caps.graceMs, caps.stderrMaxBytes)
+   329	      if (run.noMatches) return { matches: [] }
+   330	
+   331	      const all: GrepMatch[] = []
+   332	      for (const raw of parseGrepMatches(run.stdout)) {
+   333	        const match: GrepMatch = {
+   334	          path: toWorkdirRelative(raw.path, run.workdir),
+   335	          lineNumber: raw.lineNumber,
+   336	          line: raw.line,
+   337	        }
+   338	        all.push(match)
+   339	      }
+   340	      return { matches: all }
+   341	    },
+   342	    presentCall: presentGrepCall,
+   343	    presentResult: presentGrepResult,
+   344	  })
+===== packages/fs/tool-fs-search/src/presentation.ts:50-165 =====
+    50	 * card on replay. The `matches` shape carries the by-file groups; the `paths`
+    51	 * shape carries the flat list. Both carry the pre-cap `total` and the `truncated`
+    52	 * flag. The producing tool owns and narrows this opaque shape.
+    53	 *
+    54	 * The member shapes use object-literal `type` aliases rather than the
+    55	 * {@link SearchFileMatches}/{@link SearchLineMatch} interfaces because only a type
+    56	 * alias is assignable to the `JsonValue` index signature `presentationMeta`
+    57	 * returns; the two are structurally identical, so the projected value still reads
+    58	 * back as a {@link SearchResultView}.
+    59	 */
+    60	export type SearchMeta =
+    61	  | { shape: 'matches'; files: MetaFileMatches[]; truncated: boolean; total: number }
+    62	  | { shape: 'paths'; paths: string[]; truncated: boolean; total: number }
+    63	
+    64	/** One matched line in {@link SearchMeta} (the JSON-assignable form of {@link SearchLineMatch}). */
+    65	type MetaLineMatch = { lineNumber: number; line: string }
+    66	
+    67	/** One file's grouped matches in {@link SearchMeta} (the JSON-assignable form of {@link SearchFileMatches}). */
+    68	type MetaFileMatches = { path: string; matches: MetaLineMatch[] }
+    69	
+    70	/**
+    71	 * Group flat matches by file (first-seen order) into the structured by-file shape
+    72	 * a UI renders as expandable per-file groups. The grouping matches the
+    73	 * model-facing text grouping
+    74	 * ({@link module:@deepseek-ai/dsh-tool-fs-search/grep} `formatGrepMatches`), so
+    75	 * card and text agree about file order and membership.
+    76	 *
+    77	 * @param matches - the retained matches to group, in output order.
+    78	 * @returns one entry per file, in first-seen order.
+    79	 */
+    80	export function groupMatchesByFile(matches: GrepMatch[]): MetaFileMatches[] {
+    81	  const byFile = new Map<string, MetaLineMatch[]>()
+    82	  for (const match of matches) {
+    83	    const entry: MetaLineMatch = { lineNumber: match.lineNumber, line: match.line }
+    84	    const group = byFile.get(match.path)
+    85	    if (group !== undefined) group.push(entry)
+    86	    else byFile.set(match.path, [entry])
+    87	  }
+    88	  return Array.from(byFile, ([path, fileMatches]) => ({ path, matches: fileMatches }))
+    89	}
+    90	
+    91	/** The serialized UTF-8 byte size of one meta payload (the size persisted and re-sent). */
+    92	function metaBytes(meta: SearchMeta): number {
+    93	  return Buffer.byteLength(JSON.stringify(meta), 'utf8')
+    94	}
+    95	
+    96	/**
+    97	 * Drop trailing top-level items (file groups or paths) until the serialized meta
+    98	 * fits `maxMetaBytes`, marking the result `truncated` when anything was dropped.
+    99	 * `total` is preserved (it counts what the search found, not what meta retains).
+   100	 * A single item too large to fit on its own is kept: the invariant is a bounded
+   101	 * payload wherever droppable, never an empty card that hides a real result.
+   102	 *
+   103	 * @param meta - the projected meta, already capped to the inline item count.
+   104	 * @param maxMetaBytes - the serialized-meta byte budget.
+   105	 * @returns the same meta when it fits, else a byte-bounded copy marked `truncated`.
+   106	 */
+   107	function capMetaBytes(meta: SearchMeta, maxMetaBytes: number): SearchMeta {
+   108	  if (metaBytes(meta) <= maxMetaBytes) return meta
+   109	  if (meta.shape === 'matches') {
+   110	    const files = [...meta.files]
+   111	    while (files.length > 1 && metaBytes({ ...meta, files, truncated: true }) > maxMetaBytes) files.pop()
+   112	    return { ...meta, files, truncated: true }
+   113	  }
+   114	  const paths = [...meta.paths]
+   115	  while (paths.length > 1 && metaBytes({ ...meta, paths, truncated: true }) > maxMetaBytes) paths.pop()
+   116	  return { ...meta, paths, truncated: true }
+   117	}
+   118	
+   119	/**
+   120	 * Project the retained `grep` matches into {@link SearchMeta} for the search
+   121	 * card. Consumes the same {@link RetainedItems} the model-facing render consumes
+   122	 * (preview budget and inline match cap already applied), groups the retained
+   123	 * matches by file, reports `total` (every parsed match) and `truncated`, then
+   124	 * bounds the serialized meta to `maxMetaBytes`.
+   125	 *
+   126	 * @param retained - the retention outcome over every parsed match (previewed, capped).
+   127	 * @param maxMetaBytes - the serialized-meta byte budget.
+   128	 * @returns the `matches`-shaped search metadata.
+   129	 */
+   130	export function grepSearchMeta(retained: RetainedPage<GrepMatch>, maxMetaBytes: number): SearchMeta {
+   131	  const meta: SearchMeta = {
+   132	    shape: 'matches',
+   133	    files: groupMatchesByFile(retained.items),
+   134	    truncated: retained.truncated,
+   135	    total: retained.seen,
+   136	  }
+   137	  return capMetaBytes(meta, maxMetaBytes)
+   138	}
+   139	
+   140	// Glob paths are V8 substrings of ripgrep's whole stdout, and the Session keeps `meta` for its
+   141	// lifetime. A UTF-16LE round trip copies each path so the stdout string can be garbage-collected.
+   142	function detachText(text: string): string {
+   143	  return Buffer.from(text, 'utf16le').toString('utf16le')
+   144	}
+   145	
+   146	/**
+   147	 * Project the retained `glob` paths into {@link SearchMeta} for the search card.
+   148	 * Consumes the same {@link RetainedItems} the model-facing render consumes (inline
+   149	 * path cap already applied), reports `total` (every discovered path) and
+   150	 * `truncated`, then bounds the serialized meta to `maxMetaBytes`. Returned paths hold no reference
+   151	 * to the strings in `retained`.
+   152	 *
+   153	 * @param retained - the retention outcome over every discovered path (capped).
+   154	 * @param maxMetaBytes - the serialized-meta byte budget.
+   155	 * @returns the `paths`-shaped search metadata.
+   156	 */
+   157	export function globSearchMeta(retained: RetainedPage<string>, maxMetaBytes: number): SearchMeta {
+   158	  const meta: SearchMeta = {
+   159	    shape: 'paths',
+   160	    paths: retained.items.map(detachText),
+   161	    truncated: retained.truncated,
+   162	    total: retained.seen,
+   163	  }
+   164	  return capMetaBytes(meta, maxMetaBytes)
+   165	}

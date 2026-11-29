@@ -1,0 +1,10 @@
+# exact commands/operations performed (artifact writes omitted)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/commands-compact-export-feedback-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H %ci %s' 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:<path> / 31fa71b4669701467269b310d760e99e69779a77:<path> for lane-relevant files
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F <pattern> 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/commands-compact-export-feedback-residual/run_when_lock_free.sh

@@ -1,0 +1,17 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {"area": "Warm typed input command canonical dispatch", "verdict": "static-pass-shaped", "defect": null},
+    {"area": "Cold typed known command (catalog in flight)", "verdict": "fail", "defect": "D1"},
+    {"area": "Catalog failure cached empty / no retry", "verdict": "fail", "defect": "D1"},
+    {"area": "Claimed-argument slash trigger suppression", "verdict": "fail", "defect": "D2"},
+    {"area": "Fresh nonempty menu Enter arbitration (stale cache)", "verdict": "fail", "defect": "D3"},
+    {"area": "Empty-result Enter arbitration (swallowed)", "verdict": "fail", "defect": "D3"},
+    {"area": "Empty-result arrow ownership (swallowed navigation)", "verdict": "fail", "defect": "D3"},
+    {"area": "Input-claim settled transport/unknown failure retention", "verdict": "narrow static-pass-shaped", "defect": null},
+    {"area": "Input-claim in-flight freeze / repeated Enter protection", "verdict": "fail", "defect": "D4"},
+    {"area": "Detached bare admission miss reporting (Ok(false) discarded)", "verdict": "fail", "defect": "D4"},
+    {"area": "Runtime GUI confirmation", "verdict": "blocked-lock-contention", "defect": null}
+  ]
+}

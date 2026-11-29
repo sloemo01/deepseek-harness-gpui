@@ -1,0 +1,27 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T06:40:57.904669Z",
+  "central_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "binary_manifest_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "runtime_status": "not-run/static-only: exact-candidate static oracle comparison is independently decisive. The manifest candidate and both sha256/size values matched. /tmp/dsh46-runtime-lock was occupied at the initial mkdir attempt and remained occupied by other fleet46 lanes at final check, so no dsh/dsh-gpui process was launched and no lock was stolen.",
+  "defect_count": 14,
+  "classification_counts": {
+    "residual": 14,
+    "new": 0,
+    "fixed": 0,
+    "stale": 0
+  },
+  "matrix_status_counts": {
+    "fail": 14,
+    "pass-static-with-residuals": 2
+  },
+  "summary": "All 14 fleet45 bash/jobs lifecycle defects remain residual at exact candidate 31fa71b4669701467269b310d760e99e69779a77. Candidate backend.rs is not byte-identical to fleet45 because central ec5/title/model-selection composition and tests changed it, but the complete bash behavior implementation region (lines 1603-2448) is byte-identical, the BrowserJobsRegistryFacade behavior region is byte-identical after a one-line shift, and every other behavior-owning jobs/composition file is byte-identical. Static exact-candidate oracle comparison remains decisive: schema/ack mismatch, no production completion-notice/prompt wiring, no foreground timeout promotion, job_output unsafe concurrency, waiter leaks, error identity loss, kill mutex lockout, no SIGTERM escalation or process-group/tree termination, missing spill paths, wrong terminal outcome detail, and cwd/environment divergence. Runtime was not launched because static evidence is decisive and the fleet runtime lock remained occupied by other lanes; no lock was stolen.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/bash-jobs-lifecycle-residual",
+  "matrix_file": "matrix.json",
+  "defects_file": "defects.json"
+}

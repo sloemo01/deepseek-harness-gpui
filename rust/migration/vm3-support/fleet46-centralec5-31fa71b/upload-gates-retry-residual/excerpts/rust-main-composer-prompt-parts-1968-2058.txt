@@ -1,0 +1,91 @@
+ 1968	fn composer_prompt_parts(
+ 1969	    controller: &ConversationController,
+ 1970	    attachment_ids: &[String],
+ 1971	    uploads: &DraftFileUploads,
+ 1972	    text: &str,
+ 1973	) -> Result<
+ 1974	    (
+ 1975	        Vec<api::PromptContentPart>,
+ 1976	        Vec<api::session::PendingSubmissionAttachment>,
+ 1977	    ),
+ 1978	    String,
+ 1979	> {
+ 1980	    let attachments = controller.resolve_draft_attachments(attachment_ids);
+ 1981	    if attachments.len() != attachment_ids.len() {
+ 1982	        return Err(
+ 1983	            "conversation.sendSession: one or more draft attachments are no longer available"
+ 1984	                .into(),
+ 1985	        );
+ 1986	    }
+ 1987	    let mut content = Vec::new();
+ 1988	    let mut echo_attachments = Vec::new();
+ 1989	    for attachment in &attachments {
+ 1990	        match attachment {
+ 1991	            ComposerAttachment::File(file) => {
+ 1992	                let Some(DraftFileUpload::Ready {
+ 1993	                    receipt_id,
+ 1994	                    file: uploaded,
+ 1995	                }) = uploads.get(&file.id)
+ 1996	                else {
+ 1997	                    return Err(
+ 1998	                        "conversation.sendSession: one or more files have not finished uploading"
+ 1999	                            .into(),
+ 2000	                    );
+ 2001	                };
+ 2002	                content.push(api::PromptContentPart::File {
+ 2003	                    receipt_id: api::FileUploadReceiptId(receipt_id.clone()),
+ 2004	                });
+ 2005	                if let Some(uploaded) = uploaded {
+ 2006	                    echo_attachments.push(api::session::PendingSubmissionAttachment::File(
+ 2007	                        api::FileAttachmentRef {
+ 2008	                            id: uploaded.attachment_id.clone(),
+ 2009	                            name: uploaded.name.clone(),
+ 2010	                            media_type: Some(file.file.media_type.clone()),
+ 2011	                            bytes: uploaded.bytes,
+ 2012	                        },
+ 2013	                    ));
+ 2014	                }
+ 2015	            }
+ 2016	            ComposerAttachment::Image(image) => {
+ 2017	                if let Some(receipt_id) = uploads
+ 2018	                    .get(&image.id)
+ 2019	                    .and_then(DraftFileUpload::ready_receipt)
+ 2020	                {
+ 2021	                    content.push(api::PromptContentPart::File {
+ 2022	                        receipt_id: api::FileUploadReceiptId(receipt_id.to_owned()),
+ 2023	                    });
+ 2024	                } else {
+ 2025	                    let encoded =
+ 2026	                        dsh_client_ui_conversation::units::u119a::encode_image(&image.file)?;
+ 2027	                    let dsh_client_ui_conversation::units::u119a::PromptContent::Image {
+ 2028	                        media_type,
+ 2029	                        data,
+ 2030	                        name,
+ 2031	                    } = encoded
+ 2032	                    else {
+ 2033	                        unreachable!("encode_image always returns image content")
+ 2034	                    };
+ 2035	                    content.push(api::PromptContentPart::Image {
+ 2036	                        media_type: media_type.as_str().to_owned(),
+ 2037	                        data,
+ 2038	                        name,
+ 2039	                    });
+ 2040	                }
+ 2041	                echo_attachments.push(api::session::PendingSubmissionAttachment::Image(
+ 2042	                    api::session::PendingSubmissionImage {
+ 2043	                        preview_url: image.preview_url.clone(),
+ 2044	                        name: (!image.file.name.is_empty()).then(|| image.file.name.clone()),
+ 2045	                        width: image.width,
+ 2046	                        height: image.height,
+ 2047	                    },
+ 2048	                ));
+ 2049	            }
+ 2050	        }
+ 2051	    }
+ 2052	    if !text.is_empty() {
+ 2053	        content.push(api::PromptContentPart::Text {
+ 2054	            text: text.to_owned(),
+ 2055	        });
+ 2056	    }
+ 2057	    Ok((content, echo_attachments))
+ 2058	}

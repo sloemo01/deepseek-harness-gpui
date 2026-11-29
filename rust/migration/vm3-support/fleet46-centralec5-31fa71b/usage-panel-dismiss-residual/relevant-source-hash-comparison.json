@@ -1,0 +1,37 @@
+{
+  "checked_at": "2026-11-29T06:38:30.065382Z",
+  "files": {
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs": {
+      "exact_text_equal": true,
+      "new_lines": 2328,
+      "new_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "old_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e"
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/controls.rs": {
+      "exact_text_equal": true,
+      "new_lines": 114,
+      "new_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "old_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6"
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs": {
+      "exact_text_equal": true,
+      "new_lines": 307,
+      "new_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea",
+      "old_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea"
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/usage.rs": {
+      "exact_text_equal": true,
+      "new_lines": 472,
+      "new_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5",
+      "old_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5"
+    },
+    "rust/crates/client/ui-core/src/chat/format.rs": {
+      "exact_text_equal": true,
+      "new_lines": 321,
+      "new_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "old_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397"
+    }
+  },
+  "new_fleet46_candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "old_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273"
+}

@@ -1,0 +1,40 @@
+{
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "manifest_sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+    "mtime_epoch": 1795933727.2799425,
+    "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T06:39:24Z"
+  },
+  "cleanup": {
+    "temporary_profile": "/tmp/dsh46-composer-submit-draft-paste-runtime",
+    "temporary_profile_removed": true
+  },
+  "conclusion": "No runtime product evidence; static exact-candidate evidence is authoritative for reported defects.",
+  "finished_utc": "2026-11-29T06:42:09.193517Z",
+  "launch": null,
+  "lock": {
+    "acquired": false,
+    "driver_stopped_before_launch": true,
+    "no_dsh_process_launched": true,
+    "observed_owners": [
+      "bash-foreground-env-cwd pid=72089 acquired=2026-11-29T06:34:51Z",
+      "sync-session-multiclient-residual pid=2735 acquired=2026-11-29T06:37:35Z",
+      "memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z",
+      "right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z",
+      "settings-chat-effects-popovers pid=21774 acquired=2026-11-29T06:41:27Z"
+    ],
+    "path": "/tmp/dsh46-runtime-lock"
+  },
+  "runtime_status": "blocked-shared-runtime-lock-continuously-owned",
+  "screenshots": [],
+  "started_utc": "2026-11-29T06:38:58Z",
+  "steps": {
+    "backend_ready": false,
+    "completed_actions": false
+  }
+}

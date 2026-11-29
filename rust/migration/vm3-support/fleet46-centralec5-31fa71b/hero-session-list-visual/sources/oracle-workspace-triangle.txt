@@ -1,0 +1,38 @@
+# oracle packages/client/ui-workspace/src/client/rows/Rows.tsx lines 210-245 (read-only checkout)
+
+  210	    <div
+  211	      className={clsx(css.projectRow, menuOpen && css.menuOpen)}
+  212	      data-row-key={`workspace:${group.key}`}
+  213	      role="treeitem"
+  214	      aria-expanded={row.expanded}
+  215	      onClick={onToggle}
+  216	      {...getTriggerProps(workspaceMenuTarget === undefined ? undefined : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } })}
+  217	      draggable={drag !== undefined}
+  218	      onDragStart={drag === undefined
+  219	        ? undefined
+  220	        : (e) => {
+  221	          e.dataTransfer.effectAllowed = 'move'
+  222	          e.dataTransfer.setData('text/plain', row.key)
+  223	          drag.start()
+  224	          dragPreview.start(e)
+  225	        }}
+  226	      onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+  227	    >
+  228	      <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
+  229	        {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+  230	      </span>
+  231	      <span className={clsx(css.slot, css.chevron)}>
+  232	        <IconTriangleRightFillRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
+  233	      </span>
+  234	      <span className={css.projectText}>
+  235	        <span className={css.title}>{label}</span>
+  236	      </span>
+  237	      <span className={css.rowActions}>
+  238	        {workspaceMenuTarget !== undefined && (
+  239	          renderFactorySlot('contextMenu.button', {
+  240	            target: { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } },
+  241	            label: t('actions.workspace.aria', { name: label }),
+  242	            className: css.iconButton,
+  243	          })
+  244	        )}
+  245	        {create !== undefined && (

@@ -1,0 +1,14 @@
+packages/client/ui-conversation/src/client/service.ts:548-560 at oracle worktree HEAD
+   548	      ) return
+   549	      throw new Error(`conversation.updateQueue failed: ${result.error.code}: ${result.error.message}`)
+   550	    }
+   551	  }
+   552	
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }
+   559	
+   560	  /** Pull one older history page for the scoped Session. */

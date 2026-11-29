@@ -1,0 +1,68 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '3258,3324p'
+  3258	                        .map_err(|error| error.to_string())?;
+  3259	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+  3260	                        .map_err(|error| error.to_string())?;
+  3261	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+  3262	                        .await
+  3263	                        .map_err(|error| error.to_string())?;
+  3264	                    let (mut writer, mut reader) = socket.split();
+  3265	                    let open = json!({
+  3266	                        "type": "open",
+  3267	                        "streamId": uuid::Uuid::new_v4().to_string(),
+  3268	                        "endpoint": "$events",
+  3269	                        "payload": { "args": {} },
+  3270	                    });
+  3271	                    writer
+  3272	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+  3273	                            open.to_string().into(),
+  3274	                        ))
+  3275	                        .await
+  3276	                        .map_err(|error| error.to_string())?;
+  3277	                    // A replacement generation cannot replay notifications missed while
+  3278	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+  3279	                    // baseline once the new logical stream is open.
+  3280	                    let _ = events.send(HostEvent {
+  3281	                        method: "$events",
+  3282	                        result: Ok(json!({
+  3283	                            "event": "plugin-manager/changed",
+  3284	                            "args": [{ "reason": "connection-replaced" }],
+  3285	                        })),
+  3286	                    });
+  3287	                    while let Some(message) = reader.next().await {
+  3288	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+  3289	                        else {
+  3290	                            continue;
+  3291	                        };
+  3292	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+  3293	                            continue;
+  3294	                        };
+  3295	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+  3296	                            continue;
+  3297	                        }
+  3298	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3299	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+  3300	                            continue;
+  3301	                        }
+  3302	                        if events
+  3303	                            .send(HostEvent {
+  3304	                                method: "$events",
+  3305	                                result: Ok(json!({
+  3306	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+  3307	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+  3308	                                })),
+  3309	                            })
+  3310	                            .is_err()
+  3311	                        {
+  3312	                            return Err("shell event receiver closed".to_owned());
+  3313	                        }
+  3314	                    }
+  3315	                    Err("Host events stream closed".to_owned())
+  3316	                }
+  3317	                .await;
+  3318	                if connected
+  3319	                    .as_ref()
+  3320	                    .err()
+  3321	                    .is_some_and(|error| error == "shell event receiver closed")
+  3322	                {
+  3323	                    break;
+  3324	                }

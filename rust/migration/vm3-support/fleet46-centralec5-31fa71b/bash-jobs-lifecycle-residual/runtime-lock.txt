@@ -1,0 +1,8 @@
+initial_mkdir_attempt_utc=not-captured result=occupied owner_then=bash-foreground-env-cwd pid=72089 acquired_at=2026-11-29T06:34:51Z
+final_check_utc=2026-11-29T06:39:23.252526Z present=True
+owner_at_final_check:
+lane=memory-payload-node-attribution
+pid=74244
+acquired=2026-11-29T06:38:03Z
+
+No lock was stolen; no runtime process tree was launched.

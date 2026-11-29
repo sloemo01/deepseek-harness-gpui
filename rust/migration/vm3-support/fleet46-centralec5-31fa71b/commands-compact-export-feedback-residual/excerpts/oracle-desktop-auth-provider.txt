@@ -1,0 +1,22 @@
+--- oracle packages/host/authentication-desktop/src/index.ts:21-41 ---
+21:  * @param config - in-memory credential reader from the Desktop startup owner.
+22:  */
+23: export function apply(ctx: Context, config: Config): void {
+24:   const expected = Buffer.from(config.readSecret(), 'ascii')
+25:   const peer = ctx.connection.createPeer({ principal: { kind: 'owner' } })
+26:   ctx.connection.authentication.register({
+27:     authenticate(request) {
+28:       const cookie = request.headers instanceof Headers ? request.headers.get('cookie') : request.headers.cookie
+29:       if (typeof cookie !== 'string') return undefined
+30:       let value: string | undefined
+31:       for (const part of cookie.split(';')) {
+32:         const equals = part.indexOf('=')
+33:         if (equals < 0 || part.slice(0, equals).trim() !== 'dsh-desktop-session') continue
+34:         if (value !== undefined) return undefined
+35:         value = part.slice(equals + 1).trim()
+36:       }
+37:       if (value === undefined || !/^[A-Za-z0-9_-]{43}$/u.test(value)) return undefined
+38:       const actual = Buffer.from(value, 'ascii')
+39:       return actual.length === expected.length && timingSafeEqual(actual, expected) ? peer : undefined
+40:     },
+41:   })

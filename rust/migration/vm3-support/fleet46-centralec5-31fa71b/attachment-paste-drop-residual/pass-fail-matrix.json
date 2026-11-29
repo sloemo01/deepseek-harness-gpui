@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-29T06:41:10.679973Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "legend": {
+    "pass": "implemented at exact candidate by static source inspection; runtime not contradicting because no runtime run",
+    "fail": "oracle mismatch/defect at exact candidate",
+    "partial": "some behavior exists but a scoped oracle requirement fails"
+  },
+  "rows": [
+    {
+      "surface": "direct image paste while composer editor owns paste",
+      "status": "pass",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:659-661",
+        "rust/apps/dsh-gpui/src/main.rs:5022-5024"
+      ],
+      "notes": "Supported clipboard images become PasteFiles and enter draft intake."
+    },
+    {
+      "surface": "generic clipboard file paste",
+      "status": "fail",
+      "defect": "AP-1",
+      "evidence": [
+        "gpui-0.2.2/src/platform.rs:1508-1515",
+        "gpui-0.2.2/src/platform/mac/platform.rs:1102-1136",
+        "usage-grep.txt"
+      ]
+    },
+    {
+      "surface": "clipboard directory paste",
+      "status": "fail",
+      "defect": "AP-1",
+      "evidence": [
+        "gpui-0.2.2/src/platform.rs:1508-1515",
+        "packages/client/ui-conversation/src/client/input/file-intake.ts:21-34"
+      ]
+    },
+    {
+      "surface": "document paste outside editable controls",
+      "status": "fail",
+      "defect": "AP-2",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:175-194",
+        "usage-grep.txt"
+      ]
+    },
+    {
+      "surface": "card-local external-path drop intake",
+      "status": "partial",
+      "defect": "AP-4",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1032-1037",
+        "rust/apps/dsh-gpui/src/main.rs:1924-1950"
+      ],
+      "notes": "A card-local byte-upload path exists, but it bypasses oracle desktop path-reference classification and drops directories."
+    },
+    {
+      "surface": "document-wide drop overlay and blocked feedback",
+      "status": "fail",
+      "defect": "AP-3",
+      "evidence": [
+        "usage-grep.txt",
+        "rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:23-58",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:749-814"
+      ]
+    },
+    {
+      "surface": "attachment chips/progress/remove/retry basics",
+      "status": "pass",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:18713-18842",
+        "rust/apps/dsh-gpui/src/main.rs:12198-12319"
+      ],
+      "notes": "Static implementation projects ready/uploading/error states, progress fractions, removal, and retry."
+    },
+    {
+      "surface": "host-refusal explanation pinning",
+      "status": "fail",
+      "defect": "AP-5",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:684-694",
+        "gpui-0.2.2/src/elements/div.rs:536-553"
+      ]
+    },
+    {
+      "surface": "attachment-bearing prompt submission",
+      "status": "pass",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:1968-2058"
+      ],
+      "notes": "File receipts and encoded/stored image paths are projected into prompt content and local echo."
+    },
+    {
+      "surface": "canonical dedup filename aliases/integrity/durability",
+      "status": "fail",
+      "defect": "AP-6",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:97-164",
+        "packages/attachment/attachment-local/src/file-store.ts:93-140"
+      ]
+    },
+    {
+      "surface": "pure-horizontal rail wheel behavior",
+      "status": "fail",
+      "defect": "AP-7",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1279-1290",
+        "packages/client/ui-attachment/src/AttachmentRail.tsx:109-115"
+      ]
+    }
+  ]
+}

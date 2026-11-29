@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-11-29T06:38:53.607675Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "rows": [
+    {
+      "id": "object-cancel-prompt-error",
+      "status": "pass",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632",
+      "finding": "business cancel failure is stored as PromptError op Stop and mark_dirty is called"
+    },
+    {
+      "id": "snapshot-exposes-prompt-error",
+      "status": "pass",
+      "oracle": "SessionSnapshot.promptError in oracle API catalog/InputBar consumer",
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:137,401",
+      "finding": "snapshot contains and populates prompt_error"
+    },
+    {
+      "id": "gpui-reads-prompt-error",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+      "candidate": "zero hits for prompt_error/PromptError/promptError under rust/apps at exact candidate",
+      "finding": "application never reads or projects the session prompt error"
+    },
+    {
+      "id": "composer-toast-publication",
+      "status": "fail",
+      "oracle": "InputBar.tsx:123-141,437-447; Toast.tsx:7-20,46-60",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:19122-19123 hardcodes notice/toast None",
+      "finding": "composer toast surface is unreachable even though dead formatting/machine code exists"
+    },
+    {
+      "id": "cancel-failure-transcript-routing",
+      "status": "fail",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:262-265 publishes through Session promptError, not transcript",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:13719-13727 writes runtime.error; 19335-19336 clones it; 20019-20024 appends Row::Error",
+      "finding": "cancel failure becomes permanent transcript error row"
+    },
+    {
+      "id": "ordinary-failure-copy",
+      "status": "fail",
+      "oracle": "InputBar.tsx:138-140 and input-bar.client.spec.tsx:2123-2134 require message (code)",
+      "candidate": "main.rs:13720 uses error.to_string(); wire.rs:126-129 Display is code: message",
+      "finding": "actual routed copy is reversed relative to oracle"
+    },
+    {
+      "id": "toast-hold-fade-lifecycle",
+      "status": "latent-fail",
+      "oracle": "Toast.tsx:7-20,46-60; input-bar test expects alert gone after 4000ms",
+      "candidate": "input_bar.rs:874-891 static row only; no timer/fade/onDone in renderer",
+      "finding": "latent because facts.toast is always None, but simply populating it would still lack oracle lifecycle"
+    }
+  ]
+}

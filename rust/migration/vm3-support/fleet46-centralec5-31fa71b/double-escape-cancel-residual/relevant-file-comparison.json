@@ -1,0 +1,90 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "fleet45": {
+      "sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "bytes": 945861
+    },
+    "fleet46": {
+      "sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+      "bytes": 951951
+    },
+    "identical": false
+  },
+  "rust/apps/dsh-gpui/src/stop_sequence.rs": {
+    "fleet45": {
+      "sha256": "f96cf389ff91ee65b01e86738ba2fa09122085f52b4248a4838bc28f67cbecb3",
+      "bytes": 6720
+    },
+    "fleet46": {
+      "sha256": "f96cf389ff91ee65b01e86738ba2fa09122085f52b4248a4838bc28f67cbecb3",
+      "bytes": 6720
+    },
+    "identical": true
+  },
+  "rust/apps/dsh-gpui/src/shortcuts.rs": {
+    "fleet45": {
+      "sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "bytes": 24104
+    },
+    "fleet46": {
+      "sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "bytes": 24104
+    },
+    "identical": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+    "fleet45": {
+      "sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "bytes": 24276
+    },
+    "fleet46": {
+      "sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "bytes": 24276
+    },
+    "identical": true
+  },
+  "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+    "fleet45": {
+      "sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "bytes": 1932
+    },
+    "fleet46": {
+      "sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "bytes": 1932
+    },
+    "identical": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+    "fleet45": {
+      "sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "bytes": 59306
+    },
+    "fleet46": {
+      "sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "bytes": 59306
+    },
+    "identical": true
+  },
+  "rust/crates/api/session-controller/src/units/u003/session.rs": {
+    "fleet45": {
+      "sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "bytes": 63441
+    },
+    "fleet46": {
+      "sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "bytes": 63441
+    },
+    "identical": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u121b/hub.rs": {
+    "fleet45": {
+      "sha256": "5475cda66784aa4baae0d4f67aef2dc15749a6cec7eb8fc8c3c4bc363328e407",
+      "bytes": 26458
+    },
+    "fleet46": {
+      "sha256": "5475cda66784aa4baae0d4f67aef2dc15749a6cec7eb8fc8c3c4bc363328e407",
+      "bytes": 26458
+    },
+    "identical": true
+  }
+}

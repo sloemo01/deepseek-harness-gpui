@@ -1,0 +1,20 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '7180,7198p'
+  7180	            "settings/update" => self.settle_onboarding_write(event.result, cx),
+  7181	            "permissionPresets/events-ready" => {
+  7182	                self.permission_connection_generation =
+  7183	                    self.permission_connection_generation.saturating_add(1);
+  7184	                self.request_permission_catalog(cx);
+  7185	                self.request_settings_describe(cx);
+  7186	            }
+  7187	            "permission-presets/catalog-changed" => {
+  7188	                self.permission_invalidation_pending
+  7189	                    .store(false, Ordering::SeqCst);
+  7190	                self.refresh_permission_catalog(cx);
+  7191	            }
+  7192	            "settings/document-updated" => {
+  7193	                self.settings_invalidation_pending
+  7194	                    .store(false, Ordering::SeqCst);
+  7195	                self.request_settings_describe(cx);
+  7196	            }
+  7197	            "settings/openSettingsDocument" => {
+  7198	                self.settings_document

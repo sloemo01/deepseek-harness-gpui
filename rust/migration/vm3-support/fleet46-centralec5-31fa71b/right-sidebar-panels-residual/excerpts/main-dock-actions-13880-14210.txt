@@ -1,0 +1,331 @@
+ 13880	                        this.terminal_error = Some(error);
+ 13881	                    }
+ 13882	                }
+ 13883	                this.terminal_shells_requested = false;
+ 13884	                this.terminal_shell_cancellation = None;
+ 13885	                cx.notify();
+ 13886	            });
+ 13887	        })
+ 13888	        .detach();
+ 13889	    }
+ 13890	
+ 13891	    fn close_terminal_shell_menu(&mut self) {
+ 13892	        if !self.terminal_shell_menu_open {
+ 13893	            return;
+ 13894	        }
+ 13895	        self.terminal_shell_menu_open = false;
+ 13896	        if let Some(cancellation) = self.terminal_shell_cancellation.take() {
+ 13897	            cancellation.abort("terminal shell menu closed");
+ 13898	        }
+ 13899	        self.terminal_shells_generation = self.terminal_shells_generation.wrapping_add(1);
+ 13900	        self.terminal_shells_requested = false;
+ 13901	    }
+ 13902	
+ 13903	    fn sync_terminal_session(&mut self) {
+ 13904	        let session = self.session_id.0.clone();
+ 13905	        if self.terminal_sidebar.session_id == session {
+ 13906	            return;
+ 13907	        }
+ 13908	        let previous = self.terminal_sidebar.session_id.clone();
+ 13909	        self.terminal_layouts
+ 13910	            .insert(previous, self.terminal_sidebar.layout.clone());
+ 13911	        self.terminal_sidebar.layout = self.terminal_layouts.remove(&session).unwrap_or_default();
+ 13912	        self.terminal_sidebar.session_id = session;
+ 13913	        self.terminal_sidebar.hidden = !self.terminal_sidebar.layout.expanded;
+ 13914	        self.sync_terminal_retention();
+ 13915	    }
+ 13916	
+ 13917	    fn terminal_content_for_key(&self, key: &str) -> Option<String> {
+ 13918	        let panes = [&self.terminal_sidebar.layout.primary]
+ 13919	            .into_iter()
+ 13920	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13921	            .chain(self.terminal_sidebar.layout.floating.values());
+ 13922	        for pane in panes {
+ 13923	            if let Some(tab) = pane.tabs.iter().find(|tab| occurrence_key(tab) == key) {
+ 13924	                return tab.content_key.clone();
+ 13925	            }
+ 13926	        }
+ 13927	        None
+ 13928	    }
+ 13929	
+ 13930	    fn ensure_terminal_view(&mut self, key: &str) -> Option<Arc<TerminalView>> {
+ 13931	        let session = self.terminal_sidebar.session_id.clone();
+ 13932	        let cache_key = (session.clone(), key.to_owned());
+ 13933	        if let Some(view) = self.terminal_views.get(&cache_key) {
+ 13934	            return Some(Arc::clone(view));
+ 13935	        }
+ 13936	        let content_id = self.terminal_content_for_key(key)?;
+ 13937	        let service = self.terminals.clone()?;
+ 13938	        let view = service.view(&session, key, &content_id, None, None);
+ 13939	        self.terminal_views
+ 13940	            .insert(cache_key.clone(), Arc::clone(&view));
+ 13941	        self.terminal_presentations
+ 13942	            .entry(cache_key)
+ 13943	            .or_default()
+ 13944	            .mount(&view);
+ 13945	        Some(view)
+ 13946	    }
+ 13947	
+ 13948	    fn select_terminal_tab(&mut self, key: &str) {
+ 13949	        if self
+ 13950	            .terminal_sidebar
+ 13951	            .layout
+ 13952	            .primary
+ 13953	            .tabs
+ 13954	            .iter()
+ 13955	            .any(|tab| occurrence_key(tab) == key)
+ 13956	        {
+ 13957	            self.terminal_sidebar.layout.primary.active = Some(key.into());
+ 13958	        } else if let Some(secondary) = &mut self.terminal_sidebar.layout.secondary
+ 13959	            && secondary.tabs.iter().any(|tab| occurrence_key(tab) == key)
+ 13960	        {
+ 13961	            secondary.active = Some(key.into());
+ 13962	        } else {
+ 13963	            for pane in self.terminal_sidebar.layout.floating.values_mut() {
+ 13964	                if pane.tabs.iter().any(|tab| occurrence_key(tab) == key) {
+ 13965	                    pane.active = Some(key.into());
+ 13966	                    break;
+ 13967	                }
+ 13968	            }
+ 13969	        }
+ 13970	        if self
+ 13971	            .right_tab(key)
+ 13972	            .is_some_and(|tab| tab.id == "terminal" || tab.page == "terminal")
+ 13973	        {
+ 13974	            let _ = self.ensure_terminal_view(key);
+ 13975	        }
+ 13976	    }
+ 13977	
+ 13978	    fn close_terminal_tab(&mut self, key: &str) {
+ 13979	        let session = self.terminal_sidebar.session_id.clone();
+ 13980	        let kind = self.right_tab(key).map(|tab| tab.id);
+ 13981	        let content_id = self.terminal_content_for_key(key);
+ 13982	        if kind.as_deref() == Some("terminal")
+ 13983	            && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+ 13984	        {
+ 13985	            service.close(&session, key, &content_id, None);
+ 13986	        }
+ 13987	        if kind.as_deref() == Some("browser") {
+ 13988	            self.browser_store.borrow_mut().forget(key);
+ 13989	        }
+ 13990	        self.browser_views.remove(key);
+ 13991	        if self.right_tab_menu.as_deref() == Some(key) {
+ 13992	            self.right_tab_menu = None;
+ 13993	        }
+ 13994	        if self
+ 13995	            .terminal_rename
+ 13996	            .as_ref()
+ 13997	            .is_some_and(|(rename_key, _, _)| rename_key == key)
+ 13998	        {
+ 13999	            self.terminal_rename = None;
+ 14000	        }
+ 14001	        if let Some(presentation) = self
+ 14002	            .terminal_presentations
+ 14003	            .get_mut(&(session.clone(), key.to_owned()))
+ 14004	        {
+ 14005	            presentation.unmount();
+ 14006	        }
+ 14007	        self.terminal_presentations
+ 14008	            .remove(&(session.clone(), key.to_owned()));
+ 14009	        self.terminal_views
+ 14010	            .remove(&(session.clone(), key.to_owned()));
+ 14011	        self.terminal_scrolls.remove(&(session, key.to_owned()));
+ 14012	        self.terminal_sidebar.close(key);
+ 14013	        self.sync_terminal_retention();
+ 14014	    }
+ 14015	
+ 14016	    fn right_tab_closeable(&self, key: &str) -> bool {
+ 14017	        let Some(tab) = self.right_tab(key) else {
+ 14018	            return false;
+ 14019	        };
+ 14020	        if !(tab.guide || tab.id == "guide") {
+ 14021	            return true;
+ 14022	        }
+ 14023	        let docked_count = [&self.terminal_sidebar.layout.primary]
+ 14024	            .into_iter()
+ 14025	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14026	            .map(|pane| pane.tabs.len())
+ 14027	            .sum::<usize>();
+ 14028	        docked_count != 1
+ 14029	    }
+ 14030	
+ 14031	    fn right_tab(&self, key: &str) -> Option<SidebarTabState> {
+ 14032	        [&self.terminal_sidebar.layout.primary]
+ 14033	            .into_iter()
+ 14034	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14035	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14036	            .flat_map(|pane| pane.tabs.iter())
+ 14037	            .find(|tab| occurrence_key(tab) == key)
+ 14038	            .cloned()
+ 14039	    }
+ 14040	
+ 14041	    fn active_right_tab(&self) -> Option<SidebarTabState> {
+ 14042	        let layout = &self.terminal_sidebar.layout;
+ 14043	        layout
+ 14044	            .primary
+ 14045	            .active
+ 14046	            .as_deref()
+ 14047	            .and_then(|key| self.right_tab(key))
+ 14048	            .or_else(|| {
+ 14049	                layout
+ 14050	                    .secondary
+ 14051	                    .as_ref()
+ 14052	                    .and_then(|pane| pane.active.as_deref())
+ 14053	                    .and_then(|key| self.right_tab(key))
+ 14054	            })
+ 14055	            .or_else(|| {
+ 14056	                layout
+ 14057	                    .floating
+ 14058	                    .values()
+ 14059	                    .filter_map(|pane| pane.active.as_deref())
+ 14060	                    .find_map(|key| self.right_tab(key))
+ 14061	            })
+ 14062	    }
+ 14063	
+ 14064	    fn right_pane(&self, pane_id: &str) -> Option<SidebarPaneState> {
+ 14065	        if self.terminal_sidebar.layout.primary.id == pane_id {
+ 14066	            return Some(self.terminal_sidebar.layout.primary.clone());
+ 14067	        }
+ 14068	        if let Some(secondary) = &self.terminal_sidebar.layout.secondary
+ 14069	            && secondary.id == pane_id
+ 14070	        {
+ 14071	            return Some(secondary.clone());
+ 14072	        }
+ 14073	        self.terminal_sidebar.layout.floating.get(pane_id).cloned()
+ 14074	    }
+ 14075	
+ 14076	    fn right_tab_in_pane(&self, pane: &SidebarPaneState) -> Option<SidebarTabState> {
+ 14077	        pane.active
+ 14078	            .as_deref()
+ 14079	            .and_then(|key| pane.tabs.iter().find(|tab| occurrence_key(tab) == key))
+ 14080	            .cloned()
+ 14081	    }
+ 14082	
+ 14083	    fn terminal_for_key(&mut self, key: &str) -> Option<(String, Arc<TerminalView>)> {
+ 14084	        let tab = self.right_tab(key)?;
+ 14085	        if tab.id != "terminal" && tab.page != "terminal" {
+ 14086	            return None;
+ 14087	        }
+ 14088	        let view = self.ensure_terminal_view(key)?;
+ 14089	        Some((key.to_owned(), view))
+ 14090	    }
+ 14091	
+ 14092	    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+ 14093	        let tab = self.active_right_tab()?;
+ 14094	        let key = occurrence_key(&tab);
+ 14095	        self.terminal_for_key(&key)
+ 14096	    }
+ 14097	
+ 14098	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 14099	        let existing = [&self.terminal_sidebar.layout.primary]
+ 14100	            .into_iter()
+ 14101	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14102	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14103	            .flat_map(|pane| pane.tabs.iter())
+ 14104	            .find(|tab| tab.id == kind)
+ 14105	            .map(occurrence_key);
+ 14106	        if let Some(key) = existing {
+ 14107	            self.select_terminal_tab(&key);
+ 14108	            self.terminal_sidebar.layout.expanded = true;
+ 14109	            self.terminal_sidebar.hidden = false;
+ 14110	            return key;
+ 14111	        }
+ 14112	        let guide_key = self
+ 14113	            .active_right_tab()
+ 14114	            .filter(|tab| tab.guide)
+ 14115	            .map(|tab| occurrence_key(&tab));
+ 14116	        let content = uuid::Uuid::new_v4().to_string();
+ 14117	        let key = self.terminal_sidebar.open_content(
+ 14118	            kind,
+ 14119	            Some(format!("sidebar://{kind}/{content}")),
+ 14120	            Some(content),
+ 14121	            Some(title),
+ 14122	        );
+ 14123	        if let Some(guide_key) = guide_key {
+ 14124	            self.terminal_sidebar.close(&guide_key);
+ 14125	            self.terminal_sidebar.layout.expanded = true;
+ 14126	            self.terminal_sidebar.hidden = false;
+ 14127	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 14128	        }
+ 14129	        key
+ 14130	    }
+ 14131	
+ 14132	    fn open_files_page(&mut self) -> String {
+ 14133	        self.files_open = true;
+ 14134	        self.open_dock_page("files", "Files".into())
+ 14135	    }
+ 14136	
+ 14137	    fn open_browser_page(&mut self) -> String {
+ 14138	        self.open_dock_page("browser", "Browser".into())
+ 14139	    }
+ 14140	
+ 14141	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 14142	        if let Some(view) = self.browser_views.get(key) {
+ 14143	            return view.clone();
+ 14144	        }
+ 14145	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 14146	        let controller = BrowserController::new(
+ 14147	            key,
+ 14148	            "https://app.deepseek.local",
+ 14149	            initial,
+ 14150	            self.browser_store.clone(),
+ 14151	        );
+ 14152	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 14153	        self.browser_views.insert(key.to_owned(), view.clone());
+ 14154	        view
+ 14155	    }
+ 14156	
+ 14157	    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+ 14158	    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+ 14159	    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+ 14160	        let Some((key, view)) = self.terminal_for_key(key) else {
+ 14161	            return;
+ 14162	        };
+ 14163	        let state = view.state.get_snapshot();
+ 14164	        let title = state
+ 14165	            .title
+ 14166	            .clone()
+ 14167	            .or_else(|| state.info.as_ref().map(|info| info.title.clone()))
+ 14168	            .or_else(|| self.right_tab(&key).and_then(|tab| tab.title))
+ 14169	            .unwrap_or_else(|| terminal_copy(cx, "title", &[]).to_string());
+ 14170	        self.terminal_rename = Some((key, title.clone(), title));
+ 14171	        self.right_tab_menu = None;
+ 14172	        window.focus(&self.terminal_rename_focus);
+ 14173	        cx.notify();
+ 14174	    }
+ 14175	
+ 14176	    fn cancel_terminal_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 14177	        if self.terminal_rename.take().is_some() {
+ 14178	            window.focus(&self.terminal_focus);
+ 14179	            cx.notify();
+ 14180	        }
+ 14181	    }
+ 14182	
+ 14183	    fn commit_terminal_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 14184	        let Some((key, original, draft)) = self.terminal_rename.take() else {
+ 14185	            return;
+ 14186	        };
+ 14187	        if let Some(next) = rename_commit(&draft, &original)
+ 14188	            && let Some((_, view)) = self.terminal_for_key(&key)
+ 14189	        {
+ 14190	            let runtime = self.runtime_handle.clone();
+ 14191	            runtime.spawn(async move {
+ 14192	                let _ = view.rename(&next).await;
+ 14193	            });
+ 14194	        }
+ 14195	        window.focus(&self.terminal_focus);
+ 14196	        cx.notify();
+ 14197	    }
+ 14198	
+ 14199	    fn terminal_rename_key(
+ 14200	        &mut self,
+ 14201	        event: &KeyDownEvent,
+ 14202	        window: &mut Window,
+ 14203	        cx: &mut Context<Self>,
+ 14204	    ) {
+ 14205	        let key = event.keystroke.key.as_str();
+ 14206	        match key {
+ 14207	            "enter" => self.commit_terminal_rename(window, cx),
+ 14208	            "escape" => self.cancel_terminal_rename(window, cx),
+ 14209	            "backspace" => {
+ 14210	                if let Some((_, _, draft)) = &mut self.terminal_rename {

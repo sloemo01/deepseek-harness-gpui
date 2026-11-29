@@ -1,0 +1,116 @@
+# exact candidate 31fa71b4669701467269b310d760e99e69779a77 rust/apps/dsh-gpui/src/main.rs integration excerpts
+--- lines 327,333
+   327	use dsh_client_ui_workspace::units::u165c::ordering::{
+   328	    OrderingInputs, active_session_orders, ordered_flat_sessions, ordered_ungrouped_sessions,
+   329	    ordered_workspace_sessions, ungrouped_member_ids,
+   330	};
+   331	use dsh_client_ui_workspace::units::u165c::{
+   332	    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+   333	};
+--- lines 4610,4618
+  4610	    reference_menu_generation: u64,
+  4611	    context_meter: ContextMeterState,
+  4612	    context_meter_dispatch: ContextMeterDispatch,
+  4613	    running_clock_active: Cell<bool>,
+  4614	    workspace_browser: Entity<WorkspaceBrowser>,
+  4615	    workspace_picker: Option<Entity<WorkspacePicker>>,
+  4616	    workspace_picker_subscription: Option<Subscription>,
+  4617	    workspace_picker_open: bool,
+  4618	    pending_workspace_id: Option<String>,
+--- lines 5104,5152
+  5104	            search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+  5105	            ..BrowserSnapshot::default()
+  5106	        };
+  5107	        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+  5108	        let mut right_controller = SidebarRightController::new("local-session");
+  5109	        right_controller.hide();
+  5110	        let initial_backend_revision = runtime.read(cx).backend_revision;
+  5111	        let launch_backend_error = host_bridge.backend_error.clone();
+  5112	        let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+  5113	            let (projections, central_events, revision, state) =
+  5114	                runtime.update(cx, |runtime, _| {
+  5115	                    (
+  5116	                        runtime.composer_projections,
+  5117	                        runtime.take_central_events(),
+  5118	                        runtime.backend_revision,
+  5119	                        runtime.backend_state.clone(),
+  5120	                    )
+  5121	                });
+  5122	            if let Some(events) = central_events {
+  5123	                let trajectory_events = events.clone();
+  5124	                if let Err(error) = this.central_engine.replace_window(events) {
+  5125	                    eprintln!("dsh-gpui: conversation engine rejected window: {error}");
+  5126	                }
+  5127	                this.sync_trajectory_events(&trajectory_events, cx);
+  5128	            }
+  5129	            if revision != this.backend_revision {
+  5130	                this.backend_revision = revision;
+  5131	                this.apply_backend_state(state, cx);
+  5132	            }
+  5133	            this.context_meter
+  5134	                .update(projections.context_pressure, projections.context_breakdown);
+  5135	            cx.notify();
+  5136	        });
+  5137	        let right_sidebar = cx.new(|_| {
+  5138	            let mut view = SidebarRightView::new(right_controller);
+  5139	            view.render_body = Some(sidebar_right_body);
+  5140	            view
+  5141	        });
+  5142	        let terminal_shutdown = cx.on_app_quit(|this, _| {
+  5143	            for presentation in this.terminal_presentations.values_mut() {
+  5144	                presentation.unmount();
+  5145	            }
+  5146	            async move {}
+  5147	        });
+  5148	        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+  5149	            this.handle_workspace_browser_event(event.clone(), cx);
+  5150	            cx.notify();
+  5151	        });
+  5152	        let overlay_copy = workspace_copy(
+--- lines 6148,6156
+  6148	            reference_menu_generation: 0,
+  6149	            context_meter: ContextMeterState::default(),
+  6150	            context_meter_dispatch,
+  6151	            running_clock_active: Cell::new(false),
+  6152	            workspace_browser,
+  6153	            workspace_picker: None,
+  6154	            workspace_picker_subscription: None,
+  6155	            workspace_picker_open: false,
+  6156	            pending_workspace_id: None,
+--- lines 11669,11682
+ 11669	    fn handle_workspace_browser_event(
+ 11670	        &mut self,
+ 11671	        event: WorkspaceBrowserEvent,
+ 11672	        cx: &mut Context<Self>,
+ 11673	    ) {
+ 11674	        match event {
+ 11675	            WorkspaceBrowserEvent::OpenSession(session) => {
+ 11676	                self.select_workspace_session(&session, cx);
+ 11677	            }
+ 11678	            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+ 11679	                self.show_workspace_notice(RowToast::ArchivedNotOpenable, cx);
+ 11680	            }
+ 11681	            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+ 11682	                self.set_workspace_group_expanded(&key, expanded, cx);
+--- lines 15188,15208
+ 15188	                        .flex_col()
+ 15189	                        .flex_1()
+ 15190	                        .min_h_0()
+ 15191	                        .px(px(sb::PAINT_INSET))
+ 15192	                        .child(self.panel_navigation(true, window, cx))
+ 15193	                        .child(
+ 15194	                            div()
+ 15195	                                .flex()
+ 15196	                                .flex_col()
+ 15197	                                .flex_1()
+ 15198	                                .min_h_0()
+ 15199	                                .w(px((width - 22.0).max(0.0)))
+ 15200	                                .when_some(workspace_notice, |column, notice| column.child(notice))
+ 15201	                                .child(self.workspace_browser.clone()),
+ 15202	                        ),
+ 15203	                )
+ 15204	                .child(self.account_ui.read(cx).render_notices())
+ 15205	                .child({
+ 15206	                    let connected = self.runtime.read(cx).session_client.is_some();
+ 15207	                    let indicator = if connected {
+ 15208	                        None

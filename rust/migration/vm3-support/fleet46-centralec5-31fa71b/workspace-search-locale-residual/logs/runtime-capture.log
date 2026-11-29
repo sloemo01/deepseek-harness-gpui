@@ -1,0 +1,7 @@
+2026-11-29T06:35:34Z binary hashes/sizes verified against exact fleet46 manifest.
+2026-11-29T06:35:34Z atomic mkdir /tmp/dsh46-runtime-lock blocked by lane=bash-foreground-env-cwd pid=72089.
+2026-11-29T06:39Z atomic mkdir blocked by lane=memory-payload-node-attribution pid=74244 (owner timestamp 2026-11-29T06:38:03Z).
+2026-11-29T06:40Z atomic mkdir blocked by lane=workspace-relaunch-autoselect pid=29087 (owner timestamp 2026-11-29T06:40:12.423499Z).
+2026-11-29T06:41:38Z atomic mkdir blocked by lane=settings-chat-effects-popovers pid=21774 (owner timestamp 2026-11-29T06:41:27Z).
+No lock was stolen. No dsh or dsh-gpui process was launched; no screenshot or GUI measurement was attempted.
+2026-11-29T06:42:41Z atomic mkdir blocked by lane=stop-click-cancel-residual pid=87761 (owner timestamp 2026-11-29T06:42:30.526420Z).

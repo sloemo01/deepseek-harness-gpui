@@ -1,0 +1,114 @@
+--- rust/migration/validation/memory-rss-harness/src/lib.rs
+     3	//! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+--- rust/migration/validation/README.md
+    13	   - Audits `rust/apps/dsh-gpui/src/main.rs`, `rust/crates/ui-prelude/src/window.rs`, and `rust/crates/ui-prelude/src/assets.rs` for required native shell capabilities (hidden initial window, Welcome window, single-instance lock, `dsh://open` deep link, Windows tray + background notice, cancellable quit confirmation, macOS/Windows native menus, TTF/OTF brand fonts instead of raw `.woff2`, and configurable app ID).
+    32	`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+    34	process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+    42	cargo build --manifest-path rust/Cargo.toml --release -p dsh-gpui -p dsh
+    54	  --shell /path/to/dsh-gpui --host /path/to/dsh --instance /tmp/dsh-memory-evidence
+--- rust/apps/dsh/src/runtime_boot.rs
+    22	    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
+    51	    /// Directory containing the installation's `node_modules` (or itself in a
+   175	            .join("node_modules/@deepseek-ai/dsh/package.json")
+   201	/// carry `node_modules/@deepseek-ai/dsh/package.json`; a source checkout uses
+   204	    let packaged = install_directory.join("node_modules/@deepseek-ai/dsh/package.json");
+   218	        serde_json::Value::Object(conditions) => ["import", "node", "default"]
+   226	/// The oracle intercepts Node resolution with the immutable runtime package
+   227	/// table; the Node compatibility worker cannot intercept nested imports, so
+   228	/// the admission boundary resolves the entrypoint explicitly and Node's real
+   337	                .join("node_modules")
+   359	const LEGACY_PAYLOAD_MATERIALIZER: &str = include_str!("assets/legacy-payload-materializer.mjs");
+   361	struct LegacyPayloadLock(PathBuf);
+   363	impl Drop for LegacyPayloadLock {
+   369	fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
+   373	            Ok(()) => return Ok(LegacyPayloadLock(lock)),
+   388	/// Read the materializer's small stdout envelope, then load the complete boot
+   390	/// single long Node stdout line to `Command::output`, so the package inventory
+   397	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   399	        .with_context(|| format!("parse legacy payload materializer envelope {line:?}"))?;
+   403	        .ok_or_else(|| anyhow!("legacy payload materializer envelope has no report path"))?;
+   405	        .with_context(|| format!("read legacy payload materializer report {report_path}"))?;
+   407	        .with_context(|| format!("parse legacy payload materializer report {report_path}"))
+   414	fn materialize_legacy_payload(
+   429	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   444	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+   451	    let output = Command::new(&node)
+   455	        .with_context(|| format!("spawn {}", node.display()))?;
+   462	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   477	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   743	/// Generate the Node ESM resolution hook for the immutable runtime package
+   744	/// table. Node cannot intercept ancestor `node_modules` lookup from inside the
+   775	    let source = r#"import { createRequire } from 'node:module';
+   776	import { fileURLToPath, pathToFileURL } from 'node:url';
+   777	import { dirname, join, sep } from 'node:path';
+   778	import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+   795	  return !specifier.startsWith('node:')
+   837	    if (key === 'node' || key === 'import' || key === 'default') {
+   939	    if (basenameIsNodeModules(current)) return false;
+   946	function basenameIsNodeModules(path) {
+   947	  return path.split(sep).pop() === 'node_modules';
+  1018	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1019	    let mut config = NodeJsBridgeConfig::default();
+  1020	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1021	        config.node_bin = PathBuf::from(node);
+  1024	        config.node_args.push("--experimental-loader".into());
+  1025	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1027	    Arc::new(NodeJsBridge::new(config))
+  1031	fn bridge() -> Arc<NodeJsBridge> {
+  1088	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1122	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1123	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1217	        "first-party production rows resolved through Node without an explicit compatibility admission: {}",
+  1224	        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+  1235	        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+  1240	    node_bridge.retire_metadata_worker().await;
+  1241	    let retained_js = node_bridge.retained_activations().await;
+  1475	    node_bridge: &Arc<NodeJsBridge>,
+  1479	    node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+  1485	    let bridge = node_bridge.clone();
+  1497	    let bridge = node_bridge.clone();
+  1509	    let bridge = node_bridge.clone();
+  1572	            "packages": [{"name": long_name, "dir": root.join("node_modules/pkg"), "version": "1"}],
+  1631	        let node_bridge = bridge();
+  1632	        let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+--- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+     1	import crypto from 'node:crypto';
+     2	import fs from 'node:fs';
+     3	import os from 'node:os';
+     4	import path from 'node:path';
+     5	import { spawnSync } from 'node:child_process';
+     6	import { createRequire } from 'node:module';
+     9	if (!configPath) throw new Error('usage: legacy-payload-materializer.mjs <config.json>');
+    14	const materializerVersion = 5;
+    49	      if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    65	  for (const key of ['node', 'import', 'default']) {
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   162	  const push = (node) => {
+   163	    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) specs.push(node.text);
+   165	  const visit = (node) => {
+   166	    if (ts.isImportDeclaration(node)) {
+   167	      if (!node.importClause?.isTypeOnly) push(node.moduleSpecifier);
+   168	    } else if (ts.isExportDeclaration(node)) {
+   169	      if (!node.isTypeOnly) push(node.moduleSpecifier);
+   170	    } else if (ts.isCallExpression(node)) {
+   171	      const first = node.arguments[0];
+   172	      if (node.expression.kind === ts.SyntaxKind.ImportKeyword) push(first);
+   173	      if (ts.isIdentifier(node.expression) && node.expression.text === 'require') push(first);
+   175	    ts.forEachChild(node, visit);
+   215	    if (specifier.startsWith('node:') || specifier.startsWith('data:')) continue;
+   327	  hash.update(String(materializerVersion));
+   349	  // Node child writes one long stdout line to Rust's Command::output. Return
+   370	    if (['package.json', 'node_modules', 'lib', 'dist', 'tests', 'src'].includes(entry.name)) continue;
+   381	      filter: (source) => !source.includes(`${path.sep}node_modules${path.sep}`),
+   395	  const installedRoot = path.join(tmpDir, 'node_modules');
+   442	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+   443	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+   456	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), target.slice(2));
+   458	      const source = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', candidate);
+   474	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));

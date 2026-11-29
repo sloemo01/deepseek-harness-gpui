@@ -1,0 +1,12 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T06:36:17.278223Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T06:28:47.371348+00:00", "utc": "2026-11-29T06:36:17.330771Z"}
+{"action": "lock_busy", "owner": "lane=bash-foreground-env-cwd pid=72089 acquired=2026-11-29T06:34:51Z", "utc": "2026-11-29T06:36:17.330892Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z", "utc": "2026-11-29T06:36:49.513433Z"}
+{"action": "lock_busy", "owner": "lane=sync-session-multiclient-residual pid=2735 acquired=2026-11-29T06:37:35Z", "utc": "2026-11-29T06:37:35.758643Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z", "utc": "2026-11-29T06:38:04.043744Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=29087 acquired=2026-11-29T06:40:12.423499Z", "utc": "2026-11-29T06:40:12.628800Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z", "utc": "2026-11-29T06:40:33.236521Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers pid=21774 acquired=2026-11-29T06:41:27Z", "utc": "2026-11-29T06:41:27.092653Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race pid=95184 acquired=2026-11-29T06:41:49Z", "utc": "2026-11-29T06:41:49.742536Z"}
+{"action": "lock_busy", "owner": "lane=file-rwe-tools-residual pid=36844 acquired_at=2026-11-29T06:41:54Z", "utc": "2026-11-29T06:41:55.096337Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual pid=87761 acquired_at=2026-11-29T06:42:30.526420Z", "utc": "2026-11-29T06:42:30.688310Z"}

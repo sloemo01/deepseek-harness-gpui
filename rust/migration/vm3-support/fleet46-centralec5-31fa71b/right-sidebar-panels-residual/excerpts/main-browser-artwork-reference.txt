@@ -1,0 +1,61 @@
+ 15770	                            });
+ 15771	                            cx.notify();
+ 15772	                        }),
+ 15773	                    )
+ 15774	                    .on_mouse_down(
+ 15775	                        MouseButton::Right,
+ 15776	                        cx.listener(move |this, _, _, cx| {
+ 15777	                            this.right_tab_menu = Some(menu_key.clone());
+ 15778	                            cx.stop_propagation();
+ 15779	                            cx.notify();
+ 15780	                        }),
+ 15781	                    )
+ 15782	                    .on_click(cx.listener(move |this, _, window, cx| {
+ 15783	                        this.right_tab_menu = None;
+ 15784	                        this.select_terminal_tab(&select_key);
+ 15785	                        window.focus(&this.terminal_focus);
+ 15786	                        cx.notify();
+ 15787	                    }))
+ 15788	                    .child(match tab.id.as_str() {
+ 15789	                        "guide" => inline_svg_current_color(
+ 15790	                            GUIDE_COMPASS_SVG,
+ 15791	                            16.0,
+ 15792	                            p.alias_label_tertiary,
+ 15793	                        )
+ 15794	                        .into_any_element(),
+ 15795	                        "files" => inline_svg(GUIDE_FILES_ARTWORK_SVG, 16.0).into_any_element(),
+ 15796	                        "browser" => inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 16.0).into_any_element(),
+ 15797	                        "text" => {
+ 15798	                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+ 15799	                                .size(16.0)
+ 15800	                                .render(cx)
+ 15801	                                .into_any_element()
+ 15802	                        }
+ 15803	                        _ => icon("api-outline").size(16.0).into_any_element(),
+ 15804	                    })
+ 15805	                    .when(agent_controlled, |this| {
+ 15806	                        this.child(
+ 15807	                            div()
+ 15808	                                .flex_none()
+ 15809	                                .px(px(3.0))
+ 15810	                                .rounded(px(3.0))
+ 15811	                                .text_size(px(9.0))
+ 15812	                                .bg(p.alias_state_business_tertiary)
+ 15813	                                .text_color(p.alias_state_business_primary)
+ 15814	                                .child(terminal_copy(cx, "badge.agent", &[])),
+ 15815	                        )
+ 15816	                    })
+ 15817	                    .when(sandbox_badge, |this| {
+ 15818	                        this.child(
+ 15819	                            div()
+ 15820	                                .flex_none()
+ 15821	                                .px(px(3.0))
+ 15822	                                .rounded(px(3.0))
+ 15823	                                .text_size(px(9.0))
+ 15824	                                .bg(p.alias_state_warn_tertiary)
+ 15825	                                .text_color(p.alias_state_warn_primary)
+ 15826	                                .child(terminal_copy(cx, "badge.sandbox", &[])),
+ 15827	                        )
+ 15828	                    })
+ 15829	                    .child(
+ 15830	                        div()

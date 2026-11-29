@@ -1,0 +1,7 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 397 +++++++++++++-------
+ rust/crates/client/ui-agent-preset/Cargo.toml      |   9 +
+ .../ui-agent-preset/examples/browser_harness.rs    |  71 ++++
+ rust/crates/client/ui-agent-preset/src/browser.rs  | 409 +++++++++++++++++++++
+ .../client/ui-agent-preset/src/browser_model.rs    | 277 ++++++++++++++
+ rust/crates/client/ui-agent-preset/src/lib.rs      |   6 +
+ 6 files changed, 1038 insertions(+), 131 deletions(-)

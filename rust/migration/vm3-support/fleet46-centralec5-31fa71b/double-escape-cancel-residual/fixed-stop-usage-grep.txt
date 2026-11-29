@@ -1,0 +1,1 @@
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {

@@ -1,0 +1,273 @@
+{
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "expected_sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "expected_size": 60176688,
+        "manifest_mtime": "2026-11-29T06:28:47.220819+00:00",
+        "mtime_utc": "2026-11-29T06:28:47.220819Z",
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+        "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "sha256_match": true,
+        "size": 60176688,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "expected_sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "expected_size": 58968816,
+        "manifest_mtime": "2026-11-29T06:28:47.279943+00:00",
+        "mtime_utc": "2026-11-29T06:28:47.279943Z",
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+        "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "sha256_match": true,
+        "size": 58968816,
+        "size_match": true
+      }
+    },
+    "candidate_commit_match": true,
+    "manifest": {
+      "binaries": {
+        "dsh": {
+          "mtime": "2026-11-29T06:28:47.220819+00:00",
+          "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+          "size": 60176688
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T06:28:47.279943+00:00",
+          "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+          "size": 58968816
+        }
+      },
+      "built_at": "2026-11-29T06:28:47.371348+00:00",
+      "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+      "central_commit": "ec5e99a5d",
+      "validation_head": "31fa71b4669701467269b310d760e99e69779a77"
+    },
+    "manifest_path": "/Users/devin/dsh-fleet46-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T06:38:57.961551Z"
+  },
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "chat_command_visibility": {
+    "candidate_fold_has_correct_state_mapping": true,
+    "correct_renderer_ref": "rust/crates/client/ui-chat/src/units/u126a/commands.rs:71-105,180-230,372-390",
+    "correct_u126a_renderer_exists": true,
+    "gpui_live_uses_u115a_render_row_with_interactions": true,
+    "live_renderer_ref": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1148-1200,2001-2007; rust/apps/dsh-gpui/src/main.rs:20259-20266",
+    "render_command_node_view_reference_count": 1,
+    "u115a_body_always_rendered_without_disclosure": true
+  },
+  "first_party_command_catalog_comparison": {
+    "comparison_file": "logs/catalog-comparison.json",
+    "exact_equal": true,
+    "oracle_refs": [
+      "packages/compaction/command-compact/src/index.ts:102-107",
+      "packages/session-query/session-log-export/src/index.ts:81-88",
+      "packages/feedback/command-feedback/src/index.ts:120-127",
+      "packages/goal/command-goal/src/index.ts:193-199",
+      "packages/interaction/permission-presets/src/index.ts:263-268",
+      "packages/plan/plan-mode/src/index.ts:250-255"
+    ],
+    "oracle_rows": [
+      {
+        "definition_id": "@deepseek-ai/dsh-command-compact",
+        "description": "Compact older conversation history",
+        "input": null,
+        "name": "compact",
+        "oracle_path": "packages/compaction/command-compact/src/index.ts",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-session-log-export",
+        "description": "Download this Session log as a ZIP archive",
+        "input": null,
+        "name": "export",
+        "oracle_path": "packages/session-query/session-log-export/src/index.ts",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-command-feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "attachments": false,
+          "hint": "<text>"
+        },
+        "name": "feedback",
+        "oracle_path": "packages/feedback/command-feedback/src/index.ts",
+        "record_input": false
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-command-goal",
+        "description": "Set or view the goal for a long-running task",
+        "input": {
+          "attachments": true,
+          "hint": "[<objective>|clear|edit <objective>|pause|resume]"
+        },
+        "name": "goal",
+        "oracle_path": "packages/goal/command-goal/src/index.ts",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-permission-presets",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "attachments": false,
+          "hint": "<preset>"
+        },
+        "name": "permission",
+        "oracle_path": "packages/interaction/permission-presets/src/index.ts",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-plan-mode",
+        "description": "Enter or leave plan mode",
+        "input": {
+          "attachments": true,
+          "hint": "[off|message]"
+        },
+        "name": "plan",
+        "oracle_path": "packages/plan/plan-mode/src/index.ts",
+        "record_input": null
+      }
+    ],
+    "rust_ref": "rust/apps/web/src/command_handlers.rs:763-828",
+    "rust_rows": [
+      {
+        "definition_id": "@deepseek-ai/dsh-command-compact",
+        "description": "Compact older conversation history",
+        "input": null,
+        "name": "compact",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-session-log-export",
+        "description": "Download this Session log as a ZIP archive",
+        "input": null,
+        "name": "export",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-command-feedback",
+        "description": "Record feedback about this session",
+        "input": {
+          "attachments": false,
+          "hint": "<text>"
+        },
+        "name": "feedback",
+        "record_input": false
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-command-goal",
+        "description": "Set or view the goal for a long-running task",
+        "input": {
+          "attachments": true,
+          "hint": "[<objective>|clear|edit <objective>|pause|resume]"
+        },
+        "name": "goal",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-permission-presets",
+        "description": "Switch the permission preset (sandbox mode + approval policy)",
+        "input": {
+          "attachments": false,
+          "hint": "<preset>"
+        },
+        "name": "permission",
+        "record_input": null
+      },
+      {
+        "definition_id": "@deepseek-ai/dsh-plan-mode",
+        "description": "Enter or leave plan mode",
+        "input": {
+          "attachments": true,
+          "hint": "[off|message]"
+        },
+        "name": "plan",
+        "record_input": null
+      }
+    ]
+  },
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:38:58.685485Z",
+  "negative_and_composition_facts": {
+    "active_backend_plugin_manager_mentions": 0,
+    "authorization_grep_files": [
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs"
+    ],
+    "backend_activates_legacy_only_when_configured": true,
+    "backend_registers_native_bash_jobs_files_lines": "rust/apps/web/src/backend.rs:3106-3120",
+    "browser_backend_default_legacy_tools_none": true,
+    "compose_dispatcher_uses_default_options": true,
+    "desktop_rs_contains_tools_service_extraction": false,
+    "desktop_uses_browser_backend_open": true,
+    "js_bridge_command_word_match_count": 0,
+    "turn_composer_consumes_backend_registry": true
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "plugin_manager_remote_method_comparison": {
+    "exact_order_equal": true,
+    "oracle_method_lines": [
+      417,
+      453,
+      466,
+      479,
+      505,
+      611,
+      627,
+      687,
+      745,
+      936,
+      954,
+      976,
+      1128,
+      1138,
+      1155
+    ],
+    "oracle_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts @Remote declarations lines 417,453,466,479,505,611,627,687,745,936,954,976,1128,1138,1155",
+    "rust_methods": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "rust_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2216-2232"
+  },
+  "relevant_files_changed_since_fleet45": [
+    "rust/apps/web/src/backend.rs",
+    "rust/crates/client/ui-chat/src/browser_detail.rs",
+    "rust/crates/client/ui-chat/src/leptos.rs",
+    "rust/crates/client/ui-chat/src/lib.rs",
+    "rust/crates/client/ui-commands/src/units/u144b/catalog.rs",
+    "rust/crates/client/ui-commands/src/units/u144b/directory.rs",
+    "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+    "rust/crates/client/ui-commands/src/units/u144b/surface.rs"
+  ]
+}

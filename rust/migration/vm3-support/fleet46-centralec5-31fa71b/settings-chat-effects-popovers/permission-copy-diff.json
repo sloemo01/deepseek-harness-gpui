@@ -1,0 +1,8 @@
+{
+ "check": "ui-commands permission command copy exactness (8 locales x label/description/token)",
+ "oracle_file": "packages/client/ui-commands/src/client/locales.ts",
+ "candidate_file": "rust/crates/client/ui-commands/src/units/u144b/catalog.rs",
+ "entries_checked": 21,
+ "diffs": [],
+ "status": "pass"
+}

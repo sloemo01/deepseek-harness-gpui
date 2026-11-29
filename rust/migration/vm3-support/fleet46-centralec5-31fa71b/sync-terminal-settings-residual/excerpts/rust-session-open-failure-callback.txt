@@ -1,0 +1,26 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '676,700p'
+   676	        let weak_publish: Weak<Self> = Arc::downgrade(self);
+   677	        let publish: JournalListener = Arc::new(move |change| {
+   678	            if let Some(session) = weak_publish.upgrade() {
+   679	                session.accept_event_change(generation, change);
+   680	            }
+   681	        });
+   682	        let weak_failed: Weak<Self> = Arc::downgrade(self);
+   683	        let failed: StreamFailureListener = Arc::new(move |error| {
+   684	            if let Some(session) = weak_failed.upgrade() {
+   685	                session.fail_event_stream(generation, error);
+   686	            }
+   687	        });
+   688	        let stream = self
+   689	            .remote
+   690	            .event_streams
+   691	            .create(self.session_address(), publish, failed);
+   692	        self.lock().events = Some(stream.clone());
+   693	        match stream.open(HISTORY_PAGE_OPTIONS).await {
+   694	            Ok(()) => {
+   695	                let mut state = self.lock();
+   696	                if generation == state.open_generation
+   697	                    && state
+   698	                        .events
+   699	                        .as_ref()
+   700	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))

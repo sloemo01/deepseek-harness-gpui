@@ -1,0 +1,36 @@
+{
+  "method": "exact-commit git show reads at 31fa71b4669701467269b310d760e99e69779a77, mechanically compared with oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_to_candidate_relevant_diff": {
+    "file": "logs/fleet45-to-candidate-main-rs.diff",
+    "slash_mechanics_lines_changed": 0,
+    "note": "main.rs diff (514 lines) is entirely subagent-panel additions; zero added/removed lines match execute_claimed_command|execute_command_line|command_catalog|GuardTier|enter_claimed|command_menu_candidates|command_menu_open|detect_trigger|commands/execute|commands/list|composer_submitting. u144b command-surface rework (594+541 lines) landed but targets the web/Leptos client: dsh-gpui Cargo.toml has no ui-commands dependency and main.rs never references u144b, so the GPUI composer still uses the hand-rolled main.rs implementation validated below. Each defect was nevertheless re-read at exact candidate control flow, not copied from fleet45."
+  },
+  "candidate_refs": {
+    "submit_fallback": "rust/apps/dsh-gpui/src/main.rs:5026-5058",
+    "catalog_failure_cached_empty": "rust/apps/dsh-gpui/src/main.rs:12349",
+    "catalog_retry_blocked_by_contains_key": "rust/apps/dsh-gpui/src/main.rs:12331",
+    "execute_claimed_command": "rust/apps/dsh-gpui/src/main.rs:12479-12614",
+    "execute_command_line_discards_ok_bool": "rust/apps/dsh-gpui/src/main.rs:12616-12637",
+    "empty_candidates_key_return": "rust/apps/dsh-gpui/src/main.rs:12676",
+    "reference_empty_rows_swallow": "rust/apps/dsh-gpui/src/main.rs:12650",
+    "trigger_guard_plain_toggle": "rust/apps/dsh-gpui/src/main.rs:13755",
+    "trigger_guard_plain_facts": "rust/apps/dsh-gpui/src/main.rs:18888",
+    "facts_enter_claimed_from_stale_cache": "rust/apps/dsh-gpui/src/main.rs:19104-19110",
+    "overlay_writes_cache": "rust/apps/dsh-gpui/src/main.rs:13321",
+    "composer_update_after_overlay": "rust/apps/dsh-gpui/src/main.rs:19211",
+    "composer_submitting_only_prompt_path": "rust/apps/dsh-gpui/src/main.rs:13616",
+    "session_command_bool": "rust/crates/api/session-controller/src/units/u003/session.rs:651-657",
+    "detect_trigger_claimed_only_suppression": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:474-517 (slash suppression condition at :501)",
+    "composer_view_menu_capture": "rust/crates/ui-prelude/src/composer_view.rs:145-160",
+    "composer_view_enter_overlay_claim": "rust/crates/ui-prelude/src/composer_view.rs:185-197",
+    "input_bar_facts_cells": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:621-630,709-710"
+  },
+  "oracle_refs": {
+    "matchEnter_strong_wait": "packages/client/ui-commands/src/client/service.ts:321-345 (ensureReady at :344)",
+    "guardOf_frozen": "packages/client/ui-conversation/src/client/input/facade.ts:96-108",
+    "guard_passed_to_detection": "packages/client/ui-conversation/src/client/input/facade.ts:259",
+    "machine_frozen_inflight_enter": "packages/client/ui-conversation/src/client/input/machine.ts:137-152",
+    "menu_autoclose_empty": "packages/client/ui-input-trigger/src/core/menu.ts:77-120",
+    "runDetached_admission_miss_notice": "packages/client/ui-commands/src/client/service.ts:460-478"
+  }
+}

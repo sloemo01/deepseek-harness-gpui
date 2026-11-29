@@ -1,0 +1,195 @@
+{
+  "generated_at": "2026-11-29T06:37:51Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_method": "git show exact candidate blobs; no mutable parent checkout source used for candidate facts",
+  "relevant_blob_comparison": [
+    {
+      "path": "rust/apps/web/src/command_handlers.rs",
+      "fleet45_blob": "43e9d77a1babc7afae979f7b36203623839d4a43",
+      "candidate_blob": "43e9d77a1babc7afae979f7b36203623839d4a43",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "fleet45_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "candidate_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs",
+      "fleet45_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "candidate_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "candidate_blob": "06f58986c81d90537a6c8879d90dea8f2c083801",
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet45_blob": "c93507d55db6eec0a4bfb27c36ff14e33c45407e",
+      "candidate_blob": "c93507d55db6eec0a4bfb27c36ff14e33c45407e",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "candidate_blob": "5cf44c02781293ce9678f702e44bf36e023bc0a7",
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet45_blob": "89d073f17ff5f35b3e1076d6bde15f74f95b9f75",
+      "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/client.rs",
+      "fleet45_blob": "95e07f77e8522bc0840569f9f134ba126eda66c8",
+      "candidate_blob": "95e07f77e8522bc0840569f9f134ba126eda66c8",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs",
+      "fleet45_blob": "c405b55cb82b4d24e98cd32c6ab779073e3fc95b",
+      "candidate_blob": "c405b55cb82b4d24e98cd32c6ab779073e3fc95b",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet45_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "candidate_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_blob": "04fd940d9ad94613dedc48da6cf801546b59b34f",
+      "candidate_blob": "04fd940d9ad94613dedc48da6cf801546b59b34f",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/host/src/rpc.rs",
+      "fleet45_blob": "14a1e2084ced0e0ec547003ad7aa0a4c41722c26",
+      "candidate_blob": "14a1e2084ced0e0ec547003ad7aa0a4c41722c26",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/host/src/lib.rs",
+      "fleet45_blob": "028eed2b84df629f445beff1366ae9f4a62158b7",
+      "candidate_blob": "028eed2b84df629f445beff1366ae9f4a62158b7",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/host/src/authentication.rs",
+      "fleet45_blob": "d4fab3291106d97dd01e2b4ef4860ed2e3002d9d",
+      "candidate_blob": "d4fab3291106d97dd01e2b4ef4860ed2e3002d9d",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/apps/web/src/webhost/admission.rs",
+      "fleet45_blob": "476b39811c35c645e8386ae8f4801ea8d6dd626e",
+      "candidate_blob": "476b39811c35c645e8386ae8f4801ea8d6dd626e",
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/core/src/events.rs",
+      "fleet45_blob": "cb7715def5668cb1653deb5f299508635ad370f5",
+      "candidate_blob": "cb7715def5668cb1653deb5f299508635ad370f5",
+      "byte_identical_to_fleet45": true
+    }
+  ],
+  "grep_evidence": {
+    "execute_compact": {
+      "pattern": "execute_compact",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:297:pub async fn execute_compact(",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:445:            let result = execute_compact(compaction.as_ref(), invocation).await;",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:549:        let result = execute_compact(&seam, invocation(\"  now\", CancellationToken::new()))",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:563:        let result = execute_compact(&seam, invocation(\"   \", CancellationToken::new()))",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:578:        let result = execute_compact(&seam, invocation(\"\", CancellationToken::new()))",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:620:            let result = execute_compact(&seam, invocation(\"\", CancellationToken::new()))",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:651:        let result = execute_compact(&PanicSeam, invocation(\"\", signal))",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/compaction/command-compact/src/units/u037a/mod.rs:678:        let error = execute_compact(&PanicSeam, invocation(\"\", CancellationToken::new()))"
+      ],
+      "truncated": false,
+      "count": 8
+    },
+    "compact_apply": {
+      "pattern": "u037a::apply",
+      "matching_lines": [],
+      "truncated": false,
+      "count": 0
+    },
+    "archive_entries": {
+      "pattern": "session_log_zip_entries",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:309:pub fn session_log_zip_entries("
+      ],
+      "truncated": false,
+      "count": 1
+    },
+    "zip_route_response": {
+      "pattern": "zip_route_response",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26:pub fn zip_route_response("
+      ],
+      "truncated": false,
+      "count": 1
+    },
+    "write_zip": {
+      "pattern": "write_zip",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:250:pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:2:use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:38:    match write_zip(&entries) {"
+      ],
+      "truncated": false,
+      "count": 3
+    },
+    "include_descendants": {
+      "pattern": "include_descendants",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/client.rs:75:    pub include_descendants: bool,",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/client.rs:84:            include_descendants: false,",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/client.rs:98:    pub fn toggle_include_descendants(&mut self) {",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/session-query/session-log-export/src/units/u030b/client.rs:99:        self.include_descendants = !self.include_descendants;"
+      ],
+      "truncated": false,
+      "count": 4
+    },
+    "command_executed": {
+      "pattern": "command/executed",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/surface.rs:606:/// `command/executed` acknowledgment payload when the outcome was admitted."
+      ],
+      "truncated": false,
+      "count": 1
+    },
+    "authentication-desktop": {
+      "pattern": "authentication-desktop",
+      "matching_lines": [
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/host/authentication-desktop/Cargo.toml:2:name = \"dsh-host-authentication-desktop\"",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/host/authentication-desktop/src/lib.rs:1://! Rust migration crate for `packages/host/authentication-desktop`.",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:2://! activation behavior from `packages/host/authentication-desktop/src/index.ts`.",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/host/authentication-desktop/src/units/u007a/types.rs:13:pub const PLUGIN_NAME: &str = \"host-authentication-desktop\";",
+        "31fa71b4669701467269b310d760e99e69779a77:rust/crates/host/src/authentication.rs:5://! `packages/host/authentication-desktop/src/index.ts`. The shell owns the"
+      ],
+      "truncated": false,
+      "count": 5
+    }
+  },
+  "static_conclusions": {
+    "compact": "command_handlers.rs byte-identical; catalog registers compact but CatalogCommandHandler has no compact arm, so unsupported fallback remains. Rust compact unit is not production-composed (no u037a::apply grep hit).",
+    "feedback": "command_handlers.rs byte-identical; production still passes literal anonymous, appends kind feedback, returns source_event_seq Some(seq). backend append performs no translation.",
+    "unmatched": "session command API still returns bool and GPUI execute_command_line still handles only Err, dropping Ok(false); shared admit_outcome exists but is not used in production GPUI detached path.",
+    "export_hook": "no production command/executed listener or download controller invocation in GPUI; no-input execute_command_line performs no post-success action.",
+    "menu_download": "GPUI menu still writes fixed dsh-session-log.json using serde_json::to_string_pretty rather than oracle ZIP flow.",
+    "archive": "fleet45 CEF-06 is not a user-visible defect at this candidate: @deepseek-ai/dsh-session-log-export is an intentional legacy admission (inventory.rs:346-349), fleet runtime logs show the oracle JS module running, and the named /api/session.export route reaching webserver authentication confirms composition. The inactive Rust-native archive port is materially non-oracle-equivalent but is not the production archive implementation.",
+    "export_auth": "connection.install_webserver_admission routes required web resources through connection.authentication; desktop.rs composes no desktop authentication provider, while only token authentication is composed. A canonical dsh-desktop-session cookie is therefore not accepted even though native unary RPC admission accepts it."
+  }
+}

@@ -1,0 +1,15 @@
+# exact commands
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f ... /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+clang -O2 -framework ApplicationServices -framework CoreFoundation ui-driver.c -o /tmp/dsh46-memlight-ui-driver
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/memory-base-light/acquire-and-run.sh
+python3 analyze_memory.py <artifact-dir>
+python3 finalize.py
+
+# binary verification
+f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16  /Users/devin/dsh-fleet46-runtime/dsh
+d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b  /Users/devin/dsh-fleet46-runtime/dsh-gpui
+/Users/devin/dsh-fleet46-runtime/dsh mtime=2026-11-28T22:28:47Z size=60176688
+/Users/devin/dsh-fleet46-runtime/dsh-gpui mtime=2026-11-28T22:28:47Z size=58968816
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/memory-base-light/acquire_and_run.py (replacing initial shell waiter after lock-queue contention; still mkdir-only non-stealing)

@@ -1,0 +1,105 @@
+   286	                    .when(!sandboxed, |element| {
+   287	                        element.text_color(p.alias_state_error_primary)
+   288	                    })
+   289	                    .on_click(cx.listener(move |this, _, _, cx| {
+   290	                        this.controller.set_sandbox(!sandboxed);
+   291	                        cx.notify();
+   292	                    })),
+   293	            );
+   294	        }
+   295	
+   296	        let mut content = div()
+   297	            .relative()
+   298	            .flex_1()
+   299	            .min_h_0()
+   300	            .bg(p.alias_bg_base)
+   301	            .child(
+   302	                div()
+   303	                    .id("browser-native-viewport")
+   304	                    .size_full()
+   305	                    .bg(p.alias_bg_layer_1)
+   306	                    .child(
+   307	                        div()
+   308	                            .flex()
+   309	                            .size_full()
+   310	                            .items_center()
+   311	                            .justify_center()
+   312	                            .text_color(p.alias_label_secondary)
+   313	                            .child(if frame.loading {
+   314	                                text(cx, "loading")
+   315	                            } else {
+   316	                                "".into()
+   317	                            }),
+   318	                    ),
+   319	            );
+   320	        if let Some(restore) = state.restore_target.clone() {
+   321	            content = content.child(
+   322	                div()
+   323	                    .absolute()
+   324	                    .inset_0()
+   325	                    .flex()
+   326	                    .items_center()
+   327	                    .justify_center()
+   328	                    .child(
+   329	                        div()
+   330	                            .flex()
+   331	                            .flex_col()
+   332	                            .items_center()
+   333	                            .gap(px(10.0))
+   334	                            .max_w_full()
+   335	                            .p(px(24.0))
+   336	                            .child(
+   337	                                div()
+   338	                                    .text_color(p.alias_label_secondary)
+   339	                                    .text_size(px(12.0))
+   340	                                    .child(text(cx, "restore.previous")),
+   341	                            )
+   342	                            .child(
+   343	                                div()
+   344	                                    .text_color(p.alias_label_primary)
+   345	                                    .text_size(px(13.0))
+   346	                                    .font_weight(gpui::FontWeight::MEDIUM)
+   347	                                    .child(restore.title),
+   348	                            )
+   349	                            .child(
+   350	                                div()
+   351	                                    .text_color(p.alias_label_secondary)
+   352	                                    .text_size(px(12.0))
+   353	                                    .child(restore.url),
+   354	                            )
+   355	                            .child(
+   356	                                div()
+   357	                                    .id("browser-restore")
+   358	                                    .px(px(12.0))
+   359	                                    .h(px(28.0))
+   360	                                    .flex()
+   361	                                    .items_center()
+   362	                                    .rounded(px(6.0))
+   363	                                    .cursor_pointer()
+   364	                                    .bg(p.alias_state_business_primary)
+   365	                                    .text_color(p.alias_label_on_color)
+   366	                                    .hover(move |style| style.bg(p.alias_button_primary_hover))
+   367	                                    .on_click(cx.listener(|this, _, _, cx| {
+   368	                                        this.controller.restore();
+   369	                                        cx.notify();
+   370	                                    }))
+   371	                                    .child(text(cx, "restore.action")),
+   372	                            ),
+   373	                    ),
+   374	            );
+   375	        } else if target.is_none() {
+   376	            content = content.child(
+   377	                div()
+   378	                    .absolute()
+   379	                    .inset_0()
+   380	                    .flex()
+   381	                    .items_center()
+   382	                    .justify_center()
+   383	                    .text_color(p.alias_label_tertiary)
+   384	                    .text_size(px(13.0))
+   385	                    .child(text(cx, "start")),
+   386	            );
+   387	        }
+   388	
+   389	        let mut root = div()
+   390	            .flex()

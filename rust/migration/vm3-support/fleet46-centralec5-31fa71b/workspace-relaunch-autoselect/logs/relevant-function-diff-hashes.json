@@ -1,0 +1,113 @@
+{
+  "old": "94dca89161d346718661593dcac0d0b06be36273",
+  "new": "31fa71b4669701467269b310d760e99e69779a77",
+  "functions": {
+    "fn install_session_runtime": {
+      "old": {
+        "start_line": 2099,
+        "end_line": 2293,
+        "sha256": "2ba59635e2e4740d2c8218c8a185603b64a564ba696c1018bb2943aca794d345",
+        "bytes": 8139
+      },
+      "new": {
+        "start_line": 2106,
+        "end_line": 2300,
+        "sha256": "2ba59635e2e4740d2c8218c8a185603b64a564ba696c1018bb2943aca794d345",
+        "bytes": 8139
+      },
+      "unchanged_normalized_exact_text": true
+    },
+    "fn startup_saved_selection": {
+      "old": {
+        "start_line": 2643,
+        "end_line": 2672,
+        "sha256": "e2ab14b8cde63b63958a727f317ada4bd76003741dd73c115ea4036cc24d82a5",
+        "bytes": 1051
+      },
+      "new": {
+        "start_line": 2650,
+        "end_line": 2679,
+        "sha256": "e2ab14b8cde63b63958a727f317ada4bd76003741dd73c115ea4036cc24d82a5",
+        "bytes": 1051
+      },
+      "unchanged_normalized_exact_text": true
+    },
+    "async fn restore_workspace_blank_session": {
+      "old": {
+        "start_line": 2692,
+        "end_line": 2741,
+        "sha256": "f9e6dd5d5c020481d4c622b6de25530a731059f59375df2f99fce6a49f6500fe",
+        "bytes": 1774
+      },
+      "new": {
+        "start_line": 2699,
+        "end_line": 2748,
+        "sha256": "f9e6dd5d5c020481d4c622b6de25530a731059f59375df2f99fce6a49f6500fe",
+        "bytes": 1774
+      },
+      "unchanged_normalized_exact_text": true
+    },
+    "async fn connect_workspace_session": {
+      "old": {
+        "start_line": 2743,
+        "end_line": 2795,
+        "sha256": "6005d089b93f940940c7920e54a9fb0f18d606c6e5e9fadf89c73ec477311c94",
+        "bytes": 1898
+      },
+      "new": {
+        "start_line": 2750,
+        "end_line": 2802,
+        "sha256": "6005d089b93f940940c7920e54a9fb0f18d606c6e5e9fadf89c73ec477311c94",
+        "bytes": 1898
+      },
+      "unchanged_normalized_exact_text": true
+    },
+    "fn conversation_shell_phase": {
+      "old": {
+        "start_line": 1037,
+        "end_line": 1070,
+        "sha256": "6fc9f09ec2f787f81cdda1f71f59d030dc21473e7f56877a05c61ca6dd8cc566",
+        "bytes": 1447
+      },
+      "new": {
+        "start_line": 1044,
+        "end_line": 1077,
+        "sha256": "6fc9f09ec2f787f81cdda1f71f59d030dc21473e7f56877a05c61ca6dd8cc566",
+        "bytes": 1447
+      },
+      "unchanged_normalized_exact_text": true
+    }
+  },
+  "startup_segments": {
+    "startup_decision_block": {
+      "old": {
+        "start_line": 21351,
+        "end_line": 21415,
+        "sha256": "b107e877e955b5fb2a565291477c9cd008e21e0161165ab628671289b661c581",
+        "bytes": 4479
+      },
+      "new": {
+        "start_line": 21486,
+        "end_line": 21550,
+        "sha256": "b107e877e955b5fb2a565291477c9cd008e21e0161165ab628671289b661c581",
+        "bytes": 4479
+      },
+      "unchanged_normalized_exact_text": true
+    },
+    "startup_completion_install": {
+      "old": {
+        "start_line": 21437,
+        "end_line": 21521,
+        "sha256": "e8889d4820f9290acad555a272ed514a67a58892a68a5e95dec1d6d34f43fd13",
+        "bytes": 5038
+      },
+      "new": {
+        "start_line": 21572,
+        "end_line": 21656,
+        "sha256": "e8889d4820f9290acad555a272ed514a67a58892a68a5e95dec1d6d34f43fd13",
+        "bytes": 5038
+      },
+      "unchanged_normalized_exact_text": true
+    }
+  }
+}

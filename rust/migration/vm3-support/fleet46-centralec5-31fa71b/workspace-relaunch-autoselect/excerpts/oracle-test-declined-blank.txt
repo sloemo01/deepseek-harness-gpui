@@ -1,0 +1,49 @@
+  1200	        expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-a'), { source: 'mainView', facets: { conversation: true } })
+  1201	      })
+  1202	    } else {
+  1203	      await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('created-a'))
+  1204	    }
+  1205	    expect(b.sessions.create.mock.calls).toEqual([[{ workspaceId: wid('a'), sessionId: sid('held') }]])
+  1206	  })
+  1207	
+  1208	  it('reloads the projections of a blank the Host declined so a stale blank row is corrected', async () => {
+  1209	    const b = bench({
+  1210	      sessions: sessionState([summary('stale', { blank: true, cwd: '/w/a' })], 'pending'),
+  1211	      workspaces: workspaceState([workspace('a', [sid('stale')])]),
+  1212	      configureSessions: (sessions) => { sessions.create.mockResolvedValueOnce(sid('fresh')) },
+  1213	    })
+  1214	
+  1215	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('fresh'))
+  1216	
+  1217	    expect(b.sessions.refreshProjections).toHaveBeenCalledExactlyOnceWith(sid('stale'))
+  1218	  })
+  1219	
+  1220	  it('leaves the projections of a reused blank to its own follow', async () => {
+  1221	    const b = bench({
+  1222	      sessions: sessionState([summary('blank', { blank: true, cwd: '/w/a' })], 'pending'),
+  1223	      workspaces: workspaceState([workspace('a', [sid('blank')])]),
+  1224	    })
+  1225	
+  1226	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('blank'))
+  1227	
+  1228	    expect(b.sessions.refreshProjections).not.toHaveBeenCalled()
+  1229	  })
+  1230	
+  1231	  it('reports a failed projection reload of a declined blank without failing the connection', async () => {
+  1232	    const failure = new Error('projection reader crashed')
+  1233	    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  1234	    const b = bench({
+  1235	      sessions: sessionState([summary('stale', { blank: true, cwd: '/w/a' })], 'pending'),
+  1236	      workspaces: workspaceState([workspace('a', [sid('stale')])]),
+  1237	      configureSessions: (sessions) => {
+  1238	        sessions.create.mockResolvedValueOnce(sid('fresh'))
+  1239	        sessions.refreshProjections.mockRejectedValueOnce(failure)
+  1240	      },
+  1241	    })
+  1242	
+  1243	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('fresh'))
+  1244	
+  1245	    await vi.waitFor(() => {
+  1246	      expect(warn).toHaveBeenCalledExactlyOnceWith('declined blank Session projection reload failed:', failure)
+  1247	    })
+  1248	  })

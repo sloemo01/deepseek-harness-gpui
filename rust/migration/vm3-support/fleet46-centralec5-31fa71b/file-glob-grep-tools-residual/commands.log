@@ -1,0 +1,36 @@
+# Exact command evidence for fleet46 lane file-glob-grep-tools-residual
+# Candidate source inspection used immutable `git show/git grep/git diff` at 31fa71b4669701467269b310d760e99e69779a77, never the mutable parent checkout.
+# All timestamps are UTC.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+python3 - <<'PY'
+# wrote binary-verification.json with sha256/size/mtime exact comparisons; see file for verified_at
+PY
+
+# Oracle mechanical probe (read-only oracle checkout at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96):
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/probe-oracle.ts > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/oracle-probe-output.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/oracle-probe-stderr.txt
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/probe-rust-static-model.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/rust-static-model-output.json
+python3 - <<'PY'
+# combined oracle-probe-output.json and rust-static-model-output.json into mechanical-comparison.json
+PY
+
+# Exact-candidate static inspection commands whose selected outputs are in candidate-excerpts.txt / exact-candidate-grep-evidence.txt:
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/core/tools/src/units/u022a/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n subprocess 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/cordis/src/js_bridge
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n tools/post-execute 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e working-directory/access -e on_access 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- <relevant rust paths>
+# blob hash comparison is in candidate-file-hashes.txt; all relevant files except backend.rs are byte-identical to fleet45, and backend.rs has no diff hunks touching glob/grep/search registration.
+
+# Runtime probe command (NVIDIA_NIM_API_KEY supplied through secret env binding; never written to artifacts):
+NVIDIA_NIM_API_KEY=<redacted-env-binding> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/runtime_probe.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/runtime-probe.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-glob-grep-tools-residual/runtime-probe.stderr.log
+# The probe verifies the exact binary before any launch, fairly waits for /tmp/dsh46-runtime-lock using atomic mkdir, never steals an existing lock, launches only after acquisition, cleans /tmp/dsh46-globgrep-* in finally, and removes the lock after killing its process tree.

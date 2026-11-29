@@ -1,0 +1,21 @@
+# relevant implementation diff fleet45-candidate..fleet46-candidate
+M	rust/apps/dsh-gpui/src/main.rs
+
+# picker-related main.rs hunks in that range
+@@ -283,0 +284,7 @@ use dsh_client_ui_skill::units::u154c::row::{
+@@ -4282,0 +4290,148 @@ struct RightTabDrag {
+@@ -4533,0 +4689 @@ struct HarnessShell {
+@@ -6070,0 +6227 @@ impl HarnessShell {
+@@ -6409 +6566 @@ impl HarnessShell {
+@@ -6415,0 +6573,39 @@ impl HarnessShell {
+@@ -16710,4 +16905,0 @@ impl HarnessShell {
+@@ -16753,6 +16944,0 @@ impl HarnessShell {
+@@ -16813,32 +16998,0 @@ impl HarnessShell {
+@@ -18449 +18602,0 @@ impl HarnessShell {
+@@ -18456,28 +18608,0 @@ impl HarnessShell {
+@@ -18493,44 +18617,0 @@ impl HarnessShell {
+@@ -18580,6 +18660,0 @@ impl HarnessShell {
+@@ -18619 +18693,0 @@ impl HarnessShell {
+@@ -18634 +18708 @@ impl HarnessShell {
+@@ -20412,0 +20487,67 @@ impl HarnessShell {
+@@ -20416,7 +20557 @@ impl HarnessShell {

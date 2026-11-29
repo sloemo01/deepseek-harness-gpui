@@ -1,0 +1,55 @@
+# exact-candidate negative/positive grep evidence
+## escape close surface
+9503- 9503	            });
+9504- 9504	        }
+9505- 9505	    }
+9506- 9506	
+9507: 9507	    fn escape_close_surface_open(&self, window: &Window) -> bool {
+9508- 9508	        self.terminal_shell_menu_open
+9509- 9509	            || self.settings_state.open
+9510- 9510	            || self.sidebar_state.more_open
+9511- 9511	            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+--
+9536- 9536	            && !modifiers.platform;
+9537- 9537	        // Browser menu/dialog handlers run before fixed window input and mark
+9538- 9538	        // Escape default-prevented. Preserve that ownership explicitly so an
+9539- 9539	        // open shell surface is closed rather than arming turn cancellation.
+9540: 9540	        if plain && self.escape_close_surface_open(window) {
+9541- 9541	            self.stop_sequence.reset();
+9542- 9542	            self.close_drawer_surface(window, cx);
+9543- 9543	            cx.stop_propagation();
+9544- 9544	            return;
+## mouse down outside listeners in main
+14981:14981	                    .on_mouse_down_out(move |_, window, cx| {
+15851:15851	                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+16545:16545	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16803:16803	                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+## focus restoration mentions near close
+10900	                }
+10901	            }
+10902	        })
+10903	        .detach();
+10904	    }
+10905	
+10906	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+10907	        self.workspace_picker_open = false;
+10908	        self.workspace_picker = None;
+10909	        self.workspace_picker_subscription = None;
+10910	        cx.notify();
+10911	    }
+10912	
+10913	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+10914	        let runtime = self.runtime.read(cx);
+10915	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+## set_add_busy calls across exact implementation files
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:607:  607	    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+## workspace_folder_error references
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:768:  768	pub fn workspace_folder_error(
+## derive helper references in main
+## picker tab handling
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__ui-prelude__src__navigation.rs.txt:235:  235	                .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:177:  177	/// Native sidebar browser. Data snapshots are immutable inputs; every mutation
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:246:  246	            add_focus: cx.focus_handle().tab_stop(true),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:247:  247	            new_focus: cx.focus_handle().tab_stop(true),
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker/excerpts/rust__crates__client__ui-workspace__src__units__u163a__view.rs.txt:600:  600	            add_focus: cx.focus_handle().tab_stop(true),
+## workspace picker query reset

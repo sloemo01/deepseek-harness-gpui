@@ -1,0 +1,115 @@
+12184	    fn composer_is_continuable_subagent(&self, cx: &Context<Self>) -> bool {
+12185	        self.runtime
+12186	            .read(cx)
+12187	            .session
+12188	            .as_ref()
+12189	            .is_some_and(|session| {
+12190	                session
+12191	                    .snapshot()
+12192	                    .subagent
+12193	                    .as_ref()
+12194	                    .is_some_and(|address| address.mode == api::SubagentMode::Continuable)
+12195	            })
+12196	    }
+12197	
+12198	    fn add_composer_draft_files(&mut self, files: Vec<DraftFile>, cx: &mut Context<Self>) {
+12199	        if files.is_empty() || self.composer_upload_denied {
+12200	            return;
+12201	        }
+12202	        self.ensure_composer_file_lifecycle(cx);
+12203	        let intake_files = files
+12204	            .iter()
+12205	            .map(
+12206	                |file| dsh_client_ui_conversation::units::u119c::input_bar::IntakeFile {
+12207	                    media_type: file.media_type.clone(),
+12208	                    bytes: file.bytes.len() as u64,
+12209	                    directory: false,
+12210	                },
+12211	            )
+12212	            .collect::<Vec<_>>();
+12213	        let existing_images = self.composer_attachments();
+12214	        let existing_image_count = existing_images
+12215	            .iter()
+12216	            .filter(|attachment| attachment.is_image())
+12217	            .count();
+12218	        let existing_image_bytes = existing_images
+12219	            .iter()
+12220	            .filter(|attachment| attachment.is_image())
+12221	            .map(|attachment| attachment.file().bytes.len() as u64)
+12222	            .sum::<u64>();
+12223	        let language = cx.global::<Catalog>().locale().code().to_owned();
+12224	        if let Some(message) = dsh_client_ui_conversation::units::u119c::input_bar::intake_rejection(
+12225	            &language,
+12226	            &intake_files,
+12227	            existing_image_count,
+12228	            existing_image_bytes,
+12229	            self.composer_is_continuable_subagent(cx),
+12230	            self.current_composer_image_limits(cx),
+12231	        ) {
+12232	            self.runtime.update(cx, |runtime, cx| {
+12233	                runtime.error = Some(message);
+12234	                cx.notify();
+12235	            });
+12236	            return;
+12237	        }
+12238	        let Some(session_id) = self.composer_attachment_session.clone() else {
+12239	            return;
+12240	        };
+12241	        let Some(controller) = self.composer_controller.clone() else {
+12242	            return;
+12243	        };
+12244	        let created = controller.create_drafts(&session_id, &files, true);
+12245	        for attachment in created {
+12246	            self.composer_attachment_ids
+12247	                .push(attachment.id().to_owned());
+12248	        }
+12249	        self.composer_uploads = controller.file_uploads().snapshot();
+12250	        cx.notify();
+12251	    }
+12252	
+12253	    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+12254	        self.ensure_composer_file_lifecycle(cx);
+12255	        if self.composer_upload_denied || self.composer_controller.is_none() {
+12256	            return;
+12257	        }
+12258	        let reply = cx.prompt_for_paths(PathPromptOptions {
+12259	            files: true,
+12260	            directories: false,
+12261	            multiple: true,
+12262	            prompt: None,
+12263	        });
+12264	        cx.spawn(async move |this, cx| {
+12265	            let picked = reply.await.ok().and_then(Result::ok).flatten();
+12266	            let Some(paths) = picked else { return };
+12267	            let files: Vec<DraftFile> = paths
+12268	                .into_iter()
+12269	                .filter(|path| path.is_file())
+12270	                .filter_map(|path| {
+12271	                    let bytes = std::fs::read(&path).ok()?;
+12272	                    let name = path
+12273	                        .file_name()
+12274	                        .map(|name| name.to_string_lossy().into_owned())
+12275	                        .unwrap_or_else(|| "file".to_owned());
+12276	                    let media_type = match path
+12277	                        .extension()
+12278	                        .and_then(|extension| extension.to_str())
+12279	                        .map(|extension| extension.to_ascii_lowercase())
+12280	                        .as_deref()
+12281	                    {
+12282	                        Some("png") => "image/png",
+12283	                        Some("jpg" | "jpeg") => "image/jpeg",
+12284	                        Some("webp") => "image/webp",
+12285	                        Some("gif") => "image/gif",
+12286	                        Some("txt" | "md" | "log" | "json" | "toml" | "yaml" | "yml") => {
+12287	                            "text/plain"
+12288	                        }
+12289	                        Some("pdf") => "application/pdf",
+12290	                        _ => "application/octet-stream",
+12291	                    };
+12292	                    Some(DraftFile::new(name, media_type, bytes))
+12293	                })
+12294	                .collect();
+12295	            let _ = this.update(cx, |this, cx| this.add_composer_draft_files(files, cx));
+12296	        })
+12297	        .detach();
+12298	    }

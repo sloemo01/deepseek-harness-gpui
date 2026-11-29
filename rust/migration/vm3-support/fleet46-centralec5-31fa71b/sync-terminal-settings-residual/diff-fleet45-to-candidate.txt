@@ -1,0 +1,21 @@
+# relevant-file delta fleet45 candidate -> fleet46 candidate
+$ git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- <relevant files>
+M	rust/apps/dsh-gpui/src/main.rs
+
+# blob ids at fleet46
+rust/apps/dsh-gpui/src/remote.rs 5a11fb941f034f9fa87e35208d4d713f7d5a5153
+rust/apps/dsh-gpui/src/main.rs 5cf44c02781293ce9678f702e44bf36e023bc0a7
+rust/apps/dsh-gpui/src/models_host.rs e432184340819b1a9d8a38834d44e3e407b97d49
+rust/apps/dsh-gpui/src/model_picker.rs 2fe37a24790d834f7db9df0edbc36551decb2583
+rust/crates/api/session-controller/src/units/u003/manager.rs 6af03d530d48981d6ece57955ade0fb78735581e
+rust/crates/api/session-controller/src/units/u003/assistant_stream.rs eab04e47b0b988bee5d0ac646cf7bac06313ec6f
+rust/crates/api/session-controller/src/units/u003/session.rs c93507d55db6eec0a4bfb27c36ff14e33c45407e
+rust/crates/api/session-controller/src/units/u003/wire.rs 7f1bf04310d91704ce51c099ceb47552e4901e93
+rust/crates/api/session-controller/src/units/u002/transport.rs 42b859d5e682c359c481fb7bd53c885f7a3b404b
+rust/crates/api/terminal-controller/src/units/u004c/model.rs 073f0c280bf262492e2cd76bd1ea643dec818540
+rust/crates/api/terminal-controller/src/units/u004b/terminal.rs 01fd3252defe2fdca6e7bf2ccd252658cb58f47d
+rust/crates/client/ui-model-selection/src/units/u142b/mod.rs 091ae8c5298361da8c4080451ff2fe21b6e8afbd
+
+# diff summary
+ rust/apps/dsh-gpui/src/main.rs | 397 +++++++++++++++++++++++++++--------------
+ 1 file changed, 266 insertions(+), 131 deletions(-)

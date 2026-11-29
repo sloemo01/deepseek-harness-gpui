@@ -1,0 +1,36 @@
+19095	            retryable_failure,
+19096	            retry_available: false,
+19097	            pending_human_input,
+19098	            history_open: open_state == Some(api::OpenState::Open),
+19099	            submission_pending: pending_submissions,
+19100	            subagent: subagent.is_some(),
+19101	            continuable_subagent,
+19102	            plan_active,
+19103	            has_goal,
+19104	            command_menu_open: slash_trigger_open || reference_trigger_open,
+19105	            enter_claimed: (slash_trigger_open
+19106	                && !self.command_menu_candidates.borrow().is_empty()
+19107	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+19108	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+19109	                    !menu.loading
+19110	                        && !menu.rows.is_empty()
+19111	                        && self.reference_menu_highlight < menu.rows.len()
+19112	                }),
+19113	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19114	            workspace_trigger_available: true,
+19115	            workspace_picker_open: self.workspace_picker_open,
+19116	            prompt_denied: false,
+19117	            cancel_denied: false,
+19118	            upload_denied: self.composer_upload_denied,
+19119	            file_intake_available: session_present && self.composer_controller.is_some(),
+19120	            uploads_pending,
+19121	            uploads_held_text: uploads_held_text.into(),
+19122	            notice: None,
+19123	            toast: None,
+19124	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19125	            session_present,
+19126	            column_width: column,
+19127	            user_width: None,
+19128	            activity_expanded: false,
+19129	            context_pressure: projections.context_pressure,
+19130	            context_breakdown: projections.context_breakdown,

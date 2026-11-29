@@ -1,0 +1,56 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps
+# label: apps promptError grep
+# exit: 1
+
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n PromptErrorToastMachine 31fa71b4669701467269b310d760e99e69779a77 -- rust
+# label: PromptErrorToastMachine uses
+# exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:23:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:92:pub struct PromptErrorToastMachine {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:impl PromptErrorToastMachine {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:172:        let mut machine = PromptErrorToastMachine::new();
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:182:        let mut remounted = PromptErrorToastMachine::new();
+
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n prompt_error_toast_text 31fa71b4669701467269b310d760e99e69779a77 -- rust
+# label: prompt_error_toast_text uses
+# exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui show -s --format=%H%n%ci%n%D%n%s 31fa71b4669701467269b310d760e99e69779a77
+# label: candidate metadata
+# exit: 0
+31fa71b4669701467269b310d760e99e69779a77
+2026-11-28 22:24:36 -0800
+origin/vm3rem27/central7ee3-integration-validation, origin/devin/vm3-central6eebbc-ui-validation
+Deduplicate web core agent dependency
+
+
+$ git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# label: oracle metadata
+# exit: 0
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+
+$ for f in rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/api/session-controller/src/units/u003/wire.rs; do if git -C /Users/devin/repos/deepseek-harness-gpui diff --quiet 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- "$f"; then echo "unchanged $f"; else echo "changed $f"; fi; done
+# label: file change classification
+# exit: 0
+unchanged rust/crates/api/session-controller/src/units/u003/session.rs
+unchanged rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+unchanged rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+unchanged rust/crates/api/session-controller/src/units/u003/wire.rs
+
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs | grep -E '^[+-].*(toast: None|runtime\.error = Some\(failure\)|transcript_rows\.push\(Row::Error|fn cancel_active_session)'
+# label: focused main defect-token diff
+# exit: 1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | grep -n -E 'timer|fade|dismiss|onDone|on_done|set_timeout'
+# label: input_bar toast lifecycle token grep
+# exit: 1
+# no output: no timer/fade/dismiss/onDone tokens in exact candidate input_bar.rs
+

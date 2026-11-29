@@ -1,0 +1,51 @@
+Exact command families executed by lane workspace-search-locale-residual. All Rust source reads used exact commit 31fa71b4669701467269b310d760e99e69779a77 through git show/git grep; the mutable checkout branch was never switched.
+
+1. Artifact/runtime discovery:
+   mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/workspace-search-locale-residual
+   ls -la /Users/devin/dsh-fleet46-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+   cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+
+2. Binary freshness verification (2026-11-29T06:35:34Z artifact mtime):
+   date -u +%Y-%m-%dT%H:%M:%SZ
+   shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+   stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+
+3. Serialized runtime lock attempts (never stole or removed another owner):
+   mkdir /tmp/dsh46-runtime-lock
+   cat /tmp/dsh46-runtime-lock/owner
+   Observed owners in order: bash-foreground-env-cwd, memory-payload-node-attribution, workspace-relaunch-autoselect. No dsh/dsh-gpui process was launched.
+
+4. Exact candidate static inspection:
+   cd /Users/devin/repos/deepseek-harness-gpui
+   git cat-file -e 31fa71b4669701467269b310d760e99e69779a77^{commit}
+   git show -s --format='%H%n%P%n%ci%n%s' 31fa71b4669701467269b310d760e99e69779a77
+   git show 31fa71b4669701467269b310d760e99e69779a77:<path> for:
+     rust/apps/dsh-gpui/src/main.rs
+     rust/apps/dsh-gpui/src/workspace_files.rs
+     rust/crates/client/ui-sidebar-files/src/units/u162a/{view,controller,model,locales}.rs
+   git grep -n <patterns> 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui rust/crates/client/ui-sidebar-files
+   git diff --stat/--name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- <relevant paths>
+
+5. Temporary exact-source extraction for mechanical scans (removed after validation):
+   git show 31fa71b4669701467269b310d760e99e69779a77:<path> > /tmp/dsh46-wsl-src/<path>
+
+6. Mechanical locale/key/order/highlight scans:
+   python3 compare_sidebar_files_locales.py /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts /tmp/dsh46-wsl-src/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs > sidebar-files-locale-diff.json
+   python3 scan_rendered_keys.py > rendered-key-scan.json
+   python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+   python3 <inline integration scanner> > integration-wiring-scan.json
+   python3 <inline fleet45-to-candidate blob hasher> > relevant-file-drift.json
+
+7. Oracle inspection at /Users/devin/repos/deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+   nl -ba packages/client/ui-sidebar-files/src/client/{FileNavigator.tsx,FileTree.tsx,FileTree.module.css,FilesBody.tsx,face.ts,search-tree.ts,workspace-tree.ts,store.ts,definition.tsx}
+   nl -ba packages/api/workspace-files/src/{search.ts,index.ts}
+   nl -ba packages/client/locale/src/client/index.ts
+
+8. Symlink probe:
+   mkdir /tmp/dsh46-rgprobe
+   printf 'regular file containing x\n' > /tmp/dsh46-rgprobe/real.txt
+   ln -s real.txt /tmp/dsh46-rgprobe/link.txt
+   cd /tmp/dsh46-rgprobe && rg --files --sort=path --null --path-separator=/ | tr '\0' '\n'
+   rm -rf /tmp/dsh46-rgprobe /tmp/dsh46-rgprobe-output
+
+Forbidden actions not run: product-source edits, commits, pushes, PRs, branch switches, cargo builds, broad test suites, dependency installs, extra worktrees, copying binaries/node_modules/target/runtime payload state into artifacts.

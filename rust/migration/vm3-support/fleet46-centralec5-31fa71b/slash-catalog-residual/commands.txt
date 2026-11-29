@@ -1,0 +1,16 @@
+# exact validation commands (representative; all git reads use exact commit 31fa71b4669701467269b310d760e99e69779a77)
+mkdir -p <artifact-dir>
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f "%N %m %Sm %z" /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format="%H %ct %s" 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <patterns> 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-commands/src/units/u144b/mod.rs
+python3 function-body hash comparison: exact git show blobs at 94dca891... and 31fa71b... (artifact relevant-function-hash-comparison.json)
+node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+python3 runtime_probe.py (exact verified binary; atomic mkdir /tmp/dsh46-runtime-lock; currently waiting/launching as recorded in logs/runtime-actions.jsonl)
+
+# key oracle reads at oracle head 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+nl -ba packages/client/ui-commands/src/client/service.ts | sed -n "120,270p"
+nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n "290,320p;540,565p"
+nl -ba packages/client/ui-model-selection/src/client/index.ts | sed -n "115,175p"
+nl -ba packages/client/ui-input-trigger/src/core/menu.ts | sed -n "90,135p"

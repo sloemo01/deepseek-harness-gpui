@@ -1,0 +1,98 @@
+{
+  "old": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "generated_at": "2026-11-29T06:39:22.653535Z",
+  "rows": [
+    {
+      "file": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet45_sha256": "95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9",
+      "candidate_sha256": "95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9",
+      "identical": true,
+      "bytes": 25919
+    },
+    {
+      "file": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+      "fleet45_sha256": "dcf03a65e5f691f6eb03f4678e5991af866f89cd596b1f715700529b14979248",
+      "candidate_sha256": "dcf03a65e5f691f6eb03f4678e5991af866f89cd596b1f715700529b14979248",
+      "identical": true,
+      "bytes": 11034
+    },
+    {
+      "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "candidate_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "identical": true,
+      "bytes": 59306
+    },
+    {
+      "file": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet45_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "identical": true,
+      "bytes": 24276
+    },
+    {
+      "file": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+      "fleet45_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "candidate_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "identical": true,
+      "bytes": 37667
+    },
+    {
+      "file": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "fleet45_sha256": "bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b",
+      "candidate_sha256": "bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b",
+      "identical": true,
+      "bytes": 53303
+    },
+    {
+      "file": "rust/crates/client/ui-file-drag/src/units/u168a/mod.rs",
+      "fleet45_sha256": "db8475eb69e89c3256ead868a0ee3d07d579f4f237630d99162982f2e99871dd",
+      "candidate_sha256": "db8475eb69e89c3256ead868a0ee3d07d579f4f237630d99162982f2e99871dd",
+      "identical": true,
+      "bytes": 4161
+    },
+    {
+      "file": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+      "fleet45_sha256": "e1cfcaa21bf281c9014265cd31a0553590bb55c90158cfeed1e353e2e7a45b0e",
+      "candidate_sha256": "e1cfcaa21bf281c9014265cd31a0553590bb55c90158cfeed1e353e2e7a45b0e",
+      "identical": true,
+      "bytes": 21073
+    },
+    {
+      "file": "rust/apps/web/src/command_plane.rs",
+      "fleet45_sha256": "bcdd6c9abb6ff8f9b31167c41ce7810299d9a42587f6eae108fb77c825b305fe",
+      "candidate_sha256": "77977f215472d85d640a81e91aa9e289de2de259b415e9d6fb5c8985f8881898",
+      "identical": false,
+      "bytes": 34307
+    },
+    {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet45_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "candidate_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "identical": true,
+      "bytes": 71537
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate_sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+      "identical": false,
+      "bytes": 951951
+    },
+    {
+      "file": "rust/Cargo.toml",
+      "fleet45_sha256": "627a1adfdca3bd3f874d854432eb78987859ce01971c54f20cc8ecdcfd7dac34",
+      "candidate_sha256": "627a1adfdca3bd3f874d854432eb78987859ce01971c54f20cc8ecdcfd7dac34",
+      "identical": true,
+      "bytes": 16525
+    },
+    {
+      "file": "rust/Cargo.lock",
+      "fleet45_sha256": "e4543c44a1bb85ea7e535f77d37aad1e85f995661e60567ca52c2f010c4b35ac",
+      "candidate_sha256": "c30fa2c5d0f633886e57375a8eaa1da1ac52f965df7980c8d92fea538e5075ca",
+      "identical": false,
+      "bytes": 322701
+    }
+  ]
+}

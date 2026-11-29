@@ -1,0 +1,40 @@
+# sha256 of git-show exact candidate blobs (not working-tree files)
+rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+  candidate31fa71b_sha256=1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+  fleet45-94dca89_sha256=1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+  byte_identical_to_fleet45=true
+rust/crates/core/tools/src/units/u022a/js_mirror.rs
+  candidate31fa71b_sha256=c77c0d9b18deccee4687a9db76d7d0e39dde6a12d0c30e4d4d98e573424d6113
+  fleet45-94dca89_sha256=c77c0d9b18deccee4687a9db76d7d0e39dde6a12d0c30e4d4d98e573424d6113
+  byte_identical_to_fleet45=true
+rust/crates/cordis/src/js_bridge/node_worker.rs
+  candidate31fa71b_sha256=5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347
+  fleet45-94dca89_sha256=5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347
+  byte_identical_to_fleet45=true
+rust/apps/web/src/backend.rs
+  candidate31fa71b_sha256=115665960d532e65529da8de3325eb2687ed600d76528529cc10785f70577c1f
+  fleet45-94dca89_sha256=bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+  byte_identical_to_fleet45=false
+rust/crates/client/ui-tool/src/units/u127a/render.rs
+  candidate31fa71b_sha256=39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca
+  fleet45-94dca89_sha256=39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca
+  byte_identical_to_fleet45=true
+rust/crates/client/ui-tool/src/units/u127a/cards.rs
+  candidate31fa71b_sha256=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  fleet45-94dca89_sha256=f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  byte_identical_to_fleet45=true
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  candidate31fa71b_sha256=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+  fleet45-94dca89_sha256=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+  byte_identical_to_fleet45=true
+rust/crates/boot/app-boot/src/units/u093a/mod.rs
+  candidate31fa71b_sha256=7f73d54bdeaedb6d378b3ecd132c2f22648fab759c58950bb575ac08049bd209
+  fleet45-94dca89_sha256=7f73d54bdeaedb6d378b3ecd132c2f22648fab759c58950bb575ac08049bd209
+  byte_identical_to_fleet45=true
+
+# git diff names among relevant paths
+rust/apps/web/src/backend.rs
+
+# backend diffstat
+ 1 file changed, 174 insertions(+), 2 deletions(-)
+# backend diff hunks touching search tools

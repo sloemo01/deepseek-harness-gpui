@@ -1,0 +1,425 @@
+--- rust/apps/dsh-gpui/src/main.rs 5960-5995
+  5960	            }))
+  5961	        };
+  5962	        let channel_subscription = {
+  5963	            let slots = desktop_carrier_slots.clone();
+  5964	            desktop_channel_bridge.subscribe(Box::new(move |state| {
+  5965	                slots.borrow_mut().channel = Some(state);
+  5966	            }))
+  5967	        };
+  5968	        let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+  5969	        terminal_sidebar.hide();
+  5970	        let stop_sequence_ms = Arc::new(AtomicU64::new(500));
+  5971	        let stop_sequence_interval = Arc::clone(&stop_sequence_ms);
+  5972	        let mut this = Self {
+  5973	            agent_presets: None,
+  5974	            sidebar_open,
+  5975	            sidebar_state,
+  5976	            sidebar_panels,
+  5977	            sidebar_panel_actions,
+  5978	            sidebar_more_focus,
+  5979	            sidebar_dispatch,
+  5980	            settings_state: SettingsShellState::default(),
+  5981	            settings_document: SettingsDocumentState::default(),
+  5982	            settings_desktop_update: DesktopUpdateView::default(),
+  5983	            settings_desktop_channel: DesktopChannelSource::new(),
+  5984	            desktop_channel_bridge,
+  5985	            desktop_update_bridge,
+  5986	            desktop_channel_menu_open: false,
+  5987	            desktop_channel_notice_timer: None,
+  5988	            desktop_update_source: DesktopUpdateSource::new(),
+  5989	            desktop_carrier_subscriptions: DesktopCarrierSubscriptions {
+  5990	                channel: Some(channel_subscription),
+  5991	                update: Some(update_subscription),
+  5992	            },
+  5993	            settings_nav_scroll: ScrollHandle::new(),
+  5994	            settings_options_scroll: ScrollHandle::new(),
+  5995	            settings_dispatch,
+--- rust/apps/dsh-gpui/src/main.rs 9100-9205
+  9100	                    seat.load().await;
+  9101	                    roster.load().await;
+  9102	                }
+  9103	                if requested.get() == generation {
+  9104	                    break;
+  9105	                }
+  9106	            }
+  9107	            running.set(false);
+  9108	        })
+  9109	        .detach();
+  9110	    }
+  9111	
+  9112	    /// Re-read the live roster after a reconnect/settings invalidation. Loads are
+  9113	    /// coalesced inside their controllers; the section is refreshed only after it
+  9114	    /// has been shown, matching the oracle's idle-surface rule.
+  9115	    fn reload_agent_preset_surfaces(&self, cx: &mut Context<Self>) {
+  9116	        let roster = self.agent_preset_roster_controller.clone();
+  9117	        cx.spawn(async move |_, _| roster.load().await).detach();
+  9118	        if self
+  9119	            .agent_preset_section_controller
+  9120	            .store()
+  9121	            .snapshot()
+  9122	            .status
+  9123	            != dsh_client_ui_agent_preset::units::u154b::section_store::SectionStatus::Idle
+  9124	        {
+  9125	            let section = self.agent_preset_section_controller.clone();
+  9126	            cx.spawn(async move |_, _| section.load().await).detach();
+  9127	        }
+  9128	        let seat = self.agent_preset_seat_controller.clone();
+  9129	        cx.spawn(async move |_, _| seat.load().await).detach();
+  9130	        self.reconcile_agent_preset_coding_tools(cx);
+  9131	    }
+  9132	
+  9133	    fn unmount_agent_preset_section(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9134	        self.agent_preset_section.update(cx, |view, cx| {
+  9135	            view.unmount(window, cx);
+  9136	        });
+  9137	    }
+  9138	
+  9139	    fn handle_settings_gesture(
+  9140	        &mut self,
+  9141	        gesture: settings_shell::Gesture,
+  9142	        window: &mut Window,
+  9143	        cx: &mut Context<Self>,
+  9144	    ) {
+  9145	        use settings_shell::Gesture as G;
+  9146	        match gesture {
+  9147	            G::Open => {
+  9148	                self.settings_state.open();
+  9149	                self.ensure_remote_connection_probe(cx);
+  9150	                self.request_settings_describe(cx);
+  9151	            }
+  9152	            G::Close => {
+  9153	                self.unmount_agent_preset_section(window, cx);
+  9154	                if self.settings_state.active_id.as_deref() == Some("remote-connection") {
+  9155	                    self.leave_remote_connection_settings();
+  9156	                }
+  9157	                self.desktop_channel_menu_open = false;
+  9158	                self.settings_state.close();
+  9159	            }
+  9160	            G::SelectSection(id) => {
+  9161	                if id == "plugins" {
+  9162	                    // The Plugins entry owns no settings page: selecting it closes
+  9163	                    // Settings and opens the Plugins panel, matching the oracle's
+  9164	                    // PluginsSettingsLink navigation contract.
+  9165	                    self.unmount_agent_preset_section(window, cx);
+  9166	                    self.settings_state.close();
+  9167	                    self.sidebar_open = true;
+  9168	                    self.sidebar_state.collapsed = false;
+  9169	                    self.sidebar_state.select_panel("plugins");
+  9170	                } else {
+  9171	                    if self.settings_state.active_id.as_deref() == Some("agent-presets")
+  9172	                        && id != "agent-presets"
+  9173	                    {
+  9174	                        self.unmount_agent_preset_section(window, cx);
+  9175	                    }
+  9176	                    if self.settings_state.active_id.as_deref() == Some("remote-connection")
+  9177	                        && id != "remote-connection"
+  9178	                    {
+  9179	                        self.leave_remote_connection_settings();
+  9180	                    }
+  9181	                    self.settings_state.select(id.clone());
+  9182	                    if id == "remote-connection" {
+  9183	                        self.activate_remote_connection_settings(cx);
+  9184	                    }
+  9185	                    self.request_section_data(&id, cx);
+  9186	                }
+  9187	            }
+  9188	            G::OpenSection(id) => {
+  9189	                self.settings_state.open();
+  9190	                self.ensure_remote_connection_probe(cx);
+  9191	                self.settings_state.select(id.clone());
+  9192	                if id == "remote-connection" {
+  9193	                    self.activate_remote_connection_settings(cx);
+  9194	                }
+  9195	                self.request_section_data(&id, cx);
+  9196	            }
+  9197	            G::OpenOnboarding(id) => {
+  9198	                self.unmount_agent_preset_section(window, cx);
+  9199	                self.settings_state.request_onboarding(id);
+  9200	            }
+  9201	            G::OpenSettingsDocument => {
+  9202	                if self.settings_document.begin_open() {
+  9203	                    self.host_bridge.spawn_rpc_named(
+  9204	                        "settings/openSettingsDocument",
+  9205	                        json!({}),
+--- rust/apps/dsh-gpui/src/main.rs 9300-9495
+  9300	        source: ShortcutSource,
+  9301	        window: &Window,
+  9302	        cx: &App,
+  9303	    ) -> ShortcutContext {
+  9304	        ShortcutContext {
+  9305	            source: Some(source),
+  9306	            region: self.shortcut_region(window, cx),
+  9307	            modal: self.shortcut_modal(cx),
+  9308	            target: None,
+  9309	        }
+  9310	    }
+  9311	
+  9312	    fn shortcut_key_down(
+  9313	        &mut self,
+  9314	        event: &KeyDownEvent,
+  9315	        window: &mut Window,
+  9316	        cx: &mut Context<Self>,
+  9317	    ) {
+  9318	        let identity = gpui_key_identity(&event.keystroke);
+  9319	        if self.shortcut_recording_active
+  9320	            || identity.code.is_empty()
+  9321	            || identity.composition
+  9322	            || identity.alt_graph
+  9323	        {
+  9324	            return;
+  9325	        }
+  9326	        // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+  9327	        // fallback after editable children. Route Escape during capture so an
+  9328	        // input/search/edit surface cannot consume the first press before the
+  9329	        // double-press sequence sees it.
+  9330	        if identity.code == "Escape" {
+  9331	            self.escape_key_down(event, window, cx);
+  9332	            return;
+  9333	        }
+  9334	        if matches!(
+  9335	            identity.code.as_str(),
+  9336	            "ControlLeft"
+  9337	                | "ControlRight"
+  9338	                | "AltLeft"
+  9339	                | "AltRight"
+  9340	                | "ShiftLeft"
+  9341	                | "ShiftRight"
+  9342	                | "MetaLeft"
+  9343	                | "MetaRight"
+  9344	        ) {
+  9345	            return;
+  9346	        }
+  9347	        if !event.is_held {
+  9348	            self.shortcut_held.insert(identity.code.clone());
+  9349	        }
+  9350	        let second_code = self
+  9351	            .shortcut_held
+  9352	            .iter()
+  9353	            .find(|code| code.as_str() != identity.code)
+  9354	            .cloned();
+  9355	        let modifiers = event.keystroke.modifiers;
+  9356	        let gesture = gesture_from_native_input(
+  9357	            identity.code,
+  9358	            second_code,
+  9359	            modifiers.control,
+  9360	            modifiers.alt,
+  9361	            modifiers.shift,
+  9362	            modifiers.platform,
+  9363	            event.is_held,
+  9364	        );
+  9365	        let context = self.shortcut_context(ShortcutSource::Keyboard, window, cx);
+  9366	        let mut consumed = false;
+  9367	        let dispatch = self
+  9368	            .shortcut_system
+  9369	            .registry
+  9370	            .dispatch(&gesture, &context, || consumed = true);
+  9371	        if consumed || !matches!(dispatch, ShortcutDispatch::Pass) {
+  9372	            cx.stop_propagation();
+  9373	        }
+  9374	    }
+  9375	
+  9376	    fn shortcut_key_up(&mut self, event: &KeyUpEvent, _: &mut Window, _: &mut Context<Self>) {
+  9377	        let identity = gpui_key_identity(&event.keystroke);
+  9378	        self.shortcut_held.remove(&identity.code);
+  9379	        if identity.code == "MetaLeft" || identity.code == "MetaRight" {
+  9380	            self.shortcut_held.clear();
+  9381	        }
+  9382	    }
+  9383	
+  9384	    fn sync_shortcut_catalog_locale(&mut self, cx: &App) {
+  9385	        let locale = cx.global::<Catalog>().locale();
+  9386	        let copy_locale = self
+  9387	            .shortcut_system
+  9388	            .copy
+  9389	            .read()
+  9390	            .expect("shortcut copy catalog poisoned")
+  9391	            .locale();
+  9392	        if copy_locale != locale {
+  9393	            self.shortcut_system
+  9394	                .copy
+  9395	                .write()
+  9396	                .expect("shortcut copy catalog poisoned")
+  9397	                .set_locale(locale);
+  9398	            self.shortcut_system.registry.refresh_labels(None);
+  9399	        }
+  9400	    }
+  9401	
+  9402	    fn settings_shortcut(&self) -> SettingsShortcutPresentation {
+  9403	        self.shortcut_system
+  9404	            .registry
+  9405	            .catalog()
+  9406	            .into_iter()
+  9407	            .find(|row| row.id.0.as_str() == "settings.open")
+  9408	            .map(|row| SettingsShortcutPresentation {
+  9409	                keys: row.keys,
+  9410	                aria: row.aria,
+  9411	            })
+  9412	            .unwrap_or_else(|| settings_open_shortcut(Platform::current()))
+  9413	    }
+  9414	
+  9415	    fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
+  9416	        let context = self.shortcut_context(ShortcutSource::Menu, window, cx);
+  9417	        self.shortcut_system
+  9418	            .registry
+  9419	            .invoke(&ShortcutCommandId::from("settings.open"), &context);
+  9420	    }
+  9421	
+  9422	    fn open_shortcut_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9423	        self.shortcut_reference.update(cx, |reference, cx| {
+  9424	            reference.show(window, cx);
+  9425	        });
+  9426	    }
+  9427	
+  9428	    fn shortcut_write_revision(write: &ShortcutWrite) -> u64 {
+  9429	        match write {
+  9430	            ShortcutWrite::Set { revision, .. }
+  9431	            | ShortcutWrite::Reset { revision, .. }
+  9432	            | ShortcutWrite::ResetAll { revision } => *revision,
+  9433	        }
+  9434	    }
+  9435	
+  9436	    fn handle_shortcut_write(&mut self, write: ShortcutWrite, cx: &mut Context<Self>) {
+  9437	        let config = self.shortcut_system.registry.config();
+  9438	        if config.sequence != Self::shortcut_write_revision(&write) {
+  9439	            self.shortcut_settlements
+  9440	                .push((write, shortcut_ui::SaveResult::Stale));
+  9441	            cx.notify();
+  9442	            return;
+  9443	        }
+  9444	        let edit = shortcuts::edit_for_write(&write);
+  9445	        let revision = config.revision.clone();
+  9446	        let persistence = Arc::clone(&self.shortcut_system.persistence);
+  9447	        let handle = self.runtime_handle.clone();
+  9448	        cx.spawn(async move |this, cx| {
+  9449	            let (tx, rx) = tokio::sync::oneshot::channel();
+  9450	            handle.spawn(async move {
+  9451	                let result = persistence.edit(edit, &revision).await;
+  9452	                let _ = tx.send(result);
+  9453	            });
+  9454	            if let Ok(result) = rx.await {
+  9455	                let result = shortcuts::save_result(result);
+  9456	                let _ = this.update(cx, |this, cx| {
+  9457	                    this.shortcut_settlements.push((write, result));
+  9458	                    cx.notify();
+  9459	                });
+  9460	            }
+  9461	        })
+  9462	        .detach();
+  9463	    }
+  9464	
+  9465	    fn sync_shortcut_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9466	        let locale = cx.global::<Catalog>().locale();
+  9467	        let copy_locale = self
+  9468	            .shortcut_system
+  9469	            .copy
+  9470	            .read()
+  9471	            .expect("shortcut copy catalog poisoned")
+  9472	            .locale();
+  9473	        if copy_locale != locale {
+  9474	            self.shortcut_system
+  9475	                .copy
+  9476	                .write()
+  9477	                .expect("shortcut copy catalog poisoned")
+  9478	                .set_locale(locale);
+  9479	            self.shortcut_system.registry.refresh_labels(None);
+  9480	        }
+  9481	        if self.shortcut_recording_acknowledge {
+  9482	            self.shortcut_recording_acknowledge = false;
+  9483	            self.shortcut_reference.update(cx, |reference, cx| {
+  9484	                reference.recording_acknowledged(true, window, cx);
+  9485	            });
+  9486	        }
+  9487	        if self.shortcut_open_requested {
+  9488	            self.shortcut_open_requested = false;
+  9489	            self.open_shortcut_reference(window, cx);
+  9490	        }
+  9491	        let snapshot = shortcuts::snapshot(&self.shortcut_system.registry);
+  9492	        let fingerprint = shortcuts::fingerprint(&snapshot, locale);
+  9493	        if self.shortcut_projection != Some(fingerprint) {
+  9494	            self.shortcut_projection = Some(fingerprint);
+  9495	            self.shortcut_reference.update(cx, |reference, cx| {
+--- rust/apps/dsh-gpui/src/main.rs 19100-19135
+ 19100	            subagent: subagent.is_some(),
+ 19101	            continuable_subagent,
+ 19102	            plan_active,
+ 19103	            has_goal,
+ 19104	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19105	            enter_claimed: (slash_trigger_open
+ 19106	                && !self.command_menu_candidates.borrow().is_empty()
+ 19107	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 19108	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 19109	                    !menu.loading
+ 19110	                        && !menu.rows.is_empty()
+ 19111	                        && self.reference_menu_highlight < menu.rows.len()
+ 19112	                }),
+ 19113	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19114	            workspace_trigger_available: true,
+ 19115	            workspace_picker_open: self.workspace_picker_open,
+ 19116	            prompt_denied: false,
+ 19117	            cancel_denied: false,
+ 19118	            upload_denied: self.composer_upload_denied,
+ 19119	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19120	            uploads_pending,
+ 19121	            uploads_held_text: uploads_held_text.into(),
+ 19122	            notice: None,
+ 19123	            toast: None,
+ 19124	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19125	            session_present,
+ 19126	            column_width: column,
+ 19127	            user_width: None,
+ 19128	            activity_expanded: false,
+ 19129	            context_pressure: projections.context_pressure,
+ 19130	            context_breakdown: projections.context_breakdown,
+ 19131	        };
+ 19132	        let composer_decision = derive_input_bar(&facts);
+ 19133	        if composer_decision.editable {
+ 19134	            let key = self
+ 19135	                .runtime
+--- rust/apps/dsh-gpui/src/main.rs 20700-20745
+ 20700	            .relative()
+ 20701	            .flex()
+ 20702	            .size_full()
+ 20703	            .bg(background)
+ 20704	            .key_context("HarnessShell")
+ 20705	            .on_action(cx.listener(Self::toggle_sidebar))
+ 20706	            .on_action(cx.listener(Self::new_session))
+ 20707	            .on_action(cx.listener(Self::close_drawer))
+ 20708	            .on_action(cx.listener(Self::toggle_terminal))
+ 20709	            .on_action(cx.listener(Self::new_terminal))
+ 20710	            .on_action(cx.listener(Self::toggle_files))
+ 20711	            .on_action(cx.listener(Self::open_settings))
+ 20712	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20713	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20714	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20715	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20716	                    cx.notify();
+ 20717	                }
+ 20718	                if !this.settings_writable {
+ 20719	                    return;
+ 20720	                }
+ 20721	                let modifiers = event.keystroke.modifiers;
+ 20722	                if modifiers.function {
+ 20723	                    return;
+ 20724	                }
+ 20725	                let code = match event.keystroke.key.as_str() {
+ 20726	                    "=" => "Equal",
+ 20727	                    "-" => "Minus",
+ 20728	                    _ => return,
+ 20729	                };
+ 20730	                let gesture = FontSizeGesture {
+ 20731	                    code,
+ 20732	                    control: modifiers.control,
+ 20733	                    alt: modifiers.alt,
+ 20734	                    shift: modifiers.shift,
+ 20735	                    meta: modifiers.platform,
+ 20736	                    repeat: event.is_held,
+ 20737	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20738	                    ..FontSizeGesture::default()
+ 20739	                };
+ 20740	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20741	                else {
+ 20742	                    return;
+ 20743	                };
+ 20744	                this.theme_runtime.adjust_font_sizes(delta);
+ 20745	                this.theme_rows_changed(cx);

@@ -1,0 +1,51 @@
+ 21260	}
+ 21261	
+ 21262	/// Startup keymap. Escape is deliberately absent: matching gpui actions are
+ 21263	/// dispatched before key-event listeners, so a CloseDrawer binding consumes the
+ 21264	/// fixed Conversation stop sequence before capture routing can observe it.
+ 21265	fn initial_shell_key_bindings() -> Vec<KeyBinding> {
+ 21266	    vec![
+ 21267	        KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21268	        KeyBinding::new("secondary-n", NewSession, None),
+ 21269	        KeyBinding::new("tab", FocusNext, None),
+ 21270	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21271	        KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21272	        KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21273	        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21274	        KeyBinding::new("cmd-q", Quit, None),
+ 21275	    ]
+ 21276	}
+ 21277	
+ 21278	fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+ 21279	    let mut bindings = Vec::new();
+ 21280	    if command_keys {
+ 21281	        bindings.extend([
+ 21282	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21283	            KeyBinding::new("secondary-n", NewSession, None),
+ 21284	        ]);
+ 21285	    }
+ 21286	    bindings.extend([
+ 21287	        KeyBinding::new("tab", FocusNext, None),
+ 21288	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21289	    ]);
+ 21290	    if command_keys {
+ 21291	        bindings.extend([
+ 21292	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21293	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21294	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21295	        ]);
+ 21296	    }
+ 21297	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21298	    bindings
+ 21299	}
+ 21300	
+ 21301	fn main() {
+ 21302	    let mut launch = match launch::Launch::claim() {
+ 21303	        launch::Startup::Owner(launch) => launch,
+ 21304	        launch::Startup::Forwarded => return,
+ 21305	    };
+ 21306	    let activations = launch.activations();
+ 21307	    let backend_states = launch.backend_states();
+ 21308	    let launch = std::rc::Rc::new(launch);
+ 21309	    let host_bridge = HostBridge {
+ 21310	        backend: launch.backend(),

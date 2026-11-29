@@ -1,0 +1,14 @@
+# exact candidate Cargo.lock gpui version: 0.2.2
+# docs.rs gpui 0.2.2 source styled.rs, fetched 2026-11-29T05:26Z
+# https://docs.rs/gpui/0.2.2/src/gpui/styled.rs.html
+199    /// Sets the display type of the element to `none`.
+200    /// [Docs](https://tailwindcss.com/docs/display)
+201    fn hidden(mut self) -> Self {
+202        self.style().display = Some(Display::None);
+203        self
+204    }
+
+# Consequence for candidate exact-commit rust/crates/client/ui-workspace/src/units/u165c/view.rs:1409-1414:
+# `.hidden()` sets Display::None. The group_hover refinement only writes
+# `style.visibility = Some(Visibility::Visible)` and never restores display,
+# so hover cannot reveal the action strip.

@@ -1,0 +1,18 @@
+{
+  "lock": "/tmp/dsh46-runtime-lock",
+  "observations": [
+    {
+      "at": "2026-11-29T06:38:58.685304Z",
+      "file": "owner",
+      "content": "lane=memory-payload-node-attribution\npid=74244\nacquired=2026-11-29T06:38:03Z"
+    },
+    {
+      "at": "2026-11-29T06:41:34.632128Z",
+      "file": "owner",
+      "content": "lane=settings-chat-effects-popovers\npid=21774\nacquired=2026-11-29T06:41:27Z",
+      "note": "final pre-report check; lock still owned, so runtime remained blocked"
+    }
+  ],
+  "policy": "never steal another lane lock; no launch attempted",
+  "checked_at": "2026-11-29T06:41:34.632344Z"
+}

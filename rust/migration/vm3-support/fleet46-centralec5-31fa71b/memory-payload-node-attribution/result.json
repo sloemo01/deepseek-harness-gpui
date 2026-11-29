@@ -1,0 +1,98 @@
+{
+  "lane": "memory-payload-node-attribution",
+  "status": "fail",
+  "central_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "binary_sha256_verified": true,
+  "launch_at": "2026-11-29T06:38:03.961088Z",
+  "screenshot_at": "2026-11-29T06:38:39.352062Z",
+  "measure_end_at": "2026-11-29T06:39:49.871536Z",
+  "lock_held": [
+    "2026-11-29T06:38:03Z",
+    "2026-11-29T06:40:05Z"
+  ],
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/memory-payload-node-attribution",
+  "defect_count": 2,
+  "defects": [
+    {
+      "id": "DEFECT-1",
+      "severity": "high",
+      "fleet45_overlap": "residual",
+      "title": "First-launch legacy payload materialization still peaks at 980.1 MiB process-tree RSS and writes 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB logical cold isolated footprint incl npm cache); disk footprint byte-identical to fleet45",
+      "reproduction": "Launch candidate dsh-gpui with fresh HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/NPM_CONFIG_CACHE and sample the process tree; exact env and commands in exact-commands.txt.",
+      "evidence": [
+        "analysis.json",
+        "payload-summary.json",
+        "rss-samples.jsonl",
+        "static-oracle-comparison.md"
+      ]
+    },
+    {
+      "id": "DEFECT-2",
+      "severity": "medium",
+      "fleet45_overlap": "residual",
+      "title": "Retained Node compatibility worker still dominates steady-state memory at 160.8 MiB (53.2% of a 302.1 MiB tree) with no heap bound",
+      "reproduction": "Same launch; sample after payload materialization and metadata-worker retirement. Steady worker RSS 164688 KiB.",
+      "evidence": [
+        "analysis.json",
+        "rss-samples.jsonl",
+        "processes-seen.json"
+      ]
+    }
+  ],
+  "fleet45_classification": {
+    "fleet45-DEFECT-1-first-launch-payload": "residual_effectively_unchanged",
+    "fleet45-DEFECT-2-node-worker-steady-memory": "residual",
+    "fleet45-worker-replaced-once": "unchanged_designed_metadata_activation_split",
+    "fleet45-no-restart-loop": "unchanged_pass",
+    "fleet45-no-idle-leak": "unchanged_pass"
+  },
+  "key_numbers": {
+    "tree_peak_kib": 1003632,
+    "tree_peak_mib": 980.1,
+    "tree_steady_kib": 309312,
+    "tree_steady_mib": 302.1,
+    "steady_multiple_of_150_mib_budget": 2.01,
+    "dsh_gpui_steady_mib": 89.2,
+    "dsh_host_steady_mib": 52.1,
+    "node_worker_steady_kib": 164688,
+    "node_worker_steady_mib": 160.8,
+    "node_worker_share_steady_percent": 53.2,
+    "node_materializer_peak_mib": 481.4,
+    "npm_install_peak_mib": 678.7,
+    "requested_materializer_entries": 129,
+    "payload_report": {
+      "packages": 614,
+      "scannedFiles": 1306,
+      "compiledFiles": 2612,
+      "externals": 59,
+      "missing": 0
+    },
+    "node_worker_pids": [
+      23309,
+      23324
+    ],
+    "simultaneous_node_worker_peak_count": 2,
+    "final45_growth_kb": 32,
+    "dsh_home_logical_bytes": 664346102,
+    "legacy_payload_logical_bytes": 664158493,
+    "isolated_root_logical_bytes": 955932547,
+    "npm_cache_logical_bytes": 291586349,
+    "disk_footprint_byte_identical_to_fleet45": true,
+    "disk_measurement_note": "logical lstat st_size bytes, not du allocated blocks"
+  },
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "runtime_lock_serialization": "pass",
+    "first_launch_payload_memory_spike": "fail",
+    "first_launch_payload_disk": "fail",
+    "oracle_prepared_runtime_parity": "fail",
+    "payload_scoped_to_live_gpui_rows": "fail",
+    "steady_node_memory_attribution": "fail",
+    "accidental_worker_restart_loop": "pass_none_observed",
+    "idle_leak_final45": "pass_no_growth_signal",
+    "process_tree_cleanup": "pass",
+    "second_launch_cached_payload": "not_run"
+  },
+  "summary": "Exact candidate 31fa71b466 remains failing for node/payload memory attribution. rust/apps/dsh and rust/crates/cordis are byte-identical to the fleet45 candidate (zero-line diff; md5-verified for runtime_boot.rs, legacy-payload-materializer.mjs, node_worker.rs, inventory.rs, desktop_plane.rs), so both fleet45 defects are residual: first launch still runs system node/npm, peaks at 980.1 MiB tree RSS, writes a byte-identical 633.6 MiB logical payload into DSH_HOME (911.7 MiB logical incl cold npm cache), and leaves a 160.8 MiB Node worker dominating a 302.1 MiB steady tree. No restart loop, no idle leak (32 KiB final-45s growth), clean process-tree teardown. The wave26/central-ec5e99a5 inter-candidate delta is client UI, llm streaming and session-title only and does not touch payload or node-worker code."
+}

@@ -1,0 +1,54 @@
+--- lines 8570-8611 ---
+  8570	    fn mount_settings_onboarding(
+  8571	        &mut self,
+  8572	        id: &str,
+  8573	        explicit: bool,
+  8574	        window: &mut Window,
+  8575	        cx: &mut Context<Self>,
+  8576	    ) -> Option<SettingsOnboardingMount> {
+  8577	        match id {
+  8578	            "welcome-notice" => {
+  8579	                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+  8580	                    self.host_bridge.clone(),
+  8581	                    self.host_events.clone(),
+  8582	                ));
+  8583	                let platform = Platform::current();
+  8584	                let fullscreen = window.is_fullscreen();
+  8585	                let shell = cx.weak_entity();
+  8586	                let entity = cx.new(|cx| {
+  8587	                    WelcomeNotice::new(
+  8588	                        controller,
+  8589	                        WelcomeOverlay {
+  8590	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8591	                                platform, fullscreen,
+  8592	                            )),
+  8593	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8594	                                platform, fullscreen,
+  8595	                            )),
+  8596	                            reduce_motion: false,
+  8597	                        },
+  8598	                        move |_, cx| {
+  8599	                            let _ = shell.update(cx, |this, cx| {
+  8600	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8601	                            });
+  8602	                        },
+  8603	                        |error| {
+  8604	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8605	                        },
+  8606	                        window,
+  8607	                        cx,
+  8608	                    )
+  8609	                });
+  8610	                Some(SettingsOnboardingMount::Welcome { entity })
+  8611	            }
+--- lines 21012-21021 ---
+ 21012	        if let Some(mount) = &self.onboarding_mount {
+ 21013	            match mount {
+ 21014	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 21015	                    root = root.child(entity.clone());
+ 21016	                }
+ 21017	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 21018	                    root = root.child(entity.clone());
+ 21019	                }
+ 21020	            }
+ 21021	        }

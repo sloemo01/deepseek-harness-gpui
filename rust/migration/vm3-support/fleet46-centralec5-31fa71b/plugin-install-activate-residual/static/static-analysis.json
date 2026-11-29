@@ -1,0 +1,148 @@
+{
+  "binary": {
+    "binaries": {
+      "dsh": {
+        "exists": true,
+        "expected_sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "expected_size": 60176688,
+        "manifest_mtime": "2026-11-29T06:28:47.220819+00:00",
+        "mtime_utc": "2026-11-29T06:28:47.220819Z",
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+        "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "sha256_match": true,
+        "size": 60176688,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "exists": true,
+        "expected_sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "expected_size": 58968816,
+        "manifest_mtime": "2026-11-29T06:28:47.279943+00:00",
+        "mtime_utc": "2026-11-29T06:28:47.279943Z",
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+        "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "sha256_match": true,
+        "size": 58968816,
+        "size_match": true
+      }
+    },
+    "candidate_commit_match": true,
+    "manifest": {
+      "binaries": {
+        "dsh": {
+          "mtime": "2026-11-29T06:28:47.220819+00:00",
+          "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+          "size": 60176688
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T06:28:47.279943+00:00",
+          "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+          "size": 58968816
+        }
+      },
+      "built_at": "2026-11-29T06:28:47.371348+00:00",
+      "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+      "central_commit": "ec5e99a5d",
+      "validation_head": "31fa71b4669701467269b310d760e99e69779a77"
+    },
+    "manifest_path": "/Users/devin/dsh-fleet46-runtime/build-manifest.json",
+    "present": true,
+    "usable": true,
+    "verified_at": "2026-11-29T06:39:06.181203Z"
+  },
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "facts": {
+    "dependencies_last_fallback_present": true,
+    "gpui_cargo_lacks_plugin_market_dependency": true,
+    "hmr_references": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: \"@deepseek-ai/dsh-hmr\",\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'\n",
+    "install_control_applying_initialized_false": true,
+    "install_log_event_only_declaration": true,
+    "install_log_event_reference_count": 1,
+    "manager_no_git_transport_reference": true,
+    "no_applying_true_assignment": true,
+    "no_dynamic_config_ledger_assignments": true,
+    "no_overridden_application": true,
+    "no_package_resolution_refresh": true,
+    "operation_options_uses_default_on_output": true,
+    "plugin_market_references_only_own_manifest": true,
+    "update_state_event_only_declaration": true,
+    "update_state_event_reference_count": 1
+  },
+  "file_fingerprints": {
+    "cargo": {
+      "candidate_sha256": "07ae467b4416f9ef4082a362a2992b8e8e88df7784b4c43260ca051d51a1e079",
+      "fleet45_sha256": "3b3cdd8ff7b205bbeeeac84d0f9722608ed4a06c2ca10838b08b74064a1db7bf",
+      "unchanged_since_fleet45": false
+    },
+    "gpui_plugin_manager": {
+      "candidate_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+      "fleet45_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+      "unchanged_since_fleet45": true
+    },
+    "inventory": {
+      "candidate_sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+      "fleet45_sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+      "unchanged_since_fleet45": true
+    },
+    "manager": {
+      "candidate_sha256": "309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe",
+      "fleet45_sha256": "309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe",
+      "unchanged_since_fleet45": true
+    },
+    "operations": {
+      "candidate_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+      "fleet45_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+      "unchanged_since_fleet45": true
+    }
+  },
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:39:05.204936Z",
+  "greps": {
+    "config_ledger_dynamic_assignments": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "git_transport_manager_references": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "hmr_production_composition": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: \"@deepseek-ai/dsh-hmr\",\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'\n"
+    },
+    "install_log_event_references": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1783:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = \"plugin-manager/install-log\";\n"
+    },
+    "management_required_bundle_guard": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:379:                    entry.read_only_reason = Some(ReadOnlyReason::ManagementRequired);\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:593:                Some(ReadOnlyReason::ManagementRequired)\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:976:        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:980:                ManagementError::new(ManagementErrorCode::ManagementRequired),\n"
+    },
+    "overridden_application": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "package_resolution_refresh": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "plugin_market_crate_references": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = \"dsh-client-ui-plugin-market\"\n"
+    },
+    "update_state_event_references": {
+      "exit": 0,
+      "stderr": "",
+      "stdout": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1785:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = \"plugin-manager/update-state\";\n"
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

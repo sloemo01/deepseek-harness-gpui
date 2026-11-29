@@ -1,0 +1,6 @@
+Exact candidate backend.rs process-control grep
+2225:                     let _ = child.start_kill();
+2399:                         let _ = child.kill().await;
+2407:                         let _ = child.kill().await;
+
+Interpretation: no process_group/pre_exec/CommandExt/setsid/SIGTERM use exists in direct bash; only immediate tokio kill/start_kill appears.

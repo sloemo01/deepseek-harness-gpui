@@ -1,0 +1,107 @@
+===== exact carrier close path stream_server.rs:442-465 =====
+   442	    heartbeat_cancel.cancel("socket closed");
+   443	    let _ = heartbeat.await;
+   444	    watcher_stop.cancel("socket closed");
+   445	    let _ = peer_watch.await;
+   446	    let active_streams = active
+   447	        .lock()
+   448	        .map(|mut streams| {
+   449	            streams
+   450	                .drain()
+   451	                .map(|(_, stream)| stream)
+   452	                .collect::<Vec<_>>()
+   453	        })
+   454	        .unwrap_or_default();
+   455	    for stream in &active_streams {
+   456	        stream.cancel.cancel("Remote stream socket closed");
+   457	        stream.inbox.fail(RemoteFailure::new(
+   458	            "gateway/cancelled",
+   459	            "Remote stream socket closed",
+   460	        ));
+   461	        stream.done.abort();
+   462	    }
+   463	    for stream in active_streams {
+   464	        let _ = stream.done.await;
+   465	    }
+
+===== exact backend terminal/attach stream post-loop detach 3735-3768 =====
+  3735	        let cancellation = terminal_cancellation(&invocation.signal);
+  3736	        let input_window = invocation.uplink_window.map(|window| {
+  3737	            dsh_api_terminal_controller::units::u004b::types::RemoteUplinkWindow {
+  3738	                max_bytes: window.max_bytes,
+  3739	                frame_overhead_bytes: window.frame_overhead_bytes,
+  3740	            }
+  3741	        });
+  3742	        let attachment = self
+  3743	            .terminals
+  3744	            .attach(
+  3745	                &session,
+  3746	                &id,
+  3747	                input_receiver,
+  3748	                cancellation.token.clone(),
+  3749	                input_window,
+  3750	            )
+  3751	            .await
+  3752	            .map_err(terminal_failure)?;
+  3753	        Ok(stream! {
+  3754	            let _cancellation = cancellation;
+  3755	            loop {
+  3756	                match attachment.next().await {
+  3757	                    Ok(Some(frame)) => yield encode(frame).map(Some),
+  3758	                    Ok(None) => break,
+  3759	                    Err(error) => {
+  3760	                        yield Err(follower_failure(error));
+  3761	                        break;
+  3762	                    }
+  3763	                }
+  3764	            }
+  3765	            attachment.detach().await;
+  3766	        }
+  3767	        .boxed())
+  3768	    }
+
+===== exact unused TerminalBodyView missing-terminal state u168c/view.rs:295-338 =====
+   295	impl Render for TerminalBodyView {
+   296	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   297	        let p = cx.theme().palette;
+   298	        let state = &self.state;
+   299	        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+   300	        let mut root = div()
+   301	            .flex()
+   302	            .flex_col()
+   303	            .size_full()
+   304	            .bg(p.alias_bg_base)
+   305	            .pt(px(8.0))
+   306	            .text_size(px(13.0))
+   307	            .text_color(p.alias_label_primary)
+   308	            .font_family(cx.theme().typography.text_family.clone());
+   309	        if missing {
+   310	            return root.child(
+   311	                div()
+   312	                    .flex()
+   313	                    .flex_col()
+   314	                    .flex_1()
+   315	                    .items_center()
+   316	                    .justify_center()
+   317	                    .gap(px(16.0))
+   318	                    .p(px(24.0))
+   319	                    .child(icon("api-outline").size(36.0))
+   320	                    .child(
+   321	                        div()
+   322	                            .text_color(p.alias_label_secondary)
+   323	                            .child(terminal_copy(cx, "missingTerminal", &[])),
+   324	                    )
+   325	                    .child(
+   326	                        Self::button(
+   327	                            "terminal-new-missing",
+   328	                            terminal_copy(cx, "new", &[]),
+   329	                            true,
+   330	                            cx,
+   331	                        )
+   332	                        .on_click(cx.listener(|this, _, _, cx| {
+   333	                            if let Some(callback) = this.on_new {
+   334	                                callback(cx)
+   335	                            }
+   336	                        })),
+   337	                    ),
+   338	            );

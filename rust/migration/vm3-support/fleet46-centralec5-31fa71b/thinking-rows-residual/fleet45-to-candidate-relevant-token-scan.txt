@@ -1,0 +1,15 @@
+@@ -264,40 +264,47 @@ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
+@@ -4263,40 +4270,188 @@ struct RightFloatDrag {
+@@ -4514,40 +4669,41 @@ struct HarnessShell {
+     process_open_rows: RefCell<VecDeque<String>>,
+@@ -6051,40 +6207,41 @@ impl HarnessShell {
+             process_open_rows: RefCell::new(VecDeque::new()),
+@@ -6389,47 +6546,86 @@ impl HarnessShell {
+@@ -16690,89 +16886,79 @@ impl HarnessShell {
+@@ -16793,72 +16979,40 @@ impl HarnessShell {
+@@ -18429,128 +18583,55 @@ impl HarnessShell {
+@@ -18560,95 +18641,88 @@ impl HarnessShell {
+@@ -20393,50 +20467,111 @@ impl HarnessShell {
+@@ -0,0 +1,1928 @@
+@@ -301,43 +301,99 @@ pub fn assistant_component(row: &BrowserAssistantRow) -> BrowserViewNode {
+@@ -1,9 +1,10 @@

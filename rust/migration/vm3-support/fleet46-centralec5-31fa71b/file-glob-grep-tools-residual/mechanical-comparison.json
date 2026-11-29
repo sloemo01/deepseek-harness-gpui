@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-11-29T06:36:19.703293Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "overcap_sample": {
+    "oracle": [
+      "a/1",
+      "a/2",
+      "b/1"
+    ],
+    "rust": [
+      "a/1",
+      "b/1",
+      "a/2"
+    ],
+    "equal": false
+  },
+  "unicode_glob_argv": {
+    "oracle": [
+      "--files",
+      "--glob=é/*.ts",
+      "--sort=modified",
+      "--no-ignore",
+      "--hidden",
+      "--glob=!**/.git",
+      "--glob=!**/.git/**",
+      "--glob=!**/.svn",
+      "--glob=!**/.svn/**",
+      "--glob=!**/.hg",
+      "--glob=!**/.hg/**",
+      "--glob=!**/.bzr",
+      "--glob=!**/.bzr/**",
+      "--glob=!**/.jj",
+      "--glob=!**/.jj/**",
+      "--glob=!**/.sl",
+      "--glob=!**/.sl/**"
+    ],
+    "rust": [
+      "--files",
+      "--glob=!**",
+      "--glob={é}/",
+      "--glob=é/*.ts",
+      "--sort=modified",
+      "--no-ignore",
+      "--hidden",
+      "--glob=!**/.git",
+      "--glob=!**/.git/**",
+      "--glob=!**/.svn",
+      "--glob=!**/.svn/**",
+      "--glob=!**/.hg",
+      "--glob=!**/.hg/**",
+      "--glob=!**/.bzr",
+      "--glob=!**/.bzr/**",
+      "--glob=!**/.jj",
+      "--glob=!**/.jj/**",
+      "--glob=!**/.sl",
+      "--glob=!**/.sl/**"
+    ],
+    "equal": false
+  },
+  "scalar_record": {
+    "oracle": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a record is not an object)"
+    },
+    "rust": {
+      "ok": true,
+      "value": []
+    },
+    "equal": false
+  },
+  "fractional_line": {
+    "oracle": {
+      "ok": true,
+      "value": [
+        {
+          "path": "a",
+          "lineNumber": 1.5,
+          "line": "x"
+        }
+      ]
+    },
+    "rust": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+    },
+    "equal": false
+  },
+  "negative_line": {
+    "oracle": {
+      "ok": true,
+      "value": [
+        {
+          "path": "a",
+          "lineNumber": -2,
+          "line": "x"
+        }
+      ]
+    },
+    "rust": {
+      "ok": false,
+      "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+    },
+    "equal": false
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "checks": [
+    {
+      "evidence": "Row::Reasoning contains only seq/text/language; no running bit",
+      "id": "D1.row_reasoning_running_field_absent",
+      "lines": {
+        "running_token_in_variant": false,
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          92,
+          96
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "BrowserAssistantBlock::Reasoning projection does not consult row.status",
+      "id": "D1.browser_projection_drops_status",
+      "lines": {
+        "row_status_in_reasoning_projection": false,
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          555,
+          560
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "reasoning_row_model(text, false, open, true) is hard-coded",
+      "id": "D1.renderer_hardcodes_running_false",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          1629
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "collapsed Think rows select think-outline rather than oracle idle/hover chevron-down pair",
+      "id": "D2.collapsed_rows_use_static_think_icon",
+      "lines": {
+        "chevron_down_occurrences": [],
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          170,
+          174
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "expanded body remains pl 22, text 13, line-height 20 without font-delta arithmetic",
+      "id": "D2.expanded_body_metrics_not_delta_aware",
+      "lines": {
+        "delta_in_body": false,
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": [
+          222,
+          230
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "text_shimmer overlays duplicate text and animates opacity(delta); no translated opposed sweep/highlight masks",
+      "id": "D2_D9.shimmer_is_opacity_pulse",
+      "lines": {
+        "rust/crates/client/ui-primitives/src/units/u131b/controls.rs": [
+          554
+        ],
+        "translate_occurrences": []
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "process_open_rows stores reasoning:<seq> manually toggled state and no disclosureReset equivalent exists",
+      "id": "D3.no_nested_disclosure_reset_generation",
+      "lines": {
+        "disclosure_reset_occurrences": [],
+        "rust/apps/dsh-gpui/src/main.rs": [
+          4681,
+          6219,
+          19842,
+          20115,
+          20131
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "the process-row retain closure has no typed terminal-reason or always-open exception",
+      "id": "D4.no_terminal_reason_always_open_exception",
+      "lines": {
+        "rust/apps/dsh-gpui/src/main.rs": [
+          19842,
+          19868
+        ],
+        "terminal_tokens_present": {
+          "Aborted": false,
+          "Error": false,
+          "Interrupted": false,
+          "always_open": false,
+          "end_reason": false
+        }
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "replacement_status compares localized labels rather than typed end reason",
+      "id": "D4.footer_suppression_uses_localized_label_strings",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2046,
+          2048
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "running label concatenates duration fragments into a plain string passed to text_shimmer; tnum shaping exists only in closed footer styled text",
+      "id": "D5.running_label_lacks_tabular_numeric_shaping",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          17,
+          25,
+          100
+        ],
+        "tnum_occurrences": []
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "running divider child is painted unconditionally; oracle opacity depends on preceding visible row kind",
+      "id": "D5.running_divider_unconditional",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          83,
+          90
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "running status API and GPUI row construction have no paused input; Utc::now is injected each render/clock tick",
+      "id": "D6.no_paused_input_or_connection_freeze",
+      "lines": {
+        "paused_in_signature": false,
+        "rust/apps/dsh-gpui/src/main.rs": {
+          "clock": [
+            19400,
+            19429
+          ],
+          "utc_now_injection": [
+            19884
+          ]
+        },
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          45,
+          65
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "candidate passes APNG directly to gpui::img; gpui 0.2.2 expands frames only for GIF/WebP and PNG falls through to one frame",
+      "id": "D7.whale_apng_passed_to_single_frame_png_path",
+      "lines": {
+        "cargo_lock_gpui": "0.2.2",
+        "external_gpui": "src/elements/img.rs:634-689",
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs": [
+          28,
+          39
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "transcriptView/collapseTiming/foldedReplies are absent from the flat transcript filter/open-state pipeline; settings only mirror rows",
+      "id": "D8.presentation_policy_not_consumed_by_pipeline",
+      "lines": {
+        "pipeline_preference_tokens": {
+          "answerStep": false,
+          "collapseTiming": false,
+          "foldedReplies": false,
+          "presentationPolicy": false,
+          "transcriptView": false
+        },
+        "rust/apps/dsh-gpui/src/main.rs": {
+          "pipeline": [
+            19803,
+            20145
+          ],
+          "settings_rows": [
+            7476,
+            7497,
+            7601,
+            7624
+          ]
+        }
+      },
+      "status": "fail"
+    },
+    {
+      "evidence": "footer rotation/hover change is immediate: no animation/transition equivalent in TurnStatus chrome",
+      "id": "D9.footer_chrome_transition_absent",
+      "lines": {
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": [
+          2063,
+          2110
+        ],
+        "transition_or_animation_occurrences": []
+      },
+      "status": "fail"
+    }
+  ],
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:42:17.737413Z",
+  "method": "exact candidate source through git show; oracle HEAD is same oracle commit used by fleet45; pattern checks corroborate full excerpts",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

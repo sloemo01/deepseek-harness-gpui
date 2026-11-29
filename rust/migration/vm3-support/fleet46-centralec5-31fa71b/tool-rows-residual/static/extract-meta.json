@@ -1,0 +1,23 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "candidate_subject": "31fa71b4669701467269b310d760e99e69779a77 2026-11-28T22:24:36-08:00 Deduplicate web core agent dependency",
+  "extracted_at": "2026-11-29T06:42:23.178272Z",
+  "files": [
+    "oracle-generic-card.txt",
+    "oracle-generic-tool-row.txt",
+    "oracle-nested-tool-rows.txt",
+    "oracle-process-group-rules.txt",
+    "oracle-tool-icons.txt",
+    "oracle-turn-control.txt",
+    "rust-central-merge-browser-only-note.txt",
+    "rust-expansion-and-turn-control.txt",
+    "rust-generic-tool-row.txt",
+    "rust-nested-tool-rows.txt",
+    "rust-process-activity.txt",
+    "rust-process-group-production-gap.txt",
+    "rust-tool-assembly.txt",
+    "rust-tool-icons.txt",
+    "rust-trajectory-integration.txt"
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

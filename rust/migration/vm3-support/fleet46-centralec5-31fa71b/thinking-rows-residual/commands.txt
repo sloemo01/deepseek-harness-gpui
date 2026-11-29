@@ -1,0 +1,11 @@
+# Commands/logical evidence operations for this lane (all read-only except artifact writes)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/thinking-rows-residual
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-core rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:<path>   # exact candidate source for every candidate excerpt/hash
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh-gpui /Users/devin/dsh-fleet46-runtime/dsh
+stat -f '%N %m %z %Sm' /Users/devin/dsh-fleet46-runtime/dsh-gpui /Users/devin/dsh-fleet46-runtime/dsh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/thinking-rows-residual/mechanical_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/thinking-rows-residual/generate_static_evidence.py
+# Runtime probe script is run-runtime.py only after /tmp/dsh46-runtime-lock is free; see runtime-summary.json/runtime-actions.jsonl when present.
+Generated at 2026-11-29T06:42:17.737413Z; oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.

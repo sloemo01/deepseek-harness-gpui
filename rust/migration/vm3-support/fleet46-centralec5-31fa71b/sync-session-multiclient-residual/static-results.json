@@ -1,0 +1,428 @@
+{
+  "collected_at": "2026-11-29T06:40:48.044285+00:00",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "file_comparison": {
+    "rust/apps/web/src/backend.rs": {
+      "candidate_sha256": "115665960d532e65529da8de3325eb2687ed600d76528529cc10785f70577c1f",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "same_as_fleet45": false,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "candidate_sha256": "ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801",
+      "fleet45_sha256": null,
+      "same_as_fleet45": false,
+      "exists_candidate": true,
+      "exists_fleet45": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "fleet45_sha256": "80f00d8c55dee3840f04165b90e8ac741e8c61bda13dbf40826913c294f66810",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "candidate_sha256": "7d3a5ef6c55ebc0f89325e65b1233fb0088c49e6a475f4d804d920b4f3c1e47e",
+      "fleet45_sha256": "7d3a5ef6c55ebc0f89325e65b1233fb0088c49e6a475f4d804d920b4f3c1e47e",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "candidate_sha256": "3e01af8dbe94a49345cd9043acfb32b5d02c9dd3453fc38560e8a85053ea9b77",
+      "fleet45_sha256": "3e01af8dbe94a49345cd9043acfb32b5d02c9dd3453fc38560e8a85053ea9b77",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_sha256": "0a2db1891e3d52475f778d80fd2a39130826699e1a3a865306f7145d3c93a9ab",
+      "fleet45_sha256": "0a2db1891e3d52475f778d80fd2a39130826699e1a3a865306f7145d3c93a9ab",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet45_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/core/session/src/units/u023a/mod.rs": {
+      "candidate_sha256": "7e3287f4adaf1d10cb05d80a65da3a3c17bd0b42bee42e848b68dff74a9290a8",
+      "fleet45_sha256": "7e3287f4adaf1d10cb05d80a65da3a3c17bd0b42bee42e848b68dff74a9290a8",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "candidate_sha256": "6de95461033e47f1ee6632802ec3ec1ad9e062987ff514577872139b4808ec3a",
+      "fleet45_sha256": "a19de326175bb590bb573fe260d8600de0e760620b211768ea313938f4c29722",
+      "same_as_fleet45": false,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "candidate_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "fleet45_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs": {
+      "candidate_sha256": "4572dd216590b595473b175590b47097ea32ce212f4f8605e1289348a40c1d31",
+      "fleet45_sha256": "4572dd216590b595473b175590b47097ea32ce212f4f8605e1289348a40c1d31",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u163a/controller.rs": {
+      "candidate_sha256": "442be7209528afa3832039e8c0a85afffebe01f6a830223509b538a3940eeefc",
+      "fleet45_sha256": "442be7209528afa3832039e8c0a85afffebe01f6a830223509b538a3940eeefc",
+      "same_as_fleet45": true,
+      "exists_candidate": true,
+      "exists_fleet45": true
+    }
+  },
+  "smc001_follow_duplication": {
+    "manual_rebroadcast_lines": [
+      {
+        "line": 3538,
+        "text": "                .session_events"
+      },
+      {
+        "line": 3539,
+        "text": "                .send((session_id.to_owned(), wire_event(item)));"
+      }
+    ],
+    "observer_forward_lines": [
+      {
+        "line": 3444,
+        "text": "    fn forward_live_session_events(&self, session_id: &str) {"
+      },
+      {
+        "line": 3457,
+        "text": "            let _ = sender.send((key.clone(), wire_event(event)));"
+      }
+    ],
+    "commit_observer_lines": [
+      {
+        "line": 759,
+        "text": "        for ev in &committed {"
+      },
+      {
+        "line": 761,
+        "text": "                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| obs(ev)));"
+      }
+    ],
+    "immutable_cursor_lines": [
+      {
+        "line": 4894,
+        "text": "        let cursor = events"
+      },
+      {
+        "line": 4975,
+        "text": "                        if id != session_key || event.seq <= cursor {"
+      },
+      {
+        "line": 5002,
+        "text": "                                        if id == session_key && event.seq <= cursor {"
+      }
+    ],
+    "manual_rebroadcast_present": true,
+    "cursor_never_advanced": true
+  },
+  "smc002_projection_token_aliasing": {
+    "live_runtime_token_starts_at_one": true,
+    "backend_token_starts_at_one": true,
+    "registry_keys_token_string": true,
+    "control_resolves_backend_token_map": true,
+    "lines": {
+      "integration": [
+        {
+          "line": 161,
+          "text": "            next_token: AtomicU64::new(1),"
+        },
+        {
+          "line": 236,
+          "text": "        let token = self.next_token.fetch_add(1, Ordering::Relaxed);"
+        },
+        {
+          "line": 264,
+          "text": "    pub fn attach_retained(self: &Arc<Self>, session: &LiveSession) {"
+        }
+      ],
+      "backend": [
+        {
+          "line": 2686,
+          "text": "    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,"
+        },
+        {
+          "line": 3044,
+          "text": "        let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> ="
+        },
+        {
+          "line": 3048,
+          "text": "            let ids = Arc::clone(&projection_session_ids);"
+        },
+        {
+          "line": 3051,
+          "text": "                .on_event_change(Box::new(move |token, changes, seq| {"
+        },
+        {
+          "line": 3191,
+          "text": "            projection_session_ids,"
+        },
+        {
+          "line": 3192,
+          "text": "            next_projection_token: AtomicU64::new(1),"
+        },
+        {
+          "line": 3331,
+          "text": "    fn projection_token(&self, session_id: &str) -> u64 {"
+        },
+        {
+          "line": 3338,
+          "text": "        self.projection_session_ids"
+        }
+      ],
+      "registry": [
+        {
+          "line": 1302,
+          "text": "            key: session.token().to_string(),"
+        }
+      ]
+    }
+  },
+  "smc003_native_follow_supervision": {
+    "single_follow_spawn_lines": [
+      {
+        "line": 871,
+        "text": "        let task = tokio::spawn(Self::follow("
+      },
+      {
+        "line": 910,
+        "text": "        let task = tokio::spawn(Self::follow("
+      }
+    ],
+    "carrier_disconnect_lines": [
+      {
+        "line": 853,
+        "text": "            let error = failure(\"gateway/internal\", \"session/follow carrier disconnected\");"
+      }
+    ],
+    "failed_field_lines": [
+      {
+        "line": 676,
+        "text": "    failed: StreamFailureListener,"
+      },
+      {
+        "line": 687,
+        "text": "        failed: StreamFailureListener,"
+      },
+      {
+        "line": 694,
+        "text": "            failed,"
+      },
+      {
+        "line": 954,
+        "text": "        failed: StreamFailureListener,"
+      }
+    ],
+    "failed_invocations": [],
+    "restart_lines": [
+      {
+        "line": 519,
+        "text": "        let (stop, stop_rx) = watch::channel(false);"
+      },
+      {
+        "line": 551,
+        "text": "        self.task.abort();"
+      },
+      {
+        "line": 689,
+        "text": "        let (stop, _) = watch::channel(false);"
+      },
+      {
+        "line": 896,
+        "text": "    fn restart(&self) {"
+      },
+      {
+        "line": 900,
+        "text": "            task.abort();"
+      },
+      {
+        "line": 905,
+        "text": "            let (next, receiver) = watch::channel(false);"
+      },
+      {
+        "line": 934,
+        "text": "            task.abort();"
+      },
+      {
+        "line": 1391,
+        "text": "        let (stop, mut stop_rx) = watch::channel(false);"
+      },
+      {
+        "line": 1425,
+        "text": "        self.task.abort();"
+      },
+      {
+        "line": 1782,
+        "text": "        let (stop, stop_rx) = watch::channel(false);"
+      },
+      {
+        "line": 1802,
+        "text": "        self.task.abort();"
+      }
+    ]
+  },
+  "smc004_control_reconnect_deadlock": {
+    "mutex_lines": [
+      {
+        "line": 138,
+        "text": "            state: Mutex::new(ManagerState::default()),"
+      },
+      {
+        "line": 146,
+        "text": "    fn lock(&self) -> std::sync::MutexGuard<'_, ManagerState> {"
+      }
+    ],
+    "listener_reentry_lines": [
+      {
+        "line": 406,
+        "text": "        let subscription = store.subscribe_any(Arc::new(move || {"
+      },
+      {
+        "line": 411,
+        "text": "                let state = manager.lock();"
+      },
+      {
+        "line": 498,
+        "text": "                        store.clear();"
+      },
+      {
+        "line": 903,
+        "text": "                store.clear();"
+      }
+    ],
+    "clear_callback_lines": [
+      {
+        "line": 216,
+        "text": "            for key in keys {"
+      },
+      {
+        "line": 236,
+        "text": "    pub fn clear(&self) {"
+      },
+      {
+        "line": 243,
+        "text": "        for key in keys {"
+      },
+      {
+        "line": 257,
+        "text": "            listener();"
+      }
+    ],
+    "non_reentrant_std_mutex": true
+  },
+  "smc007_title_projection_registration": {
+    "title_plane_exists": true,
+    "backend_install_lines": [
+      {
+        "line": 3130,
+        "text": "        let title_plane = crate::title_plane::install_title_plane("
+      },
+      {
+        "line": 3135,
+        "text": "        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new("
+      }
+    ],
+    "registration_lines": [
+      {
+        "line": 105,
+        "text": "pub fn title_projection_definition() -> ProjectionDefinition {"
+      },
+      {
+        "line": 107,
+        "text": "        key: \"title\".to_owned(),"
+      },
+      {
+        "line": 131,
+        "text": "pub fn title_input_projection_definition() -> ProjectionDefinition {"
+      },
+      {
+        "line": 133,
+        "text": "        key: \"titleInput\".to_owned(),"
+      },
+      {
+        "line": 504,
+        "text": "        .register(title_projection_definition())"
+      },
+      {
+        "line": 507,
+        "text": "        .register(title_input_projection_definition())"
+      },
+      {
+        "line": 620,
+        "text": "        let definition = title_projection_definition();"
+      },
+      {
+        "line": 641,
+        "text": "        let definition = title_input_projection_definition();"
+      }
+    ],
+    "boot_factories_title_refs": [],
+    "client_unit_registered_anywhere_in_boot": false
+  },
+  "smc008_rename_owner_bypass": {
+    "endpoint_method_lines": [
+      {
+        "line": 3876,
+        "text": "        let title = request.title.trim().to_owned();"
+      },
+      {
+        "line": 4579,
+        "text": "    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {"
+      },
+      {
+        "line": 4580,
+        "text": "        if request.title.trim().is_empty() {"
+      },
+      {
+        "line": 4588,
+        "text": "            json!({\"title\":request.title,\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}),"
+      },
+      {
+        "line": 4590,
+        "text": "        self.append_events(request.session_id.as_str(), vec![item])"
+      }
+    ],
+    "dispatcher_lines": [
+      {
+        "line": 5447,
+        "text": "    register_unary(&mut dispatcher, \"session\", \"rename\", vec![\"request\"], {"
+      },
+      {
+        "line": 5453,
+        "text": "                backend.session_rename(request).await"
+      }
+    ],
+    "facade_lines": [
+      {
+        "line": 572,
+        "text": "impl dsh_api_session_controller::units::u002::commands::SessionTitleFacade for ServiceTitleFacade {"
+      },
+      {
+        "line": 586,
+        "text": "        let snapshot = self.service.rename(&session, title).map_err(|error| {"
+      }
+    ],
+    "endpoint_uses_service_facade": false
+  }
+}

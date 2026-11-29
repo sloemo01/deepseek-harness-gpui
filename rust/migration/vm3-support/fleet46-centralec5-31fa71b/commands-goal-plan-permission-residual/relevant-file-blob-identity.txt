@@ -1,0 +1,25 @@
+Relevant file blob identity fleet45 94dca89 -> candidate 31fa71b
+rust/apps/web/src/command_handlers.rs
+  fleet45=43e9d77a1babc7afae979f7b36203623839d4a43
+  candidate=43e9d77a1babc7afae979f7b36203623839d4a43
+  identical=true
+rust/apps/dsh/src/desktop_remote.rs
+  fleet45=07d6d1b930966e39a6d6cddec5f41d3403eb9b1c
+  candidate=07d6d1b930966e39a6d6cddec5f41d3403eb9b1c
+  identical=true
+rust/crates/goal/command-goal/src/units/u035b/mod.rs
+  fleet45=aec2b593841dfd0ee124daaf5309e52b9c663517
+  candidate=aec2b593841dfd0ee124daaf5309e52b9c663517
+  identical=true
+rust/crates/interaction/permission-presets/src/units/u006b/service.rs
+  fleet45=9cad9861e802da14ed3edf50ce1379459b202cb2
+  candidate=9cad9861e802da14ed3edf50ce1379459b202cb2
+  identical=true
+rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs
+  fleet45=a568496b5e0d96a7b99de217c2044d13edffd411
+  candidate=a568496b5e0d96a7b99de217c2044d13edffd411
+  identical=true
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  candidate=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  identical=true

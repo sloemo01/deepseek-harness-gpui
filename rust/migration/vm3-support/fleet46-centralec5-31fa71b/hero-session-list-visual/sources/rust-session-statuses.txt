@@ -1,0 +1,72 @@
+# git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs lines 317-386
+
+  317	fn sidebar_session_statuses(node: &SessionNode, copy: WorkspaceCopy) -> Vec<SidebarSessionStatus> {
+  318	    use crate::units::u163a::model::PendingInteractionKind as Pending;
+  319	    let mut out = Vec::new();
+  320	    let subagents = (node.running_subagent_count > 0).then(|| {
+  321	        let key = if node.running_subagent_count == 1 {
+  322	            "status.subagentsRunning.one"
+  323	        } else {
+  324	            "status.subagentsRunning.other"
+  325	        };
+  326	        let n = node.running_subagent_count.to_string();
+  327	        SidebarSessionStatus {
+  328	            activity: SessionActivityKind::Running,
+  329	            label: copy.t_with(key, &[("n", n.as_str())]).to_string(),
+  330	            trailing_label: None,
+  331	        }
+  332	    });
+  333	    let unread = node.completed.then(|| SidebarSessionStatus {
+  334	        activity: if node.failed {
+  335	            SessionActivityKind::Failed
+  336	        } else {
+  337	            SessionActivityKind::Unread
+  338	        },
+  339	        label: copy
+  340	            .t(if node.failed {
+  341	                "status.failed"
+  342	            } else {
+  343	                "status.unread"
+  344	            })
+  345	            .to_string(),
+  346	        trailing_label: None,
+  347	    });
+  348	    if let Some(pending) = node.pending_interaction {
+  349	        let (label_key, trailing_key) = match pending {
+  350	            Pending::Approval => ("status.waitingApproval", "status.compact.approval"),
+  351	            Pending::PlanReview => ("status.planReview", "status.compact.planReview"),
+  352	            Pending::Question => ("status.waitingAnswer", "status.compact.answer"),
+  353	        };
+  354	        out.push(SidebarSessionStatus {
+  355	            activity: SessionActivityKind::Waiting,
+  356	            label: copy.t(label_key).to_string(),
+  357	            trailing_label: Some(copy.t(trailing_key).to_string()),
+  358	        });
+  359	    } else if node.running {
+  360	        out.push(SidebarSessionStatus {
+  361	            activity: SessionActivityKind::Running,
+  362	            label: copy.t("status.running").to_string(),
+  363	            trailing_label: None,
+  364	        });
+  365	    } else if let Some(subagents) = subagents.clone() {
+  366	        out.push(subagents);
+  367	    }
+  368	    if node.running || node.pending_interaction.is_some() {
+  369	        if let Some(subagents) = subagents {
+  370	            if out.len() == 1 {
+  371	                out.push(subagents);
+  372	            }
+  373	        }
+  374	    }
+  375	    if let Some(unread) = unread {
+  376	        out.push(unread);
+  377	    }
+  378	    if out.is_empty() {
+  379	        out.push(SidebarSessionStatus {
+  380	            activity: SessionActivityKind::Idle,
+  381	            label: copy.t("status.idle").to_string(),
+  382	            trailing_label: None,
+  383	        });
+  384	    }
+  385	    out
+  386	}

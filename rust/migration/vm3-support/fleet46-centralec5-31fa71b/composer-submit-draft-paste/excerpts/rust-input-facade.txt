@@ -1,0 +1,27 @@
+# rust-input-facade.txt
+source: rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs
+exact commit: 31fa71b4669701467269b310d760e99e69779a77
+
+## lines 607-615
+  607	    fn clear_committed(&mut self, retain_prefix_len: Option<usize>) {
+  608	        if let Some(prefix_len) = retain_prefix_len {
+  609	            let end = utf16_len(&self.text);
+  610	            self.splice_utf16(0, prefix_len.min(end), "");
+  611	            self.shift_spans(0, prefix_len.min(end), 0);
+  612	        } else {
+  613	            self.set_draft("");
+  614	        }
+  615	    }
+
+## lines 1552-1562
+ 1552	    fn commit_draft(&self, retain_suffix_of: Option<String>) {
+ 1553	        {
+ 1554	            let mut inner = self.lock();
+ 1555	            let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {
+ 1556	                let clip = inner.projection.clipboard_text.clone();
+ 1557	                (clip != snapshot && clip.starts_with(&snapshot)).then(|| utf16_len(&snapshot))
+ 1558	            });
+ 1559	            inner.document.clear_committed(retain_prefix_len);
+ 1560	        }
+ 1561	        self.editor_updated();
+ 1562	    }

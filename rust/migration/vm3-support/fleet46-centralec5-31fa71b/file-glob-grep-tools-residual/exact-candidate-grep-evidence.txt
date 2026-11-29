@@ -1,0 +1,65 @@
+# exact-candidate negative/positive grep evidence at 31fa71b4669701467269b310d760e99e69779a77
+
+## git grep subprocess -- rust/crates/cordis/src/js_bridge
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/cordis/src/js_bridge/node_worker.rs:716:        "node-subprocess-v1"
+
+## git grep tools/post-execute -- rust/crates
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/core/tools/src/units/u022b/contracts.rs:663:/// Post-dispatch decision produced by the `tools/post-execute` waterfall.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12260:      "name": "tools/post-execute",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12262:      "signature": "'tools/post-execute'(this: Scoped<ToolsService>, exec: ToolExecution, result: Readonly<ToolExecutionResult>, next: () => Promise<PostToolDecision>): Promise<PostToolDecision>",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/guard/repeat-tool-reminder/src/units/u040a/mod.rs:371:/// Facade input for the `tools/post-execute` waterfall event. The oracle
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:67:    /// `tools/post-execute` policy. The default is the TypeScript waterfall fallback.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:770:                        "tools/post-execute accept decision cannot replace both value and content",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:778:                            "tools/post-execute cannot replace the value of a failed result",
+
+## git grep on_access/working-directory/access -- rust/crates rust/apps
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2516:    let session_access = session_list
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2564:        session_access,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1454:                &self.snapshot.session_access,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1507:                    &self.snapshot.session_access,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1562:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2496:            .session_access
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10631:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also unavailable or the service is disposed, or the rejection of a `working-directory/access` listener."
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10653:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a `working-directory/access` listener."
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12540:      "name": "working-directory/access",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12542:      "signature": "'working-directory/access'( request: { agent: Agent; path: string | null; signal: AbortSignal }, next: () => Promise<string>, ): Promise<string>",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+
+## git grep execute_glob/execute_grep -- rust
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:99:    SearchCaps, execute_glob, execute_grep, format_retained_grep, parse_glob_args, parse_grep_args,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:1984:                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:2031:                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+## git grep register_native_search_tools -- rust/apps/web/src/backend.rs
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:1948:fn register_native_search_tools(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/web/src/backend.rs:2073:    registrations.extend(register_native_search_tools(registry, fallback_cwd)?);

@@ -1,0 +1,306 @@
+TypeScript oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+--- tool-jobs plugin notices/prompt/tools ---
+  313:   // Producers may start work only while a controller is attached.
+  314:   ctx.jobs.attachController('tool-jobs')
+  315: 
+  316:   // Cross-call guidance follows the filesystem sections and precedes product sections.
+  317:   ctx.systemPrompt.section({
+  318:     name: 'tool:jobs',
+  319:     order: ctx.systemPrompt.getSectionOrder('TOOL_JOBS'),
+  320:     text: 'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
+  321:     retirement: 'The background-job tools are no longer available. Their guidance no longer applies.',
+  322:   })
+  323: 
+  324:   // Live jobs whose kill the model itself requested through `job_kill`: that
+  325:   // tool result is the model's delivery, so the settlement notice would only
+  326:   // repeat it. A wait needs no entry here — the registry reports a settlement
+  327:   // that released a live wait as `awaited`, whichever plugin was waiting.
+  328:   const killedByModel = new Set<JobId>()
+  329: 
+  330:   // Waits this plugin ended on next-step input whose consuming read has not
+  331:   // committed yet. A settlement inside that window is carried by that read's
+  332:   // terminal state and result, so its notice would repeat them; the registry
+  333:   // cannot report it `awaited`, because releasing the wait already left the
+  334:   // waiter set. One pending claim per released read keeps parallel waits on the
+  335:   // same job covered until the last of their reads commits.
+  336:   const releasedReads = new Map<JobId, { pending: number }>()
+  337:   /** A settlement a released read is expected to carry; delivered at once if that read never commits. */
+  338:   const suppressedSettlements = new Map<JobId, SettledEvent>()
+  339:   /** A settlement event, the one kind this plugin delivers. */
+  340:   type SettledEvent = Extract<JobEvent, { type: 'settled' }>
+  341:   const beginReleasedRead = (id: JobId): (() => void) => {
+  342:     const claim = releasedReads.get(id) ?? { pending: 0 }
+  343:     releasedReads.set(id, claim)
+  344:     claim.pending += 1
+  345:     return () => {
+  346:       claim.pending -= 1
+  347:       if (claim.pending !== 0) return
+  348:       releasedReads.delete(id)
+  349:       // Every released read committed: the result carried the settlement.
+  350:       const pending = suppressedSettlements.get(id)
+  351:       if (pending === undefined) return
+  352:       suppressedSettlements.delete(id)
+  353:       deliverSettlement(pending)
+  354:     }
+  355:   }
+  356: 
+  357:   // A busy owner is injected: the notice waits in its next-step inbox, which
+  358:   // the turn cannot close over, so jobs settling together cost one step. An
+  359:   // idle owner is woken instead, because an undelivered notice is a completion
+  360:   // the model never learns about. Either way, disposal before delivery
+  361:   // discards it with the owner, and a teardown settlement has no reader left.
+  362:   // A settlement this plugin's own released wait is about to collect is
+  363:   // skipped too, so the model receives it once, in that tool result.
+  364:   //
+  365:   // The registry routes each settlement to the scope this plugin was mounted
+  366:   // under, so a mount under one preset never sees another preset's agents;
+  367:   // this listener owns delivery, not the choice of whom to deliver to.
+  368:   /**
+  369:    * Deliver one settlement that no caller already collected.
+  370:    * @param event - the settlement to announce.
+  371:    */
+  372:   const deliverSettlement = (event: SettledEvent): void => {
+  373:     if (event.cause === 'teardown' || event.job.owner === undefined) return
+  374:     // The destination is the agent registered for the owner session now. An
+  375:     // owned job needed the agent registry to start, so the registry is only
+  376:     // absent here when it left before settlement — and then no inbox is left.
+  377:     const owner = ctx.get('agents')?.get(event.job.owner)
+  378:     if (owner === undefined) return
+  379:     // A stream longer than the bound cannot fit, so the read stays in the
+  380:     // registry. A read whose result makes the notice too long is held for
+  381:     // `job_output`, whose result the tool pipeline bounds and spills.
+  382:     const held = inlineBytes > 0 && event.job.output.total <= inlineBytes
+  383:       ? readBody(ctx.jobs.read(event.job.id, event.job.owner)).text
+  384:       : undefined
+  385:     const inline = held === undefined ? undefined : inlineCompletionNotice(event.job, held, inlineBytes)
+  386:     const message = createUserMessage({
+  387:       content: [{
+  388:         type: 'text',
+  389:         text: inline ?? fitCompletionNotice(event.job),
+  390:       }],
+  391:       source: {
+  392:         kind: 'tool-jobs',
+  393:         form: 'notice',
+  394:         summary: completionSummary(event.job),
+  395:       },
+  396:     })
+  397:     pending.set(event.job.id, {
+  398:       owner: event.job.owner, messageId: message.id, inline: inline !== undefined, ...held === undefined ? {} : { held },
+  399:     })
+  400:     if (delivery === 'wakeup' && owner.status === 'idle') {
+  401:       if (wakeBudget === undefined) {
+  402:         owner.followup(message)
+  403:         return
+  404:       }
+  405:       const spent = spentWakes.get(owner) ?? 0
+  406:       if (spent < wakeBudget) {
+  407:         spentWakes.set(owner, spent + 1)
+  408:         owner.followup(message)
+  409:         return
+  410:       }
+  411:     }
+  412:     owner.inject(message)
+  413:   }
+  414: 
+  415:   ctx.jobs.events.subscribe({ owners: 'scope' }, (event) => {
+  416:     if (event.type === 'removed') {
+  417:       killedByModel.delete(event.job.id)
+  418:       pending.delete(event.job.id)
+  419:       return
+  420:     }
+  421:     if (event.type !== 'settled') return
+  422:     // The model's own kill result and a live waiter's collection both deliver
+  423:     // this settlement; only a settlement no caller collected is held for a
+  424:     // released read that has not committed yet. Holding an already-delivered
+  425:     // settlement would repeat it when that read never commits.
+  426:     if (killedByModel.delete(event.job.id) || event.awaited) return
+  427:     if (releasedReads.has(event.job.id)) {
+  428:       suppressedSettlements.set(event.job.id, event)
+  429:       return
+  430:     }
+  431:     deliverSettlement(event)
+  432:   })
+  433: 
+  434:   ctx.tools.register(defineTool({
+  435:     name: 'job_output',
+  436:     description: 'Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.',
+  437:     // A timed-out wait returns job state rather than a TOOL_TIMEOUT error, so
+  438:     // this tool owns its deadline instead of using ToolDefinition.timeoutMs.
+  439:     parameters: {
+  440:       job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  441:       wait: { type: 'boolean', description: 'Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.' },
+  442:       timeout_ms: { type: 'number', description: 'Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.' },
+  443:     },
+  444:     finalizeContent: finalizeJobContent,
+  445:     output: {
+  446:       schema: {
+  447:         type: 'object',
+  448:         additionalProperties: false,
+  449:         properties: {
+  450:           text: { type: 'string', required: true },
+  451:           job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  452:         },
+  453:       },
+  454:       render: (_args, value) => {
+  455:         const body = value.text.length > 0 ? value.text : '(no new output)'
+  456:         const separator = body.endsWith('\n') ? '' : '\n'
+  457:         return [{ type: 'text', text: `${body}${separator}${statusLine(value.job)}` }]
+  458:       },
+  459:     },
+  460:     async execute(args, exec) {
+  461:       const id = validateJobId(args.job_id)
+  462:       if (args.timeout_ms !== undefined && (!Number.isFinite(args.timeout_ms) || args.timeout_ms <= 0)) {
+  463:         throw new ToolArgsError([`invalid timeout_ms: expected a positive number of milliseconds, got ${JSON.stringify(args.timeout_ms)}`])
+  464:       }
+  465:       const jobs = ctx.jobs
+  466:       const agent = exec.agent
+  467:       // A wait this execution ends on next-step input claims the read that
+  468:       // follows it: the claim stays open until that read commits, so a
+  469:       // settlement landing first is delivered by the result, not a notice.
+  470:       // The registry keeps its own abort semantics; this tool's input
+  471:       // controller only ends the wait early, and the catch below reads the
+  472:       // reason from the caller's signals.
+  473:       let endReleasedRead: (() => void) | undefined
+  474:       let releasedBy: string | undefined
+  475:       try {
+  476:         if (args.wait === true) {
+  477:           const input = new AbortController()
+  478:           // FIXME: this treats an inbox insertion whose source is `user` as a
+  479:           // user steer, but the source only says who authored the message: hooks,
+  480:           // subagents, and future hosts also deliver current-step input, and a
+  481:           // plugin may label its own context as `user`. The decision to stop
+  482:           // waiting belongs to the operation that delivered the input, not to
+  483:           // this consumer; a shared steer signal (a broadcast or AbortSignal
+  484:           // raised by the user-input entry points) should let waiters subscribe
+  485:           // and decide locally instead. Tracked in #5965.
+  486:           const checkInput = (): void => {
+  487:             // Only a user-authored message releases the wait. Other current-step
+  488:             // inputs — completion notices and injected context — stay queued for
+  489:             // the next step instead of interrupting a wait the user did not.
+  490:             if (agent === undefined || !agent.inbox.nextStep.some(message => message.source.kind === 'user')) return
+  491:             if (endReleasedRead === undefined) {
+  492:               endReleasedRead = beginReleasedRead(id)
+  493:               releasedBy = 'user steered'
+  494:             }
+  495:             input.abort()
+  496:           }
+  497:           // Subscribe before reading pending input; each parallel wait owns its
+  498:           // listener. The notification follows the durable insertion commit.
+  499:           // FIXME: only this wait stops on the signal. Other blocking waits
+  500:           // (`wait_agent`, future subagent waits) keep waiting for the same
+  501:           // input and need the shared steer signal rather than their own copy of
+  502:           // this release logic. Tracked in #5965.
+  503:           const unsubscribe = agent === undefined ? () => {} : ctx.on('agent/inbox/inserted', ({ agent: subject }) => {
+  504:             if (subject === agent) checkInput()
+  505:           })
+  506:           try {
+  507:             checkInput()
+  508:             await jobs.wait(id, Math.min(args.timeout_ms ?? waitDefault, waitCap), agent?.id, AbortSignal.any([exec.signal, input.signal]))
+  509:           } catch (error) {
+  510:             // The registry reports every abort as a cancellation. A wait this
+  511:             // tool released with its own input controller ends the same way,
+  512:             // so the abort reason is read from the caller's own signal here.
+  513:             if (!input.signal.aborted) throw error
+  514:             // An input released this wait, so the read below carries the
+  515:             // current state; a cancellation leaves no consumer for that read,
+  516:             // and the claim's release delivers the settlement it withheld.
+  517:             if (exec.signal.aborted) {
+  518:               const aborted = new Error('wait aborted')
+  519:               aborted.name = 'AbortError'
+  520:               throw aborted
+  521:             }
+  522:           } finally {
+  523:             unsubscribe()
+  524:           }
+  525:         }
+  526:         const body = readBody(jobs.read(id, exec.agent?.id))
+  527:         // This result carries any settlement the released wait suppressed.
+  528:         if (releasedBy !== undefined) suppressedSettlements.delete(id)
+  529:         const notice = pending.get(id)
+  530:         if (notice !== undefined) {
+  531:           pending.delete(id)
+  532:           // This result covers everything the pending notice reports.
+  533:           ctx.get('agents')?.get(notice.owner)?.inbox.remove(notice.messageId)
+  534:           body.text = `${notice.held ?? ''}${body.text}`
+  535:         }
+  536:         // The result, not the schema, explains an interruption: the model sees
+  537:         // why a running job came back early beside its unchanged progress line.
+  538:         if (releasedBy !== undefined && (body.job.status === 'running' || body.job.status === 'stopping')) {
+  539:           body.job.detail = body.job.detail === undefined ? releasedBy : `${body.job.detail}; ${releasedBy}`
+  540:         }
+  541:         return body
+  542:       } finally {
+  543:         endReleasedRead?.()
+  544:       }
+  545:     },
+  546:     presentCall: args => presentJobCall(`Read output from background job ${args.job_id}`, 'read', args.job_id),
+  547:   }))
+  548: 
+  549:   ctx.tools.register(defineTool({
+  550:     name: 'job_list',
+  551:     description: 'List your background jobs (running and finished) with their ids, kinds, and statuses.',
+  552:     parameters: {},
+  553:     // Listing reads a status snapshot and consumes no output cursor or completion notice.
+  554:     isConcurrencySafe: () => true,
+  555:     output: {
+  556:       schema: { type: 'array', items: PUBLIC_JOB_SCHEMA },
+  557:       render: (_args, jobs) => [{
+  558:         type: 'text',
+  559:         text: jobs.length === 0
+  560:           ? '(no background jobs)'
+  561:           : jobs.map(t => `${t.id} [${t.kind}] ${t.status} — ${t.label}`).join('\n'),
+  562:       }],
+  563:     },
+  564:     execute(_args, exec) {
+  565:       const jobs = ctx.jobs.list(exec.agent?.id)
+  566:       return Promise.resolve(jobs.map(publicJob))
+  567:     },
+  568:     presentCall: () => presentJobCall('List background jobs', 'read'),
+  569:   }))
+  570: 
+  571:   ctx.tools.register(defineTool({
+  572:     name: 'job_kill',
+  573:     description: 'Request cancellation of a running background job.',
+  574:     parameters: {
+  575:       job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  576:       reason: { type: 'string', description: 'Optional short reason, recorded in the log and forwarded to the job.' },
+  577:     },
+  578:     finalizeContent: finalizeJobContent,
+  579:     output: {
+  580:       schema: {
+  581:         type: 'object',
+  582:         additionalProperties: false,
+  583:         properties: {
+  584:           outcome: {
+  585:             type: 'string',
+  586:             required: true,
+  587:             enum: ['cancellation-requested', 'already-finished'],
+  588:           },
+  589:           job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  590:         },
+  591:       },
+  592:       render: (_args, value) => [{
+  593:         type: 'text',
+  594:         text: value.outcome === 'already-finished'
+  595:           ? `job ${value.job.id} had already finished ${statusLine(value.job)}`
+  596:           : `requested cancellation of job ${value.job.id}`,
+  597:       }],
+  598:     },
+  599:     execute(args, exec) {
+  600:       const id = validateJobId(args.job_id)
+  601:       const jobs = ctx.jobs
+  602:       const result = jobs.kill(id, exec.agent?.id, args.reason)
+  603:       // The model's own kill is its delivery: the settlement notice would only
+  604:       // repeat what this tool result already said.
+  605:       if (result === 'requested') killedByModel.add(id)
+  606:       // A projection describes current state without consuming pending output.
+  607:       const job = publicJob(jobs.get(id, exec.agent?.id))
+  608:       return Promise.resolve({
+  609:         outcome: result === 'already-finished' ? 'already-finished' as const : 'cancellation-requested' as const,
+  610:         job,
+  611:       })
+  612:     },
+  613:     presentCall: args => presentJobCall(`Kill background job ${args.job_id}`, 'execute', args.job_id),
+  614:   }))
+  615: }

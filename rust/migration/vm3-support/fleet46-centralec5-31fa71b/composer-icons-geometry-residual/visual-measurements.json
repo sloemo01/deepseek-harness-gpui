@@ -1,0 +1,662 @@
+{
+  "generated_at": "2026-11-29T06:42:03.422725+00:00",
+  "method": "exact RGBA color measurement in window-coordinate pixels; ffmpeg decode only",
+  "measurements": {
+    "candidate_active_primary_fill": {
+      "count": 596,
+      "bbox": [
+        1085,
+        755,
+        1115,
+        785
+      ],
+      "width": 30,
+      "height": 30,
+      "row_spans": [
+        {
+          "y": 755,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 756,
+          "min_x": 1092,
+          "max_x_inclusive": 1107,
+          "count": 16
+        },
+        {
+          "y": 757,
+          "min_x": 1091,
+          "max_x_inclusive": 1108,
+          "count": 18
+        },
+        {
+          "y": 758,
+          "min_x": 1090,
+          "max_x_inclusive": 1109,
+          "count": 20
+        },
+        {
+          "y": 759,
+          "min_x": 1089,
+          "max_x_inclusive": 1110,
+          "count": 22
+        },
+        {
+          "y": 760,
+          "min_x": 1088,
+          "max_x_inclusive": 1111,
+          "count": 24
+        },
+        {
+          "y": 761,
+          "min_x": 1087,
+          "max_x_inclusive": 1112,
+          "count": 26
+        },
+        {
+          "y": 762,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 763,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 764,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 16
+        },
+        {
+          "y": 765,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 766,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 767,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 768,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 769,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 770,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 771,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 772,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 773,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 774,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 18
+        },
+        {
+          "y": 775,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 16
+        },
+        {
+          "y": 776,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 777,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 778,
+          "min_x": 1087,
+          "max_x_inclusive": 1112,
+          "count": 26
+        },
+        {
+          "y": 779,
+          "min_x": 1088,
+          "max_x_inclusive": 1111,
+          "count": 24
+        },
+        {
+          "y": 780,
+          "min_x": 1089,
+          "max_x_inclusive": 1110,
+          "count": 22
+        },
+        {
+          "y": 781,
+          "min_x": 1090,
+          "max_x_inclusive": 1109,
+          "count": 20
+        },
+        {
+          "y": 782,
+          "min_x": 1091,
+          "max_x_inclusive": 1108,
+          "count": 18
+        },
+        {
+          "y": 783,
+          "min_x": 1092,
+          "max_x_inclusive": 1107,
+          "count": 16
+        },
+        {
+          "y": 784,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        }
+      ]
+    },
+    "candidate_active_stop_glyph_core": {
+      "count": 100,
+      "bbox": [
+        1095,
+        765,
+        1105,
+        775
+      ],
+      "width": 10,
+      "height": 10,
+      "row_spans": [
+        {
+          "y": 765,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 766,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 767,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 768,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 769,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 770,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 771,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 772,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 773,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 774,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        }
+      ]
+    },
+    "candidate_hero_disabled_primary_fill": {
+      "count": 668,
+      "bbox": [
+        1085,
+        467,
+        1115,
+        497
+      ],
+      "width": 30,
+      "height": 30,
+      "row_spans": [
+        {
+          "y": 467,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        },
+        {
+          "y": 468,
+          "min_x": 1092,
+          "max_x_inclusive": 1107,
+          "count": 16
+        },
+        {
+          "y": 469,
+          "min_x": 1091,
+          "max_x_inclusive": 1108,
+          "count": 18
+        },
+        {
+          "y": 470,
+          "min_x": 1090,
+          "max_x_inclusive": 1109,
+          "count": 20
+        },
+        {
+          "y": 471,
+          "min_x": 1089,
+          "max_x_inclusive": 1110,
+          "count": 22
+        },
+        {
+          "y": 472,
+          "min_x": 1088,
+          "max_x_inclusive": 1111,
+          "count": 24
+        },
+        {
+          "y": 473,
+          "min_x": 1087,
+          "max_x_inclusive": 1112,
+          "count": 26
+        },
+        {
+          "y": 474,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 475,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 24
+        },
+        {
+          "y": 476,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 22
+        },
+        {
+          "y": 477,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 22
+        },
+        {
+          "y": 478,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 20
+        },
+        {
+          "y": 479,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 20
+        },
+        {
+          "y": 480,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 20
+        },
+        {
+          "y": 481,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 22
+        },
+        {
+          "y": 482,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 26
+        },
+        {
+          "y": 483,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 28
+        },
+        {
+          "y": 484,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 28
+        },
+        {
+          "y": 485,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 28
+        },
+        {
+          "y": 486,
+          "min_x": 1085,
+          "max_x_inclusive": 1114,
+          "count": 28
+        },
+        {
+          "y": 487,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 26
+        },
+        {
+          "y": 488,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 26
+        },
+        {
+          "y": 489,
+          "min_x": 1086,
+          "max_x_inclusive": 1113,
+          "count": 28
+        },
+        {
+          "y": 490,
+          "min_x": 1087,
+          "max_x_inclusive": 1112,
+          "count": 26
+        },
+        {
+          "y": 491,
+          "min_x": 1088,
+          "max_x_inclusive": 1111,
+          "count": 24
+        },
+        {
+          "y": 492,
+          "min_x": 1089,
+          "max_x_inclusive": 1110,
+          "count": 22
+        },
+        {
+          "y": 493,
+          "min_x": 1090,
+          "max_x_inclusive": 1109,
+          "count": 20
+        },
+        {
+          "y": 494,
+          "min_x": 1091,
+          "max_x_inclusive": 1108,
+          "count": 18
+        },
+        {
+          "y": 495,
+          "min_x": 1092,
+          "max_x_inclusive": 1107,
+          "count": 16
+        },
+        {
+          "y": 496,
+          "min_x": 1095,
+          "max_x_inclusive": 1104,
+          "count": 10
+        }
+      ]
+    },
+    "oracle_hero_disabled_primary_fill": {
+      "count": 529,
+      "bbox": [
+        1204,
+        519,
+        1234,
+        549
+      ],
+      "width": 30,
+      "height": 30,
+      "row_spans": [
+        {
+          "y": 519,
+          "min_x": 1219,
+          "max_x_inclusive": 1219,
+          "count": 1
+        },
+        {
+          "y": 520,
+          "min_x": 1212,
+          "max_x_inclusive": 1224,
+          "count": 12
+        },
+        {
+          "y": 521,
+          "min_x": 1212,
+          "max_x_inclusive": 1226,
+          "count": 15
+        },
+        {
+          "y": 522,
+          "min_x": 1211,
+          "max_x_inclusive": 1228,
+          "count": 18
+        },
+        {
+          "y": 523,
+          "min_x": 1210,
+          "max_x_inclusive": 1229,
+          "count": 20
+        },
+        {
+          "y": 524,
+          "min_x": 1209,
+          "max_x_inclusive": 1230,
+          "count": 22
+        },
+        {
+          "y": 525,
+          "min_x": 1208,
+          "max_x_inclusive": 1231,
+          "count": 22
+        },
+        {
+          "y": 526,
+          "min_x": 1207,
+          "max_x_inclusive": 1231,
+          "count": 21
+        },
+        {
+          "y": 527,
+          "min_x": 1207,
+          "max_x_inclusive": 1232,
+          "count": 20
+        },
+        {
+          "y": 528,
+          "min_x": 1206,
+          "max_x_inclusive": 1232,
+          "count": 19
+        },
+        {
+          "y": 529,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 18
+        },
+        {
+          "y": 530,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 16
+        },
+        {
+          "y": 531,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 15
+        },
+        {
+          "y": 532,
+          "min_x": 1205,
+          "max_x_inclusive": 1233,
+          "count": 14
+        },
+        {
+          "y": 533,
+          "min_x": 1205,
+          "max_x_inclusive": 1233,
+          "count": 14
+        },
+        {
+          "y": 534,
+          "min_x": 1204,
+          "max_x_inclusive": 1233,
+          "count": 18
+        },
+        {
+          "y": 535,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 22
+        },
+        {
+          "y": 536,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 23
+        },
+        {
+          "y": 537,
+          "min_x": 1206,
+          "max_x_inclusive": 1233,
+          "count": 23
+        },
+        {
+          "y": 538,
+          "min_x": 1206,
+          "max_x_inclusive": 1232,
+          "count": 22
+        },
+        {
+          "y": 539,
+          "min_x": 1207,
+          "max_x_inclusive": 1232,
+          "count": 21
+        },
+        {
+          "y": 540,
+          "min_x": 1207,
+          "max_x_inclusive": 1232,
+          "count": 21
+        },
+        {
+          "y": 541,
+          "min_x": 1206,
+          "max_x_inclusive": 1231,
+          "count": 23
+        },
+        {
+          "y": 542,
+          "min_x": 1208,
+          "max_x_inclusive": 1231,
+          "count": 24
+        },
+        {
+          "y": 543,
+          "min_x": 1209,
+          "max_x_inclusive": 1230,
+          "count": 22
+        },
+        {
+          "y": 544,
+          "min_x": 1210,
+          "max_x_inclusive": 1229,
+          "count": 20
+        },
+        {
+          "y": 545,
+          "min_x": 1211,
+          "max_x_inclusive": 1228,
+          "count": 18
+        },
+        {
+          "y": 546,
+          "min_x": 1213,
+          "max_x_inclusive": 1226,
+          "count": 14
+        },
+        {
+          "y": 547,
+          "min_x": 1215,
+          "max_x_inclusive": 1224,
+          "count": 10
+        },
+        {
+          "y": 548,
+          "min_x": 1224,
+          "max_x_inclusive": 1224,
+          "count": 1
+        }
+      ]
+    }
+  },
+  "interpretation": {
+    "outer_primary": "30x30 exact-fill core plus antialiased edge corresponds to the oracle 32px circular control in both hero screenshots.",
+    "stop_glyph": "candidate active stop core is a full 10x10 rectangle: every row has min_x=1095,max_x=1104,count=10, with no rounded-corner taper; this corroborates use of generic stop-fill rather than oracle rx=3 rounded rectangle."
+  }
+}

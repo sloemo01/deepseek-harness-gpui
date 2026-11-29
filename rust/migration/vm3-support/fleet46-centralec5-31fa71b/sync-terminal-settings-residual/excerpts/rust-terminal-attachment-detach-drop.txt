@@ -1,0 +1,68 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs | nl -ba | sed -n '780,846p'
+   780	        self.follower.next(&self.cancellation).await
+   781	    }
+   782	
+   783	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   784	    pub async fn detach(&self) {
+   785	        {
+   786	            let mut detached = self
+   787	                .detached
+   788	                .lock()
+   789	                .expect("terminal attachment state poisoned");
+   790	            if *detached {
+   791	                return;
+   792	            }
+   793	            *detached = true;
+   794	        }
+   795	        self.cancellation.abort("Terminal attachment detached");
+   796	        self.follower.close();
+   797	        {
+   798	            let mut state = self
+   799	                .terminal
+   800	                .state
+   801	                .lock()
+   802	                .expect("browser terminal state poisoned");
+   803	            state.followers.remove(&self.id);
+   804	            if state.controller == Some(self.id) {
+   805	                state.controller = None;
+   806	                drop(state);
+   807	                self.terminal.broadcast_state();
+   808	            }
+   809	        }
+   810	        let task = {
+   811	            let mut input_task = self
+   812	                .input_task
+   813	                .lock()
+   814	                .expect("terminal attachment input task poisoned");
+   815	            input_task.take()
+   816	        };
+   817	        if let Some(task) = task {
+   818	            let _ = task.await;
+   819	        }
+   820	    }
+   821	
+   822	    pub fn writable(&self) -> bool {
+   823	        self.terminal.writable(self.id)
+   824	    }
+   825	
+   826	    pub fn follower(&self) -> TerminalFollower {
+   827	        self.follower.clone()
+   828	    }
+   829	}
+   830	
+   831	impl Drop for TerminalAttachment {
+   832	    fn drop(&mut self) {
+   833	        self.cancellation.abort("Terminal attachment dropped");
+   834	        self.follower.close();
+   835	        let mut state = self
+   836	            .terminal
+   837	            .state
+   838	            .lock()
+   839	            .expect("browser terminal state poisoned");
+   840	        state.followers.remove(&self.id);
+   841	        if state.controller == Some(self.id) {
+   842	            state.controller = None;
+   843	        }
+   844	    }
+   845	}
+   846	

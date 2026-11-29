@@ -1,0 +1,418 @@
+{
+  "generated_at": "2026-11-29T06:39:22.772938Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": [
+    {
+      "id": "schema-background-and-output-contract",
+      "status": "fail",
+      "defect": "BASH-SCHEMA-BACKGROUND",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:414-512"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2257-2282"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+          "present": true
+        },
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "const: 'promoted'",
+          "present": true
+        },
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "spillPath",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "\"run_in_background\": {\"type\":\"boolean\",\"description\":\"Run this command as a background job and return its job id.\"}",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "output_schema: json!({\"type\":\"object\",\"additionalProperties\":true})",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate keeps shortened background text and open object output schema; oracle closed oneOf/promoted/spillPath contract is absent from the bash implementation region."
+    },
+    {
+      "id": "background-acknowledgement-render",
+      "status": "fail",
+      "defect": "BASH-BG-ACK-TEXT",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:514-520"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:1607-1656",
+        "rust/apps/web/src/backend.rs:2273-2278",
+        "rust/apps/web/src/backend.rs:2330-2341"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "`started background job ${value.jobId}`",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "started background job",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "text: bash_result_text(value)",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate has no kind-specific background branch and renders through the foreground renderer."
+    },
+    {
+      "id": "foreground-timeout-promotion",
+      "status": "fail",
+      "defect": "BASH-TIMEOUT-PROMOTION-MISSING",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:553-567"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2330-2342",
+        "rust/apps/web/src/backend.rs:2384-2419"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "return waitOnJob(jobs, attached, exec, spec)",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "promoted",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "BashWait::TimedOut =>",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "let _ = child.kill().await;",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate explicit-background branch is the only job registration; timeout kills the foreground child."
+    },
+    {
+      "id": "job-output-concurrency",
+      "status": "fail",
+      "defect": "JOBS-OUTPUT-CONCURRENCY",
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:434-555"
+      ],
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:679-701"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/jobs/tool-jobs/src/index.ts",
+          "needle": "isConcurrencySafe: () => true",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "jobsfac",
+          "needle": "is_concurrency_safe: Some(Arc::new(|_| true))",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Oracle marks only job_list safe; candidate job_output is marked safe despite consuming cursor/notice state."
+    },
+    {
+      "id": "wait-user-steer-cleanup",
+      "status": "fail",
+      "defect": "JOBS-WAITER-LEAK",
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:476-525",
+        "packages/jobs/jobs-local/src/index.ts:512-544"
+      ],
+      "candidate_refs": [
+        "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/jobs/tool-jobs/src/index.ts",
+          "needle": "AbortSignal.any([exec.signal, input.signal])",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "jobexec",
+          "needle": "break true;",
+          "required_divergence_present": true
+        },
+        {
+          "source": "registry",
+          "needle": "waiter_ids.remove(&waiter_id)",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "The candidate drops the pinned wait future when user input wins; the removal line inside registry.wait never executes for that dropped future."
+    },
+    {
+      "id": "job-error-identity",
+      "status": "fail",
+      "defect": "JOBS-ERROR-IDENTITY",
+      "oracle_refs": [
+        "packages/jobs/jobs-local/src/index.ts:412-429",
+        "packages/jobs/jobs-local/src/index.ts:500-510"
+      ],
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:356-405",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:826-854"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/jobs/jobs-local/src/index.ts",
+          "needle": "JOB_NOT_FOUND",
+          "present": true
+        },
+        {
+          "path": "packages/jobs/jobs-local/src/index.ts",
+          "needle": "cancel",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "jobsfac",
+          "needle": "HarnessError::type_error",
+          "required_divergence_present": true
+        },
+        {
+          "source": "jobsfac",
+          "needle": "_ => ToolKillResult::AlreadyFinished",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate facade stringifies/erases coded errors and folds failed/non-requested kill results into AlreadyFinished."
+    },
+    {
+      "id": "production-completion-notice-wiring",
+      "status": "fail",
+      "defect": "JOBS-PRODUCTION-NOTICE-WIRING",
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:313-432"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop.rs:182-190",
+        "rust/apps/dsh/src/desktop_remote.rs:667-690",
+        "rust/apps/web/src/backend.rs:2848-2874",
+        "rust/apps/web/src/backend.rs:3112-3119",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:467-503"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/jobs/tool-jobs/src/index.ts",
+          "needle": "ctx.systemPrompt.section",
+          "present": true
+        },
+        {
+          "path": "packages/jobs/tool-jobs/src/index.ts",
+          "needle": "deliverSettlement",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "deliver_settlement",
+          "forbidden_present": false
+        },
+        {
+          "source": "desktop",
+          "needle": "deliver_settlement",
+          "forbidden_present": false
+        },
+        {
+          "source": "desktop_remote",
+          "needle": "deliver_settlement",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "register_tool_jobs_tools(",
+          "required_divergence_present": true
+        },
+        {
+          "source": "jobsfac",
+          "needle": "job_output_tool/job_kill_tool/job_list_tool registrations in direct helper",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Direct BrowserBackend composition registers the tools only; full plugin settlement/prompt wiring is not on the production path. Backend subscription only converts registry events to API/UI broadcasts."
+    },
+    {
+      "id": "kill-lockout-and-process-control",
+      "status": "fail",
+      "defect": "JOBS-KILL-LOCKOUT/PROC-KILL-ESCALATION/PROC-PROCESS-GROUP-ESCAPE",
+      "oracle_refs": [
+        "packages/jobs/jobs-local/src/index.ts:500-510",
+        "packages/subprocess/subprocess-local/src/spawn.ts:340-390"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2180-2184",
+        "rust/apps/web/src/backend.rs:2221-2227",
+        "rust/apps/web/src/backend.rs:2398-2408"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/jobs/jobs-local/src/index.ts",
+          "needle": "cancel",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "SIGTERM",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "process_group",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "pre_exec",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "setsid",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "try_lock",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "child.start_kill()",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "child.kill().await",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate done future holds the child mutex across wait; cancel uses try_lock and immediate tokio kill, without SIGTERM grace or process-group/tree ownership."
+    },
+    {
+      "id": "bash-terminal-outcome-detail",
+      "status": "fail",
+      "defect": "JOBS-BASH-OUTCOME-DETAIL",
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/background.ts:43-64"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2186-2205"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/shell/tool-bash/src/background.ts",
+          "needle": "exit code",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": ".filter(|code| *code != 0)",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "Some(\"killed\".to_owned())",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate omits zero-exit detail and uses generic killed rather than signal detail."
+    },
+    {
+      "id": "spill-cwd-env-contract",
+      "status": "fail",
+      "defect": "BASH-SPILL-LOSS/BASH-CWD-PROJECTION/BASH-ENV-BUILTINS",
+      "oracle_refs": [
+        "packages/shell/bash-local/src/index.ts:100-168",
+        "packages/shell/tool-bash/src/index.ts:534-542",
+        "packages/shell/shell-env/src/index.ts:164-200"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:1658-1714",
+        "rust/apps/web/src/backend.rs:2102-2144",
+        "rust/apps/web/src/backend.rs:2317-2322",
+        "rust/apps/web/src/backend.rs:2353-2371",
+        "rust/apps/web/src/backend.rs:2416-2419"
+      ],
+      "oracle_presence": [
+        {
+          "path": "packages/shell/bash-local/src/index.ts",
+          "needle": "spillPath",
+          "present": true
+        },
+        {
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "needle": "ctx.workingDirectory.ensure",
+          "present": true
+        },
+        {
+          "path": "packages/shell/shell-env/src/index.ts",
+          "needle": "collect",
+          "present": true
+        }
+      ],
+      "candidate_evidence": [
+        {
+          "source": "backend",
+          "needle": "spillPath",
+          "forbidden_present": false
+        },
+        {
+          "source": "backend",
+          "needle": "spill_path: None",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "std::env::var_os(\"HOME\")",
+          "required_divergence_present": true
+        },
+        {
+          "source": "backend",
+          "needle": "native_tool_cwd(&exec, &fallback_cwd)",
+          "required_divergence_present": true
+        }
+      ],
+      "notes": "Candidate retains 32KiB tail/private temp files, no exposed spillPath, immutable cwd fallback, and a hard-coded incomplete DSH environment."
+    }
+  ]
+}

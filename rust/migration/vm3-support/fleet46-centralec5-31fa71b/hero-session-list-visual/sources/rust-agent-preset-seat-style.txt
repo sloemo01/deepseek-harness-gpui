@@ -1,0 +1,92 @@
+# git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-agent-preset/src/units/u154a/style.rs lines 1-90
+
+    1	//! Geometry transcribed from the unit's CSS modules, plus the two alias tokens
+    2	//! the prelude palette does not carry yet.
+    3	
+    4	use dsh_ui_prelude::Palette;
+    5	use dsh_ui_prelude::gpui::Rgba;
+    6	
+    7	/// `--dsw-alias-settings-card-fill: var(--dsw-alias-bg-layer-2)`.
+    8	pub fn settings_card_fill(p: &Palette) -> Rgba {
+    9	    p.alias_bg_layer_2
+   10	}
+   11	
+   12	/// `--dsw-alias-settings-card-stroke: var(--dsw-alias-border-l4)`.
+   13	pub fn settings_card_stroke(p: &Palette) -> Rgba {
+   14	    p.alias_border_l4
+   15	}
+   16	
+   17	/// `AgentPresetLabel.module.css`.
+   18	pub mod label {
+   19	    pub const GAP: f32 = 4.0;
+   20	    pub const MAX_WIDTH: f32 = 180.0;
+   21	    pub const HEIGHT: f32 = 22.0;
+   22	    pub const FONT: f32 = 12.0;
+   23	    pub const ICON: f32 = 14.0;
+   24	    /// `@container (max-width: 540px)` hides the label first.
+   25	    pub const HIDE_BELOW_ROW: f32 = 540.0;
+   26	
+   27	    /// The CSS container query includes its 540px boundary.
+   28	    pub fn visible(row_width: f32) -> bool {
+   29	        row_width > HIDE_BELOW_ROW
+   30	    }
+   31	}
+   32	
+   33	/// `AgentPresetSeat.module.css`.
+   34	pub mod seat {
+   35	    pub const ANCHOR_MIN: f32 = 54.0;
+   36	    pub const MAX_WIDTH: f32 = 240.0;
+   37	    pub const MIN_HEIGHT: f32 = 28.0;
+   38	    pub const PAD_X: f32 = 8.0;
+   39	    pub const GAP: f32 = 4.0;
+   40	    pub const FONT: f32 = 13.0;
+   41	    pub const LINE: f32 = 20.0;
+   42	    pub const ICON: f32 = 16.0;
+   43	    pub const CHEVRON: f32 = 14.0;
+   44	    pub const ITEM_MAX: f32 = 280.0;
+   45	    pub const ITEM_DESC_FONT: f32 = 12.0;
+   46	    pub const ITEM_DESC_LINE: f32 = 16.0;
+   47	}
+   48	
+   49	/// `AgentPresetSection.module.css`.
+   50	pub mod section {
+   51	    pub const GAP: f32 = 24.0;
+   52	    pub const MAX_WIDTH: f32 = 720.0;
+   53	    pub const GROUP_GAP: f32 = 10.0;
+   54	    pub const GROUP_EXTRA: f32 = 8.0;
+   55	    pub const CARD_MIN: f32 = 268.0;
+   56	    pub const CARD_GAP: f32 = 12.0;
+   57	    pub const CARD_PAD: (f32, f32, f32) = (14.0, 16.0, 12.0);
+   58	    pub const DESC_LINES: usize = 4;
+   59	    pub const DESC_FONT: f32 = 13.0;
+   60	    pub const DESC_LINE: f32 = 13.0 * 1.55;
+   61	    pub const NAME_FONT: f32 = 15.0;
+   62	    pub const NAME_LINE: f32 = 15.0 * 1.4;
+   63	    pub const ID_FONT: f32 = 11.0;
+   64	    pub const ID_LINE: f32 = 21.0;
+   65	    pub const CREATOR_HEIGHT: f32 = 44.0;
+   66	    pub const VIEWER_WIDTH: f32 = 720.0;
+   67	    pub const VIEWER_MAX_HEIGHT: f32 = 560.0;
+   68	    pub const VIEWER_FONT: f32 = 12.5;
+   69	
+   70	    /// `repeat(auto-fill, minmax(268px, 1fr))` column count for a content width.
+   71	    pub fn columns(width: f32) -> usize {
+   72	        (((width + CARD_GAP) / (CARD_MIN + CARD_GAP)).floor() as usize).max(1)
+   73	    }
+   74	
+   75	    /// Width of one grid item at this content width. CSS grid distributes the
+   76	    /// free space equally while never shrinking below the 268px track minimum.
+   77	    pub fn card_width(width: f32) -> f32 {
+   78	        let columns = columns(width) as f32;
+   79	        ((width - CARD_GAP * (columns - 1.0)) / columns).max(CARD_MIN)
+   80	    }
+   81	}
+   82	
+   83	/// `PresetGuideDialog.module.css`.
+   84	pub mod guide {
+   85	    pub const WIDTH: f32 = 640.0;
+   86	    pub const HEIGHT: f32 = 600.0;
+   87	    pub const HEADER_PAD: (f32, f32, f32, f32) = (24.0, 24.0, 20.0, 28.0);
+   88	    pub const TITLE_FONT: f32 = 20.0;
+   89	    pub const TITLE_LINE: f32 = 28.0;
+   90	    pub const CLOSE: f32 = 32.0;

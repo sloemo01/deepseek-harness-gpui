@@ -1,0 +1,31 @@
+   359	    /// Scroll the list to the given item, such that the item is fully visible.
+   360	    pub fn scroll_to_reveal_item(&self, ix: usize) {
+   361	        let state = &mut *self.0.borrow_mut();
+   362	
+   363	        let mut scroll_top = state.logical_scroll_top();
+   364	        let height = state
+   365	            .last_layout_bounds
+   366	            .map_or(px(0.), |bounds| bounds.size.height);
+   367	        let padding = state.last_padding.unwrap_or_default();
+   368	
+   369	        if ix <= scroll_top.item_ix {
+   370	            scroll_top.item_ix = ix;
+   371	            scroll_top.offset_in_item = px(0.);
+   372	        } else {
+   373	            let mut cursor = state.items.cursor::<ListItemSummary>(());
+   374	            cursor.seek(&Count(ix + 1), Bias::Right);
+   375	            let bottom = cursor.start().height + padding.top;
+   376	            let goal_top = px(0.).max(bottom - height + padding.bottom);
+   377	
+   378	            cursor.seek(&Height(goal_top), Bias::Left);
+   379	            let start_ix = cursor.start().count;
+   380	            let start_item_top = cursor.start().height;
+   381	
+   382	            if start_ix >= scroll_top.item_ix {
+   383	                scroll_top.item_ix = start_ix;
+   384	                scroll_top.offset_in_item = goal_top - start_item_top;
+   385	            }
+   386	        }
+   387	
+   388	        state.logical_scroll_top = Some(scroll_top);
+   389	    }

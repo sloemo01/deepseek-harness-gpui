@@ -1,0 +1,265 @@
+# exact candidate 31fa71b4669701467269b310d760e99e69779a77 rust/crates/client/ui-workspace/src/units/u165c/view.rs
+
+## const ROW_HEIGHT: lines [249]
+--- lines 246-255
+246: /// Inter-row vertical spacing (`margin-top: 2px` in the module CSS).
+247: const ROW_GAP: f32 = 2.0;
+248: /// Tree row height in the sidebar list.
+249: const ROW_HEIGHT: f32 = 32.0;
+250: /// Depth indent per workspace-tree level (`--dsh-workspace-indent`).
+251: const TREE_INDENT: f32 = 12.0;
+252: 
+253: fn access_allowed(rows: &HashMap<String, HashMap<String, bool>>, id: &str, endpoint: &str) -> bool {
+254:     rows.get(id)
+255:         .and_then(|access| access.get(endpoint))
+
+## sidebar_time_label: lines [277, 305, 1368, 3468, 3469, 3470, 3471]
+--- lines 274-283
+274:     }
+275: }
+276: 
+277: fn sidebar_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+278:     const MINUTE: u64 = 60_000;
+279:     const HOUR: u64 = 3_600_000;
+280:     const DAY: u64 = 86_400_000;
+281:     let diff = now.saturating_sub(updated_at);
+282:     if diff < MINUTE {
+283:         return copy.t("time.now");
+--- lines 302-311
+302:     if now.saturating_sub(updated_at) < MINUTE {
+303:         copy.t("time.now")
+304:     } else {
+305:         let value = sidebar_time_label(updated_at, now, copy);
+306:         copy.t_with("time.ago", &[("t", value.as_ref())])
+307:     }
+308: }
+309: 
+310: #[derive(Clone, Debug)]
+311: struct SidebarSessionStatus {
+--- lines 1365-1374
+1365:                 .trailing_label
+1366:                 .clone()
+1367:                 .map(SharedString::from)
+1368:                 .unwrap_or_else(|| sidebar_time_label(node.updated_at, now, copy));
+1369:             let mut resting = div()
+1370:                 .flex_none()
+1371:                 .flex()
+1372:                 .items_center()
+1373:                 .gap(px(6.0))
+1374:                 .text_color(p.alias_label_tertiary)
+--- lines 3465-3474
+3465:     #[test]
+3466:     fn relative_time_buckets_match_oracle_copy() {
+3467:         let now = 1000 + 365 * 86_400_000;
+3468:         assert_eq!(sidebar_time_label(now, now, copy()), "now");
+3469:         assert_eq!(sidebar_time_label(now - 5 * 60_000, now, copy()), "5min");
+3470:         assert_eq!(sidebar_time_label(now - 2 * 3_600_000, now, copy()), "2h");
+3471:         assert_eq!(sidebar_time_label(now - 3 * 86_400_000, now, copy()), "3d");
+3472:     }
+3473: 
+3474:     #[test]
+
+## actions.hidden(): lines [1410]
+--- lines 1407-1416
+1407:                 .gap(px(12.0))
+1408:                 .ml(px(1.0))
+1409:                 .when(!menu_open, |actions| {
+1410:                     actions.hidden().group_hover(row_group, |mut style| {
+1411:                         style.visibility = Some(Visibility::Visible);
+1412:                         style
+1413:                     })
+1414:                 })
+1415:                 .on_click(|_, _, cx| cx.stop_propagation());
+1416:             let menu_session = node.id.clone();
+
+## ellipsis-outline: lines [1451, 2100]
+--- lines 1448-1457
+1448:                         this.clear_session_hover();
+1449:                         cx.notify();
+1450:                     }))
+1451:                     .child(icon("ellipsis-outline").size(16.0)),
+1452:             );
+1453:             let archive_allowed = access_allowed(
+1454:                 &self.snapshot.session_access,
+1455:                 &node.id,
+1456:                 if node.archived {
+1457:                     "workspace/unarchiveSession"
+--- lines 2097-2106
+2097:                                 this.clear_workspace_hover();
+2098:                                 cx.notify();
+2099:                             }))
+2100:                             .child(icon("ellipsis-outline").size(16.0)),
+2101:                     );
+2102:                 }
+2103:                 if can_create {
+2104:                     let wid = workspace_id.clone();
+2105:                     let new_label = self.copy.t("actions.newSession");
+2106:                     actions = actions.child(
+
+## let color = if group.contains_current: lines [1996]
+--- lines 1993-2002
+1993:         } else {
+1994:             "folder-close"
+1995:         };
+1996:         let color = if group.contains_current || contains_current_descendant {
+1997:             p.alias_state_business_primary
+1998:         } else {
+1999:             p.alias_label_tertiary
+2000:         };
+2001:         row = row.child(
+2002:             div()
+
+## Transformation::rotate: lines [2029, 3040]
+--- lines 2026-2035
+2026:                             svg()
+2027:                                 .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+2028:                                 .size(px(16.0))
+2029:                                 .with_transformation(Transformation::rotate(radians(
+2030:                                     if expanded { 90.0 } else { 0.0 },
+2031:                                 ))),
+2032:                         ),
+2033:                 ),
+2034:         );
+2035:         row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
+--- lines 3037-3046
+3037:                         "session-running",
+3038:                         Animation::new(Duration::from_millis(1500)).repeat(),
+3039:                         |glyph, progress| {
+3040:                             glyph.with_transformation(Transformation::rotate(radians(
+3041:                                 progress * TAU,
+3042:                             )))
+3043:                         },
+3044:                     )
+3045:                     .into_any_element(),
+3046:             );
+
+## depth + 1: lines [1820, 1834, 1854]
+--- lines 1817-1826
+1817:                 for child in &child_keys {
+1818:                     children_frame = children_frame.child(self.render_group(
+1819:                         child,
+1820:                         depth + 1,
+1821:                         tree,
+1822:                         current,
+1823:                         current_ancestors,
+1824:                         reveal,
+1825:                         reveal_group,
+1826:                         cx,
+--- lines 1831-1840
+1831:             for node in &visible.rows {
+1832:                 section = section.child(self.render_session_row(
+1833:                     node,
+1834:                     depth + 1,
+1835:                     current,
+1836:                     reveal.filter(|id| reveal_group == Some(group.key.as_str()) && *id == &node.id),
+1837:                     &group.key,
+1838:                     cx,
+1839:                 ));
+1840:             }
+--- lines 1851-1860
+1851:                 let indent = sidebar::ROW_PADDING
+1852:                     + 16.0
+1853:                     + sidebar::LABEL_GAP
+1854:                     + TREE_INDENT * (depth + 1) as f32;
+1855:                 section = section.child(
+1856:                     div()
+1857:                         .id(SharedString::from(format!("overflow:{}", group.key)))
+1858:                         .w_full()
+1859:                         .h(px(28.0))
+1860:                         .flex()
+
+## PAINT_INSET: lines []
+
+## sidebar::ROW_PADDING - view_ring_inset(): lines [1326, 1937]
+--- lines 1323-1332
+1323:             .rounded(px(radius::MD))
+1324:             .cursor_pointer()
+1325:             .pl(px(
+1326:                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
+1327:             ))
+1328:             .pr(px(8.0))
+1329:             .text_size(px(sidebar::FONT_SIZE))
+1330:             .line_height(px(20.0))
+1331:             .text_color(if node.archived {
+1332:                 p.alias_label_caption
+--- lines 1934-1943
+1934:             .rounded(px(radius::MD))
+1935:             .cursor_pointer()
+1936:             .pl(px(
+1937:                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
+1938:             ))
+1939:             .pr(px(8.0))
+1940:             .gap(px(sidebar::LABEL_GAP))
+1941:             .text_size(px(sidebar::FONT_SIZE))
+1942:             .line_height(px(20.0))
+1943:             .text_color(p.alias_label_primary)
+
+## rounded(px(radius::SM)): lines [1121, 1862, 2892, 2959, 3130]
+--- lines 1118-1127
+1118:                 .items_center()
+1119:                 .justify_center()
+1120:                 .size(px(24.0))
+1121:                 .rounded(px(radius::SM))
+1122:                 .cursor_pointer()
+1123:                 .text_color(p.alias_label_secondary)
+1124:                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+1125:                 .track_focus(&self.clear_focus)
+1126:                 .focus_ring_inset(cx)
+1127:                 .tooltip(Self::tooltip_text(copy.t("search.clear")))
+--- lines 1859-1868
+1859:                         .h(px(28.0))
+1860:                         .flex()
+1861:                         .items_center()
+1862:                         .rounded(px(radius::SM))
+1863:                         .pl(px(indent))
+1864:                         .pr(px(sidebar::ROW_PADDING))
+1865:                         .cursor_pointer()
+1866:                         .text_size(px(12.0))
+1867:                         .text_color(p.alias_label_tertiary)
+1868:                         .hover(move |s| s.text_color(p.alias_label_secondary))
+--- lines 2889-2898
+2889:             .items_center()
+2890:             .min_w_0()
+2891:             .mt(px(ROW_GAP))
+2892:             .rounded(px(radius::SM))
+2893:             .cursor_pointer()
+2894:             .px(px(sidebar::ROW_PADDING))
+2895:             .py(px(6.0))
+2896:             .gap(px(sidebar::LABEL_GAP))
+2897:             .text_size(px(sidebar::FONT_SIZE))
+2898:             .line_height(px(20.0))
+--- lines 2956-2965
+2956:                     .items_center()
+2957:                     .justify_center()
+2958:                     .size(px(24.0))
+2959:                     .rounded(px(radius::SM))
+2960:                     .cursor_pointer()
+2961:                     .text_color(p.alias_label_secondary)
+2962:                     .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+2963:                     .on_click(cx.listener(move |_, _, _, cx| {
+2964:                         cx.emit(WorkspaceBrowserEvent::UnarchiveSession(restore_id.clone()));
+2965:                         cx.stop_propagation();
+
+## .h(px(2.0)): lines [1715, 2729]
+--- lines 1712-1721
+1712:                         .absolute()
+1713:                         .left_0()
+1714:                         .right_0()
+1715:                         .h(px(2.0))
+1716:                         .when(bar_top, |bar| bar.top(px(-1.0)))
+1717:                         .when(!bar_top, |bar| bar.bottom(px(-1.0)))
+1718:                         .bg(p.alias_state_business_primary)
+1719:                         .into_any_element(),
+1720:                 );
+1721:             }
+--- lines 2726-2735
+2726:                     .top(px(-8.0))
+2727:                     .left_0()
+2728:                     .right_0()
+2729:                     .h(px(2.0))
+2730:                     .bg(cx.theme().palette.alias_state_business_primary),
+2731:             );
+2732:         }
+2733:         let mut list = div().flex().flex_col().flex_1().min_h_0().pb(px(16.0));
+2734:         if tree.groups.is_empty() {
+2735:             list = list.child(self.render_empty_state(cx));

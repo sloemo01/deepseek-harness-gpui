@@ -1,0 +1,165 @@
+  546	    /// Restart one failed file or image upload.
+  547	    pub fn retry_file_upload(&self, session_id: &str, id: &str) {
+  548	        let attachment = self
+  549	            .inner
+  550	            .draft_attachments
+  551	            .lock()
+  552	            .expect("draft attachments lock")
+  553	            .get(id)
+  554	            .cloned();
+  555	        let Some(attachment) = attachment else { return };
+  556	        if !matches!(
+  557	            self.inner.file_uploads.snapshot().get(id),
+  558	            Some(DraftFileUpload::Error { .. })
+  559	        ) {
+  560	            return;
+  561	        }
+  562	        self.begin_file_upload(session_id, &attachment);
+  563	    }
+  564	
+  565	    /// Stage carried drafts again for a new Session.
+  566	    pub fn rebind_draft_files(&self, session_id: &str, ids: &[String], upload_images: bool) {
+  567	        for id in ids {
+  568	            let attachment = self
+  569	                .inner
+  570	                .draft_attachments
+  571	                .lock()
+  572	                .expect("draft attachments lock")
+  573	                .get(id)
+  574	                .cloned();
+  575	            let Some(attachment) = attachment else {
+  576	                continue;
+  577	            };
+  578	            if attachment.is_image() && !upload_images {
+  579	                self.drop_upload(id);
+  580	            } else {
+  581	                self.begin_file_upload(session_id, &attachment);
+  582	            }
+  583	        }
+  584	    }
+  585	
+  586	    /// Resolve ordered input-state ids to runtime-owned draft attachments.
+  587	    pub fn resolve_draft_attachments(&self, ids: &[String]) -> Vec<ComposerAttachment> {
+  588	        let attachments = self
+  589	            .inner
+  590	            .draft_attachments
+  591	            .lock()
+  592	            .expect("draft attachments lock");
+  593	        ids.iter()
+  594	            .filter_map(|id| attachments.get(id).cloned())
+  595	            .collect()
+  596	    }
+  597	
+  598	    /// Serialize ordered draft attachments to command-submit wire payloads.
+  599	    pub async fn serialize_draft_attachments(
+  600	        &self,
+  601	        attachment_ids: &[String],
+  602	    ) -> Result<DraftAttachmentSerializationResult, String> {
+  603	        let attachments = self.resolve_draft_attachments(attachment_ids);
+  604	        if attachments.len() != attachment_ids.len() {
+  605	            return Err("conversation.serializeDraftAttachments: one or more draft attachments are no longer available".into());
+  606	        }
+  607	        let uploads = self.inner.file_uploads.snapshot();
+  608	        let mut serialized = Vec::with_capacity(attachments.len());
+  609	        for attachment in attachments {
+  610	            match attachment {
+  611	                ComposerAttachment::Image(image) => serialized.push(encode_image(&image.file)?),
+  612	                ComposerAttachment::File(file) => {
+  613	                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+  614	                    else {
+  615	                        return Err("conversation.serializeDraftAttachments: one or more files have not finished uploading".into());
+  616	                    };
+  617	                    serialized.push(PromptContent::File {
+  618	                        receipt_id: receipt_id.clone(),
+  619	                    });
+  620	                }
+  621	            }
+  622	        }
+  623	        Ok(DraftAttachmentSerializationResult {
+  624	            attachments: serialized,
+  625	        })
+  626	    }
+  627	
+  628	    /// Release one browser-owned draft attachment, aborting its active upload.
+  629	    pub fn release_draft_attachment(&self, id: &str) {
+  630	        let attachment = self
+  631	            .inner
+  632	            .draft_attachments
+  633	            .lock()
+  634	            .expect("draft attachments lock")
+  635	            .remove(id);
+  636	        if attachment.is_none() {
+  637	            return;
+  638	        }
+  639	        self.drop_upload(id);
+  640	    }
+  641	
+  642	    /// Release a set of browser-owned draft attachments.
+  643	    pub fn release_draft_attachments(&self, attachments: &[ComposerAttachment]) {
+  644	        for attachment in attachments {
+  645	            self.release_draft_attachment(attachment.id());
+  646	        }
+  647	    }
+  648	
+  649	    /// Apply one operation to a pending queue occurrence.  Steer pre-admission
+  650	    /// races are converged queue delivery and resolve successfully.
+  651	    pub async fn update_queue(
+  652	        &self,
+  653	        session: &dyn ConversationSessionFace,
+  654	        item_id: &str,
+  655	        action: QueueAction,
+  656	    ) -> Result<(), String> {
+  657	        match session.update_queue(item_id, &action).await {
+  658	            Ok(()) => Ok(()),
+  659	            Err(error)
+  660	                if action == QueueAction::Steer
+  661	                    && (error.code == "session/steer-unavailable"
+  662	                        || error.code == "session/queue-item-not-found") =>
+  663	            {
+  664	                Ok(())
+  665	            }
+  666	            Err(error) => Err(format!("conversation.updateQueue failed: {error}")),
+  667	        }
+  668	    }
+  669	
+  670	    /// Cancel the session's in-flight turn while preserving its pending queue.
+  671	    pub async fn cancel(&self, session: &dyn ConversationSessionFace) -> Result<(), String> {
+  672	        session
+  673	            .cancel()
+  674	            .await
+  675	            .map_err(|error| format!("conversation.cancel failed: {error}"))
+  676	    }
+  677	
+  678	    /// Pull one older history page.
+  679	    pub async fn load_older(&self, session: &dyn ConversationSessionFace) -> Result<(), String> {
+  680	        session
+  681	            .load_older()
+  682	            .await
+  683	            .map_err(|error| error.to_string())
+  684	    }
+  685	
+  686	    /// Abort all active uploads and release every runtime attachment.
+  687	    pub fn dispose(&self) {
+  688	        if let Ok(mut operations) = self.inner.operations.lock() {
+  689	            for (_, cancellation) in operations.drain() {
+  690	                cancellation.abort();
+  691	            }
+  692	        }
+  693	        if let Ok(mut queue) = self.inner.queue.lock() {
+  694	            queue.clear();
+  695	        }
+  696	        self.inner
+  697	            .draft_attachments
+  698	            .lock()
+  699	            .expect("draft attachments lock")
+  700	            .clear();
+  701	        self.inner.file_uploads.set(DraftFileUploads::new());
+  702	    }
+  703	
+  704	    /// Begin or replace one attachment upload and enqueue it behind the
+  705	    /// configured concurrency limit.
+  706	    pub fn begin_file_upload(&self, session_id: &str, attachment: &ComposerAttachment) {
+  707	        if let Some(old) = self
+  708	            .inner
+  709	            .operations
+  710	            .lock()

@@ -1,0 +1,17 @@
+missingTerminal in main:
+none
+TerminalBodyView in main:
+none
+terminal-new-missing in main:
+none
+u168c input/selection integration in main:
+none
+cursor_fill occurrences in main:
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:16124:            let (cursor_fill, _) =
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:16189:                                    .bg(cursor_fill)
+unmount occurrences near explicit/roster terminal close:
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5144:                presentation.unmount();
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:14005:            presentation.unmount();
+xterm input/selection module presence at exact candidate:
+rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs
+rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs

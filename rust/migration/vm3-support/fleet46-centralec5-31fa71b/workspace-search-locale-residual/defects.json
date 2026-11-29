@@ -1,0 +1,280 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "validated_at": "2026-11-29T06:40:24.863543Z",
+  "defect_count": 15,
+  "defects": [
+    {
+      "id": "D1",
+      "title": "Non-ASCII and IME search input is rejected",
+      "severity": "high",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-249"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "reproduction": "Open the workspace Files search and type 空 or é. The Rust branch accepts only key.len()==1; String::len is bytes, so these UTF-8 characters are never appended and there is no key_char/IME path. The oracle uses a native search input and onChange."
+    },
+    {
+      "id": "D2",
+      "title": "Empty-search filter explanations are implemented in the view but never populated in the integrated shell",
+      "severity": "medium",
+      "fleet45_overlap": "residual/changed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:26-65,240-242",
+        "rust/apps/dsh-gpui/src/main.rs:9788-10055",
+        "integration-wiring-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "With hidden files not shown, search for text present only in .hiddenmatch.txt (or only in an excluded/ignored path) so the result set is empty. Oracle shows No matches plus the info control explaining omissions; integrated Rust shows bare No matches because set_search_omissions is never called."
+    },
+    {
+      "id": "D3",
+      "title": "Incomplete search is folded into truncation and never surfaced distinctly",
+      "severity": "medium",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:367-375",
+        "rust/apps/dsh-gpui/src/main.rs:9985-10055",
+        "integration-wiring-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:116-120",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "Create enough files to pass the 20,000-file scan cap or make a directory unreadable, then search. Oracle independently reports search.incomplete; candidate merges incomplete into truncated and never calls set_search_incomplete, so the distinct localized note is unreachable."
+    },
+    {
+      "id": "D4",
+      "title": "No localized integrated failure surface or retry; raw backend error is rendered",
+      "severity": "medium",
+      "fleet45_overlap": "residual/changed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:736-769",
+        "rust/apps/dsh-gpui/src/main.rs:10021-10025,16311-16323,5683-5692",
+        "integration-wiring-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ],
+      "reproduction": "Force workspace search/scan failure. Oracle renders localized search.failed plus retry. Candidate stores the raw error in workspace_error and renders it directly; the localized failure branch is dead because set_search_failure is never called, and the only subscription ignores RetrySearch."
+    },
+    {
+      "id": "D5",
+      "title": "Hardcoded English workspace-files copy remains in the active dock tab; fleet45 menu evidence changed",
+      "severity": "medium",
+      "fleet45_overlap": "residual/changed/narrowed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:14098-14135",
+        "rust/apps/dsh-gpui/src/main.rs:16899-17020",
+        "relevant-file-drift.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:22-31"
+      ],
+      "reproduction": "Open the Files page in a non-English locale. The dock tab title is the hardcoded English string Files instead of localized type.label. The fleet45 hardcoded New file/New folder/Rename/Delete menu examples are no longer active evidence: those actions were removed from the active file context menu at this candidate and the remaining operation editor is unreachable."
+    },
+    {
+      "id": "D6",
+      "title": "Per-directory loading/failure/truncation notes are absent in integration",
+      "severity": "medium",
+      "fleet45_overlap": "residual/changed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:937-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:235-267",
+        "integration-wiring-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "reproduction": "Expand a directory whose listing is slow, unreadable, empty/hidden-only, or truncated. Oracle renders a localized per-directory note. Candidate never calls set_directory_state and scan_visible collapses directories into one aggregate scan; a directory error aborts the scan rather than becoming a local note."
+    },
+    {
+      "id": "D7",
+      "title": "noWorkspace state is absent",
+      "severity": "low-medium",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11131-11168",
+        "integration-wiring-scan.json",
+        "rendered-key-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:64-70"
+      ],
+      "reproduction": "Use a session/target with no workspace directory. Oracle renders localized noWorkspace. Candidate explicitly maps the unresolved target to workspace=None but has no noWorkspace render path; the dictionary key is dead."
+    },
+    {
+      "id": "D8",
+      "title": "Result-count semantics diverge by excluding matched directories",
+      "severity": "low",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:686-690,990-1004",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:377-421"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "Search a query matching a directory name or requiring synthesized ancestor directories. Oracle counts every Host match including directories; candidate counts only rows whose kind is File, undercounting search.results and search.truncated."
+    },
+    {
+      "id": "D9",
+      "title": "Locale fallback chain and interpolation semantics diverge",
+      "severity": "low-latent",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:945-988"
+      ],
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:356-377,470-477,583-584"
+      ],
+      "reproduction": "If a non-English translation is absent or a replacement value contains a later placeholder, candidate behavior diverges: it tries active, English, then Chinese for every locale and performs sequential per-argument replacement. Oracle follows each language declared fallback chain with English appended and interpolates in one regex pass. Current complete dictionaries make this latent."
+    },
+    {
+      "id": "D10",
+      "title": "Nested row hover/selection fill geometry is wrong",
+      "severity": "medium",
+      "fleet45_overlap": "residual",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-861"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:8-11,18-24,56-69"
+      ],
+      "reproduction": "Expand a directory and hover/select a nested row. Oracle nests children in an indented ul so the rounded row fill starts at the indented row box. Candidate flattens rows and puts depth only in inner left padding while its rounded background spans from the unindented row origin."
+    },
+    {
+      "id": "D11",
+      "title": "Sibling ordering is not oracle Unicode natural collation",
+      "severity": "low-medium",
+      "fleet45_overlap": "residual/changed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112",
+        "unicode-order-highlight-probe.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:140-141,188-192"
+      ],
+      "reproduction": "List sibling names ä.txt, é.txt, e.txt, file2.txt, file10.txt, z.txt, 中.txt. Numeric file2/file10 ordering is fixed, but the mechanical probe shows accented Latin ordering still differs from Intl.Collator(undefined,{numeric:true,sensitivity:\"base\"})."
+    },
+    {
+      "id": "D12",
+      "title": "Backend search semantics are not the oracle ripgrep contract",
+      "severity": "high",
+      "fleet45_overlap": "residual/changed",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:36-39,189-191,270-375",
+        "ripgrep-symlink-probe.json"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:35-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ],
+      "reproduction": "Compare search behavior around symlinks, nested/negated/glob .gitignore rules, caps, timeout/process failures, and partial reads. Oracle runs packaged rg --files --sort=path with native ignore behavior, excludes links, has cancellation/timeout/process semantics, independent incomplete/truncation, and configurable 512/100000 defaults. Candidate hardcodes 500/20000, hand-walks directories, treats symlinks as files, applies only literal root .gitignore entries, and merges incomplete into truncated."
+    },
+    {
+      "id": "D13",
+      "title": "Search-pending status is never wired",
+      "severity": "low-medium",
+      "fleet45_overlap": "new-in-fleet45 residual here",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:691-714",
+        "rust/apps/dsh-gpui/src/main.rs:9985-10055",
+        "integration-wiring-scan.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:392-404",
+        "packages/client/ui-sidebar-files/src/client/store.ts:442-447"
+      ],
+      "reproduction": "Type a search whose scan is observably slow. Oracle shows pending StateDot and aria-busy. Candidate has the branch but spawn_workspace_search never calls set_search_pending before or after the debounce/scan."
+    },
+    {
+      "id": "D14",
+      "title": "Unicode case-expansion highlight ranges can mis-highlight or panic",
+      "severity": "high",
+      "fleet45_overlap": "new-in-fleet45 residual here",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929",
+        "unicode-order-highlight-probe.json"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:61-74",
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:204-216"
+      ],
+      "reproduction": "Name a file İx.txt and search i. Candidate lowercases the whole string, records lowered UTF-8 byte offsets, and slices the original string with those offsets. Probe range [0,1] is inside the original two-byte İ and would panic if sliced; other expansion cases can mis-highlight."
+    },
+    {
+      "id": "D15",
+      "title": "Polling refresh replaces settled rows with the root loading note every 2 seconds",
+      "severity": "medium",
+      "fleet45_overlap": "new-in-fleet45 residual here",
+      "status": "residual-exact-static",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9855-9898,9963-9982",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-335",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:75-92"
+      ],
+      "reproduction": "Open a settled Files tree and wait for the two-second polling refresh. Oracle marks an already-ready directory refreshing while retaining entries; candidate sets root_loading=true on every refresh and the view chooses the loading branch instead of existing rows, causing visible instability."
+    }
+  ],
+  "classification_summary": {
+    "fixed_fleet45_defects": [],
+    "residual_fleet45_defects": [
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "D8",
+      "D9",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D14",
+      "D15"
+    ],
+    "changed_or_narrowed": [
+      "D2",
+      "D4",
+      "D5",
+      "D6",
+      "D11",
+      "D12"
+    ],
+    "new_since_fleet45": [],
+    "stale_fleet45_evidence": [
+      "fleet45 hardcoded New file/New folder/Rename/Delete context-menu strings are no longer active evidence because those actions were removed; D5 remains through the hardcoded dock title"
+    ]
+  }
+}

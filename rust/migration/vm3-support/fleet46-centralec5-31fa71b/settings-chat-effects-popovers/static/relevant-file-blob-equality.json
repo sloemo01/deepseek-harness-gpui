@@ -1,0 +1,52 @@
+{
+ "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+  "fleet45_blob": "b16a06ba00ef0f79c4a488a4ba6fd31c8533646c",
+  "candidate_blob": "b16a06ba00ef0f79c4a488a4ba6fd31c8533646c",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs": {
+  "fleet45_blob": "8556642284ab51a3b047fdba4015ab7bb32cdfe3",
+  "candidate_blob": "8556642284ab51a3b047fdba4015ab7bb32cdfe3",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs": {
+  "fleet45_blob": "74e49d061dad73a5ca41fd64a2a92d2cbdd7d1b0",
+  "candidate_blob": "74e49d061dad73a5ca41fd64a2a92d2cbdd7d1b0",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs": {
+  "fleet45_blob": "22dea6988abb766a26bbb1ee784e0304a7939824",
+  "candidate_blob": "22dea6988abb766a26bbb1ee784e0304a7939824",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs": {
+  "fleet45_blob": "16441e3e38fac41ff16f7f5b46b9b10e88d9e29f",
+  "candidate_blob": "16441e3e38fac41ff16f7f5b46b9b10e88d9e29f",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-permission-presets/src/units/u147b/copy.rs": {
+  "fleet45_blob": "322567a5c5a57131ae635095f97adbdc71efb98d",
+  "candidate_blob": "322567a5c5a57131ae635095f97adbdc71efb98d",
+  "unchanged": true
+ },
+ "rust/crates/client/ui-core/src/locale/generated.rs": {
+  "fleet45_blob": "470757de52d21729b193ce014c59dbe42d219c62",
+  "candidate_blob": "470757de52d21729b193ce014c59dbe42d219c62",
+  "unchanged": true
+ },
+ "rust/apps/dsh-gpui/src/main.rs": {
+  "fleet45_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+  "candidate_blob": "5cf44c02781293ce9678f702e44bf36e023bc0a7",
+  "unchanged": false
+ },
+ "rust/crates/client/ui-commands/src/units/u144b/catalog.rs": {
+  "fleet45_blob": null,
+  "candidate_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+  "unchanged": "new-in-candidate"
+ },
+ "rust/crates/client/ui-commands/src/units/u144b/surface.rs": {
+  "fleet45_blob": "89d073f17ff5f35b3e1076d6bde15f74f95b9f75",
+  "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+  "unchanged": false
+ }
+}

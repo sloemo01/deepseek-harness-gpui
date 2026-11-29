@@ -1,0 +1,59 @@
+{
+  "generated_utc": "2026-11-29T06:40:09.183360+00:00",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_files": {
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx": "access lines 63-65; intake gate 248; drop gate 277",
+    "packages/client/ui-conversation/src/client/service.ts": "uploadFor throw 255; onRetire 297; disposal await 197; progress identity guard 395",
+    "packages/client/ui-conversation/src/client/apply.ts": "ordinary=subagent null 527; createDrafts ordinary 528",
+    "packages/client/file-upload/src/index.ts": "host upload gates and subagent refusal",
+    "packages/client/file-upload/src/http-route.ts": "raw HTTP method/content-type/sessionId/cache gates"
+  },
+  "needle_lines": {
+    "inputbar": {
+      "prompt_access": [
+        63
+      ],
+      "cancel_access": [
+        64
+      ],
+      "upload_access": [
+        65
+      ],
+      "intake_gate": [
+        248
+      ],
+      "can_accept_drop": [
+        277
+      ]
+    },
+    "service": {
+      "uploadfor_throw": [
+        255
+      ],
+      "progress_identity_guard": [
+        395,
+        414,
+        430
+      ],
+      "dispose_awaits": [
+        197
+      ],
+      "onretire": [
+        297
+      ],
+      "accepted_ownership": [
+        293,
+        316
+      ]
+    },
+    "apply": {
+      "ordinary_subagent_null": [
+        527
+      ],
+      "create_drafts_ordinary": [
+        528
+      ]
+    }
+  },
+  "comparison_method": "exact candidate blobs read with git show; oracle files read from /Users/devin/repos/deepseek-harness at recorded HEAD; needles and focused segments machine-checked in static-mechanical-checks.json"
+}

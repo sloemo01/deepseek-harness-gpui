@@ -1,0 +1,5 @@
+{
+  "status": "not-run-lock-contended",
+  "reason": "Atomic mkdir /tmp/dsh46-runtime-lock attempts found other fleet46 lane owners; this lane never stole the lock and never launched dsh/dsh-gpui, so no GUI screenshots exist.",
+  "evidence": "../runtime-lock-contention.json"
+}

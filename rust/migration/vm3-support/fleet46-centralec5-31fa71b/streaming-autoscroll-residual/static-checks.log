@@ -1,0 +1,29 @@
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | grep -nE 'ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|render_chat|FOLLOW_THRESHOLD|returnToBottom|follow_tail'
+--- streaming renderer consumers in production source ---
+git grep -n 'StreamingMarkdownRenderer' 31fa71b4669701467269b310d760e99e69779a77 -- 'rust/**/*.rs'
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1058:pub struct StreamingMarkdownRenderer {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1067:impl StreamingMarkdownRenderer {
+--- relevant file diffs fleet45 candidate -> fleet46 candidate ---
+git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- relevant paths
+--- main.rs relevant diff lines ---
+@@ -281,6 +281,13 @@ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_mess
+@@ -4280,6 +4287,154 @@ struct RightTabDrag {
+@@ -4531,6 +4686,7 @@ struct HarnessShell {
+@@ -6068,6 +6224,7 @@ impl HarnessShell {
+@@ -6406,13 +6563,52 @@ impl HarnessShell {
+@@ -16707,10 +16903,6 @@ impl HarnessShell {
+@@ -16750,12 +16942,6 @@ impl HarnessShell {
+@@ -16810,38 +16996,6 @@ impl HarnessShell {
+@@ -18446,41 +18600,12 @@ impl HarnessShell {
+@@ -18490,50 +18615,6 @@ impl HarnessShell {
+@@ -18577,12 +18658,6 @@ impl HarnessShell {
+@@ -18616,7 +18691,6 @@ impl HarnessShell {
+@@ -18631,7 +18705,7 @@ impl HarnessShell {
+@@ -20410,16 +20484,77 @@ impl HarnessShell {
+--- gpui dependency selection ---
+454:gpui = "0.2.2"
+8023:name = "gpui"
+8024-version = "0.2.2"
+8025-source = "registry+https://github.com/rust-lang/crates.io-index"
+8026-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

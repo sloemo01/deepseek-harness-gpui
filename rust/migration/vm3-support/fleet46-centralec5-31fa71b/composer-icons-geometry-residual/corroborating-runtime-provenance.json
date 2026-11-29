@@ -1,0 +1,133 @@
+{
+  "generated_at": "2026-11-29T06:42:52.733395+00:00",
+  "corroborating_lane": "stop-click-cancel-residual",
+  "reason": "serialized exact-candidate runtime evidence already existed; this lane cancelled its own probe before lock acquisition/launch to avoid duplicate shared-lock consumption",
+  "source_log_note": "corroborating-runtime-actions-excerpt.jsonl preserves the first exact-candidate run lines observed before the source lane driver was later restarted and truncated its live runtime-actions.jsonl; copied screenshot hashes below are stable evidence copies",
+  "binary_verification": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T06:28:47.220819+00:00",
+        "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "size": 60176688
+      },
+      "mtime_epoch": 1795933727.2208188,
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+      "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+      "sha256_matches": true,
+      "size": 60176688,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T06:28:47.279943+00:00",
+        "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "size": 58968816
+      },
+      "mtime_epoch": 1795933727.2799425,
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+      "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+      "sha256_matches": true,
+      "size": 58968816,
+      "size_matches": true
+    },
+    "exact_commit_matches": true,
+    "manifest_built_at": "2026-11-29T06:28:47.371348+00:00",
+    "manifest_candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "verified_at": "2026-11-29T06:42:04.020585Z"
+  },
+  "lock_acquired": {
+    "action": "lock_acquired",
+    "pid": 75513,
+    "utc": "2026-11-29T06:36:49.386347Z"
+  },
+  "launch": {
+    "action": "launch",
+    "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T06:36:49.387277Z",
+    "utc": "2026-11-29T06:36:49.387311Z"
+  },
+  "launched": {
+    "action": "launched",
+    "pid": 97057,
+    "utc": "2026-11-29T06:36:49.389490Z"
+  },
+  "backend_ready_wait": {
+    "action": "backend_ready_wait",
+    "ready": true,
+    "returncode": null,
+    "utc": "2026-11-29T06:37:16.204740Z"
+  },
+  "runtime_done": {
+    "action": "runtime_done",
+    "utc": "2026-11-29T06:37:34.460367Z"
+  },
+  "lock_release": {
+    "action": "lock_release",
+    "pid": 75513,
+    "utc": "2026-11-29T06:37:35.681938Z"
+  },
+  "screenshots": [
+    {
+      "action": "screenshot",
+      "bytes": 72692,
+      "file": "01-initial.png",
+      "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+      "utc": "2026-11-29T06:37:21.152519Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "526"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 66474,
+      "file": "03-after-queue-submit-streaming.png",
+      "sha256": "b920f834b0ad4664dbf4ebc6d7f373a651589015579f3d3b1ed4c7d9ec17bb42",
+      "utc": "2026-11-29T06:37:23.222465Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "526"
+    },
+    {
+      "action": "screenshot",
+      "bytes": 66477,
+      "file": "07-final-ui-reset.png",
+      "sha256": "c03999325b60def36fe6d201863b67f36645aba7ebd945efbd6197f5f18e46e5",
+      "utc": "2026-11-29T06:37:34.033474Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "526"
+    }
+  ],
+  "copied_files": [
+    {
+      "source_lane_file": "01-initial.png",
+      "copied_file": "screenshots/candidate-hero-initial-from-stop-click-cancel.png",
+      "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+      "bytes": 72692
+    },
+    {
+      "source_lane_file": "03-after-queue-submit-streaming.png",
+      "copied_file": "screenshots/candidate-active-streaming-from-stop-click-cancel.png",
+      "sha256": "b920f834b0ad4664dbf4ebc6d7f373a651589015579f3d3b1ed4c7d9ec17bb42",
+      "bytes": 66474
+    },
+    {
+      "source_lane_file": "07-final-ui-reset.png",
+      "copied_file": "screenshots/candidate-active-final-from-stop-click-cancel.png",
+      "sha256": "c03999325b60def36fe6d201863b67f36645aba7ebd945efbd6197f5f18e46e5",
+      "bytes": 66477
+    }
+  ]
+}

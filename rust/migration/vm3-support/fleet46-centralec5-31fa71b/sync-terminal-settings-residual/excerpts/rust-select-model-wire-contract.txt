@@ -1,0 +1,26 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | nl -ba | sed -n '676,700p'
+   676	        last_used: value.get("lastUsed").and_then(model_selection_from_json),
+   677	        next: value.get("next").and_then(model_selection_from_json),
+   678	    })
+   679	}
+   680	
+   681	/// Exact flattened `session/selectModel` request body. Integrators must send
+   682	/// these top-level fields rather than nesting the selection object.
+   683	#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+   684	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   685	pub struct SelectModelRequest {
+   686	    /// Owning Session id.
+   687	    pub session_id: String,
+   688	    /// Provider route id.
+   689	    pub provider: String,
+   690	    /// Provider-owned model id.
+   691	    pub model: String,
+   692	    /// Optional adapter-owned reasoning effort.
+   693	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   694	    pub reasoning_effort: Option<String>,
+   695	}
+   696	
+   697	impl SelectModelRequest {
+   698	    /// Construct the exact wire body for one session and selection.
+   699	    pub fn new(session_id: impl Into<String>, selection: &ModelSelection) -> Self {
+   700	        Self {

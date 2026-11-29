@@ -1,0 +1,44 @@
+# Exact command record — fleet46 lane double-escape-cancel-residual
+
+All product source inspection used exact commit `31fa71b4669701467269b310d760e99e69779a77` through `git show`/`git grep`; the mutable checkout was not switched or modified. Oracle inspection used `/Users/devin/repos/deepseek-harness` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/double-escape-cancel-residual
+ls -l /Users/devin/dsh-fleet46-runtime/build-manifest.json
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+```
+
+Exact-source extraction/comparison commands (Python invocations are retained as scripts/files where practical):
+
+```sh
+python3 static_validate.py
+python3 - <<'PY'
+# compared sha256/byte lengths of relevant exact-commit files at fleet45 94dca891... and fleet46 31fa71b...;
+# wrote relevant-file-comparison.json
+PY
+python3 - <<'PY'
+# extracted constructor/shortcut_key_down/escape_key_down/pointer_capture blocks with git show at both commits;
+# wrote semantic-block-comparison.json
+PY
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'StopSequence::new|fn escape_key_down|capture_any_mouse_down|capture_key_down\(cx\.listener\(Self::shortcut_key_down\)|inbox\.next_step|let region = if composer_focused|toast: None|runtime\.error = Some\(failure\)|fixed_stop_shortcut|response\.stop' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'fixed_stop_shortcut' 31fa71b4669701467269b310d760e99e69779a77 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:<path> | nl -ba | sed -n '<exact-range>p'
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<exact-range>p'
+```
+
+Runtime launch command (secret reference was supplied only in the process environment, never written to disk):
+
+```sh
+DEEPSEEK_API_KEY=<secret-ref> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/double-escape-cancel-residual/run_runtime.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/double-escape-cancel-residual/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/double-escape-cancel-residual/runtime-driver.stderr.log
+```
+
+`run_runtime.py` verifies the manifest hashes, fairly acquires `mkdir /tmp/dsh46-runtime-lock`, writes owner/pid, launches `/Users/devin/dsh-fleet46-runtime/dsh-gpui` with isolated `DSH_DESKTOP_INSTANCE_DIR`, `DSH_DESKTOP_PROJECT_DIR`, `DSH_HOME`, `HOME`, `DSH_TELEMETRY_DISABLED=1`, and `DSH_TRACE_STOP=1`, submits the long `ESCAPETEST` streaming prompt, drives Escape/pointer probes through `macgui.py`, captures screenshots, extracts trace/session evidence, kills the process tree, removes `/tmp/dsh46-double-escape-cancel-residual` only as its own temp scope, and releases the lock.
+
+No product source, git index, branch, worktree, or file outside this artifact directory and `/tmp/dsh46-double-escape-cancel-residual` was intentionally modified.

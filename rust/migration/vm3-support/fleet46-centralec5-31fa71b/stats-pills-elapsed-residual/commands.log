@@ -1,0 +1,12 @@
+2026-11-29T06:35:37Z copied/adapted fleet45 runtime driver; no source edits; starting lock wait/validation driver
+2026-11-29T06:35:00Z mkdir -p artifact dir; inspected /Users/devin/dsh-fleet46-runtime/build-manifest.json and fleet45 prior artifacts
+2026-11-29T06:35:10Z shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui; stat -f '%N %m %Sm %z' ...
+2026-11-29T06:35:20Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77; git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+2026-11-29T06:35:37Z python3 driver/runtime_validate.py 600 (binary verified; seeded isolated runtime; waiting for /tmp/dsh46-runtime-lock before any GUI launch)
+2026-11-29T06:36:05Z copied mechanical_compare.py from fleet45 lane, replaced COMMIT with exact candidate and central marker, then ran python3 mechanical_compare.py
+2026-11-29T06:36:20Z git diff --unified=0 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs > main-zero-context.diff
+2026-11-29T06:36:35Z python3 inline blob/hash comparison of lane-owned files and exact relevant main.rs blocks using git show at both candidates
+2026-11-29T06:36:55Z python3 extract_excerpts.py (line-numbered exact-candidate and oracle excerpts; read-only git show/oracle reads)
+2026-11-29T06:37:15Z python3 inline generation of defects.json and pass-fail-matrix.json from mechanical_compare.json
+2026-11-29T06:41:41Z stopped runtime lock wait before acquisition; no GUI process launched; removed /tmp/dsh46-stats-pills-runtime; wrote runtime-summary.json, evidence.md, result.json
+2026-11-29T06:41:56Z validated result/pass-fail JSON syntax; corrected final evidence wording; no further runtime action

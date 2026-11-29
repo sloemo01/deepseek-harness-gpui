@@ -1,0 +1,18 @@
+  2094	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2095	        Self::new(
+  2096	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+  2097	            tool_registry,
+  2098	        )
+  2099	    }
+  2100	
+  2101	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2102	    /// credential service, with process-environment fallback inside the client.
+  2103	    pub fn nvidia_nim_with_api_key_resolver(
+  2104	        tool_registry: Arc<ToolRegistry>,
+  2105	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2106	    ) -> Self {
+  2107	        Self::new(
+  2108	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2109	            tool_registry,
+  2110	        )
+  2111	    }

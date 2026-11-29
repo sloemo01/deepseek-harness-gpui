@@ -1,0 +1,40 @@
+# diff stat central028 candidate -> fleet46 exact candidate, slash-relevant paths
+ rust/apps/dsh-gpui/src/main.rs                     | 397 +++++++++-----
+ .../client/ui-commands/src/units/u144b/catalog.rs  | 594 +++++++++++++++++++++
+ .../ui-commands/src/units/u144b/directory.rs       |  97 +++-
+ .../client/ui-commands/src/units/u144b/mod.rs      |   4 +-
+ .../client/ui-commands/src/units/u144b/surface.rs  | 541 ++++++++++++++++++-
+ 5 files changed, 1473 insertions(+), 160 deletions(-)
+
+# relevant diff hunks matching slash production symbols (empty means no direct production change)
+
+# u144b diff summary
+diff --git a/rust/crates/client/ui-commands/src/units/u144b/mod.rs b/rust/crates/client/ui-commands/src/units/u144b/mod.rs
+index 3f46a66b9..0a351402d 100644
+--- a/rust/crates/client/ui-commands/src/units/u144b/mod.rs
++++ b/rust/crates/client/ui-commands/src/units/u144b/mod.rs
+@@ -5,6 +5,7 @@
+ //! shell owns filtering, grouping, highlight, confirmation, cancellation, token
+ //! consumption ordering, and settlement single-flight semantics.
+ 
++pub mod catalog;
+ pub mod directory;
+ pub mod popup;
+ pub mod surface;
+@@ -550,6 +551,8 @@ pub struct CommandContribution {
+     pub label: Option<Rc<dyn Fn() -> String>>,
+     /// Localized row description producer.
+     pub description: Option<Rc<dyn Fn() -> String>>,
++    /// Menu row glyph identity. Framework renderers resolve it to their exact icon asset.
++    pub icon: Option<catalog::SlashCommandIcon>,
+     /// Availability filter.
+     pub available: Rc<dyn Fn(&ClientSessionContext) -> bool>,
+     /// Behavior.
+@@ -652,7 +655,6 @@ impl CommandUiRegistry {
+     /// for composition after the host catalog.
+     pub fn contribution_rows(&self, session: &ClientSessionContext) -> Vec<InputTriggerCandidate> {
+         self.contributions(session)
+-            .filter(|contribution| (contribution.available)(session))
+             .map(|contribution| InputTriggerCandidate {
+                 name: contribution.name.clone(),
+                 label: contribution.label.as_ref().map(|label| label()),

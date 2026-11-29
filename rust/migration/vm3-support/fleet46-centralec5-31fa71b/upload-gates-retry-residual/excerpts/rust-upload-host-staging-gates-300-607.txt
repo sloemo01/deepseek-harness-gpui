@@ -1,0 +1,308 @@
+  300	        Ok(FileUploadValue { receipt_id, file })
+  301	    }
+  302	
+  303	    /// Persist raw chunks for one Session without aggregating the upload.
+  304	    pub async fn upload_stream(
+  305	        &self,
+  306	        request: UploadStreamRequest,
+  307	    ) -> HostUploadResult<FileUploadValue> {
+  308	        let agent = self.resolve_agent(&request.session_id).await?;
+  309	        let attachments = self.attachments.clone();
+  310	        let file = self
+  311	            .store(&agent, async move {
+  312	                attachments
+  313	                    .save_file_stream(SaveFileStreamAttachment {
+  314	                        data: request.data,
+  315	                        signal: request.signal,
+  316	                        name: request.name,
+  317	                    })
+  318	                    .await
+  319	            })
+  320	            .await?;
+  321	        let receipt_id = self.stage(
+  322	            &agent,
+  323	            StagedAttachment::File {
+  324	                attachment: file.clone(),
+  325	            },
+  326	        )?;
+  327	        Ok(FileUploadValue { receipt_id, file })
+  328	    }
+  329	
+  330	    /// Persist one prompt image the way prompt admission would, while never
+  331	    /// publishing a receipt for an upload cancelled before storage completes.
+  332	    pub async fn upload_image_stream(
+  333	        &self,
+  334	        request: UploadImageStreamRequest,
+  335	    ) -> HostUploadResult<ImageUploadValue> {
+  336	        let agent = self.resolve_agent(&request.session_id).await?;
+  337	        let limits = self.attachments.image_limits();
+  338	        let Some(media_type) = limits
+  339	            .media_types
+  340	            .iter()
+  341	            .copied()
+  342	            .find(|media_type| media_type.as_str() == request.media_type)
+  343	        else {
+  344	            return Err(RemoteError::attachment_invalid(
+  345	                format!(
+  346	                    "Image type {} is not accepted by this deployment.",
+  347	                    request.media_type
+  348	                ),
+  349	                "UNSUPPORTED_IMAGE_TYPE",
+  350	            )
+  351	            .into());
+  352	        };
+  353	        let attachments = self.attachments.clone();
+  354	        let name = request.name;
+  355	        let signal = request.signal;
+  356	        let limit = limits.max_image_bytes.min(limits.max_message_image_bytes);
+  357	        let staged = self
+  358	            .store(&agent, async move {
+  359	                let data = read_at_most(request.data, limit, signal.clone()).await?;
+  360	                if let Some(signal) = &signal {
+  361	                    signal.throw_if_aborted()?;
+  362	                }
+  363	                let refs = attachments
+  364	                    .save_images(vec![SaveImageAttachment {
+  365	                        data: data.clone(),
+  366	                        media_type,
+  367	                        name,
+  368	                    }])
+  369	                    .await?;
+  370	                if let Some(signal) = &signal {
+  371	                    signal.throw_if_aborted()?;
+  372	                }
+  373	                let Some(attachment) = refs.into_iter().next() else {
+  374	                    return Err(StoreFailure::Internal(
+  375	                        "attachment service returned no image reference".to_owned(),
+  376	                    ));
+  377	                };
+  378	                Ok(StagedAttachment::Image {
+  379	                    attachment,
+  380	                    encoded_bytes: data.len() as u64,
+  381	                })
+  382	            })
+  383	            .await?;
+  384	        let StagedAttachment::Image { attachment, .. } = &staged else {
+  385	            return Err(RemoteError::internal(
+  386	                "file upload image storage returned a non-image attachment",
+  387	            )
+  388	            .into());
+  389	        };
+  390	        let image = attachment.clone();
+  391	        let receipt_id = self.stage(&agent, staged)?;
+  392	        Ok(ImageUploadValue { receipt_id, image })
+  393	    }
+  394	
+  395	    /// Resolve one staged receipt for the receiving Agent's exact Session.
+  396	    pub fn resolve(
+  397	        &self,
+  398	        agent: &Arc<dyn AgentFacade>,
+  399	        receipt_id: &FileUploadReceiptId,
+  400	    ) -> Option<StagedAttachment> {
+  401	        self.staged_files
+  402	            .lock()
+  403	            .ok()?
+  404	            .get(&agent.session_key())?
+  405	            .get(receipt_id)
+  406	            .map(|upload| upload.attachment.clone())
+  407	    }
+  408	
+  409	    /// Bind receipts while one prompt enters an Agent inbox.  All receipts are
+  410	    /// validated before any binding mutates, matching the oracle's two-phase map.
+  411	    pub fn bind_prompt(
+  412	        &self,
+  413	        agent: &Arc<dyn AgentFacade>,
+  414	        receipt_ids: &[FileUploadReceiptId],
+  415	        request_id: impl Into<String>,
+  416	    ) -> RemoteResult<PromptFileBinding> {
+  417	        let request_id = request_id.into();
+  418	        let session_key = agent.session_key();
+  419	        let mut all = self
+  420	            .staged_files
+  421	            .lock()
+  422	            .map_err(|_| RemoteError::internal("file upload staged state is poisoned"))?;
+  423	        let staged = all.get_mut(&session_key);
+  424	        let mut bound = Vec::with_capacity(receipt_ids.len());
+  425	        for receipt_id in receipt_ids {
+  426	            let upload = staged
+  427	                .as_ref()
+  428	                .and_then(|staged| staged.get(receipt_id))
+  429	                .ok_or_else(file_not_staged)?;
+  430	            bound.push((receipt_id.clone(), upload.request_id.clone()));
+  431	        }
+  432	        if let Some(staged) = staged {
+  433	            for (receipt_id, _) in &bound {
+  434	                if let Some(upload) = staged.get_mut(receipt_id) {
+  435	                    upload.request_id = Some(request_id.clone());
+  436	                }
+  437	            }
+  438	        }
+  439	        drop(all);
+  440	        Ok(PromptFileBinding {
+  441	            staged_files: self.staged_files.clone(),
+  442	            session_key,
+  443	            bound,
+  444	            settled: false,
+  445	        })
+  446	    }
+  447	
+  448	    /// Retire every receipt accepted by one removed queue occurrence.
+  449	    pub fn retire_prompt(&self, agent: &Arc<dyn AgentFacade>, request_id: &str) {
+  450	        self.retire(&agent.session_key(), request_id);
+  451	    }
+  452	
+  453	    /// Observation hook for a `user/message` Session event.  Numeric or absent
+  454	    /// rpc identities must be passed as `None`; only strings retire receipts.
+  455	    pub fn observe_user_message_source(&self, session_key: &SessionKey, rpc_id: Option<&str>) {
+  456	        if let Some(request_id) = rpc_id {
+  457	            self.retire(session_key, request_id);
+  458	        }
+  459	    }
+  460	
+  461	    /// Exact event observation logic for a serializable Session event envelope.
+  462	    /// Only `user/message` events whose source is a user and whose `rpcId` is a
+  463	    /// string retire receipts; numeric and absent rpc identities are ignored.
+  464	    pub fn observe_session_event_value(&self, session_key: &SessionKey, event: &serde_json::Value) {
+  465	        if event.get("type").and_then(serde_json::Value::as_str) != Some("user/message") {
+  466	            return;
+  467	        }
+  468	        let source = event.get("data").and_then(|data| data.get("source"));
+  469	        if source
+  470	            .and_then(|source| source.get("kind"))
+  471	            .and_then(serde_json::Value::as_str)
+  472	            != Some("user")
+  473	        {
+  474	            return;
+  475	        }
+  476	        if let Some(rpc_id) = source
+  477	            .and_then(|source| source.get("rpcId"))
+  478	            .and_then(serde_json::Value::as_str)
+  479	        {
+  480	            self.retire(session_key, rpc_id);
+  481	        }
+  482	    }
+  483	
+  484	    /// Session-disposal hook corresponding to the oracle's WeakMap cleanup.
+  485	    pub fn dispose_session(&self, session_key: &SessionKey) {
+  486	        if let Ok(mut all) = self.staged_files.lock() {
+  487	            all.remove(session_key);
+  488	        }
+  489	    }
+  490	
+  491	    async fn store<T, F>(&self, agent: &Arc<dyn AgentFacade>, save: F) -> RemoteResult<T>
+  492	    where
+  493	        F: Future<Output = Result<T, StoreFailure>> + Send,
+  494	    {
+  495	        self.assert_ordinary_agent(agent)?;
+  496	        save.await.map_err(Self::map_store_failure)
+  497	    }
+  498	
+  499	    fn map_store_failure(error: StoreFailure) -> RemoteError {
+  500	        match error {
+  501	            StoreFailure::Remote(error) => error,
+  502	            StoreFailure::Attachment { code, message } => {
+  503	                RemoteError::attachment_invalid(message, &code)
+  504	            }
+  505	            StoreFailure::Internal(message) => RemoteError::new(
+  506	                "gateway/internal",
+  507	                format!("failed to store file upload: {message}"),
+  508	                Default::default(),
+  509	            ),
+  510	        }
+  511	    }
+  512	
+  513	    fn stage(
+  514	        &self,
+  515	        agent: &Arc<dyn AgentFacade>,
+  516	        attachment: StagedAttachment,
+  517	    ) -> RemoteResult<FileUploadReceiptId> {
+  518	        // Keep the receipt table locked across the live-Agent check and insertion.
+  519	        // Session disposal takes the same lock, so a disposal ordered after a
+  520	        // successful check cannot miss the receipt the way it could if the two
+  521	        // operations were separate.  This preserves the oracle's synchronous
+  522	        // `stage()` transaction in a multi-threaded runtime.
+  523	        let mut all = self
+  524	            .staged_files
+  525	            .lock()
+  526	            .map_err(|_| RemoteError::internal("file upload staged state is poisoned"))?;
+  527	        let not_found = || {
+  528	            RemoteError::new(
+  529	                "session/not-found",
+  530	                format!(
+  531	                    "session \"{}\" was disposed before its file upload completed",
+  532	                    agent.session_id()
+  533	                ),
+  534	                detail_object(json!({ "sessionId": agent.session_id().as_str() })),
+  535	            )
+  536	        };
+  537	        let live = self.agents.get(&agent.session_id()).ok_or_else(not_found)?;
+  538	        if !Arc::ptr_eq(&live, agent) {
+  539	            return Err(not_found());
+  540	        }
+  541	        let staged = all.entry(agent.session_key()).or_default();
+  542	        let receipt_id = FileUploadReceiptId::new(Uuid::new_v4().to_string());
+  543	        staged.insert(
+  544	            receipt_id.clone(),
+  545	            StagedFileUpload {
+  546	                attachment,
+  547	                request_id: None,
+  548	            },
+  549	        );
+  550	        Ok(receipt_id)
+  551	    }
+  552	
+  553	    async fn resolve_agent(
+  554	        &self,
+  555	        session_id: &SessionId,
+  556	    ) -> HostUploadResult<Arc<dyn AgentFacade>> {
+  557	        if let Some(live) = self.agents.get(session_id) {
+  558	            return Ok(live);
+  559	        }
+  560	        let resolver = self
+  561	            .agent_resolution
+  562	            .lock()
+  563	            .ok()
+  564	            .and_then(|current| current.clone());
+  565	        match resolver {
+  566	            Some(resolver) => resolver.resolve(session_id.clone()).await,
+  567	            None => Err(RemoteError::new(
+  568	                "session/not-found",
+  569	                format!("session \"{session_id}\" is not attached"),
+  570	                detail_object(json!({ "sessionId": session_id.as_str() })),
+  571	            )
+  572	            .into()),
+  573	        }
+  574	    }
+  575	
+  576	    fn assert_ordinary_agent(&self, agent: &Arc<dyn AgentFacade>) -> RemoteResult<()> {
+  577	        if agent.is_subagent() {
+  578	            return Err(RemoteError::new(
+  579	                "subagent/attachment-invalid",
+  580	                "subagent conversations do not accept file uploads",
+  581	                detail_object(json!({ "reason": "SUBAGENT_FILE_UNSUPPORTED" })),
+  582	            ));
+  583	        }
+  584	        Ok(())
+  585	    }
+  586	
+  587	    fn retire(&self, session_key: &SessionKey, request_id: &str) {
+  588	        let Ok(mut all) = self.staged_files.lock() else {
+  589	            return;
+  590	        };
+  591	        let Some(staged) = all.get_mut(session_key) else {
+  592	            return;
+  593	        };
+  594	        let receipts: Vec<FileUploadReceiptId> = staged
+  595	            .iter()
+  596	            .filter_map(|(receipt_id, upload)| {
+  597	                (upload.request_id.as_deref() == Some(request_id)).then(|| receipt_id.clone())
+  598	            })
+  599	            .collect();
+  600	        for receipt_id in receipts {
+  601	            staged.remove(&receipt_id);
+  602	        }
+  603	        if staged.is_empty() {
+  604	            all.remove(session_key);
+  605	        }
+  606	    }
+  607	}

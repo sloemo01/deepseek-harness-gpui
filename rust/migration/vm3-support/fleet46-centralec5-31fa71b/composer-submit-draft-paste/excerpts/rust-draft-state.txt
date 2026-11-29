@@ -1,0 +1,22 @@
+# rust-draft-state.txt
+source: rust/crates/client/ui-core/src/composer/draft_state.rs
+exact commit: 31fa71b4669701467269b310d760e99e69779a77
+
+## lines 36-44
+   36	impl Draft {
+   37	    pub fn new(text: &str) -> Self {
+   38	        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+   39	        let head = text.len();
+   40	        Self {
+   41	            current: Snapshot {
+   42	                text,
+   43	                anchor: head,
+   44	                head,
+
+## lines 173-178
+  173	    /// Insert typed or pasted text; normalize clipboard line endings.
+  174	    pub fn insert(&mut self, text: &str) -> bool {
+  175	        self.finish_composition();
+  176	        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+  177	        self.replace(self.selection(), &text)
+  178	    }

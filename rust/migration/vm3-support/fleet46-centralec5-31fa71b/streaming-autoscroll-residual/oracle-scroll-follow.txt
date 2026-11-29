@@ -1,0 +1,34 @@
+    55	
+    56	  /**
+    57	   * Expose outstanding native motion before accepting reader input.
+    58	   * @returns whether a native follow animation has an outstanding target.
+    59	   */
+    60	  get animating(): boolean { return this.target !== null }
+    61	
+    62	  /**
+    63	   * Classify bottom arrivals using this scrollport's own tolerance.
+    64	   * @param metrics - current scroll geometry.
+    65	   * @returns whether the position is within the follow threshold.
+    66	   */
+    67	  nearBottom(metrics: ViewportMetrics): boolean { return Math.abs(metrics.floor - metrics.top) <= this.threshold }
+    68	
+    69	  /**
+    70	   * Commit caller-owned follow decisions without moving the scrollport.
+    71	   * @param active - externally committed follow intent.
+    72	   */
+    73	  setFollowing(active: boolean): void {
+    74	    this.following = active
+    75	    if (!active) this.target = null
+    76	  }
+    77	
+    78	  /** Adopt the next visible layout as a fresh reader position. */
+    79	  reset(): void {
+    80	    this.setFollowing(false)
+    81	    this.sampledTop = undefined
+    82	  }
+    83	
+    84	  /**
+    85	   * Adopt delivered scrolling while retaining intent during native animation.
+    86	   * @param metrics - current geometry.
+    87	   * @param movedByReader - caller attribution; omitted callers compare the last sampled position.
+    88	   * @returns updated follow intent.

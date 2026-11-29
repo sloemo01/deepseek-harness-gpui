@@ -1,0 +1,32 @@
+{
+  "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+    "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T06:28:47.279943+00:00",
+    "mtime_ns": 1795933727279942432,
+    "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+    "sha256_matches": true,
+    "size_bytes": 58968816,
+    "size_matches": true,
+    "verified_at": "2026-11-29T06:35:37.847523Z"
+  },
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "central_commit": "ec5e99a5d",
+  "final_lock_observation": {
+    "observed_at": "2026-11-29T06:41:14.695897Z",
+    "owner_text": "lane=right-sidebar-start-cards-residual\npid=51054\nacquired=2026-11-29T06:40:32Z\n"
+  },
+  "launch_time": null,
+  "launched_at": null,
+  "lock_wait_started_after_seed_at": "2026-11-29T06:35:37.883846Z",
+  "lock_wait_stopped_at": "2026-11-29T06:41:14.695897Z",
+  "note": "Wait stopped before the driver acquired the mandatory mkdir lock; this lane never launched dsh-gpui and never removed another lane's lock.",
+  "runtime_state_removed": true,
+  "screenshot_time": null,
+  "screenshots": [],
+  "status": "blocked-runtime-lock"
+}

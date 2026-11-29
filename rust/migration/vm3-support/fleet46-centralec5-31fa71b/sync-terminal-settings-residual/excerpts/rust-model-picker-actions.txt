@@ -1,0 +1,73 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/model_picker.rs | nl -ba | sed -n '25,34p;139,200p'
+    25	/// Host-facing operations requested by the picker.
+    26	#[derive(Clone, Debug, PartialEq, Eq)]
+    27	pub enum ModelPickerEvent {
+    28	    /// The menu opened and needs the current catalog generation.
+    29	    Open,
+    30	    /// Retry the catalog load after a load failure.
+    31	    RetryLoad,
+    32	    /// Submit one complete selection.
+    33	    Select(ModelSelection),
+    34	}
+   139	    fn perform(&mut self, action: ModelPickerAction, window: &mut Window, cx: &mut Context<Self>) {
+   140	        match action {
+   141	            ModelPickerAction::Toggle => {
+   142	                if self.locked {
+   143	                    return;
+   144	                }
+   145	                if self.menu.open {
+   146	                    self.menu.close();
+   147	                } else {
+   148	                    let has_current =
+   149	                        current_model_choice(&self.choices(), self.state.current.as_ref())
+   150	                            .is_some();
+   151	                    self.menu.show(has_current);
+   152	                    window.focus(&self.focus);
+   153	                    cx.emit(ModelPickerEvent::Open);
+   154	                }
+   155	            }
+   156	            ModelPickerAction::Drill(pane) => {
+   157	                self.menu.drill(pane);
+   158	                window.focus(&self.focus);
+   159	            }
+   160	            ModelPickerAction::BackOrClose => {
+   161	                let has_current =
+   162	                    current_model_choice(&self.choices(), self.state.current.as_ref()).is_some();
+   163	                self.menu.back_or_close_exact(has_current);
+   164	            }
+   165	            ModelPickerAction::PickModel { provider, model } => {
+   166	                match composer_model_decision(self.state.current.as_ref(), &provider, &model) {
+   167	                    ComposerSelectionDecision::CloseOnly => self.menu.close(),
+   168	                    ComposerSelectionDecision::Submit(selection) => {
+   169	                        self.menu.close();
+   170	                        self.state.pending = Some(selection.clone());
+   171	                        self.last_action = ModelMenuLastAction::Select;
+   172	                        cx.emit(ModelPickerEvent::Select(selection));
+   173	                    }
+   174	                    ComposerSelectionDecision::Ignore => {}
+   175	                }
+   176	            }
+   177	            ModelPickerAction::PickEffort(effort) => {
+   178	                let choices = self.choices();
+   179	                let current_choice = current_model_choice(&choices, self.state.current.as_ref());
+   180	                let reasoning = current_choice.and_then(|choice| choice.model.reasoning.as_ref());
+   181	                let effective = effective_effort(self.state.current.as_ref(), reasoning);
+   182	                match composer_effort_decision(
+   183	                    self.state.current.as_ref(),
+   184	                    effective,
+   185	                    effort.as_deref(),
+   186	                ) {
+   187	                    ComposerSelectionDecision::CloseOnly => self.menu.close(),
+   188	                    ComposerSelectionDecision::Submit(selection) => {
+   189	                        self.menu.close();
+   190	                        self.state.pending = Some(selection.clone());
+   191	                        self.last_action = ModelMenuLastAction::Select;
+   192	                        cx.emit(ModelPickerEvent::Select(selection));
+   193	                    }
+   194	                    ComposerSelectionDecision::Ignore => {}
+   195	                }
+   196	            }
+   197	            ModelPickerAction::Retry => {
+   198	                self.last_action = ModelMenuLastAction::Load;
+   199	                cx.emit(ModelPickerEvent::RetryLoad);
+   200	            }

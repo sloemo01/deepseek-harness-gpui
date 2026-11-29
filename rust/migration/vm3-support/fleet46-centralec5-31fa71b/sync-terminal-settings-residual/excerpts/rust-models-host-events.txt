@@ -1,0 +1,110 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs | nl -ba | sed -n '240,348p'
+   240	}
+   241	
+   242	fn is_model_invalidation(event: &str) -> bool {
+   243	    matches!(
+   244	        event,
+   245	        "settings/document-updated"
+   246	            | "credentials/record-updated"
+   247	            | "credentials/reference-updated"
+   248	            | "llm/adapters-updated"
+   249	    )
+   250	}
+   251	
+   252	async fn event_connection(
+   253	    backend: &Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   254	    store: &Arc<ModelsSettingsStore>,
+   255	) -> Result<(), String> {
+   256	    let (base_url, cookie) = super::host_ready_metadata(backend)
+   257	        .await
+   258	        .map_err(|error| error.message)?;
+   259	    let request = crate::remote::mux_request(&base_url, &cookie)
+   260	        .map_err(|error| format!("remote events request failed: {error}"))?;
+   261	    let (socket, _) = tokio_tungstenite::connect_async(request)
+   262	        .await
+   263	        .map_err(|error| format!("remote events transport failed: {error}"))?;
+   264	    let (mut writer, mut reader) = socket.split();
+   265	    let stream_id = uuid::Uuid::new_v4().to_string();
+   266	    writer
+   267	        .send(Message::Text(
+   268	            json!({
+   269	                "type": "open",
+   270	                "streamId": stream_id,
+   271	                "endpoint": "$events",
+   272	                "payload": { "args": {} },
+   273	            })
+   274	            .to_string()
+   275	            .into(),
+   276	        ))
+   277	        .await
+   278	        .map_err(|error| format!("remote events open failed: {error}"))?;
+   279	    while let Some(message) = reader.next().await {
+   280	        let message = message.map_err(|error| format!("remote events receive failed: {error}"))?;
+   281	        let Message::Text(text) = message else {
+   282	            if matches!(message, Message::Close(_)) {
+   283	                break;
+   284	            }
+   285	            continue;
+   286	        };
+   287	        let frame: Value = serde_json::from_str(&text)
+   288	            .map_err(|error| format!("remote events frame is invalid: {error}"))?;
+   289	        match frame.get("type").and_then(Value::as_str) {
+   290	            Some("item") => {
+   291	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   292	                match value.get("type").and_then(Value::as_str) {
+   293	                    Some("ready") => {
+   294	                        // A ready event is the native connection/reset boundary: the Host
+   295	                        // listener set is attached before this frame, so reloading now cannot
+   296	                        // miss an incremental invalidation.
+   297	                        refresh_loaded(store);
+   298	                    }
+   299	                    Some("emit") => {
+   300	                        if value
+   301	                            .get("event")
+   302	                            .and_then(Value::as_str)
+   303	                            .is_some_and(is_model_invalidation)
+   304	                        {
+   305	                            refresh_loaded(store);
+   306	                        }
+   307	                    }
+   308	                    _ => {}
+   309	                }
+   310	            }
+   311	            Some("error") => {
+   312	                return Err(frame
+   313	                    .get("error")
+   314	                    .and_then(|error| error.get("message"))
+   315	                    .and_then(Value::as_str)
+   316	                    .unwrap_or("remote events stream failed")
+   317	                    .to_owned());
+   318	            }
+   319	            Some("end") => return Err("remote events stream ended".into()),
+   320	            _ => {}
+   321	        }
+   322	    }
+   323	    Err("remote events carrier disconnected".into())
+   324	}
+   325	
+   326	async fn invalidation_loop(
+   327	    backend: Arc<dsh_host::supervisor::BackendController<dsh_host::supervisor::ProcessBackend>>,
+   328	    store: std::sync::Weak<ModelsSettingsStore>,
+   329	) {
+   330	    let store_weak = store.clone();
+   331	    let mut failures = 0u32;
+   332	    loop {
+   333	        let Some(store) = store.upgrade() else {
+   334	            break;
+   335	        };
+   336	        let result = event_connection(&backend, &store).await;
+   337	        drop(store);
+   338	        if store_weak.upgrade().is_none() {
+   339	            break;
+   340	        }
+   341	        let _ = result;
+   342	        failures = failures.saturating_add(1).min(5);
+   343	        let delay = std::time::Duration::from_millis(500 * u64::from(failures));
+   344	        tokio::time::sleep(delay).await;
+   345	    }
+   346	}
+   347	
+   348	fn spawn_invalidation_bridge(bridge: &HostBridge, store: &Arc<ModelsSettingsStore>) {

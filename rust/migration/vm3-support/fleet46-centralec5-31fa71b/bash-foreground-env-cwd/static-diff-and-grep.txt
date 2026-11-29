@@ -1,0 +1,216 @@
+## object ids fleet45 vs candidate
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  fleet45=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  candidate=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  identical=true
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  candidate=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  identical=true
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  fleet45=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  candidate=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  identical=true
+rust/crates/subprocess/subprocess/src/execution.rs
+  fleet45=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  candidate=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  identical=true
+rust/crates/shell/bash-local/src/units/u110b/process.rs
+  fleet45=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  candidate=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  identical=true
+rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  fleet45=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  candidate=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  identical=true
+rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+  fleet45=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  candidate=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  identical=true
+rust/apps/dsh/src/runtime_boot.rs
+  fleet45=f5565170b968880cb514b41ec9de05bff953453f
+  candidate=f5565170b968880cb514b41ec9de05bff953453f
+  identical=true
+
+## name diff in relevant trees
+(end diff)
+
+## exact candidate working-directory grep
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:547:        name: "@deepseek-ai/dsh-working-directory",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/session-log-deepseek/src/units/u032b/types.rs:99:    "working-directory/change",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/Cargo.toml:2:name = "dsh-session-working-directory"
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/lib.rs:1://! Rust migration crate for `packages/session/working-directory`.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/cancel.rs:27:/// code), including the `working-directory service disposed` disposal reason.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:1://! Machine-routable Session working-directory failures.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:12:/// Every `WorkingDirectoryError` code:
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:13:/// - `WORKING_DIRECTORY_INVALID` — a requested directory is empty or otherwise malformed.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:14:/// - `WORKING_DIRECTORY_NOT_FOUND` — the requested directory does not exist or is not a directory;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:16:/// - `WORKING_DIRECTORY_UNAVAILABLE` — neither the current directory nor the original project
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:18:pub const WORKING_DIRECTORY_ERROR_CODES: [&str; 3] = [
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:19:    "WORKING_DIRECTORY_INVALID",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:20:    "WORKING_DIRECTORY_NOT_FOUND",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:21:    "WORKING_DIRECTORY_UNAVAILABLE",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:24:pub const WORKING_DIRECTORY_INVALID: &str = "WORKING_DIRECTORY_INVALID";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:25:pub const WORKING_DIRECTORY_NOT_FOUND: &str = "WORKING_DIRECTORY_NOT_FOUND";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:26:pub const WORKING_DIRECTORY_UNAVAILABLE: &str = "WORKING_DIRECTORY_UNAVAILABLE";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:28:/// One code from [`WORKING_DIRECTORY_ERROR_CODES`].
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:30:pub enum WorkingDirectoryErrorCode {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:40:impl WorkingDirectoryErrorCode {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:44:            Self::Invalid => WORKING_DIRECTORY_INVALID,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:45:            Self::NotFound => WORKING_DIRECTORY_NOT_FOUND,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:46:            Self::Unavailable => WORKING_DIRECTORY_UNAVAILABLE,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:53:            WORKING_DIRECTORY_INVALID => Some(Self::Invalid),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:54:            WORKING_DIRECTORY_NOT_FOUND => Some(Self::NotFound),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:55:            WORKING_DIRECTORY_UNAVAILABLE => Some(Self::Unavailable),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:68:    /// Error class name (`WorkingDirectoryError`, or `Error` for plain failures).
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:125:/// Working-directory failure carrying a stable [`WorkingDirectoryErrorCode`].
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:128:/// `WorkingDirectoryError`, exactly like the TypeScript subclass.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:129:pub struct WorkingDirectoryError;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:131:impl WorkingDirectoryError {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:134:    pub fn new(message: impl Into<String>, code: WorkingDirectoryErrorCode) -> HarnessError {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:135:        HarnessError::coded("WorkingDirectoryError", message, code.as_str())
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:138:    /// Route a harness error back to its working-directory code, when it is one.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:139:    pub fn code_of(error: &HarnessError) -> Option<WorkingDirectoryErrorCode> {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:140:        if error.name != "WorkingDirectoryError" {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/error.rs:143:        WorkingDirectoryErrorCode::parse(&error.code)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/facades.rs:16://! The `working-directory` projection fold itself is *not* a facade: this unit
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/facades.rs:81:    /// Entry kind; only `directory` satisfies working-directory validation.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/host_fs.rs:17:/// Local execution-world filesystem facade consumed by [`super::WorkingDirectoryService`].
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/host_fs.rs:21:/// required by the working-directory service contract.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:25:pub struct LiveWorkingDirectorySession {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:29:impl LiveWorkingDirectorySession {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:46:impl SessionFacade for LiveWorkingDirectorySession {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:83:pub struct LiveWorkingDirectoryAgent {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:85:    session: Arc<LiveWorkingDirectorySession>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:88:impl LiveWorkingDirectoryAgent {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:93:        let session = Arc::new(LiveWorkingDirectorySession::new(agent.session()));
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:108:impl From<Arc<Agent>> for LiveWorkingDirectoryAgent {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:114:impl AgentFacade for LiveWorkingDirectoryAgent {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:150:        let facade = LiveWorkingDirectoryAgent::new(agent.clone());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:167:        let facade = LiveWorkingDirectoryAgent::new(agent.clone());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:171:            .inject_user_message("directory changed", "working-directory")
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/live.rs:177:            Some(&Value::String("working-directory".into()))
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:2://! model context — the native Rust port of `packages/session/working-directory`.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:4://! - [`error`]: `WorkingDirectoryError` codes and the `HarnessError` base shape.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:8://! - [`projection`]: the `workingDirectory` projection fold this package owns,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:10://! - [`service`]: `WorkingDirectoryService` — `get`/`ensure`/`set`, per-session
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:1://! The `workingDirectory` Session projection owned by this package.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:6://! key: 'workingDirectory', stateVersion: 3
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:13://! Readers ignore the deprecated `working-directory/change` event: a Session
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:26:pub const WORKING_DIRECTORY_PROJECTION_KEY: &str = "workingDirectory";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:29:pub const WORKING_DIRECTORY_STATE_VERSION: u32 = 3;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:48:            "working-directory: projection state must be a string or null",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:53:            "working-directory: projection state must not be empty",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:58:            "working-directory: projection state must be absolute: {text:?}"
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:69:/// - every other event, including deprecated `working-directory/change`,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/projection.rs:74:pub fn fold_working_directory(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:1://! `WorkingDirectoryService`: one owner for each Session's directory and its
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:4://! Exact port of the oracle `packages/session/working-directory/src/index.ts`.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:7://! follow. Only Host operations move it, through [`WorkingDirectoryService::set`]
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:8://! or the recovery of [`WorkingDirectoryService::ensure`]. The
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:9://! `working-directory/change` events of a log written while the model could
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:21:use super::error::{HarnessError, WorkingDirectoryError, WorkingDirectoryErrorCode};
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:23:use super::projection::{fold_working_directory, is_absolute};
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:31:pub const WORKING_DIRECTORY_CONTEXT_NAME: &str = "working-directory:current";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:34:pub const WORKING_DIRECTORY_SOURCE_KIND: &str = "working-directory";
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:95:/// - when no `working-directory:current` contribution survives, a fresh one
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:103:/// [`WorkingDirectoryService::ensure`], then the remaining listeners, then
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:104:/// this reconciliation with [`WorkingDirectoryService::context_text`] of the
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:109:        .find(|entry| entry.name == WORKING_DIRECTORY_CONTEXT_NAME)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:114:                name: WORKING_DIRECTORY_CONTEXT_NAME.to_string(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:128:pub struct WorkingDirectoryConfig {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:175:pub struct WorkingDirectoryService {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:186:impl WorkingDirectoryService {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:192:        config: WorkingDirectoryConfig,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:201:                "working-directory: defaultDirectory must be absolute",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:256:    /// `working-directory service disposed` (`WORKING_DIRECTORY_UNAVAILABLE`),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:259:        self.lifecycle.abort(WorkingDirectoryError::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:260:            "working-directory service disposed",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:261:            WorkingDirectoryErrorCode::Unavailable,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:279:        fold_working_directory(session.header_cwd().as_deref(), &session.snapshot_events())
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:293:    /// state. Rejects with `WORKING_DIRECTORY_UNAVAILABLE` when the original
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:327:    /// committed directory. Rejects with `WORKING_DIRECTORY_INVALID` for an
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:328:    /// empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:387:            "working-directory: directory does not exist: {}; the current working directory {} is also unavailable",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:393:                WorkingDirectoryError::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:395:                    WorkingDirectoryErrorCode::Unavailable,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:411:            return Err(WorkingDirectoryError::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:412:                "working-directory: path must not be empty",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:413:                WorkingDirectoryErrorCode::Invalid,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:417:        let missing_message = format!("working-directory: directory does not exist: {}", js(&path));
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:420:                WorkingDirectoryError::new(missing_message, WorkingDirectoryErrorCode::NotFound)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:476:        if let Err(error) = agent.inject_user_message(&text, WORKING_DIRECTORY_SOURCE_KIND) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:478:                "working-directory: committed {}, but could not queue its notice: {}",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1://! Behavior tests ported from the oracle `tests/working-directory.spec.ts` and
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:14:use super::error::{HarnessError, WorkingDirectoryErrorCode};
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:19:use super::projection::{fold_working_directory, validate_directory_state};
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:21:    AssemblyContextEntry, WORKING_DIRECTORY_CONTEXT_NAME, WorkingDirectoryConfig,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:22:    WorkingDirectoryService, reconcile_assembly_contexts,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:116:                "working-directory test fs stat failed: {error}"
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:254:    service: Arc<WorkingDirectoryService>,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:277:fn launch(configure: impl FnOnce(&str) -> WorkingDirectoryConfig) -> Fixture {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:279:        "dsh-working-directory-test-{}-{}",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:295:    let service = WorkingDirectoryService::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:336:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:370:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:390:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:430:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:465:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:476:    assert_eq!(error.name, "WorkingDirectoryError");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:477:    assert_eq!(error.code, "WORKING_DIRECTORY_UNAVAILABLE");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:484:            "working-directory: directory does not exist: {}; the current working directory {} is also unavailable",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:501:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:509:    assert_eq!(error.name, "WorkingDirectoryError");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:510:    assert_eq!(error.code, "WORKING_DIRECTORY_NOT_FOUND");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:514:            "working-directory: directory does not exist: {}",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:524:    assert_eq!(error.name, "WorkingDirectoryError");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:525:    assert_eq!(error.code, "WORKING_DIRECTORY_INVALID");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:526:    assert_eq!(error.message, "working-directory: path must not be empty");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:551:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:574:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:592:    let result = WorkingDirectoryService::new(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:594:        WorkingDirectoryConfig {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:602:        "working-directory: defaultDirectory must be absolute"
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:608:    let fixture = launch(|root| WorkingDirectoryConfig {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:639:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:691:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:722:    assert_eq!(error.name, "WorkingDirectoryError");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:723:    assert_eq!(error.code, "WORKING_DIRECTORY_UNAVAILABLE");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:724:    assert_eq!(error.message, "working-directory service disposed");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:739:    assert_eq!(error.code, "WORKING_DIRECTORY_UNAVAILABLE");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:740:    assert_eq!(error.message, "working-directory service disposed");
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:745:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:789:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:805:            "working-directory: committed {}, but could not queue its notice: Error: inbox unavailable",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:830:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:857:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:896:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:929:            name: WORKING_DIRECTORY_CONTEXT_NAME.to_string(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:945:            name: WORKING_DIRECTORY_CONTEXT_NAME.to_string(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:961:            name: WORKING_DIRECTORY_CONTEXT_NAME.to_string(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:978:            type_: "working-directory/change".to_string(),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:992:        fold_working_directory(Some("/original"), &events),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:996:        fold_working_directory(Some("/original"), &[]),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:999:    assert_eq!(fold_working_directory(None, &[]), None);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1001:        fold_working_directory(None, &events[..1]),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1022:        super::error::WORKING_DIRECTORY_ERROR_CODES,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1024:            "WORKING_DIRECTORY_INVALID",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1025:            "WORKING_DIRECTORY_NOT_FOUND",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1026:            "WORKING_DIRECTORY_UNAVAILABLE",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1030:        WorkingDirectoryErrorCode::parse("WORKING_DIRECTORY_NOT_FOUND"),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1031:        Some(WorkingDirectoryErrorCode::NotFound)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1033:    assert_eq!(WorkingDirectoryErrorCode::parse("RATE_LIMIT"), None);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1042:    let fixture = launch(|_| WorkingDirectoryConfig::default());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1048:        fold_working_directory(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1056:        fold_working_directory(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/session/working-directory/src/units/u030c/tests.rs:1073:        fold_working_directory(

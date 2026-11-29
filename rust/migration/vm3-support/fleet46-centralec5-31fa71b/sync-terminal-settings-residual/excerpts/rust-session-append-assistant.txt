@@ -1,0 +1,22 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '1352,1372p'
+  1352	        };
+  1353	        if !buffer {
+  1354	            self.event_source.prepend(entries, has_more);
+  1355	        }
+  1356	    }
+  1357	
+  1358	    /// Append one stream-validated live event.
+  1359	    fn append_live(self: &Arc<Self>, entry: SessionWireEvent) -> bool {
+  1360	        let awaiting_first_turn = self.lock().first_prompt_pending_turn;
+  1361	        if entry.event_type == "turn/start" {
+  1362	            self.lock().first_prompt_pending_turn = false;
+  1363	        }
+  1364	        self.event_source
+  1365	            .append(SessionEventLikeEntry::Event(entry.clone()));
+  1366	        self.observe_submission_event(&entry);
+  1367	        awaiting_first_turn != self.lock().first_prompt_pending_turn
+  1368	    }
+  1369	
+  1370	    /// Observe durable acceptance and cancellation of submitted prompts.
+  1371	    fn observe_submission_event(self: &Arc<Self>, event: &SessionWireEvent) {
+  1372	        if self.lock().submission_settlements.is_empty() {

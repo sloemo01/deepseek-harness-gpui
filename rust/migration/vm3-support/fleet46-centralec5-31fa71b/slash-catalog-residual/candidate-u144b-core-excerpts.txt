@@ -1,0 +1,578 @@
+### u144b catalog icons/builtin face
+   125	        [self.chinese_token(), self.english_token()]
+   126	    }
+   127	}
+   128	
+   129	/// Menu glyph identities. These names mirror the oracle ui-primitives assets;
+   130	/// the render layer owns the concrete SVG/component type for its framework.
+   131	#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+   132	pub enum SlashCommandIcon {
+   133	    /// `IconGoalOutlineRegular`.
+   134	    GoalOutline,
+   135	    /// `IconPlanOutlineRegular`.
+   136	    PlanOutline,
+   137	    /// `IconPaperPlaneOutlineRegular`.
+   138	    PaperPlaneOutline,
+   139	    /// `IconCompactOutlineRegular`.
+   140	    CompactOutline,
+   141	    /// `PermissionIconFullAccessRegular`.
+   142	    PermissionFullAccess,
+   143	    /// `IconDownloadOutlineRegular`.
+   144	    DownloadOutline,
+   145	    /// `IconPaperclipOutlineRegular` (the client File contribution).
+   146	    PaperclipOutline,
+   147	    /// `IconDataOutlineRegular` (the client Model contribution).
+   148	    DataOutline,
+   149	}
+   150	
+   151	impl SlashCommandIcon {
+   152	    /// Oracle ui-primitives product icon asset where one exists. Permission is
+   153	    /// a permission-category glyph rather than a product asset and returns None.
+   154	    pub fn product_asset(self) -> Option<&'static str> {
+   155	        match self {
+   156	            Self::GoalOutline => Some("goal-outline"),
+   157	            Self::PlanOutline => Some("plan-outline"),
+   158	            Self::PaperPlaneOutline => Some("paper-plane-outline"),
+   159	            Self::CompactOutline => Some("compact-outline"),
+   160	            Self::PermissionFullAccess => None,
+   161	            Self::DownloadOutline => Some("download-outline"),
+   162	            Self::PaperclipOutline => Some("paperclip-outline"),
+   163	            Self::DataOutline => Some("data-outline"),
+   164	        }
+   165	    }
+   166	}
+   167	
+   168	/// Exact command-namespace dictionary lookup. Keys are the oracle keys such as
+   169	/// `label.goal`, `description.plan`, `token.compact`, and `section.add`.
+   170	pub fn command_text(locale: CommandLocale, key: &str) -> Option<&'static str> {
+   480	/// Localized menu face of one built-in command.
+   481	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   482	pub struct BuiltinCommandFace {
+   483	    /// Menu row title.
+   484	    pub label: &'static str,
+   485	    /// Menu row description.
+   486	    pub description: &'static str,
+   487	    /// Menu-picked claim spelling.
+   488	    pub token: &'static str,
+   489	    /// Oracle glyph identity.
+   490	    pub icon: SlashCommandIcon,
+   491	}
+   492	
+   493	/// Resolve the localized built-in face.
+   494	pub fn builtin_face(command: BuiltinCommand, locale: CommandLocale) -> BuiltinCommandFace {
+   495	    BuiltinCommandFace {
+   496	        label: localized(locale, "label", command),
+   497	        description: localized(locale, "description", command),
+   498	        token: localized(locale, "token", command),
+   499	        icon: match command {
+   500	            BuiltinCommand::Goal => SlashCommandIcon::GoalOutline,
+   501	            BuiltinCommand::Plan => SlashCommandIcon::PlanOutline,
+   502	            BuiltinCommand::Feedback => SlashCommandIcon::PaperPlaneOutline,
+   503	            BuiltinCommand::Compact => SlashCommandIcon::CompactOutline,
+   504	            BuiltinCommand::Permission => SlashCommandIcon::PermissionFullAccess,
+   505	            BuiltinCommand::Export => SlashCommandIcon::DownloadOutline,
+   506	        },
+   507	    }
+   508	}
+   509	
+   510	/// The two empty-query section headings in oracle order.
+   511	pub fn section_labels(locale: CommandLocale) -> (&'static str, &'static str) {
+   512	    (
+   513	        command_text(locale, "section.add").expect("generated dictionary"),
+   514	        command_text(locale, "section.commands").expect("generated dictionary"),
+   515	    )
+   516	}
+   517	
+   518	/// Format the composer refusal for attachments, replacing the oracle `{command}` parameter.
+   519	pub fn attachments_unsupported(locale: CommandLocale, command: &str) -> String {
+   520	    command_text(locale, "notice.attachmentsUnsupported")
+   521	        .expect("generated dictionary")
+   522	        .replace("{command}", command)
+   523	}
+   524	
+   525	#[cfg(test)]
+   526	mod tests {
+   527	    use super::*;
+   528	
+   529	    #[test]
+   530	    fn shipped_dictionaries_cover_every_key_and_exact_primary_faces() {
+   531	        for locale in [
+   532	            CommandLocale::Zh,
+   533	            CommandLocale::En,
+   534	            CommandLocale::Ja,
+   535	            CommandLocale::Es,
+### u144b mod contribution rows
+   540	    PopupSelect(Rc<dyn PopupSelectBehavior>),
+   541	    /// Bare client-side action.
+   542	    Action(Rc<dyn Fn(&ClientSessionContext)>),
+   543	}
+   544	
+   545	/// One client-owned slash command contribution.
+   546	#[derive(Clone)]
+   547	pub struct CommandContribution {
+   548	    /// Command name without slash.
+   549	    pub name: String,
+   550	    /// Localized row title producer.
+   551	    pub label: Option<Rc<dyn Fn() -> String>>,
+   552	    /// Localized row description producer.
+   553	    pub description: Option<Rc<dyn Fn() -> String>>,
+   554	    /// Menu row glyph identity. Framework renderers resolve it to their exact icon asset.
+   555	    pub icon: Option<catalog::SlashCommandIcon>,
+   556	    /// Availability filter.
+   557	    pub available: Rc<dyn Fn(&ClientSessionContext) -> bool>,
+   558	    /// Behavior.
+   559	    pub ui: CommandUiSpec,
+   560	}
+   561	
+   562	/// Bare-invocation decoration for one host command.
+   563	#[derive(Clone)]
+   564	pub struct CommandDecoration {
+   565	    /// Host command name without slash.
+   566	    pub name: String,
+   567	    /// Availability filter.
+   568	    pub available: Rc<dyn Fn(&ClientSessionContext) -> bool>,
+   569	    /// Behavior.
+   570	    pub ui: CommandUiSpec,
+   571	}
+   572	
+   573	/// Registration duplicate error.
+   574	#[derive(Clone, Debug, Eq, PartialEq)]
+   575	pub struct CommandRegistrationError(pub String);
+   576	
+   577	/// Client command registry. Registration order is preserved; duplicate names fail loud.
+   578	#[derive(Default)]
+   579	pub struct CommandUiRegistry {
+   580	    contributions: BTreeMap<String, CommandContribution>,
+   581	    contribution_order: Vec<String>,
+   582	    decorations: BTreeMap<String, CommandDecoration>,
+   583	}
+   584	
+   585	impl CommandUiRegistry {
+   586	    /// Register one contribution.
+   587	    pub fn register(
+   588	        &mut self,
+   589	        contribution: CommandContribution,
+   590	    ) -> Result<(), CommandRegistrationError> {
+   591	        if self.contributions.contains_key(&contribution.name) {
+   592	            return Err(CommandRegistrationError(format!(
+   593	                "ui-commands: contribution /{} is already registered",
+   594	                contribution.name
+   595	            )));
+   596	        }
+   597	        self.contribution_order.push(contribution.name.clone());
+   598	        self.contributions
+   599	            .insert(contribution.name.clone(), contribution);
+   600	        Ok(())
+   601	    }
+   602	
+   603	    /// Remove one contribution by name.
+   604	    pub fn unregister(&mut self, name: &str) -> bool {
+   605	        let removed = self.contributions.remove(name).is_some();
+   606	        if removed {
+   607	            self.contribution_order.retain(|key| key != name);
+   608	        }
+   609	        removed
+   610	    }
+   611	
+   612	    /// Available contributions in registration order, matching the oracle Map iteration.
+   613	    pub fn contributions<'a>(
+   614	        &'a self,
+   615	        session: &'a ClientSessionContext,
+   616	    ) -> impl Iterator<Item = &'a CommandContribution> {
+   617	        self.contribution_order.iter().filter_map(move |name| {
+   618	            self.contributions
+   619	                .get(name)
+   620	                .filter(|contribution| (contribution.available)(session))
+   621	        })
+   622	    }
+   623	
+   624	    /// Hang a decoration on a host command.
+   625	    pub fn decorate(
+   626	        &mut self,
+   627	        decoration: CommandDecoration,
+   628	    ) -> Result<(), CommandRegistrationError> {
+   629	        if self.decorations.contains_key(&decoration.name) {
+   630	            return Err(CommandRegistrationError(format!(
+   631	                "ui-commands: decoration /{} is already registered",
+   632	                decoration.name
+   633	            )));
+   634	        }
+   635	        self.decorations.insert(decoration.name.clone(), decoration);
+   636	        Ok(())
+   637	    }
+   638	
+   639	    /// Remove one decoration by name.
+   640	    pub fn undecorate(&mut self, name: &str) -> bool {
+   641	        self.decorations.remove(name).is_some()
+   642	    }
+   643	
+   644	    /// Read a contribution.
+   645	    pub fn contribution(&self, name: &str) -> Option<&CommandContribution> {
+   646	        self.contributions.get(name)
+   647	    }
+   648	
+   649	    /// Read a decoration.
+   650	    pub fn decoration(&self, name: &str) -> Option<&CommandDecoration> {
+   651	        self.decorations.get(name)
+   652	    }
+   653	
+   654	    /// Rows for available client contributions in registration order,
+   655	    /// for composition after the host catalog.
+   656	    pub fn contribution_rows(&self, session: &ClientSessionContext) -> Vec<InputTriggerCandidate> {
+   657	        self.contributions(session)
+   658	            .map(|contribution| InputTriggerCandidate {
+   659	                name: contribution.name.clone(),
+   660	                label: contribution.label.as_ref().map(|label| label()),
+   661	                description: contribution
+   662	                    .description
+   663	                    .as_ref()
+   664	                    .map(|description| description()),
+   665	                icon: None,
+   666	                hint: None,
+   667	                section: None,
+   668	                value: None,
+   669	                drill: false,
+   670	            })
+### u144b surface rows/icons
+   130	}
+   131	
+   132	/// Candidate synthesis failure: a client contribution shadowed a host command.
+   133	#[derive(Clone, Debug, Eq, PartialEq)]
+   134	pub struct CandidateCollision(pub String);
+   135	
+   136	/// Menu candidates: host catalog plus contribution availability, built-in rows
+   137	/// localized through `face`, position filtering, then sections for an empty
+   138	/// query or the shared search filter over name and label for a typed one.
+   139	/// Descriptions stay unmatched, exactly as the oracle source indexes them.
+   140	///
+   141	/// * `face` resolves the localized face of one built-in row by catalog name.
+   142	/// * `add_label`/`commands_label` are the localized section headings.
+   143	pub fn candidates(
+   144	    catalog: &[HostDescriptor],
+   145	    registry: &CommandUiRegistry,
+   146	    session: &ClientSessionContext,
+   147	    query: &str,
+   148	    position: TriggerPosition,
+   149	    face: &dyn Fn(&HostDescriptor) -> Option<BuiltinFace>,
+   150	    add_label: &str,
+   151	    commands_label: &str,
+   152	) -> Result<Vec<InputTriggerCandidate>, CandidateCollision> {
+   153	    let mut rows: Vec<InputTriggerCandidate> = Vec::new();
+   154	    let mut seen = std::collections::HashSet::new();
+   155	    for descriptor in catalog {
+   156	        seen.insert(descriptor.name.clone());
+   157	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+   158	        if let Some(face) = face(descriptor) {
+   159	            row.label = Some(face.label);
+   160	            row.description = Some(face.description);
+   161	        } else {
+   162	            row.description = descriptor.description.clone();
+   163	        }
+   164	        if let Some(input) = &descriptor.input {
+   165	            row.hint = input.hint.clone();
+   166	        }
+   167	        rows.push(row);
+   168	    }
+   169	    for contribution in registry.contributions(session) {
+   170	        if seen.contains(&contribution.name) {
+   171	            return Err(CandidateCollision(format!(
+   172	                "ui-commands: contribution /{} collides with a host command",
+   173	                contribution.name
+   174	            )));
+   175	        }
+   176	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+   177	        row.label = contribution.label.as_ref().map(|label| label());
+   178	        row.description = contribution
+   179	            .description
+   180	            .as_ref()
+   181	            .map(|description| description());
+   182	        rows.push(row);
+   183	    }
+   184	    let visible: Vec<InputTriggerCandidate> = rows
+   185	        .into_iter()
+   186	        .filter(|row| position == TriggerPosition::Leading || row.hint.is_none())
+   187	        .collect();
+   188	    if query.is_empty() {
+   189	        return Ok(section_rows(&visible, add_label, commands_label));
+   190	    }
+   191	    let index = TextSearchIndex::new(visible, |row: &InputTriggerCandidate| SearchKeys {
+   192	        fuzzy: vec![Some(row.name.clone()), row.label.clone()],
+   193	        substring: Vec::new(),
+   194	    });
+   195	    Ok(index.search(query).into_iter().cloned().collect())
+   196	}
+   197	
+   198	/// A menu row plus the render metadata the serializable input-trigger model
+   199	/// cannot carry. Framework mounts render `icon` through their exact icon set.
+   200	#[derive(Clone, Debug, Eq, PartialEq)]
+   201	pub struct CommandCandidate {
+   202	    /// Oracle input-trigger candidate fields.
+   203	    pub row: InputTriggerCandidate,
+   204	    /// Oracle glyph identity for built-in rows and icon-bearing contributions.
+   205	    pub icon: Option<SlashCommandIcon>,
+   206	    /// First-party capability when this is a host row with a stable definition id.
+   207	    pub builtin: Option<BuiltinCommand>,
+   208	    /// Whether the row came from the Host catalog or a client contribution.
+   209	    pub host: bool,
+   210	}
+   211	
+   212	fn section_details(
+   213	    rows: Vec<CommandCandidate>,
+   214	    add_label: &str,
+   215	    commands_label: &str,
+   216	) -> Vec<CommandCandidate> {
+   217	    let candidates = rows
+   218	        .iter()
+   219	        .map(|detail| detail.row.clone())
+   220	        .collect::<Vec<_>>();
+   221	    let sectioned = section_rows(&candidates, add_label, commands_label);
+   222	    let mut remaining = rows;
+   223	    sectioned
+   224	        .into_iter()
+   225	        .filter_map(|row| {
+   226	            let index = remaining
+   227	                .iter()
+   228	                .position(|detail| detail.row.name == row.name)?;
+   229	            let mut detail = remaining.remove(index);
+   230	            detail.row = row;
+   231	            Some(detail)
+   232	        })
+   233	        .collect()
+   234	}
+   235	
+   236	/// Fully localized oracle menu candidates with icon metadata. This is the
+   237	/// browser/GPUI mount-facing form of `candidates`: host rows use their
+   238	/// definition-id face rather than their possibly shadowed spelling, available
+   239	/// contributions follow registration order, leading-input rows are leading-only,
+   240	/// an empty query receives Add/Commands sections in usage order, and a typed
+   241	/// query is ranked flat by the shared text-search index over only name+label.
+   242	pub fn candidates_detailed(
+   243	    catalog: &[HostDescriptor],
+   244	    registry: &CommandUiRegistry,
+   245	    session: &ClientSessionContext,
+   246	    query: &str,
+   247	    position: TriggerPosition,
+   248	    locale: CommandLocale,
+   249	) -> Result<Vec<CommandCandidate>, CandidateCollision> {
+   250	    let mut rows: Vec<CommandCandidate> = Vec::new();
+   251	    let mut seen = std::collections::HashSet::new();
+   252	    for descriptor in catalog {
+   253	        seen.insert(descriptor.name.clone());
+   254	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+   255	        let builtin = builtin_command_name(descriptor);
+   256	        let mut icon = None;
+   257	        if let Some(builtin) = builtin {
+   258	            let face = builtin_face(builtin, locale);
+   259	            row.label = Some(face.label.to_string());
+   260	            row.description = Some(face.description.to_string());
+   261	            icon = Some(face.icon);
+   262	        } else {
+   263	            row.description = descriptor.description.clone();
+   264	        }
+   265	        if let Some(input) = &descriptor.input {
+   266	            row.hint = input.hint.clone();
+   267	        }
+   268	        rows.push(CommandCandidate {
+   269	            row,
+   270	            icon,
+   271	            builtin,
+   272	            host: true,
+   273	        });
+   274	    }
+   275	    for contribution in registry.contributions(session) {
+   276	        if seen.contains(&contribution.name) {
+   277	            return Err(CandidateCollision(format!(
+   278	                "ui-commands: contribution /{} collides with a host command",
+   279	                contribution.name
+   280	            )));
+   281	        }
+   282	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+   283	        row.label = contribution.label.as_ref().map(|label| label());
+   284	        row.description = contribution
+   285	            .description
+   286	            .as_ref()
+   287	            .map(|description| description());
+   288	        rows.push(CommandCandidate {
+   289	            row,
+   290	            icon: contribution.icon,
+### u144b popup filtering
+     1	use std::rc::Rc;
+     2	
+     3	#[derive(Clone, Debug, PartialEq, Eq)]
+     4	pub struct Group {
+     5	    pub name: String,
+     6	    pub label: String,
+     7	}
+     8	
+     9	#[derive(Clone, Debug, PartialEq, Eq)]
+    10	pub struct Confirmation {
+    11	    pub title: String,
+    12	    pub description: String,
+    13	    pub acknowledge_label: String,
+    14	    pub cancel_label: String,
+    15	    pub confirm_label: String,
+    16	}
+    17	
+    18	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+    19	pub struct OptionRow {
+    20	    pub id: String,
+    21	    pub label: String,
+    22	    pub badge: Option<String>,
+    23	    pub detail: Option<String>,
+    24	    pub group: Option<Group>,
+    25	    pub active: bool,
+    26	    pub confirmation: Option<Confirmation>,
+    27	}
+    28	
+    29	#[derive(Clone, Debug, PartialEq, Eq)]
+    30	pub struct SearchLabels {
+    31	    pub placeholder: String,
+    32	    pub empty: String,
+    33	    pub no_results: String,
+    34	}
+    35	
+    36	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    37	pub enum Loading {
+    38	    Pending,
+    39	    Ready,
+    40	    Failed,
+    41	}
+    42	
+    43	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    44	pub struct Opening(u64);
+    45	
+    46	pub struct Load<C> {
+    47	    pub opening: Opening,
+    48	    pub context: Rc<C>,
+    49	}
+    50	
+    51	pub struct Select<C> {
+    52	    pub opening: Opening,
+    53	    pub row: OptionRow,
+    54	    pub context: Rc<C>,
+    55	}
+    56	
+    57	pub trait Search {
+    58	    fn rank(&self, rows: &[&OptionRow], query: &str) -> Vec<usize>;
+    59	}
+    60	
+    61	pub struct Panel<C, Token> {
+    62	    opening: Opening,
+    63	    context: Rc<C>,
+    64	    token: Token,
+    65	    pub command: String,
+    66	    pub search_labels: Option<SearchLabels>,
+    67	    pub loading: Loading,
+    68	    pub search: String,
+    69	    pub highlight: usize,
+    70	    pub submitting: bool,
+    71	    pub confirming: Option<OptionRow>,
+    72	    pub acknowledged: bool,
+    73	    pub error: Option<String>,
+    74	    options: Vec<OptionRow>,
+    75	}
+    76	
+    77	pub struct Popup<C, Token, S> {
+    78	    sequence: u64,
+    79	    panel: Option<Panel<C, Token>>,
+    80	    search: S,
+    81	}
+    82	
+    83	impl<C, Token, S: Search> Popup<C, Token, S> {
+    84	    pub fn new(search: S) -> Self {
+    85	        Self {
+    86	            sequence: 0,
+    87	            panel: None,
+    88	            search,
+    89	        }
+    90	    }
+    91	
+    92	    pub fn panel(&self) -> Option<&Panel<C, Token>> {
+    93	        self.panel.as_ref()
+    94	    }
+    95	
+    96	    pub fn open(
+    97	        &mut self,
+    98	        command: String,
+    99	        context: C,
+   100	        token: Token,
+   101	        labels: Option<SearchLabels>,
+   102	    ) -> (Option<Opening>, Load<C>) {
+   103	        self.sequence += 1;
+   104	        let opening = Opening(self.sequence);
+   105	        let context = Rc::new(context);
+   106	        let previous = self
+   107	            .panel
+   108	            .replace(Panel {
+   109	                opening,
+   110	                context: context.clone(),
+   111	                token,
+   112	                command,
+   113	                search_labels: labels,
+   114	                loading: Loading::Pending,
+   115	                search: String::new(),
+   116	                highlight: 0,
+   117	                submitting: false,
+   118	                confirming: None,
+   119	                acknowledged: false,
+   120	                error: None,
+   121	                options: Vec::new(),
+   122	            })
+   123	            .map(|panel| panel.opening);
+   124	        (previous, Load { opening, context })
+   125	    }
+   126	
+   127	    pub fn dismiss(&mut self) -> Option<Opening> {
+   128	        self.panel.take().map(|panel| panel.opening)
+   129	    }
+   130	
+   131	    pub fn loaded(&mut self, opening: Opening, result: Result<Vec<OptionRow>, String>) {
+   132	        let Some(panel) = self
+   133	            .panel
+   134	            .as_mut()
+   135	            .filter(|panel| panel.opening == opening && panel.loading == Loading::Pending)
+   136	        else {
+   137	            return;
+   138	        };
+   139	        match result {
+   140	            Ok(rows) => {
+   141	                panel.loading = Loading::Ready;
+   142	                panel.options = rows;
+   143	                panel.highlight = visible(&panel.options, &panel.search, &self.search)
+   144	                    .iter()
+   145	                    .position(|row| row.active)
+   146	                    .unwrap_or(0);
+   147	            }
+   148	            Err(error) => {
+   149	                panel.loading = Loading::Failed;
+   150	                panel.error = Some(error);
+   151	                panel.options.clear();
+   152	                panel.highlight = 0;
+   153	            }
+   154	        }
+   155	    }
+   156	
+   157	    pub fn retry(&mut self) -> Option<Load<C>> {
+   158	        let panel = self.panel.as_mut()?;
+   159	        if panel.loading != Loading::Failed {
+   160	            return None;
+   161	        }
+   162	        panel.loading = Loading::Pending;
+   163	        panel.error = None;
+   164	        Some(Load {
+   165	            opening: panel.opening,
+   166	            context: panel.context.clone(),
+   167	        })
+   168	    }
+   169	
+   170	    pub fn search(&mut self, query: String) {
+   171	        if let Some(panel) = self.panel.as_mut()
+   172	            && !panel.submitting
+   173	            && panel.confirming.is_none()
+   174	            && query != panel.search
+   175	        {
+   176	            panel.search = query;
+   177	            panel.highlight = 0;
+   178	        }
+   179	    }
+   180	

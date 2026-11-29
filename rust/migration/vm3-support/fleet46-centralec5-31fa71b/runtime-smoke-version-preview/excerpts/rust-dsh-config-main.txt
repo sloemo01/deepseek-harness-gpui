@@ -1,0 +1,85 @@
+=== rust/apps/dsh/src/config.rs lines 71-115 ===
+    71	    let mut profile = None;
+    72	    let mut overlays = Vec::new();
+    73	    let mut index = 0;
+    74	    while index < args.len() {
+    75	        match args[index].as_str() {
+    76	            "--profile" if profile.is_none() => {
+    77	                index += 1;
+    78	                let name = args
+    79	                    .get(index)
+    80	                    .ok_or_else(|| anyhow::anyhow!("--profile needs a name"))?;
+    81	                anyhow::ensure!(!name.is_empty(), "--profile needs a name");
+    82	                profile = Some(name.clone());
+    83	            }
+    84	            "--patch" => {
+    85	                index += 1;
+    86	                let path = args
+    87	                    .get(index)
+    88	                    .ok_or_else(|| anyhow::anyhow!("--patch needs a path"))?;
+    89	                anyhow::ensure!(!path.is_empty(), "--patch needs a path");
+    90	                overlays.push(PathBuf::from(path));
+    91	            }
+    92	            "-h" | "--help" if profile.is_none() && args.len() == 1 => {
+    93	                return Ok(Command::Help);
+    94	            }
+    95	            token if profile.is_none() && !token.starts_with('-') => {
+    96	                profile = Some(token.to_owned());
+    97	            }
+    98	            _ => break,
+    99	        }
+   100	        index += 1;
+   101	    }
+   102	    let profile =
+   103	        profile.ok_or_else(|| anyhow::anyhow!("--profile <name> is required\n{USAGE}"))?;
+   104	    anyhow::ensure!(
+   105	        !profile.eq_ignore_ascii_case("desktop"),
+   106	        "profile \"desktop\" is managed exclusively by the native desktop application"
+   107	    );
+   108	    anyhow::ensure!(
+   109	        matches!(profile.as_str(), "web" | "headless"),
+   110	        "profile {profile:?} is not supported by the Rust Host yet"
+   111	    );
+   112	    Ok(Command::Serve {
+   113	        profile,
+   114	        args: args[index..].to_vec(),
+   115	        overlays,
+
+=== rust/apps/dsh/src/main.rs lines 25-49 ===
+    25	#[tokio::main]
+    26	async fn main() -> anyhow::Result<ExitCode> {
+    27	    match config::parse(std::env::args().skip(1))? {
+    28	        config::Command::Help => {
+    29	            println!("{}", config::USAGE);
+    30	            Ok(ExitCode::SUCCESS)
+    31	        }
+    32	        config::Command::Serve {
+    33	            profile,
+    34	            args,
+    35	            overlays,
+    36	        } => serve_web(profile, args, overlays).await,
+    37	        config::Command::Plugin { profile, args } => run_plugin(profile, args).await,
+    38	        config::Command::DesktopHost {
+    39	            runtime_dir,
+    40	            project_dir,
+    41	        } => {
+    42	            init_tracing();
+    43	            #[cfg(unix)]
+    44	            return desktop::run(Signals::install()?, runtime_dir, project_dir).await;
+    45	            #[cfg(not(unix))]
+    46	            anyhow::bail!("desktop-host is not supported on this platform");
+    47	        }
+    48	    }
+    49	}
+
+=== rust/apps/dsh/Cargo.toml lines 1-10 ===
+     1	[package]
+     2	name = "dsh"
+     3	version = "0.0.0"
+     4	edition = "2024"
+     5	license = "MIT"
+     6	publish = false
+     7	
+     8	[[bin]]
+     9	name = "dsh"
+    10	path = "src/main.rs"

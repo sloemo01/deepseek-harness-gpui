@@ -1,0 +1,53 @@
+{
+  "comparison": "94dca89161d346718661593dcac0d0b06be36273..31fa71b4669701467269b310d760e99e69779a77",
+  "files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate_sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+      "byte_identical_to_fleet45_candidate": false,
+      "fleet45_bytes": 945861,
+      "candidate_bytes": 951951
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+      "fleet45_sha256": "3c63e1f4e6ae5627712138027a1fbb1fd15a4d27c2c1ab9cbf7fa507ba38e433",
+      "candidate_sha256": "3c63e1f4e6ae5627712138027a1fbb1fd15a4d27c2c1ab9cbf7fa507ba38e433",
+      "byte_identical_to_fleet45_candidate": true,
+      "fleet45_bytes": 27792,
+      "candidate_bytes": 27792
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+      "fleet45_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "byte_identical_to_fleet45_candidate": true,
+      "fleet45_bytes": 40307,
+      "candidate_bytes": 40307
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+      "fleet45_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "byte_identical_to_fleet45_candidate": true,
+      "fleet45_bytes": 15476,
+      "candidate_bytes": 15476
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+      "fleet45_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "byte_identical_to_fleet45_candidate": true,
+      "fleet45_bytes": 14581,
+      "candidate_bytes": 14581
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+      "fleet45_sha256": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "candidate_sha256": "88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113",
+      "byte_identical_to_fleet45_candidate": true,
+      "fleet45_bytes": 39149,
+      "candidate_bytes": 39149
+    }
+  ]
+}

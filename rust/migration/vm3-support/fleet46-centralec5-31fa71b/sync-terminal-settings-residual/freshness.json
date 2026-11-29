@@ -1,0 +1,35 @@
+{
+  "verified_at_utc": "2026-11-29T06:38:15.697363Z",
+  "manifest_path": "/Users/devin/dsh-fleet46-runtime/build-manifest.json",
+  "manifest_candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "candidate_exact_match": true,
+  "manifest_validation_head": "31fa71b4669701467269b310d760e99e69779a77",
+  "manifest_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "binaries": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+      "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+      "sha256_matches_manifest": true,
+      "size": 60176688,
+      "size_matches_manifest": true,
+      "mtime_epoch": 1795933727.2208188,
+      "mtime_utc": "2026-11-29T06:28:47.220819Z",
+      "manifest_mtime": "2026-11-29T06:28:47.220819+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+      "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+      "sha256_matches_manifest": true,
+      "size": 58968816,
+      "size_matches_manifest": true,
+      "mtime_epoch": 1795933727.2799425,
+      "mtime_utc": "2026-11-29T06:28:47.279943Z",
+      "manifest_mtime": "2026-11-29T06:28:47.279943+00:00"
+    }
+  },
+  "runtime_lock_path": "/tmp/dsh46-runtime-lock",
+  "runtime_lock_status": "present-owned-by-another-lane-at-2026-11-29T06:37:31Z; not acquired, not stolen",
+  "runtime_launch_time_utc": null,
+  "screenshot_time_utc": null,
+  "runtime_not_run_reason": "static-only validation: decisive exact-source oracle mismatches remained; no dsh/dsh-gpui/app process launched"
+}

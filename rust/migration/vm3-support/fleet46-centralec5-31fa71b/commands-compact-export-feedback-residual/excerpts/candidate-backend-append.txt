@@ -1,0 +1,70 @@
+--- rust/apps/web/src/backend.rs:2564-2632 at 31fa71b4669701467269b310d760e99e69779a77 ---
+2564: struct BackendCommandSessionLog {
+2565:     agent: Arc<dsh_core_agent::Agent>,
+2566: }
+2567: 
+2568: impl BackendCommandSessionLog {
+2569:     fn append(&self, kind: &str, data: serde_json::Value) -> Result<u64, CommandLogError> {
+2570:         self.agent
+2571:             .append_event(kind, data)
+2572:             .map(|event| event.seq.get())
+2573:             .map_err(|error| CommandLogError(format!("command session append failed: {error}")))
+2574:     }
+2575: }
+2576: 
+2577: impl CommandSessionLog for BackendCommandSessionLog {
+2578:     fn append_command_run(
+2579:         &self,
+2580:         event: dsh_interaction_commands::units::u007c::CommandRunEvent,
+2581:     ) -> Result<(), CommandLogError> {
+2582:         self.append(
+2583:             "command/run",
+2584:             serde_json::to_value(event).unwrap_or(Value::Null),
+2585:         )
+2586:         .map(|_| ())
+2587:     }
+2588: 
+2589:     fn append_command_done(
+2590:         &self,
+2591:         event: dsh_interaction_commands::units::u007c::CommandDoneEvent,
+2592:     ) -> Result<(), CommandLogError> {
+2593:         self.append(
+2594:             "command/done",
+2595:             serde_json::to_value(event).unwrap_or(Value::Null),
+2596:         )
+2597:         .map(|_| ())
+2598:     }
+2599: }
+2600: 
+2601: struct BackendCommandAgent {
+2602:     agent: Arc<dsh_core_agent::Agent>,
+2603:     log: Arc<BackendCommandSessionLog>,
+2604: }
+2605: 
+2606: impl BackendCommandAgent {
+2607:     fn new(agent: Arc<dsh_core_agent::Agent>) -> Self {
+2608:         let log = Arc::new(BackendCommandSessionLog {
+2609:             agent: agent.clone(),
+2610:         });
+2611:         Self { agent, log }
+2612:     }
+2613: }
+2614: 
+2615: impl CommandAgent for BackendCommandAgent {
+2616:     fn scope_key(&self) -> CommandScopeKey {
+2617:         CommandScopeKey::new(self.agent.scope_key().id().to_string())
+2618:     }
+2619: 
+2620:     fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+2621:         self.log.clone()
+2622:     }
+2623: 
+2624:     fn append_session_event(
+2625:         &self,
+2626:         kind: &str,
+2627:         data: serde_json::Value,
+2628:     ) -> Result<u64, CommandLogError> {
+2629:         self.log.append(kind, data)
+2630:     }
+2631: 
+2632:     fn session_id(&self) -> Option<String> {

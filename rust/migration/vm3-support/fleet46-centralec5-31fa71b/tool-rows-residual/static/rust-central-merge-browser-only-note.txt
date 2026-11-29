@@ -1,0 +1,102 @@
+     1	//! Browser-consumable transcript detail surfaces.
+     2	//!
+     3	//! This module is the exact oracle-derived view-model and SSR tree owner for
+     4	//! the two browser transcript detail surfaces:
+     5	//!
+     6	//! 1. Bash/shell tool detail rows (`ui-tool/toolviews/bash-sample.tsx` over
+     7	//!    `ui-primitives/TerminalBlock.tsx`): terminal-style card display, Copy
+     8	//!    control, Inspect action, oracle expanded/collapsed behavior, and the
+     9	//!    bounded IN/OUT fallback exactly where the oracle retains it (execution
+    10	//!    errors, persistent shells, spill previews, background launches).
+    11	//! 2. Transcript message action chrome
+    12	//!    (`ui-chat/chat/MessageIconActions.tsx` with the message-feedback
+    13	//!    Like/Dislike pair): copy/branch/like/dislike actions and the exact
+    14	//!    date-aware clock positioning for user (`clock="start"`) and assistant
+    15	//!    turn-tail (`clock="end"`) rows.
+    16	//!
+    17	//! Everything here is renderer-independent data plus `BrowserViewNode` trees;
+    18	//! the browser mount lane lowers the trees, binds the documented
+    19	//! `data-action` gestures, and installs [`BASH_DETAIL_CSS`] /
+    20	//! [`MESSAGE_ACTIONS_CSS`] beside the shell stylesheet. GPUI rendering is
+    21	//! untouched: the native adapters continue to consume the same pure models in
+    22	//! `dsh-client-ui-tool` directly.
+    23	
+    24	use dsh_client_ui_primitives::units::u129b::terminal::{
+    25	    TerminalSnapshot, head_tail_cap, prompt_label, run_state, status_text, visible_terminal_lines,
+    26	};
+    27	use dsh_client_ui_tool::units::u127a::{
+    28	    RunningPhase, RunningToolCall, ToolArgs, ToolCallBlock, ToolCallHead, ToolContentBlock,
+    29	    ToolResultNode, format_tool_body, terminal_card_model, terminal_exit_label, terminal_failed,
+    30	};
+    31	use dsh_client_ui_tool::units::u127d::terminal::{
+    32	    is_background_shell_call, is_settled_persistent_shell_call, is_spilled_shell_call,
+    33	};
+    34	use serde_json::Value;
+
+--- leptos browser-only usage ---
+   317	        _ => "Tool",
+   318	    }
+   319	}
+   320	
+   321	/// Whether the oracle seats this tool in the keyed bash terminal row.
+   322	pub fn is_shell_row_tool(name: &str) -> bool {
+   323	    matches!(name, "bash" | "pwsh" | "terminal_send")
+   324	}
+   325	
+   326	fn flatten_result_text(content: &[Value]) -> String {
+   327	    let mut parts = Vec::new();
+   328	    for part in content {
+   329	        if part.get("type").and_then(Value::as_str) == Some("text") {
+   330	            if let Some(text) = part.get("text").and_then(Value::as_str) {
+   331	                parts.push(text.to_owned());
+   332	            }
+   333	        }
+   334	    }
+   335	    parts.join("\n")
+   336	}
+   337	
+   338	/// Render one recursive tool call. PTC child dispatches use the same component,
+   339	/// preserving the oracle tree rather than flattening process state.
+   340	pub fn tool_call_component(call: &BrowserToolCall) -> BrowserViewNode {
+   341	    if is_shell_row_tool(&call.name) {
+   342	        let input = crate::browser_detail::BashRowInput {
+   343	            call_id: call.call_id.clone(),
+   344	            parent_call_id: call.parent_call_id.clone(),
+   345	            name: call.name.clone(),
+   346	            arguments: if call.args_raw.is_empty() {
+   347	                call.call
+   348	                    .as_ref()
+   349	                    .map(|head| head.args_raw.clone())
+   350	                    .unwrap_or_default()
+   351	            } else {
+   352	                call.args_raw.clone()
+   353	            },
+   354	            result_text: flatten_result_text(&call.result_content),
+   355	            is_error: call.is_error,
+   356	            phase: call.phase.clone(),
+   357	            meta: call.meta.clone(),
+   358	            session_cwd: None,
+   359	        };
+   360	        let view = crate::browser_detail::bash_row_view(&input);
+   361	        let mut row = crate::browser_detail::bash_row_component(&view, false, true);
+   362	        if !call.sub_calls.is_empty() {
+   363	            row = row.child(
+   364	                BrowserViewNode::element("div")
+   365	                    .attr("class", "dsh-chat-tool-subcalls")
+   366	                    .children(call.sub_calls.iter().map(tool_call_component)),
+   367	            );
+   368	        }
+   369	        return BrowserViewNode::element("div")
+   370	            .key(format!("tool-call:{}", call.call_id))
+   371	            .attr("class", "bsh-seat")
+   372	            .attr("data-call-id", call.call_id.clone())
+   373	            .child(row);
+   374	    }
+   375	    return tool_call_component_generic(call);
+   376	}
+   377	
+   378	/// Pre-keyed-row generic tool tree (IN/OUT fallback for non-shell tools).
+   379	pub fn tool_call_component_generic(call: &BrowserToolCall) -> BrowserViewNode {
+   380	    let mut children = vec![
+   381	        BrowserViewNode::element("summary")
+   382	            .attr("class", "dsh-chat-tool-summary")

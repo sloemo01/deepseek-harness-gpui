@@ -1,0 +1,114 @@
+     1	//! Small native control adapters shared by this unit's rows.
+     2	
+     3	use dsh_ui_prelude::gpui::prelude::*;
+     4	use std::rc::Rc;
+     5	
+     6	use dsh_ui_prelude::gpui::{
+     7	    AnyElement, App, ClickEvent, Div, ElementId, IntoElement, MouseDownEvent, Render, SharedString,
+     8	    Stateful, Window, div, px,
+     9	};
+    10	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
+    11	
+    12	/// Callback used by row-local disclosure and action controls.
+    13	pub type RowCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+    14	
+    15	/// Callback used by controls that need to inspect the activating click. Mouse
+    16	/// clicks carry their original pointer-down position; keyboard activation does
+    17	/// not, matching the browser event distinction used by the oracle popovers.
+    18	pub type ClickRowCallback = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+    19	
+    20	/// Window position of the pointer-down half of a mouse click. Keyboard clicks
+    21	/// intentionally have no position, just like activation events in the oracle.
+    22	pub fn click_mouse_down_position(event: &ClickEvent) -> Option<(f32, f32)> {
+    23	    match event {
+    24	        ClickEvent::Mouse(mouse) => Some((
+    25	            f32::from(mouse.down.position.x),
+    26	            f32::from(mouse.down.position.y),
+    27	        )),
+    28	        ClickEvent::Keyboard(_) => None,
+    29	    }
+    30	}
+    31	
+    32	/// Window position carried by a pointer-down event as plain floats so popover
+    33	/// reducers stay independent of GPUI geometry types.
+    34	pub fn mouse_down_position(event: &MouseDownEvent) -> (f32, f32) {
+    35	    (f32::from(event.position.x), f32::from(event.position.y))
+    36	}
+    37	
+    38	/// Keyboard- and pointer-operable row control. Enter and Space activate once;
+    39	/// held key repeats do not, matching the browser button activation shape.
+    40	pub fn action_control_with_click(
+    41	    id: impl Into<ElementId>,
+    42	    element: Div,
+    43	    action: ClickRowCallback,
+    44	    cx: &App,
+    45	) -> Stateful<Div> {
+    46	    let click = action.clone();
+    47	    element
+    48	        .id(id)
+    49	        .focusable()
+    50	        .tab_index(0)
+    51	        .focus_ring(cx)
+    52	        .cursor_pointer()
+    53	        .on_click(move |event, window, cx| click(event, window, cx))
+    54	        .on_key_down(move |event, window, cx| {
+    55	            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+    56	                cx.stop_propagation();
+    57	                action(&ClickEvent::default(), window, cx);
+    58	            }
+    59	        })
+    60	}
+    61	
+    62	/// Keyboard- and pointer-operable row control for actions that do not inspect
+    63	/// the activating click.
+    64	pub fn action_control(
+    65	    id: impl Into<ElementId>,
+    66	    element: Div,
+    67	    action: RowCallback,
+    68	    cx: &App,
+    69	) -> Stateful<Div> {
+    70	    action_control_with_click(
+    71	        id,
+    72	        element,
+    73	        Rc::new(move |_, window, cx| action(window, cx)),
+    74	        cx,
+    75	    )
+    76	}
+    77	
+    78	/// Non-interactive container used when a source row is explicitly not expandable.
+    79	pub fn static_control(element: Div) -> Div {
+    80	    element
+    81	}
+    82	
+    83	/// Compact product tooltip matching the shared primitive surface.
+    84	pub struct TextTooltip(pub SharedString);
+    85	
+    86	impl Render for TextTooltip {
+    87	    fn render(
+    88	        &mut self,
+    89	        _: &mut Window,
+    90	        cx: &mut dsh_ui_prelude::gpui::Context<Self>,
+    91	    ) -> impl IntoElement {
+    92	        let palette = cx.theme().palette;
+    93	        div()
+    94	            .rounded(px(8.0))
+    95	            .max_w(px(360.0))
+    96	            .px(px(8.0))
+    97	            .py(px(4.0))
+    98	            .text_size(px(12.0))
+    99	            .bg(palette.alias_tooltip_bg)
+   100	            .text_color(palette.alias_tooltip_label)
+   101	            .child(self.0.clone())
+   102	    }
+   103	}
+   104	
+   105	/// Attach a plain text tooltip whose copy is resolved when GPUI requests it.
+   106	pub fn with_tooltip(element: Stateful<Div>, label: impl Into<SharedString>) -> Stateful<Div> {
+   107	    let label = label.into();
+   108	    element.tooltip(move |_, cx| cx.new(|_| TextTooltip(label.clone())).into())
+   109	}
+   110	
+   111	/// Render optional inline content without forcing callers to know GPUI's builder type.
+   112	pub fn optional_children(element: Div, children: Vec<AnyElement>) -> Div {
+   113	    element.when(!children.is_empty(), |element| element.children(children))
+   114	}

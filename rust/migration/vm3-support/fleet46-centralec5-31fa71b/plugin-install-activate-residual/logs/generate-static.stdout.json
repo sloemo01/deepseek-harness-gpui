@@ -1,0 +1,20 @@
+{
+  "facts": {
+    "dependencies_last_fallback_present": true,
+    "gpui_cargo_lacks_plugin_market_dependency": true,
+    "hmr_references": "31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: \"@deepseek-ai/dsh-hmr\",\n31fa71b4669701467269b310d760e99e69779a77:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'\n",
+    "install_control_applying_initialized_false": true,
+    "install_log_event_only_declaration": true,
+    "install_log_event_reference_count": 1,
+    "manager_no_git_transport_reference": true,
+    "no_applying_true_assignment": true,
+    "no_dynamic_config_ledger_assignments": true,
+    "no_overridden_application": true,
+    "no_package_resolution_refresh": true,
+    "operation_options_uses_default_on_output": true,
+    "plugin_market_references_only_own_manifest": true,
+    "update_state_event_only_declaration": true,
+    "update_state_event_reference_count": 1
+  },
+  "generated_at": "2026-11-29T06:39:05.204936Z"
+}

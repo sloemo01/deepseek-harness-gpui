@@ -1,0 +1,14 @@
+$ git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/llm/llm/src/index.ts | nl -ba | sed -n '900,912p'
+   900	      : config
+   901	    const reasoning = info.reasoning
+   902	    const requested = defaulted.reasoningEffort
+   903	    let resolvedConfig = defaulted
+   904	    if (reasoning === undefined) {
+   905	      if (requested !== undefined) {
+   906	        throw new LlmError(
+   907	          `provider "${config.provider}" model "${config.model}" does not support reasoning effort "${requested}"`,
+   908	          'UNSUPPORTED_REASONING_EFFORT',
+   909	        )
+   910	      }
+   911	    } else {
+   912	      const effective = requested ?? reasoning.defaultEffort

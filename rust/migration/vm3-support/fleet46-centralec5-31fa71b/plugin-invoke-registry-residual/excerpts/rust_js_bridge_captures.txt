@@ -1,0 +1,178 @@
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 390-470
+  390	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+  391	///
+  392	/// Function-valued facets (execute, render, presenters) stay live inside the
+  393	/// bridge backend under `callback_id`; every serialized facet is the exact
+  394	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+  395	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  396	#[serde(rename_all = "camelCase")]
+  397	pub struct JsToolCapture {
+  398	    pub callback_id: String,
+  399	    pub name: String,
+  400	    pub description: String,
+  401	    pub parameters: Map<String, Value>,
+  402	    pub output_schema: Value,
+  403	    #[serde(default)]
+  404	    pub timeout_ms: Option<f64>,
+  405	    #[serde(default)]
+  406	    pub defer_loading: Option<bool>,
+  407	    #[serde(default)]
+  408	    pub has_render: bool,
+  409	}
+  410	
+  411	/// One system-prompt section captured from a JS plugin's
+  412	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+  413	/// bridge backend under `callback_id` when the section text is dynamic.
+  414	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  415	#[serde(rename_all = "camelCase")]
+  416	pub struct JsPromptSectionCapture {
+  417	    pub callback_id: String,
+  418	    pub name: String,
+  419	    #[serde(default)]
+  420	    pub order: Option<f64>,
+  421	    #[serde(default)]
+  422	    pub static_text: Option<String>,
+  423	    #[serde(default)]
+  424	    pub retirement: Option<String>,
+  425	}
+  426	
+  427	/// Facts about one tool invocation as seen by the oracle `ToolRunContext`.
+  428	/// Serializable identity and cancellation facts cross the bridge; the worker
+  429	/// reconstructs the operative `exec` surface (signal, deferContext,
+  430	/// concludeTurn) around them.
+  431	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+  432	#[serde(rename_all = "camelCase")]
+  433	pub struct JsToolExecFacts {
+  434	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  435	    pub call_id: Option<String>,
+  436	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  437	    pub root_call_id: Option<String>,
+  438	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  439	    pub name: Option<String>,
+  440	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  441	    pub schema: Option<Value>,
+  442	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  443	    pub arguments: Option<Value>,
+  444	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  445	    pub parent: Option<u64>,
+  446	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  447	    pub token: Option<u64>,
+  448	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  449	    pub agent: Option<Value>,
+  450	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  451	    pub session_id: Option<String>,
+  452	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  453	    pub cwd: Option<String>,
+  454	}
+  455	
+  456	/// Outcome of invoking one JS tool `execute` callback.
+  457	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+  458	#[serde(rename_all = "camelCase")]
+  459	pub struct JsToolInvokeOutcome {
+  460	    pub value: Value,
+  461	    #[serde(default)]
+  462	    pub deferred_contexts: Vec<Value>,
+  463	    #[serde(default)]
+  464	    pub concludes_turn: bool,
+  465	}
+  466	
+  467	/// One `webServer.register`/`registerFallback` call captured from a JS plugin.
+  468	///
+  469	/// The route handler or resource closure stays live inside the bridge backend
+  470	/// under `callback_id`; every serialized facet is the exact oracle route
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 721-748
+  721	/// present, [`JsBridgePlugin`] mirrors captured route registrations into it
+  722	/// during activation, exactly where the oracle's `ctx.webServer.register`
+  723	/// commits.
+  724	pub const JS_WEB_ROUTE_MIRROR_SERVICE_KEY: &str = "cordis.jsWebRouteMirror";
+  725	
+  726	/// Result of activating one JS plugin inside the bridge backend.
+  727	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  728	pub struct JsActivation {
+  729	    pub activation_id: String,
+  730	    pub resolved_name: String,
+  731	    pub declared_inject: Vec<String>,
+  732	    pub provided_services: BTreeMap<String, Value>,
+  733	    pub effect_count: usize,
+  734	    pub logs: Vec<JsLogRecord>,
+  735	    #[serde(default)]
+  736	    pub tool_captures: Vec<JsToolCapture>,
+  737	    #[serde(default)]
+  738	    pub prompt_section_captures: Vec<JsPromptSectionCapture>,
+  739	    #[serde(default)]
+  740	    pub web_route_captures: Vec<JsWebRouteCapture>,
+  741	    #[serde(default)]
+  742	    pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+  743	    #[serde(default)]
+  744	    pub llm_adapter_captures: Vec<JsLlmAdapterCapture>,
+  745	    #[serde(default)]
+  746	    pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
+  747	    #[serde(default)]
+  748	    pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 1333-1398
+ 1333	        // 7. Mirror captured native-service registrations. In the oracle the
+ 1334	        //    registration commits inside `apply` itself, so a mirror failure
+ 1335	        //    must fail the activation and roll the JS side back through the
+ 1336	        //    effect installed above. When no mirror is mounted the captures
+ 1337	        //    stay inside the worker and tools remain unreachable natively;
+ 1338	        //    that composition gap is loud in boot diagnostics rather than here.
+ 1339	        if !activation.tool_captures.is_empty()
+ 1340	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+ 1341	        {
+ 1342	            for capture in &activation.tool_captures {
+ 1343	                mirror
+ 1344	                    .0
+ 1345	                    .mirror_tool(capture, facade.bridge().clone())
+ 1346	                    .map_err(anyhow::Error::msg)?;
+ 1347	            }
+ 1348	        }
+ 1349	        if let Some(mirror) =
+ 1350	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+ 1351	        {
+ 1352	            // Dynamic oracle registrations do not all occur inside activation:
+ 1353	            // deferred inject callbacks and later service-binding events can
+ 1354	            // register routes after the activation frame serializes. Arm the
+ 1355	            // bridge-side topology sink before any post-activation worker frame
+ 1356	            // can arrive; initial captures below remain atomic with activation.
+ 1357	            facade
+ 1358	                .bridge()
+ 1359	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+ 1360	            for capture in &activation.web_route_captures {
+ 1361	                mirror
+ 1362	                    .0
+ 1363	                    .mirror_route(capture, facade.bridge().clone())
+ 1364	                    .map_err(anyhow::Error::msg)?;
+ 1365	            }
+ 1366	            for capture in &activation.web_index_tap_captures {
+ 1367	                mirror
+ 1368	                    .0
+ 1369	                    .mirror_index_tap(capture, facade.bridge().clone())
+ 1370	                    .map_err(anyhow::Error::msg)?;
+ 1371	            }
+ 1372	            for capture in &activation.web_upgrade_captures {
+ 1373	                mirror
+ 1374	                    .0
+ 1375	                    .mirror_upgrade(capture, facade.bridge().clone())
+ 1376	                    .map_err(anyhow::Error::msg)?;
+ 1377	            }
+ 1378	        }
+ 1379	        if (!activation.llm_adapter_captures.is_empty()
+ 1380	            || !activation.llm_directory_captures.is_empty())
+ 1381	            && let Some(mirror) = ctx.get_str::<JsLlmMirrorService>(JS_LLM_MIRROR_SERVICE_KEY)
+ 1382	        {
+ 1383	            for capture in &activation.llm_adapter_captures {
+ 1384	                mirror
+ 1385	                    .0
+ 1386	                    .mirror_adapter(capture, facade.bridge().clone())
+ 1387	                    .map_err(anyhow::Error::msg)?;
+ 1388	            }
+ 1389	            for capture in &activation.llm_directory_captures {
+ 1390	                mirror
+ 1391	                    .0
+ 1392	                    .mirror_directory(capture, facade.bridge().clone())
+ 1393	                    .map_err(anyhow::Error::msg)?;
+ 1394	            }
+ 1395	        }
+ 1396	
+ 1397	        // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
+ 1398	        for (service_key, value) in activation.provided_services {

@@ -1,0 +1,193 @@
+{
+  "generated_utc": "2026-11-29T06:38:01.895875+00:00",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "prior_fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_file_sha256": {
+    "main": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+    "service": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+    "inputbar": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+    "host": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+    "http": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+    "apply": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+  },
+  "fleet45_file_sha256": {
+    "main": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+    "service": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+    "inputbar": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+    "host": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+    "http": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+    "apply": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+  },
+  "same_as_fleet45": {
+    "main": false,
+    "service": true,
+    "inputbar": true,
+    "host": true,
+    "http": true,
+    "apply": true
+  },
+  "candidate_needle_lines": {
+    "main": {
+      "prompt_denied_false": [
+        19116
+      ],
+      "cancel_denied_false": [
+        19117
+      ],
+      "upload_access_read": [
+        12112
+      ],
+      "create_drafts_true": [
+        12244
+      ],
+      "on_retire_none": [
+        1902
+      ],
+      "on_accept_some": [
+        13609
+      ],
+      "remove_after_admission": [
+        13683
+      ],
+      "pick_file_command": [
+        12715
+      ],
+      "intake_rejection_call": [
+        12224
+      ],
+      "uploads_pending_fact": [
+        19120
+      ],
+      "retry_file_upload": [
+        12317
+      ]
+    },
+    "service": {
+      "image_ready_receipt": [
+        486
+      ],
+      "image_encode_fallback": [
+        492
+      ],
+      "progress_contains_key_only": [
+        832
+      ],
+      "finish_token_guard": [
+        808,
+        882
+      ],
+      "dispose_fn": [
+        687
+      ],
+      "create_drafts_upload_images": [
+        515,
+        566
+      ]
+    },
+    "inputbar": {
+      "show_primary_cancel": [
+        192,
+        242,
+        1194
+      ],
+      "show_primary_prompt": [
+        244
+      ],
+      "can_accept_subagent_locked_busy": [
+        170,
+        173,
+        250
+      ],
+      "continuable_batch_check": [
+        343
+      ],
+      "image_nonready_pending": [
+        432
+      ],
+      "uploads_held_before_submit": [
+        496
+      ]
+    },
+    "host": {
+      "subagent_refusal": [
+        580
+      ],
+      "byte_limit_min": [
+        356
+      ],
+      "stage_live_agent": [
+        538
+      ],
+      "bind_prompt": [
+        411
+      ]
+    }
+  },
+  "oracle_needle_lines": {
+    "inputbar": {
+      "prompt_access": [
+        63
+      ],
+      "cancel_access": [
+        64
+      ],
+      "upload_access": [
+        65
+      ],
+      "intake_gate": [
+        248
+      ],
+      "can_accept_drop": [
+        277
+      ]
+    },
+    "service": {
+      "uploadfor_throw": [
+        255
+      ],
+      "progress_identity_guard": [
+        395,
+        414,
+        430
+      ],
+      "dispose_awaits": [
+        197
+      ],
+      "onretire": [
+        297
+      ],
+      "accepted_ownership": [
+        293,
+        316
+      ]
+    },
+    "apply": {
+      "ordinary_subagent_null": [
+        527
+      ],
+      "create_drafts_ordinary": [
+        528
+      ]
+    }
+  },
+  "focused_main_segments_equal_fleet45": {
+    "refresh_composer_access": true,
+    "add_composer_draft_files": true,
+    "pick_composer_files": true,
+    "composer_prompt_parts": true,
+    "submit_composer_prompt": true,
+    "begin_text_submission": true
+  },
+  "semantic_needle_results": {
+    "prompt_cancel_hardcoded_false": true,
+    "upload_access_live": true,
+    "nonready_image_inlines": true,
+    "progress_lacks_operation_identity": true,
+    "dispose_has_no_await_pending": true,
+    "create_drafts_hardcoded_true": true,
+    "no_retirement_callback": true,
+    "drop_gate_has_subagent_lock_busy": true,
+    "upload_gate_nonready_image_pending": true
+  }
+}

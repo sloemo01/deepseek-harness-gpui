@@ -1,0 +1,8 @@
+{
+  "observed_at": "2026-11-29T06:39:23.211113Z",
+  "lock_path": "/tmp/dsh46-runtime-lock",
+  "present": true,
+  "owner": "lane=memory-payload-node-attribution\npid=74244\nacquired=2026-11-29T06:38:03Z\n",
+  "runtime_performed": false,
+  "reason": "shared runtime lock continuously occupied during static validation window; static exact-candidate evidence conclusively proves absent/unwired behavior, and no lock was stolen"
+}

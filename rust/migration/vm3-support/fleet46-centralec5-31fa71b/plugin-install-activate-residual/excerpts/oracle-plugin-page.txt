@@ -1,0 +1,21 @@
+--- oracle packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx lines 725-731
+  725	        <p className={css.detailDesc}>{description ?? renderSlot('plugins.row.config', { view: 'summary' }, { entryKey: key })}</p>
+  726	      </div>
+  727	      <MetadataError error={row.meta?.error} t={t} />
+  728	      <RuntimeError error={row.diagnostic} t={t} />
+  729	      <div className={css.detailSections} data-plugin-config>
+  730	        {renderSlot('plugins.row.config', { view: 'page', form }, { entryKey: key })}
+  731	        {sections.map(section => <Fragment key={section.id}>{renderFactory('settings.section.view', { id: section.id, close: onBack })}</Fragment>)}
+--- oracle packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx lines 843-854
+  843	      <div className={css.detailSections}>
+  844	        {detail}
+  845	        {configured
+  846	          ? (
+  847	            <section className={css.detailSection} data-plugin-config>
+  848	              {renderSlot('plugins.bundle.config', { view: 'page' }, { entryKey: pkg.name })}
+  849	            </section>
+  850	          )
+  851	          : null}
+  852	        {sections.map(section => (
+  853	          <section key={section.id} className={css.detailSection} data-plugin-config>
+  854	            {renderFactory('settings.section.view', { id: section.id, close: onBack })}

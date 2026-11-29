@@ -1,0 +1,44 @@
+# exact-candidate greps
+$ git grep -n RestorationPlan|UiWorkspaceNavigator 31fa71b... -- rust/**/*.rs
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:331:    ) -> RestorationPlan {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:333:            return RestorationPlan::RestoreSubagent(address.clone());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:348:                return RestorationPlan::RestoreSession(summary.id.clone());
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:365:        RestorationPlan::ConnectWorkspace {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:420:pub enum RestorationPlan {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(
+
+$ git grep startup/navigation tokens in exact main.rs
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:1675:    subagent_address: Option<api::SubagentAddress>,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:1717:    active_session_blank: Option<bool>,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2097:        .subagent_address(session_id)
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2106:fn install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2148:        runtime.active_session_blank = if workspace_hint.is_some() {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2172:                subagent_address: sessions.subagent_address(&session_id),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2650:fn startup_saved_selection(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:2712:    sessions.refresh_projections(session_id.clone()).await;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3078:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3081:            .subagent_address(&api::SessionId::from(session_id))?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:10717:                        install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:10854:                        workspaces.initialize_default(None).await
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:10873:                        install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:11539:                        install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:11970:                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:12026:                        install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:19364:                runtime_state.active_session_blank,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21386:            let (created_tx, mut created_rx) = tokio::sync::mpsc::unbounded_channel();
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21486:                                        let saved_selection = startup_saved_selection(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21517:                                                let initialized = workspaces.initialize_default(None).await;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21541:                                                        session_id: None,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21572:                        created = created_rx.recv() => {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:21633:                                        install_session_runtime(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22044:            subagent_address: None,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22057:            startup_saved_selection(&saved_selection("prior"), &workspaces, &sessions),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22071:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22087:            startup_saved_selection(&saved_selection("ungrouped-blank"), &workspaces, &sessions),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22102:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22112:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22657:            parent_session_id: None,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:22704:            parent_session_id: None,

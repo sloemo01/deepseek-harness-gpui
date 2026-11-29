@@ -1,0 +1,67 @@
+--- SidebarRight.tsx:231-248 ---
+   231	/**
+   232	 * Dispatch a tab's body to its registered type.
+   233	 *
+   234	 * A kind with no registrant is a real state, not a defect: a session log can
+   235	 * carry a tab whose type shipped in a plugin that is no longer mounted. Saying so
+   236	 * is better than an empty pane.
+   237	 */
+   238	function bodiesFor(panel: PanelProps): TabRenderer {
+   239	  const { t, ...rest } = panel
+   240	  // Slot dispatch selects a type; the record key separates bodies of that type.
+   241	  return tab => (
+   242	    <TabSlot
+   243	      key={tab.id}
+   244	      {...rest}
+   245	      tab={tab}
+   246	      seat="sidebar.right.pane.tab"
+   247	      fallback={<p className={css.unavailable} data-sidebar-right-unavailable>{t('tab.unavailable')}</p>}
+   248	    />
+--- stores.ts:247-259,319-335 ---
+   247	function advance(surface: SurfaceState, plan: SurfacePlan, seed: () => SidebarRightSeed): SurfaceState {
+   248	  const counter = counting(surface.minted)
+   249	  const makeTab = (id: TabId): TabRecord => seedRecord(id, seed)
+   250	  const planned = plan(surface.layout, counter.mint, makeTab)
+   251	  if (planned.length === 0) return surface
+   252	  // The settle planner reads the state the intent produces, so it is applied
+   253	  // to a scratch copy first; the record then applies both parts once. The
+   254	  // seed factory is withheld while the intent leaves the column collapsed:
+   255	  // an empty collapsed column stays empty until the expansion that shows it.
+   256	  const after = replay(surface.layout, planned)
+   257	  const settled = planSettle(after, counter.mint, after.expanded ? makeTab : undefined)
+   258	  const stepped = record(surface.history, surface.layout, [...planned, ...settled])
+   259	  return { layout: stepped.state, history: stepped.history, minted: counter.used() }
+   319	 * The default page arrives as a thunk: a pane is seeded when a split or an
+   320	 * expansion of an empty column needs one, which can be long after the store was
+   321	 * built and in a language the user has since changed to.
+   322	 * @param seed - the registered default page, read at each mint.
+   323	 * @returns the handle (spec, type, identity, and factory in one).
+   324	 */
+   325	export function createSidebarRightStore(
+   326	  seed: () => SidebarRightSeed,
+   327	): EngineStoreHandle<SidebarRightState, SidebarRightActions> {
+   328	  const handle = defineStore<SidebarRightState, SidebarRightActions>({
+   329	    init: (): SidebarRightState => ({ bySession: {} }),
+   330	    actions: {
+   331	      // Materialize a session's surface without changing it, so the first read
+   332	      // after a session switch sees the collapsed empty column rather than nothing.
+   333	      open: (d, sessionId: string) => { d.bySession = seat(d, sessionId, surface => surface) },
+   334	      setExpanded: (d, sessionId: string, expanded: boolean) => {
+   335	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetExpanded(state, expanded), seed))
+--- files index.ts:126-141 ---
+   126	    if (bound === undefined) throw new Error(`ui-sidebar-files: Session "${sessionId}" has no files store instance`)
+   127	    return bound
+   128	  }
+   129	
+   130	  ctx.inject(['shortcuts'], (ctx) => {
+   131	    ctx.effect(() => ctx.shortcuts.register({
+   132	      id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+   133	      defaults: {
+   134	        'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+   135	        'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+   136	        'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+   137	        'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   138	        'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   139	      },
+   140	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+   141	      /* jscpd:ignore-start */

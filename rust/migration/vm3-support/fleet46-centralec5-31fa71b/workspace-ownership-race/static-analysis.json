@@ -1,0 +1,248 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "contract_checks": [
+    {
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:3158-3166",
+        "rust/apps/web/src/backend.rs:3220-3229"
+      ],
+      "expected": "production command port owns session namespace",
+      "id": "command-plane-installed",
+      "observed": true
+    },
+    {
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5437-5446",
+        "rust/apps/web/src/backend.rs:4436-4577"
+      ],
+      "expected": "session/create delegates to SessionCommandController.create -> agents.create_session",
+      "id": "production-create-uses-command-controller",
+      "note": "unary registration invokes backend.session_create directly; direct implementation uses runtime.create_session/flush and never activates/publishes through the Agent ownership controller",
+      "observed": false
+    },
+    {
+      "candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:302-343"
+      ],
+      "expected": "oracle command controller semantics",
+      "id": "controller-create-delegates-agent-ownership",
+      "note": "correct assembled plane exists but is bypassed by production unary endpoint",
+      "observed": true,
+      "oracle_evidence": [
+        "packages/api/session-controller/src/commands.ts:120-158"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5447-5456",
+        "rust/apps/web/src/backend.rs:4579-4595",
+        "rust/apps/web/src/backend.rs:3485-3501"
+      ],
+      "expected": "rename resolves owning Agent before title write",
+      "id": "production-rename-resolves-owner",
+      "note": "direct rename read/append resumes persistence; no Agent owner resolution",
+      "observed": false,
+      "oracle_evidence": [
+        "packages/api/session-controller/src/commands.ts:202-218"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:3494-3501",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:794-818"
+      ],
+      "expected": "foreign write ownership failure is session/writer-held with sessionId",
+      "id": "writer-held-error-mapping-production",
+      "note": "correct mapping exists only in assembled controller; direct production append maps any resume failure to session/unavailable",
+      "observed": false,
+      "oracle_evidence": [
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1090-1150"
+      ],
+      "expected": "nonblocking exclusive kernel lock with inode/dev verification and close/drop release",
+      "id": "kernel-lock-mechanism",
+      "observed": true,
+      "oracle_evidence": [
+        "packages/session/session-persistence-jsonl/src/lease.ts:90-134"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/crates/session/session-persistence/src/runtime.rs:482-491",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624"
+      ],
+      "expected": "all lease/claim rollback finishes before failure is visible",
+      "id": "write-open-failure-rollback",
+      "note": "registration failure detaches in-memory state without closing the attachment worker/write handle",
+      "observed": false,
+      "oracle_evidence": [
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:4540-4548"
+      ],
+      "expected": "explicit post-create durability failure cannot leave hidden write ownership",
+      "id": "create-flush-failure-rollback",
+      "note": "production direct create returns error after flush failure with no rollback close/detach step",
+      "observed": false,
+      "oracle_evidence": [
+        "packages/core/agent/src/index.ts:182-195"
+      ]
+    },
+    {
+      "candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:620-640",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:880-927"
+      ],
+      "expected": "blankness veto runs in pre-publication reuse setup under acquired writer",
+      "id": "blankness-recheck-before-publication",
+      "note": "Rust resumes/activates and then checks host.is_blank on returned published facade",
+      "observed": false,
+      "oracle_evidence": [
+        "packages/api/session-controller/src/agent.ts:367-379",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3158-3166",
+        "rust/apps/web/src/backend.rs:3220-3229",
+        "rust/apps/web/src/backend.rs:4436-4577",
+        "rust/apps/web/src/backend.rs:5437-5446",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:302-343"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "WOR-CAND-001",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:120-158",
+        "packages/api/session-controller/src/agent.ts:230-233"
+      ],
+      "reproduction": "Inspect exact unary registration and call path: session/create invokes backend.session_create, which directly resolves/persists/flushed a session rather than delegating to the installed command controller whose create uses agents.create_session.",
+      "severity": "high",
+      "title": "Production session/create bypasses the assembled Agent-ownership command plane"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3485-3501",
+        "rust/apps/web/src/backend.rs:4579-4595",
+        "rust/apps/web/src/backend.rs:5447-5456",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:794-818"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "WOR-CAND-002",
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-218",
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ],
+      "reproduction": "Host A owns a blank session writer; Host B calls session/rename. Direct backend append tries resume_session and maps AlreadyOwned to session/unavailable/details={} instead of resolving owner and surfacing session/writer-held with sessionId.",
+      "severity": "high",
+      "title": "Production session/rename bypasses owner resolution and returns the wrong writer-ownership error"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4540-4548",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-491",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:880-927"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "WOR-CAND-003",
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557"
+      ],
+      "reproduction": "Interleave failure after writer acquisition/materialization but before ownership transfer: fail explicit flush, live registration, preset binding, or activation. Candidate direct create has no rollback after flush failure; persistence registration failure uses detach_without_close; activation cleanup removes in-memory state but does not synchronously close the write attachment before returning failure.",
+      "severity": "high",
+      "title": "Write-handle rollback is incomplete on creation/resume/activation failure"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:620-640",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:880-927",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144"
+      ],
+      "classification_vs_fleet45": "residual-latent",
+      "id": "WOR-CAND-004",
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:367-379",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "reproduction": "Observe blank cold session; before resume acquisition a prior owner appends turn/start and closes. Oracle checks blankness in pre-publication reuseSetup and rolls back. Rust activates/publishes and only then calls is_blank, so a nonblank session can become transiently visible before replacement minting.",
+      "severity": "medium-high",
+      "title": "Blankness recheck occurs after Agent activation/publication in the assembled Rust controller"
+    }
+  ],
+  "file_identity": [
+    {
+      "byte_identical_to_fleet45": false,
+      "candidate_blob": "06f58986c81d90537a6c8879d90dea8f2c083801",
+      "candidate_lines": 8827,
+      "candidate_sha256": "115665960d532e65529da8de3325eb2687ed600d76528529cc10785f70577c1f",
+      "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "path": "rust/apps/web/src/backend.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "ce1791cae264309decf938a41d6da3bb97141100",
+      "candidate_lines": 924,
+      "candidate_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d",
+      "fleet45_blob": "ce1791cae264309decf938a41d6da3bb97141100",
+      "path": "rust/crates/api/session-controller/src/units/u002/composition.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "candidate_lines": 1100,
+      "candidate_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet45_blob": "aff7fea80337892916823c65cc80e6581698d761",
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "c72fe5a82675dcd805ab3d4c67d2ab2f80d050b4",
+      "candidate_lines": 901,
+      "candidate_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f",
+      "fleet45_blob": "c72fe5a82675dcd805ab3d4c67d2ab2f80d050b4",
+      "path": "rust/crates/api/session-controller/src/units/u002/agent.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "cc69403ab8256bc6171106d434d28fec93521b4f",
+      "candidate_lines": 1920,
+      "candidate_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "fleet45_blob": "cc69403ab8256bc6171106d434d28fec93521b4f",
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "candidate_lines": 853,
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet45_blob": "bf1882b841ad962d7dbb261bb25b732716ccfb47",
+      "path": "rust/crates/session/session-persistence/src/runtime.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_blob": "09884381aa69c82041795d304bbebaf667eeef11",
+      "candidate_lines": 3647,
+      "candidate_sha256": "da2108c95217d2b9df22820281bbf40ddad4a398ea69b1a2d7a1ff204e36778a",
+      "fleet45_blob": "09884381aa69c82041795d304bbebaf667eeef11",
+      "path": "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs"
+    }
+  ],
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T06:38:28Z",
+  "method": "exact candidate source read through git show; oracle read at recorded HEAD; no checkout/branch mutation",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

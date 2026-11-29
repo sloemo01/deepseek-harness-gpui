@@ -1,0 +1,48 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '7044,7090p'
+  7044	
+  7045	    fn wire_json_measure(value: &Value) -> Option<(usize, usize)> {
+  7046	        let mut nodes = 0usize;
+  7047	        let mut text = 0usize;
+  7048	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  7049	    }
+  7050	
+  7051	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7052	        if event.method == "$events" {
+  7053	            if let Ok(value) = event.result {
+  7054	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7055	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7056	                if name.starts_with("plugin-manager/") {
+  7057	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7058	                        surface.host_event(name, &args, cx);
+  7059	                    });
+  7060	                } else if name == "web/providers-changed" {
+  7061	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7062	                        surface.web_providers_changed(cx);
+  7063	                    });
+  7064	                } else if name == "credentials/reference-updated" {
+  7065	                    let reference = args
+  7066	                        .as_array()
+  7067	                        .and_then(|args| args.first())
+  7068	                        .and_then(Value::as_str)
+  7069	                        .or_else(|| args.as_str())
+  7070	                        .unwrap_or("")
+  7071	                        .to_owned();
+  7072	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7073	                        surface.web_credential_changed(&reference, cx);
+  7074	                    });
+  7075	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7076	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7077	                        surface.subagent_catalog_changed(cx);
+  7078	                    });
+  7079	                }
+  7080	            }
+  7081	            return;
+  7082	        }
+  7083	        if event.method == "session/cancel-request" {
+  7084	            if let Ok(value) = event.result {
+  7085	                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+  7086	                    stop_trace(format!(
+  7087	                        "host cancel request delivered generation={generation}"
+  7088	                    ));
+  7089	                    self.cancel_active_session(generation, cx);
+  7090	                } else {

@@ -1,0 +1,51 @@
+ 13735	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13736	        let generation = self.runtime.read(cx).session_generation;
+ 13737	        stop_trace(format!(
+ 13738	            "composer Stop event received generation={generation}"
+ 13739	        ));
+ 13740	        self.cancel_active_session(generation, cx);
+ 13741	    }
+ 13742	
+ 13743	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13744	        // Exact retry is owned by the input object model's empty submission path.
+ 13745	        // Until that shell is installed the native bar does not advertise retry
+ 13746	        // (`retry_available` remains false), so this event is unreachable.
+ 13747	    }
+ 13748	
+ 13749	    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+ 13750	        let draft = self.composer_draft_text(cx);
+ 13751	        if let Some(hit) = detect_trigger(
+ 13752	            &draft,
+ 13753	            draft.len(),
+ 13754	            TriggerGuard {
+ 13755	                tier: GuardTier::Plain,
+ 13756	            },
+ 13757	        ) {
+ 13758	            let key = (hit.span.start, hit.query.clone());
+ 13759	            if self.command_menu_dismissed.as_ref() == Some(&key) {
+ 13760	                self.command_menu_dismissed = None;
+ 13761	            } else {
+ 13762	                self.command_menu_dismissed = Some(key);
+ 13763	            }
+ 13764	            cx.notify();
+ 13765	            return;
+ 13766	        }
+ 13767	        let mut next = draft;
+ 13768	        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+ 13769	            next.push(' ');
+ 13770	        }
+ 13771	        next.push('/');
+ 13772	        self.command_menu_dismissed = None;
+ 13773	        self.composer.update(cx, |bar, cx| {
+ 13774	            bar.editor().update(cx, |input, cx| {
+ 13775	                input.set_draft(Draft::new(&next), cx);
+ 13776	            });
+ 13777	        });
+ 13778	        cx.notify();
+ 13779	    }
+ 13780	
+ 13781	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+ 13782	        self.terminal_sidebar.toggle_expanded();
+ 13783	        cx.notify();
+ 13784	    }
+ 13785	

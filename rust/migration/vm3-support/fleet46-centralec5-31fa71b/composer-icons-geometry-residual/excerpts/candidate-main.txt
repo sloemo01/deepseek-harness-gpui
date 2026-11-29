@@ -1,0 +1,164 @@
+--- rust/apps/dsh-gpui/src/main.rs:5898-5908 initial permission surface compact false @ 31fa71b4669701467269b310d760e99e69779a77 ---
+ 5898	        let permission_session_picker = cx.new(|cx| {
+ 5899	            PermissionPicker::new(
+ 5900	                PermissionSurface::Session {
+ 5901	                    current: String::new(),
+ 5902	                    locked: true,
+ 5903	                    compact: false,
+ 5904	                },
+ 5905	                locale,
+ 5906	                cx,
+ 5907	            )
+ 5908	        });
+
+--- rust/apps/dsh-gpui/src/main.rs:6716-6733 projected permission surface compact false @ 31fa71b4669701467269b310d760e99e69779a77 ---
+ 6716	    fn project_permission_session_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+ 6717	        let Some(current) = self.permission_session_current(cx) else {
+ 6718	            return;
+ 6719	        };
+ 6720	        let catalog = self.permission_directory.value().cloned();
+ 6721	        let locale = cx.global::<Catalog>().locale();
+ 6722	        self.permission_session_picker.update(cx, |picker, cx| {
+ 6723	            picker.project(
+ 6724	                catalog,
+ 6725	                PermissionSurface::Session {
+ 6726	                    current,
+ 6727	                    locked,
+ 6728	                    compact: false,
+ 6729	                },
+ 6730	                locale,
+ 6731	                cx,
+ 6732	            );
+ 6733	        });
+
+--- rust/apps/dsh-gpui/src/main.rs:19211-19243 production InputBar slot renderer @ 31fa71b4669701467269b310d760e99e69779a77 ---
+19211	        self.composer.update(cx, |bar, cx| {
+19212	            bar.update(
+19213	                InputBarProps {
+19214	                    facts,
+19215	                    variant: if hero {
+19216	                        InputBarVariant::Hero
+19217	                    } else {
+19218	                        InputBarVariant::Docked
+19219	                    },
+19220	                    language: language.into(),
+19221	                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+19222	                        if slot == InputBarSlot::Overlay && !locked {
+19223	                            if let Some(menu) = command_menu.borrow_mut().take() {
+19224	                                return Some(menu);
+19225	                            }
+19226	                        }
+19227	                        if slot == InputBarSlot::Attachments {
+19228	                            if let Some(rail) = attachment_slot.borrow_mut().take() {
+19229	                                return Some(rail);
+19230	                            }
+19231	                        }
+19232	                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+19233	                            return Some(permission_seat.clone().into_any_element());
+19234	                        }
+19235	                        if slot == InputBarSlot::Model {
+19236	                            return Some(model_seat.clone().into_any_element());
+19237	                        }
+19238	                        stats_renderer(slot, locked, viewport, cx)
+19239	                    })),
+19240	                },
+19241	                cx,
+19242	            );
+19243	        });
+
+--- rust/apps/dsh-gpui/src/main.rs:19720-19792 hero workspace row then agent preset sibling then composer @ 31fa71b4669701467269b310d760e99e69779a77 ---
+19720	        let body = if blank {
+19721	            div()
+19722	                .flex()
+19723	                .flex_1()
+19724	                .items_center()
+19725	                .justify_center()
+19726	                .min_w_0()
+19727	                .child(
+19728	                    div()
+19729	                        .flex()
+19730	                        .flex_col()
+19731	                        .items_center()
+19732	                        .gap(px(8.0))
+19733	                        .pb(px(32.0))
+19734	                        .w_full()
+19735	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+19736	                        .child(
+19737	                            div()
+19738	                                .flex()
+19739	                                .flex_wrap()
+19740	                                .items_center()
+19741	                                .justify_center()
+19742	                                .gap(px(conv::HERO_HEADLINE_GAP))
+19743	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+19744	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+19745	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+19746	                                .text_color(p.alias_label_primary)
+19747	                                .child(FishLogo::new(34.0))
+19748	                                .child(
+19749	                                    div()
+19750	                                        .flex()
+19751	                                        .items_center()
+19752	                                        .gap(px(conv::HERO_TITLE_GAP))
+19753	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+19754	                                        .child(
+19755	                                            div()
+19756	                                                .mt(px(2.0))
+19757	                                                .pt(px(1.0))
+19758	                                                .px(px(7.0))
+19759	                                                .border(px(0.5))
+19760	                                                .border_color(p.alias_interactive_bg_hover)
+19761	                                                .rounded(px(radius::PILL))
+19762	                                                .bg(p.alias_state_business_tertiary)
+19763	                                                .text_color(p.alias_label_primary_bluish)
+19764	                                                .font_family(typography.code_family.clone())
+19765	                                                .text_size(px(12.0))
+19766	                                                .line_height(px(18.0))
+19767	                                                .font_weight(FontWeight::MEDIUM)
+19768	                                                .whitespace_nowrap()
+19769	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19770	                                        ),
+19771	                                ),
+19772	                        )
+19773	                        .child(
+19774	                            div()
+19775	                                .relative()
+19776	                                .flex()
+19777	                                .items_center()
+19778	                                .gap(px(2.0))
+19779	                                .w_full()
+19780	                                .mt(px(4.0))
+19781	                                .pl(px(20.0))
+19782	                                .pr(px(16.0))
+19783	                                .child(workspace_chip)
+19784	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19785	                                    row.child(
+19786	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19787	                                    )
+19788	                                }),
+19789	                        )
+19790	                        .child(self.agent_preset_seat.clone())
+19791	                        .child(self.composer(true, column, &snapshot, window, cx)),
+19792	                )
+
+--- rust/apps/dsh-gpui/src/main.rs:20554-20572 session panel hardcoded reduced motion false @ 31fa71b4669701467269b310d760e99e69779a77 ---
+20554	            session_panel(
+20555	                dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+20556	                    presentation: panel_presentation,
+20557	                    sections,
+20558	                    aside_gutter: 360.0,
+20559	                    aside_width: 360.0,
+20560	                    end_reserve_max: 348.0,
+20561	                    viewport_height: 800.0,
+20562	                    composer_height: 120.0,
+20563	                    reserve_requested: false,
+20564	                    motion_phase: None,
+20565	                    dragged_section: None,
+20566	                    drop_target: None,
+20567	                    hovered_head: None,
+20568	                    movable_shown_sections: 0,
+20569	                    reduced_motion: false,
+20570	                },
+20571	                cx,
+20572	            )
+

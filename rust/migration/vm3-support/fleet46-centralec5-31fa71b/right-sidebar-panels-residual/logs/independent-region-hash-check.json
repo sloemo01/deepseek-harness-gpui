@@ -1,0 +1,59 @@
+{
+  "generated_at": "2026-11-29T06:37:38.954848Z",
+  "old": "94dca89161d346718661593dcac0d0b06be36273",
+  "new": "31fa71b4669701467269b310d760e99e69779a77",
+  "regions": {
+    "guide_composition": {
+      "fleet45_lines": [
+        16182,
+        16617
+      ],
+      "candidate_lines": [
+        16378,
+        16813
+      ],
+      "fleet45_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "candidate_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "byte_identical": true
+    },
+    "open_dock_page": {
+      "fleet45_lines": [
+        13902,
+        13935
+      ],
+      "candidate_lines": [
+        14098,
+        14131
+      ],
+      "fleet45_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "candidate_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "byte_identical": true
+    },
+    "key_bindings": {
+      "fleet45_lines": [
+        21130,
+        21164
+      ],
+      "candidate_lines": [
+        21262,
+        21299
+      ],
+      "fleet45_sha256": "ebcc3da4f222d9e17db138e8a210960cb7d75642887e56fa9bcd11f1cabb0e33",
+      "candidate_sha256": "6de1c355faa991a83b642d1f039ce5620aeaf045c8c11933098f559a1747ad4c",
+      "byte_identical": false
+    },
+    "rightbar_width": {
+      "fleet45_lines": [
+        20530,
+        20545
+      ],
+      "candidate_lines": [
+        20655,
+        20685
+      ],
+      "fleet45_sha256": "6ff3f4983473489c0a9e66ca2a5a02e44aa587fa4159dfeb2565a03f22219e64",
+      "candidate_sha256": "639fdb007dd3c9b035f0eff22cd726f32f7784e6072e9cb2106cb45503d57b1b",
+      "byte_identical": false
+    }
+  }
+}

@@ -1,0 +1,566 @@
+### packages/shell/tool-bash/src/index.ts:1-70
+     1	/**
+     2	 * Model-facing Consumer of the `ctx.shell` capability seam. While a job
+     3	 * registry is composed, every call registers its process with `ctx.jobs` as
+     4	 * it starts: `run_in_background` returns the id at once, and a foreground call
+     5	 * waits on its job until the command finishes or the wait times out, at which
+     6	 * point it returns the same id. Without a registry the tool is foreground-only
+     7	 * and the executor's deadline kills the command.
+     8	 *
+     9	 * TODO(permissions): deployment policy belongs in `tools/pre-execute` and
+    10	 * sandboxing executors; see docs/architecture.md § Where new behavior goes.
+    11	 * @module @deepseek-ai/dsh-tool-bash
+    12	 */
+    13	
+    14	import type {} from '@deepseek-ai/dsh-working-directory'
+    15	import { FiberState } from '@deepseek-ai/cordis'
+    16	import type { Context } from '@deepseek-ai/cordis'
+    17	import z from '@deepseek-ai/schemastery'
+    18	import { isAbsolute, sep } from 'node:path'
+    19	import { defineTool, TOOL_ABORTED, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+    20	import type { GenericCallView, TerminalCallView, ToolDefinition, ToolExecution, ToolResult, ToolResultView } from '@deepseek-ai/dsh-tools'
+    21	import { HarnessError } from '@deepseek-ai/dsh-llm'
+    22	import type { JobId, JobRegistry, JobView } from '@deepseek-ai/dsh-jobs'
+    23	import type {} from '@deepseek-ai/dsh-user-approval'
+    24	import type {} from '@deepseek-ai/dsh-shell-env'
+    25	import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
+    26	import { ESCALATION_TARGETS, approveEscalation, sandboxPermissionsDescription, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
+    27	import { subprocessSpawnFailure } from '@deepseek-ai/dsh-subprocess'
+    28	import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
+    29	import { DSH_ENV_PREFIX } from '@deepseek-ai/dsh-shell'
+    30	import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
+    31	import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
+    32	import type { ProcessJobHooks } from './background.ts'
+    33	import { parseExitStatus, renderJobRead, renderPromoted, renderResult } from './render.ts'
+    34	
+    35	export const name = 'tool-bash'
+    36	export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
+    37	
+    38	/** Configuration for the bash tool. */
+    39	export interface Config {
+    40	  /**
+    41	   * Expose `run_in_background` while a job registry is composed (default
+    42	   * true); disabled calls are also rejected. Without a registry the tool is
+    43	   * foreground-only regardless.
+    44	   */
+    45	  enableRunInBackground?: boolean
+    46	  /**
+    47	   * Keep a foreground command that reaches its timeout running as a
+    48	   * background job instead of killing it (default true). Applies only while
+    49	   * background execution is available: with `enableRunInBackground` false or
+    50	   * no job registry, the executor's deadline kills the command. A foreground
+    51	   * command the registry refuses at its start (admission or a missing
+    52	   * controller) also runs under the deadline kill.
+    53	   */
+    54	  promoteOnTimeout?: boolean
+    55	}
+    56	
+    57	/** Runtime configuration schema for the bash tool plugin. */
+    58	export const Config: z<Config> = z.object({
+    59	  enableRunInBackground: z.boolean().default(true),
+    60	  promoteOnTimeout: z.boolean().default(true),
+    61	})
+    62	
+    63	/** Parsed tool args; execute validates value constraints absent from ParameterSchemaSpec. */
+    64	interface BashToolArgs {
+    65	  command: string
+    66	  description: string
+    67	  timeoutMs?: number
+    68	  workdir?: string
+    69	  run_in_background?: boolean
+    70	  sandbox_permissions?: string
+### packages/shell/tool-bash/src/index.ts:160-190
+   160	 */
+   161	function presentBashResult(args: unknown, result: ToolResult): ToolResultView | undefined {
+   162	  const block = result.content.length === 1 ? result.content[0] : undefined
+   163	  if (block === undefined || block.type !== 'text') return undefined
+   164	  const raw = block.text
+   165	  const isBackground = typeof args === 'object' && args !== null && (args as { run_in_background?: unknown }).run_in_background === true
+   166	  const isPromoted = (result as { value?: { kind?: unknown } }).value?.kind === 'promoted'
+   167	  // Background acknowledgements, promotions, and errors have no terminal exit status.
+   168	  if (isBackground || isPromoted || result.isError) {
+   169	    return { card: 'generic', content: [{ type: 'text', text: `\`\`\`console\n${raw.replace(/\n+$/, '')}\n\`\`\`` }] }
+   170	  }
+   171	  // The exit marker becomes the card's exit pill, so it leaves the output body.
+   172	  const { body, ...exit } = parseExitStatus(raw)
+   173	  return { card: 'terminal', output: body, ...exit }
+   174	}
+   175	
+   176	/** Resolve a relative per-call override against the Session's current directory. */
+   177	function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+   178	  if (modelWorkdir === undefined) return sessionCwd
+   179	  if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
+   180	    return `${sessionCwd}${sep}${modelWorkdir}`
+   181	  }
+   182	  return modelWorkdir
+   183	}
+   184	
+   185	/** Detach the executor DTO from readonly Service Definition types into plain JSON data. */
+   186	function canonicalBashResult(result: ShellRunResult, cwd: string) {
+   187	  const output = (stream: ShellRunResult['stdout']) => ({
+   188	    text: stream.text,
+   189	    truncated: stream.truncated,
+   190	    ...stream.spillPath !== undefined ? { spillPath: stream.spillPath } : {},
+### packages/shell/tool-bash/src/index.ts:350-385
+   350	        registry.kill(attached.id, owner, reason)
+   351	        const settled = await registry.wait(attached.id, timeoutMs, owner)
+   352	        if (settled.status !== 'running' && settled.status !== 'stopping') registry.remove(attached.id, owner)
+   353	        return settled
+   354	      }
+   355	      let view: JobView
+   356	      try {
+   357	        view = await registry.wait(attached.id, timeoutMs, owner, exec.signal)
+   358	      } catch {
+   359	        // A wait on the caller's own live job rejects only for the caller's
+   360	        // abort: the model's call is over, so the command goes with it, as
+   361	        // under the deadline kill.
+   362	        await stop('tool call aborted')
+   363	        throw toolAborted()
+   364	      }
+   365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+   366	        // The wait expired while preparation still ran: nothing is running
+   367	        // to keep, so this is the deadline's preparation timeout, with the
+   368	        // settled empty result the executor's own deadline would have given.
+   369	        await stop('timed out during preparation')
+   370	        return {
+   371	          kind: 'foreground' as const,
+   372	          cwd: spec.workdir,
+   373	          exitCode: null,
+   374	          signal: null,
+   375	          timedOut: true,
+   376	          aborted: false,
+   377	          timeoutMs,
+   378	          stdout: { text: '', truncated: false },
+   379	          stderr: { text: '', truncated: false },
+   380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+   381	        }
+   382	      }
+   383	      if (view.status === 'running' || view.status === 'stopping') {
+   384	        // The wait timed out: the job keeps running. One consuming read seeds
+   385	        // the result with the output so far, so `job_output` continues exactly
+### packages/shell/tool-bash/src/index.ts:420-440
+   420	          required: true,
+   421	          description: 'Clear, concise description of what this command does in active voice, '
+   422	            + '5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; '
+   423	            + '"git status" → "Show working tree status"; "npm install" → "Install package dependencies".',
+   424	        },
+   425	        command: { type: 'string', required: true, description: 'The bash command to execute.' },
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+   436	        ...escalationModes.length > 0 ? {
+   437	          sandbox_permissions: {
+   438	            type: 'string' as const,
+   439	            enum: [...escalationModes],
+   440	            description: sandboxPermissionsDescription('command'),
+### packages/shell/tool-bash/src/index.ts:465-480
+   465	                output: { type: 'string', required: true },
+   466	              },
+   467	            },
+   468	            {
+   469	              type: 'object',
+   470	              additionalProperties: false,
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+   476	                timedOut: { type: 'boolean', required: true },
+   477	                aborted: { type: 'boolean', required: true },
+   478	                stopped: { type: 'string' },
+   479	                timeoutMs: { type: 'number', required: true },
+   480	                stdout: {
+### packages/shell/tool-bash/src/index.ts:525-570
+   525	        // Description is display metadata; workdir defaults to the caller's session.
+   526	        const standingPolicy = resolveSandboxPolicy(exec)
+   527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+   528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+   529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+   530	          : undefined
+   531	        const policy = approvedMode === undefined
+   532	          ? standingPolicy
+   533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+   534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   535	        const workdir = resolveWorkdir(args.workdir, cwd)
+   536	        const dshEnv = ctx.shellEnv.collect(exec)
+   537	        const request: ShellExecRequest = {
+   538	          command: args.command,
+   539	          ...workdir !== undefined ? { workdir } : {},
+   540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+   541	          dshEnv,
+   542	          ...policy !== undefined ? { sandboxPolicy: policy } : {},
+   543	        }
+   544	        if (args.run_in_background === true) {
+   545	          if (jobs === undefined) {
+   546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+   547	          }
+   548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+   549	          if (exec.signal.aborted) throw toolAborted()
+   550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+   552	        }
+   553	        // A foreground call is a job the tool waits on, so the command is
+   554	        // visible and killable from the moment it starts and outlives the wait
+   555	        // when the timeout passes. Admission refused at the start (the owner's
+   556	        // job limit, no controller) runs the command under the deadline kill
+   557	        // instead, exactly as a composition without a registry does.
+   558	        if (jobs !== undefined && promote) {
+   559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   560	          let attached: StartedJob | undefined
+   561	          try {
+   562	            attached = startJob(jobs, args, exec, spec)
+   563	          } catch (error) {
+   564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+   565	          }
+   566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+   567	        }
+   568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+   569	        let result: ShellRunResult
+   570	        try {
+### packages/session/working-directory/src/index.ts:145-195
+   145	    })
+   146	  }
+   147	
+   148	  /**
+   149	   * Read the committed directory without filesystem I/O: where relative paths resolve, and the workspace
+   150	   * root of everything that follows the Session's checkout.
+   151	   * @param session - Session whose directory is requested.
+   152	   * @returns the directory of the last Host move, the original project before any, or the deployment
+   153	   * default when none is recorded.
+   154	   */
+   155	  get(session: Session): string {
+   156	    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+   157	  }
+   158	
+   159	  /**
+   160	   * Validate the current directory and restore the original project when it disappeared.
+   161	   * @param agent - live or unpublished Agent owning the Session.
+   162	   * @param signal - cancellation for filesystem inspection.
+   163	   * @returns the existing directory; recovery is committed before fulfillment. A notice failure is
+   164	   * warned without reverting the committed state.
+   165	   * @throws {@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also
+   166	   *   unavailable or the service is disposed, or the rejection of a `working-directory/access` listener.
+   167	   */
+   168	  ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
+   169	    return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
+   170	      const current = this.get(agent.session)
+   171	      const target = await this.ctx.fs.resolve(current, { signal: control })
+   172	      const info = await this.ctx.fs.stat(target, control)
+   173	      control.throwIfAborted()
+   174	      agent.ctx.fiber.assertActive()
+   175	      if (info?.type === 'directory') {
+   176	        if (this.workingDirectoryProjectionHandle.stateOf(agent.session) === null) {
+   177	          agent.session.append('workspace-root/change', { cwd: current })
+   178	        }
+   179	        return current
+   180	      }
+   181	      const original = agent.session.header.cwd ?? this.defaultDirectory
+   182	      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
+   183	        `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
+   184	        'WORKING_DIRECTORY_UNAVAILABLE',
+   185	      ))
+   186	      this.commit(agent, restored, true, control)
+   187	      return restored
+   188	    }))
+   189	  }
+   190	
+   191	  /**
+   192	   * Move one Session's directory to `path`. Existing processes keep their directories. Callers are
+   193	   * Host operations that chose the directory; a model-supplied path would move the workspace-write
+   194	   * boundary with it.
+   195	   * @param agent - live or unpublished Agent owning the Session.
+### packages/shell/shell-env/src/index.ts:155-205
+   155	    }.bind(this), 'bashEnv.register()')
+   156	    return () => void dispose()
+   157	  }
+   158	
+   159	  /**
+   160	   * Build the trusted `DSH_*` snapshot for one shell tool execution.
+   161	   * @param execution - the current tool execution.
+   162	   * @returns an immutable environment overlay containing built-ins and current contributions.
+   163	   */
+   164	  collect(execution: ToolExecution): DshEnvironment {
+   165	    const values: Record<DshEnvironmentKey, string> = {
+   166	      [DSH_HOME_ENV]: this.dshHome,
+   167	      [DSH_SHELL_KEY]: '1',
+   168	    }
+   169	    // A single-executable application runs its embedded entry instead of a script argument. The
+   170	    // browser worker image answers no `node:sea`, so the module is looked up at run time.
+   171	    const sea = process.getBuiltinModule('node:sea') as typeof import('node:sea') | undefined
+   172	    if (sea === undefined || !sea.isSea()) values[DSH_NODE_EXECUTABLE_KEY] = process.execPath
+   173	    if (execution.agent !== undefined) {
+   174	      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+   175	    }
+   176	    const profile = this.ctx.get('profileContext')
+   177	    if (profile !== undefined) {
+   178	      values[DSH_PROFILE_KEY] = profile.name
+   179	      values[DSH_PROFILE_DIR_KEY] = profile.dir
+   180	      values[DSH_INSTALL_DIR_KEY] = dirname(profile.installAnchor)
+   181	    }
+   182	
+   183	    for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+   184	      const resolved = contributor.resolve(execution)
+   185	      for (const [rawKey, value] of Object.entries(resolved)) {
+   186	        const key = rawKey as DshEnvironmentKey
+   187	        if (!Object.hasOwn(contributor.variables, key)) {
+   188	          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
+   189	        }
+   190	        if (typeof value !== 'string') {
+   191	          throw new ShellEnvError(
+   192	            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+   193	            'SHELL_ENV_CONTRIBUTION_INVALID',
+   194	          )
+   195	        }
+   196	        values[key] = value
+   197	      }
+   198	    }
+   199	
+   200	    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+   201	  }
+   202	
+   203	  // TODO(bash-env-list-builtins): Include registry-owned built-ins before diagnostics,
+   204	  // prompt, or UI code treats list() as an exhaustive environment catalog.
+   205	  /**
+### packages/shell/bash-local/src/index.ts:95-170
+    95	 * composition teardown) even across an executor reload.
+    96	 */
+    97	export class LocalBashExecutor extends ShellExecutor {
+    98	  static inject = ['subprocess']
+    99	
+   100	  static Config = z.object({
+   101	    cwd: z.string().volatile(),
+   102	    timeoutMs: z.number().default(120_000).volatile(),
+   103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+   104	    maxOutputBytes: z.number().default(64_000).volatile(),
+   105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+   106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+   107	  })
+   108	
+   109	  constructor(ctx: Context, readonly config: Config) {
+   110	    super(ctx)
+   111	  }
+   112	
+   113	  /**
+   114	   * Resolve a request into a fully-specified spec: fill `workdir` from
+   115	   * `config.cwd` (else `process.cwd()`), and `timeoutMs` from
+   116	   * `config.timeoutMs`, capped at `config.maxTimeoutMs`. The tool layer calls
+   117	   * this before {@link execute}, so it receives explicit values and never
+   118	   * re-defaults.
+   119	   */
+   120	  resolve(request: ShellExecRequest): ShellExecSpec {
+   121	    assertServiceableBashConfig(this.config)
+   122	    const timeoutMs = clampTimeout(
+   123	      request.timeoutMs,
+   124	      this.config.timeoutMs.get(),
+   125	      this.config.maxTimeoutMs.get(),
+   126	      'bash-local: request.timeoutMs',
+   127	    )
+   128	    const stdoutMaxBytes = request.stdoutMaxBytes ?? this.config.maxOutputBytes.get()
+   129	    assertPositiveFinite('request.stdoutMaxBytes', stdoutMaxBytes)
+   130	    return {
+   131	      command: request.command,
+   132	      workdir: request.workdir ?? this.config.cwd.get() ?? process.cwd(),
+   133	      timeoutMs,
+   134	      onExpiry: request.onExpiry ?? 'kill',
+   135	      stdoutMaxBytes,
+   136	      ...request.signal ? { signal: request.signal } : {},
+   137	      // Carry stdin/ordinary env/trusted dshEnv through verbatim — optional,
+   138	      // no config default. The subprocess service owns the scrub and merge order.
+   139	      ...request.stdin !== undefined ? { stdin: request.stdin } : {},
+   140	      ...request.env !== undefined ? { env: request.env } : {},
+   141	      ...request.dshEnv !== undefined ? { dshEnv: request.dshEnv } : {},
+   142	      // Carry a sandbox policy through verbatim: this executor never
+   143	      // confines, so the field is inert here (the seam contract) — a
+   144	      // sandboxing subclass overrides resolve() to stamp its default instead.
+   145	      sandboxPolicy: request.sandboxPolicy,
+   146	    }
+   147	  }
+   148	
+   149	  /** Map one resolved bash spec and explicit argv onto a fully-specified subprocess spawn. */
+   150	  // XXX(stateful-shell): evaluate persistent cwd or PTY sessions when workflows require shell state.
+   151	  private spawnSpec(
+   152	    spec: ShellExecSpec,
+   153	    argv: readonly string[],
+   154	    stdoutMaxBytes: number,
+   155	    signal: AbortSignal | undefined,
+   156	  ): SubprocessSpawnSpec {
+   157	    const collect = (maxBytes: number): SubprocessCollect =>
+   158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+   159	    return {
+   160	      argv,
+   161	      cwd: spec.workdir,
+   162	      stdio: {
+   163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+   164	        stdout: collect(stdoutMaxBytes),
+   165	        stderr: collect(this.config.maxOutputBytes.get()),
+   166	      },
+   167	      graceMs: this.config.graceMs.get(),
+   168	      signal,
+   169	      // One explicit env map for the seam, layered so the trusted dshEnv
+   170	      // snapshot beats both the caller's env and the terminal overrides; the
+### packages/shell/bash-local/src/index.ts:360-385
+   360	          ...out.spillPath !== undefined ? { stdoutSpillPath: out.spillPath } : {},
+   361	          ...err.spillPath !== undefined ? { stderrSpillPath: err.spillPath } : {},
+   362	        }
+   363	      },
+   364	      kill: (): boolean => {
+   365	        if (proc.status !== 'running') return false
+   366	        proc.status = 'killed'
+   367	        running?.terminate()
+   368	        return true
+   369	      },
+   370	      result: (): Promise<ShellRunResult> => {
+   371	        resultPromise ??= proc.done.then(() => {
+   372	          // Infrastructure-failure parity with the historical foreground path:
+   373	          // a spawn that never produced a process rejects the projection.
+   374	          if (providerFailure !== undefined) throw providerFailure.error
+   375	          return {
+   376	            exitCode: proc.exitCode,
+   377	            signal: proc.signal,
+   378	            ...classify(),
+   379	            timeoutMs: spec.timeoutMs,
+   380	            stdout: finalOutput(collected.stdout),
+   381	            stderr: finalOutput(collected.stderr),
+   382	          }
+   383	        })
+   384	        return resultPromise
+   385	      },
+### packages/shell/tool-bash/src/render.ts:1-70
+     1	/**
+     2	 * Model-facing result rendering for the bash tool.
+     3	 *
+     4	 * @module @deepseek-ai/dsh-tool-bash/render
+     5	 */
+     6	
+     7	import type { ShellRunResult, ShellSandboxInfo, CollectedOutput } from '@deepseek-ai/dsh-shell'
+     8	import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+     9	import { escalationHintMarker, sandboxDenialMarker } from '@deepseek-ai/dsh-sandbox'
+    10	
+    11	/** Append the truncation notice (with the full-output spill path) to a stream's text. */
+    12	function streamText(output: CollectedOutput): string {
+    13	  if (!output.truncated) return output.text
+    14	  return `${output.text}\n[output truncated; full output: ${output.spillPath ?? '(unavailable)'}]`
+    15	}
+    16	
+    17	/**
+    18	 * Shape one finished run into the text the model sees: stdout, then a marked
+    19	 * stderr section, then exit-status markers. Non-zero exits are reported, not
+    20	 * errored — the model decides how to react; only infrastructure failures
+    21	 * (spawn errors, aborts) surface as isError results.
+    22	 * @param result - the completed foreground run from the executor.
+    23	 * @param escalationModes - the escalation targets this composition advertises;
+    24	 *   non-empty adds the same-turn escalation hint after a denial marker
+    25	 *   (default `[]`: no hint).
+    26	 * @returns the model-facing text: output body (or `(no output)`), then any timeout/stopped/signal/exit markers, each on its own line.
+    27	 */
+    28	export function renderResult(
+    29	  result: ShellRunResult & { stopped?: string },
+    30	  escalationModes: readonly SandboxMode[] = [],
+    31	): string {
+    32	  const out = streamText(result.stdout)
+    33	  const err = streamText(result.stderr)
+    34	
+    35	  let body = out
+    36	  if (err.length > 0) {
+    37	    // Single newline between sections (stdout usually ends with one already).
+    38	    if (body.length > 0 && !body.endsWith('\n')) body += '\n'
+    39	    body += `[stderr]\n${err}`
+    40	  }
+    41	  if (body.length === 0) body = '(no output)'
+    42	
+    43	  const markers: string[] = []
+    44	  // Keep the exit marker last because parseExitStatus anchors there.
+    45	  if (result.sandbox?.denied) {
+    46	    markers.push(sandboxDenialMarker(result.sandbox.mode))
+    47	    // Hint only when the composition exposes escalation, before the final exit marker.
+    48	    if (escalationModes.length > 0) {
+    49	      markers.push(escalationHintMarker('command'))
+    50	    }
+    51	  }
+    52	  // A command may trap SIGTERM and exit 0 after timeout; still report interruption.
+    53	  if (result.timedOut) markers.push(`[timed out after ${result.timeoutMs}ms]`)
+    54	  // A kill from outside the call (the human stopping its job) is not a
+    55	  // command failure: the reason tells the model not to retry.
+    56	  if (result.stopped !== undefined) markers.push(`[stopped: ${result.stopped}]`)
+    57	  if (result.signal !== null) {
+    58	    markers.push(`[killed by signal: ${result.signal}]`)
+    59	  } else if (result.exitCode !== 0) {
+    60	    markers.push(`[exit code: ${result.exitCode}]`)
+    61	  }
+    62	  if (markers.length === 0) return body
+    63	
+    64	  if (!body.endsWith('\n')) body += '\n'
+    65	  return body + markers.join('\n')
+    66	}
+    67	
+    68	/**
+    69	 * Shape a foreground call that stopped waiting into the text the model sees:
+    70	 * the output captured so far (one consuming registry read taken at that
+### packages/subprocess/subprocess/src/types.ts:15-55
+    15	/** One environment key inside the managed {@link DSH_ENV_PREFIX} namespace. */
+    16	export type DshEnvironmentKey = `${typeof DSH_ENV_PREFIX}${string}`
+    17	
+    18	/** Trusted DeepSeek Harness variables for one child-process execution. */
+    19	export type DshEnvironment = Readonly<Record<DshEnvironmentKey, string>>
+    20	
+    21	/** One captured stream: the (possibly truncated) text plus recovery info. */
+    22	export interface CollectedOutput {
+    23	  /** Collected text — the TAIL of the stream when truncated. */
+    24	  text: string
+    25	  /** True when bytes were dropped from `text`. */
+    26	  truncated: boolean
+    27	  /** Path to a file holding the COMPLETE stream, when truncated and available. */
+    28	  spillPath?: string
+    29	}
+    30	
+    31	/**
+    32	 * stdin disposition. `'ignore'` leaves fd 0 on `/dev/null`; `'pipe'` exposes
+    33	 * {@link SubprocessHandle.stdin} for the caller's ongoing protocol writes;
+    34	 * `{ data }` writes the bytes and closes (the batch shape).
+    35	 */
+    36	export type SubprocessStdinMode = 'ignore' | 'pipe' | { readonly data: string }
+    37	
+    38	/**
+    39	 * Bounded in-memory collection for one output stream, with an optional
+    40	 * full-stream spill file. Omitting `spill` keeps only the in-memory tail —
+    41	 * the diagnostic-tail shape (a language server's stderr); including it makes
+    42	 * the complete stream recoverable up to its cap (the bash tool shape).
+    43	 */
+    44	export interface SubprocessCollect {
+    45	  /** In-memory cap in bytes; overflow keeps the TAIL. */
+    46	  maxBytes: number
+    47	  /** Full-stream spill file; absent disables spilling entirely. */
+    48	  spill?: {
+    49	    /** Whole-stream byte cap; a larger stream discards its now-incomplete spill. */
+    50	    maxBytes: number
+    51	  }
+    52	}
+    53	
+    54	/**
+    55	 * stdout/stderr disposition. `'pipe'` exposes the raw `Readable` for the
+### packages/subprocess/subprocess/src/types.ts:118-135
+   118	  exitCode: number | null
+   119	  /** Terminating signal (e.g. 'SIGTERM'); null on normal exit. */
+   120	  signal: NodeJS.Signals | null
+   121	}
+   122	
+   123	/** One incremental {@link SubprocessOutputReader.readFrom} read. */
+   124	export interface SubprocessOutputRead {
+   125	  /** Stream text from the requested offset (the whole retained tail when lossy). */
+   126	  text: string
+   127	  /** Whole-stream offset to resume from on the next read. */
+   128	  nextOffset: number
+   129	  /** True when the requested offset slid out of the in-memory tail window. */
+   130	  lossy: boolean
+   131	  /** Path to the full-stream spill file, when one was created and remains intact. */
+   132	  spillPath?: string
+   133	}
+   134	
+   135	/**

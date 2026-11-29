@@ -1,0 +1,4 @@
+ rust/apps/dsh-gpui/src/main.rs | 397 +++++++++++++++++++++++++++--------------
+ 1 file changed, 266 insertions(+), 131 deletions(-)
+
+focused upload/permission diff lines:

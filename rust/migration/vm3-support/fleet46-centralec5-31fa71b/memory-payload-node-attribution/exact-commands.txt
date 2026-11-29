@@ -1,0 +1,30 @@
+# Exact validation commands, lane memory-payload-node-attribution, fleet46 candidate 31fa71b4669701467269b310d760e99e69779a77
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/memory-payload-node-attribution
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh rust/crates/cordis   # EMPTY: byte-identical
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 --stat
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space|max-semi-space' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui   # no hits
+# md5 comparisons per file (git show <candidate>:<path> | md5) for:
+#   rust/apps/dsh/src/runtime_boot.rs, rust/apps/dsh/src/assets/legacy-payload-materializer.mjs,
+#   rust/crates/cordis/src/js_bridge/node_worker.rs, rust/crates/boot/app-boot/src/units/u093a/inventory.rs,
+#   rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs  -> all identical between 94dca8916 and 31fa71b46
+# Build-checkout relationship: aa92bf5028de3426c46ee8e3627481b2dd7637b5 is a descendant of 31fa71b46;
+#   diff aa92bf50..31fa71b touches only rust client UI crates (17 files), zero payload/node-worker input changes.
+
+# Runtime serialization and measurement (atomic mkdir lock /tmp/dsh46-runtime-lock, never stolen):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/memory-payload-node-attribution/run_measurement_locked.sh
+# Inside the locked script:
+python3 $ART/measure_memory.py --shell /Users/devin/dsh-fleet46-runtime/dsh-gpui --artifact $ART --isolated /tmp/dsh46-memory-payload-node-attribution-profile --duration 105 --interval 1
+python3 $ART/analyze_memory.py $ART
+# measure_memory.py launch environment exactly:
+#   HOME=/tmp/dsh46-memory-payload-node-attribution-profile/os-home
+#   DSH_HOME=/tmp/dsh46-memory-payload-node-attribution-profile/dsh-home
+#   DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh46-memory-payload-node-attribution-profile/instance
+#   NPM_CONFIG_CACHE=/tmp/dsh46-memory-payload-node-attribution-profile/npm-cache
+#   DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info
+#   cwd=/tmp
+#   argv=[/Users/devin/dsh-fleet46-runtime/dsh-gpui]

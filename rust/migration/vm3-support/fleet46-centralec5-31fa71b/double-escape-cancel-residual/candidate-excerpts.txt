@@ -1,0 +1,727 @@
+--- rust/apps/dsh-gpui/src/main.rs 6124-6145
+  6124	            )),
+  6125	            remote_access_ready: false,
+  6126	            remote_access_started: false,
+  6127	            remote_access_uplink: None,
+  6128	            composer_claim: None,
+  6129	            composer_stats_open: ComposerStatsOpen::default(),
+  6130	            composer_stats_mode: PerformanceUsageMode::default(),
+  6131	            composer_stats_dispatch,
+  6132	            stop_sequence: stop_sequence::StopSequence::new(
+  6133	                Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),
+  6134	                Arc::new(|| {}),
+  6135	            ),
+  6136	            stop_sequence_ms,
+  6137	            command_catalog: BTreeMap::new(),
+  6138	            command_catalog_loading: BTreeSet::new(),
+  6139	            skill_catalog: BTreeMap::new(),
+  6140	            skill_catalog_loading: BTreeSet::new(),
+  6141	            command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
+  6142	            command_menu_highlight: 0,
+  6143	            command_menu_dismissed: None,
+  6144	            reference_menu: Rc::new(RefCell::new(None)),
+  6145	            reference_menu_highlight: 0,
+--- rust/apps/dsh-gpui/src/main.rs 9510-9685
+  9510	            || self.sidebar_state.more_open
+  9511	            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+  9512	                == SidebarPresentation::Drawer
+  9513	                && self.sidebar_open)
+  9514	    }
+  9515	
+  9516	    fn escape_key_down(
+  9517	        &mut self,
+  9518	        event: &KeyDownEvent,
+  9519	        window: &mut Window,
+  9520	        cx: &mut Context<Self>,
+  9521	    ) {
+  9522	        let identity = gpui_key_identity(&event.keystroke);
+  9523	        if identity.code != "Escape" {
+  9524	            return;
+  9525	        }
+  9526	        stop_trace(format!(
+  9527	            "escape key target resolution start held={} composing={}",
+  9528	            event.is_held, identity.composition
+  9529	        ));
+  9530	        let modifiers = event.keystroke.modifiers;
+  9531	        let plain = !event.is_held
+  9532	            && !identity.composition
+  9533	            && !modifiers.control
+  9534	            && !modifiers.alt
+  9535	            && !modifiers.shift
+  9536	            && !modifiers.platform;
+  9537	        // Browser menu/dialog handlers run before fixed window input and mark
+  9538	        // Escape default-prevented. Preserve that ownership explicitly so an
+  9539	        // open shell surface is closed rather than arming turn cancellation.
+  9540	        if plain && self.escape_close_surface_open(window) {
+  9541	            self.stop_sequence.reset();
+  9542	            self.close_drawer_surface(window, cx);
+  9543	            cx.stop_propagation();
+  9544	            return;
+  9545	        }
+  9546	        let region = self.shortcut_region(window, cx);
+  9547	        if region == ShortcutRegion::Terminal {
+  9548	            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+  9549	            self.stop_sequence.reset();
+  9550	            return;
+  9551	        }
+  9552	        let filtered = event.is_held
+  9553	            || identity.composition
+  9554	            || modifiers.control
+  9555	            || modifiers.alt
+  9556	            || modifiers.shift
+  9557	            || modifiers.platform
+  9558	            || self.shortcut_modal(cx).is_some();
+  9559	        if filtered {
+  9560	            stop_trace(format!(
+  9561	                "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+  9562	                event.is_held,
+  9563	                identity.composition,
+  9564	                modifiers.control,
+  9565	                modifiers.alt,
+  9566	                modifiers.shift,
+  9567	                modifiers.platform,
+  9568	                self.shortcut_modal(cx).is_some(),
+  9569	                region
+  9570	            ));
+  9571	            self.stop_sequence.reset();
+  9572	            self.close_drawer_surface(window, cx);
+  9573	            cx.stop_propagation();
+  9574	            return;
+  9575	        }
+  9576	        if self.composer_stats_open != ComposerStatsOpen::default()
+  9577	            || !self.usage_open_turns.is_empty()
+  9578	        {
+  9579	            self.close_stats_popover_on_escape(event, cx);
+  9580	            cx.stop_propagation();
+  9581	            return;
+  9582	        }
+  9583	        let target = {
+  9584	            let runtime = self.runtime.read(cx);
+  9585	            runtime.session.as_ref().and_then(|session| {
+  9586	                let snapshot = session.snapshot();
+  9587	                let pending_interaction = session
+  9588	                    .projections
+  9589	                    .get("inbox")
+  9590	                    .map(|inbox| decode_inbox_projection(&inbox))
+  9591	                    .is_some_and(|inbox| {
+  9592	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+  9593	                    });
+  9594	                if !snapshot.running
+  9595	                    || snapshot.removed
+  9596	                    || pending_interaction
+  9597	                    || snapshot
+  9598	                        .subagent
+  9599	                        .as_ref()
+  9600	                        .is_some_and(|address| address.mode != api::SubagentMode::Continuable)
+  9601	                {
+  9602	                    return None;
+  9603	                }
+  9604	                Some((
+  9605	                    snapshot.session_id.to_string(),
+  9606	                    runtime.running_turn_id?,
+  9607	                    runtime.session_generation,
+  9608	                ))
+  9609	            })
+  9610	        };
+  9611	        let Some((session_id, turn, generation)) = target else {
+  9612	            let runtime = self.runtime.read(cx);
+  9613	            let state = runtime.session.as_ref().map(|session| {
+  9614	                let snapshot = session.snapshot();
+  9615	                (
+  9616	                    snapshot.running,
+  9617	                    snapshot.removed,
+  9618	                    snapshot.subagent.as_ref().map(|address| address.mode),
+  9619	                    runtime.running_turn_id,
+  9620	                    runtime.session_generation,
+  9621	                )
+  9622	            });
+  9623	            stop_trace(format!("escape target unavailable state={state:?}"));
+  9624	            self.stop_sequence.reset();
+  9625	            self.close_drawer_surface(window, cx);
+  9626	            cx.stop_propagation();
+  9627	            return;
+  9628	        };
+  9629	        let events = self.host_events.clone();
+  9630	        let cancel = Arc::new(move || {
+  9631	            let delivered = events
+  9632	                .send(HostEvent {
+  9633	                    method: "session/cancel-request",
+  9634	                    result: Ok(json!({ "generation": generation })),
+  9635	                })
+  9636	                .is_ok();
+  9637	            stop_trace(format!(
+  9638	                "double escape matched; host cancel enqueue generation={generation} delivered={delivered}"
+  9639	            ));
+  9640	        }) as Arc<dyn Fn() + Send + Sync>;
+  9641	        let composer_focused = self
+  9642	            .composer
+  9643	            .read(cx)
+  9644	            .editor()
+  9645	            .read(cx)
+  9646	            .focus_handle(cx)
+  9647	            .contains_focused(window, cx);
+  9648	        let region = if composer_focused { 1 } else { 2 };
+  9649	        let cancelled = self.stop_sequence.press(stop_sequence::StopTarget {
+  9650	            session_id: session_id.clone(),
+  9651	            turn,
+  9652	            generation,
+  9653	            region,
+  9654	            cancel,
+  9655	        });
+  9656	        stop_trace(format!(
+  9657	            "stop press session={session_id} turn={turn} generation={generation} region={region} cancelled={cancelled}"
+  9658	        ));
+  9659	        cx.stop_propagation();
+  9660	    }
+  9661	
+  9662	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+  9663	        if !self.settings_state.open {
+  9664	            self.settings_focus_pending = true;
+  9665	            InputModality::set(cx, InputModality::Pointer);
+  9666	        }
+  9667	        self.settings_state.open();
+  9668	    }
+  9669	
+  9670	    fn open_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9671	        if !self.settings_state.open {
+  9672	            self.settings_previous_focus = window.focused(cx);
+  9673	        }
+  9674	        self.begin_settings_open(cx);
+  9675	    }
+  9676	
+  9677	    fn close_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  9678	        if self.settings_panel_focus.panel.contains_focused(window, cx) {
+  9679	            if let Some(previous) = &self.settings_previous_focus {
+  9680	                previous.focus(window);
+  9681	            } else {
+  9682	                window.blur();
+  9683	            }
+  9684	        }
+  9685	        self.settings_previous_focus = None;
+--- rust/apps/dsh-gpui/src/main.rs 19115-19130
+ 19115	            workspace_picker_open: self.workspace_picker_open,
+ 19116	            prompt_denied: false,
+ 19117	            cancel_denied: false,
+ 19118	            upload_denied: self.composer_upload_denied,
+ 19119	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19120	            uploads_pending,
+ 19121	            uploads_held_text: uploads_held_text.into(),
+ 19122	            notice: None,
+ 19123	            toast: None,
+ 19124	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19125	            session_present,
+ 19126	            column_width: column,
+ 19127	            user_width: None,
+ 19128	            activity_expanded: false,
+ 19129	            context_pressure: projections.context_pressure,
+ 19130	            context_breakdown: projections.context_breakdown,
+--- rust/apps/dsh-gpui/src/main.rs 20742-20765
+ 20742	                    return;
+ 20743	                };
+ 20744	                this.theme_runtime.adjust_font_sizes(delta);
+ 20745	                this.theme_rows_changed(cx);
+ 20746	                cx.stop_propagation();
+ 20747	            }))
+ 20748	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20749	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20750	            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+ 20751	                this.composer_stats_open.begin_pointer_sequence();
+ 20752	                this.usage_toggle_suppressions.clear();
+ 20753	                if InputModality::set(cx, InputModality::Pointer) {
+ 20754	                    cx.notify();
+ 20755	                }
+ 20756	            }))
+ 20757	            .on_mouse_down(
+ 20758	                MouseButton::Left,
+ 20759	                cx.listener(|this, _, _, cx| {
+ 20760	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20761	                        cx.notify();
+ 20762	                    }
+ 20763	                    if this.language_menu_open {
+ 20764	                        this.language_menu_open = false;
+ 20765	                        cx.notify();
+--- rust/apps/dsh-gpui/src/stop_sequence.rs 1-220
+     1	//! Main-shell double-Escape stop sequencing, mechanically ported from `stop-sequence.ts`.
+     2	
+     3	use std::sync::{Arc, Mutex, Weak};
+     4	use std::thread;
+     5	use std::time::{Duration, Instant};
+     6	
+     7	/// Freshly resolved cancellation target. `generation` and `region` are opaque
+     8	/// native identity handles (for example `Arc::as_ptr` as usize); replacement
+     9	/// invalidates an earlier press exactly like object identity in the browser.
+    10	#[derive(Clone)]
+    11	pub struct StopTarget {
+    12	    pub session_id: String,
+    13	    pub turn: u64,
+    14	    pub generation: u64,
+    15	    pub region: usize,
+    16	    pub cancel: Arc<dyn Fn() + Send + Sync>,
+    17	}
+    18	
+    19	struct Pending {
+    20	    target_identity: (String, u64, u64, usize),
+    21	    deadline: Instant,
+    22	}
+    23	
+    24	struct State {
+    25	    first: Option<Pending>,
+    26	    timer_generation: u64,
+    27	}
+    28	
+    29	/// One short-lived first Escape press, cleared before accepted cancellation runs.
+    30	pub struct StopSequence {
+    31	    interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    32	    release: Arc<dyn Fn() + Send + Sync>,
+    33	    state: Arc<Mutex<State>>,
+    34	}
+    35	
+    36	impl StopSequence {
+    37	    pub fn new(
+    38	        interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    39	        release: Arc<dyn Fn() + Send + Sync>,
+    40	    ) -> Self {
+    41	        Self {
+    42	            interval_ms,
+    43	            release,
+    44	            state: Arc::new(Mutex::new(State {
+    45	                first: None,
+    46	                timer_generation: 0,
+    47	            })),
+    48	        }
+    49	    }
+    50	
+    51	    /// Clear the first press and invalidate its expiry timer.
+    52	    pub fn reset(&self) {
+    53	        {
+    54	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    55	            state.first = None;
+    56	            state.timer_generation += 1;
+    57	        }
+    58	        (self.release)();
+    59	    }
+    60	
+    61	    fn reset_if_current(
+    62	        weak: Weak<Mutex<State>>,
+    63	        generation: u64,
+    64	        release: Arc<dyn Fn() + Send + Sync>,
+    65	    ) {
+    66	        let Some(state) = weak.upgrade() else { return };
+    67	        let expired = {
+    68	            let mut state = state.lock().expect("stop sequence poisoned");
+    69	            if state.timer_generation == generation && state.first.is_some() {
+    70	                state.first = None;
+    71	                state.timer_generation += 1;
+    72	                true
+    73	            } else {
+    74	                false
+    75	            }
+    76	        };
+    77	        if expired {
+    78	            release();
+    79	        }
+    80	    }
+    81	
+    82	    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+    83	    pub fn press(&self, target: StopTarget) -> bool {
+    84	        let interval_ms = (self.interval_ms)();
+    85	        let now = Instant::now();
+    86	        let first = {
+    87	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    88	            let first = state.first.take();
+    89	            state.timer_generation += 1;
+    90	            first
+    91	        };
+    92	        // The oracle clears the pending press before either cancellation or
+    93	        // installation of the next first press, releasing watches in both paths.
+    94	        (self.release)();
+    95	
+    96	        if let Some(first) = first {
+    97	            let same = first.target_identity.0 == target.session_id
+    98	                && first.target_identity.1 == target.turn
+    99	                && first.target_identity.2 == target.generation
+   100	                && first.target_identity.3 == target.region;
+   101	            if same && now <= first.deadline {
+   102	                (target.cancel)();
+   103	                return true;
+   104	            }
+   105	        }
+   106	
+   107	        let generation = {
+   108	            let mut state = self.state.lock().expect("stop sequence poisoned");
+   109	            let generation = state.timer_generation;
+   110	            state.first = Some(Pending {
+   111	                target_identity: (
+   112	                    target.session_id,
+   113	                    target.turn,
+   114	                    target.generation,
+   115	                    target.region,
+   116	                ),
+   117	                deadline: now + Duration::from_millis(interval_ms),
+   118	            });
+   119	            generation
+   120	        };
+   121	        let weak = Arc::downgrade(&self.state);
+   122	        let release = Arc::clone(&self.release);
+   123	        thread::spawn(move || {
+   124	            thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+   125	            Self::reset_if_current(weak, generation, release);
+   126	        });
+   127	        false
+   128	    }
+   129	}
+   130	
+   131	#[cfg(test)]
+   132	mod tests {
+   133	    use super::*;
+   134	    use std::sync::atomic::{AtomicUsize, Ordering};
+   135	
+   136	    fn target(cancel: Arc<dyn Fn() + Send + Sync>) -> StopTarget {
+   137	        StopTarget {
+   138	            session_id: "s1".into(),
+   139	            turn: 1,
+   140	            generation: 1,
+   141	            region: 2,
+   142	            cancel,
+   143	        }
+   144	    }
+   145	
+   146	    #[test]
+   147	    fn requires_two_independent_presses_inside_interval() {
+   148	        let releases = Arc::new(AtomicUsize::new(0));
+   149	        let releases_clone = Arc::clone(&releases);
+   150	        let sequence = StopSequence::new(
+   151	            Arc::new(|| 30),
+   152	            Arc::new(move || {
+   153	                releases_clone.fetch_add(1, Ordering::SeqCst);
+   154	            }),
+   155	        );
+   156	        let cancels = Arc::new(AtomicUsize::new(0));
+   157	        let cancel = {
+   158	            let cancels = Arc::clone(&cancels);
+   159	            Arc::new(move || {
+   160	                cancels.fetch_add(1, Ordering::SeqCst);
+   161	            }) as Arc<dyn Fn() + Send + Sync>
+   162	        };
+   163	        assert!(!sequence.press(target(cancel.clone())));
+   164	        thread::sleep(Duration::from_millis(5));
+   165	        assert!(sequence.press(target(cancel.clone())));
+   166	        assert_eq!(cancels.load(Ordering::SeqCst), 1);
+   167	        assert!(!sequence.press(target(cancel)));
+   168	    }
+   169	
+   170	    #[test]
+   171	    fn expires_first_press_and_rereads_interval() {
+   172	        let interval = Arc::new(Mutex::new(15u64));
+   173	        let interval_clone = Arc::clone(&interval);
+   174	        let sequence = StopSequence::new(
+   175	            Arc::new(move || *interval_clone.lock().unwrap()),
+   176	            Arc::new(|| {}),
+   177	        );
+   178	        let cancel = Arc::new(|| {}) as Arc<dyn Fn() + Send + Sync>;
+   179	        assert!(!sequence.press(target(cancel.clone())));
+   180	        thread::sleep(Duration::from_millis(18));
+   181	        assert!(!sequence.press(target(cancel.clone())));
+   182	        *interval.lock().unwrap() = 50;
+   183	        assert!(sequence.press(target(cancel)));
+   184	    }
+   185	
+   186	    #[test]
+   187	    fn does_not_combine_across_target_identity_changes() {
+   188	        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+   189	        let count = Arc::new(AtomicUsize::new(0));
+   190	        let count_clone = Arc::clone(&count);
+   191	        let cancel = Arc::new(move || {
+   192	            count_clone.fetch_add(1, Ordering::SeqCst);
+   193	        }) as Arc<dyn Fn() + Send + Sync>;
+   194	        let first = target(cancel.clone());
+   195	        assert!(!sequence.press(first));
+   196	        let mut changed = target(cancel.clone());
+   197	        changed.turn = 2;
+   198	        assert!(!sequence.press(changed.clone()));
+   199	        assert!(sequence.press(changed));
+   200	        assert_eq!(count.load(Ordering::SeqCst), 1);
+   201	    }
+   202	}
+--- rust/apps/dsh-gpui/src/shortcuts.rs 245-270
+   245	        ShortcutRuntime::Desktop,
+   246	        ShortcutPlatform::current(),
+   247	        Some(service::initial_shortcut_config()),
+   248	    ));
+   249	    for fixed in ui::fixed_commands(locale) {
+   250	        let label_catalog = Arc::clone(&copy);
+   251	        let label_key = fixed.label_key;
+   252	        let command = ShortcutFixedCommand {
+   253	            id: ShortcutCommandId::from(fixed.id),
+   254	            label: Arc::new(move || message(&label_catalog, label_key)),
+   255	            keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+   256	            bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+   257	            group: match fixed.group {
+   258	                ui::Group::Application => ShortcutFixedGroup::Application,
+   259	                ui::Group::Input => ShortcutFixedGroup::Input,
+   260	                ui::Group::Menus => ShortcutFixedGroup::Menus,
+   261	                ui::Group::Approval => ShortcutFixedGroup::Approval,
+   262	            },
+   263	        };
+   264	        let _ = registry
+   265	            .register_fixed(command)
+   266	            .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+   267	    }
+   268	
+   269	    let settings_label_catalog = Arc::clone(&copy);
+   270	    let settings_defaults = SETTINGS_OPEN_COMMAND
+--- rust/crates/client/ui-conversation/src/units/u121a/apply.rs 390-410
+   390	        },
+   391	    ]
+   392	}
+   393	
+   394	/// The fixed stop reference published after shortcut registration.
+   395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+   396	    FixedShortcutSpec {
+   397	        id: "response.stop",
+   398	        label_key: "input.stop",
+   399	        keys: vec!["Esc".into(), "Esc".into()],
+   400	        bindings: vec![PhysicalKeyBinding {
+   401	            code: "Escape",
+   402	            modifiers: vec![],
+   403	        }],
+   404	        group: "input",
+   405	    }
+   406	}
+   407	
+   408	/// One registered conversation view tab.
+   409	#[derive(Clone, Debug, PartialEq, Eq)]
+   410	pub struct ViewTab {
+--- rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs 20-75
+    20	    Chord {
+    21	        code: code.into(),
+    22	        second_code: None,
+    23	        modifiers: BTreeSet::new(),
+    24	    }
+    25	}
+    26	
+    27	/// Describe shared menu actions for display and conflict checking.
+    28	pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+    29	    [
+    30	        (
+    31	            "move",
+    32	            vec!["↑", "↓"],
+    33	            vec![binding("ArrowUp"), binding("ArrowDown")],
+    34	        ),
+    35	        ("select", vec!["Enter"], vec![binding("Enter")]),
+    36	        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+    37	    ]
+    38	    .into_iter()
+    39	    .map(|(key, keys, bindings)| FixedCommand {
+    40	        id: match key {
+    41	            "move" => "fixed.move",
+    42	            "select" => "fixed.select",
+    43	            _ => "fixed.dismiss",
+    44	        },
+    45	        label_key: key,
+    46	        label: message(locale, key),
+    47	        keys,
+    48	        bindings,
+    49	        group: Group::Menus,
+    50	    })
+    51	    .collect()
+    52	}
+    53	
+    54	#[cfg(test)]
+    55	mod tests {
+    56	    use super::*;
+    57	
+    58	    #[test]
+    59	    fn fixed_commands_match_the_product_menu_reservations() {
+    60	        let rows = fixed_commands(Locale::En);
+    61	        assert_eq!(
+    62	            rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+    63	            ["fixed.move", "fixed.select", "fixed.dismiss"]
+    64	        );
+    65	        assert_eq!(rows[0].label, "Move menu selection");
+    66	        assert_eq!(rows[0].keys, ["↑", "↓"]);
+    67	        assert_eq!(rows[1].bindings[0].code, "Enter");
+    68	        assert_eq!(rows[2].bindings[0].code, "Escape");
+    69	        assert!(rows.iter().all(|row| row.group == Group::Menus));
+    70	    }
+    71	}
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 835-860
+   835	            .flex_col()
+   836	            .items_center()
+   837	            .w_full()
+   838	            .pb(px(if hero { 0.0 } else { 4.0 }))
+   839	            .px(px(axis.side_clearance))
+   840	            .text_size(px(composer_text.size))
+   841	            .line_height(px(composer_text.line_height))
+   842	            .text_color(palette.alias_label_primary)
+   843	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   844	                if !this.props.facts.command_menu_open {
+   845	                    return;
+   846	                }
+   847	                let key = event.keystroke.key.as_str();
+   848	                if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
+   849	                    cx.stop_propagation();
+   850	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   851	                }
+   852	            }));
+   853	
+   854	        if let Some((kind, text, seq)) = &facts.notice
+   855	            && *kind == NoticeKind::Info
+   856	        {
+   857	            root = root.child(
+   858	                div()
+   859	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   860	                    .w_full()
+--- rust/crates/client/ui-conversation/src/units/u121b/hub.rs 138-155
+   138	    pub next_turn: Vec<HubQueuedMessage>,
+   139	    pub next_step: Vec<HubQueuedMessage>,
+   140	}
+   141	
+   142	#[derive(Clone, Debug, PartialEq)]
+   143	pub struct HubQueuedMessage {
+   144	    pub id: String,
+   145	    pub source: Value,
+   146	}
+   147	
+   148	impl HubQueuedMessage {
+   149	    pub fn is_user_source(&self) -> bool {
+   150	        self.source.get("kind").and_then(Value::as_str) == Some("user")
+   151	    }
+   152	}
+   153	
+   154	/// Typed projection of the open inbox JSON consumed by composer retry and
+   155	/// whole-queue steering. Rows without the durable id/source shape are filtered
+--- rust/crates/api/session-controller/src/units/u003/session.rs 618-635
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+   634	
+   635	    /// Rename and settle the title projection under higher-seq-wins.
+--- rust/apps/dsh-gpui/src/stop_sequence.rs 37-150
+    37	    pub fn new(
+    38	        interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    39	        release: Arc<dyn Fn() + Send + Sync>,
+    40	    ) -> Self {
+    41	        Self {
+    42	            interval_ms,
+    43	            release,
+    44	            state: Arc::new(Mutex::new(State {
+    45	                first: None,
+    46	                timer_generation: 0,
+    47	            })),
+    48	        }
+    49	    }
+    50	
+    51	    /// Clear the first press and invalidate its expiry timer.
+    52	    pub fn reset(&self) {
+    53	        {
+    54	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    55	            state.first = None;
+    56	            state.timer_generation += 1;
+    57	        }
+    58	        (self.release)();
+    59	    }
+    60	
+    61	    fn reset_if_current(
+    62	        weak: Weak<Mutex<State>>,
+    63	        generation: u64,
+    64	        release: Arc<dyn Fn() + Send + Sync>,
+    65	    ) {
+    66	        let Some(state) = weak.upgrade() else { return };
+    67	        let expired = {
+    68	            let mut state = state.lock().expect("stop sequence poisoned");
+    69	            if state.timer_generation == generation && state.first.is_some() {
+    70	                state.first = None;
+    71	                state.timer_generation += 1;
+    72	                true
+    73	            } else {
+    74	                false
+    75	            }
+    76	        };
+    77	        if expired {
+    78	            release();
+    79	        }
+    80	    }
+    81	
+    82	    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+    83	    pub fn press(&self, target: StopTarget) -> bool {
+    84	        let interval_ms = (self.interval_ms)();
+    85	        let now = Instant::now();
+    86	        let first = {
+    87	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    88	            let first = state.first.take();
+    89	            state.timer_generation += 1;
+    90	            first
+    91	        };
+    92	        // The oracle clears the pending press before either cancellation or
+    93	        // installation of the next first press, releasing watches in both paths.
+    94	        (self.release)();
+    95	
+    96	        if let Some(first) = first {
+    97	            let same = first.target_identity.0 == target.session_id
+    98	                && first.target_identity.1 == target.turn
+    99	                && first.target_identity.2 == target.generation
+   100	                && first.target_identity.3 == target.region;
+   101	            if same && now <= first.deadline {
+   102	                (target.cancel)();
+   103	                return true;
+   104	            }
+   105	        }
+   106	
+   107	        let generation = {
+   108	            let mut state = self.state.lock().expect("stop sequence poisoned");
+   109	            let generation = state.timer_generation;
+   110	            state.first = Some(Pending {
+   111	                target_identity: (
+   112	                    target.session_id,
+   113	                    target.turn,
+   114	                    target.generation,
+   115	                    target.region,
+   116	                ),
+   117	                deadline: now + Duration::from_millis(interval_ms),
+   118	            });
+   119	            generation
+   120	        };
+   121	        let weak = Arc::downgrade(&self.state);
+   122	        let release = Arc::clone(&self.release);
+   123	        thread::spawn(move || {
+   124	            thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+   125	            Self::reset_if_current(weak, generation, release);
+   126	        });
+   127	        false
+   128	    }
+   129	}
+   130	
+   131	#[cfg(test)]
+   132	mod tests {
+   133	    use super::*;
+   134	    use std::sync::atomic::{AtomicUsize, Ordering};
+   135	
+   136	    fn target(cancel: Arc<dyn Fn() + Send + Sync>) -> StopTarget {
+   137	        StopTarget {
+   138	            session_id: "s1".into(),
+   139	            turn: 1,
+   140	            generation: 1,
+   141	            region: 2,
+   142	            cancel,
+   143	        }
+   144	    }
+   145	
+   146	    #[test]
+   147	    fn requires_two_independent_presses_inside_interval() {
+   148	        let releases = Arc::new(AtomicUsize::new(0));
+   149	        let releases_clone = Arc::clone(&releases);
+   150	        let sequence = StopSequence::new(

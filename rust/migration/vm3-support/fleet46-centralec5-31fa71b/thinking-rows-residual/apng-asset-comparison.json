@@ -1,0 +1,22 @@
+{
+  "byte_identical": true,
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "gpui_lock_version": "0.2.2",
+  "note": "hashes computed by streaming exact bytes; no binary payload copied into artifact. gpui image decoder excerpt is in gpui-img-frames-excerpt.txt.",
+  "oracle": {
+    "has_acTL": true,
+    "has_fcTL": true,
+    "has_fdAT": true,
+    "path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+    "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+    "size_bytes": 21631
+  },
+  "rust_candidate": {
+    "has_acTL": true,
+    "has_fcTL": true,
+    "has_fdAT": true,
+    "path": "rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png",
+    "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+    "size_bytes": 21631
+  }
+}

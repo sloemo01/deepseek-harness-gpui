@@ -1,0 +1,311 @@
+{
+  "generated_at": "2026-11-29T06:38:17.193873+00:00",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "excerpts": [
+    {
+      "file": "excerpts/candidate-input_bar.txt",
+      "sha256": "3b04d3dccf9933d8e071136e2e71006a0216d03e6fd3666694bc991f9dc30a5a",
+      "bytes": 16726,
+      "source": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "ranges": [
+        [
+          744,
+          794,
+          "circular button geometry/fill/disabled opacity"
+        ],
+        [
+          911,
+          995,
+          "claim hint, placeholder, scrollport"
+        ],
+        [
+          1063,
+          1138,
+          "accessory/slots/control gap/add"
+        ],
+        [
+          1145,
+          1320,
+          "control row, stop/send/spinner/dock row"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-main.txt",
+      "sha256": "e8b98c613bf7e71ec083b7ccac5b13c21690846b91c25f822b2af3deb70cbb87",
+      "bytes": 8687,
+      "source": "rust/apps/dsh-gpui/src/main.rs",
+      "ranges": [
+        [
+          5898,
+          5908,
+          "initial permission surface compact false"
+        ],
+        [
+          6716,
+          6733,
+          "projected permission surface compact false"
+        ],
+        [
+          19211,
+          19243,
+          "production InputBar slot renderer"
+        ],
+        [
+          19720,
+          19792,
+          "hero workspace row then agent preset sibling then composer"
+        ],
+        [
+          20554,
+          20572,
+          "session panel hardcoded reduced motion false"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-model_picker.txt",
+      "sha256": "cf70414c3db94895f90818e255bdde4c764f0f851806388a5254e93d973cf9cc",
+      "bytes": 2427,
+      "source": "rust/apps/dsh-gpui/src/model_picker.rs",
+      "ranges": [
+        [
+          635,
+          695,
+          "unconditional trigger icon and always-visible labels; no compact branch"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-permission-view.txt",
+      "sha256": "5eae680ffdbee4a5c78601aee6a9f88c7cefdaef64f61213c6865ed65ebb6b11",
+      "bytes": 2365,
+      "source": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+      "ranges": [
+        [
+          389,
+          435,
+          "implemented compact permission branch"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-skeleton-control-row.txt",
+      "sha256": "8b30030adc99ac465a384b0db65674075b0f714f5cdc74917a1aee64d0a8ec92",
+      "bytes": 2635,
+      "source": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs",
+      "ranges": [
+        [
+          339,
+          400,
+          "unused platform-neutral control-row observer"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-icons.txt",
+      "sha256": "7a2618a99e07d8761c59e2508eac123ec16aacb8e41879abe987a68b3e8799e2",
+      "bytes": 3433,
+      "source": "rust/crates/ui-prelude/src/generated/icons.rs",
+      "ranges": [
+        [
+          337,
+          342,
+          "generic stop-fill artwork"
+        ],
+        [
+          771,
+          789,
+          "exact send/spinner/stop assets"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-icon-renderer.txt",
+      "sha256": "8b2fdeb85d0ee5c80baabb339b6cea83f1c1890aecab9fcab646a7dc93cf241e",
+      "bytes": 1860,
+      "source": "rust/crates/ui-prelude/src/icons.rs",
+      "ranges": [
+        [
+          72,
+          98,
+          "icon asset lookup expects exact glyph key"
+        ],
+        [
+          118,
+          132,
+          "svg renderer"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-model-icon-key.txt",
+      "sha256": "996e0646bbbfda10026d040feb3d78caf958d5ffa63bc6cba50dabd0688a9226",
+      "bytes": 953,
+      "source": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+      "ranges": [
+        [
+          1634,
+          1646,
+          "model trigger data icon key includes weight suffix"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-layout-width.txt",
+      "sha256": "8a6edca5e3e7e900886763b9c6f74fb72252b7ed25b97a67aa173be8d673c1aa",
+      "bytes": 2170,
+      "source": "rust/crates/client/ui-conversation/src/units/u119c/layout.rs",
+      "ranges": [
+        [
+          45,
+          86,
+          "composer max width derivation"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/candidate-width-model.txt",
+      "sha256": "ca819de2af86fc6f6d847a601f8d4ffc2572e3c0666cd396c2eafd54e3016251",
+      "bytes": 1092,
+      "source": "rust/crates/client/ui-conversation/src/units/u117c/width.rs",
+      "ranges": [
+        [
+          45,
+          65,
+          "adaptive width floor 680"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-inputbar.txt",
+      "sha256": "a4888c5e345e6cb025c658d3098096b0d171bba4d276ba0d7530b71c007b27d7",
+      "bytes": 7518,
+      "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "ranges": [
+        [
+          470,
+          547,
+          "input/hint/accessory/control row slots"
+        ],
+        [
+          548,
+          590,
+          "stop/send/retry artwork"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-inputbar-css.txt",
+      "sha256": "a1b65bf8f2c2c343be401ae349fd248a6fc058045ed3e8afd6b8c335a728526a",
+      "bytes": 12933,
+      "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+      "ranges": [
+        [
+          2,
+          52,
+          "root notice and dock rows"
+        ],
+        [
+          127,
+          151,
+          "accessory/input surface"
+        ],
+        [
+          182,
+          269,
+          "input scroll/placeholder/hint"
+        ],
+        [
+          273,
+          330,
+          "control row compact gap"
+        ],
+        [
+          332,
+          463,
+          "round buttons/cursor/reduced motion/expanded activity"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-hero-row.txt",
+      "sha256": "db7b5b961c1a0d10c37c2a3f645d4ca6b3a4fe1157a993ceb45aa8cdec7d9650",
+      "bytes": 1317,
+      "source": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+      "ranges": [
+        [
+          123,
+          147,
+          "hero workspace row children"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-hero-row-css.txt",
+      "sha256": "c734bc268a28537d30d5da662135b7e75204f90b5b87ae33cab8756fd5e77d03",
+      "bytes": 550,
+      "source": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+      "ranges": [
+        [
+          690,
+          700,
+          "hero workspace row css"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-control-row-layout.txt",
+      "sha256": "feb7deaac06b99bc46676eed00a8231c922c67ed632918e524ab0c908b8aea24",
+      "bytes": 2015,
+      "source": "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+      "ranges": [
+        [
+          1,
+          35,
+          "synchronous control row measurement"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-permission-css.txt",
+      "sha256": "88d428a0b007e525b07334694bd1716dd5e2bdbb539d55d167c78ace87f17fe6",
+      "bytes": 1077,
+      "source": "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css",
+      "ranges": [
+        [
+          80,
+          105,
+          "permission compact container rule"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-modelselect.txt",
+      "sha256": "6275accbddacb03f6ab6f64431efa03d3e9385c0750fbcfef3c9faeca817a331",
+      "bytes": 1198,
+      "source": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+      "ranges": [
+        [
+          515,
+          535,
+          "model trigger icon/text seats"
+        ]
+      ]
+    },
+    {
+      "file": "excerpts/oracle-modelselect-css.txt",
+      "sha256": "97544d9aff0fecafd05b76a2ebdc8ae45425c3e44ff50546f783bdae45bdb380",
+      "bytes": 1067,
+      "source": "packages/client/ui-model-selection/src/client/ModelSelect.module.css",
+      "ranges": [
+        [
+          60,
+          90,
+          "model compact display variables"
+        ]
+      ]
+    }
+  ]
+}

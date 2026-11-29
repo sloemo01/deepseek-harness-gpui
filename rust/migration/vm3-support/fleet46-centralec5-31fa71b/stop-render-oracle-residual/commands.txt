@@ -1,0 +1,8 @@
+git cat-file -e 31fa71b4669701467269b310d760e99e69779a77
+git show 31fa71b...:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 31fa71b...:rust/crates/ui-prelude/src/generated/icons.rs
+git show 31fa71b...:rust/apps/dsh-gpui/src/main.rs
+git show 94dca89...:<same>; diff (input_bar/icons byte-identical, main differs)
+grep -n cancel_denied|prompt_denied main.rs -> 19116/19117 hardcoded false
+grep composer-stop-exact|stopKeys main.rs+input_bar.rs -> no consumers
+shasum -a 256 dsh dsh-gpui -> both match manifest

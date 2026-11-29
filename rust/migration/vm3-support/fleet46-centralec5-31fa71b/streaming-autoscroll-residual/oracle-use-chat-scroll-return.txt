@@ -1,0 +1,23 @@
+   180	
+   181	  const previousView = useRef(transcriptView)
+   182	  useLayoutEffect(() => {
+   183	    if (previousView.current === transcriptView) return
+   184	    previousView.current = transcriptView
+   185	    cancelPendingFollow()
+   186	    reading.interruptFollow()
+   187	    return viewport.motion.onFoldIdle(() => {
+   188	      viewport.resetBelow()
+   189	      if (content.current.opened) reading.onResize()
+   190	    })
+   191	  }, [transcriptView, viewport, reading, cancelPendingFollow])
+   192	
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])
+   198	
+   199	  return {
+   200	    listRef, columnRef, ...state, busyTurn, motion: viewport.motion,
+   201	    navigateToTurn: navigation.navigateToTurn,
+   202	    loadEarlier: navigation.loadEarlier,

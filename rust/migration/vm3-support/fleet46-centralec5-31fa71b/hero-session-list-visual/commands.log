@@ -1,0 +1,28 @@
+# hero-session-list-visual command/evidence provenance (validation only)
+# All candidate source reads used exact commit 31fa71b4669701467269b310d760e99e69779a77 through git show/git grep; no branch switch or product-source edit.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/hero-session-list-visual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset rust/crates/ui-prelude/assets/icons
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89161d346718661593dcac0d0b06be36273:<path> 31fa71b4669701467269b310d760e99e69779a77:<path>  # relevant blob identity checks recorded in logs/static-checks.json
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'PAINT_INSET' 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client
+
+python3 compare-icons.py > logs/icon-comparison.json
+python3 extract-static.py  # writes sources/*.txt exact line-numbered excerpts
+python3 <static-check derivation recorded in logs/static-checks.json>  # machine-readable booleans; derivation used the exact-commit sources above
+python3 compare-hero-region.py > logs/hero-region-diff.log
+
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/hero-session-list-visual/run-runtime.sh
+# run-runtime.sh atomically acquires /tmp/dsh46-runtime-lock with mkdir only, writes owner/pid token, seeds through seed-host.py, then uses capture-runtime.sh; it never removes another lane's lock.
+
+cp fleet45-central028-94dca89/hero-session-list-visual/screenshots/oracle-reference-workspace-row.png screenshots/oracle-reference-workspace-row.png
+shasum -a 256 screenshots/oracle-reference-workspace-row.png > logs/oracle-reference.sha256
+sips -g pixelWidth -g pixelHeight screenshots/oracle-reference-workspace-row.png
+
+# Oracle checkout was read-only at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+# Constraint statement: no cargo build, broad test suite, dependency install, commit, push, PR, branch switch, or product-source edit was performed.

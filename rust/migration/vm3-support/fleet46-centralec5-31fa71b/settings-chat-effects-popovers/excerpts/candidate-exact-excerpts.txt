@@ -1,0 +1,173 @@
+=== main.rs 7476-7497 transcript settings reach only settings row ===
+        let transcript_mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::Standard,
+        );
+        let collapse_timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let folded_replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        self.transcript_settings.update(cx, |view, cx| {
+            view.mode = transcript_mode;
+            view.collapse_timing = collapse_timing;
+            view.folded_replies = folded_replies;
+            view.width = self.last_viewport;
+            cx.notify();
+        });
+
+=== main.rs 19838-19866 production transcript filtering (manual toggle / latest turn only) ===
+                let session_prefix = compaction_session
+                    .as_ref()
+                    .map(|session| session.as_str().to_owned())
+                    .unwrap_or_else(|| "offline".to_owned());
+                let open_rows = self.process_open_rows.borrow();
+                base_rows.retain(|row| {
+                    let process = matches!(
+                        row,
+                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+                    );
+                    if !process {
+                        return true;
+                    }
+                    let seq = row.seq();
+                    turn_ranges.iter().all(|(start, end, control)| {
+                        if seq < *start || seq >= *end {
+                            return true;
+                        }
+                        {
+                            let key = format!("{session_prefix}:turn:{control}");
+                            let manually_toggled = open_rows.contains(&key);
+                            let default_open = latest_completed_turn_start == Some(*control);
+                            if manually_toggled {
+                                !default_open
+                            } else {
+                                default_open
+                            }
+                        }
+                    })
+
+=== main.rs 7787-7801 configured_family split(',').next() ===
+    fn configured_family(normalized: &str, fallback: &str) -> String {
+        let first = normalized
+            .split(',')
+            .next()
+            .map(str::trim)
+            .unwrap_or_default()
+            .trim_matches('"')
+            .trim_matches('\'');
+        if first.is_empty() {
+            fallback.to_owned()
+        } else {
+            first.to_owned()
+        }
+    }
+
+
+=== main.rs 5825-5847 transcript mutation callback (positional RPC, no optimistic publish, no expectedRevision) ===
+            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+                let (key, value) = match selection {
+                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                        ("collapseTiming", timing.as_str())
+                    }
+                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                        ("foldedReplies", replies.as_str())
+                    }
+                };
+                transcript_bridge.spawn_rpc(
+                    "settings/mutate",
+                    vec![
+                        json!("ui-chat"),
+                        json!([{ "op": "set", "path": [key], "value": value }]),
+                    ],
+                    transcript_events.clone(),
+                );
+            }))
+        });
+        let enter_bridge = host_bridge.clone();
+        let enter_events = host_events.clone();
+        let enter_behavior_row = cx.new(|cx| {
+
+=== main.rs 5898-5910 permission picker compact:false ===
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: String::new(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events =
+            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+                this.select_session_permission_preset(mutation.clone(), cx);
+            });
+
+=== main.rs 18061-18073 permission error appended below row ===
+            if let Some(error) = permission_error {
+                col = col.child(
+                    div()
+                        .py(px(6.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(Self::bounded_text(&error, 240)),
+                );
+            }
+        }
+
+        let menu_open = self.language_menu_open;
+
+=== transcript.rs 1870-1881 user bubble fixed 14/22 ===
+                stack = stack.child(
+                    div()
+                        .max_w_full()
+                        .px(px(16.0))
+                        .py(px(10.0))
+                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                        .bg(c.specific_bubble)
+                        .text_color(c.alias_label_primary)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .child(text.clone()),
+                );
+
+=== transcript.rs 1917-1926 assistant fixed 14/24 markdown_document(text, None, cx) ===
+        Row::Assistant { text, .. } => div()
+            .flex()
+            .flex_col()
+            .gap(px(16.0))
+            .min_w_0()
+            .text_color(c.alias_label_primary)
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .child(markdown_document(text, None, cx))
+            .into_any_element(),
+
+=== markdown.rs 519-524 hardcoded monospace/sizes ===
+        .px(px(16.0))
+        .py(px(if compact { 8.0 } else { 16.0 }))
+        .font_family("monospace")
+        .text_size(px(if compact { 12.0 } else { 13.0 }))
+        .line_height(px(if compact { 18.0 } else { 20.0 }))
+        .text_color(p.alias_label_primary);
+
+=== markdown.rs 875-883 inline code monospace ===
+        MarkdownKind::InlineCode(code) => div()
+            .font_family("monospace")
+            .bg(p.alias_markdown_inline_code)
+            .border(px(0.5))
+            .border_color(p.alias_border_l1)
+            .rounded(px(4.0))
+            .px(px(5.0))
+            .child(code.clone())
+            .into_any_element(),

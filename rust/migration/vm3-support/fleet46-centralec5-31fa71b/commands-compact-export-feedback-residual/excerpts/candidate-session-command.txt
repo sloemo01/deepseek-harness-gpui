@@ -1,0 +1,9 @@
+--- rust/crates/api/session-controller/src/units/u003/session.rs:650-657 at 31fa71b4669701467269b310d760e99e69779a77 ---
+650:     /// Execute one slash-command line against this session's agent.
+651:     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+652:         self.remote
+653:             .commands
+654:             .execute(self.session_id.clone(), line.into(), Vec::new())
+655:             .await
+656:             .map(|value| value.is_some())
+657:     }

@@ -1,0 +1,12 @@
+{"action": "runtime_script_start", "key_present": true, "utc": "2026-11-29T06:35:22.000787Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T06:28:47.371348+00:00", "utc": "2026-11-29T06:35:22.050866Z"}
+{"action": "lock_acquired", "pid": 75513, "utc": "2026-11-29T06:36:49.386347Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui", "launch_utc": "2026-11-29T06:36:49.387277Z", "utc": "2026-11-29T06:36:49.387311Z"}
+{"action": "launched", "pid": 97057, "utc": "2026-11-29T06:36:49.389490Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T06:37:16.204740Z"}
+{"action": "screenshot", "bytes": 72692, "file": "01-initial.png", "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2", "utc": "2026-11-29T06:37:21.152519Z", "window": [160, 190, 1280, 820], "window_id": "526"}
+{"action": "screenshot", "bytes": 66474, "file": "03-after-queue-submit-streaming.png", "sha256": "b920f834b0ad4664dbf4ebc6d7f373a651589015579f3d3b1ed4c7d9ec17bb42", "utc": "2026-11-29T06:37:23.222465Z", "window": [160, 190, 1280, 820], "window_id": "526"}
+{"action": "screenshot", "bytes": 66477, "file": "07-final-ui-reset.png", "sha256": "c03999325b60def36fe6d201863b67f36645aba7ebd945efbd6197f5f18e46e5", "utc": "2026-11-29T06:37:34.033474Z", "window": [160, 190, 1280, 820], "window_id": "526"}
+{"action": "runtime_done", "utc": "2026-11-29T06:37:34.460367Z"}
+{"action": "kill_tree", "pids": [97080, 4012, 97057], "utc": "2026-11-29T06:37:34.472351Z"}
+{"action": "lock_release", "pid": 75513, "utc": "2026-11-29T06:37:35.681938Z"}

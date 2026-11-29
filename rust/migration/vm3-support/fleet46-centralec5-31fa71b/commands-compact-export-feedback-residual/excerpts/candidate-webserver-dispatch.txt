@@ -1,0 +1,55 @@
+--- rust/crates/host/src/lib.rs:327-380 at 31fa71b4669701467269b310d760e99e69779a77 ---
+327:     /// Dispatch one request through the composition webserver. This is shared
+328:     /// by the Axum fallback and by `/api` dispatch when a plugin route is a
+329:     /// longer/more specific match than the host-native unary transport.
+330:     pub(crate) async fn serve_webserver_route(state: Arc<HostState>, request: Request) -> Response {
+331:         let Some(webserver) = state.webserver.clone() else {
+332:             return axum::http::StatusCode::NOT_FOUND.into_response();
+333:         };
+334:         if is_upgrade_request(request.headers()) {
+335:             return handle_webserver_upgrade(webserver, request).await;
+336:         }
+337:         let (parts, body) = request.into_parts();
+338:         let target = parts
+339:             .uri
+340:             .path_and_query()
+341:             .map(|value| value.as_str().to_owned())
+342:             .unwrap_or_else(|| parts.uri.path().to_owned());
+343:         // Oracle: the request target resolves against a placeholder origin;
+344:         // the client's authority stays only in the `host` header.
+345:         let url = format!("http://x{target}");
+346:         let mut headers = Vec::new();
+347:         for (name, value) in &parts.headers {
+348:             let Ok(value) = value.to_str() else {
+349:                 continue;
+350:             };
+351:             headers.push((name.as_str().to_owned(), value.to_owned()));
+352:         }
+353:         let body = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
+354:             Ok(bytes) => bytes.to_vec(),
+355:             Err(_) => return axum::http::StatusCode::BAD_REQUEST.into_response(),
+356:         };
+357:         let response = webserver
+358:             .serve_http(dsh_host_webserver::units::u007c::WebResourceRequest {
+359:                 method: parts.method.as_str().to_owned(),
+360:                 url,
+361:                 headers,
+362:                 body,
+363:                 signal: None,
+364:             })
+365:             .await;
+366:         let status = axum::http::StatusCode::from_u16(response.status)
+367:             .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+368:         let mut builder = Response::builder().status(status);
+369:         for (name, value) in response.headers {
+370:             if let (Ok(name), Ok(value)) = (
+371:                 axum::http::HeaderName::try_from(name.as_str()),
+372:                 axum::http::HeaderValue::from_str(&value),
+373:             ) {
+374:                 builder = builder.header(name, value);
+375:             }
+376:         }
+377:         builder
+378:             .body(axum::body::Body::from(response.body))
+379:             .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
+380:     }

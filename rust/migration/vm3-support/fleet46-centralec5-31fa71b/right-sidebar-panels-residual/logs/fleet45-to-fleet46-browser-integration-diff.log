@@ -1,0 +1,13 @@
+@@ -278,12 +278,19 @@ use dsh_client_ui_sidebar_terminal::units::u168c::{
+@@ -4277,12 +4284,160 @@ struct RightTabDrag {
+@@ -4528,12 +4683,13 @@ struct HarnessShell {
+@@ -6065,12 +6221,13 @@ impl HarnessShell {
+@@ -6403,19 +6560,58 @@ impl HarnessShell {
+@@ -16704,16 +16900,12 @@ impl HarnessShell {
+@@ -16747,18 +16939,12 @@ impl HarnessShell {
+@@ -16807,44 +16993,12 @@ impl HarnessShell {
+@@ -18443,100 +18597,27 @@ impl HarnessShell {
+@@ -18574,18 +18655,12 @@ impl HarnessShell {
+@@ -18613,13 +18688,12 @@ impl HarnessShell {
+@@ -18628,13 +18702,13 @@ impl HarnessShell {
+@@ -20407,22 +20481,83 @@ impl HarnessShell {

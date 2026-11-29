@@ -1,0 +1,30 @@
+--- rust/crates/feedback/command-feedback/src/units/u004c/mod.rs:80-115 at 31fa71b4669701467269b310d760e99e69779a77 ---
+80: pub type SessionFeedbackRecordResult = Result<SessionFeedbackRecorded, SessionFeedbackFailure>;
+81: 
+82: #[derive(Debug, Clone, PartialEq, Eq)]
+83: pub enum FeedbackCommandResult {
+84:     Error { text: String },
+85:     Success { text: String, event: FeedbackRecord },
+86: }
+87: 
+88: /// Pure `/feedback` execution; the Session owner appends the returned event.
+89: pub fn execute_feedback_command(
+90:     raw_input: &str,
+91:     session_id: &str,
+92:     anonymous_user: &str,
+93: ) -> FeedbackCommandResult {
+94:     if raw_input.trim().is_empty() {
+95:         return FeedbackCommandResult::Error {
+96:             text: format!("Feedback text is required. {USAGE}"),
+97:         };
+98:     }
+99:     FeedbackCommandResult::Success {
+100:         text: format!(
+101:             "Feedback recorded for session {session_id}\nAnonymous user: {anonymous_user}."
+102:         ),
+103:         event: feedback_event_payload(&FeedbackRecord {
+104:             text: Some(raw_input.to_owned()),
+105:             category: None,
+106:         }),
+107:     }
+108: }

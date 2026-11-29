@@ -1,0 +1,27 @@
+   198	    <div ref={seatResizeRef} className={css.composerSeat} data-composer-seat="" data-conversation-region="composer">
+   199	      {composer}
+   200	    </div>
+   201	  )
+   202	
+   203	  return (
+   204	    <div
+   205	      ref={setBody}
+   206	      className={clsx(css.body, props.variant === 'embedded' && css.embeddedBody)}
+   207	      data-conversation-content=""
+   208	      data-conversation-session={sessionId}
+   209	      data-conversation-region="chat"
+   210	      data-content-phase={phase}
+   211	    >
+   212	      {/* The frame wraps the scroll body in every phase, so leaving the home keeps the composer mounted. */}
+   213	      {renderSlot('conversation.hero.frame', { hero: hero && props.variant !== 'embedded' }, {
+   214	        children: (
+   215	          <div className={css.scrollBody} data-conversation-scroll="">
+   216	            {sessionId === undefined ? null : <Views />}
+   217	            {composerSeat}
+   218	          </div>
+   219	        ),
+   220	      })}
+   221	      <WidthControls container={body} phase={phase} />
+   222	    </div>
+   223	  )
+   224	}

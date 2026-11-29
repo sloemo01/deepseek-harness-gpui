@@ -1,0 +1,13 @@
+# exact commands used (representative; all paths absolute where practical)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- <picker implementation files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs | grep -E '^@@|workspace_picker|WorkspacePicker|hero_workspace|agent_preset_seat|workspace_display'
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:<each excerpted Rust file>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 compare-search.py > search-oracle-rust-comparison.json
+python3 runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+rg -n <workspace picker patterns> excerpts/*.txt

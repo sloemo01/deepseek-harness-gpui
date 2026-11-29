@@ -1,0 +1,224 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "checks": [
+    {
+      "check": "default interval validation mirrors oracle schema",
+      "classification": "pass_static",
+      "evidence": {
+        "main_lines": [
+          1831,
+          1834,
+          1835
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "press identity compares session turn generation region",
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          97,
+          100
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "inclusive endpoint now <= deadline",
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          101
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "timer expiry at interval+1 and generation invalidation",
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          124,
+          69
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "volatile configured interval synchronized and reread",
+      "classification": "pass_static",
+      "evidence": {
+        "main_lines": [
+          7566
+        ],
+        "stop_lines": [
+          84
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "release closure owns invalidation observations",
+      "classification": "fail",
+      "evidence": {
+        "constructor_block": "stop_sequence: stop_sequence::StopSequence::new(\n                Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),\n                Arc::new(|| {}),"
+      },
+      "status": "fail"
+    },
+    {
+      "check": "pointer capture resets armed sequence",
+      "classification": "fail",
+      "evidence": {
+        "capture_any_mouse_down_block": ".capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();\n                }\n            }))",
+        "reset_call_lines": [
+          9541,
+          9549,
+          9571,
+          9624
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "focus/blur/composition/modal observer invalidation equivalent exists",
+      "classification": "fail",
+      "evidence": {
+        "reset_call_lines": [
+          9541,
+          9549,
+          9571,
+          9624
+        ],
+        "searched_terms": [
+          "focusin",
+          "compositionstart",
+          "compositionend",
+          "MutationObserver",
+          "window blur",
+          "on_window_blur"
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "non-Escape keydown resets an armed sequence as oracle fixed input requires",
+      "classification": "fail",
+      "evidence": {
+        "oracle_requirement": "stop-shortcut.ts:34 gesture.code !== Escape resets",
+        "shortcut_key_down_lines": [
+          9312,
+          9330
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "Conversation DOM occurrence/region containment equivalent exists",
+      "classification": "fail",
+      "evidence": {
+        "region_scalar_lines": [
+          9648
+        ],
+        "target_runtime_lines": [
+          9585
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "non-composer region uses unique target identity rather than scalar 2",
+      "classification": "fail",
+      "evidence": {
+        "main_lines": [
+          9648
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "root capture routing permits local/defaultPrevented arbitration first",
+      "classification": "fail",
+      "evidence": {
+        "capture_registration_lines": [
+          20748
+        ],
+        "escape_stop_propagation_lines": [
+          9372
+        ],
+        "input_bar_child_escape_lines": [
+          848
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "pending interaction eligibility uses uiSession-style approval/question state rather than inbox user queue rows",
+      "classification": "fail",
+      "evidence": {
+        "candidate_inbox_lines": [
+          9592,
+          18973
+        ],
+        "oracle_requirement": "stop-shortcut.ts:50 uiSession.pendingInteractions.get(sessionId) !== undefined"
+      },
+      "status": "fail"
+    },
+    {
+      "check": "fixed response.stop is registered in production registry",
+      "classification": "fail",
+      "evidence": {
+        "dead_helper_lines": [
+          395
+        ],
+        "fixed_menu_ids": [
+          43,
+          63
+        ],
+        "shortcuts_registration_lines": [
+          249
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "check": "lower layer records promptError op stop on cancellation error",
+      "classification": "pass_static",
+      "evidence": {
+        "session_lines": [
+          530,
+          626,
+          627
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "check": "composer toast projects cancellation promptError",
+      "classification": "fail",
+      "evidence": {
+        "main_prompt_error_lines": [],
+        "runtime_error_line": [
+          13725
+        ],
+        "toast_none_lines": [
+          19123
+        ]
+      },
+      "status": "fail"
+    }
+  ],
+  "failed_checks": [
+    "release closure owns invalidation observations",
+    "pointer capture resets armed sequence",
+    "focus/blur/composition/modal observer invalidation equivalent exists",
+    "non-Escape keydown resets an armed sequence as oracle fixed input requires",
+    "Conversation DOM occurrence/region containment equivalent exists",
+    "non-composer region uses unique target identity rather than scalar 2",
+    "root capture routing permits local/defaultPrevented arbitration first",
+    "pending interaction eligibility uses uiSession-style approval/question state rather than inbox user queue rows",
+    "fixed response.stop is registered in production registry",
+    "composer toast projects cancellation promptError"
+  ],
+  "method": "mechanical exact-source string/block validation; no mutable checkout source used"
+}

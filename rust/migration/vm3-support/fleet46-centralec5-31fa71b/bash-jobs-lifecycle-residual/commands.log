@@ -1,0 +1,17 @@
+# Exact validation commands and command classes used by this lane
+# All source reads were read-only git object accesses against the exact candidate; the parent checkout branch was never switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/bash-jobs-lifecycle-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+if mkdir /tmp/dsh46-runtime-lock 2>/dev/null; then echo acquired; echo 'lane=bash-jobs-lifecycle-residual pid='"$$"' acquired_at='"$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh46-runtime-lock/owner; else echo occupied; cat /tmp/dsh46-runtime-lock/owner 2>/dev/null; fi
+# result: occupied; owner then was lane=bash-foreground-env-cwd pid=72089 acquired_at=2026-11-29T06:34:51Z; initial attempt timestamp was not captured
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 31fa71b4669701467269b310d760e99e69779a77^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/web/src/backend.rs rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs rust/crates/jobs/jobs-local/src/units/u039c/registry.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/client/ui-jobs/src/units/u158a/views.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/bash-jobs-lifecycle-residual/generate-evidence.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/bash-jobs-lifecycle-residual/generate-results.py
+if [ -d /tmp/dsh46-runtime-lock ]; then echo 'lock still present'; cat /tmp/dsh46-runtime-lock/owner 2>/dev/null; else echo 'lock currently absent'; fi
+# final result: lock present; owner lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z

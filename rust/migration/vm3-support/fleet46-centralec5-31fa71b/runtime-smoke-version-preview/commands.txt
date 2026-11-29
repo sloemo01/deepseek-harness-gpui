@@ -1,0 +1,11 @@
+# exact validation commands (run in order; plus driver-internal commands logged in logs/runtime-actions.jsonl)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/runtime-smoke-version-preview
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%H%n%P%n%ad%n%s' --date=iso-strict 31fa71b4669701467269b310d760e99e69779a77
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh/src/config.rs rust/apps/dsh/src/main.rs rust/apps/cli/src/units/u019a/args.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs rust/crates/client/ui-settings-models/src/units/u155c/copy.rs rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/layout/metrics.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'WelcomeOverlay|reduce_motion|is_visible\(\)' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/runtime-smoke-version-preview/static_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/runtime-smoke-version-preview/run_validation.py

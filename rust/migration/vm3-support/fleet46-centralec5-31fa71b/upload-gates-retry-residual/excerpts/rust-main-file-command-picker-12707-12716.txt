@@ -1,0 +1,10 @@
+12707	    fn pick_command_candidate(
+12708	        &mut self,
+12709	        command: NativeCommandDescriptor,
+12710	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12711	        cx: &mut Context<Self>,
+12712	    ) {
+12713	        if command.name == "file" {
+12714	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12715	            self.pick_composer_files(cx);
+12716	        } else if command.input.is_some() {

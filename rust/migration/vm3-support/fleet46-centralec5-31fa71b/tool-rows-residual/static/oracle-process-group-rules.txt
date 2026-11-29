@@ -1,0 +1,193 @@
+   110	Automatic collapse keeps the process open if hiding it would hide keyboard focus. Manual closing focuses the process control before hiding its members. Closing a whole Turn resets its groups and inner reasoning/tool disclosures; it does not reset unrelated renderer state. Browser find can reveal searchable hidden content.
+   111	
+   112	-----
+   113	
+   114	<a id="display-modes"></a>
+   115	## Display modes
+   116	
+   117	Settings → General → Work details offers four modes for choosing how much tool-call detail to show: Compact `compact`, Standard `standard`, Detailed `detailed`, and Verbose `verbose`.
+   118	
+   119	| Behavior | Compact | Standard | Detailed | Verbose |
+   120	|---|---|---|---|---|
+   121	| Process-group header | Category summary | Summary and live task detail | Hidden in running Turns; retained in historical Turns | Hidden |
+   122	| Process-group body | Initially collapsed | Initially collapsed | Directly visible without a group-level height cap in running Turns; manual disclosure in historical Turns | Directly visible without a group-level height cap in running and historical Turns |
+   123	| Settled reasoning preview | Hidden | First line | First line | First line |
+   124	| Individual reasoning and tool bodies | Manual expansion | Manual expansion | Manual expansion | Manual expansion |
+   125	| Eligible completed Turn | Initially collapsed | Initially collapsed | Initially collapsed | Always open; duration/status header cannot collapse it |
+
+   153	### Group-title rules
+   154	
+   155	A closed group's header names the first three categories from its ranked summary, without displaying counts. A group without categories uses the thinking label. A running header names its live tool category, otherwise thinking; Standard appends live detail. Live titles remain visible for at least 150ms, retaining only the newest pending title.
+   156	
+   157	All three stages share the tool-name classification below. A preparing Tool node uses its category's preparation label: read files for `read`, read images for `read_image`, write files for `write`, edit files for `edit` and `apply_patch`, and update the plan for `todo_write` and goal tools. Standard mode appends available argument detail using the same readers as dispatched calls. It contributes one call and renders one non-expandable row. A named live delta can create this node; historical calls start directly from tool/call without replaying preparation.
+   158	
+   159	The labels below describe recorded activity, not successful outcomes. For example, a failed read still participates in the “Read files” category.
+   160	
+   161	| Category | Running label | Closed label |
+   162	|---|---|---|
+   163	| No live category / no counted categories | Analyzing the request | Analysis completed |
+   164	| `read` | Reading files | Read files |
+   165	| `readImage` | Reading images | Read images |
+   166	| `search` | Searching code | Searched code |
+   167	| `write` | Writing files | Wrote files |
+   168	| `edit` | Editing files | Edited files |
+   169	| `commands` | Running commands | Ran commands |
+   170	| `code` | Running code | Ran code |
+   171	| `webSearch` | Searching the web | Searched the web |
+   172	| `webFetch` | Visiting web pages | Visited web pages |
+   173	| `subagents` | Coordinating subagents | Coordinated subagents |
+   174	| `plan` | Updating the plan | Updated the plan |
+   175	| `questions` | Waiting for your action | Asked questions |
+   176	| `tools` | Calling tools | Called tools |
+   177	| `context` (every member is Context) | Analyzing the request | Injected context |
+   178	
+   179	| Group state | Title composition |
+   180	|---|---|
+   181	| Not closed, with a running tool | Use the live category, not the highest-count category. Standard appends nonempty detail with ` · `; Compact omits detail. |
+   182	| Not closed, without a running tool | Use the analysis label even when completed-tool counts are nonzero. Standard may append running reasoning detail. |
+   183	| Closed, zero categories | Use the completed-analysis label. |
+   184	| Closed, one category | Use its closed label without a count. |
+   185	| Closed, two categories | Join ranked labels with “and”. Chinese removes the second leading `已` only when both labels start with it. |
+   186	| Closed, three categories | Join all three ranked labels with commas. |
+   187	| Closed, more than three categories | Show the first three labels followed by “etc.” (`等` in Chinese). |
+   188	
+   189	English lowercases the initial letter of joined labels after the first. Closing a group immediately selects the completed summary; the 150ms minimum applies to running-title changes, not to delaying completion. Detailed hides group headers in running Turns, including groups ended by a reply or steering before their Turn ends. Verbose also hides historical group headers.
+   190	
+   191	Group headers show a category icon, replace it with a down arrow on hover or keyboard focus, and show an up arrow while open. Manually expanded group bodies use 4px row spacing, a `min(400px, 50vh)` height cap, and 24px directional fades. Wheel scrolling can continue into the outer transcript at an edge. Detailed removes the group-level cap in running Turns; Verbose applies this layout to historical Turns as well. Process rows retain 4px spacing in both modes; Assistant responses have 12px clearance. Group headers have the same row height as process rows. Expanded group titles sit 8px above their content; Turn process controls retain 16px clearance from their input and from a directly following visible row; a reply separated from the control by folded rows keeps the 12px reply gap, so folding never changes its spacing.
+   192	
+   193	An open capped group follows content growth only while its own scroll position is at the bottom. Scrolling away pauses that group's following; returning to the bottom resumes it, independently of outer transcript following. Manually opening an unclosed group starts at the bottom and follows growth; manually opening a closed group starts at the top with following disabled, even when its initial content fits without scrolling. Closing the group in the data or restoring its height cap through a mode change does not reset an already-open reader's position. Browser find retains its own reveal position.
+   194	
+   195	Only reasoning blocks with non-whitespace text produce individual rows; each retains its original text and expands independently. A blank streaming tail produces no row and does not transfer its running state to an earlier block. Individual reasoning starts collapsed, including while streaming. All modes preview the latest paragraph whose first line ends with a newline; an unfinished single line has no preview. Later text in that paragraph does not change the preview. After settlement, the mode table applies. Expanded reasoning uses compact Markdown typography.
+   196	
+   197	Switching modes retains manually opened groups and inner disclosures. It changes visibility and sizing without recreating the message rows. Detailed and Verbose do not open every individual disclosure. Only Verbose keeps the whole Turn open.
+
+   201	<a id="process-grouping"></a>
+   202	## Process grouping
+   203	
+   204	[process-groups.ts](process-groups.ts) groups visible Chat content; [process-activity.ts](process-activity.ts) summarizes the activity inside each group. Both follow the rules below.
+   205	
+   206	A group collects adjacent process content within one Turn. Step-number changes alone do not split it. All four modes use the same grouping result. A group's `closed` flag means its content segment has ended, not that its UI disclosure is collapsed.
+   207	
+   208	Grouping reads each Node's [group-tree position](../contract/group-tree.ts), which its Definition sets, rather than its kind.
+   209	
+   210	| Input | Membership and segmentation |
+   211	|---|---|
+   212	| Non-blank Assistant reasoning | Append one `reasoning` reference for that Assistant to the current group, creating a group if necessary. |
+   213	| Assistant reply | End the preceding group and emit an independent `response` reference. If the same Node has reasoning, append that reasoning before ending the group. |
+   214	| Node at `process` or an outer position: `model-retry`, Turn inputs, `turn-error`, `turn-max-tokens`, `turn-tail`, and the `turn-process` control | End the preceding group and retain the Node as an independent root. |
+   215	| Other visible Nodes owned by a Turn without a position, including tools | Append the whole Node to the current group, creating a group if necessary. |
+   216	| Node from another Turn or without a Turn | Break the same-Turn sequence. A Node without a Turn remains independent, including an unsplit Assistant. |
+   217	| Hidden Nodes, system prompts, and `permission` commands | Excluded from the grouping input; they neither join nor split a group. |
+   218	
+   219	A reply contains non-blank text, an image, or another visible block; reasoning and tool-call protocol blocks do not count as a reply. An Assistant with neither non-blank reasoning nor reply content contributes no reference. Group creation requires a member, so metadata-only Turns create no empty group.
+   220	
+   221	### Examples
+   222	
+   223	`A` denotes an Assistant Node, `T` a tool Node, and `G[...]` a process group. Arrows show input or root-reference order; examples share one Turn unless stated otherwise.
+   224	
+   225	| Input sequence | Grouped roots |
+   226	|---|---|
+   227	| `A1(thought, reply) → T1` in one Step | `G[A1.reasoning] → A1.response → G[T1]` |
+   228	| `T1(step=1) → A2(thought, step=2) → T2` | `G[T1, A2.reasoning, T2]` |
+   229	| `T1 → steering → T2` | `G[T1] → steering → G[T2]` |
+   230	| `T1(turn=1) → U(no turn) → T2(turn=1)` | `G[T1] → U → G[T2]` |
+   231	| `A1(reply)` | `A1.response`, without a process group |
+   232	| `read → bash → subagent_codex` without an intervening reply or input | One group; changing tool category does not split it. |
+   233	| `run_code` with nested `read` and `bash` calls | One group member for the `run_code` tool Node; its nested calls do not create separate roots. |
+   234	| A tool receives a failed result | Update that member without splitting its group; a separate `turn-error` Node does split the sequence. |
+   235	
+   236	Replies and independent separators close preceding groups immediately, even while the Turn is running. The final group also closes when another Turn or unscoped Node follows it, or when its Turn has status `closed`. Any other or unavailable Turn status alone does not close that trailing group. Regrouping after a separator disappears may reopen it.
+
+   130	/**
+   131	 * Rank categories by distinct call count, breaking ties by first appearance.
+   132	 * A group whose members are all Context reports one `context` category counting those members; Context beside other members adds no count.
+   133	 * @param nodes - process members, including recursive tools.
+   134	 * @returns all ranked categories and the latest running tool category and bounded task detail.
+   135	 */
+   136	export function processActivity(nodes: readonly ChatNode[]): ProcessActivitySummary {
+   137	  const counts = new Map<ProcessActivity, number>()
+   138	  const seen = new Set<string>()
+   139	  let running: RunningProcessActivity | undefined
+   140	  let runningDetail = ''
+   141	  let runningTime = -Infinity
+   142	  let preparing: boolean | undefined
+   143	  const visit = (tool: ToolCallBlock): void => {
+   144	    if (seen.has(tool.callId)) return
+   145	    seen.add(tool.callId)
+   146	    const call = isRunningTool(tool) ? tool : tool.call
+   147	    if (call !== null) {
+   148	      const kind = activity(call.name)
+   149	      if (isRunningTool(tool) && tool.time >= runningTime) {
+   150	        running = kind
+   151	        preparing = tool.phase === 'preparing'
+   152	        runningDetail = liveToolDetail(tool.name, tool.args)
+   153	        runningTime = tool.time
+   154	      }
+   155	      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+   156	    }
+   157	    for (const child of tool.subCalls) visit(child)
+   158	  }
+   159	  for (const node of nodes) {
+   160	    if (node.kind === 'tool-call') visit(node.data.root)
+   161	  }
+   162	  if (running === undefined) runningDetail = liveReasoningDetail(nodes)
+   163	  if (nodes.length > 0 && nodes.every(node => node.kind === 'context')) counts.set('context', nodes.length)
+   164	  return {
+   165	    counts: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+   166	    running,
+   167	    runningDetail,
+   168	    ...preparing ? { preparing: true } : {},
+   169	  }
+   170	}
+
+   120	  rebuild(input: ProcessInput, added: ReadonlySet<NodeKey>): { upserts: GroupSnapshot<ProcessGroupData>[]; removes: GroupKey[] } {
+   121	    const roots = new Map<NodeKey, readonly RenderEntry[]>()
+   122	    const groups = new Map<GroupKey, ProcessGroup>()
+   123	    const membership = new Map<NodeKey, GroupKey>()
+   124	    let pending: NodeReference[] = []
+   125	    const upserts: GroupSnapshot<ProcessGroupData>[] = []
+   126	    const emit = (key: NodeKey, entry: RenderEntry): void => {
+   127	      roots.set(key, [...roots.get(key) ?? [], entry])
+   128	    }
+   129	    const flush = (closed: boolean): void => {
+   130	      const first = pending[0]
+   131	      if (first === undefined) return
+   132	      const retained = this.extendedGroup(pending, added)
+   133	      const key = retained?.key ?? brandString<GroupKey>(JSON.stringify(['process', first.key, first.groupPart ?? null]))
+   134	      const previous = this.groups.get(key)
+   135	      const before = previous?.snapshot
+   136	      const group = previous !== undefined && sameMembers(previous.members, pending)
+   137	        ? previous : new ProcessGroup(key, this.turn, pending)
+   138	      group.refresh(input, closed || input.timeline.turns.get(this.turn)?.status === 'closed')
+   139	      groups.set(group.key, group)
+   140	      emit(first.key, { kind: 'group', key: group.key })
+   141	      for (const member of pending) membership.set(member.key, group.key)
+   142	      if (group.snapshot !== before) upserts.push(group.snapshot)
+   143	      pending = []
+   144	    }
+   145	    let previous: NodeKey | undefined
+   146	    let followed = false
+   147	    for (const key of input.readTurn(this.turn)) {
+   148	      const position = readPosition(input, key)
+   149	      if (previous !== undefined && position.previous !== previous) flush(true)
+   150	      previous = key
+   151	      followed = position.next !== undefined
+   152	      const node = readNode(input, key)
+   153	      if (isAtOrOutside(node, 'process')) {
+   154	        flush(true)
+   155	        emit(key, { kind: 'node', key })
+   156	      } else if (node.kind === 'assistant-step') {
+   157	        // One Node, two rows: reasoning joins the step run, a reply stands outside it.
+   158	        if (reasoning(node)) pending.push({ kind: 'node', key, groupPart: 'reasoning' })
+   159	        if (reply(node)) {
+   160	          flush(true)
+   161	          emit(key, { kind: 'node', key, groupPart: 'response' })
+   162	        }
+   163	      } else pending.push({ kind: 'node', key })
+   164	    }
+   165	    flush(followed)
+   166	    const removes = [...this.groups.keys()].filter(key => !groups.has(key))
+   167	    this.groups = groups
+   168	    this.membership = membership
+   169	    this.roots = roots
+   170	    return { upserts, removes }

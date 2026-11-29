@@ -1,0 +1,31 @@
+ 7098	        match event.method {
+ 7099	            "remoteAccess/frame" => {
+ 7100	                match event.result {
+ 7101	                    Ok(value) => {
+ 7102	                        if let Ok(frame) = serde_json::from_value::<
+ 7103	                            dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+ 7104	                        >(value)
+ 7105	                        {
+ 7106	                            if matches!(
+ 7107	                                frame,
+ 7108	                                dsh_api_remote_access::units::u009a::RemoteAccessFrame::Baseline { .. }
+ 7109	                            ) {
+ 7110	                                self.remote_access_ready = true;
+ 7111	                            }
+ 7112	                            self.remote_access_state.replace(frame);
+ 7113	                        }
+ 7114	                    }
+ 7115	                    Err(_) => {
+ 7116	                        self.remote_access_ready = false;
+ 7117	                        self.remote_access_state.unavailable();
+ 7118	                    }
+ 7119	                }
+ 7120	                self.refresh_composer_access();
+ 7121	                cx.notify();
+ 7122	            }
+ 7123	            "remoteAccess/closed" => {
+ 7124	                self.remote_access_ready = false;
+ 7125	                self.remote_access_state.unavailable();
+ 7126	                self.refresh_composer_access();
+ 7127	                cx.notify();
+ 7128	            }

@@ -1,0 +1,17 @@
+ 5235	        let composer_attachment_view = cx.new(|cx| {
+ 5236	            AttachmentView::new(
+ 5237	                AttachmentPresentation::Composer,
+ 5238	                cx.global::<Catalog>().locale(),
+ 5239	                cx,
+ 5240	            )
+ 5241	        });
+ 5242	        let composer_attachment_view_events = cx.subscribe(
+ 5243	            &composer_attachment_view,
+ 5244	            |this, _, event, cx| match event {
+ 5245	                RailAttachmentEvent::Retry(id) => {
+ 5246	                    let id = id.clone();
+ 5247	                    this.retry_composer_upload(&id, cx);
+ 5248	                }
+ 5249	                RailAttachmentEvent::Remove(id) => {
+ 5250	                    let id = id.clone();
+ 5251	                    this.remove_composer_attachment(&id, cx);

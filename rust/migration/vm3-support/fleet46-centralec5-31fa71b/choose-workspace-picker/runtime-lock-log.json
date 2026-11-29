@@ -1,0 +1,7 @@
+[
+  {
+    "utc": "2026-11-29T06:39:56.760501Z",
+    "observation": "lock still owned by another fleet46 lane; choose-workspace-picker driver had acquired no lock and launched no process",
+    "owner_file": "lane=memory-payload-node-attribution\npid=74244\nacquired=2026-11-29T06:38:03Z\n"
+  }
+]

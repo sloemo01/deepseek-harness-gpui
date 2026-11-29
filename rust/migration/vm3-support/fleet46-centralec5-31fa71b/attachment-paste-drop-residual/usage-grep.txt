@@ -1,0 +1,15 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E register_file_intake|PasteFiles|drag_enter\(|drop_items\(|render_file_drag_overlay|InputBarEvent::ExternalFiles|classify_file_intake 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/client/ui-file-drag
+exit=0
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5016:                InputBarEvent::ExternalFiles(paths) => {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5022:                InputBarEvent::PasteFiles(files) => {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:533:    PasteFiles(Vec<DraftFile>),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:660:                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1034:                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:58:pub fn render_file_drag_overlay(state: &FileDragState, locale: Locale, cx: &App) -> Option<Div> {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();

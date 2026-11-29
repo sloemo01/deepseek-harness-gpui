@@ -1,0 +1,28 @@
+  1138	    })
+  1139	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('first'))
+  1140	  })
+  1141	
+  1142	  it.each([
+  1143	    { archived: true, cwd: '/w/a' },
+  1144	    { archived: false, cwd: '/other' },
+  1145	  ])('does not reclaim an ineligible saved blank: %j', async ({ archived, cwd }) => {
+  1146	    persistSelection({ sessionId: sid('saved') })
+  1147	    const b = bench({
+  1148	      sessions: sessionState([summary('saved', { blank: true, cwd })]),
+  1149	      workspaces: workspaceState([workspace('a', [sid('saved')])], archived ? [sid('saved')] : []),
+  1150	    })
+  1151	    await vi.waitFor(() => {
+  1152	      expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-a'), { source: 'mainView', facets: { conversation: true } })
+  1153	    })
+  1154	    expect(b.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: wid('a') })
+  1155	  })
+  1156	
+  1157	  it('restores a saved ungrouped blank directly', () => {
+  1158	    persistSelection({ sessionId: sid('saved') })
+  1159	    const b = bench({
+  1160	      sessions: sessionState([summary('saved', { blank: true })]),
+  1161	      workspaces: workspaceState(),
+  1162	    })
+  1163	    expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('saved'), { source: 'mainView', facets: { conversation: true } })
+  1164	    expect(b.sessions.create).not.toHaveBeenCalled()
+  1165	  })

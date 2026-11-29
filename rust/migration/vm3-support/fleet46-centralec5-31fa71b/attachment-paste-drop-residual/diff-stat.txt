@@ -1,0 +1,5 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/crates/client/ui-file-drag rust/crates/attachment/attachment-local rust/apps/dsh-gpui rust/Cargo.toml
+exit=0
+ rust/apps/dsh-gpui/Cargo.toml  |   1 +
+ rust/apps/dsh-gpui/src/main.rs | 397 +++++++++++++++++++++++++++--------------
+ 2 files changed, 267 insertions(+), 131 deletions(-)

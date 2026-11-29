@@ -1,0 +1,19 @@
+ 1885	    fn begin_text_submission(
+ 1886	        &mut self,
+ 1887	        text: String,
+ 1888	        content: Vec<api::PromptContentPart>,
+ 1889	        attachments: Vec<api::session::PendingSubmissionAttachment>,
+ 1890	        mode: PromptMode,
+ 1891	        on_accept: Option<api::session::AcceptCallback>,
+ 1892	    ) -> Option<ComposerPromptSubmission> {
+ 1893	        let Some(session) = self.session.clone() else {
+ 1894	            self.error = Some("Host session is not connected".into());
+ 1895	            return None;
+ 1896	        };
+ 1897	        let submission = session.begin_submission(BeginSubmissionInput {
+ 1898	            mode,
+ 1899	            text: text.clone(),
+ 1900	            attachments,
+ 1901	            on_accept,
+ 1902	            on_retire: None,
+ 1903	        });

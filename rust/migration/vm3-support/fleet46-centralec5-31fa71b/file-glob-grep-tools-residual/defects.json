@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-11-29T06:42:11.800930Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_overlap": "all ten fleet45 defects residual; no relevant defect fixed, changed, or newly observed",
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "JS tool mirror drops presentationMeta/presenters/concurrency; glob/grep result events cannot carry oracle search metadata",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:349-351",
+        "packages/fs/tool-fs-search/src/grep.ts:323-324",
+        "packages/fs/tool-fs-search/src/presentation.ts:61-62,123-162"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2243-2252",
+        "rust/crates/cordis/src/js_bridge/mod.rs:397-409",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:273-290",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:911-919"
+      ],
+      "evidence": "capture serializes only callbackId/name/description/parameters/outputSchema/timeoutMs/deferLoading/hasRender; JsToolCapture has no presentation/presenter/concurrency fields; mirror hard-codes presentation_meta None, present_call/present_result None, is_concurrency_safe None"
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "legacy-worker tools/post-execute listeners are isolated from the native waterfall, preventing over-cap spill files and recovery locators",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:373-385",
+        "packages/fs/tool-fs-search/src/grep.ts:347-370"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:1689,1717-1734",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4762-4764",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2027-2032",
+        "exact-candidate-grep-evidence.txt"
+      ],
+      "evidence": "worker ctx.on registrations remain in worker-local lifecycleListeners; worker waterfall invokes workerEvents only; host pushes do not invoke tools/post-execute listeners"
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "production GPUI/plugin surface still legacy-admits tool-fs-search with no native factory; narrow browser smoke backend hand-registers a simplified native pair but does not repair production and drops metadata/presenters",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/index.ts:67-76"
+      ],
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:450-453",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs:99-108",
+        "rust/apps/web/src/backend.rs:1948-2050,2073",
+        "rust/apps/web/README.md:63-69"
+      ],
+      "evidence": "explicit LegacyAdmission remains; builtin factory registration has no tool-fs-search factory; execute_glob/execute_grep are referenced only by u110a and the deliberately narrow web smoke backend"
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "native over-cap glob sampling interleaves round-robin selections instead of oracle grouped-by-entry page",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:185-216"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:201-242"
+      ],
+      "evidence": "mechanical oracle output [a/1,a/2,b/1] vs Rust static transcription [a/1,b/1,a/2] in mechanical-comparison.json"
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "native run_ripgrep lacks exec signal/timeout/grace/capture-budget/packaged-binary semantics and blocks in Command::output()",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/search-core.ts:203-255",
+        "packages/util/ripgrep/src/index.ts:14-40"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:60-84,599-650",
+        "rust/apps/web/src/backend.rs:1980-1987,2027-2034"
+      ],
+      "evidence": "Rust selects DSH_RG_PATH or host rg, blocks until completion, caps stdout only after unbounded completion, stores but never uses timeout_ms/grace_ms, and has no SEARCH_ABORTED path"
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/glob.ts:93-103"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-140"
+      ],
+      "evidence": "mechanical é/*.ts argv differs exactly as shown in mechanical-comparison.json"
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "malformed rg --json scalar and non-u64 line-number edge behavior differs from oracle",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/grep.ts:136-153"
+      ],
+      "candidate_refs": [
+        "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:385-403"
+      ],
+      "evidence": "oracle rejects scalar records and accepts fractional/negative JSON numbers; candidate skips scalars and rejects non-u64 line numbers"
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "GPUI search-card renderer lacks oracle summary/copy/collapse/head-tail interactions and uses wrong grep shown count",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/SearchBlock.tsx:91-116,130-155,177-198,200-220,230-250,260-275"
+      ],
+      "candidate_refs": [
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:770-913",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509"
+      ],
+      "evidence": "candidate renders a fixed flat list/recovery footer only; no copy control, no uncapped summary header, no file-group collapse, no head/tail expansion/hidden count; grep truncated shown uses files.len() rather than matched-line count"
+    },
+    {
+      "id": "D9",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "legacy worker has no functional subprocess projection, so oracle glob/grep execute closures cannot spawn ripgrep",
+      "oracle_refs": [
+        "packages/fs/tool-fs-search/src/index.ts:70-71",
+        "packages/fs/tool-fs-search/src/search-core.ts:211-221",
+        "packages/util/ripgrep/src/index.ts:38-40"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3952-4005,4030-4042",
+        "exact-candidate-grep-evidence.txt"
+      ],
+      "evidence": "installBridgeProjections omits subprocess; serviceNames fallback is only an empty object; exact-candidate grep has no subprocess projection or host invocation support"
+    },
+    {
+      "id": "D10",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "working-directory access in mirror/native web paths bypasses worktree cleanup coordination and does not propagate cancellation",
+      "oracle_refs": [
+        "packages/experimental/worktree/src/archive.ts:85-93",
+        "packages/session/working-directory/src/index.ts:168-188,204-210"
+      ],
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:49-64,91-112",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2808-2820",
+        "rust/apps/web/src/backend.rs:1708-1714,1983-1984,2030-2031"
+      ],
+      "evidence": "mirror constructs a private WorkingDirectoryService and passes None instead of the caller signal; worker projection drops the signal in hostInvoke; native web path uses header/fallback cwd directly and never enters the access waterfall"
+    }
+  ]
+}

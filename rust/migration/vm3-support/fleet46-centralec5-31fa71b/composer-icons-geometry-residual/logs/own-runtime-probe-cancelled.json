@@ -1,0 +1,1 @@
+{"utc":"2026-11-29T06:39:20Z","action":"own_runtime_probe_cancelled_before_lock_or_launch","reason":"exact-candidate corroborating serialized runtime evidence already captured by stop-click-cancel-residual; avoiding duplicate lock consumption"}

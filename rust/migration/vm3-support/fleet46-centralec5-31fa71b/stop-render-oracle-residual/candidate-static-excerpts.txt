@@ -1,0 +1,122 @@
+1193:
+1194:        if decision.interruptible && !facts.cancel_denied {
+1195:            let mut stop = Self::circular_button(
+1196:                "composer-independent-stop",
+1197:                stop_label.clone(),
+1198:                false,
+1199:                true,
+1200:                false,
+1201:                cx,
+1202:            )
+1203:            .child(icon("stop-fill").size(16.0));
+1204:            // keepFocus in the oracle prevents the card-level editor focus grab
+1205:            // from replacing the hit target before mouseup emits click.
+1206:            stop = stop
+1207:                .on_mouse_down(
+1208:                    dsh_ui_prelude::gpui::MouseButton::Left,
+1209:                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+1210:                )
+1211:                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+1212:            trailing = trailing.child(stop);
+1213:        }
+1214:
+1215:        if decision.show_primary {
+1216:            let icon_element: AnyElement = if decision.primary_stops {
+1217:                icon("stop-fill").size(16.0).into_any_element()
+1218:            } else if decision.sending {
+1219:                svg()
+1220:                    .path(icon_asset_path(
+=== circular_button/tooltip ===
+            });
+        }
+    }
+
+    fn circular_button(
+        id: &'static str,
+        label: String,
+        disabled: bool,
+        primary: bool,
+        sending: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let palette = cx.theme().palette;
+        let tooltip_label: SharedString = label.clone().into();
+        let mut button = div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .w(px(composer_metrics::ROUND_BUTTON))
+            .h(px(composer_metrics::ROUND_BUTTON))
+            .items_center()
+            .justify_center()
+            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+            .bg(if primary {
+                palette.alias_button_info_fill
+            } else {
+                palette.specific_selector
+            })
+            .text_color(if primary {
+                palette.alias_label_on_color
+            } else {
+                palette.alias_label_primary
+            })
+            .when(disabled, |button| {
+                button.opacity(if primary {
+                    if sending { 1.0 } else { 0.4 }
+                } else {
+                    0.5
+                })
+            })
+            .when(!disabled, |button| {
+                button.cursor_pointer().hover(move |style| {
+                    style.bg(if primary {
+                        palette.alias_button_info_hover
+                    } else {
+                        palette.alias_interactive_bg_hover_solid
+                    })
+                })
+            });
+        if !disabled {
+            button = button
+                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+        }
+        button.child(div().hidden().child(label))
+    }
+
+    fn render_slot(
+        &self,
+        slot: InputBarSlot,
+        locked: bool,
+        viewport: PopoverViewport,
+=== icons stop-fill + composer-stop-exact ===
+    IconArtwork {
+        glyph: "stop-fill",
+        size: 16,
+        aspect: None,
+        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+    },
+    IconArtwork {
+        glyph: "composer-stop-exact",
+        size: 16,
+        aspect: None,
+        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+    },
+=== main.rs facts ===
+                        && !menu.rows.is_empty()
+                        && self.reference_menu_highlight < menu.rows.len()
+                }),
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            workspace_trigger_available: true,
+            workspace_picker_open: self.workspace_picker_open,
+            prompt_denied: false,
+            cancel_denied: false,
+            upload_denied: self.composer_upload_denied,
+            file_intake_available: session_present && self.composer_controller.is_some(),
+            uploads_pending,
+=== main.rs refresh_composer_access ===
+    fn refresh_composer_access(&mut self) {
+        let access = self.remote_access_state.global("fileUploads/upload").get();
+        self.composer_upload_denied = !access;
+    }

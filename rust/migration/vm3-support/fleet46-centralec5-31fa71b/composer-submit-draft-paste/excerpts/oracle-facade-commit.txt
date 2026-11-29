@@ -1,0 +1,37 @@
+# oracle-facade-commit.txt
+source: /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts
+oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+## lines 451-459
+  451	   * Insert pasted plain text over the current editor selection
+  452	   * (placeholder-sanitized). The paste event's own default is suppressed by
+  453	   * the caller; PASTE_TAG makes the paste its own history boundary, so one
+  454	   * undo never removes both the paste and typing inside the merge window.
+  455	   * @param text - pasted plain text.
+  456	   */
+  457	  paste(text: string): void {
+  458	    this.draftEditor.paste(text)
+  459	  }
+
+## lines 794-814
+  794	      case 'commit-draft': {
+  795	        this.commitDraft(fx.retainSuffixOf)
+  796	        return
+  797	      }
+  798	    }
+  799	  }
+  800	
+  801	  /**
+  802	   * Execute the commit-draft effect: clear the committed content (retaining
+  803	   * a pure typed-during-flight suffix when the snapshot allows) and cut the
+  804	   * undo history so sent content cannot resurrect.
+  805	   */
+  806	  private commitDraft(retainSuffixOf: string | null): void {
+  807	    this.draftEditor.clearCommittedDraft((clip) => {
+  808	      if (retainSuffixOf !== null && clip !== retainSuffixOf && clip.startsWith(retainSuffixOf)) {
+  809	        return retainSuffixOf.length
+  810	      }
+  811	      return null
+  812	    })
+  813	    this.draftEditor.clearHistory()
+  814	  }

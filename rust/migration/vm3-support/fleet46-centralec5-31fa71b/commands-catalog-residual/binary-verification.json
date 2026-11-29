@@ -1,0 +1,54 @@
+{
+  "checked_at": "2026-11-29T06:36:38.038113Z",
+  "manifest": {
+    "binaries": {
+      "dsh": {
+        "mtime": "2026-11-29T06:28:47.220819+00:00",
+        "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "size": 60176688
+      },
+      "dsh-gpui": {
+        "mtime": "2026-11-29T06:28:47.279943+00:00",
+        "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "size": 58968816
+      }
+    },
+    "built_at": "2026-11-29T06:28:47.371348+00:00",
+    "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "central_commit": "ec5e99a5d",
+    "validation_head": "31fa71b4669701467269b310d760e99e69779a77"
+  },
+  "binaries": [
+    {
+      "binary": "dsh",
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+      "mtime_epoch": 1795933727.2208188,
+      "mtime_utc": "2026-11-29T06:28:47.220819Z",
+      "size": 60176688,
+      "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+      "manifest_sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+      "manifest_mtime": "2026-11-29T06:28:47.220819+00:00",
+      "manifest_size": 60176688,
+      "sha256_match": true,
+      "size_match": true
+    },
+    {
+      "binary": "dsh-gpui",
+      "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+      "mtime_epoch": 1795933727.2799425,
+      "mtime_utc": "2026-11-29T06:28:47.279943Z",
+      "size": 58968816,
+      "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+      "manifest_sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+      "manifest_mtime": "2026-11-29T06:28:47.279943+00:00",
+      "manifest_size": 58968816,
+      "sha256_match": true,
+      "size_match": true
+    }
+  ],
+  "runtime_source_root": "/Users/devin/dsh41-integrated-build",
+  "runtime_source_root_head": "aa92bf5028de3426c46ee8e3627481b2dd7637b5",
+  "runtime_source_root_clean": true,
+  "candidate_exact": false,
+  "all_verified": false
+}

@@ -1,0 +1,41 @@
+--- rust/crates/host/src/rpc.rs:181-220 at 31fa71b4669701467269b310d760e99e69779a77 ---
+181: pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+182:     // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+183:     // longer plugin prefixes win inside the webserver table. The Rust host keeps
+184:     // a native unary adapter for endpoints that have no webserver owner, but it
+185:     // must not shadow an explicitly registered plugin route such as
+186:     // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+187:     if state
+188:         .webserver()
+189:         .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+190:     {
+191:         return crate::serve_webserver_route(state, request).await;
+192:     }
+193:     let (parts, body) = request.into_parts();
+194:     let uri = parts.uri.clone();
+195:     let content_type = parts
+196:         .headers
+197:         .get(header::CONTENT_TYPE)
+198:         .and_then(|value| value.to_str().ok());
+199:     let endpoint = match check_unary_http(API_PATH, parts.method.as_str(), uri.path(), content_type)
+200:     {
+201:         Ok(endpoint) => endpoint,
+202:         Err(rejection) => {
+203:             let status = StatusCode::from_u16(rejection.status()).unwrap();
+204:             return (status, rejection.body()).into_response();
+205:         }
+206:     };
+207:     let peer = match &state.remote.admission {
+208:         Some(admission) => admission.admit(&parts.headers, &parts.method, &parts.uri),
+209:         None => Err(Rejection::Unauthorized),
+210:     };
+211:     let peer = match peer {
+212:         Ok(peer) => peer,
+213:         Err(Rejection::Unauthorized) => {
+214:             return (StatusCode::UNAUTHORIZED, "unauthorized").into_response();
+215:         }
+216:         Err(Rejection::Forbidden) => return (StatusCode::FORBIDDEN, "forbidden").into_response(),
+217:         Err(Rejection::Unavailable) => {
+218:             return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
+219:         }
+220:     };

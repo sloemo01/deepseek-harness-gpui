@@ -1,0 +1,648 @@
+--- packages/client/shortcuts/src/client/dom.ts 1-115
+     1	/** Main-document keyboard adapter; local controls arbitrate before window bubbling. */
+     2	import { modalSelector, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives'
+     3	import type { ShortcutContext, ShortcutFixedInput } from './types.ts'
+     4	import type { ShortcutRegistry } from './registry.ts'
+     5	import type { ShortcutPlatform, ShortcutRuntime } from '../protocol.ts'
+     6	
+     7	/**
+     8	 * Detect the visiting device, never the server operating system.
+     9	 * @param document - product document, marked by Electron preload when present.
+    10	 * @param navigator - browser device identification.
+    11	 * @returns explicit runtime and platform for default resolution.
+    12	 */
+    13	export function detectEnvironment(document: Document, navigator: Navigator): {
+    14	  runtime: ShortcutRuntime
+    15	  platform: ShortcutPlatform
+    16	} {
+    17	  const desktop = document.documentElement.dataset.platform
+    18	  const device = desktop ?? navigator.platform
+    19	  return { runtime: desktop === undefined ? 'web' : 'desktop',
+    20	    platform: /darwin|mac|iphone|ipad/iu.test(device) ? 'macos' : /win/iu.test(device) ? 'windows' : 'linux' }
+    21	}
+    22	
+    23	/**
+    24	 * Install document composition tracking, modal-cache invalidation, and dispatch after local handlers.
+    25	 * @param window - input window owned by the client plugin.
+    26	 * @param shortcuts - command registry for this window.
+    27	 * @param fixed - optional fixed-sequence consumer after local controls.
+    28	 * @param native - native input owns configurable bindings; DOM delivery only feeds fixed actions.
+    29	 * @returns disposer releasing every listener, the modal observer, and cached nodes.
+    30	 */
+    31	export function installKeyboard(window: Window, shortcuts: Pick<ShortcutRegistry, 'dispatch' | 'runtime' | 'platform'>,
+    32	  fixed?: (input: ShortcutFixedInput) => void, native = false): () => void {
+    33	  const document = window.document
+    34	  const composition = observeComposition(document)
+    35	  let pending = false
+    36	  let pendingTimer: number | undefined
+    37	  const reset = (): void => { fixed?.({ type: 'reset' }) }
+    38	  let deadKey = false
+    39	  let dialogs: NodeListOf<HTMLElement> | undefined
+    40	  const blur = (): void => { deadKey = false; reset() }
+    41	  const containsModal = (node: Node): boolean => node instanceof Element
+    42	    && (node.matches(modalSelector) || node.querySelector(modalSelector) !== null)
+    43	  const changedModals = (records: MutationRecord[]): void => {
+    44	    if (records.length > 0) dialogs = undefined
+    45	    if (records.some(record => record.type === 'attributes'
+    46	      ? record.attributeName === 'data-menu-popup' || record.oldValue === 'dialog' || record.oldValue === 'true' || containsModal(record.target)
+    47	      : [...record.addedNodes, ...record.removedNodes].some(containsModal))) reset()
+    48	  }
+    49	  const observer = new MutationObserver(changedModals)
+    50	  observer.observe(document.documentElement, { childList: true, subtree: true,
+    51	    attributes: true, attributeFilter: ['role', 'aria-modal', 'data-menu-popup'], attributeOldValue: true })
+    52	  const capture = (): void => {
+    53	    if (pending) reset()
+    54	    window.clearTimeout(pendingTimer)
+    55	    changedModals(observer.takeRecords())
+    56	    pending = true
+    57	    // Native event listeners can yield a microtask checkpoint before bubbling.
+    58	    pendingTimer = window.setTimeout(() => {
+    59	      pending = false
+    60	      pendingTimer = undefined
+    61	      reset()
+    62	    }, 0)
+    63	  }
+    64	  const keydown = (event: KeyboardEvent): void => {
+    65	    window.clearTimeout(pendingTimer)
+    66	    pendingTimer = undefined
+    67	    pending = false
+    68	    const target = event.composedPath().find(value => value instanceof Element)
+    69	    const element = target instanceof Element ? target : document.activeElement
+    70	    const region = element?.closest('.xterm') ? 'terminal'
+    71	      : element?.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]') ? 'editable' : 'page'
+    72	    // Local handlers can change modals before MutationObserver delivers its records.
+    73	    changedModals(observer.takeRecords())
+    74	    dialogs ??= document.querySelectorAll<HTMLElement>(modalSelector)
+    75	    const top = dialogs[dialogs.length - 1]
+    76	    const context: ShortcutContext = { region, modal: top === undefined ? null : top.dataset.shortcutModal ?? 'other', target: element }
+    77	    const guarded = composition.guards(event) || deadKey
+    78	      || event.getModifierState('AltGraph')
+    79	    const isDead = event.key === 'Dead'
+    80	    // macOS can report Option+Command+N as Dead outside input-method composition.
+    81	    const commandDeadKey = isDead && shortcuts.runtime === 'web' && shortcuts.platform === 'macos'
+    82	      && event.code === 'KeyN' && event.metaKey && event.altKey && !event.ctrlKey && !event.shiftKey
+    83	    deadKey = isDead
+    84	    const gesture = { code: event.code, control: event.ctrlKey, alt: event.altKey, shift: event.shiftKey,
+    85	      meta: event.metaKey, repeat: event.repeat, composing: guarded || isDead, defaultPrevented: event.defaultPrevented }
+    86	    const consume = (): void => {
+    87	      event.preventDefault()
+    88	      if (commandDeadKey) deadKey = false
+    89	    }
+    90	    fixed?.({ type: 'keydown', gesture, context, consume })
+    91	    if (native) return
+    92	    shortcuts.dispatch({ ...gesture, composing: guarded || (isDead && !commandDeadKey),
+    93	      defaultPrevented: event.defaultPrevented }, context, consume)
+    94	  }
+    95	  document.addEventListener('compositionstart', reset, true)
+    96	  document.addEventListener('compositionend', reset, true)
+    97	  document.addEventListener('focusin', reset, true)
+    98	  document.addEventListener('pointerdown', reset, true)
+    99	  window.addEventListener('keydown', capture, true)
+   100	  window.addEventListener('keydown', keydown)
+   101	  window.addEventListener('blur', blur)
+   102	  return () => {
+   103	    pending = false
+   104	    window.clearTimeout(pendingTimer)
+   105	    observer.disconnect()
+   106	    dialogs = undefined
+   107	    composition.dispose()
+   108	    document.removeEventListener('compositionstart', reset, true)
+   109	    document.removeEventListener('compositionend', reset, true)
+   110	    document.removeEventListener('focusin', reset, true)
+   111	    document.removeEventListener('pointerdown', reset, true)
+   112	    window.removeEventListener('keydown', capture, true)
+   113	    window.removeEventListener('keydown', keydown)
+   114	    window.removeEventListener('blur', blur)
+   115	  }
+--- packages/client/ui-conversation/src/client/stop-shortcut.ts 1-100
+     1	/** Fixed Escape routing into the current Conversation turn's scoped cancellation. */
+     2	import type { ISessions, SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
+     3	import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
+     4	import type { UiSession } from '@deepseek-ai/dsh-client-ui-session/client'
+     5	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+     6	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+     7	import { StopSequence } from './stop-sequence.ts'
+     8	
+     9	/**
+    10	 * Subscribe fixed input to the same Session cancellation used by the stop button.
+    11	 * @param shortcuts - window keyboard arbitration and the current validated sequence interval, read at each first press.
+    12	 * @param sessions - live Session identities and lifecycle sources.
+    13	 * @param openTurn - stable current-turn source for a live Session binding.
+    14	 * @param uiSession - effective pending interaction of each Session.
+    15	 * @param cancel - scoped stop operation that preserves Queue and reports failures.
+    16	 * @returns disposer releasing the input subscription, pending watches and expiry timer.
+    17	 */
+    18	export function installStopShortcut(
+    19	  shortcuts: Shortcuts,
+    20	  sessions: ISessions,
+    21	  openTurn: (binding: SessionBinding) => ObservableSnapshot<number | undefined>,
+    22	  uiSession: UiSession,
+    23	  cancel: (sessionId: SessionId) => void,
+    24	): () => void {
+    25	  let unwatch = (): void => {}
+    26	  const sequence = new StopSequence(() => shortcuts.stopSequenceMs, () => {
+    27	    unwatch()
+    28	    unwatch = () => {}
+    29	  })
+    30	  const reset = (): void => { sequence.reset() }
+    31	  const off = shortcuts.observeFixedInput((input) => {
+    32	    if (input.type === 'reset') { reset(); return }
+    33	    const { gesture, context } = input
+    34	    if (gesture.code !== 'Escape' || gesture.repeat || gesture.composing || gesture.defaultPrevented
+    35	      || gesture.control || gesture.alt || gesture.shift || gesture.meta || context.modal !== null
+    36	      || context.region === 'terminal' || context.target === null) { reset(); return }
+    37	    const target = context.target
+    38	    const occurrence = target.closest<HTMLElement>('[data-conversation-session]')
+    39	    const region = target.closest('[data-conversation-region]')
+    40	    if (occurrence === null || region === null || !occurrence.contains(region)
+    41	      || target.closest('[data-approval-key], iframe, .xterm, [inert]') !== null) { reset(); return }
+    42	    const sessionId = occurrence.dataset.conversationSession as SessionId
+    43	    const binding = sessions.binding(sessionId)
+    44	    if (binding === undefined) { reset(); return }
+    45	    const turnSource = openTurn(binding)
+    46	    const currentTurn = (): number | undefined => {
+    47	      const session = binding.session.getSnapshot()
+    48	      if (!session.running || session.removed
+    49	        || (session.subagent !== null && session.subagent.address.mode !== 'continuable')
+    50	        || uiSession.pendingInteractions.getSnapshot().get(sessionId) !== undefined) return undefined
+    51	      return turnSource.getSnapshot()
+    52	    }
+    53	    const turn = currentTurn()
+    54	    if (turn === undefined) { reset(); return }
+    55	    input.consume()
+    56	    const stopped = sequence.press({ sessionId, turn, generation: binding, region, cancel: () => { cancel(sessionId) } })
+    57	    if (stopped) return
+    58	    const changed = (): void => {
+    59	      if (sessions.binding(sessionId) !== binding || currentTurn() !== turn) reset()
+    60	    }
+    61	    const disposers = [turnSource.subscribe(changed), binding.session.subscribe(changed), uiSession.pendingInteractions.subscribe(changed)]
+    62	    unwatch = () => { for (const dispose of disposers) dispose() }
+    63	  })
+    64	  return () => { off(); reset() }
+    65	}
+--- packages/client/ui-conversation/src/client/input/editor/keymap.ts 285-315
+   285	      return movePastQuote(editor, event)
+   286	    }, COMMAND_PRIORITY_CRITICAL),
+   287	    editor.registerUpdateListener(syncComposition),
+   288	    editor.registerCommand(KEY_ARROW_UP_COMMAND, history('up'), COMMAND_PRIORITY_CRITICAL),
+   289	    editor.registerCommand(KEY_ARROW_DOWN_COMMAND, history('down'), COMMAND_PRIORITY_CRITICAL),
+   290	    // Tab settles the highlighted completion and passes without one, keeping
+   291	    // native focus traversal; Shift+Tab leaves the menu like Escape whenever it
+   292	    // is open, highlight or not, so the two Tab gestures never disagree about
+   293	    // consuming the draft.
+   294	    editor.registerCommand(
+   295	      KEY_TAB_COMMAND,
+   296	      event => arrow(event.shiftKey ? 'tabBack' : 'tab')(event),
+   297	      COMMAND_PRIORITY_CRITICAL,
+   298	    ),
+   299	    editor.registerCommand(KEY_ESCAPE_COMMAND, (event) => {
+   300	      // Escape layering: an open overlay closes; claimed without an overlay
+   301	      // does NOT release (deleting the command chip is the only exit gesture).
+   302	      handlers.dismissPopup()
+   303	      if (handlers.arbitrate('escape', isComposingEvent(event, recentlyComposing)) === 'consumed') {
+   304	        event.preventDefault()
+   305	        return true
+   306	      }
+   307	      return false
+   308	    }, COMMAND_PRIORITY_CRITICAL),
+   309	    editor.registerCommand(KEY_SPACE_COMMAND, (event) => {
+   310	      if (isComposingEvent(event, recentlyComposing)) return false
+   311	      const consumed = handlers.space()
+   312	      if (consumed) {
+   313	        event.preventDefault() // the command chip insertion already carries its separator
+   314	        return true
+   315	      }
+--- packages/client/ui-conversation/src/client/apply.ts 280-305
+   280	      { id: 'fixed.mention' as ShortcutCommandId, label: () => t('shortcut.mention'), keys: ['@'],
+   281	        bindings: [{ code: 'Digit2', modifiers: ['shift'] }], group: 'input' },
+   282	    ]
+   283	    for (const command of fixedInputs) {
+   284	      scope.effect(() => scope.shortcuts.registerFixed(command), `ui-conversation: ${command.id}`)
+   285	    }
+   286	    scope.effect(() => installStopShortcut(
+   287	      scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+   288	    ), 'ui-conversation: fixed stop input')
+   289	    scope.effect(() => {
+   290	      const command: ShortcutFixedCommand = {
+   291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+   292	      }
+   293	      const dispose = scope.shortcuts.registerFixed(command)
+   294	      stopShortcut.set(command.keys)
+   295	      return () => { stopShortcut.set([]); dispose() }
+   296	    }, 'ui-conversation: fixed stop reference')
+   297	  })
+   298	
+   299	  const inputHub = new InputHub(ctx, t)
+   300	  const composerBlocks = new ComposerBlockRegistry()
+   301	
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+--- packages/client/ui-conversation/src/client/input/InputBar.tsx 120-150
+--- packages/client/ui-session/src/client/index.ts 275-300
+   275	  private readonly bindings = new WeakMapWithValues<SessionBinding, MaterializedBinding>()
+   276	  private readonly absent: BindingSource
+   277	  private readonly current: BindingSource
+   278	  private readonly pendingDomains: RuntimePendingDomain[] = []
+   279	  private pendingSnapshot: ReadonlyMap<SessionId, SessionPendingInteractionBase> = new Map()
+   280	  private readonly pendingListeners = new Set<() => void>()
+   281	  private mainRetainId: SessionId | undefined
+   282	  private disposeMainRetain = (): void => {}
+   283	  private active = true
+   284	  /**
+   285	   * Read-only view of every Session's highest-precedence pending interaction. The snapshot keeps its
+   286	   * reference until an effective request changes; a throwing listener is reported without stopping later listeners.
+   287	   */
+   288	  readonly pendingInteractions: HostObservable<ReadonlyMap<SessionId, SessionPendingInteraction>> = {
+   289	    getSnapshot: () => this.pendingSnapshot,
+   290	    subscribe: (listener) => {
+   291	      this.pendingListeners.add(listener)
+   292	      return () => { this.pendingListeners.delete(listener) }
+   293	    },
+   294	  }
+   295	  /** Renderer-facing adapter for `session` and `session-maybe` scopes. */
+   296	  readonly adapter: SlotScopeAdapter
+   297	
+   298	  /**
+   299	   * @param ctx - Client root context.
+   300	   * @param sessions - Controller-owned Session object layer.
+--- packages/client/ui-session/src/client/index.ts 390-425
+   390	
+   391	  /**
+   392	   * Register one pending-interaction domain and return its publication function.
+   393	   * Domain teardown first removes its visible values, then delegates and awaits
+   394	   * every still-active owner request.
+   395	   * @param precedence - deterministic cross-domain precedence; larger values win.
+   396	   * @returns a function that publishes one interaction and its teardown delegation.
+   397	   */
+   398	  registerPendingInteraction<T extends SessionPendingInteractionBase>(
+   399	    precedence: (interaction: T) => number,
+   400	  ): PendingInteractionPublisher<T> {
+   401	    const domain = new PendingInteractionDomain(precedence, () => {
+   402	      this.publishPendingInteractions()
+   403	    })
+   404	    const runtimeDomain = domain as unknown as RuntimePendingDomain
+   405	    this.ctx.effect(() => {
+   406	      this.pendingDomains.push(runtimeDomain)
+   407	      this.publishPendingInteractions()
+   408	      return async () => {
+   409	        const delegates = domain.release()
+   410	        const index = this.pendingDomains.indexOf(runtimeDomain)
+   411	        this.pendingDomains.splice(index, 1)
+   412	        this.publishPendingInteractions()
+   413	        await Promise.allSettled(delegates.map(delegate => Promise.resolve().then(delegate)))
+   414	      }
+   415	    }, 'uiSession.registerPendingInteraction()')
+   416	    return (interaction, delegate) => domain.publish(interaction, delegate)
+   417	  }
+   418	
+   419	  private rebuildBindings(): void {
+   420	    const absent = this.materializeAbsent()
+   421	    const updates = [...this.bindings.values].map(record => ({
+   422	      source: record.source,
+   423	      value: this.materialize(record.owner),
+   424	    }))
+   425	    this.absent.value = absent
+--- packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts 90-170
+    90	      expect(b.cancel).not.toHaveBeenCalled()
+    91	      b.press()
+    92	      expect(b.cancel).toHaveBeenCalledOnce()
+    93	    },
+    94	  )
+    95	
+    96	  it('clears on other keys, local consumption, modal ownership and leaving Conversation', async () => {
+    97	    const b = await bench()
+    98	    for (const invalidate of [
+    99	      () => b.press({ code: 'KeyA' }), () => b.reset(),
+   100	      () => b.press({}, b.input, { modal: 'settings' }),
+   101	      () => b.press({}, document.body),
+   102	      () => b.press({}, b.input, { region: 'terminal' }),
+   103	    ]) {
+   104	      b.press()
+   105	      invalidate()
+   106	      b.press()
+   107	      expect(b.cancel).not.toHaveBeenCalled()
+   108	      b.reset()
+   109	    }
+   110	  })
+   111	
+   112	  it('never combines a press with the next turn even while running remains true', async () => {
+   113	    const b = await bench()
+   114	    b.press()
+   115	    b.events.append({ type: 'event', event: { type: 'turn/end', seq: SessionSeq(2), time: 2,
+   116	      data: { turn: 1, reason: { kind: 'completed' } } } })
+   117	    b.events.append({ type: 'event', event: { type: 'turn/start', seq: SessionSeq(3), time: 3, data: { turn: 2 } } })
+   118	    b.press()
+   119	    expect(b.cancel).not.toHaveBeenCalled()
+   120	    b.press()
+   121	    expect(b.cancel).toHaveBeenCalledOnce()
+   122	  })
+   123	
+   124	  it('clears when an approval appears and disappears between presses', async () => {
+   125	    const b = await bench()
+   126	    const publish = b.runtime.ctx.uiSession.registerPendingInteraction<SessionPendingInteractionBase>(() => 0)
+   127	    b.press()
+   128	    const remove = publish({ kind: 'approval', key: 'request-a', sessionId: 's1' as SessionId }, async () => {})
+   129	    expect(b.press()).not.toHaveBeenCalled()
+   130	    remove()
+   131	    b.press()
+   132	    expect(b.cancel).not.toHaveBeenCalled()
+   133	    const removeSecond = publish({ kind: 'approval', key: 'request-b', sessionId: 's1' as SessionId }, async () => {})
+   134	    removeSecond()
+   135	    b.press()
+   136	    expect(b.cancel).not.toHaveBeenCalled()
+   137	    b.press()
+   138	    expect(b.cancel).toHaveBeenCalledOnce()
+   139	  })
+   140	
+   141	  it("keeps this Session's double-Escape sequence when another Session gains a pending interaction", async () => {
+   142	    const b = await bench()
+   143	    const publish = b.runtime.ctx.uiSession.registerPendingInteraction<SessionPendingInteractionBase>(() => 0)
+   144	    b.press()
+   145	    const remove = publish({ kind: 'approval', key: 'request-other', sessionId: 's2' as SessionId }, async () => {})
+   146	    b.press()
+   147	    await Promise.resolve()
+   148	    expect(b.cancel).toHaveBeenCalledOnce()
+   149	    remove()
+   150	  })
+   151	
+   152	  it('excludes terminal, iframe, approval and inert descendants even inside Conversation', async () => {
+   153	    const b = await bench()
+   154	    for (const [tag, attribute] of [['div', 'class'], ['iframe', ''], ['div', 'data-approval-key'], ['div', 'inert']]) {
+   155	      const element = document.createElement(tag!)
+   156	      if (attribute !== '') element.setAttribute(attribute!, attribute === 'class' ? 'xterm' : '')
+   157	      b.root.append(element)
+   158	      b.press()
+   159	      expect(b.press({}, element)).not.toHaveBeenCalled()
+   160	      b.press()
+   161	      expect(b.cancel).not.toHaveBeenCalled()
+   162	      b.reset()
+   163	    }
+   164	  })
+   165	
+   166	  it('clears on running and removed lifecycle changes', async () => {
+   167	    const b = await bench()
+   168	    b.press()
+   169	    await b.runtime.sessions.updateSessionSnapshot('s1', (draft) => { draft.running = false })
+   170	    expect(b.press()).not.toHaveBeenCalled()
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx 65-145
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+    83	  // Plan mode swaps the composer placeholder (the projection is the folded
+    84	  // host value; owner-prop placeholders — hero, session-unavailable — win).
+    85	  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+    86	  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+    87	  const hasGoal = useProjection('goal', goal => goal != null)
+    88	  // Session-maybe: the machine faces are absent together while no session is
+    89	  // current; the bar renders the same DOM inert instead of a parallel tree.
+    90	  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+    91	  const draft = input?.draft ?? ''
+    92	  const editor = keyboard?.editor ?? null
+    93	  const attachments = useMemo(
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    96	  )
+    97	  const empty = draft.trim() === '' && attachments.length === 0
+    98	  const uploads = useFileUploads(snapshot => snapshot)
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+   142	  useEffect(() => {
+   143	    if (notice?.level === 'error') showToast(notice.text)
+   144	  }, [notice, showToast])
+   145	  const rowRef = useRef<HTMLDivElement | null>(null)
+--- packages/client/ui-session/src/client/index.ts 284-300
+   284	  /**
+   285	   * Read-only view of every Session's highest-precedence pending interaction. The snapshot keeps its
+   286	   * reference until an effective request changes; a throwing listener is reported without stopping later listeners.
+   287	   */
+   288	  readonly pendingInteractions: HostObservable<ReadonlyMap<SessionId, SessionPendingInteraction>> = {
+   289	    getSnapshot: () => this.pendingSnapshot,
+   290	    subscribe: (listener) => {
+   291	      this.pendingListeners.add(listener)
+   292	      return () => { this.pendingListeners.delete(listener) }
+   293	    },
+   294	  }
+   295	  /** Renderer-facing adapter for `session` and `session-maybe` scopes. */
+   296	  readonly adapter: SlotScopeAdapter
+   297	
+   298	  /**
+   299	   * @param ctx - Client root context.
+   300	   * @param sessions - Controller-owned Session object layer.
+--- packages/client/ui-session/src/client/index.ts 398-420
+   398	  registerPendingInteraction<T extends SessionPendingInteractionBase>(
+   399	    precedence: (interaction: T) => number,
+   400	  ): PendingInteractionPublisher<T> {
+   401	    const domain = new PendingInteractionDomain(precedence, () => {
+   402	      this.publishPendingInteractions()
+   403	    })
+   404	    const runtimeDomain = domain as unknown as RuntimePendingDomain
+   405	    this.ctx.effect(() => {
+   406	      this.pendingDomains.push(runtimeDomain)
+   407	      this.publishPendingInteractions()
+   408	      return async () => {
+   409	        const delegates = domain.release()
+   410	        const index = this.pendingDomains.indexOf(runtimeDomain)
+   411	        this.pendingDomains.splice(index, 1)
+   412	        this.publishPendingInteractions()
+   413	        await Promise.allSettled(delegates.map(delegate => Promise.resolve().then(delegate)))
+   414	      }
+   415	    }, 'uiSession.registerPendingInteraction()')
+   416	    return (interaction, delegate) => domain.publish(interaction, delegate)
+   417	  }
+   418	
+   419	  private rebuildBindings(): void {
+   420	    const absent = this.materializeAbsent()
+--- packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts 90-170
+    90	      expect(b.cancel).not.toHaveBeenCalled()
+    91	      b.press()
+    92	      expect(b.cancel).toHaveBeenCalledOnce()
+    93	    },
+    94	  )
+    95	
+    96	  it('clears on other keys, local consumption, modal ownership and leaving Conversation', async () => {
+    97	    const b = await bench()
+    98	    for (const invalidate of [
+    99	      () => b.press({ code: 'KeyA' }), () => b.reset(),
+   100	      () => b.press({}, b.input, { modal: 'settings' }),
+   101	      () => b.press({}, document.body),
+   102	      () => b.press({}, b.input, { region: 'terminal' }),
+   103	    ]) {
+   104	      b.press()
+   105	      invalidate()
+   106	      b.press()
+   107	      expect(b.cancel).not.toHaveBeenCalled()
+   108	      b.reset()
+   109	    }
+   110	  })
+   111	
+   112	  it('never combines a press with the next turn even while running remains true', async () => {
+   113	    const b = await bench()
+   114	    b.press()
+   115	    b.events.append({ type: 'event', event: { type: 'turn/end', seq: SessionSeq(2), time: 2,
+   116	      data: { turn: 1, reason: { kind: 'completed' } } } })
+   117	    b.events.append({ type: 'event', event: { type: 'turn/start', seq: SessionSeq(3), time: 3, data: { turn: 2 } } })
+   118	    b.press()
+   119	    expect(b.cancel).not.toHaveBeenCalled()
+   120	    b.press()
+   121	    expect(b.cancel).toHaveBeenCalledOnce()
+   122	  })
+   123	
+   124	  it('clears when an approval appears and disappears between presses', async () => {
+   125	    const b = await bench()
+   126	    const publish = b.runtime.ctx.uiSession.registerPendingInteraction<SessionPendingInteractionBase>(() => 0)
+   127	    b.press()
+   128	    const remove = publish({ kind: 'approval', key: 'request-a', sessionId: 's1' as SessionId }, async () => {})
+   129	    expect(b.press()).not.toHaveBeenCalled()
+   130	    remove()
+   131	    b.press()
+   132	    expect(b.cancel).not.toHaveBeenCalled()
+   133	    const removeSecond = publish({ kind: 'approval', key: 'request-b', sessionId: 's1' as SessionId }, async () => {})
+   134	    removeSecond()
+   135	    b.press()
+   136	    expect(b.cancel).not.toHaveBeenCalled()
+   137	    b.press()
+   138	    expect(b.cancel).toHaveBeenCalledOnce()
+   139	  })
+   140	
+   141	  it("keeps this Session's double-Escape sequence when another Session gains a pending interaction", async () => {
+   142	    const b = await bench()
+   143	    const publish = b.runtime.ctx.uiSession.registerPendingInteraction<SessionPendingInteractionBase>(() => 0)
+   144	    b.press()
+   145	    const remove = publish({ kind: 'approval', key: 'request-other', sessionId: 's2' as SessionId }, async () => {})
+   146	    b.press()
+   147	    await Promise.resolve()
+   148	    expect(b.cancel).toHaveBeenCalledOnce()
+   149	    remove()
+   150	  })
+   151	
+   152	  it('excludes terminal, iframe, approval and inert descendants even inside Conversation', async () => {
+   153	    const b = await bench()
+   154	    for (const [tag, attribute] of [['div', 'class'], ['iframe', ''], ['div', 'data-approval-key'], ['div', 'inert']]) {
+   155	      const element = document.createElement(tag!)
+   156	      if (attribute !== '') element.setAttribute(attribute!, attribute === 'class' ? 'xterm' : '')
+   157	      b.root.append(element)
+   158	      b.press()
+   159	      expect(b.press({}, element)).not.toHaveBeenCalled()
+   160	      b.press()
+   161	      expect(b.cancel).not.toHaveBeenCalled()
+   162	      b.reset()
+   163	    }
+   164	  })
+   165	
+   166	  it('clears on running and removed lifecycle changes', async () => {
+   167	    const b = await bench()
+   168	    b.press()
+   169	    await b.runtime.sessions.updateSessionSnapshot('s1', (draft) => { draft.running = false })
+   170	    expect(b.press()).not.toHaveBeenCalled()
+--- packages/client/ui-conversation/src/client/stop-sequence.ts 1-180
+     1	/** Two independent Escape presses addressed to one Conversation occurrence and live turn. */
+     2	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+     3	
+     4	/** Freshly resolved cancellation target; occurrence and region preserve focus ownership. */
+     5	export interface StopTarget {
+     6	  readonly sessionId: SessionId
+     7	  readonly turn: number
+     8	  /** Materialized Session binding identity; replacement invalidates an earlier press. */
+     9	  readonly generation: object
+    10	  readonly region: Element
+    11	  readonly cancel: () => void
+    12	}
+    13	
+    14	/** One short-lived first press, cleared before an accepted cancellation runs. */
+    15	export class StopSequence {
+    16	  private first: { target: StopTarget; deadline: number } | undefined
+    17	  private timer: ReturnType<typeof setTimeout> | undefined
+    18	
+    19	  /**
+    20	   * @param intervalMs - reads the current validated maximum time between independent presses; each first press reads it.
+    21	   * @param release - releases observations retained by the pending first press.
+    22	   */
+    23	  constructor(private readonly intervalMs: () => number, private readonly release: () => void) {}
+    24	
+    25	  /** Clear the first press and its expiry timer. */
+    26	  reset(): void {
+    27	    this.first = undefined
+    28	    clearTimeout(this.timer)
+    29	    this.timer = undefined
+    30	    this.release()
+    31	  }
+    32	
+    33	  /**
+    34	   * Accept one eligible, non-repeated Escape against freshly resolved current state.
+    35	   * @param target - live turn and actual focused input region.
+    36	   * @returns whether this press requested cancellation.
+    37	   */
+    38	  press(target: StopTarget): boolean {
+    39	    const first = this.first
+    40	    this.reset()
+    41	    if (first !== undefined && performance.now() <= first.deadline
+    42	      && first.target.sessionId === target.sessionId
+    43	      && first.target.turn === target.turn && first.target.generation === target.generation
+    44	      && first.target.region === target.region) {
+    45	      target.cancel()
+    46	      return true
+    47	    }
+    48	    const intervalMs = this.intervalMs()
+    49	    this.first = { target, deadline: performance.now() + intervalMs }
+    50	    this.timer = setTimeout(() => { this.reset() }, intervalMs + 1)
+    51	    return false
+    52	  }
+    53	}

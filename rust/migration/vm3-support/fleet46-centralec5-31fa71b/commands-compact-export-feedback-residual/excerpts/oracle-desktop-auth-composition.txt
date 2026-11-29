@@ -1,0 +1,12 @@
+--- oracle apps/desktop-host/src/index.ts:155-165 ---
+155:   control.quitInspection = installDesktopQuitInspection(ctx)
+156:   installPlatformSessionPublisher(ctx, (session) => {
+157:     if (process.connected) process.send?.({ type: 'platform-session', session })
+158:   })
+159:   await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+160:   if (!canPublish()) return
+161:   const admission = ctx.connection.authentication.authenticate({
+162:     headers: { cookie: `dsh-desktop-session=${secret}` },
+163:   })
+164:   if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')
+165:   const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`

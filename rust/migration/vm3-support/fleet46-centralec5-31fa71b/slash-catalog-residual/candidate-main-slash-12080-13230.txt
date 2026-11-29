@@ -1,0 +1,1151 @@
+            let mut frames = remote::open_mux_stream::<
+                dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+                Value,
+            >(
+                client,
+                "remoteAccess/follow",
+                json!({}),
+                dsh_api_terminal_controller::units::u004b::signal::CancelToken::new(),
+                uplink_rx,
+            );
+            while let Some(result) = frames.recv().await {
+                let result = result.and_then(|frame| {
+                    serde_json::to_value(frame).map_err(|error| error.to_string())
+                });
+                if events
+                    .send(HostEvent {
+                        method: "remoteAccess/frame",
+                        result,
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+            }
+            let _ = events.send(HostEvent {
+                method: "remoteAccess/closed",
+                result: Ok(Value::Null),
+            });
+        });
+    }
+
+    fn refresh_composer_access(&mut self) {
+        let access = self.remote_access_state.global("fileUploads/upload").get();
+        self.composer_upload_denied = !access;
+    }
+
+    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => {
+                    (Some(client.clone()), Some(session_id.as_str().to_owned()))
+                }
+                _ => (None, None),
+            }
+        };
+        let (Some(client), Some(session_id)) = (client, session_id) else {
+            self.release_composer_attachments();
+            return;
+        };
+        self.ensure_remote_access_follow(&client);
+        self.refresh_composer_access();
+        if self.composer_attachment_session.as_deref() != Some(session_id.as_str())
+            && !self.composer_attachment_ids.is_empty()
+        {
+            self.release_composer_attachments();
+        }
+        if self.composer_controller.is_none() {
+            let controller = ConversationController::new(
+                dsh_client_ui_conversation::units::u119a::SnapshotStore::new(None),
+                Some(Arc::new(GpuiFileUploadProvider::new(client))),
+            );
+            let tx = self.composer_upload_tx.clone();
+            let subscription = controller.file_uploads().subscribe(move || {
+                let _ = tx.send(());
+            });
+            self._composer_upload_subscription = Some(subscription);
+            self.composer_controller = Some(controller);
+        }
+        if let Some(controller) = &self.composer_controller {
+            self.composer_uploads = controller.file_uploads().snapshot();
+        }
+        self.composer_attachment_session = Some(session_id);
+    }
+
+    fn pump_composer_uploads(&mut self) {
+        let mut changed = false;
+        while self.composer_upload_rx.try_recv().is_ok() {
+            changed = true;
+        }
+        if changed && let Some(controller) = &self.composer_controller {
+            self.composer_uploads = controller.file_uploads().snapshot();
+        }
+    }
+
+    fn composer_attachments(&self) -> Vec<ComposerAttachment> {
+        self.composer_controller
+            .as_ref()
+            .map(|controller| controller.resolve_draft_attachments(&self.composer_attachment_ids))
+            .unwrap_or_default()
+    }
+
+    fn current_composer_image_limits(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits> {
+        self.runtime
+            .read(cx)
+            .session
+            .as_ref()
+            .and_then(|session| session.projections.get("imageLimits"))
+            .and_then(|value| composer_image_limits(&value))
+    }
+
+    fn composer_is_continuable_subagent(&self, cx: &Context<Self>) -> bool {
+        self.runtime
+            .read(cx)
+            .session
+            .as_ref()
+            .is_some_and(|session| {
+                session
+                    .snapshot()
+                    .subagent
+                    .as_ref()
+                    .is_some_and(|address| address.mode == api::SubagentMode::Continuable)
+            })
+    }
+
+    fn add_composer_draft_files(&mut self, files: Vec<DraftFile>, cx: &mut Context<Self>) {
+        if files.is_empty() || self.composer_upload_denied {
+            return;
+        }
+        self.ensure_composer_file_lifecycle(cx);
+        let intake_files = files
+            .iter()
+            .map(
+                |file| dsh_client_ui_conversation::units::u119c::input_bar::IntakeFile {
+                    media_type: file.media_type.clone(),
+                    bytes: file.bytes.len() as u64,
+                    directory: false,
+                },
+            )
+            .collect::<Vec<_>>();
+        let existing_images = self.composer_attachments();
+        let existing_image_count = existing_images
+            .iter()
+            .filter(|attachment| attachment.is_image())
+            .count();
+        let existing_image_bytes = existing_images
+            .iter()
+            .filter(|attachment| attachment.is_image())
+            .map(|attachment| attachment.file().bytes.len() as u64)
+            .sum::<u64>();
+        let language = cx.global::<Catalog>().locale().code().to_owned();
+        if let Some(message) = dsh_client_ui_conversation::units::u119c::input_bar::intake_rejection(
+            &language,
+            &intake_files,
+            existing_image_count,
+            existing_image_bytes,
+            self.composer_is_continuable_subagent(cx),
+            self.current_composer_image_limits(cx),
+        ) {
+            self.runtime.update(cx, |runtime, cx| {
+                runtime.error = Some(message);
+                cx.notify();
+            });
+            return;
+        }
+        let Some(session_id) = self.composer_attachment_session.clone() else {
+            return;
+        };
+        let Some(controller) = self.composer_controller.clone() else {
+            return;
+        };
+        let created = controller.create_drafts(&session_id, &files, true);
+        for attachment in created {
+            self.composer_attachment_ids
+                .push(attachment.id().to_owned());
+        }
+        self.composer_uploads = controller.file_uploads().snapshot();
+        cx.notify();
+    }
+
+    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+        self.ensure_composer_file_lifecycle(cx);
+        if self.composer_upload_denied || self.composer_controller.is_none() {
+            return;
+        }
+        let reply = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let picked = reply.await.ok().and_then(Result::ok).flatten();
+            let Some(paths) = picked else { return };
+            let files: Vec<DraftFile> = paths
+                .into_iter()
+                .filter(|path| path.is_file())
+                .filter_map(|path| {
+                    let bytes = std::fs::read(&path).ok()?;
+                    let name = path
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "file".to_owned());
+                    let media_type = match path
+                        .extension()
+                        .and_then(|extension| extension.to_str())
+                        .map(|extension| extension.to_ascii_lowercase())
+                        .as_deref()
+                    {
+                        Some("png") => "image/png",
+                        Some("jpg" | "jpeg") => "image/jpeg",
+                        Some("webp") => "image/webp",
+                        Some("gif") => "image/gif",
+                        Some("txt" | "md" | "log" | "json" | "toml" | "yaml" | "yml") => {
+                            "text/plain"
+                        }
+                        Some("pdf") => "application/pdf",
+                        _ => "application/octet-stream",
+                    };
+                    Some(DraftFile::new(name, media_type, bytes))
+                })
+                .collect();
+            let _ = this.update(cx, |this, cx| this.add_composer_draft_files(files, cx));
+        })
+        .detach();
+    }
+
+    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(controller) = &self.composer_controller {
+            controller.release_draft_attachment(id);
+        }
+        self.composer_attachment_ids
+            .retain(|candidate| candidate != id);
+        self.composer_uploads.remove(id);
+        cx.notify();
+    }
+
+    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+        let (Some(session_id), Some(controller)) = (
+            self.composer_attachment_session.clone(),
+            self.composer_controller.clone(),
+        ) else {
+            return;
+        };
+        controller.retry_file_upload(&session_id, id);
+        self.composer_uploads = controller.file_uploads().snapshot();
+        cx.notify();
+    }
+
+    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+            return;
+        }
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn replace_composer_span(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.composer_draft_text(cx);
+        if start > end
+            || end > draft.len()
+            || !draft.is_char_boundary(start)
+            || !draft.is_char_boundary(end)
+        {
+            return;
+        }
+        draft.replace_range(start..end, replacement);
+        let caret = start + replacement.len();
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                let mut next = Draft::new(&draft);
+                next.select_to(caret, false);
+                input.set_draft(next, cx);
+            });
+        });
+    }
+
+    fn adjudicate_composer_space(&mut self, draft: &str, cx: &mut Context<Self>) {
+        if self.composer_claim.is_some() || !draft.ends_with(' ') || draft.contains('\n') {
+            return;
+        }
+        let Some(token) = draft.strip_suffix(' ') else {
+            return;
+        };
+        let Some(name) = token.strip_prefix('/') else {
+            return;
+        };
+        if name.is_empty() || name.chars().any(char::is_whitespace) {
+            return;
+        }
+        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+            return;
+        };
+        let claim = self
+            .command_catalog
+            .get(session_id.as_str())
+            .and_then(|commands| {
+                commands
+                    .iter()
+                    .find(|command| command.name == name && command.input.is_some())
+            })
+            .cloned();
+        if let Some(claim) = claim {
+            self.composer_claim = Some(claim);
+        }
+    }
+
+    fn sync_composer_claim(&mut self, draft: &str, cx: &mut Context<Self>) {
+        let valid = self.composer_claim.as_ref().is_some_and(|claim| {
+            claim.input.is_some()
+                && (draft == format!("/{} ", claim.name)
+                    || draft.starts_with(&format!("/{} ", claim.name)))
+        });
+        if self.composer_claim.is_some() && !valid {
+            self.composer_claim = None;
+        }
+        if self.composer_claim.is_none() {
+            let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+                return;
+            };
+            let key = session_id.as_str();
+            self.composer_claim = self
+                .command_catalog
+                .get(key)
+                .and_then(|commands| {
+                    commands.iter().find(|command| {
+                        command.input.is_some()
+                            && native_command_token_spellings(command)
+                                .iter()
+                                .any(|spelling| {
+                                    draft == format!("/{spelling} ")
+                                        || draft.starts_with(&format!("/{spelling} "))
+                                })
+                    })
+                })
+                .cloned();
+        }
+    }
+
+    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+        let trimmed = line.trim();
+        if !trimmed.starts_with('/') {
+            return false;
+        }
+        let separator = trimmed.find(char::is_whitespace);
+        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+        let typed_name = &token[1..];
+        if typed_name.is_empty() {
+            return false;
+        }
+        let (client, session_id, claim) = {
+            let runtime = self.runtime.read(cx);
+            let Some(session_id) = runtime.active_session_id.clone() else {
+                return false;
+            };
+            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+                self.command_catalog
+                    .get(session_id.as_str())
+                    .and_then(|commands| resolve_native_command(typed_name, commands))
+                    .cloned()
+                    .map(|claim| (client.clone(), claim))
+            }) else {
+                return false;
+            };
+            (claim.0, session_id, claim.1)
+        };
+        if claim.input.is_none() {
+            return false;
+        }
+        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+            let text = cx
+                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+                .to_string();
+            self.runtime.update(cx, |runtime, cx| {
+                runtime.error = Some(text);
+                cx.notify();
+            });
+            return true;
+        }
+        let args = separator
+            .map(|index| trimmed[index..].trim_start())
+            .unwrap_or("");
+        let line = if args.is_empty() {
+            format!("/{} ", claim.name)
+        } else {
+            format!("/{} {}", claim.name, args)
+        };
+        let submitted_draft = trimmed.to_owned();
+        let attachment_ids = self.composer_attachment_ids.clone();
+        let submitted_attachment_ids = attachment_ids.clone();
+        let controller = self.composer_controller.clone();
+        cx.spawn(async move |this, cx| {
+            let serialized = if attachment_ids.is_empty() {
+                Ok(Vec::new())
+            } else if let Some(controller) = controller {
+                controller
+                    .serialize_draft_attachments(&attachment_ids)
+                    .await
+                    .map(|result| {
+                        result
+                            .attachments
+                            .into_iter()
+                            .map(|attachment| {
+                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+            } else {
+                Err(
+                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+                        .to_owned(),
+                )
+            };
+            let outcome = match serialized {
+                Ok(attachments) => client
+                    .unary_args::<Option<Value>>(
+                        "commands/execute",
+                        json!({
+                            "agentId": session_id,
+                            "line": line.clone(),
+                            "submittedAttachments": attachments,
+                        }),
+                    )
+                    .await
+                    .map_err(|error| error.to_string())
+                    .and_then(|value| {
+                        let Some(value) = value else {
+                            return Err(format!("unknown or malformed command: {line}"));
+                        };
+                        if value
+                            .get("result")
+                            .and_then(|result| result.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("error")
+                            && !submitted_attachment_ids.is_empty()
+                        {
+                            Err(value
+                                .get("result")
+                                .and_then(|result| result.get("text"))
+                                .and_then(Value::as_str)
+                                .unwrap_or("Command failed")
+                                .to_owned())
+                        } else {
+                            Ok(())
+                        }
+                    }),
+                Err(error) => Err(error),
+            };
+            let _ = this.update(cx, |this, cx| {
+                match outcome {
+                    Ok(()) => {
+                        if this.composer_draft_text(cx).trim() == submitted_draft {
+                            this.composer.update(cx, |bar, cx| {
+                                bar.editor().update(cx, |input, cx| {
+                                    input.set_draft(Draft::new(""), cx);
+                                });
+                            });
+                        }
+                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+                        this.composer_claim = None;
+                    }
+                    Err(error) => {
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error);
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        true
+    }
+
+    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if clear_draft {
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
+            });
+        }
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = session.command(line).await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let reference_menu = self.reference_menu.borrow().clone();
+        if let Some(menu) = reference_menu {
+            match key {
+                "escape" | "tabBack" => {
+                    self.reference_menu_dismissed =
+                        Some((menu.hit.span.start, menu.hit.query.clone()));
+                    self.reference_menu.replace(None);
+                    self.reference_menu_highlight = 0;
+                    cx.notify();
+                }
+                _ if menu.rows.is_empty() => {}
+                "up" | "down" => {
+                    let len = menu.rows.len();
+                    let current = self.reference_menu_highlight.min(len - 1);
+                    self.reference_menu_highlight = if key == "up" {
+                        (current + len - 1) % len
+                    } else {
+                        (current + 1) % len
+                    };
+                    cx.notify();
+                }
+                "enter" | "tab" => {
+                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+                    let row = menu.rows[index].clone();
+                    self.pick_reference_candidate(
+                        row.clone(),
+                        menu.hit.clone(),
+                        key == "tab" && row.drill,
+                        cx,
+                    );
+                }
+                _ => {}
+            }
+            return;
+        }
+        let candidates = self.command_menu_candidates.borrow().clone();
+        if candidates.is_empty() {
+            return;
+        }
+        match key {
+            "up" | "down" => {
+                let len = candidates.len();
+                let current = self.command_menu_highlight.min(len - 1);
+                self.command_menu_highlight = if key == "up" {
+                    (current + len - 1) % len
+                } else {
+                    (current + 1) % len
+                };
+                cx.notify();
+            }
+            "enter" | "tab" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let (command, hit) = candidates[index].clone();
+                self.pick_command_candidate(command, hit, cx);
+                self.command_menu_highlight = 0;
+            }
+            "escape" | "tabBack" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let hit = candidates[index].1.clone();
+                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+                self.command_menu_highlight = 0;
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    fn pick_command_candidate(
+        &mut self,
+        command: NativeCommandDescriptor,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if command.name == "file" {
+            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+            self.pick_composer_files(cx);
+        } else if command.input.is_some() {
+            let shown = if matches!(
+                command.name.as_str(),
+                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+            ) {
+                cx.t("command", &format!("token.{}", command.name))
+                    .to_string()
+            } else {
+                command.name.clone()
+            };
+            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+        } else {
+            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+            self.composer_claim = None;
+            self.execute_command_line(format!("/{}", command.name), false, cx);
+        }
+    }
+
+    fn ensure_reference_menu(
+        &mut self,
+        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        cx: &mut Context<Self>,
+    ) {
+        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+            if self.reference_menu.borrow().is_some() {
+                self.reference_menu.replace(None);
+                self.reference_menu_highlight = 0;
+            }
+            return;
+        }
+        if self
+            .reference_menu_dismissed
+            .as_ref()
+            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+        {
+            self.reference_menu.replace(None);
+            return;
+        }
+        if self
+            .reference_menu
+            .borrow()
+            .as_ref()
+            .is_some_and(|menu| menu.hit == *hit)
+        {
+            return;
+        }
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => {
+                    self.reference_menu.replace(None);
+                    return;
+                }
+            }
+        };
+        self.reference_menu_generation += 1;
+        let generation = self.reference_menu_generation;
+        self.reference_menu_highlight = 0;
+        let drilled = self
+            .reference_menu_drilled
+            .as_ref()
+            .is_some_and(|(start, mention)| {
+                *start == hit.span.start
+                    && mention
+                        .strip_prefix("@\"")
+                        .or_else(|| mention.strip_prefix('@'))
+                        .unwrap_or(mention)
+                        == hit.query
+            });
+        self.reference_menu.replace(Some(NativeReferenceMenu {
+            hit: hit.clone(),
+            generation,
+            loading: true,
+            drilled,
+            rows: Vec::new(),
+        }));
+        let locale = cx.global::<Catalog>().locale();
+        let session_key = session_id.as_str().to_owned();
+        let summaries = self
+            .runtime
+            .read(cx)
+            .sessions
+            .as_ref()
+            .map(|sessions| sessions.list_snapshot().by_id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(id, row)| {
+                (
+                    id.as_str().to_owned(),
+                    (
+                        row.parent_id.map(|parent| parent.as_str().to_owned()),
+                        row.origin,
+                        row.updated_at,
+                    ),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        let reference_menu = self.reference_menu.clone();
+        let hit = hit.clone();
+        cx.spawn(async move |this, cx| {
+            let query = hit.query.clone();
+            let files = client
+                .unary_args::<Vec<NativeFileReferenceCandidate>>(
+                    "fileReferences/list",
+                    json!({ "agentId": session_id.clone(), "query": query.clone() }),
+                )
+                .await;
+            let sessions = if hit.quoted {
+                Ok(Vec::new())
+            } else {
+                client
+                    .unary_args::<Vec<NativeSessionReferenceCandidate>>(
+                        "sessionReferenceResolver/candidates",
+                        json!({ "agentId": session_id, "query": query }),
+                    )
+                    .await
+            };
+            let _ = this.update(cx, move |_this, cx| {
+                let current = reference_menu.borrow().as_ref().map(|menu| menu.generation);
+                if current != Some(generation) {
+                    return;
+                }
+                let translator = ReferenceTranslator::new(locale);
+                let with_location =
+                    crumbs_for(&hit.query, hit.quoted, drilled, &translator).is_none();
+                let mut rows = Vec::new();
+                if let Ok(files) = files {
+                    for file in files {
+                        rows.extend(file_candidate(
+                            &FileCandidateInput {
+                                path: &file.path,
+                                kind: file.kind,
+                            },
+                            hit.quoted,
+                            with_location,
+                            &translator,
+                        ));
+                    }
+                }
+                if let Ok(candidates) = sessions {
+                    let now = chrono::Utc::now().timestamp_millis();
+                    let home = std::env::var("HOME").ok();
+                    let mut children = Vec::new();
+                    let mut ordinary = Vec::new();
+                    for candidate in candidates {
+                        let summary = summaries.get(&candidate.session_id);
+                        let child = summary.is_some_and(|(_, origin, _)| {
+                            *origin == Some(api::SessionOrigin::Subagent)
+                        }) && summary.is_some_and(|(parent, _, _)| {
+                            parent.as_deref() == Some(session_key.as_str())
+                        });
+                        let updated_at = summary
+                            .map(|(_, _, updated_at)| *updated_at)
+                            .unwrap_or(candidate.created_at);
+                        let section = if child {
+                            translator.t(
+                                dsh_client_ui_reference::units::u147c::CopyKey::SectionSubagents,
+                            )
+                        } else {
+                            translator
+                                .t(dsh_client_ui_reference::units::u147c::CopyKey::SectionSessions)
+                        };
+                        let row = session_candidate(
+                            &SessionCandidateInput {
+                                mention: &candidate.mention,
+                                cwd: candidate.cwd.as_deref(),
+                                same_workspace: candidate.same_workspace,
+                            },
+                            candidate
+                                .display_title
+                                .as_deref()
+                                .unwrap_or(candidate.label.as_str()),
+                            updated_at,
+                            now,
+                            home.as_deref(),
+                            &section,
+                            &translator,
+                        );
+                        if child {
+                            children.push(row);
+                        } else {
+                            ordinary.push(row);
+                        }
+                    }
+                    rows.extend(children);
+                    rows.extend(ordinary);
+                }
+                rows.truncate(32);
+                if rows.is_empty() {
+                    reference_menu.replace(None);
+                } else if let Some(menu) = reference_menu.borrow_mut().as_mut() {
+                    menu.loading = false;
+                    menu.rows = rows;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn pick_reference_candidate(
+        &mut self,
+        row: ReferenceCandidateRow,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        drill: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let parsed = parse_candidate(Some(&row.value)).and_then(Result::ok);
+        let Some(value) = parsed else { return };
+        let replacement = match value {
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                file_kind,
+                mention,
+                ..
+            } if file_kind == ReferenceCandidateKind::Directory && drill => mention,
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::File {
+                mention,
+                ..
+            } => {
+                let cwd = self
+                    .runtime
+                    .read(cx)
+                    .active_session_id
+                    .as_ref()
+                    .and_then(|session_id| {
+                        self.runtime
+                            .read(cx)
+                            .sessions
+                            .as_ref()?
+                            .list_snapshot()
+                            .by_id
+                            .get(session_id)
+                            .and_then(|row| row.cwd.clone())
+                    });
+                let mention = absolute_mention(&mention, cwd.as_deref());
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+            dsh_client_ui_reference::units::u147c::ReferenceCandidateValue::Session {
+                mention,
+                ..
+            } => {
+                let tail = self
+                    .composer_draft_text(cx)
+                    .get(hit.span.end..)
+                    .and_then(|tail| tail.chars().next());
+                if tail == Some(' ') {
+                    mention
+                } else {
+                    format!("{mention} ")
+                }
+            }
+        };
+        self.replace_composer_span(hit.span.start, hit.span.end, &replacement, cx);
+        if drill {
+            self.reference_menu_drilled = Some((hit.span.start, replacement));
+            self.reference_menu_highlight = 0;
+        } else {
+            self.reference_menu_drilled = None;
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+        }
+        cx.notify();
+    }
+
+    fn reference_menu_overlay(
+        &self,
+        menu: NativeReferenceMenu,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        if menu.loading && menu.rows.is_empty() {
+            for width in [0.32_f32, 0.48] {
+                list = list.child(
+                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+                        div()
+                            .h(px(18.0))
+                            .w(relative(width))
+                            .rounded(px(radius::XS))
+                            .bg(p.alias_bg_skeleton),
+                    ),
+                );
+            }
+        }
+        let active_index = self.reference_menu_highlight;
+        let mut last_section: Option<String> = None;
+        for (row_index, row) in menu.rows.iter().cloned().enumerate() {
+            if Some(&row.section) != last_section.as_ref() {
+                let first = last_section.is_none();
+                last_section = Some(row.section.clone());
+                list = list.child(
+                    div()
+                        .flex_none()
+                        .min_h(px(23.0))
+                        .px(px(8.0))
+                        .pt(px(5.0))
+                        .pb(px(2.0))
+                        .when(!first, |heading| heading.mt(px(3.0)))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_tertiary)
+                        .child(row.section.clone()),
+                );
+            }
+            let row_shell = shell.clone();
+            let row_hit = menu.hit.clone();
+            let pick_row = row.clone();
+            let drill_shell = shell.clone();
+            let drill_hit = menu.hit.clone();
+            let drill_row = row.clone();
+            let glyph = match row.icon {
+                ReferenceRowIcon::File => "browse-outline",
+                ReferenceRowIcon::Folder => "folder-close",
+                ReferenceRowIcon::Session => "session-outline",
+            };
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!("reference-row-{row_index}")))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .w_full()
+                    .min_h(px(34.0))
+                    .px(px(8.0))
+                    .py(px(6.0))
+                    .rounded(px(radius::MD))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
+                    .when(row_index == active_index, |element| {
+                        element.bg(p.alias_interactive_bg_hover)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = row_shell.update(cx, |this, cx| {
+                            this.pick_reference_candidate(
+                                pick_row.clone(),
+                                row_hit.clone(),
+                                false,
+                                cx,
+                            );
+                        });
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(14.0))
+                            .text_color(p.alias_menu_icon)
+                            .child(icon(glyph).size(14.0)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .child(row.name.clone()),
+                    )
+                    .when_some(row.description.clone(), |element, description| {
+                        element.child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_right()
+                                .text_size(px(12.0))
+                                .line_height(px(18.0))
+                                .text_color(p.alias_label_tertiary)
+                                .child(description),
+                        )
+                    })
+                    .when(row.drill, |element| {
+                        element.child(
+                            div()
+                                .id(SharedString::from(format!("reference-drill-{row_index}")))
+                                .flex_none()
+                                .size(px(18.0))
+                                .rounded(px(radius::XS))
+                                .items_center()
+                                .justify_center()
+                                .text_color(p.alias_menu_icon)
+                                .hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = drill_shell.update(cx, |this, cx| {
+                                        this.pick_reference_candidate(
+                                            drill_row.clone(),
+                                            drill_hit.clone(),
+                                            true,
+                                            cx,
+                                        );
+                                    });
+                                })
+                                .child(icon("chevron-right-outline").size(12.0)),
+                        )
+                    }),
+            );
+        }
+        let translator = ReferenceTranslator::new(locale);
+        let breadcrumbs = crumbs_for(&menu.hit.query, menu.hit.quoted, menu.drilled, &translator)
+            .map(|trail| {
+                let mut children: Vec<AnyElement> = Vec::new();
+                for (index, crumb) in trail.into_iter().enumerate() {
+                    if index > 0 {
+                        children.push(
+                            div()
+                                .flex_none()
+                                .text_color(p.alias_menu_icon)
+                                .child(icon("chevron-right-outline").size(10.0))
+                                .into_any_element(),
+                        );
+                    }
+                    let current = crumb.current;
+                    let crumb_shell = shell.clone();
+                    let crumb_hit = menu.hit.clone();
+                    let row = ReferenceCandidateRow {
+                        name: crumb.label.clone(),
+                        description: None,
+                        icon: ReferenceRowIcon::Folder,
+                        section: String::new(),
+                        value: crumb.value,
+                        drill: true,
+                    };
+                    children.push(
+                        div()
+                            .id(SharedString::from(format!("reference-crumb-{index}")))
+                            .flex_none()
+                            .max_w(relative(0.4))
+                            .truncate()
+                            .whitespace_nowrap()
+                            .px(px(5.0))
+                            .py(px(2.0))
+                            .rounded(px(radius::SM))
+                            .text_size(px(11.0))
+                            .line_height(px(16.0))
+                            .text_color(if current {
+                                p.alias_label_primary
+                            } else {
+                                p.alias_label_tertiary
+                            })
+                            .when(!current, |element| {
+                                element.cursor_pointer().hover(move |style| {
+                                    style
+                                        .bg(p.alias_interactive_bg_hover)
+                                        .text_color(p.alias_label_primary)
+                                })
+                            })
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                cx.stop_propagation();
+                                if current {
+                                    return;
+                                }
+                                let _ = crumb_shell.update(cx, |this, cx| {
+                                    this.pick_reference_candidate(
+                                        row.clone(),
+                                        crumb_hit.clone(),
+                                        true,
+                                        cx,
+                                    );
+                                });
+                            })
+                            .child(crumb.label)
+                            .into_any_element(),
+                    );
+                }
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap(px(2.0))
+                    .px(px(3.0))
+                    .pt(px(3.0))
+                    .pb(px(5.0))
+                    .mb(px(2.0))
+                    .border_b(px(0.5))
+                    .border_color(p.alias_border_l1)
+                    .children(children)
+                    .into_any_element()
+            });
+        div()
+            .absolute()
+            .bottom_full()
+            .left_0()
+            .right_0()
+            .mb(px(4.0))
+            .p(px(4.0))
+            .rounded(px(radius::LG))
+            .bg(p.specific_menu)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .when_some(breadcrumbs, |menu, breadcrumbs| menu.child(breadcrumbs))
+            .child(list)

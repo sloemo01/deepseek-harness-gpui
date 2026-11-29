@@ -1,0 +1,24 @@
+--- packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:80-105 permission compact container rule @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 ---
+   80	     the svg and floats the glyph off-center in the 28px trigger. */
+   81	  display: inline-flex;
+   82	  flex: 0 0 auto;
+   83	  color: var(--dsw-alias-label-caption);
+   84	  transition: transform 120ms ease;
+   85	}
+   86	
+   87	/* Narrow composer: mode text collapses while icons stay visible.
+   88	   Only triggers that actually carry a mode glyph drop their label —
+   89	   a host-configured mode without one keeps its text as the sole identifier.
+   90	   The 460px cut is the point where the row (attach + modes + model + send)
+   91	   starts squeezing labels; the container is the composer row (InputBar .row —
+   92	   anonymous query because CSS modules hash container-names per module). */
+   93	@container (max-width: 460px) {
+   94	  .triggerIcon ~ .triggerLabel {
+   95	    display: none;
+   96	  }
+   97	}
+   98	
+   99	.chevronOpen {
+  100	  transform: rotate(180deg);
+  101	}
+

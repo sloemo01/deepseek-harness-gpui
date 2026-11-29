@@ -1,0 +1,10 @@
+2026-11-29T06:38:53.607675Z artifact generation/static validation completed
+binary_built_at_manifest=2026-11-29T06:28:47.371348+00:00
+binary_verified_at=2026-11-29T06:38:53.607675Z
+launch_time=
+screenshot_time=
+runtime_lock=present at inspection; not owned by this lane; not touched
+lane=memory-payload-node-attribution
+pid=74244
+acquired=2026-11-29T06:38:03Z
+

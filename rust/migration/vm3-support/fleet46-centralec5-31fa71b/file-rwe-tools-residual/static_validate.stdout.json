@@ -1,0 +1,38 @@
+{
+  "checks": 11,
+  "defects": {
+    "RWE-01": {
+      "status": "residual",
+      "why": "candidate u107a/mod.rs:156 caps the whole read at max_file_bytes and local.rs:376 returns TooLarge; oracle read.ts:147 streams at/above streamMinSize"
+    },
+    "RWE-02": {
+      "status": "residual",
+      "why": "production window ReadResult has no truncatedByBytes field (absent), while backend.rs:1818 defaults absent metadata to false; oracle read.ts:111 infers byte truncation mechanically before rendering"
+    },
+    "RWE-03": {
+      "status": "residual",
+      "why": "backend presentation_meta block lines 1898-1915 has lang=False diffs=False; oracle write.ts:107 and edit.ts:116 compute diffs, read.ts:126 persists lang"
+    },
+    "RWE-04": {
+      "status": "residual",
+      "why": "composer.rs:2084 constructs an empty SystemPrompt and backend/composer guidance booleans are False/False/False"
+    },
+    "RWE-05": {
+      "status": "residual",
+      "why": "backend.rs:1772 constructs a fresh LocalFileSystem per tool execution; local.rs:18 keeps the mutex inside each provider, unlike oracle fs-local/index.ts:111 shared per-target lock map"
+    },
+    "RWE-06": {
+      "status": "residual",
+      "why": "backend.rs:1737 keys observations by agent id, unlike oracle fs-observation-policy/index.ts:40 keying by actor.agent.session"
+    },
+    "RWE-07": {
+      "status": "residual",
+      "why": "window.rs:61 uses String::from_utf16_lossy after taking UTF-16 units, replacing a split surrogate with U+FFFD"
+    },
+    "RWE-08": {
+      "status": "residual",
+      "why": "desktop_remote.rs:678 opens BrowserBackend directly; backend write/edit schemas lack sandbox_permissions/justification and backend.rs:1772 uses plain LocalFileSystem; oracle base mounts fs-sandbox at cordis.patch.yml:554 and write/edit resolve policy at write.ts:118/edit.ts:124"
+    }
+  },
+  "artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/file-rwe-tools-residual"
+}

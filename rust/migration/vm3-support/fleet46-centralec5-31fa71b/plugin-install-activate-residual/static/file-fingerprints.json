@@ -1,0 +1,27 @@
+{
+  "cargo": {
+    "candidate_sha256": "07ae467b4416f9ef4082a362a2992b8e8e88df7784b4c43260ca051d51a1e079",
+    "fleet45_sha256": "3b3cdd8ff7b205bbeeeac84d0f9722608ed4a06c2ca10838b08b74064a1db7bf",
+    "unchanged_since_fleet45": false
+  },
+  "gpui_plugin_manager": {
+    "candidate_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+    "fleet45_sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c",
+    "unchanged_since_fleet45": true
+  },
+  "inventory": {
+    "candidate_sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+    "fleet45_sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+    "unchanged_since_fleet45": true
+  },
+  "manager": {
+    "candidate_sha256": "309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe",
+    "fleet45_sha256": "309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe",
+    "unchanged_since_fleet45": true
+  },
+  "operations": {
+    "candidate_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+    "fleet45_sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c",
+    "unchanged_since_fleet45": true
+  }
+}

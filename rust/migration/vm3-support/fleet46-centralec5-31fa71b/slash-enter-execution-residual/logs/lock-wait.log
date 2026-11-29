@@ -1,0 +1,19 @@
+start 2026-11-29T06:37:06Z
+waiting 2026-11-29T06:37:06Z owner: lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z 
+waiting 2026-11-29T06:37:26Z owner: lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z 
+waiting 2026-11-29T06:37:46Z owner: lane=sync-session-multiclient-residual pid=2735 acquired=2026-11-29T06:37:35Z 
+waiting 2026-11-29T06:38:06Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:38:26Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:38:46Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:39:06Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:39:26Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:39:46Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:40:07Z owner: lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z 
+waiting 2026-11-29T06:40:27Z owner: lane=workspace-relaunch-autoselect pid=29087 acquired=2026-11-29T06:40:12.423499Z 
+waiting 2026-11-29T06:40:47Z owner: lane=right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z 
+waiting 2026-11-29T06:41:07Z owner: lane=right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z 
+waiting 2026-11-29T06:41:27Z owner: lane=settings-chat-effects-popovers pid=21774 acquired=2026-11-29T06:41:27Z 
+waiting 2026-11-29T06:41:47Z owner: lane=settings-chat-effects-popovers pid=21774 acquired=2026-11-29T06:41:27Z 
+waiting 2026-11-29T06:42:07Z owner: lane=file-rwe-tools-residual pid=36844 acquired_at=2026-11-29T06:41:54Z 
+waiting 2026-11-29T06:42:27Z owner: lane=file-rwe-tools-residual pid=36844 acquired_at=2026-11-29T06:41:54Z 
+waiting 2026-11-29T06:42:47Z owner: lane=stop-click-cancel-residual pid=87761 acquired_at=2026-11-29T06:42:30.526420Z 

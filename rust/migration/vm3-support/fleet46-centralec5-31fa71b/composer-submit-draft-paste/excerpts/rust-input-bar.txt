@@ -1,0 +1,87 @@
+# rust-input-bar.txt
+source: rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+exact commit: 31fa71b4669701467269b310d760e99e69779a77
+
+## lines 156-180
+  156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+  157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+  158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+  159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+  160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+  161	    let locked = disabled;
+  162	    let model_seat_locked = facts.removed || facts.inert || !live;
+  163	    let machine_busy = matches!(
+  164	        facts.phase,
+  165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+  166	    );
+  167	    let sending = facts.phase == InputPhase::Sending;
+  168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+  169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+  170	    let editable = live && !locked && !machine_busy;
+  171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+  172	    let can_steer_queue = !locked
+  173	        && !machine_busy
+  174	        && !facts.command_menu_open
+  175	        && empty
+  176	        && facts.running
+  177	        && steering_available
+  178	        && facts.queue_len > 0;
+  179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+  180	    let primary_retries = !facts.running
+
+## lines 479-505
+  479	/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+  480	/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+  481	/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+  482	/// the input machine, whose frozen-slot rules reject them; the view must not
+  483	/// pre-decide that machine concern.
+  484	pub fn enter_submission_effect(
+  485	    facts: &InputBarFacts,
+  486	    decision: &InputBarDecision,
+  487	    accelerated: bool,
+  488	) -> EnterSubmissionEffect {
+  489	    if !decision.editable {
+  490	        return EnterSubmissionEffect::Ignore;
+  491	    }
+  492	    if accelerated && decision.can_steer_queue {
+  493	        return EnterSubmissionEffect::SteerQueue;
+  494	    }
+  495	    if facts.uploads_pending {
+  496	        return EnterSubmissionEffect::UploadsHeld;
+  497	    }
+  498	    EnterSubmissionEffect::Submit {
+  499	        mode: resolve_submit_mode(
+  500	            facts.busy_enter,
+  501	            facts.running,
+  502	            accelerated,
+  503	            decision.steering_available,
+  504	        ),
+  505	    }
+
+## lines 617-631
+  617	impl InputBar {
+  618	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+  619	        let decision = derive_input_bar(&props.facts);
+  620	        let can_submit = Rc::new(Cell::new(decision.editable));
+  621	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+  622	        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+  623	        let editor = cx.new(|cx| {
+  624	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+  625	            let submit_gate = Rc::clone(&can_submit);
+  626	            input.set_can_submit(move |_| submit_gate.get());
+  627	            let enter_gate = Rc::clone(&enter_claimed);
+  628	            input.set_enter_arbitration(move |_| enter_gate.get());
+  629	            let menu_gate = Rc::clone(&menu_open);
+  630	            input.set_menu_open(move |_| menu_gate.get());
+  631	            input
+
+## lines 1016-1024
+ 1016	            .when(!decision.workspace_trigger, |card| {
+ 1017	                card.on_mouse_down(
+ 1018	                    dsh_ui_prelude::gpui::MouseButton::Left,
+ 1019	                    cx.listener(|this, _, window, _cx| {
+ 1020	                        if derive_input_bar(&this.props.facts).editable {
+ 1021	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+ 1022	                        }
+ 1023	                    }),
+ 1024	                )

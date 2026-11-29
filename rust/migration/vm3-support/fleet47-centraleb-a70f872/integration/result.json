@@ -1,0 +1,18 @@
+{
+  "central": "eb495ec39",
+  "created_at": "2026-11-29T06:55:20.427962+00:00",
+  "merge_resolution": [
+    "Cargo.toml/Cargo.lock unioned validation job/app-boot command dependencies with central api-remotes/plugin-inventory/plugin-manager dependencies",
+    "web backend unioned validation oracle command catalog runtime with central plugin manager composition, shortcuts, and remote inventory surfaces",
+    "constructor passes the registered command_runtime rather than an empty duplicate runtime while late-binding central plugin_manager",
+    "backend tests union validation commands/list contract with central shortcuts/terminal tests",
+    "central vm4 backend remediation wave-4 merged forward"
+  ],
+  "status": "integrated-validated-fleet47-running",
+  "validation": {
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 2 in 7m40s"
+  },
+  "validation_head": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "workflow": "wfr-cd34d68d3756413d885c5addfb704923"
+}

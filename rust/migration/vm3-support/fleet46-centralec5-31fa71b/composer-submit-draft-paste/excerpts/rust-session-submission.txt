@@ -1,0 +1,50 @@
+# rust-session-submission
+source: rust/crates/api/session-controller/src/units/u003/session.rs
+exact commit: 31fa71b4669701467269b310d760e99e69779a77
+
+## lines 409-453
+  409	    /// Register one local submission echo before serializing its prompt.
+  410	    pub fn begin_submission(self: &Arc<Self>, input: BeginSubmissionInput) -> SubmissionHandle {
+  411	        let request_id = SessionRequestId::new(Uuid::new_v4().to_string());
+  412	        let placement = {
+  413	            let state = self.lock();
+  414	            if state.running {
+  415	                if input.mode == PromptMode::Steer {
+  416	                    PendingSubmissionPlacement::Steering
+  417	                } else {
+  418	                    PendingSubmissionPlacement::Queued
+  419	                }
+  420	            } else {
+  421	                PendingSubmissionPlacement::Transcript
+  422	            }
+  423	        };
+  424	        let echo = PendingSubmission {
+  425	            request_id: request_id.clone(),
+  426	            placement,
+  427	            time: chrono::Utc::now().timestamp_millis(),
+  428	            text: input.text,
+  429	            attachments: input.attachments,
+  430	        };
+  431	        {
+  432	            let mut state = self.lock();
+  433	            state.pending_submissions.push(echo);
+  434	            state.submission_settlements.insert(
+  435	                request_id.clone(),
+  436	                SubmissionSettlement {
+  437	                    placement,
+  438	                    receipt: None,
+  439	                    admitted: None,
+  440	                    accepted: false,
+  441	                    on_accept: input.on_accept,
+  442	                    on_retire: input.on_retire,
+  443	                    retiring: false,
+  444	                },
+  445	            );
+  446	        }
+  447	        let session = Arc::clone(self);
+  448	        let abandon_id = request_id.clone();
+  449	        SubmissionHandle {
+  450	            request_id,
+  451	            abandon: Box::new(move || session.retire_failed_submission(&abandon_id)),
+  452	        }
+  453	    }

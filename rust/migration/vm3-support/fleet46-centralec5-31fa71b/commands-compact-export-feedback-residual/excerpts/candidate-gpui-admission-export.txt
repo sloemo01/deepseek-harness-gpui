@@ -1,0 +1,201 @@
+--- rust/apps/dsh-gpui/src/main.rs:5038-5057 at 31fa71b4669701467269b310d760e99e69779a77 ---
+5038:                                 .cloned()
+5039:                         });
+5040:                     if let Some(command) = command {
+5041:                         let bare = trimmed.find(char::is_whitespace).is_none();
+5042:                         if bare && command.input.is_none() {
+5043:                             if !this.composer_attachment_ids.is_empty() {
+5044:                                 let text = cx
+5045:                                     .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+5046:                                     .to_string();
+5047:                                 this.runtime.update(cx, |runtime, cx| {
+5048:                                     runtime.error = Some(text);
+5049:                                     cx.notify();
+5050:                                 });
+5051:                                 return;
+5052:                             }
+5053:                             this.execute_command_line(format!("/{}", command.name), true, cx);
+5054:                             return;
+5055:                         }
+5056:                     }
+5057:                     this.submit_composer_admission(draft.clone(), *mode, cx);
+--- rust/apps/dsh-gpui/src/main.rs:12520-12640 at 31fa71b4669701467269b310d760e99e69779a77 ---
+12520:         let args = separator
+12521:             .map(|index| trimmed[index..].trim_start())
+12522:             .unwrap_or("");
+12523:         let line = if args.is_empty() {
+12524:             format!("/{} ", claim.name)
+12525:         } else {
+12526:             format!("/{} {}", claim.name, args)
+12527:         };
+12528:         let submitted_draft = trimmed.to_owned();
+12529:         let attachment_ids = self.composer_attachment_ids.clone();
+12530:         let submitted_attachment_ids = attachment_ids.clone();
+12531:         let controller = self.composer_controller.clone();
+12532:         cx.spawn(async move |this, cx| {
+12533:             let serialized = if attachment_ids.is_empty() {
+12534:                 Ok(Vec::new())
+12535:             } else if let Some(controller) = controller {
+12536:                 controller
+12537:                     .serialize_draft_attachments(&attachment_ids)
+12538:                     .await
+12539:                     .map(|result| {
+12540:                         result
+12541:                             .attachments
+12542:                             .into_iter()
+12543:                             .map(|attachment| {
+12544:                                 serde_json::to_value(attachment).unwrap_or(Value::Null)
+12545:                             })
+12546:                             .collect::<Vec<_>>()
+12547:                     })
+12548:             } else {
+12549:                 Err(
+12550:                     "conversation.serializeDraftAttachments: attachment store is unavailable"
+12551:                         .to_owned(),
+12552:                 )
+12553:             };
+12554:             let outcome = match serialized {
+12555:                 Ok(attachments) => client
+12556:                     .unary_args::<Option<Value>>(
+12557:                         "commands/execute",
+12558:                         json!({
+12559:                             "agentId": session_id,
+12560:                             "line": line.clone(),
+12561:                             "submittedAttachments": attachments,
+12562:                         }),
+12563:                     )
+12564:                     .await
+12565:                     .map_err(|error| error.to_string())
+12566:                     .and_then(|value| {
+12567:                         let Some(value) = value else {
+12568:                             return Err(format!("unknown or malformed command: {line}"));
+12569:                         };
+12570:                         if value
+12571:                             .get("result")
+12572:                             .and_then(|result| result.get("kind"))
+12573:                             .and_then(Value::as_str)
+12574:                             == Some("error")
+12575:                             && !submitted_attachment_ids.is_empty()
+12576:                         {
+12577:                             Err(value
+12578:                                 .get("result")
+12579:                                 .and_then(|result| result.get("text"))
+12580:                                 .and_then(Value::as_str)
+12581:                                 .unwrap_or("Command failed")
+12582:                                 .to_owned())
+12583:                         } else {
+12584:                             Ok(())
+12585:                         }
+12586:                     }),
+12587:                 Err(error) => Err(error),
+12588:             };
+12589:             let _ = this.update(cx, |this, cx| {
+12590:                 match outcome {
+12591:                     Ok(()) => {
+12592:                         if this.composer_draft_text(cx).trim() == submitted_draft {
+12593:                             this.composer.update(cx, |bar, cx| {
+12594:                                 bar.editor().update(cx, |input, cx| {
+12595:                                     input.set_draft(Draft::new(""), cx);
+12596:                                 });
+12597:                             });
+12598:                         }
+12599:                         this.release_composer_attachment_ids(&submitted_attachment_ids);
+12600:                         this.composer_claim = None;
+12601:                     }
+12602:                     Err(error) => {
+12603:                         this.runtime.update(cx, |runtime, cx| {
+12604:                             runtime.error = Some(error);
+12605:                             cx.notify();
+12606:                         });
+12607:                     }
+12608:                 }
+12609:                 cx.notify();
+12610:             });
+12611:         })
+12612:         .detach();
+12613:         true
+12614:     }
+12615: 
+12616:     fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12617:         let Some(session) = self.runtime.read(cx).session.clone() else {
+12618:             return;
+12619:         };
+12620:         if clear_draft {
+12621:             self.composer.update(cx, |bar, cx| {
+12622:                 bar.editor().update(cx, |input, cx| {
+12623:                     input.set_draft(Draft::new(""), cx);
+12624:                 });
+12625:             });
+12626:         }
+12627:         let runtime_entity = self.runtime.clone();
+12628:         cx.spawn(async move |_, cx| {
+12629:             if let Err(error) = session.command(line).await {
+12630:                 let _ = runtime_entity.update(cx, |runtime, cx| {
+12631:                     runtime.error = Some(error.to_string());
+12632:                     cx.notify();
+12633:                 });
+12634:             }
+12635:         })
+12636:         .detach();
+12637:     }
+12638: 
+12639:     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+12640:         let reference_menu = self.reference_menu.borrow().clone();
+--- rust/apps/dsh-gpui/src/main.rs:12707-12732 at 31fa71b4669701467269b310d760e99e69779a77 ---
+12707:     fn pick_command_candidate(
+12708:         &mut self,
+12709:         command: NativeCommandDescriptor,
+12710:         hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12711:         cx: &mut Context<Self>,
+12712:     ) {
+12713:         if command.name == "file" {
+12714:             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12715:             self.pick_composer_files(cx);
+12716:         } else if command.input.is_some() {
+12717:             let shown = if matches!(
+12718:                 command.name.as_str(),
+12719:                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12720:             ) {
+12721:                 cx.t("command", &format!("token.{}", command.name))
+12722:                     .to_string()
+12723:             } else {
+12724:                 command.name.clone()
+12725:             };
+12726:             self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12727:         } else {
+12728:             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12729:             self.composer_claim = None;
+12730:             self.execute_command_line(format!("/{}", command.name), false, cx);
+12731:         }
+12732:     }
+--- rust/apps/dsh-gpui/src/main.rs:20395-20424 at 31fa71b4669701467269b310d760e99e69779a77 ---
+20395:                 }
+20396:             } else {
+20397:                 let markdown = native_session_markdown(&snapshot);
+20398:                 let copy_close = close.clone();
+20399:                 rows = rows.child(native_header_menu_row(
+20400:                     "session-copy-markdown",
+20401:                     "copy-outline",
+20402:                     "Copy Session as Markdown",
+20403:                     move |_, _, cx| {
+20404:                         cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+20405:                         copy_close(cx);
+20406:                     },
+20407:                     cx,
+20408:                 ));
+20409:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20410:                 let download_close = close.clone();
+20411:                 rows = rows.child(native_header_menu_row(
+20412:                     "session-download-log",
+20413:                     "download-outline",
+20414:                     "Download session log",
+20415:                     move |_, _, cx| {
+20416:                         let path = std::env::var("HOME")
+20417:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20418:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20419:                         let _ = std::fs::write(path, log.clone());
+20420:                         download_close(cx);
+20421:                     },
+20422:                     cx,
+20423:                 ));
+20424:                 rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));

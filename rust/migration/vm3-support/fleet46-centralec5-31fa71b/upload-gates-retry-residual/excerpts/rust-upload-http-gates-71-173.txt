@@ -1,0 +1,103 @@
+   71	/// Handle one authenticated raw-byte upload.  A `mediaType` query parameter
+   72	/// stages the body as a prompt image; without it the body is stored verbatim.
+   73	pub async fn handle_file_upload_http<S>(
+   74	    service: &S,
+   75	    request: UploadHttpRequest,
+   76	) -> UploadHttpResponse
+   77	where
+   78	    S: FileUploadIntake + ?Sized,
+   79	{
+   80	    if request.method != "POST" {
+   81	        let mut response = UploadHttpResponse::text(405, "");
+   82	        response
+   83	            .headers
+   84	            .insert("allow".to_owned(), "POST".to_owned());
+   85	        return response;
+   86	    }
+   87	    let media_type = request
+   88	        .headers
+   89	        .get("content-type")
+   90	        .and_then(|value| value.split(';').next())
+   91	        .map(str::trim)
+   92	        .map(str::to_ascii_lowercase);
+   93	    if media_type.as_deref() != Some("application/octet-stream") {
+   94	        return UploadHttpResponse::text(415, "content type must be application/octet-stream");
+   95	    }
+   96	
+   97	    let query_value = |name: &str| {
+   98	        request
+   99	            .url
+  100	            .query_pairs()
+  101	            .find(|(key, _)| key == name)
+  102	            .map(|(_, value)| value.into_owned())
+  103	    };
+  104	    let Some(session_id) = query_value("sessionId").filter(|value| !value.is_empty()) else {
+  105	        return UploadHttpResponse::text(400, "sessionId is required");
+  106	    };
+  107	    let name = query_value("name");
+  108	    let image_media_type = query_value("mediaType");
+  109	    let session_id = SessionId::new(session_id);
+  110	
+  111	    let result = if let Some(media_type) = image_media_type {
+  112	        service
+  113	            .upload_image_stream(UploadImageStreamRequest {
+  114	                session_id,
+  115	                data: request.body,
+  116	                media_type,
+  117	                signal: request.signal,
+  118	                name,
+  119	            })
+  120	            .await
+  121	            .map(|value| {
+  122	                serde_json::to_value(value).expect("file upload receipt serialization cannot fail")
+  123	            })
+  124	    } else {
+  125	        service
+  126	            .upload_stream(UploadStreamRequest {
+  127	                session_id,
+  128	                data: request.body,
+  129	                signal: request.signal,
+  130	                name,
+  131	            })
+  132	            .await
+  133	            .map(|value| {
+  134	                serde_json::to_value(value).expect("file upload receipt serialization cannot fail")
+  135	            })
+  136	    };
+  137	
+  138	    let body = match result {
+  139	        Ok(value) => json!({ "ok": true, "value": value }),
+  140	        Err(error) => {
+  141	            let (code, message, details) = match &error {
+  142	                HostUploadError::Remote(remote) => (
+  143	                    remote.code.clone(),
+  144	                    remote.message.clone(),
+  145	                    serde_json::Value::Object(remote.details.clone()),
+  146	                ),
+  147	                HostUploadError::Exception(message) => {
+  148	                    ("gateway/internal".to_owned(), message.clone(), json!({}))
+  149	                }
+  150	            };
+  151	            json!({
+  152	                "ok": false,
+  153	                "error": {
+  154	                    "code": code,
+  155	                    "message": message,
+  156	                    "details": details,
+  157	                }
+  158	            })
+  159	        }
+  160	    };
+  161	
+  162	    let mut headers = BTreeMap::new();
+  163	    headers.insert(
+  164	        "content-type".to_owned(),
+  165	        "application/json; charset=utf-8".to_owned(),
+  166	    );
+  167	    headers.insert("cache-control".to_owned(), "no-store".to_owned());
+  168	    UploadHttpResponse {
+  169	        status: 200,
+  170	        headers,
+  171	        body: body.to_string(),
+  172	    }
+  173	}

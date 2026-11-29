@@ -1,0 +1,51 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-picker-chips",
+  "artifacts": {
+    "binary_verification": "binary-verification.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "commands": "commands.txt",
+    "defects": "defects.json",
+    "evidence": "evidence.md",
+    "fleet45_diffstat": "candidate-vs-fleet45-diffstat.txt",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_lock_attempt": "runtime-lock-attempt.json",
+    "runtime_status": "runtime-status.json"
+  },
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "central_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "defect_count": 13,
+  "fleet45_overlap": {
+    "fixed": [],
+    "new": [],
+    "residual": [
+      "APC-001",
+      "APC-002",
+      "APC-003",
+      "APC-004",
+      "APC-005",
+      "APC-006",
+      "APC-007",
+      "APC-008",
+      "APC-009",
+      "APC-010",
+      "APC-011",
+      "APC-012",
+      "APC-013"
+    ],
+    "stale": []
+  },
+  "generated_utc": "2026-11-29T06:40:50.893088Z",
+  "lane": "attachment-picker-chips",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "blocked_reason": "/tmp/dsh46-runtime-lock continuously owned by other lanes; explicit mkdir acquisition attempt failed; no process launched",
+    "fresh_binary_verified": true,
+    "last_owner_observed": "lane=right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z",
+    "launched": false,
+    "lock_file": "/tmp/dsh46-runtime-lock"
+  },
+  "status": "fail",
+  "summary": "Exact-candidate static validation found all 13 fleet45 attachment picker/chip/upload-admission defects still residual. Picked pathful non-images still upload instead of becoming path references, picker availability/subagent/admission/access semantics diverge, upload repaint and stale-progress races remain, echo ownership is incomplete, and refusal/preview/File-row UI details still diverge. Fresh fleet46 binaries were hash-verified but runtime interaction was blocked by continuous shared-lock ownership."
+}

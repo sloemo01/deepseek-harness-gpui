@@ -1,0 +1,4 @@
+2026-11-29T06:35:14Z waiter started pid=74244
+2026-11-29T06:38:03Z lock acquired pid=74244
+2026-11-29T06:40:05Z cleanup begin rc=0
+2026-11-29T06:40:12Z cleanup end

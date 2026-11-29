@@ -1,0 +1,14 @@
+5:@@ -281,6 +281,13 @@ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_mess
+19:@@ -4280,6 +4287,154 @@ struct RightTabDrag {
+174:@@ -4531,6 +4686,7 @@ struct HarnessShell {
+182:@@ -6068,6 +6224,7 @@ impl HarnessShell {
+190:@@ -6406,13 +6563,52 @@ impl HarnessShell {
+244:@@ -16707,10 +16903,6 @@ impl HarnessShell {
+255:@@ -16750,12 +16942,6 @@ impl HarnessShell {
+268:@@ -16810,38 +16996,6 @@ impl HarnessShell {
+307:@@ -18446,41 +18600,12 @@ impl HarnessShell {
+349:@@ -18490,50 +18615,6 @@ impl HarnessShell {
+400:@@ -18577,12 +18658,6 @@ impl HarnessShell {
+413:@@ -18616,7 +18691,6 @@ impl HarnessShell {
+421:@@ -18631,7 +18705,7 @@ impl HarnessShell {
+430:@@ -20410,16 +20484,77 @@ impl HarnessShell {

@@ -1,0 +1,5 @@
+{
+  "status": "blocked-lock-contention",
+  "owner": "lane=usage-panel-dismiss-residual\npid=4188\nacquired=2026-11-29T06:43:15.775790Z\n",
+  "utc": "2026-11-29T06:50:34.496015Z"
+}

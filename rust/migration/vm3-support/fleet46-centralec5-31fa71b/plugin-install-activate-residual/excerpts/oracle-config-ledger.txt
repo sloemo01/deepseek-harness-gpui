@@ -1,0 +1,48 @@
+--- oracle packages/client/ui-plugin-manager/src/client/config-ledger.ts lines 52-98
+   52	const SLOTS = ['plugins.item', 'plugins.bundle.config', 'plugins.row.config', 'settings.section'] as const
+   53	
+   54	/**
+   55	 * Project the configuration ledgers as one observable the page binds.
+   56	 * @param ctx - the page plugin's context, whose slot registry and locale the projection follows.
+   57	 * @returns the ledger source; its snapshot changes only when a ledger or the locale does.
+   58	 */
+   59	export function configLedgerSource(ctx: ClientContext): HostObservable<ConfigLedger> {
+   60	  let versions: readonly number[] = []
+   61	  let revision = -1
+   62	  let ledger: ConfigLedger = { items: [], bundles: new Set(), rows: new Set(), sections: [] }
+   63	  const keysOf = (name: 'plugins.bundle.config' | 'plugins.row.config'): ReadonlySet<string> =>
+   64	    new Set(ctx.slots.entries(name).flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key]))
+   65	  return {
+   66	    getSnapshot: () => {
+   67	      const next = SLOTS.map(name => ctx.slots.getVersion(name))
+   68	      const current = ctx.locale.getSnapshot().revision
+   69	      if (current !== revision || next.some((version, index) => version !== versions[index])) {
+   70	        versions = next
+   71	        revision = current
+   72	        ledger = {
+   73	          items: ctx.slots.entries('plugins.item').map(entry => ({
+   74	            /* v8 ignore next -- list-slot registration requires id */
+   75	            id: entry.options.id ?? '',
+   76	            label: resolveSlotLabel(entry.options.label) ?? '',
+   77	          })),
+   78	          bundles: keysOf('plugins.bundle.config'),
+   79	          rows: keysOf('plugins.row.config'),
+   80	          sections: ctx.slots.entries('settings.section').map((entry) => {
+   81	            /* v8 ignore next -- list-slot registration requires id */
+   82	            const id = entry.options.id ?? ''
+   83	            return {
+   84	              id,
+   85	              label: resolveSlotLabel(entry.options.label) ?? id,
+   86	              ...entry.module === undefined ? {} : { module: entry.module },
+   87	            }
+   88	          }),
+   89	        }
+   90	      }
+   91	      return ledger
+   92	    },
+   93	    subscribe: (listener) => {
+   94	      const offs = [...SLOTS.map(name => ctx.slots.subscribe(name, listener)), ctx.locale.subscribe(listener)]
+   95	      return () => { for (const off of offs) off() }
+   96	    },
+   97	  }
+   98	}

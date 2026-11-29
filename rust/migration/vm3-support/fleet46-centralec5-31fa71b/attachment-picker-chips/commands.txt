@@ -1,0 +1,74 @@
+# Exact commands used for validation/evidence generation
+# All candidate source reads addressed the immutable commit, not the mutable parent checkout.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-picker-chips
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+cd /Users/devin/repos/deepseek-harness-gpui && git log -1 --format='%H%n%cd%n%s' 31fa71b4669701467269b310d760e99e69779a77
+cd /Users/devin/repos/deepseek-harness-gpui && git ls-tree -r --name-only 31fa71b4669701467269b310d760e99e69779a77 | grep -E '^rust/(apps/dsh-gpui/src/main.rs|crates/client/ui-(conversation|attachment)/src)'
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'add_composer_draft_files|refresh_composer_access|pump_composer_uploads|composer_prompt_parts|begin_text_submission|fileUploads/upload|prompt_denied|cancel_denied|insert_file_references|create_drafts' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src rust/crates/client/ui-attachment/src
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'u125a' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src
+
+# Exact candidate excerpts (each piped through nl -ba | sed -n RANGEp):
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1868,1935p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1924,2065p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '4980,5055p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12040,12320p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12639,12732p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13237,13455p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13529,13690p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '18713,18875p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19090,19215p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119a/service.rs | nl -ba | sed -n '500,930p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '320,450p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '630,675p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '1015,1045p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u121a/apply.rs | nl -ba | sed -n '550,640p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs | nl -ba | sed -n '1,240p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '300,350p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '670,705p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '1200,1235p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '1360,1455p'
+
+# TypeScript oracle reads:
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '299,330p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/apply.ts | sed -n '495,535p'
+cd /Users/devin/repos/deepseek-harness && nl -ba apps/desktop/tests/preload-app.spec.ts | sed -n '127,134p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/service.ts | sed -n '240,420p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/service.ts | sed -n '590,617p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '55,110p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '235,285p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-attachment/src/client/ComposerAttachments.tsx | sed -n '65,150p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/ImageLightbox.tsx | sed -n '35,75p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-session/src/client/index.ts | sed -n '150,160p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-session/src/client/index.ts | sed -n '625,640p'
+
+# fleet45-to-candidate scoped diff:
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119a/service.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+
+# Runtime binary freshness (logic and results are recorded in binary-verification.json):
+python3 - <<'PY'
+import json,hashlib,os,datetime
+man=json.load(open('/Users/devin/dsh-fleet46-runtime/build-manifest.json'))
+for n in ('dsh','dsh-gpui'):
+ p='/Users/devin/dsh-fleet46-runtime/'+n
+ print(n, hashlib.sha256(open(p,'rb').read()).hexdigest(), os.stat(p).st_size, datetime.datetime.fromtimestamp(os.stat(p).st_mtime,datetime.UTC).isoformat())
+PY
+
+# Runtime lock probes; both failed without stealing or launching:
+python3 - <<'PY'
+import os,datetime,json
+p='/tmp/dsh46-runtime-lock'
+try:
+ os.mkdir(p)
+ print('acquired')
+except FileExistsError:
+ print(json.dumps({'utc':datetime.datetime.now(datetime.UTC).isoformat(),'acquired':False,'owner':open(p+'/owner').read()}))
+PY
+
+# Artifact JSON validation:
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-picker-chips/result.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-picker-chips/defects.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/attachment-picker-chips/pass-fail-matrix.json >/dev/null

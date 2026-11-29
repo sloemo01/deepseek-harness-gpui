@@ -1,0 +1,235 @@
+# exact candidate source refs
+memory-rss-harness/src/lib.rs
+     1	//! Whole-app RSS measurement gate for the native GPUI desktop product.
+     2	//!
+     3	//! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+     4	//! an isolated profile, samples the externally visible process-tree RSS with
+     5	//! `ps`, waits for backend readiness, measures quiescent growth, and checks
+     6	//! that the owned tree exits. It intentionally uses process boundaries rather
+     7	//! than in-process heap estimates: the 150 MiB product budget is whole-app RSS.
+     8	
+     9	use std::collections::{BTreeSet, HashMap};
+    10	use std::fs;
+    11	use std::io;
+    12	use std::path::{Path, PathBuf};
+    13	use std::process::{Child, Command, Stdio};
+    14	use std::thread::sleep;
+    15	use std::time::{Duration, Instant};
+    16	
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+    19	
+    20	#[derive(Clone, Debug)]
+    21	pub struct GateConfig {
+    22	    pub shell_binary: PathBuf,
+    23	    pub host_binary: PathBuf,
+    24	    pub instance_dir: PathBuf,
+    25	    pub startup_timeout: Duration,
+    26	    pub warmup: Duration,
+    27	    pub measurement: Duration,
+    28	    pub total_budget_mib: f64,
+    29	    pub growth_budget_mib: f64,
+    30	    pub allow_debug: bool,
+    31	}
+    32	
+
+validation README
+    30	## Whole-app memory RSS gate
+    31	
+    32	`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+    33	isolated desktop profile, waits for Host readiness, samples the complete
+    34	process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+    35	budget and a bounded quiescent-growth budget, then verifies process-tree
+    36	cleanup. Release binaries are required by default because the product budget
+    37	is a release-build contract.
+    38	
+    39	Build the product binaries, then run:
+    40	
+    41	```sh
+    42	cargo build --manifest-path rust/Cargo.toml --release -p dsh-gpui -p dsh
+    43	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --json
+    44	```
+    45	
+    46	Useful development overrides:
+    47	
+    48	```sh
+    49	# Diagnose with a debug build without treating the result as release evidence.
+    50	CARGO_TARGET_DIR=/path/to/target cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --allow-debug --measure-only
+    51	
+    52	# Explicit binaries and evidence directory.
+    53	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- \
+    54	  --shell /path/to/dsh-gpui --host /path/to/dsh --instance /tmp/dsh-memory-evidence
+    55	```
+    56	
+    57	A failing `backend_ready` check is an integration failure, not memory evidence:
+    58	fix the launch owner first, then rerun the gate. Samples print shell,
+
+runtime_boot materialization
+   414	fn materialize_legacy_payload(
+   415	    install_directory: &Path,
+   416	    home: &Path,
+   417	    entries: &[String],
+   418	) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+   419	    if entries.is_empty()
+   420	        || !install_directory.join("packages").is_dir()
+   421	        || !install_directory.join("vendor").is_dir()
+   422	    {
+   423	        return Ok(None);
+   424	    }
+   425	    let output_parent = home.join("legacy-plugin-payload");
+   426	    std::fs::create_dir_all(&output_parent)
+   427	        .with_context(|| format!("create {}", output_parent.display()))?;
+   428	    let _lock = legacy_payload_lock(&output_parent)?;
+   429	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   430	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   431	        .with_context(|| format!("write {}", script_path.display()))?;
+   432	    let installation_package =
+   433	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   434	            .ok()
+   435	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   436	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   437	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   438	    let config = serde_json::json!({
+   439	        "sourceRoot": install_directory,
+   440	        "outputParent": output_parent,
+   441	        "entries": entries,
+   442	        "installationPackage": installation_package,
+   443	    });
+   444	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   445	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   446	        .with_context(|| format!("write {}", config_path.display()))?;
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   448	        .filter(|value| !value.is_empty())
+   449	        .map(PathBuf::from)
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+   451	    let output = Command::new(&node)
+   452	        .arg(&script_path)
+   453	        .arg(&config_path)
+   454	        .output()
+   455	        .with_context(|| format!("spawn {}", node.display()))?;
+   456	    if !output.status.success() {
+   457	        return Err(anyhow!(
+   458	            "legacy payload materialization failed: {}",
+   459	            String::from_utf8_lossy(&output.stderr)
+   460	        ));
+   461	    }
+   462	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   463	    let report = legacy_payload_report(&stdout)?;
+   464	    if let Some(missing) = report
+   465	        .get("missing")
+   466	        .and_then(serde_json::Value::as_array)
+   467	        .filter(|missing| !missing.is_empty())
+   468	    {
+   469	        return Err(anyhow!(
+   470	            "legacy payload materialization could not resolve source modules: {}",
+
+runtime_boot bridge/payload sequencing
+  1018	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1019	    let mut config = NodeJsBridgeConfig::default();
+  1020	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1021	        config.node_bin = PathBuf::from(node);
+  1022	    }
+  1023	    if let Some(loader) = loader {
+  1024	        config.node_args.push("--experimental-loader".into());
+  1025	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1026	    }
+  1027	    Arc::new(NodeJsBridge::new(config))
+  1028	}
+  1029	
+  1030	#[cfg(test)]
+  1080	    let mut legacy_entry_names = BTreeSet::new();
+  1081	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1082	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1083	    tracing::info!(
+  1084	        legacy_entries = legacy_entries.len(),
+  1085	        "profile boot: materializing legacy payload"
+  1086	    );
+  1087	    let materialized =
+  1088	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1089	    tracing::info!(
+  1090	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1091	        "profile boot: legacy payload settled"
+  1092	    );
+  1093	
+  1094	    let install_anchor = install_anchor(&options.install_directory);
+  1095	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1096	        "dsh",
+  1097	        &composition.directory,
+  1098	        &install_anchor,
+  1099	        true,
+  1100	    )
+  1101	    .map_err(|message| anyhow!(message))?;
+  1102	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1103	        &install_anchor,
+  1104	        Some(&resolution_profile),
+  1105	        &options.home,
+  1106	    )
+  1107	    .map_err(|message| anyhow!(message))?;
+  1108	    if let Some(materialized) = &materialized {
+  1109	        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+  1110	    }
+  1111	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+  1112	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+  1113	            resolution: Some(resolution.clone()),
+  1114	        },
+  1115	    );
+  1116	    let packages = resolution
+  1117	        .entries
+  1118	        .iter()
+  1119	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+  1120	        .collect();
+  1121	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+  1122	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1123	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1124	    let facade = JsCompatFacade::new(bridge.clone());
+  1125	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+  1126	
+  1127	    let profile_directory = composition.directory.clone();
+  1128	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+  1234	    ) {
+  1235	        install_agent_plane_bridge(&node_bridge, (*agents).clone(), subagents);
+  1236	    }
+  1237	    // Inspection and `!!js` evaluation are stateless. Retire their worker
+  1238	    // immediately after the composition pass so inactive-row module graphs do
+  1239	    // not remain resident beside genuinely live activations.
+  1240	    node_bridge.retire_metadata_worker().await;
+  1241	    let retained_js = node_bridge.retained_activations().await;
+  1242	    tracing::info!(
+  1243	        retained_js_activations = retained_js.len(),
+  1244	        "profile boot: compatibility worker residency settled"
+  1245	    );
+  1246	    if std::env::var_os("DSH_REPORT_JS_RESIDENCY").is_some() {
+
+legacy-payload-materializer npm use
+   132	  if (base.endsWith('.mjs')) candidates.push(`${base.slice(0, -4)}.ts`);
+   133	  return resolveExisting(candidates);
+   134	}
+   135	
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   384	}
+   385	
+   386	try {
+   387	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   388	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   389	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   390	  if (installs.length) {
+   391	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   392	  }
+   393	
+   394	  const installedPackages = [];
+   395	  const installedRoot = path.join(tmpDir, 'node_modules');
+   396	  const addInstalledPackage = (dir) => {
+
+diff fleet45 candidate..fleet46 candidate for memory-relevant files

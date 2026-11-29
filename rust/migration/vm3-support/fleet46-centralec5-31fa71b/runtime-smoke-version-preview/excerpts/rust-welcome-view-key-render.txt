@@ -1,0 +1,261 @@
+--- lines 18-40 ---
+    18	/// Shell-provided overlay geometry and system motion preference.
+    19	#[derive(Clone, Copy)]
+    20	pub struct WelcomeOverlay {
+    21	    pub frame_overlay_top: Pixels,
+    22	    pub frame_chrome_top: Pixels,
+    23	    pub reduce_motion: bool,
+    24	}
+    25	
+    26	/// A blocking overlay for the versioned notice. Mount above the application
+    27	/// root and keep that root inert while this view returns a visible dialog.
+    28	pub struct WelcomeNotice {
+    29	    controller: Arc<WelcomeNoticeStore>,
+    30	    complete: Option<Box<dyn FnOnce(&mut Window, &mut App)>>,
+    31	    report_unexpected: Arc<dyn Fn(Error) + Send + Sync>,
+    32	    title: FocusHandle,
+    33	    button: FocusHandle,
+    34	    previous_focus: Option<FocusHandle>,
+    35	    scroll: ScrollHandle,
+    36	    overlay: WelcomeOverlay,
+    37	    visible: bool,
+    38	    saving: bool,
+    39	    _subscription: Subscription,
+    40	    _updates: Task<()>,
+--- lines 95-190 ---
+    95	    /// The shell can use this to make its background inert before rendering.
+    96	    pub fn is_visible(&self) -> bool {
+    97	        let state = self.controller.snapshot();
+    98	        self.complete.is_some()
+    99	            && !state.acknowledged
+   100	            && !matches!(state.status, WelcomeStatus::Idle | WelcomeStatus::Loading)
+   101	    }
+   102	
+   103	    /// Restore the previously focused control if the shell unmounts this step.
+   104	    pub fn restore_focus(&mut self, window: &mut Window) {
+   105	        if let Some(previous) = self.previous_focus.take() {
+   106	            previous.focus(window);
+   107	        }
+   108	    }
+   109	
+   110	    fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   111	        let visible = self.is_visible();
+   112	        if visible && !self.visible {
+   113	            self.previous_focus = window.focused(cx);
+   114	            self.title.focus(window);
+   115	        }
+   116	        if self.visible && !visible {
+   117	            self.restore_focus(window);
+   118	        }
+   119	        self.visible = visible;
+   120	        if self.controller.snapshot().acknowledged
+   121	            && let Some(complete) = self.complete.take()
+   122	        {
+   123	            cx.defer_in(window, move |_, window, cx| complete(window, cx));
+   124	        }
+   125	    }
+   126	
+   127	    fn continue_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+   128	        if self.saving || self.controller.snapshot().status == WelcomeStatus::Saving {
+   129	            return;
+   130	        }
+   131	        self.saving = true;
+   132	        cx.notify();
+   133	        let controller = self.controller.clone();
+   134	        let report = self.report_unexpected.clone();
+   135	        cx.spawn_in(window, async move |view, cx| {
+   136	            if let Err(error) = controller.acknowledge().await {
+   137	                report(error);
+   138	            }
+   139	            let _ = cx.update(|window, cx| {
+   140	                view.update(cx, |notice, cx| {
+   141	                    notice.saving = false;
+   142	                    notice.sync(window, cx);
+   143	                    cx.notify();
+   144	                })
+   145	            });
+   146	        })
+   147	        .detach();
+   148	    }
+   149	
+   150	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   151	        let disabled = self.saving || self.controller.snapshot().status == WelcomeStatus::Saving;
+   152	        match event.keystroke.key.as_str() {
+   153	            "tab" => {
+   154	                dsh_ui_prelude::InputModality::set(cx, dsh_ui_prelude::InputModality::Keyboard);
+   155	                if !disabled {
+   156	                    if !self.button.is_focused(window) {
+   157	                        self.scroll.scroll_to_bottom();
+   158	                    }
+   159	                    self.button.focus(window);
+   160	                }
+   161	                cx.notify();
+   162	                window.prevent_default();
+   163	            }
+   164	            "enter" | "space" if !disabled && self.button.is_focused(window) => {
+   165	                self.continue_notice(window, cx);
+   166	                window.prevent_default();
+   167	            }
+   168	            "escape" => window.prevent_default(),
+   169	            "up" | "down" | "pageup" | "pagedown" | "home" | "end" => {
+   170	                let mut offset = self.scroll.offset();
+   171	                let page = (self.scroll.bounds().size.height - px(40.)).max(px(0.));
+   172	                let bottom = -self.scroll.max_offset().height;
+   173	                offset.y = match event.keystroke.key.as_str() {
+   174	                    "up" => offset.y + px(40.),
+   175	                    "down" => offset.y - px(40.),
+   176	                    "pageup" => offset.y + page,
+   177	                    "pagedown" => offset.y - page,
+   178	                    "home" => px(0.),
+   179	                    "end" => bottom,
+   180	                    _ => unreachable!(),
+   181	                }
+   182	                .clamp(bottom, px(0.));
+   183	                self.scroll.set_offset(offset);
+   184	                cx.notify();
+   185	                window.prevent_default();
+   186	            }
+   187	            _ => {}
+   188	        }
+   189	        cx.stop_propagation();
+   190	    }
+--- lines 193-331 ---
+   193	impl Render for WelcomeNotice {
+   194	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   195	        self.sync(window, cx);
+   196	        if !self.visible {
+   197	            return div();
+   198	        }
+   199	        let theme = cx.theme();
+   200	        let p = theme.palette;
+   201	        let shadow = theme.elevation_prominent(p.alias_border_l1);
+   202	        let font = theme.typography.text_family.clone();
+   203	        let locale = cx
+   204	            .try_global::<Catalog>()
+   205	            .map_or_else(Default::default, Catalog::locale);
+   206	        let title = models_copy(locale, "welcomeTitle").unwrap_or("");
+   207	        let body = models_copy(locale, "welcomeBody").unwrap_or("");
+   208	        let continue_label = models_copy(locale, "welcomeContinue").unwrap_or("");
+   209	        let error_label = models_copy(locale, "welcomeError").unwrap_or("");
+   210	        let state = self.controller.snapshot();
+   211	        let disabled = self.saving || state.status == WelcomeStatus::Saving;
+   212	        let narrow = window.viewport_size().width <= px(560.);
+   213	        let inset = self.overlay.frame_overlay_top.max(px(24.));
+   214	        let button = div()
+   215	            .id("welcome-continue")
+   216	            .track_focus(&self.button)
+   217	            .tab_stop(!disabled)
+   218	            .min_w(px(120.))
+   219	            .when(narrow, |button| button.w_full())
+   220	            .flex()
+   221	            .items_center()
+   222	            .justify_center()
+   223	            .h(px(36.))
+   224	            .px(px(14.))
+   225	            .rounded(px(radius::MD))
+   226	            .bg(p.alias_button_primary_fill)
+   227	            .text_color(p.alias_label_primary_foreground)
+   228	            .text_size(px(14.))
+   229	            .line_height(px(22.))
+   230	            .when(disabled, |button| button.opacity(0.4).cursor_not_allowed())
+   231	            .when(!disabled, |button| {
+   232	                button
+   233	                    .cursor_pointer()
+   234	                    .hover(move |style| style.bg(p.alias_button_primary_hover))
+   235	                    .focus_ring(cx)
+   236	                    .on_click(
+   237	                        cx.listener(|notice, _, window, cx| notice.continue_notice(window, cx)),
+   238	                    )
+   239	            })
+   240	            .child(continue_label);
+   241	        let dialog = div()
+   242	            .id("welcome-notice-card")
+   243	            .relative()
+   244	            .w_full()
+   245	            .max_w(px(600.))
+   246	            .max_h_full()
+   247	            .rounded(px(radius::PANEL))
+   248	            .bg(p.alias_bg_layer_2)
+   249	            .shadow(shadow)
+   250	            .flex()
+   251	            .flex_col()
+   252	            .overflow_hidden()
+   253	            .child(
+   254	                div()
+   255	                    .id("welcome-notice-scroll")
+   256	                    .flex()
+   257	                    .flex_col()
+   258	                    .min_h_0()
+   259	                    .overflow_y_scroll()
+   260	                    .track_scroll(&self.scroll)
+   261	                    .p(px(if narrow { 24. } else { 28. }))
+   262	                    .child(
+   263	                        div()
+   264	                            .id("welcome-notice-title")
+   265	                            .track_focus(&self.title)
+   266	                            .text_size(px(20.))
+   267	                            .line_height(px(28.))
+   268	                            .font_weight(FontWeight::MEDIUM)
+   269	                            .text_color(p.alias_label_primary)
+   270	                            .child(title),
+   271	                    )
+   272	                    .child(
+   273	                        div()
+   274	                            .mt(px(8.))
+   275	                            .flex()
+   276	                            .flex_col()
+   277	                            .gap(px(12.))
+   278	                            .text_size(px(14.))
+   279	                            .line_height(px(24.))
+   280	                            .text_color(p.alias_label_secondary)
+   281	                            .children(body.split("\n\n").map(|paragraph| div().child(paragraph))),
+   282	                    )
+   283	                    .when(state.error.is_some(), |content| {
+   284	                        content.child(
+   285	                            div()
+   286	                                .mt(px(16.))
+   287	                                .text_size(px(14.))
+   288	                                .line_height(px(22.))
+   289	                                .text_color(p.alias_state_error_primary)
+   290	                                .child(error_label),
+   291	                        )
+   292	                    })
+   293	                    .child(div().flex().justify_end().mt(px(24.)).child(button)),
+   294	            );
+   295	        let mask = div()
+   296	            .absolute()
+   297	            .inset_0()
+   298	            .top(self.overlay.frame_chrome_top)
+   299	            .bg(p.alias_bg_mask_1);
+   300	        let fade = || Animation::new(motion::STANDARD).with_easing(motion::ease_in_out);
+   301	        let (mask, dialog) = if self.overlay.reduce_motion {
+   302	            (mask.into_any_element(), dialog.into_any_element())
+   303	        } else {
+   304	            (
+   305	                mask.with_animation("welcome-mask-enter", fade(), |mask, delta| {
+   306	                    mask.opacity(delta)
+   307	                })
+   308	                .into_any_element(),
+   309	                dialog
+   310	                    .with_animation("welcome-dialog-enter", fade(), |dialog, delta| {
+   311	                        dialog.opacity(delta)
+   312	                    })
+   313	                    .into_any_element(),
+   314	            )
+   315	        };
+   316	        div().absolute().inset_0().child(
+   317	            div()
+   318	                .id("welcome-notice-overlay")
+   319	                .size_full()
+   320	                .occlude()
+   321	                .font_family(font)
+   322	                .flex()
+   323	                .items_center()
+   324	                .justify_center()
+   325	                .px(px(24.))
+   326	                .py(inset)
+   327	                .on_key_down(cx.listener(Self::key_down))
+   328	                .child(mask)
+   329	                .child(dialog),
+   330	        )
+   331	    }

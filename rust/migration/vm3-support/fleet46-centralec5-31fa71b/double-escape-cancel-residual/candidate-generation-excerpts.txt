@@ -1,0 +1,255 @@
+  1828	
+  1829	/// Validated Host `shortcuts.stopSequenceMs`, with the schema default while the
+  1830	/// synced namespace is absent. This mirrors the browser service's volatile read.
+  1831	fn stop_sequence_interval_ms(value: Option<&Value>) -> u64 {
+  1832	    value
+  1833	        .and_then(Value::as_u64)
+  1834	        .filter(|value| (1..=2_147_483_646).contains(value))
+  1835	        .unwrap_or(500)
+  1836	}
+  1837	
+  1838	impl ChatRuntime {
+  1839	    fn owns_session_generation(&self, generation: u64) -> bool {
+  1840	        self.session_runtime
+  1841	            .as_ref()
+  1842	            .is_some_and(|owner| owner.generation == generation)
+  1843	    }
+  1844	
+  1845	    fn snapshot(&self) -> BrowserTranscriptSnapshot {
+  1846	        self.assembler.snapshot()
+  1847	    }
+  1848	
+  1849	    /// Replace the contiguous window while retaining no duplicate raw event
+  1850	    /// vector. Browser rows own transcript state; central workflow events are
+  2115	        SessionTarget::Session(session_id.clone()),
+  2116	        "mainView",
+  2117	        vec!["conversation".into()],
+  2118	        Some(true),
+  2119	        None,
+  2120	    ) else {
+  2121	        let _ = runtime_entity.update(cx, |runtime, cx| {
+  2122	            runtime.error = Some("Unable to retain session".into());
+  2123	            cx.notify();
+  2124	        });
+  2125	        return;
+  2126	    };
+  2127	    let reference = Arc::new(reference);
+  2128	    let entity = runtime_entity.clone();
+  2129	    let generation = entity.update(cx, |runtime, cx| {
+  2130	        let generation = runtime.session_generation.wrapping_add(1);
+  2131	        runtime.session_generation = generation;
+  2132	        let previous_session = runtime.active_session_id.clone();
+  2133	        if previous_session.as_ref() != Some(&session_id) {
+  2134	            // One bounded native recent view: evict the prior holder (or drop
+  2135	            // the current target's helper reference because mainView owns it now).
+  2136	            runtime.recent_session_view = None;
+  2137	            runtime.recent_session_view = previous_session.and_then(|previous| {
+  2138	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+  2139	                    .map(|reference| (previous, reference))
+  2140	            });
+  2141	        }
+  2142	        if let Some(previous) = runtime.session_runtime.take() {
+  2143	            drop(previous);
+  2144	        }
+  2145	        runtime.session_runtime =
+ 13545	            ComposerSubmitGesture::Accelerated
+ 13546	        } else {
+ 13547	            ComposerSubmitGesture::Enter
+ 13548	        };
+ 13549	        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+ 13550	        self.submit_composer_admission(draft_text, input_mode, cx);
+ 13551	    }
+ 13552	
+ 13553	    fn submit_composer_admission(
+ 13554	        &mut self,
+ 13555	        draft_text: String,
+ 13556	        input_mode: InputSubmitMode,
+ 13557	        cx: &mut Context<Self>,
+ 13558	    ) {
+ 13559	        if self.composer_submitting {
+ 13560	            return;
+ 13561	        }
+ 13562	        let submitted_attachment_ids = self.composer_attachment_ids.clone();
+ 13563	        if composer_submission_body(&draft_text).is_none() && submitted_attachment_ids.is_empty() {
+ 13564	            return;
+ 13565	        }
+ 13566	        let body = composer_submission_body(&draft_text).unwrap_or_default();
+ 13567	        self.pump_composer_uploads();
+ 13568	        let prepared = if let Some(controller) = &self.composer_controller {
+ 13569	            composer_prompt_parts(
+ 13570	                controller,
+ 13571	                &submitted_attachment_ids,
+ 13572	                &self.composer_uploads,
+ 13573	                &body,
+ 13574	            )
+ 13575	        } else if submitted_attachment_ids.is_empty() {
+ 13576	            Ok((
+ 13577	                if body.is_empty() {
+ 13578	                    Vec::new()
+ 13579	                } else {
+ 13580	                    vec![api::PromptContentPart::Text { text: body.clone() }]
+ 13581	                },
+ 13582	                Vec::new(),
+ 13583	            ))
+ 13584	        } else {
+ 13585	            Err("conversation.sendSession: attachment store is unavailable".to_owned())
+ 13586	        };
+ 13587	        let (content, echo_attachments) = match prepared {
+ 13588	            Ok(prepared) if !prepared.0.is_empty() => prepared,
+ 13589	            Ok(_) => return,
+ 13590	            Err(error) => {
+ 13591	                self.runtime.update(cx, |runtime, cx| {
+ 13592	                    runtime.error = Some(error);
+ 13593	                    cx.notify();
+ 13594	                });
+ 13595	                return;
+ 13596	            }
+ 13597	        };
+ 13598	        let prompt_mode = composer_prompt_mode(input_mode);
+ 13599	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+ 13600	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+ 13601	            let _ = accept_tx.send(());
+ 13602	        });
+ 13603	        let submission = self.runtime.update(cx, |runtime, _| {
+ 13604	            runtime.begin_text_submission(
+ 13605	                body,
+ 13606	                content,
+ 13607	                echo_attachments,
+ 13608	                prompt_mode,
+ 13609	                Some(on_accept),
+ 13610	            )
+ 13611	        });
+ 13612	        let Some(submission) = submission else {
+ 13613	            cx.notify();
+ 13614	            return;
+ 13615	        };
+ 13616	        self.composer_submitting = true;
+ 13617	        self.composer_submit_gate.set(false);
+ 13618	        cx.notify();
+ 13619	        let runtime_entity = self.runtime.clone();
+ 13620	        let composer = self.composer.clone();
+ 13621	        let runtime_handle = self.runtime_handle.clone();
+ 13622	        cx.spawn(async move |this, cx| {
+ 13623	            let generation = submission.generation;
+ 13624	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13625	            runtime_handle.spawn(async move {
+ 13626	                let (completion_tx, completion_rx) =
+ 13627	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+ 13628	                tokio::spawn(async move {
+ 13629	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+ 13630	                });
+ 13631	                let outcome = tokio::select! {
+ 13632	                    completed = completion_rx => match completed {
+ 13633	                        Ok(result) => ComposerAdmission::Completed(result),
+ 13634	                        Err(_) => ComposerAdmission::TransportDropped,
+ 13635	                    },
+ 13636	                    accepted = accept_rx.recv() => match accepted {
+ 13637	                        Some(()) => ComposerAdmission::Accepted,
+ 13638	                        None => ComposerAdmission::AcceptChannelClosed,
+ 13639	                    },
+ 13640	                };
+ 13641	                let _ = done_tx.send(outcome);
+ 13642	            });
+ 13643	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+ 13644	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+ 13645	            let mut failure = None;
+ 13646	            match &outcome {
+ 13647	                ComposerAdmission::Completed(result) => match result {
+ 13648	                    Ok(value) => admitted = value.accepted,
+ 13649	                    Err(error) => failure = Some(error.to_string()),
+ 13650	                },
+ 13651	                ComposerAdmission::AcceptChannelClosed => {
+ 13652	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+ 13653	                }
+ 13654	                ComposerAdmission::TransportDropped => {
+ 13655	                    failure = Some("Host prompt admission ended without a result".to_owned());
+ 13656	                }
+ 13657	                ComposerAdmission::Accepted => {}
+ 13658	            }
+ 13659	            if !admitted && failure.is_none() {
+ 13660	                failure = Some("Host prompt admission was not accepted".to_owned());
+ 13661	            }
+ 13662	            if let Some(message) = failure {
+ 13663	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13664	                    if runtime.owns_session_generation(generation) {
+ 13665	                        runtime.error = Some(message);
+ 13666	                        cx.notify();
+ 13667	                    }
+ 13668	                });
+ 13669	            }
+ 13670	            let _ = this.update(cx, |this, cx| {
+ 13671	                this.composer_submitting = false;
+ 13672	                this.composer_submit_gate.set(true);
+ 13673	                if admitted && this.composer_draft_text(cx) == draft_text {
+ 13674	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+ 13675	                    composer.update(cx, |bar, cx| {
+ 13676	                        bar.editor().update(cx, |input, cx| {
+ 13677	                            input.set_draft(Draft::new(""), cx);
+ 13678	                        });
+ 13679	                    });
+ 13680	                }
+ 13681	                if admitted {
+ 13682	                    for id in &submitted_attachment_ids {
+ 13683	                        this.remove_composer_attachment(id, cx);
+ 13684	                    }
+ 13685	                    this.composer_claim = None;
+ 13686	                }
+ 13687	                cx.notify();
+ 13688	            });
+ 13689	        })
+ 13690	        .detach();
+ 13691	    }
+ 13692	
+ 13693	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13694	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13695	            stop_trace("cancel dropped: no installed session");
+ 13696	            return;
+ 13697	        };
+ 13698	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13699	            stop_trace(format!(
+ 13700	                "cancel dropped: stale generation={generation} current={}",
+ 13701	                self.runtime.read(cx).session_generation
+ 13702	            ));
+ 13703	            return;
+ 13704	        }
+ 13705	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13706	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13707	        self.runtime_handle.spawn(async move {
+ 13708	            let _ = done_tx.send(session.cancel().await);
+ 13709	        });
+ 13710	        let runtime_entity = self.runtime.clone();
+ 13711	        cx.spawn(async move |_, cx| {
+ 13712	            let outcome = done_rx.await;
+ 13713	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13714	                if !runtime.owns_session_generation(generation) {
+ 13715	                    return;
+ 13716	                }
+ 13717	                let failure = match outcome {
+ 13718	                    Ok(Ok(value)) if value.accepted => None,
+ 13719	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13720	                    Ok(Err(error)) => Some(error.to_string()),
+ 13721	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13722	                };
+ 13723	                if let Some(failure) = failure {
+ 13724	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13725	                    runtime.error = Some(failure);
+ 13726	                    cx.notify();
+ 13727	                } else {
+ 13728	                    stop_trace("session.cancel accepted");
+ 13729	                }
+ 13730	            });
+ 13731	        })
+ 13732	        .detach();
+ 13733	    }
+ 13734	
+ 13735	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13736	        let generation = self.runtime.read(cx).session_generation;
+ 13737	        stop_trace(format!(
+ 13738	            "composer Stop event received generation={generation}"
+ 13739	        ));
+ 13740	        self.cancel_active_session(generation, cx);
+ 13741	    }
+ 13742	
+ 13743	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13744	        // Exact retry is owned by the input object model's empty submission path.
+ 13745	        // Until that shell is installed the native bar does not advertise retry

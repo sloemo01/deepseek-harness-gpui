@@ -1,0 +1,263 @@
+# oracle /Users/devin/repos/deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# Rows.tsx
+
+## containsCurrentDescendant ||: lines [204]
+--- lines 201-209
+201:   const row = group
+202:   // The ungrouped bucket has no workspace title: its label is dictionary copy.
+203:   const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+204:   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
+205:   const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
+206:   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
+207:   const workspaceMenuTarget = row.workspaceId !== undefined && row.cwd !== undefined
+208:     ? { workspaceId: row.workspaceId, path: row.cwd } : undefined
+209:   const ownRow = (
+
+## sidebar.session.row.leading: lines [52, 536, 628]
+--- lines 49-57
+49: type RowRenderSlots = PropsRenderSlots<
+50:   | 'sidebar.workspaces.session.row.action'
+51:   | 'sidebar.session.row.trailing'
+52:   | 'sidebar.session.row.leading'
+53:   | 'sidebar.session.row.hover'
+54: >['renderSlot']
+55: 
+56: /** Row display title: blank rows show the localized New Session label. */
+57: function displayTitle(node: SessionNode, t: RowTranslate): string {
+--- lines 533-541
+533: } & Pick<WorkspaceBrowserProps, 'useSessionAccess'> & PropsRenderSlots<
+534:   | 'sidebar.workspaces.session.row.action'
+535:   | 'sidebar.session.row.trailing'
+536:   | 'sidebar.session.row.leading'
+537:   | 'sidebar.session.row.hover'
+538: >) {
+539:   const { getTriggerProps } = useContextMenu()
+540:   const row = node
+541:   const title = displayTitle(node, t)
+
+## sidebar.session.row.trailing: lines [51, 535, 660]
+--- lines 48-56
+48:  */
+49: type RowRenderSlots = PropsRenderSlots<
+50:   | 'sidebar.workspaces.session.row.action'
+51:   | 'sidebar.session.row.trailing'
+52:   | 'sidebar.session.row.leading'
+53:   | 'sidebar.session.row.hover'
+54: >['renderSlot']
+55: 
+56: /** Row display title: blank rows show the localized New Session label. */
+--- lines 532-540
+532:   t: RowTranslate
+533: } & Pick<WorkspaceBrowserProps, 'useSessionAccess'> & PropsRenderSlots<
+534:   | 'sidebar.workspaces.session.row.action'
+535:   | 'sidebar.session.row.trailing'
+536:   | 'sidebar.session.row.leading'
+537:   | 'sidebar.session.row.hover'
+538: >) {
+539:   const { getTriggerProps } = useContextMenu()
+540:   const row = node
+
+## sidebar.workspaces.session.row.action: lines [9, 50, 502, 534, 675]
+--- lines 6-14
+6:  * menus share captured Workspace actions with right-click. Both row types
+7:  * render the shared `contextMenu.button` factory for their menu trigger.
+8:  * Session hover buttons use the browser's `renderSlot` for the
+9:  * `sidebar.workspaces.session.row.action` list. Session and Workspace
+10:  * hover cards are suppressed while their menu is open.
+11:  */
+12: import { useEffect, useRef } from 'react'
+13: import clsx from 'clsx'
+14: import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+--- lines 47-55
+47:  * card is open.
+48:  */
+49: type RowRenderSlots = PropsRenderSlots<
+50:   | 'sidebar.workspaces.session.row.action'
+51:   | 'sidebar.session.row.trailing'
+52:   | 'sidebar.session.row.leading'
+53:   | 'sidebar.session.row.hover'
+54: >['renderSlot']
+55: 
+
+## searchResultMeta: lines [476]
+--- lines 473-481
+473:           </span>
+474:         )}
+475:       </span>
+476:       <span className={css.searchResultMeta}>
+477:         <span className={css.searchResultWorkspace}>{result.workspace || t('group.ungrouped')}</span>
+478:         {result.snippet !== undefined && (
+479:           <span className={css.searchResultSnippet}>{result.snippet}</span>
+480:         )}
+481:       </span>
+
+## row.expanded ?: lines [229]
+--- lines 226-234
+226:       onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+227:     >
+228:       <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
+229:         {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+230:       </span>
+231:       <span className={clsx(css.slot, css.chevron)}>
+232:         <IconTriangleRightFillRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
+233:       </span>
+234:       <span className={css.projectText}>
+
+# Rows.module.css
+
+## border-inline: var(--dsh-sidebar-paint-inset): lines [7, 42]
+--- lines 4-12
+4:   align-items: center;
+5:   gap: var(--dsh-sidebar-label-gap);
+6:   border-radius: var(--dsw-radius-md);
+7:   border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+8:   background-clip: padding-box;
+9:   box-sizing: border-box;
+10:   padding: 0 8px;
+11:   padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));
+12:   cursor: pointer;
+--- lines 39-47
+39:   border: none;
+40:   border-radius: var(--dsw-radius-lg);
+41:   padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));
+42:   border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+43:   background: transparent;
+44:   background-clip: padding-box;
+45:   cursor: pointer;
+46:   text-align: left;
+47:   color: var(--dsw-alias-label-primary);
+
+## background-clip: padding-box: lines [8, 44]
+--- lines 5-13
+5:   gap: var(--dsh-sidebar-label-gap);
+6:   border-radius: var(--dsw-radius-md);
+7:   border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+8:   background-clip: padding-box;
+9:   box-sizing: border-box;
+10:   padding: 0 8px;
+11:   padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));
+12:   cursor: pointer;
+13:   -webkit-user-select: none;
+--- lines 41-49
+41:   padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));
+42:   border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+43:   background: transparent;
+44:   background-clip: padding-box;
+45:   cursor: pointer;
+46:   text-align: left;
+47:   color: var(--dsw-alias-label-primary);
+48: }
+49: 
+
+## .iconButton > svg: lines [455]
+--- lines 452-460
+452:   color: var(--dsw-alias-label-tertiary);
+453: }
+454: 
+455: .iconButton > svg {
+456:   width: 14px;
+457:   height: 14px;
+458: }
+459: 
+460: /* Keep the focus ring on its original compact outline. */
+
+## transform: rotate(90deg): lines [170]
+--- lines 167-175
+167: }
+168: 
+169: .arrowOpen {
+170:   transform: rotate(90deg);
+171: }
+172: 
+173: .projectText {
+174:   flex: 1;
+175:   min-width: 0;
+
+## transition: transform 150ms: lines [166]
+--- lines 163-171
+163: 
+164: /* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+165: .arrow {
+166:   transition: transform 150ms var(--ds-ease-in-out);
+167: }
+168: 
+169: .arrowOpen {
+170:   transform: rotate(90deg);
+171: }
+
+## .sessionRow:hover .rowActions: lines [308]
+--- lines 305-313
+305:     background-color: var(--dsw-alias-interactive-bg-hover);
+306:   }
+307: 
+308:   .sessionRow:hover .rowActions,
+309:   .sessionRow.menuOpen .rowActions,
+310:   :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowActions {
+311:     display: inline-flex;
+312:   }
+313: 
+
+## 55deg: lines [371]
+--- lines 368-376
+368:   height: 12px;
+369:   background:
+370:     linear-gradient(
+371:       55deg,
+372:       transparent calc(50% - 1px),
+373:       var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+374:       transparent calc(50% + 1px)
+375:     ) 0 0 / 5px 7px no-repeat,
+376:     linear-gradient(
+
+## 125deg: lines [377]
+--- lines 374-382
+374:       transparent calc(50% + 1px)
+375:     ) 0 0 / 5px 7px no-repeat,
+376:     linear-gradient(
+377:       125deg,
+378:       transparent calc(50% - 1px),
+379:       var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+380:       transparent calc(50% + 1px)
+381:     ) 0 5px / 5px 7px no-repeat,
+382:     linear-gradient(
+
+## border-radius: var(--dsw-radius-lg): lines [40]
+--- lines 37-45
+37:   min-height: 48px;
+38:   box-sizing: border-box;
+39:   border: none;
+40:   border-radius: var(--dsw-radius-lg);
+41:   padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));
+42:   border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+43:   background: transparent;
+44:   background-clip: padding-box;
+45:   cursor: pointer;
+
+# WorkspaceBrowser.tsx
+
+## ${depth * 12}px: lines [520]
+--- lines 517-525
+517:     // (WorkspaceBrowser.module.css).
+518:       <div
+519:         key={group.key}
+520:         style={{ '--dsh-workspace-indent': `${depth * 12}px` } as CSSProperties}
+521:         className={clsx(
+522:           css.groupSection,
+523:           workspaceMarker === 'before' && css.workspaceDropBefore,
+524:           workspaceMarker === 'after' && css.workspaceDropAfter,
+525:         )}
+
+# WorkspaceBrowser.module.css
+
+## .groupSection + .groupSection: lines [467]
+--- lines 464-472
+464:   position: relative;
+465: }
+466: 
+467: .groupSection + .groupSection {
+468:   margin-top: 4px;
+469: }
+470: 
+471: .listTopDropIndicator,
+472: .workspaceDropBefore::before,

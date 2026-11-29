@@ -1,0 +1,6 @@
+# Exact commands used by this lane (artifacts/scripts are copies of small lane helpers only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/workspace-relaunch-autoselect
+python3 - <<'PY'  # manifest/hash verification; output copied into logs/binary-verification.txt
+PY
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/workspace-relaunch-autoselect/relaunch_runtime.py
+# Static exact-source inspection used git show 31fa71b4669701467269b310d760e99e69779a77:<path>; no mutable parent checkout source was treated as candidate evidence.

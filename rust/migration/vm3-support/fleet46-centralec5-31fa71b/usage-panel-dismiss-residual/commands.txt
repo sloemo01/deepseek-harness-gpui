@@ -1,0 +1,19 @@
+# Exact commands executed by validation lane (secret values were never written)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/usage-panel-dismiss-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N|%Sm|%z' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H|%ci|%s' 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client/ui-chat/src/units/u116b rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/view.rs
+python3 mechanical_compare.py > logs/mechanical_compare.stdout
+python3 driver/runtime_control.py verify | tee logs/binary-verification-command.out
+python3 driver/runtime_control.py prepare | tee logs/prepare.out
+nohup python3 driver/acquire_launch_when_free.py > logs/acquire-launch.stdout 2> logs/acquire-launch.stderr &
+# oracle reads used git-working-tree files at oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; no branch switching or edits
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/stat-dialog.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/stat-dialog.module.css
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/token-format.ts

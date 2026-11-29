@@ -1,0 +1,170 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "key.len() == 1": [
+        14268
+      ],
+      "open_dock_page(\"files\", \"Files\".into())": [
+        14134
+      ],
+      "root_loading": [
+        9868,
+        9880
+      ],
+      "set_root_loading(true)": [
+        9868
+      ]
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "FsEntryKind::Symlink | FsEntryKind::Other": [
+        191
+      ],
+      "SEARCH_LISTING_CAP": [
+        37,
+        283,
+        372
+      ],
+      "SEARCH_RESULT_CAP": [
+        38,
+        371
+      ],
+      "respect_gitignore && let Ok(text)": [
+        341
+      ],
+      "truncated |= result.truncated || result.incomplete": [
+        374
+      ]
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "root_loading": [
+        81,
+        107,
+        205,
+        206,
+        349,
+        351,
+        352,
+        353,
+        354,
+        355
+      ],
+      "set_directory_state": [
+        214,
+        461,
+        470
+      ],
+      "set_root_loading(true)": [
+        352
+      ],
+      "set_search_failure": [
+        232
+      ],
+      "set_search_incomplete": [
+        236
+      ],
+      "set_search_omissions": [
+        240
+      ],
+      "set_search_pending": [
+        226
+      ]
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "for candidate in [locale, Locale::En, Locale::Zh]": [
+        948
+      ],
+      "noWorkspace": [
+        14,
+        100,
+        214,
+        333,
+        455,
+        586,
+        716,
+        836
+      ],
+      "pub fn translate(locale: Locale": [
+        947
+      ],
+      "result = result.replace": [
+        978
+      ]
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "let lower = text.to_lowercase()": [
+        119
+      ]
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "RetrySearch": [
+        45,
+        765
+      ],
+      "filter(|row| row.kind == EntryKind::File)": [
+        688,
+        994
+      ],
+      "key.len() == 1": [
+        246,
+        611
+      ],
+      "pl(px(10.0 + row.depth as f32 * 22.0))": [
+        849
+      ],
+      "root_loading": [
+        741
+      ],
+      "row_name[range.start..end]": [
+        923
+      ]
+    }
+  },
+  "integration_summary": {
+    "RetrySearch": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": [
+        45,
+        765
+      ],
+      "wired_in_integrated_main": false
+    },
+    "set_directory_state": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": [
+        214,
+        461,
+        470
+      ],
+      "wired_in_integrated_main": false
+    },
+    "set_search_failure": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": [
+        232
+      ],
+      "wired_in_integrated_main": false
+    },
+    "set_search_incomplete": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": [
+        236
+      ],
+      "wired_in_integrated_main": false
+    },
+    "set_search_omissions": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": [
+        240
+      ],
+      "wired_in_integrated_main": false
+    },
+    "set_search_pending": {
+      "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": [
+        226
+      ],
+      "wired_in_integrated_main": false
+    }
+  },
+  "negative_proofs": {
+    "main_has_no_noWorkspace_render": true,
+    "main_never_calls_search_state_setters": true,
+    "main_never_handles_retry_search": true,
+    "view_has_no_noWorkspace_render": true
+  }
+}

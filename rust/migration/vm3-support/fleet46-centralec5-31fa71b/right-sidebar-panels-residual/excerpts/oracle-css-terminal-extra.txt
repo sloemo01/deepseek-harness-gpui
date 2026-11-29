@@ -1,0 +1,90 @@
+--- GuideBody.module.css:1-42 ---
+     1	/* The guide body's own sheet: its domain owns these rules, so the shell's
+     2	   stylesheet does not carry them. Tokens only. */
+     3	
+     4	/* The capsules form one centred column at the column's own 14px gap, lifted
+     5	   above the body's middle by the spacer below. The guide fills the tab body,
+     6	   which clips, and scrolls itself; `safe` centring starts a guide taller than
+     7	   the pane at its top so every capsule stays reachable. The block padding
+     8	   keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+     9	.guide {
+    10	  --dsl-guide-entry-radius: var(--dsw-radius-xl);
+    11	  display: flex;
+    12	  flex: 1 1 auto;
+    13	  flex-direction: column;
+    14	  gap: 14px;
+    15	  align-items: center;
+    16	  justify-content: safe center;
+    17	  box-sizing: border-box;
+    18	  padding: 14px 24px;
+    19	  overflow-y: auto;
+    20	}
+    21	
+    22	/* The lift, as a share of the pane's height (a column flex basis resolves
+    23	   against it): the centred column rises 5% of the pane, and a short pane
+    24	   gives it up before the column overflows. */
+    25	.guide::after {
+    26	  content: '';
+    27	  flex: 0 1 10%;
+    28	}
+    29	
+    30	/* The guide tab's own compass above the capsules, at 56px on watermark ink —
+    31	   not a control. The ink uses the pure-gray guide-hero token
+    32	   because the label aliases all ride the bluish ramp, whose cast shows at
+    33	   this size. Its margin over the column's gap holds the first capsule 30px
+    34	   below it; the capsules keep the bare gap between them. */
+    35	.hero {
+    36	  display: flex;
+    37	  margin-bottom: 16px;
+    38	  color: var(--dsw-specific-guide-hero);
+    39	}
+    40	
+    41	/* A filled pill, 380px wide by default, its icon and text anchored at the
+    42	   left inset; `max-width: 100%` shrinks it inside the column's own 24px
+--- terminal.tsx:25-70 ---
+    25	  const { tab } = useTabInfo()
+    26	  const theme = useTheme(value => value)
+    27	  const model = view(tab.id)
+    28	  const state = useTerminal(tab.id)
+    29	  useEffect(() => model.mount(), [model])
+    30	  if (state === undefined) return null
+    31	  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    32	    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    33	    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+    34	    {t('new')}
+    35	  </Button>
+    36	  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    37	    <div className={css.empty}>
+    38	      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    39	        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+    40	        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    41	      </svg>
+    42	      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+    43	      {newTerminal}
+    44	    </div>
+    45	  </section>
+    46	  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+    47	  let status: string | undefined
+    48	  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+    49	  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+    50	  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+    51	  else if (state.info?.state === 'failed') status = t('unavailable')
+    52	  else if (state.phase === 'closed') status = t('closed')
+    53	  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+    54	  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+    55	  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+    56	  return (
+    57	    <section className={css.root} data-sidebar-terminal>
+    58	      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+    59	        {status}
+    60	        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+    61	        {retry && (state.info === undefined
+    62	          ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+    63	          : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+    64	        {ended && newTerminal}
+    65	      </div>}
+    66	      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+    67	      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    68	    </section>
+    69	  )
+    70	}

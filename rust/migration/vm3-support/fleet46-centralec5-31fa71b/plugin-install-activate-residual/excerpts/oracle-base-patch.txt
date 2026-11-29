@@ -1,0 +1,10 @@
+--- oracle packages/bundle/base/cordis.patch.yml lines 24-32
+   24	    - id: timer
+   25	      name: '@deepseek-ai/cordis-plugin-timer'
+   26	
+   27	    # Profile configuration reloads by default; module roots are opt-in.
+   28	    - id: hmr
+   29	      name: '@deepseek-ai/dsh-hmr'
+   30	      disabled: !!js "!ctx.get('profileContext')"
+   31	      config:
+   32	        root: []

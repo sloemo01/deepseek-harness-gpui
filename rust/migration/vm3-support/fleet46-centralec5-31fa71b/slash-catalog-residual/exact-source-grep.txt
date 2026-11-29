@@ -1,0 +1,33 @@
+## popup select exact-source grep
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/decision.rs:264:pub fn dispatch_menu_pick(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/decision.rs:584:        match dispatch_menu_pick(&pick("custom"), &descriptors, &registry, |_| "ask".into()) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/decision.rs:591:        match dispatch_menu_pick(&pick("ask"), &descriptors, &registry, |_| {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/decision.rs:601:        match dispatch_menu_pick(&pick("run"), &descriptors, &registry, |_| "run".into()) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/mod.rs:19:    builtin_command_name, command_candidates, dispatch_menu_pick, resolve_command,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/mod.rs:269:pub struct PopupSelectController {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/mod.rs:276:impl PopupSelectController {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/mod.rs:788:            let mut controller = PopupSelectController::new(deps);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/mod.rs:835:            let mut controller = PopupSelectController::new(deps);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:778:pub fn derive_popup_select(facts: &PopupSelectFacts) -> PopupSelectDecision {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1085:    fn popup_select_error_retry_status_empty_and_tab_branches_are_exact() {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1094:        let decision = derive_popup_select(&failed);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1106:            derive_popup_select(&empty_ready).empty_copy,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1115:            derive_popup_select(&custom_filtered).empty_copy,
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-core/src/states.rs:1123:        assert!(!derive_popup_select(&rows).tab_falls_through);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1675:/// group and are never resolvable through [`popup_selection_of`].
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1715:pub fn popup_selection_of(state: &ModelDirectoryState, id: &str) -> Option<ModelSelection> {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1835:            popup_selection_of(directory.state(), &option.id)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3154:    fn popup_selection_preserves_same_route_effort_and_uses_new_model_default() {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3171:            popup_selection_of(&state, "p/one"),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3175:            popup_selection_of(&state, "p/two"),
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3178:        assert_eq!(popup_selection_of(&state, "failure/p"), None);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/web/src/browser_shell.css:3272:/* Floating overlay anchor (menu / popupSelect shell): entries position
+
+## invalidation grep
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3283:                            "event": "plugin-manager/changed",
+
+## contribution synthesis grep
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:13251:                    name: "file".to_owned(),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:19119:            file_intake_available: session_present && self.composer_controller.is_some(),
+
+## ui-commands consumption in dsh-gpui exact source (empty output decisive)

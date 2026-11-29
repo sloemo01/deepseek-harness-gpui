@@ -1,0 +1,73 @@
+{
+  "blob_identity_vs_fleet45_candidate": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "fleet46": "5cf44c02781293ce9678f702e44bf36e023bc0a7",
+      "identical": false
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/style.rs": {
+      "fleet45": "8d40d0647832ac378d8688ae327e5d728b92bfb6",
+      "fleet46": "8d40d0647832ac378d8688ae327e5d728b92bfb6",
+      "identical": true
+    },
+    "rust/crates/client/ui-agent-preset/src/units/u154a/views.rs": {
+      "fleet45": "4e920a626d8cfc54bdf31f20a03786b0a11c75d0",
+      "fleet46": "4e920a626d8cfc54bdf31f20a03786b0a11c75d0",
+      "identical": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+      "fleet45": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "fleet46": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "identical": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/styles.rs": {
+      "fleet45": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "fleet46": "66a6e5876bf77e98782fd44f07be7d4a5369e825",
+      "identical": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+      "fleet45": "1c6af49da97a1eebf022db066718c9c356fcc1d7",
+      "fleet46": "1c6af49da97a1eebf022db066718c9c356fcc1d7",
+      "identical": true
+    }
+  },
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "gpui_lock_version": "0.2.2",
+  "hero": {
+    "agent_preset_appended_to_outer_vertical_stack_before_composer": true,
+    "agent_preset_child_line": 19790,
+    "agent_preset_inside_workspace_row": false,
+    "integration_row_metrics_match_oracle_gap_margin_padding": true,
+    "integration_row_min_width_zero_present": false,
+    "integration_workspace_row_close_line": 19788,
+    "integration_workspace_row_start_line": 19773,
+    "unused_composition_helper_accepts_agent_preset": true,
+    "unused_helper_has_oracle_order": true,
+    "unused_helper_metrics_actual": {
+      "WORKSPACE_ROW_GAP": "0.0",
+      "WORKSPACE_ROW_MARGIN_TOP": "0.0",
+      "WORKSPACE_ROW_PADDING_LEFT": "8.0",
+      "WORKSPACE_ROW_PADDING_RIGHT": "0.0"
+    },
+    "unused_helper_metrics_match_oracle": false
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": {
+    "actions_display_restored_on_hover": false,
+    "actions_hidden_then_visibility_only": true,
+    "archive_pin_size_14": true,
+    "ellipsis_size_16": true,
+    "flat_loop_index_suppression_present": false,
+    "flat_loop_literal": true,
+    "nonrunning_core_size_6": true,
+    "paint_inset_padding_uses_focus_ring_width": true,
+    "radius_md": true,
+    "resting_pin_passive_size_14": true,
+    "running_loading_outline_size_10": true,
+    "state_dot_two_circle_svg_present": false,
+    "transparent_border_model_present": false,
+    "triangle_size_16": true,
+    "triangle_size_16_in_workspace_slot": true,
+    "unconditional_row_top_margin": true
+  }
+}

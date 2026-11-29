@@ -1,0 +1,10 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/composer-submit-draft-paste",
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "central_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "defect_count": 3,
+  "lane": "composer-submit-draft-paste",
+  "status": "fail",
+  "summary": "Exact-candidate static validation at 31fa71b4669701467269b310d760e99e69779a77 finds all three fleet45 defects residual, not fixed or stale: D1 in-flight composer remains mutable because editable/machine-busy is not enforced in ComposerInput mutation paths (and command execution never enters busy phase); D2 accepted ordinary/command submissions clear only on exact draft equality, leaving sent text after in-flight drift; D3 integrated paste strips line endings only and not oracle reference placeholders U+FFFC/U+E100..U+E11D. Failure preservation, one ordinary in-flight Enter lock, local echo before Host prompt, mixed image+text paste insertion, line-ending normalization, paste undo-boundary behavior, and narrow exact-match clear remain static passes. Oracle focused tests passed (16/16 input matrix; 8 paste-filtered tests). Runtime binaries matched the fresh fleet46 manifest, but serialized GUI interaction did not start because /tmp/dsh46-runtime-lock remained continuously owned by other lanes; no runtime product regression is claimed and runtime evidence is inconclusive.",
+  "updated_utc": "2026-11-29T06:42:23.414119Z"
+}

@@ -1,0 +1,332 @@
+# rust-main-submit.txt
+source: rust/apps/dsh-gpui/src/main.rs
+exact commit: 31fa71b4669701467269b310d760e99e69779a77
+
+## lines 12485-12613
+12485	        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+12486	        let typed_name = &token[1..];
+12487	        if typed_name.is_empty() {
+12488	            return false;
+12489	        }
+12490	        let (client, session_id, claim) = {
+12491	            let runtime = self.runtime.read(cx);
+12492	            let Some(session_id) = runtime.active_session_id.clone() else {
+12493	                return false;
+12494	            };
+12495	            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+12496	                self.command_catalog
+12497	                    .get(session_id.as_str())
+12498	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+12499	                    .cloned()
+12500	                    .map(|claim| (client.clone(), claim))
+12501	            }) else {
+12502	                return false;
+12503	            };
+12504	            (claim.0, session_id, claim.1)
+12505	        };
+12506	        if claim.input.is_none() {
+12507	            return false;
+12508	        }
+12509	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+12510	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+12511	            let text = cx
+12512	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+12513	                .to_string();
+12514	            self.runtime.update(cx, |runtime, cx| {
+12515	                runtime.error = Some(text);
+12516	                cx.notify();
+12517	            });
+12518	            return true;
+12519	        }
+12520	        let args = separator
+12521	            .map(|index| trimmed[index..].trim_start())
+12522	            .unwrap_or("");
+12523	        let line = if args.is_empty() {
+12524	            format!("/{} ", claim.name)
+12525	        } else {
+12526	            format!("/{} {}", claim.name, args)
+12527	        };
+12528	        let submitted_draft = trimmed.to_owned();
+12529	        let attachment_ids = self.composer_attachment_ids.clone();
+12530	        let submitted_attachment_ids = attachment_ids.clone();
+12531	        let controller = self.composer_controller.clone();
+12532	        cx.spawn(async move |this, cx| {
+12533	            let serialized = if attachment_ids.is_empty() {
+12534	                Ok(Vec::new())
+12535	            } else if let Some(controller) = controller {
+12536	                controller
+12537	                    .serialize_draft_attachments(&attachment_ids)
+12538	                    .await
+12539	                    .map(|result| {
+12540	                        result
+12541	                            .attachments
+12542	                            .into_iter()
+12543	                            .map(|attachment| {
+12544	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+12545	                            })
+12546	                            .collect::<Vec<_>>()
+12547	                    })
+12548	            } else {
+12549	                Err(
+12550	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+12551	                        .to_owned(),
+12552	                )
+12553	            };
+12554	            let outcome = match serialized {
+12555	                Ok(attachments) => client
+12556	                    .unary_args::<Option<Value>>(
+12557	                        "commands/execute",
+12558	                        json!({
+12559	                            "agentId": session_id,
+12560	                            "line": line.clone(),
+12561	                            "submittedAttachments": attachments,
+12562	                        }),
+12563	                    )
+12564	                    .await
+12565	                    .map_err(|error| error.to_string())
+12566	                    .and_then(|value| {
+12567	                        let Some(value) = value else {
+12568	                            return Err(format!("unknown or malformed command: {line}"));
+12569	                        };
+12570	                        if value
+12571	                            .get("result")
+12572	                            .and_then(|result| result.get("kind"))
+12573	                            .and_then(Value::as_str)
+12574	                            == Some("error")
+12575	                            && !submitted_attachment_ids.is_empty()
+12576	                        {
+12577	                            Err(value
+12578	                                .get("result")
+12579	                                .and_then(|result| result.get("text"))
+12580	                                .and_then(Value::as_str)
+12581	                                .unwrap_or("Command failed")
+12582	                                .to_owned())
+12583	                        } else {
+12584	                            Ok(())
+12585	                        }
+12586	                    }),
+12587	                Err(error) => Err(error),
+12588	            };
+12589	            let _ = this.update(cx, |this, cx| {
+12590	                match outcome {
+12591	                    Ok(()) => {
+12592	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+12593	                            this.composer.update(cx, |bar, cx| {
+12594	                                bar.editor().update(cx, |input, cx| {
+12595	                                    input.set_draft(Draft::new(""), cx);
+12596	                                });
+12597	                            });
+12598	                        }
+12599	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+12600	                        this.composer_claim = None;
+12601	                    }
+12602	                    Err(error) => {
+12603	                        this.runtime.update(cx, |runtime, cx| {
+12604	                            runtime.error = Some(error);
+12605	                            cx.notify();
+12606	                        });
+12607	                    }
+12608	                }
+12609	                cx.notify();
+12610	            });
+12611	        })
+12612	        .detach();
+12613	        true
+
+## lines 13553-13685
+13553	    fn submit_composer_admission(
+13554	        &mut self,
+13555	        draft_text: String,
+13556	        input_mode: InputSubmitMode,
+13557	        cx: &mut Context<Self>,
+13558	    ) {
+13559	        if self.composer_submitting {
+13560	            return;
+13561	        }
+13562	        let submitted_attachment_ids = self.composer_attachment_ids.clone();
+13563	        if composer_submission_body(&draft_text).is_none() && submitted_attachment_ids.is_empty() {
+13564	            return;
+13565	        }
+13566	        let body = composer_submission_body(&draft_text).unwrap_or_default();
+13567	        self.pump_composer_uploads();
+13568	        let prepared = if let Some(controller) = &self.composer_controller {
+13569	            composer_prompt_parts(
+13570	                controller,
+13571	                &submitted_attachment_ids,
+13572	                &self.composer_uploads,
+13573	                &body,
+13574	            )
+13575	        } else if submitted_attachment_ids.is_empty() {
+13576	            Ok((
+13577	                if body.is_empty() {
+13578	                    Vec::new()
+13579	                } else {
+13580	                    vec![api::PromptContentPart::Text { text: body.clone() }]
+13581	                },
+13582	                Vec::new(),
+13583	            ))
+13584	        } else {
+13585	            Err("conversation.sendSession: attachment store is unavailable".to_owned())
+13586	        };
+13587	        let (content, echo_attachments) = match prepared {
+13588	            Ok(prepared) if !prepared.0.is_empty() => prepared,
+13589	            Ok(_) => return,
+13590	            Err(error) => {
+13591	                self.runtime.update(cx, |runtime, cx| {
+13592	                    runtime.error = Some(error);
+13593	                    cx.notify();
+13594	                });
+13595	                return;
+13596	            }
+13597	        };
+13598	        let prompt_mode = composer_prompt_mode(input_mode);
+13599	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13600	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13601	            let _ = accept_tx.send(());
+13602	        });
+13603	        let submission = self.runtime.update(cx, |runtime, _| {
+13604	            runtime.begin_text_submission(
+13605	                body,
+13606	                content,
+13607	                echo_attachments,
+13608	                prompt_mode,
+13609	                Some(on_accept),
+13610	            )
+13611	        });
+13612	        let Some(submission) = submission else {
+13613	            cx.notify();
+13614	            return;
+13615	        };
+13616	        self.composer_submitting = true;
+13617	        self.composer_submit_gate.set(false);
+13618	        cx.notify();
+13619	        let runtime_entity = self.runtime.clone();
+13620	        let composer = self.composer.clone();
+13621	        let runtime_handle = self.runtime_handle.clone();
+13622	        cx.spawn(async move |this, cx| {
+13623	            let generation = submission.generation;
+13624	            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+13625	            runtime_handle.spawn(async move {
+13626	                let (completion_tx, completion_rx) =
+13627	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+13628	                tokio::spawn(async move {
+13629	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+13630	                });
+13631	                let outcome = tokio::select! {
+13632	                    completed = completion_rx => match completed {
+13633	                        Ok(result) => ComposerAdmission::Completed(result),
+13634	                        Err(_) => ComposerAdmission::TransportDropped,
+13635	                    },
+13636	                    accepted = accept_rx.recv() => match accepted {
+13637	                        Some(()) => ComposerAdmission::Accepted,
+13638	                        None => ComposerAdmission::AcceptChannelClosed,
+13639	                    },
+13640	                };
+13641	                let _ = done_tx.send(outcome);
+13642	            });
+13643	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+13644	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+13645	            let mut failure = None;
+13646	            match &outcome {
+13647	                ComposerAdmission::Completed(result) => match result {
+13648	                    Ok(value) => admitted = value.accepted,
+13649	                    Err(error) => failure = Some(error.to_string()),
+13650	                },
+13651	                ComposerAdmission::AcceptChannelClosed => {
+13652	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+13653	                }
+13654	                ComposerAdmission::TransportDropped => {
+13655	                    failure = Some("Host prompt admission ended without a result".to_owned());
+13656	                }
+13657	                ComposerAdmission::Accepted => {}
+13658	            }
+13659	            if !admitted && failure.is_none() {
+13660	                failure = Some("Host prompt admission was not accepted".to_owned());
+13661	            }
+13662	            if let Some(message) = failure {
+13663	                let _ = runtime_entity.update(cx, |runtime, cx| {
+13664	                    if runtime.owns_session_generation(generation) {
+13665	                        runtime.error = Some(message);
+13666	                        cx.notify();
+13667	                    }
+13668	                });
+13669	            }
+13670	            let _ = this.update(cx, |this, cx| {
+13671	                this.composer_submitting = false;
+13672	                this.composer_submit_gate.set(true);
+13673	                if admitted && this.composer_draft_text(cx) == draft_text {
+13674	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+13675	                    composer.update(cx, |bar, cx| {
+13676	                        bar.editor().update(cx, |input, cx| {
+13677	                            input.set_draft(Draft::new(""), cx);
+13678	                        });
+13679	                    });
+13680	                }
+13681	                if admitted {
+13682	                    for id in &submitted_attachment_ids {
+13683	                        this.remove_composer_attachment(id, cx);
+13684	                    }
+13685	                    this.composer_claim = None;
+
+## lines 19075-19135
+19075	        let facts = InputBarFacts {
+19076	            live_input: session_present,
+19077	            live_keyboard: session_present,
+19078	            live_actions: session_present,
+19079	            draft: draft.clone(),
+19080	            draft_rev: 0,
+19081	            attachment_count: attachments.len(),
+19082	            queue_len,
+19083	            phase: if self.composer_submitting {
+19084	                InputPhase::Sending
+19085	            } else if command_claim.is_some() {
+19086	                InputPhase::Claimed
+19087	            } else {
+19088	                InputPhase::Plain
+19089	            },
+19090	            claim: command_claim,
+19091	            inert: !session_present,
+19092	            blocked: false,
+19093	            removed,
+19094	            running,
+19095	            retryable_failure,
+19096	            retry_available: false,
+19097	            pending_human_input,
+19098	            history_open: open_state == Some(api::OpenState::Open),
+19099	            submission_pending: pending_submissions,
+19100	            subagent: subagent.is_some(),
+19101	            continuable_subagent,
+19102	            plan_active,
+19103	            has_goal,
+19104	            command_menu_open: slash_trigger_open || reference_trigger_open,
+19105	            enter_claimed: (slash_trigger_open
+19106	                && !self.command_menu_candidates.borrow().is_empty()
+19107	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+19108	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+19109	                    !menu.loading
+19110	                        && !menu.rows.is_empty()
+19111	                        && self.reference_menu_highlight < menu.rows.len()
+19112	                }),
+19113	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19114	            workspace_trigger_available: true,
+19115	            workspace_picker_open: self.workspace_picker_open,
+19116	            prompt_denied: false,
+19117	            cancel_denied: false,
+19118	            upload_denied: self.composer_upload_denied,
+19119	            file_intake_available: session_present && self.composer_controller.is_some(),
+19120	            uploads_pending,
+19121	            uploads_held_text: uploads_held_text.into(),
+19122	            notice: None,
+19123	            toast: None,
+19124	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19125	            session_present,
+19126	            column_width: column,
+19127	            user_width: None,
+19128	            activity_expanded: false,
+19129	            context_pressure: projections.context_pressure,
+19130	            context_breakdown: projections.context_breakdown,
+19131	        };
+19132	        let composer_decision = derive_input_bar(&facts);
+19133	        if composer_decision.editable {
+19134	            let key = self
+19135	                .runtime

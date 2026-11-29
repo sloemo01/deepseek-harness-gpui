@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-11-29T06:39:22.772938Z",
+  "fleet45_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "regions": [
+    {
+      "id": "bash-behavior-implementation",
+      "fleet45_lines": "1603-2448",
+      "candidate_lines": "1603-2448",
+      "identical": true,
+      "fleet45_sha256": "f843d0e85c027938e4cee07085a8394a35c77e20d51473abeb51cd28e2386ca9",
+      "candidate_sha256": "f843d0e85c027938e4cee07085a8394a35c77e20d51473abeb51cd28e2386ca9",
+      "bytes": 35984
+    },
+    {
+      "id": "browser-jobs-registry-facade",
+      "fleet45_lines": "2827-2951",
+      "candidate_lines": "2828-2952",
+      "identical": true,
+      "fleet45_sha256": "969269fb187f2542ad68ea77c90cf6dfafa65853373e35582febda47fb7a445e",
+      "candidate_sha256": "969269fb187f2542ad68ea77c90cf6dfafa65853373e35582febda47fb7a445e",
+      "bytes": 4389
+    }
+  ],
+  "production_composition_snippets": [
+    {
+      "snippet": "let jobs_controller = jobs_service.registry().attach_controller(None, \"tool-jobs\");",
+      "present_in_fleet45": true,
+      "present_in_candidate": true
+    },
+    {
+      "snippet": "register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?",
+      "present_in_fleet45": true,
+      "present_in_candidate": true
+    },
+    {
+      "snippet": "let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(",
+      "present_in_fleet45": true,
+      "present_in_candidate": true
+    }
+  ],
+  "interpretation": "backend.rs is not byte-identical to fleet45 because central ec5 added title/model-selection composition and tests; the complete bash implementation region and BrowserJobsRegistryFacade behavior region are exact matches, and the direct jobs registration statements remain present."
+}

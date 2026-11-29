@@ -1,0 +1,56 @@
+generated_at=2026-11-29T06:39:05.204936Z
+candidate=31fa71b4669701467269b310d760e99e69779a77
+
+## plugin_market_crate_references
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E dsh-client-ui-plugin-market|dsh_client_ui_plugin_market 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps rust/crates
+exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = "dsh-client-ui-plugin-market"
+
+
+## install_log_event_references
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E PLUGIN_MANAGER_INSTALL_LOG_EVENT 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src
+exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1783:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+
+
+## update_state_event_references
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E PLUGIN_MANAGER_UPDATE_STATE_EVENT 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src
+exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1785:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+
+
+## git_transport_manager_references
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E git_transport|GitTransport|preflight 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit: 1
+
+
+## hmr_production_composition
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E HmrPlugin|@deepseek-ai/dsh-hmr|dsh_boot_hmr 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps rust/crates/boot/app-boot rust/crates/bundle
+exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: "@deepseek-ai/dsh-hmr",
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/bundle/base/oracle/cordis.patch.yml:29:      name: '@deepseek-ai/dsh-hmr'
+
+
+## overridden_application
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ChangeApplication::Overridden 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit: 1
+
+
+## management_required_bundle_guard
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ManagementRequired 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit: 0
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:379:                    entry.read_only_reason = Some(ReadOnlyReason::ManagementRequired);
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:593:                Some(ReadOnlyReason::ManagementRequired)
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:976:        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:980:                ManagementError::new(ManagementErrorCode::ManagementRequired),
+
+
+## config_ledger_dynamic_assignments
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ledger\.(bundles|rows|sections) 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/plugin_manager.rs
+exit: 1
+
+
+## package_resolution_refresh
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E refresh_packages|pluginPackages|package resolution 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit: 1
+

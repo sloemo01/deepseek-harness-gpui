@@ -1,0 +1,13 @@
+mkdir artifact dirs: 2026-11-29T06:35:24Z
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+git -C /Users/devin/repos/deepseek-harness show HEAD oracle row/icon sources into oracle/ tree
+python3 compare_icons.py
+python3 static_compare.py
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui; stat -f ... # 2026-11-29T06:39:28Z
+diff -u fleet45/rust-u165c-view.rs fleet46/rust-u165c-view.rs > u165c-diff-from-fleet45.txt
+diff -u fleet45/rust-generated-icons.rs fleet46/rust-generated-icons.rs > icons-diff-from-fleet45.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/crates/client/ui-workspace rust/crates/ui-prelude/src/generated/icons.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | sed -n integration ranges
+mkdir /tmp/dsh46-runtime-lock probes; never acquired; no process launched
+python3 result/evidence generation (artifact-only writes) # 2026-11-29T06:39:28Z

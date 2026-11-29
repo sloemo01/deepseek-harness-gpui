@@ -1,0 +1,64 @@
+--- rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:339-400 unused platform-neutral control-row observer @ 31fa71b4669701467269b310d760e99e69779a77 ---
+  339	pub fn control_row_needs_compact(measurement: &ControlRowMeasurement) -> bool {
+  340	    let available = measurement.row_width - measurement.padding_left - measurement.padding_right;
+  341	    let widths: Vec<f32> = measurement
+  342	        .child_widths
+  343	        .iter()
+  344	        .copied()
+  345	        .filter(|width| *width > 0.0)
+  346	        .collect();
+  347	    let needed: f32 =
+  348	        widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * measurement.column_gap;
+  349	    needed > available
+  350	}
+  351	
+  352	/// Native owner of the control-row observer state. Each resize, mutation, or
+  353	/// font-loading notification calls [`ControlRowObserver::measure`]
+  354	/// synchronously, matching `observeControlRow`; disposal stops later events.
+  355	pub struct ControlRowObserver {
+  356	    compact: bool,
+  357	    connected: bool,
+  358	}
+  359	
+  360	impl ControlRowObserver {
+  361	    pub fn observe(initial: &ControlRowMeasurement) -> Self {
+  362	        let mut observer = Self {
+  363	            compact: false,
+  364	            connected: true,
+  365	        };
+  366	        observer.measure(initial);
+  367	        observer
+  368	    }
+  369	
+  370	    /// Measure expanded demand. The host must clear its compact presentation
+  371	    /// before collecting `child_widths`, exactly as the DOM observer removes
+  372	    /// `data-model-compact` before measuring.
+  373	    pub fn measure(&mut self, measurement: &ControlRowMeasurement) -> bool {
+  374	        if self.connected {
+  375	            self.compact = control_row_needs_compact(measurement);
+  376	        }
+  377	        self.compact
+  378	    }
+  379	
+  380	    pub fn compact(&self) -> bool {
+  381	        self.compact
+  382	    }
+  383	
+  384	    pub fn disconnect(&mut self) {
+  385	        self.connected = false;
+  386	    }
+  387	
+  388	    pub fn connected(&self) -> bool {
+  389	        self.connected
+  390	    }
+  391	}
+  392	
+  393	/// Install the observer facade. In GPUI the host feeds resize/text/font layout
+  394	/// invalidations into the returned object; there is no DOM `ResizeObserver`.
+  395	pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {
+  396	    ControlRowObserver::observe(initial)
+  397	}
+  398	
+  399	/// Browser-compatible repair entry point. Native GPUI never mounts a Safari
+  400	/// textarea, so the exact behavior is represented by its invalidation plan.
+

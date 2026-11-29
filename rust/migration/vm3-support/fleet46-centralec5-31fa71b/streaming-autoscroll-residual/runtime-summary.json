@@ -1,0 +1,26 @@
+{
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "binary_verified_at": "2026-11-29T06:37:14Z",
+  "launch_at": "",
+  "launched": false,
+  "lock": "/tmp/dsh46-runtime-lock",
+  "lock_observations": [
+    {
+      "owner": "lane=bash-foreground-env-cwd pid=72089 acquired=2026-11-29T06:34:51Z",
+      "utc": "2026-11-29T06:36:02Z"
+    },
+    {
+      "owner": "lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z",
+      "utc": "2026-11-29T06:38:46Z"
+    },
+    {
+      "owner": "lane=right-sidebar-start-cards-residual pid=51054 acquired=2026-11-29T06:40:32Z",
+      "utc": "2026-11-29T06:40:49Z"
+    }
+  ],
+  "process_exit": null,
+  "runtime_result": "blocked-lock-contention-static-only",
+  "runtime_state_removed": true,
+  "screenshot_times": [],
+  "updated_at": "2026-11-29T06:40:57.344940Z"
+}

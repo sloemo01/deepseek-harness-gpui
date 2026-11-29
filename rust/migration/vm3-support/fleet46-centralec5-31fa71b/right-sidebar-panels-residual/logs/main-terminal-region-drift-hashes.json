@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-11-29T06:39:54.317615Z",
+  "regions": {
+    "integrated_terminal_branch": {
+      "fleet45_lines": [
+        15776,
+        16019
+      ],
+      "candidate_lines": [
+        15972,
+        16215
+      ],
+      "fleet45_sha256": "9de8c85f5558f9f1bb292e26f9b9792967c35935e05f772ff3b5c60a26a9c32e",
+      "candidate_sha256": "9de8c85f5558f9f1bb292e26f9b9792967c35935e05f772ff3b5c60a26a9c32e",
+      "byte_identical": true
+    },
+    "rightbar_dispatch_unknown_fallback": {
+      "fleet45_lines": [
+        16006,
+        16182
+      ],
+      "candidate_lines": [
+        16202,
+        16378
+      ],
+      "fleet45_sha256": "6986c577c1941087ca4c28d05abbc9cacf415061a72e45c1106295247f529a66",
+      "candidate_sha256": "6986c577c1941087ca4c28d05abbc9cacf415061a72e45c1106295247f529a66",
+      "byte_identical": true
+    },
+    "rightbar_width_terminal_default": {
+      "fleet45_lines": [
+        20535,
+        20540
+      ],
+      "candidate_lines": [
+        20667,
+        20672
+      ],
+      "fleet45_sha256": "d354eba166ba920fac3dcf25e22c5fbdd178491fea1f3fca83717bb6aba30abc",
+      "candidate_sha256": "4f11525d9219674cde1ec940cb77cb438c6bb7a8f8320e28daac9735b7a1ed32",
+      "byte_identical": false
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "classification": {
+    "composer-submit-draft-paste-D1": "residual",
+    "composer-submit-draft-paste-D2": "residual",
+    "composer-submit-draft-paste-D3": "residual"
+  },
+  "fixed": [],
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_utc": "2026-11-29T06:41:00.150490Z",
+  "mechanical_comparison": {
+    "evidence": "fleet45-to-candidate-relevant-diff.txt",
+    "lane_critical_files_changed": [
+      "rust/apps/dsh-gpui/src/main.rs"
+    ],
+    "relevant_main_diff_empty": true,
+    "unchanged_lane_critical_files": [
+      "rust/crates/ui-prelude/src/composer_view.rs",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/client/ui-core/src/composer/draft_state.rs",
+      "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+      "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs"
+    ]
+  },
+  "new": [],
+  "stale": []
+}

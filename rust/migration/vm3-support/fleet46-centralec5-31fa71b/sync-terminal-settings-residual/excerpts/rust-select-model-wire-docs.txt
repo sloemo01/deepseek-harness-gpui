@@ -1,0 +1,30 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | nl -ba | sed -n '2090,2118p'
+  2090	    /// No selection exists, so the effort row cannot apply.
+  2091	    Ignore,
+  2092	}
+  2093	
+  2094	/// Composer model-row semantics: picking the current route only closes. A
+  2095	/// different route submits provider/model with no effort field; the adapter's
+  2096	/// default is resolved host-side rather than pinned by the composer row.
+  2097	pub fn composer_model_decision(
+  2098	    current: Option<&ModelSelection>,
+  2099	    provider: &str,
+  2100	    model: &str,
+  2101	) -> ComposerSelectionDecision {
+  2102	    if current.is_some_and(|current| current.provider == provider && current.model == model) {
+  2103	        return ComposerSelectionDecision::CloseOnly;
+  2104	    }
+  2105	    ComposerSelectionDecision::Submit(ModelSelection {
+  2106	        provider: provider.into(),
+  2107	        model: model.into(),
+  2108	        reasoning_effort: None,
+  2109	    })
+  2110	}
+  2111	
+  2112	/// Composer effort-row semantics: the effective effort (explicit or adapter
+  2113	/// default) is the comparison value; a changed row submits the current route
+  2114	/// with the row's optional effort. `None` omits `reasoningEffort` on the wire.
+  2115	pub fn composer_effort_decision(
+  2116	    current: Option<&ModelSelection>,
+  2117	    effective: Option<&str>,
+  2118	    chosen: Option<&str>,

@@ -1,0 +1,61 @@
+  3095	        let default_model = AgentModelSelection {
+  3096	            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+  3097	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  3098	            model: std::env::var("DSH_BROWSER_MODEL")
+  3099	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  3100	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  3101	        };
+  3102	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  3103	            credentials.provider.clone(),
+  3104	        ));
+  3105	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  3106	        let tool_registry = Arc::new(ToolRegistry::new());
+  3107	        let jobs_service = Arc::new(
+  3108	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+  3109	                .map_err(|error| error.message)?,
+  3110	        );
+  3111	        jobs_service.bind_agents();
+  3112	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+  3113	        let bash_registration =
+  3114	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3115	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3116	            &tool_registry,
+  3117	            jobs_service.clone(),
+  3118	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3119	        )?;
+  3120	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3121	        let legacy_runtime = match &options.legacy_tools {
+  3122	            Some(tooling) => {
+  3123	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3124	            }
+  3125	            None => None,
+  3126	        };
+  3127	        // The session-title plane composes over the same live-agent registry
+  3128	        // the persistence runtime hands to the session host, so titles
+  3129	        // generate and stream for every agent the composition activates.
+  3130	        let title_plane = crate::title_plane::install_title_plane(
+  3131	            projections.as_ref(),
+  3132	            runtime.agents(),
+  3133	            api_key_resolver.clone(),
+  3134	        )?;
+  3135	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  3136	            title_plane.service(),
+  3137	            runtime.agents(),
+  3138	        ));
+  3139	        let (services, shared) = crate::command_plane::command_plane_services(
+  3140	            workspace.clone(),
+  3141	            projections.clone(),
+  3142	            settings.clone(),
+  3143	            api_key_resolver.clone(),
+  3144	            attachments,
+  3145	            runtime.clone(),
+  3146	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  3147	                tool_registry,
+  3148	                api_key_resolver,
+  3149	            ),
+  3150	            crate::command_plane::ComposedModelRoute {
+  3151	                provider: default_model.provider.clone(),
+  3152	                model: default_model.model.clone(),
+  3153	            },
+  3154	            cwd.clone(),
+  3155	            Some(titles),

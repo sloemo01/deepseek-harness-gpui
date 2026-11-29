@@ -1,0 +1,84 @@
+12070	    fn ensure_remote_access_follow(&mut self, client: &remote::HostUnaryClient) {
+12071	        if self.remote_access_started {
+12072	            return;
+12073	        }
+12074	        self.remote_access_started = true;
+12075	        let (uplink_tx, uplink_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+12076	        self.remote_access_uplink = Some(uplink_tx);
+12077	        let client = client.clone();
+12078	        let events = self.host_events.clone();
+12079	        self.runtime_handle.spawn(async move {
+12080	            let mut frames = remote::open_mux_stream::<
+12081	                dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+12082	                Value,
+12083	            >(
+12084	                client,
+12085	                "remoteAccess/follow",
+12086	                json!({}),
+12087	                dsh_api_terminal_controller::units::u004b::signal::CancelToken::new(),
+12088	                uplink_rx,
+12089	            );
+12090	            while let Some(result) = frames.recv().await {
+12091	                let result = result.and_then(|frame| {
+12092	                    serde_json::to_value(frame).map_err(|error| error.to_string())
+12093	                });
+12094	                if events
+12095	                    .send(HostEvent {
+12096	                        method: "remoteAccess/frame",
+12097	                        result,
+12098	                    })
+12099	                    .is_err()
+12100	                {
+12101	                    return;
+12102	                }
+12103	            }
+12104	            let _ = events.send(HostEvent {
+12105	                method: "remoteAccess/closed",
+12106	                result: Ok(Value::Null),
+12107	            });
+12108	        });
+12109	    }
+12110	
+12111	    fn refresh_composer_access(&mut self) {
+12112	        let access = self.remote_access_state.global("fileUploads/upload").get();
+12113	        self.composer_upload_denied = !access;
+12114	    }
+12115	
+12116	    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+12117	        let (client, session_id) = {
+12118	            let runtime = self.runtime.read(cx);
+12119	            match (&runtime.session_client, &runtime.active_session_id) {
+12120	                (Some(client), Some(session_id)) => {
+12121	                    (Some(client.clone()), Some(session_id.as_str().to_owned()))
+12122	                }
+12123	                _ => (None, None),
+12124	            }
+12125	        };
+12126	        let (Some(client), Some(session_id)) = (client, session_id) else {
+12127	            self.release_composer_attachments();
+12128	            return;
+12129	        };
+12130	        self.ensure_remote_access_follow(&client);
+12131	        self.refresh_composer_access();
+12132	        if self.composer_attachment_session.as_deref() != Some(session_id.as_str())
+12133	            && !self.composer_attachment_ids.is_empty()
+12134	        {
+12135	            self.release_composer_attachments();
+12136	        }
+12137	        if self.composer_controller.is_none() {
+12138	            let controller = ConversationController::new(
+12139	                dsh_client_ui_conversation::units::u119a::SnapshotStore::new(None),
+12140	                Some(Arc::new(GpuiFileUploadProvider::new(client))),
+12141	            );
+12142	            let tx = self.composer_upload_tx.clone();
+12143	            let subscription = controller.file_uploads().subscribe(move || {
+12144	                let _ = tx.send(());
+12145	            });
+12146	            self._composer_upload_subscription = Some(subscription);
+12147	            self.composer_controller = Some(controller);
+12148	        }
+12149	        if let Some(controller) = &self.composer_controller {
+12150	            self.composer_uploads = controller.file_uploads().snapshot();
+12151	        }
+12152	        self.composer_attachment_session = Some(session_id);
+12153	    }

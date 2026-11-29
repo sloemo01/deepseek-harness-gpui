@@ -1,0 +1,126 @@
+=== candidate 31fa71b4669701467269b310d760e99e69779a77 key excerpts (git show exact commit) ===
+--- main.rs:5026-5058 Submit handler fallback ---
+                    let trimmed = draft.trim();
+                    if this.execute_claimed_command(trimmed.to_owned(), cx) {
+                        return;
+                    }
+                    let command = trimmed
+                        .strip_prefix('/')
+                        .and_then(|line| line.split_whitespace().next())
+                        .and_then(|name| {
+                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+                            this.command_catalog
+                                .get(session_id.as_str())
+                                .and_then(|commands| resolve_native_command(name, commands))
+                                .cloned()
+                        });
+                    if let Some(command) = command {
+                        let bare = trimmed.find(char::is_whitespace).is_none();
+                        if bare && command.input.is_none() {
+                            if !this.composer_attachment_ids.is_empty() {
+                                let text = cx
+                                    .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+                                    .to_string();
+                                this.runtime.update(cx, |runtime, cx| {
+                                    runtime.error = Some(text);
+                                    cx.notify();
+                                });
+                                return;
+                            }
+                            this.execute_command_line(format!("/{}", command.name), true, cx);
+                            return;
+                        }
+                    }
+                    this.submit_composer_admission(draft.clone(), *mode, cx);
+                }
+--- main.rs:12331-12356 catalog load/failure caching ---
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+            return;
+        }
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+--- main.rs:12616-12637 execute_command_line discards Ok(bool) ---
+    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if clear_draft {
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
+            });
+        }
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = session.command(line).await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+--- main.rs:12674-12678 empty candidates return ---
+        }
+        let candidates = self.command_menu_candidates.borrow().clone();
+        if candidates.is_empty() {
+            return;
+        }
+--- main.rs:18884-18893 trigger detection GuardTier::Plain ---
+        let trigger_hit = detect_trigger(
+            &draft,
+            caret,
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        );
+        if let Some(hit) = &trigger_hit {
+            self.ensure_reference_menu(hit, cx);
+        } else {
+--- main.rs:19104-19110 facts command_menu_open/enter_claimed ---
+            command_menu_open: slash_trigger_open || reference_trigger_open,
+            enter_claimed: (slash_trigger_open
+                && !self.command_menu_candidates.borrow().is_empty()
+                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+                    !menu.loading
+                        && !menu.rows.is_empty()
+--- main.rs:13321-13325 overlay writes candidate cache ---
+        *self.command_menu_candidates.borrow_mut() = rows
+            .iter()
+            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+            .collect();
+        if self.command_menu_highlight >= rows.len() {
+--- main.rs:19211 composer.update publishes facts AFTER overlay construction (ordering evidence) ---
+        let stats_renderer = stats_pills_dock_slot_renderer(
+            activity,
+            usage,
+            self.composer_stats_open,
+            self.composer_stats_dispatch.clone(),
+        );
+        self.composer.update(cx, |bar, cx| {
+            bar.update(
+                InputBarProps {

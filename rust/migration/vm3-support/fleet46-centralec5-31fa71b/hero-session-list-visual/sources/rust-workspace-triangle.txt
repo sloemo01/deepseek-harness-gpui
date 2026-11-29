@@ -1,0 +1,43 @@
+# git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs lines 2000-2040
+
+ 2000	        };
+ 2001	        row = row.child(
+ 2002	            div()
+ 2003	                .relative()
+ 2004	                .flex()
+ 2005	                .flex_none()
+ 2006	                .w(px(16.0))
+ 2007	                .h(px(20.0))
+ 2008	                .items_center()
+ 2009	                .justify_center()
+ 2010	                .child(
+ 2011	                    div()
+ 2012	                        .group_hover(row_group, |style| style.invisible())
+ 2013	                        .child(icon(glyph).size(16.0).color(color)),
+ 2014	                )
+ 2015	                .child(
+ 2016	                    div()
+ 2017	                        .absolute()
+ 2018	                        .inset_0()
+ 2019	                        .flex()
+ 2020	                        .items_center()
+ 2021	                        .justify_center()
+ 2022	                        .invisible()
+ 2023	                        .text_color(p.alias_label_caption)
+ 2024	                        .group_hover(row_group, |style| style.visible())
+ 2025	                        .child(
+ 2026	                            svg()
+ 2027	                                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 2028	                                .size(px(16.0))
+ 2029	                                .with_transformation(Transformation::rotate(radians(
+ 2030	                                    if expanded { 90.0 } else { 0.0 },
+ 2031	                                ))),
+ 2032	                        ),
+ 2033	                ),
+ 2034	        );
+ 2035	        row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
+ 2036	        if let Some(workspace_id) = workspace_id.clone() {
+ 2037	            if can_reorder {
+ 2038	                let drag_workspace_id = workspace_id.clone();
+ 2039	                row = row.on_mouse_down(
+ 2040	                    MouseButton::Left,

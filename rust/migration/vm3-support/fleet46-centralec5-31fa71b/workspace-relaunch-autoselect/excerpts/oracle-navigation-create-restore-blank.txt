@@ -1,0 +1,61 @@
+   240	    return attempt
+   241	  }
+   242	
+   243	  /** Name the first reusable member blank; a requested preset also skips blanks listing another preset. */
+   244	  private createInWorkspace(workspace: WorkspaceView, options: Pick<StartSessionOptions, 'agentPreset'>): Promise<SessionId> {
+   245	    const archived = this.workspaces.list.getSnapshot().archivedSessionIds
+   246	    const sessions = this.sessions.list.getSnapshot()
+   247	    const blank = sessions.ids.find((id) => {
+   248	      const summary = sessions.byId[id]
+   249	      const listed = summary?.projectionValues?.agentPreset
+   250	      return summary !== undefined && summary.blank && summary.cwd === workspace.path
+   251	        && workspace.sessionIds.includes(id) && !archived.includes(id)
+   252	        && (options.agentPreset === undefined || typeof listed !== 'string' || listed === options.agentPreset)
+   253	    })
+   254	    return this.createNamed({
+   255	      workspaceId: workspace.workspaceId,
+   256	      ...(blank === undefined ? {} : { sessionId: blank }),
+   257	      ...(options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+   258	    })
+   259	  }
+   260	
+   261	  /**
+   262	   * Create through the Host. A named blank the Host declined may still read as
+   263	   * blank from stale cached list metadata, which hides it from the Session tree;
+   264	   * its projections are reloaded so the row reflects its log.
+   265	   */
+   266	  private async createNamed(request: {
+   267	    readonly workspaceId: WorkspaceId
+   268	    readonly sessionId?: SessionId
+   269	    readonly agentPreset?: string
+   270	  }): Promise<SessionId> {
+   271	    const sessionId = await this.sessions.create(request)
+   272	    const named = request.sessionId
+   273	    if (named !== undefined && named !== sessionId) {
+   274	      void this.sessions.refreshProjections(named).catch((reason: unknown) => {
+   275	        console.warn('declined blank Session projection reload failed:', reason)
+   276	      })
+   277	    }
+   278	    return sessionId
+   279	  }
+   280	
+   281	  /**
+   282	   * Reopen a saved blank Session under the preset its log recorded, or under
+   283	   * the Host default once that preset no longer activates. Listed values are
+   284	   * cached hints that can lag the log after an unclean Host exit, so the
+   285	   * Session's projections are reloaded before the preset is read; a Session
+   286	   * that still awaits a format migration reloads only those cached hints.
+   287	   */
+   288	  private async restoreBlank(workspaceId: WorkspaceId, sessionId: SessionId): Promise<SessionId> {
+   289	    await this.sessions.refreshProjections(sessionId)
+   290	    const recorded = this.sessions.list.getSnapshot().byId[sessionId]?.projectionValues?.agentPreset
+   291	    const request = { workspaceId, sessionId }
+   292	    if (typeof recorded !== 'string') return this.createNamed(request)
+   293	    try {
+   294	      return await this.createNamed({ ...request, agentPreset: recorded })
+   295	    } catch (error: unknown) {
+   296	      const code = sessionCreateErrorOf(error)?.rpcError.code
+   297	      if (code !== 'agent-preset/not-found' && code !== 'agent-preset/invalid') throw error
+   298	      return this.createNamed(request)
+   299	    }
+   300	  }

@@ -1,0 +1,41 @@
+{
+  "manifest_candidate_exact": true,
+  "built_at": "2026-11-29T06:28:47.371348+00:00",
+  "lock": "/tmp/dsh46-runtime-lock",
+  "attempts": [
+    {
+      "observed_at": "2026-11-29T06:35:34Z",
+      "result": "blocked",
+      "owner": "lane=bash-foreground-env-cwd pid=72089 acquired=2026-11-29T06:34:51Z",
+      "timestamp_basis": "mtime of lock-initial.txt"
+    },
+    {
+      "observed_after_owner_acquired_at": "2026-11-29T06:38:03Z",
+      "result": "blocked",
+      "owner": "lane=memory-payload-node-attribution pid=74244 acquired=2026-11-29T06:38:03Z",
+      "timestamp_basis": "owner file; shell output was not independently timestamped"
+    },
+    {
+      "observed_after_owner_acquired_at": "2026-11-29T06:40:12.423499Z",
+      "result": "blocked",
+      "owner": "lane=workspace-relaunch-autoselect pid=29087 acquired=2026-11-29T06:40:12.423499Z",
+      "timestamp_basis": "owner file; shell output was not independently timestamped"
+    },
+    {
+      "observed_at": "2026-11-29T06:41:38Z",
+      "result": "blocked",
+      "owner": "lane=settings-chat-effects-popovers pid=21774 acquired=2026-11-29T06:41:27Z",
+      "timestamp_basis": "exact date printed immediately before atomic mkdir"
+    },
+    {
+      "observed_at": "2026-11-29T06:42:41Z",
+      "result": "blocked",
+      "owner": "lane=stop-click-cancel-residual pid=87761 acquired_at=2026-11-29T06:42:30.526420Z",
+      "timestamp_basis": "exact date printed immediately before atomic mkdir"
+    }
+  ],
+  "runtime_launched": false,
+  "screenshot_taken": false,
+  "policy": "never stole another lane lock; no dsh/dsh-gpui process launched; conclusions are exact-source and mechanical oracle evidence",
+  "note": "Manifest was present, exact, fresh, and hash/size verified. Runtime interaction was not required to establish the static defects; serialized GUI access remained contended during validation."
+}

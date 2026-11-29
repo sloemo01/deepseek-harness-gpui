@@ -1,0 +1,418 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..5cf44c027 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -283,0 +284,7 @@ use dsh_client_ui_skill::units::u154c::row::{
++use dsh_client_ui_subagent::units::u156a::{
++    Activity as SubagentActivity, CatalogActions, CatalogRow as SubagentCatalogRow,
++    Catalogs as SubagentCatalogs, FormatStatus as SubagentFormatStatus,
++    ProjectionState as SubagentProjectionState, SessionOrigin as SubagentSessionOrigin,
++    SessionSummary as SubagentPanelSessionSummary, SubagentCatalogSnapshot, SubagentCopy,
++    SubagentMode, SubagentsSectionView, Summaries as SubagentSummaries,
++};
+@@ -4282,0 +4290,148 @@ struct RightTabDrag {
++fn native_subagent_mode(value: Option<&str>) -> SubagentMode {
++    match value {
++        Some("one-shot") => SubagentMode::OneShot,
++        Some("external") => SubagentMode::External,
++        Some("continuable") => SubagentMode::Continuable,
++        _ => SubagentMode::Unknown,
++    }
++}
++
++fn native_subagent_projection_state(state: api::ProjectionLoadState) -> SubagentProjectionState {
++    match state {
++        api::ProjectionLoadState::Idle => SubagentProjectionState::Idle,
++        api::ProjectionLoadState::Loading => SubagentProjectionState::Loading,
++        api::ProjectionLoadState::Ready => SubagentProjectionState::Ready,
++        api::ProjectionLoadState::MigrationRequired => SubagentProjectionState::MigrationRequired,
++        api::ProjectionLoadState::Error => SubagentProjectionState::Error,
++    }
++}
++
++fn native_subagent_catalogs_and_summaries(
++    list: &api::SessionListState,
++) -> (SubagentCatalogs, SubagentSummaries) {
++    let summaries: SubagentSummaries = list
++        .by_id
++        .iter()
++        .map(|(id, summary)| {
++            let projections = summary.projection_values.clone().unwrap_or_default();
++            let token_usage = projections
++                .get("tokenUsage")
++                .and_then(Value::as_object)
++                .map(|usage| dsh_client_ui_subagent::units::u156a::TokenUsage {
++                    uncached_input_tokens: usage
++                        .get("uncachedInputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    output_tokens: usage
++                        .get("outputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_read_tokens: usage
++                        .get("cacheReadTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_write_tokens: usage
++                        .get("cacheWriteTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                });
++            let subagent_timing = projections
++                .get("subagentTiming")
++                .and_then(Value::as_object)
++                .map(
++                    |timing| dsh_client_ui_subagent::units::u156a::SubagentTiming {
++                        settled_ms: timing.get("settledMs").and_then(Value::as_i64).unwrap_or(0),
++                        active: timing.get("active").and_then(Value::as_object).and_then(
++                            |active| {
++                                Some(dsh_client_ui_subagent::units::u156a::ActiveTurnTiming {
++                                    since: active.get("since").and_then(Value::as_i64)?,
++                                    through: active.get("through").and_then(Value::as_i64)?,
++                                })
++                            },
++                        ),
++                        last_turn_completed: timing
++                            .get("lastTurnCompleted")
++                            .and_then(Value::as_bool),
++                    },
++                );
++            (
++                id.as_str().to_owned(),
++                SubagentPanelSessionSummary {
++                    id: id.as_str().to_owned(),
++                    title: summary.title.clone(),
++                    updated_at: summary.updated_at,
++                    running: summary.running,
++                    format_status: summary.format_status.map(|status| match status {
++                        api::SessionFormatStatus::Current => SubagentFormatStatus::Current,
++                        api::SessionFormatStatus::MigrationRequired => {
++                            SubagentFormatStatus::MigrationRequired
++                        }
++                    }),
++                    parent_id: summary.parent_id.as_ref().map(|id| id.as_str().to_owned()),
++                    origin: summary.origin.map(|_| SubagentSessionOrigin::Subagent),
++                    projection_values: dsh_client_ui_subagent::units::u156a::SummaryProjections {
++                        token_usage,
++                        subagent_timing,
++                    },
++                },
++            )
++        })
++        .collect();
++    let catalogs: SubagentCatalogs = list
++        .projections_by_session
++        .iter()
++        .map(|(parent, projection)| {
++            let entries = projection
++                .values
++                .get("subagentCatalog")
++                .and_then(Value::as_array)
++                .map(|rows| {
++                    rows.iter()
++                        .filter_map(|row| {
++                            let object = row.as_object()?;
++                            let id = object.get("id").and_then(Value::as_str)?.to_owned();
++                            let activity =
++                                if summaries.get(&id).is_some_and(|summary| summary.running) {
++                                    SubagentActivity::Running
++                                } else {
++                                    SubagentActivity::Inactive
++                                };
++                            Some(SubagentCatalogRow {
++                                id,
++                                created_at: object
++                                    .get("createdAt")
++                                    .and_then(Value::as_i64)
++                                    .unwrap_or(0),
++                                mode: native_subagent_mode(
++                                    object.get("mode").and_then(Value::as_str),
++                                ),
++                                label: object
++                                    .get("label")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                name: object
++                                    .get("name")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                activity,
++                            })
++                        })
++                        .collect()
++                })
++                .unwrap_or_default();
++            (
++                parent.as_str().to_owned(),
++                SubagentCatalogSnapshot {
++                    state: native_subagent_projection_state(projection.state),
++                    error: projection
++                        .error
++                        .as_ref()
++                        .map(|error| format!("{}: {}", error.code, error.message)),
++                    entries,
++                },
++            )
++        })
++        .collect();
++    (catalogs, summaries)
++}
++
+@@ -4533,0 +4689 @@ struct HarnessShell {
++    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+@@ -6070,0 +6227 @@ impl HarnessShell {
++            session_panel_subagents: None,
+@@ -6409 +6566 @@ impl HarnessShell {
+-        self.settings_values.insert(ns, value.clone());
++        self.settings_values.insert(ns.clone(), value.clone());
+@@ -6415,0 +6573,39 @@ impl HarnessShell {
++        if ns == "locale" {
++            let preference = self
++                .setting("locale", "preference")
++                .and_then(Value::as_str)
++                .map(str::to_owned);
++            if let Some(preference) = preference
++                && let Some(locale) = Locale::ALL
++                    .iter()
++                    .copied()
++                    .find(|locale| locale.code() == preference)
++            {
++                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
++                self.adopt_locale_preference(cx);
++            }
++        }
++        if ns == "ui-theme" {
++            let theme_value = value.get("value").cloned().unwrap_or_else(|| json!({}));
++            if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
++                self.theme_runtime.adopt(section);
++                let snapshot = self.theme_runtime.snapshot();
++                self.theme_snapshot = snapshot.clone();
++                self.apply_theme_snapshot(&snapshot, cx);
++            }
++        }
++        if ns == "ui-conversation" {
++            let behavior = self
++                .setting("ui-conversation", "busyEnter")
++                .and_then(Value::as_str)
++                .and_then(|behavior| match behavior {
++                    "steer" => Some(InputSubmitMode::Steer),
++                    "queue" => Some(InputSubmitMode::Queue),
++                    _ => None,
++                });
++            if let Some(behavior) = behavior {
++                self.enter_behavior_row.update(cx, |row, cx| {
++                    row.sync(behavior, cx);
++                });
++            }
++        }
+@@ -16710,4 +16905,0 @@ impl HarnessShell {
+-                NewFile,
+-                NewFolder,
+-                Rename,
+-                Delete,
+@@ -16753,6 +16944,0 @@ impl HarnessShell {
+-            items.extend([
+-                (5, "New file".to_owned(), FileMenuAction::NewFile),
+-                (6, "New folder".to_owned(), FileMenuAction::NewFolder),
+-                (7, "Rename".to_owned(), FileMenuAction::Rename),
+-                (8, "Delete".to_owned(), FileMenuAction::Delete),
+-            ]);
+@@ -16813,32 +16998,0 @@ impl HarnessShell {
+-                                FileMenuAction::NewFile | FileMenuAction::NewFolder => {
+-                                    let base = if directory {
+-                                        menu_path.clone()
+-                                    } else {
+-                                        menu_path
+-                                            .rsplit_once('/')
+-                                            .map(|(parent, _)| parent.to_string())
+-                                            .unwrap_or_default()
+-                                    };
+-                                    let kind = if matches!(action, FileMenuAction::NewFile) {
+-                                        FileOperationKind::NewFile
+-                                    } else {
+-                                        FileOperationKind::NewFolder
+-                                    };
+-                                    this.begin_file_operation_at(kind, base, window, cx);
+-                                }
+-                                FileMenuAction::Rename => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Rename,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+-                                FileMenuAction::Delete => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Delete,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+@@ -18449 +18602,0 @@ impl HarnessShell {
+-        let selected = self.selected_file.is_some();
+@@ -18456,28 +18608,0 @@ impl HarnessShell {
+-            .child(
+-                action_button("workspace-new-file", "New file", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFile, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-new-folder", "New folder", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFolder, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-rename", "Rename", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Rename, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-delete", "Delete", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Delete, window, cx)
+-                    },
+-                )),
+-            )
+@@ -18493,44 +18617,0 @@ impl HarnessShell {
+-        let operation_editor = self.operation.as_ref().map(|operation| {
+-            let kind = match operation.kind {
+-                FileOperationKind::NewFile => "New file",
+-                FileOperationKind::NewFolder => "New folder",
+-                FileOperationKind::Rename => "Rename",
+-                FileOperationKind::Delete => "Delete (Enter confirms)",
+-            };
+-            div()
+-                .flex()
+-                .items_center()
+-                .gap(px(6.0))
+-                .mx(px(8.0))
+-                .mb(px(6.0))
+-                .px(px(7.0))
+-                .py(px(5.0))
+-                .rounded(px(radius::SM))
+-                .bg(p.specific_input_major)
+-                .track_focus(&self.operation_focus)
+-                .on_key_down(cx.listener(Self::file_operation_key))
+-                .on_mouse_down(
+-                    MouseButton::Left,
+-                    cx.listener(|this, _, window, _| {
+-                        window.focus(&this.operation_focus);
+-                    }),
+-                )
+-                .child(
+-                    div()
+-                        .text_size(px(11.0))
+-                        .text_color(p.alias_label_secondary)
+-                        .child(kind),
+-                )
+-                .child(
+-                    div()
+-                        .flex_1()
+-                        .min_w_0()
+-                        .text_size(px(12.0))
+-                        .text_color(p.alias_label_primary)
+-                        .child(if operation.draft.is_empty() {
+-                            SharedString::from("type name/path")
+-                        } else {
+-                            SharedString::from(operation.draft.clone())
+-                        }),
+-                )
+-        });
+@@ -18580,6 +18660,0 @@ impl HarnessShell {
+-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+-                style.bg(p.alias_state_business_tertiary)
+-            })
+-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+-                this.import_external_paths(paths.paths(), cx)
+-            }))
+@@ -18619 +18693,0 @@ impl HarnessShell {
+-            .children(operation_editor)
+@@ -18634 +18708 @@ impl HarnessShell {
+-                        "Drop files here to import them."
++                        ""
+@@ -20412,0 +20487,67 @@ impl HarnessShell {
++            let mut sections = vec![
++                dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                    entry,
++                    actions: None,
++                    body: Some(row),
++                },
++            ];
++            if let Some(list) = self
++                .runtime
++                .read(cx)
++                .sessions
++                .as_ref()
++                .map(|sessions| sessions.list_snapshot())
++            {
++                let (catalogs, summaries) = native_subagent_catalogs_and_summaries(&list);
++                let shell = cx.entity().downgrade();
++                let open_child: dsh_client_ui_subagent::units::u156a::AddressAction =
++                    Rc::new(move |address, _, app| {
++                        let child = api::SessionId::from(address.child_session_id.clone());
++                        if let Some(entity) = shell.upgrade() {
++                            let _ = entity.update(app, |this, cx| {
++                                this.open_session_or_archived_notice(child.as_str(), cx);
++                            });
++                        }
++                    });
++                let actions = CatalogActions {
++                    open_child: open_child.clone(),
++                    open_child_aside: open_child,
++                    prepare_level: Rc::new(|_, _, _| {}),
++                    on_opened: Rc::new(|_, _| {}),
++                };
++                let section = match self.session_panel_subagents.as_ref() {
++                    Some((mounted_session, section)) if *mounted_session == session_key => {
++                        section.clone()
++                    }
++                    _ => {
++                        let section = cx.new(|cx| {
++                            SubagentsSectionView::new(
++                                session_key.clone(),
++                                SubagentCopy::new(cx.global::<Catalog>().locale()),
++                                actions,
++                                None,
++                                cx,
++                            )
++                        });
++                        self.session_panel_subagents = Some((session_key.clone(), section.clone()));
++                        section
++                    }
++                };
++                section.update(cx, |section, cx| {
++                    section.set_data(catalogs, summaries, cx);
++                    section.set_reduced_motion(false, cx);
++                });
++                sections.push(
++                    dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                        entry: SessionPanelSectionEntry {
++                            id: "subagents".to_owned(),
++                            label: SubagentCopy::new(cx.global::<Catalog>().locale())
++                                .t("section.title")
++                                .to_string(),
++                            order: 10,
++                        },
++                        actions: None,
++                        body: Some(section.into_any_element()),
++                    },
++                );
++            }
+@@ -20416,7 +20557 @@ impl HarnessShell {
+-                    sections: vec![
+-                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+-                            entry,
+-                            actions: None,
+-                            body: Some(row),
+-                        },
+-                    ],
++                    sections,

@@ -1,0 +1,75 @@
+=== oracle excerpts (deepseek-harness HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96) ===
+--- service.ts:344 strong wait ---
+      if (envelope.attachments > 0 && contribution.ui.kind !== 'action') refuseAttachments()
+      this.invoke(typedName, contribution.ui, session, { via: 'enter', token })
+      return 'handled'
+    }
+    await this.directory.ensureReady(session.sessionId, signal)
+    const desc = this.directory.resolve(session.sessionId, typedName)
+    if (desc === undefined) return undefined
+    const name = desc.name
+    const canonical = `/${name}${trimmed.slice(token.length)}`
+--- facade.ts:96-108 guardOf/frozen ---
+/** Guard tier from the machine phase. */
+function guardOf(phase: InputState['phase']): 'plain' | 'claimed' | 'frozen' {
+  switch (phase) {
+    case 'plain': return 'plain'
+    case 'claimed': return 'claimed'
+    default: return 'frozen' // adjudicating / submitting / sending
+  }
+}
+
+/** Whether an attempt owns the draft: the editor and attachments are read-only until it settles. */
+function frozen(phase: InputState['phase']): boolean {
+  return phase === 'adjudicating' || phase === 'submitting' || phase === 'sending'
+}
+--- facade.ts:259 guard passed to trigger detection ---
+    }
+    const caret = this.projection.caret
+    if (caret !== null) {
+      this.deps.inputTriggers?.()?.track(
+        this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev,
+      )
+    }
+  }
+--- machine.ts:137-152 frozen in-flight enter handling ---
+
+  private onEnter(ev: Extract<InputEvent, { type: 'enter' }>): readonly InputEffect[] {
+    if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []
+    const { mode, draft, occurrences, quotes, attachmentIds, submission } = ev
+    if (this.phase === 'claimed' && this.claim !== undefined) {
+      const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+      this.phase = 'submitting'
+      return [{ type: 'begin-submit', attempt, claim: this.claim, args: argsAfter(draft, this.claim.token) }]
+    }
+    const trimmed = draft.trim()
+    if (trimmed === '' && attachmentIds.length === 0 && ev.allowEmpty !== true) return []
+    const attempt = this.beginAttempt(mode, draft, occurrences, quotes, attachmentIds, submission)
+    if (trimmed.startsWith('/')) {
+      this.phase = 'adjudicating'
+      return [{ type: 'adjudicate', attempt, draft }]
+    }
+--- menu.ts:77-80 auto-close condition ---
+/** True when every group is ready with zero items (the auto-close condition). */
+const allReadyEmpty = (groups: MenuState['groups']): boolean =>
+  groups.every(g => g.status === 'ready' && g.items.length === 0)
+
+--- service.ts:460-477 runDetached admission failure notice ---
+  /**
+   * Fire-and-forget execute for the internal ('handled') paths. Outcomes are
+   * NOT surfaced here: the host executor durably logs the command lifecycle
+   * (`command/run`/`command/done`), and the mux-broadcast events render as a
+   * persistent flow node on every tab. Only an admission failure — which never
+   * entered a handler and therefore never logged — falls back to the composer
+   * notice as immediate feedback.
+   */
+  private runDetached(desc: CommandDescriptor, session: ClientSessionContext, line: string): void {
+    void this.execute(session, line).then(
+      (outcome) => {
+        // matched:false maps to an error outcome with no logged lifecycle.
+        if (outcome.kind === 'error') this.noticeFor(session.sessionId, 'error', outcome.text ?? `/${desc.name} failed`)
+      },
+      (error: unknown) => {
+        this.noticeFor(session.sessionId, 'error', error instanceof Error ? error.message : String(error))
+      },
+    )

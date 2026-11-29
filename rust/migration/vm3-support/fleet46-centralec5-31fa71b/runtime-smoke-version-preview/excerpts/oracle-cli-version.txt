@@ -1,0 +1,32 @@
+=== apps/cli/src/bin.ts lines 26-30 ===
+    26	export async function runCli(options: RunCliOptions = {}): Promise<void> {
+    27	  const version = getDshRuntimeVersion()
+    28	  const { manageDesktopProfile, ...profileOptions } = options
+    29	  const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
+    30	
+
+=== apps/cli/src/args.ts lines 146-155 ===
+   146	export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
+   147	  const first = argv[0]
+   148	  let resolved: DshInvocation | undefined
+   149	  // Annotated, not inferred: the actions below call back into `program`, and an
+   150	  // inferred type would be circular through its own chain.
+   151	  const program: Command = new Command()
+   152	  program
+   153	    .name('dsh')
+   154	    .version(version, '-V, --version', 'output the version number')
+   155	    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
+
+=== packages/boot/app-boot/src/plugin-compatibility.ts lines 44-48 ===
+    44	export function getDshRuntimeVersion(): string {
+    45	  // The executable's virtual filesystem intercepts string paths, not URL arguments.
+    46	  const filename = fileURLToPath(new URL('../package.json', import.meta.url))
+    47	  const manifest = objectOf(JSON.parse(fs.readFileSync(filename, 'utf8')), 'app-boot package.json')
+    48	  return runtimeVersionOf(Object.hasOwn(manifest, 'version') ? manifest.version : undefined)
+
+=== packages/boot/app-boot/package.json lines 1-5 ===
+     1	{
+     2	  "name": "@deepseek-ai/dsh-app-boot",
+     3	  "description": "Shared boot glue for the app bins: .env loading, fail-loud Loader guards, snapshot-aware config resolution, and the Loader boot sequence",
+     4	  "version": "0.2.3-alpha.2",
+     5	  "publishConfig": {

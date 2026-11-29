@@ -1,0 +1,92 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '6788,6878p'
+  6788	        let locale = cx.global::<Catalog>().locale();
+  6789	        self.model_picker.update(cx, |picker, cx| {
+  6790	            picker.project(state, locked, locale, cx);
+  6791	        });
+  6792	    }
+  6793	
+  6794	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+  6795	        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+  6796	            return;
+  6797	        }
+  6798	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+  6799	        let generation = self.model_catalog_generation;
+  6800	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+  6801	        self.model_catalog_error = None;
+  6802	        let bridge = self.host_bridge.clone();
+  6803	        cx.spawn(async move |entity, cx| {
+  6804	            let result = bridge
+  6805	                .rpc_local_object("session/modelCatalog", json!({}))
+  6806	                .await
+  6807	                .map_err(|error| format!("{}: {}", error.code, error.message))
+  6808	                .and_then(|value| {
+  6809	                    serde_json::from_value::<ModelCatalog>(value)
+  6810	                        .map_err(|error| format!("invalid model catalog: {error}"))
+  6811	                });
+  6812	            let _ = entity.update(cx, |this, cx| {
+  6813	                if generation != this.model_catalog_generation {
+  6814	                    return;
+  6815	                }
+  6816	                match result {
+  6817	                    Ok(catalog) => {
+  6818	                        this.model_catalog = Some(catalog);
+  6819	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+  6820	                        this.model_catalog_error = None;
+  6821	                    }
+  6822	                    Err(error) => {
+  6823	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+  6824	                        this.model_catalog_error = Some(error);
+  6825	                    }
+  6826	                }
+  6827	                this.project_model_picker(false, cx);
+  6828	                cx.notify();
+  6829	            });
+  6830	        })
+  6831	        .detach();
+  6832	    }
+  6833	
+  6834	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+  6835	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+  6836	            return;
+  6837	        };
+  6838	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+  6839	        let generation = self.model_selection_generation;
+  6840	        self.model_selection_pending = Some(selection.clone());
+  6841	        self.project_model_picker(false, cx);
+  6842	        let bridge = self.host_bridge.clone();
+  6843	        cx.spawn(async move |entity, cx| {
+  6844	            let result = bridge
+  6845	                .rpc_local_object(
+  6846	                    "session/selectModel",
+  6847	                    json!({
+  6848	                        "sessionId": session_id.as_str(),
+  6849	                        "provider": selection.provider,
+  6850	                        "model": selection.model,
+  6851	                        "reasoningEffort": selection.reasoning_effort,
+  6852	                    }),
+  6853	                )
+  6854	                .await
+  6855	                .map_err(|error| format!("{}: {}", error.code, error.message));
+  6856	            let _ = entity.update(cx, |this, cx| {
+  6857	                if generation != this.model_selection_generation {
+  6858	                    return;
+  6859	                }
+  6860	                this.model_selection_pending = None;
+  6861	                if let Err(error) = result {
+  6862	                    this.model_catalog_error = Some(error);
+  6863	                } else {
+  6864	                    this.model_catalog_error = None;
+  6865	                }
+  6866	                this.project_model_picker(false, cx);
+  6867	                cx.notify();
+  6868	            });
+  6869	        })
+  6870	        .detach();
+  6871	    }
+  6872	
+  6873	    fn select_session_permission_preset(
+  6874	        &mut self,
+  6875	        mutation: PermissionMutation,
+  6876	        cx: &mut Context<Self>,
+  6877	    ) {
+  6878	        let Some(session) = self.runtime.read(cx).session.clone() else {

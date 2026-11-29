@@ -1,0 +1,44 @@
+{
+  "captured_at": "2026-11-29T06:40:32.094101Z",
+  "files": [
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-48e557ea-596a-4777-8031-c39784aa01eb/session.lock",
+      "size": 0
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-48e557ea-596a-4777-8031-c39784aa01eb/session.v4.jsonl.zstd",
+      "size": 180
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-855bc395-d488-4564-8688-3f6bf05420d2/session.lock",
+      "size": 0
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-855bc395-d488-4564-8688-3f6bf05420d2/session.v4.jsonl.zstd",
+      "size": 182
+    },
+    {
+      "path": "settings.json",
+      "size": 1646
+    },
+    {
+      "path": "workspace/global.json",
+      "size": 211
+    },
+    {
+      "path": "workspace/records/8f4fd9c4-4188-4b76-b3d2-6da4dd805be8.json",
+      "size": 317
+    }
+  ],
+  "round": "round2-before-quit",
+  "selection": {
+    "exists": true,
+    "parsed": {
+      "sessionId": "session-855bc395-d488-4564-8688-3f6bf05420d2"
+    },
+    "path": "/tmp/dsh46-workspace-relaunch-autoselect-runtime/instance/client-local-storage.json",
+    "raw": {
+      "dsh.sessions.current": "{\"sessionId\":\"session-855bc395-d488-4564-8688-3f6bf05420d2\"}"
+    }
+  }
+}

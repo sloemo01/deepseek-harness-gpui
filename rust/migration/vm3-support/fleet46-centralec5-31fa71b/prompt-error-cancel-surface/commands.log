@@ -1,0 +1,27 @@
+# Exact validation commands (repo paths abbreviated only in comments; executed commands in static-grep.log are literal)
+# All candidate source inspection used git show/git grep/git diff at exact commit 31fa71b4669701467269b310d760e99e69779a77. No checkout switch.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+python3 <sha256/size/mtime verification script recorded in logs/binary-verification.json>
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%D%n%s' 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor ec5e99a5d 31fa71b4669701467269b310d760e99e69779a77
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|PromptError|promptError' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'toast: None|notice: None|runtime\.error|Row::Error|cancel' 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:<path> | nl -ba | sed -n <recorded excerpt ranges>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/api/session-controller/src/units/u003/wire.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs | grep -E '^[+-].*(toast: None|runtime\.error = Some\(failure\)|transcript_rows\.push\(Row::Error|fn cancel_active_session)'
+git -C /Users/devin/repos/deepseek-harness-gpui show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | grep -n -E 'timer|fade|dismiss|onDone|on_done|set_timeout'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx | sed -n '60,150p;425,455p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Toast.tsx | sed -n '1,115p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts | sed -n '250,275p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts | sed -n '360,400p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/tests/session.client.spec.ts | sed -n '905,930p;1140,1160p;1305,1320p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/input-bar.client.spec.tsx | sed -n '2115,2140p'
+if [ -d /tmp/dsh46-runtime-lock ]; then ls -la /tmp/dsh46-runtime-lock; cat /tmp/dsh46-runtime-lock/owner; fi
+
+# No cargo builds, tests, dependency installs, commits, pushes, branch switches, product edits, or runtime app launches were performed.
+
+rm -f /tmp/pe_facts.txt /tmp/pe_transcript.txt
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/prompt-error-cancel-surface -type f -size +1M -print

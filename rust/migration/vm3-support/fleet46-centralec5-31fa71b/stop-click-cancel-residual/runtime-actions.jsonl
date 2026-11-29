@@ -1,0 +1,8 @@
+{"action": "runtime_script_start", "key_present": true, "utc": "2026-11-29T06:42:03.957308Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T06:28:47.371348+00:00", "utc": "2026-11-29T06:42:04.022404Z"}
+{"action": "lock_acquired", "pid": 87761, "utc": "2026-11-29T06:42:30.540941Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet46-runtime/dsh-gpui", "launch_utc": "2026-11-29T06:42:30.543845Z", "utc": "2026-11-29T06:42:30.543899Z"}
+{"action": "launched", "pid": 96103, "utc": "2026-11-29T06:42:30.547795Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T06:42:52.732859Z"}
+{"action": "screenshot", "bytes": 72692, "file": "01-initial.png", "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2", "utc": "2026-11-29T06:42:56.171251Z", "window": [160, 190, 1280, 820], "window_id": "572"}
+{"action": "click", "label": "mouse-delivery-check-trajectory-tab", "rx": 0.336, "ry": 0.071, "utc": "2026-11-29T06:42:56.171409Z", "x": 590, "y": 248}

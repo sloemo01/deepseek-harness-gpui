@@ -1,0 +1,19 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 20250-20267
+20250	                    }
+20251	                    if let Some((skill_entity, depth)) =
+20252	                        skill_row_entities.get(index).cloned().flatten()
+20253	                    {
+20254	                        div()
+20255	                            .pl(px((depth as f32) * 16.0))
+20256	                            .child(skill_entity)
+20257	                            .into_any_element()
+20258	                    } else {
+20259	                        render_row_with_interactions(
+20260	                            &transcript_rows[index],
+20261	                            compaction_bindings[index].as_ref(),
+20262	                            turn_tail_interaction.as_ref(),
+20263	                            system_prompt_interaction.as_ref(),
+20264	                            process_interaction.as_ref(),
+20265	                            cx,
+20266	                        )
+20267	                    }

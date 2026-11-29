@@ -1,0 +1,10 @@
+## rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:44-52
+44: ];
+45: 
+46: pub const EN: &[(&str, &str)] = &[
+47:     ("type.label", "Browser"),
+48:     ("guide.title", "Browser"),
+49:     ("guide.description", "Browse web pages"),
+50:     ("shortcut.noSession", "Open a session first"),
+51:     ("address.placeholder", "Enter an HTTP(S) address"),
+52:     ("address.changed", "URL changed"),

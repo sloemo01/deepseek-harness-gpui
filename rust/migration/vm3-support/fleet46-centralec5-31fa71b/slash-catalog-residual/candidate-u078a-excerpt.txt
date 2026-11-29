@@ -1,0 +1,71 @@
+   130	struct PreparedKeys {
+   131	    fuzzy: Vec<PreparedName>,
+   132	    substring: Vec<String>,
+   133	}
+   134	
+   135	#[derive(Debug, Clone, Copy)]
+   136	struct Term<'a> {
+   137	    stripped: &'a str,
+   138	    folded: &'a str,
+   139	}
+   140	
+   141	/// Approximate the oracle fuzzysort ranking with sequence alignment. The exact
+   142	/// numeric score is implementation-private; externally meaningful behavior is
+   143	/// the tier ordering and relative preference for contiguous word-start hits.
+   144	fn alignment_score(term: &[char], target: &[char], target_stripped: &[char]) -> Option<f64> {
+   145	    // Dynamic programming over suffix positions. Matches prefer consecutive
+   146	    // alignment, target word starts, and early positions; skipped target chars
+   147	    // cost a small amount. No-match states remain `NEG`.
+   148	    const NEG: f64 = -1.0e100;
+   149	    let mut previous = vec![NEG; target.len() + 1];
+   150	    for (ti, tc) in target.iter().enumerate() {
+   151	        if *tc == term[0] {
+   152	            let mut score = 1.0;
+   153	            if word_start(target_stripped, ti) {
+   154	                score += 2.0;
+   155	            }
+   156	            previous[ti + 1] = score;
+   157	        }
+   158	    }
+   159	    for (term_index, qc) in term.iter().enumerate().skip(1) {
+   160	        let mut current = vec![NEG; target.len() + 1];
+   161	        let mut best_before = NEG;
+   162	        for (ti, tc) in target.iter().enumerate() {
+   163	            best_before = best_before.max(previous[ti]);
+   164	            if *tc != *qc || best_before <= NEG / 2.0 {
+   165	                continue;
+   166	            }
+   167	            let mut score = best_before + 1.0;
+   168	            if previous[ti] > NEG / 2.0 {
+   169	                // Consecutive target positions.
+   170	                score += 2.0;
+   171	            }
+   172	            if word_start(target_stripped, ti) {
+   173	                score += 1.5;
+   174	            }
+   175	            let gap = ti.saturating_sub(term_index);
+   176	            score -= gap as f64 * 0.025;
+   177	            current[ti + 1] = score;
+   178	        }
+   179	        previous = current;
+   180	    }
+   181	    let best = previous.into_iter().fold(NEG, f64::max);
+   182	    if best <= NEG / 2.0 {
+   183	        None
+   184	    } else {
+   185	        // Bound to the oracle's [0,1) contribution range while preserving order.
+   186	        Some((best / (best + 20.0)).min(0.99))
+   187	    }
+   188	}
+   189	
+   190	fn fuzzy_name_score(term: Term<'_>, name: &PreparedName) -> Option<f64> {
+   191	    let term_folded = chars(term.folded);
+   192	    let name_folded = chars(&name.folded);
+   193	    if !in_order(&term_folded, &name_folded) {
+   194	        return None;
+   195	    }
+   196	    let stripped_chars = chars(&name.stripped);
+   197	    let folded_chars = chars(&name.folded);
+   198	    let first = term_folded.first().copied()?;
+   199	    let mut best = None;
+   200	    for start in name.starts() {

@@ -1,0 +1,14 @@
+$ git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-model-selection/src/client/ModelSelect.tsx | nl -ba | sed -n '426,438p'
+   426	  const chooseEffort = (effort: string | undefined): void => {
+   427	    if (state.current === null) return
+   428	    if (effectiveEffort === effort) {
+   429	      closeAfterSelection()
+   430	      return
+   431	    }
+   432	    const selection: ModelSelection = {
+   433	      provider: state.current.provider,
+   434	      model: state.current.model,
+   435	      ...effort === undefined ? {} : { reasoningEffort: effort },
+   436	    }
+   437	    submit(selection)
+   438	  }

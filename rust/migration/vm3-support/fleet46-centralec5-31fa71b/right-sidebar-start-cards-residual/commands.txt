@@ -1,0 +1,45 @@
+# Exact command record — lane right-sidebar-start-cards-residual
+
+All validation used immutable candidate source through `git show 31fa71b4669701467269b310d760e99e69779a77:<path>` or the manifest-verified fleet46 binary. No product source was edited.
+
+## Artifact and manifest inspection
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual
+ls -la /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet46-runtime
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89 -maxdepth 1 -iname '*right*' -o -iname '*start*'
+```
+
+## Binary freshness verification
+
+```sh
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+```
+
+Observed hashes exactly match `build-manifest.json`; see `runtime/binary-verification.json`.
+
+## Immutable static inspection
+
+```sh
+cd /Users/devin/repos/deepseek-harness-gpui
+git rev-parse HEAD
+git cat-file -e 31fa71b4669701467269b310d760e99e69779a77^{commit}
+git log -1 --format='%H %ci %s' 31fa71b4669701467269b310d760e99e69779a77
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual/static_validate.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual/static_validate.stdout.json
+```
+
+`static_validate.py` internally executes only read-only `git show`/`git diff` commands in `/Users/devin/repos/deepseek-harness-gpui` and `/Users/devin/repos/deepseek-harness`.
+
+## Runtime validation
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual/runtime_validate.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual/runtime/runner.out \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/right-sidebar-start-cards-residual/runtime/runner.err
+```
+
+The runtime script waits for mkdir lock `/tmp/dsh46-runtime-lock`, writes its owner file, launches only `/Users/devin/dsh-fleet46-runtime/dsh-gpui` with isolated `DSH_HOME`, instance, user-data, and workspace state, captures screenshots, terminates the process tree, removes the lock, and deletes isolated runtime state. The precise input events are logged in `runtime/actions.jsonl`.

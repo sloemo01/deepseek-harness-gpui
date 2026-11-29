@@ -1,0 +1,38 @@
+{
+  "candidate_active_primary_fill": {
+    "count": 596,
+    "bbox": [
+      1085,
+      755,
+      1115,
+      785
+    ]
+  },
+  "candidate_active_stop_glyph_core": {
+    "count": 100,
+    "bbox": [
+      1095,
+      765,
+      1105,
+      775
+    ]
+  },
+  "candidate_hero_disabled_primary_fill": {
+    "count": 668,
+    "bbox": [
+      1085,
+      467,
+      1115,
+      497
+    ]
+  },
+  "oracle_hero_disabled_primary_fill": {
+    "count": 529,
+    "bbox": [
+      1204,
+      519,
+      1234,
+      549
+    ]
+  }
+}

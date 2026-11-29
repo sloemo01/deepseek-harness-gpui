@@ -1,0 +1,156 @@
+  220	    };
+  221	    InputBarDecision {
+  222	        live,
+  223	        empty,
+  224	        disabled,
+  225	        locked,
+  226	        model_seat_locked,
+  227	        machine_busy,
+  228	        sending,
+  229	        workspace_trigger,
+  230	        editor_disabled,
+  231	        editable,
+  232	        steering_available,
+  233	        can_steer_queue,
+  234	        primary_stops,
+  235	        primary_retries,
+  236	        primary_disabled,
+  237	        interruptible,
+  238	        primary_submit_mode,
+  239	        plain_message_draft,
+  240	        primary_label_key,
+  241	        show_primary: !(if primary_stops {
+  242	            facts.cancel_denied
+  243	        } else {
+  244	            facts.prompt_denied
+  245	        }),
+  246	        can_accept_drop: !facts.upload_denied
+  247	            && facts.file_intake_available
+  248	            && (!facts.subagent || facts.continuable_subagent)
+  249	            && !locked
+  250	            && !machine_busy,
+  251	    }
+  252	}
+  253	
+  254	/// Placeholder priority: owner value, unavailable, steer queue, plan, default.
+  255	pub fn input_placeholder(
+  256	    language: &str,
+  257	    facts: &InputBarFacts,
+  258	    decision: &InputBarDecision,
+  259	) -> String {
+  260	    if let Some(owner) = &facts.owner_placeholder {
+  261	        return owner.to_string();
+  262	    }
+  263	    let key = if decision.disabled {
+  264	        "placeholder.unavailable"
+  265	    } else if decision.can_steer_queue {
+  266	        "placeholder.steerQueue"
+  267	    } else if facts.plan_active {
+  268	        "placeholder.plan"
+  269	    } else {
+  270	        "placeholder.default"
+  271	    };
+  272	    l10n::t(language, key, &[])
+  273	}
+  274	
+  275	/// Claim ghost hint: localized `hint.<command>` wins over the machine's own hint.
+  276	pub fn claim_hint(language: &str, facts: &InputBarFacts) -> Option<String> {
+  277	    let claim = facts.claim.as_ref()?;
+  278	    let Some(suffix) = facts.draft.strip_prefix(&claim.token) else {
+  279	        return None;
+  280	    };
+  281	    if !matches!(facts.phase, InputPhase::Claimed | InputPhase::Submitting) || suffix.trim() != "" {
+  282	        return None;
+  283	    }
+  284	    let raw = claim.hint.as_deref()?;
+  285	    let name = if claim.name == "goal" && facts.has_goal {
+  286	        "goal.active"
+  287	    } else {
+  288	        claim.name.as_str()
+  289	    };
+  290	    let key = format!("hint.{name}");
+  291	    let translated = l10n::t(language, &key, &[]);
+  292	    if translated == format!("conversation:{key}") {
+  293	        Some(raw.to_owned())
+  294	    } else {
+  295	        Some(translated)
+  296	    }
+  297	}
+  298	
+  299	/// Host-advertised image limits used by intake pre-check and error copy.
+  300	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  301	pub struct ImageAttachmentLimits {
+  302	    pub media_types: &'static [&'static str],
+  303	    pub max_images_per_message: usize,
+  304	    pub max_image_bytes: u64,
+  305	    pub max_message_image_bytes: u64,
+  306	    pub max_image_dimension: u32,
+  307	}
+  308	
+  309	/// File metadata available before native intake.
+  310	#[derive(Clone, Debug, PartialEq, Eq)]
+  311	pub struct IntakeFile {
+  312	    pub media_type: String,
+  313	    pub bytes: u64,
+  314	    pub directory: bool,
+  315	}
+  316	
+  317	pub fn is_image_media_type(value: &str) -> bool {
+  318	    matches!(
+  319	        value,
+  320	        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+  321	    )
+  322	}
+  323	
+  324	/// `imageSizeText`: integral MiB has no decimal; fractional MiB keeps one.
+  325	pub fn image_size_text(bytes: u64) -> String {
+  326	    let mb = bytes as f64 / (1024.0 * 1024.0);
+  327	    if mb.fract() == 0.0 {
+  328	        format!("{}MB", mb as u64)
+  329	    } else {
+  330	        format!("{mb:.1}MB")
+  331	    }
+  332	}
+  333	
+  334	/// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+  335	pub fn intake_rejection(
+  336	    language: &str,
+  337	    files: &[IntakeFile],
+  338	    existing_image_count: usize,
+  339	    existing_image_bytes: u64,
+  340	    continuable_child: bool,
+  341	    limits: Option<ImageAttachmentLimits>,
+  342	) -> Option<String> {
+  343	    if continuable_child
+  344	        && files
+  345	            .iter()
+  346	            .any(|file| file.directory || !is_image_media_type(&file.media_type))
+  347	    {
+  348	        return Some(l10n::t(language, "image.unsupportedType", &[]));
+  349	    }
+  350	    let limits = limits?;
+  351	    let images = files
+  352	        .iter()
+  353	        .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+  354	        .collect::<Vec<_>>();
+  355	    if existing_image_count + images.len() > limits.max_images_per_message {
+  356	        return Some(l10n::t(
+  357	            language,
+  358	            "image.tooMany",
+  359	            &[("count", &limits.max_images_per_message.to_string())],
+  360	        ));
+  361	    }
+  362	    if images
+  363	        .iter()
+  364	        .any(|file| file.bytes > limits.max_image_bytes)
+  365	    {
+  366	        return Some(l10n::t(
+  367	            language,
+  368	            "image.fileTooLarge",
+  369	            &[("size", &image_size_text(limits.max_image_bytes))],
+  370	        ));
+  371	    }
+  372	    let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+  373	    if total > limits.max_message_image_bytes {
+  374	        return Some(l10n::t(
+  375	            language,

@@ -1,0 +1,12 @@
+## backend blob/diff freshness
+fleet45=446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd
+candidate=06f58986c81d90537a6c8879d90dea8f2c083801
+diff hunks touching bash ranges:
+@@ -2711,0 +2712 @@ pub struct BrowserBackend {
+@@ -3039,0 +3041,3 @@ impl BrowserBackend {
+@@ -3122,0 +3127,12 @@ impl BrowserBackend {
+@@ -3138,0 +3155 @@ impl BrowserBackend {
+@@ -3200,0 +3218 @@ impl BrowserBackend {
+@@ -6318,0 +6337,142 @@ mod tests {
+@@ -6804 +6964,7 @@ mod tests {
+@@ -6834 +7000,7 @@ mod tests {

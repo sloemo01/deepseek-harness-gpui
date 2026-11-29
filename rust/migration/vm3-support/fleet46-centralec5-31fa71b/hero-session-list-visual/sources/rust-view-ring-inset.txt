@@ -1,0 +1,16 @@
+# git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-workspace/src/units/u165c/view.rs lines 3135-3148
+
+ 3135	            .text_color(p.alias_label_primary)
+ 3136	            .child(self.0.clone())
+ 3137	    }
+ 3138	}
+ 3139	
+ 3140	/// The focus ring clips inside animated/rounded containers (`.iconButton`
+ 3141	/// keeps its ring inside): the sidebar row padding compensates the ring width.
+ 3142	pub(crate) fn view_ring_inset() -> f32 {
+ 3143	    dsh_ui_prelude::metrics::focus::RING_WIDTH
+ 3144	}
+ 3145	
+ 3146	impl Focusable for WorkspaceBrowser {
+ 3147	    fn focus_handle(&self, cx: &App) -> FocusHandle {
+ 3148	        self.search_input.read(cx).focus_handle(cx)

@@ -1,0 +1,6 @@
+runtime lock observations (no lock stolen; no process launched unless acquisition succeeded)
+2026-11-29T06:36:59Z busy owner="lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z "
+2026-11-29T06:37:01Z busy owner="lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z "
+2026-11-29T06:37:03Z busy owner="lane=stop-click-cancel-residual pid=75513 acquired_at=2026-11-29T06:36:49.386098Z "
+launch decision: static exact-source defects are independent of runtime; no dsh/dsh-gpui process launched while another lane owned lock
+2026-11-29T06:37:58Z busy owner="lane=sync-session-multiclient-residual pid=2735 acquired=2026-11-29T06:37:35Z "

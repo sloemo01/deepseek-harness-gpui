@@ -1,0 +1,128 @@
+   135	            details
+   136	                .as_ref()
+   137	                .and_then(|details| details.summary.clone())
+   138	                .unwrap_or_else(|| base.summary.clone())
+   139	        });
+   140	    // GenericToolCard exactness: a single-file target suppresses generic raw
+   141	    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+   142	    // and a failed terminal result downgrades an otherwise successful row.
+   143	    let single_file = base.file_path.is_some();
+   144	    let terminal_failed_state =
+   145	        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+   146	    let generic_state = if terminal_failed_state {
+   147	        ToolRowState::Error
+   148	    } else {
+   149	        base.state
+   150	    };
+   151	    let body_raw = ask
+   152	        .as_ref()
+   153	        .map(|ask| ask.body_raw.clone())
+   154	        .unwrap_or_else(|| {
+   155	            if single_file || auto_review.is_some() {
+   156	                None
+   157	            } else {
+   158	                base.body_raw.clone()
+   159	            }
+   160	        });
+   161	    let output = ask
+   162	        .as_ref()
+   163	        .map(|ask| ask.output.clone())
+   164	        .unwrap_or_else(|| {
+   165	            auto_review
+   166	                .as_ref()
+   167	                .map(|review| Some(review.output.clone()))
+   168	                .unwrap_or_else(|| base.output.clone())
+   169	        });
+   170	    let error_summary = auto_review
+   171	        .as_ref()
+   172	        .map(|review| review.summary.clone())
+   173	        .or(base.error_summary);
+   174	    ToolRowRenderModel {
+   175	        variant: base.variant,
+   176	        tool_name: Some(tool_name.to_string()),
+   177	        title: tr(t, &base.title_key),
+   178	        summary,
+   179	        summary_suffix: None,
+   180	        body_raw,
+   181	        output,
+   182	        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+   183	        error_summary,
+   184	        terminal,
+   185	        diff,
+   186	        read,
+   187	        image,
+   188	        search,
+   189	        web,
+   190	        details,
+
+   938	pub fn terminal_failed(model: &TerminalCardModel) -> bool {
+   939	    !model.card.running
+   940	        && (model
+   941	            .card
+   942	            .exit_code
+   943	            .flatten()
+   944	            .is_some_and(|exit_code| exit_code != 0)
+   945	            || model.card.signal.is_some())
+   946	}
+   947	
+   948	/// Localize a settled foreground command's exit status without inventing a code.
+   949	pub fn terminal_exit_label(
+   950	    model: Option<&TerminalCardModel>,
+   951	    t: &TranslateFn<'_>,
+   952	) -> Option<String> {
+   953	    let model = model?;
+   954	    if model.card.background == Some(true) || !terminal_failed(model) {
+   955	        return None;
+   956	    }
+   957	    if let Some(signal) = &model.card.signal {
+   958	        return Some(trp(t, "terminal.signal", &[("signal", signal.clone())]));
+   959	    }
+   960	    match model.card.exit_code {
+   961	        Some(Some(code)) => Some(trp(t, "terminal.exitCode", &[("code", code.to_string())])),
+   962	        Some(None) | None => Some(tr(t, "terminal.noExitCode")),
+   963	    }
+
+  1175	fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
+  1176	    if let Ok(pattern) = Regex::new(r"\n\[killed by signal: ([^\]\n]+)\]$") {
+  1177	        if let Some(captures) = pattern.captures(text) {
+  1178	            if let (Some(whole), Some(signal)) = (captures.get(0), captures.get(1)) {
+  1179	                return (
+  1180	                    text[..whole.start()].to_string(),
+  1181	                    None,
+  1182	                    Some(signal.as_str().to_string()),
+  1183	                );
+  1184	            }
+  1185	        }
+  1186	    }
+  1187	    if let Ok(pattern) = Regex::new(r"\n\[exit code: (-?\d+|null)\]$") {
+  1188	        if let Some(captures) = pattern.captures(text) {
+  1189	            if let (Some(whole), Some(code)) = (captures.get(0), captures.get(1)) {
+  1190	                let parsed = if code.as_str() == "null" {
+  1191	                    None
+  1192	                } else {
+  1193	                    code.as_str().parse::<i64>().ok()
+  1194	                };
+  1195	                return (text[..whole.start()].to_string(), Some(parsed), None);
+  1196	            }
+  1197	        }
+  1198	    }
+  1199	    (text.to_string(), Some(Some(0)), None)
+  1200	}
+
+  1280	    let output = single_result_text(result)?;
+  1281	    let (output, exit_code, signal) = if matches!(call, Call::TerminalSend(_)) {
+  1282	        (output.to_string(), None, None)
+  1283	    } else {
+  1284	        parse_exit_status(output)
+  1285	    };
+  1286	    Some(TerminalCardModel {
+  1287	        copy,
+  1288	        card: TerminalCardProps {
+  1289	            cwd,
+  1290	            output: Some(output),
+  1291	            exit_code,
+  1292	            signal,
+  1293	            running: false,
+  1294	            background: None,
+  1295	        },
+  1296	    })

@@ -1,0 +1,19 @@
+--- candidate rust/crates/boot/plugin-manager/src/units/u094b/manager.rs lines 2215-2232
+ 2215	impl PluginManagerRemoteNamespace {
+ 2216	    pub const METHODS: [&'static str; 15] = [
+ 2217	        "readBundleDetail",
+ 2218	        "listVersionExemptions",
+ 2219	        "setVersionExemption",
+ 2220	        "listPlugins",
+ 2221	        "listBundles",
+ 2222	        "registries",
+ 2223	        "inspect",
+ 2224	        "listVersions",
+ 2225	        "updateBundle",
+ 2226	        "setPluginEnabled",
+ 2227	        "setBundleEnabled",
+ 2228	        "installBundle",
+ 2229	        "waitForInstall",
+ 2230	        "cancelInstall",
+ 2231	        "removeBundle",
+ 2232	    ];

@@ -1,0 +1,84 @@
+# name-status fleet45 candidate -> fleet46 candidate for validation-relevant files
+M	rust/Cargo.lock
+M	rust/apps/dsh-gpui/src/main.rs
+
+# stat
+ rust/Cargo.lock                |  24 +++
+ rust/apps/dsh-gpui/src/main.rs | 397 +++++++++++++++++++++++++++--------------
+ 2 files changed, 290 insertions(+), 131 deletions(-)
+
+# main.rs diff hunks touching welcome/reduce_motion/onboarding mount (grep context)
+
+# Cargo.lock diff
+diff --git a/rust/Cargo.lock b/rust/Cargo.lock
+index 2a0b71415..d948f9fd8 100644
+--- a/rust/Cargo.lock
++++ b/rust/Cargo.lock
+@@ -2203,4 +2203,5 @@ dependencies = [
+  "dsh-client-connection-trust",
+  "dsh-client-file-upload",
++ "dsh-client-ui-model-selection",
+  "dsh-client-web",
+  "dsh-cordis",
+@@ -2239,4 +2240,6 @@ dependencies = [
+  "dsh-session-session-persistence-jsonl",
+  "dsh-session-session-projection",
++ "dsh-session-session-title",
++ "dsh-session-session-title-first-prompt-llm",
+  "dsh-subprocess-subprocess",
+  "dsh-ui-prelude",
+@@ -2753,4 +2756,9 @@ dependencies = [
+  "dsh-prelude",
+  "dsh-ui-prelude",
++ "leptos",
++ "serde",
++ "serde_json",
++ "wasm-bindgen",
++ "web-sys",
+ ]
+ 
+@@ -3025,4 +3033,12 @@ dependencies = [
+  "dsh-prelude",
+  "dsh-ui-prelude",
++ "gloo-net 0.8.0",
++ "gloo-timers 0.4.1",
++ "js-sys",
++ "leptos",
++ "serde_json",
++ "wasm-bindgen",
++ "wasm-bindgen-futures",
++ "web-sys",
+ ]
+ 
+@@ -3381,4 +3397,5 @@ name = "dsh-client-ui-trajectory"
+ version = "0.0.0"
+ dependencies = [
++ "chrono",
+  "dsh-client-ui-core",
+  "dsh-client-ui-primitives",
+@@ -3387,8 +3404,13 @@ dependencies = [
+  "dsh-util-values",
+  "indexmap",
++ "js-sys",
++ "leptos",
+  "lyon",
+  "pulldown-cmark",
+  "serde",
++ "serde_json",
+  "thiserror 2.0.21",
++ "wasm-bindgen",
++ "web-sys",
+ ]
+ 
+@@ -3441,4 +3463,5 @@ dependencies = [
+  "dsh-client-ui-plan",
+  "dsh-client-ui-slots",
++ "dsh-client-ui-trajectory",
+  "dsh-client-ui-user-questions",
+  "dsh-prelude",
+@@ -4815,4 +4838,5 @@ dependencies = [
+  "dsh-client-ui-sidebar-terminal",
+  "dsh-client-ui-skill",
++ "dsh-client-ui-subagent",
+  "dsh-client-ui-theme",
+  "dsh-client-ui-trajectory",

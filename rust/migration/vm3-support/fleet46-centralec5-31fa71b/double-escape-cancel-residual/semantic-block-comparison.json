@@ -1,0 +1,22 @@
+{
+  "constructor": {
+    "fleet45_sha256": "fd79b618fadb86cffed179943ca309a1af11e8547e09c3fdb71dcd8fbc458e8d",
+    "fleet46_sha256": "fd79b618fadb86cffed179943ca309a1af11e8547e09c3fdb71dcd8fbc458e8d",
+    "identical": true
+  },
+  "shortcut_key_down": {
+    "fleet45_sha256": "9bee1b9e574c8792b1888e9437567990400600a60ba125eb6ef6e49cf401ac13",
+    "fleet46_sha256": "9bee1b9e574c8792b1888e9437567990400600a60ba125eb6ef6e49cf401ac13",
+    "identical": true
+  },
+  "escape_key_down": {
+    "fleet45_sha256": "96537abe4cce3951b26935db6061863bce54ca840c239e5d374c65bfe271c3db",
+    "fleet46_sha256": "96537abe4cce3951b26935db6061863bce54ca840c239e5d374c65bfe271c3db",
+    "identical": true
+  },
+  "pointer_capture": {
+    "fleet45_sha256": "d5b3b1d93d68d721ef7063dc661a9f05eecbc17721b9684e9d4299d568272157",
+    "fleet46_sha256": "d5b3b1d93d68d721ef7063dc661a9f05eecbc17721b9684e9d4299d568272157",
+    "identical": true
+  }
+}

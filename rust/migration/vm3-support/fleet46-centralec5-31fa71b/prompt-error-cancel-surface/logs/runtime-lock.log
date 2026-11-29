@@ -1,0 +1,8 @@
+No dsh/dsh-gui/app process was launched by this lane, so the lane did not need to acquire /tmp/dsh46-runtime-lock for measurement.
+Observed lock state at artifact generation:
+present at inspection; not owned by this lane; not touched
+lane=memory-payload-node-attribution
+pid=74244
+acquired=2026-11-29T06:38:03Z
+
+The lane did not steal, remove, or alter another lane's lock.

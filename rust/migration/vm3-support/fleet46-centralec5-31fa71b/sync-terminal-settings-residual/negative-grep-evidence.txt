@@ -1,0 +1,50 @@
+# negative/positive grep evidence at exact candidate 31fa71b4669701467269b310d760e99e69779a77
+## failed listener invocation
+## revision in assistant_stream.rs
+## translate_follow uses
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/session-controller/src/units/u002/transport.rs:215:    pub fn translate_follow(
+## waterfall/event result integration in GPUI
+## llm/models-updated in GPUI
+## events subscriptions and emit filtering
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3268:                        "endpoint": "$events",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3281:                        method: "$events",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3304:                                method: "$events",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3490:        "endpoint": "$events",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3535:                        Some("settings/document-updated") => {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:3536:                            ("settings/document-updated", settings_invalidation_pending)
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7052:        if event.method == "$events" {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7075:                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7192:            "settings/document-updated" => {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs:245:        "settings/document-updated"
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs:271:                "endpoint": "$events",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1769:/// Owns the reconnecting `session/control` stream generation chain feeding
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1883:            (&events_stream_id, "$events"),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1884:            (&control_stream_id, "session/control"),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1924:                                "session/control emitted more than one baseline",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1931:                                "session/control emitted a projection before its baseline",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1964:                        "session/control stream ended without a terminal result",
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/remote.rs:1975:                "session/control disconnected before its baseline",
+## model catalog/select symbols
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:4500:    model_catalog_generation: u64,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:4501:    model_selection_generation: u64,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5916:            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:5917:            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6038:            model_catalog_generation: 0,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6039:            model_selection_generation: 0,
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6794:    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6798:        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6799:        let generation = self.model_catalog_generation;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6813:                if generation != this.model_catalog_generation {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6834:    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6838:        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6839:        let generation = self.model_selection_generation;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:6857:                if generation != this.model_selection_generation {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7064:                } else if name == "credentials/reference-updated" {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs:7075:                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/model_picker.rs:153:                    cx.emit(ModelPickerEvent::Open);
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/model_picker.rs:172:                        cx.emit(ModelPickerEvent::Select(selection));
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/model_picker.rs:192:                        cx.emit(ModelPickerEvent::Select(selection));
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/model_picker.rs:199:                cx.emit(ModelPickerEvent::RetryLoad);
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs:246:            | "credentials/record-updated"
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs:247:            | "credentials/reference-updated"
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/models_host.rs:248:            | "llm/adapters-updated"

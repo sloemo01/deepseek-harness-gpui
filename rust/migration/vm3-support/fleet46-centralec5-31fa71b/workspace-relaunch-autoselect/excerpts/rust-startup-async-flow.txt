@@ -1,0 +1,181 @@
+ 21470	                                            }
+ 21471	                                            tokio::select! {
+ 21472	                                                changed = workspace_startup_invalidations.changed() => {
+ 21473	                                                    if changed.is_err() { break }
+ 21474	                                                }
+ 21475	                                                changed = session_startup_invalidations.changed() => {
+ 21476	                                                    if changed.is_err() { break }
+ 21477	                                                }
+ 21478	                                                // The poll is only a missed-notification backstop; it
+ 21479	                                                // never makes an unready projection eligible.
+ 21480	                                                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+ 21481	                                            }
+ 21482	                                        }
+ 21483	                                        drop(startup_session_list_subscription);
+ 21484	                                        let mut snapshot = workspaces.snapshot();
+ 21485	                                        let session_list = sessions.list_snapshot();
+ 21486	                                        let saved_selection = startup_saved_selection(
+ 21487	                                            &main_selection.get_snapshot(),
+ 21488	                                            &snapshot,
+ 21489	                                            &session_list,
+ 21490	                                        );
+ 21491	                                        let (id, hint) = if let Some(saved) = saved_selection {
+ 21492	                                            match saved {
+ 21493	                                                StartupSavedSelection::Session(session_id) => {
+ 21494	                                                    let hint = hint_for_workspace_session(
+ 21495	                                                        &snapshot,
+ 21496	                                                        &session_list,
+ 21497	                                                        &session_id,
+ 21498	                                                    );
+ 21499	                                                    (session_id, hint)
+ 21500	                                                }
+ 21501	                                                StartupSavedSelection::WorkspaceBlank {
+ 21502	                                                    workspace_id,
+ 21503	                                                    session_id,
+ 21504	                                                } => {
+ 21505	                                                    let hint = restore_workspace_blank_session(
+ 21506	                                                        sessions.clone(),
+ 21507	                                                        workspaces.clone(),
+ 21508	                                                        workspace_id,
+ 21509	                                                        session_id,
+ 21510	                                                    )
+ 21511	                                                    .await?;
+ 21512	                                                    (hint.session_id.clone(), Some(hint))
+ 21513	                                                }
+ 21514	                                            }
+ 21515	                                        } else {
+ 21516	                                            if snapshot.items.is_empty() && session_list.ids.is_empty() {
+ 21517	                                                let initialized = workspaces.initialize_default(None).await;
+ 21518	                                                if let workspace_api::RemoteResult::Err(error) = initialized {
+ 21519	                                                    Err(format!("{}: {}", error.code, error.message))?
+ 21520	                                                }
+ 21521	                                                snapshot = workspaces.snapshot();
+ 21522	                                            }
+ 21523	                                            let target = recent_workspace_id(&snapshot.items, &session_list);
+ 21524	                                            if let Some(target) = target {
+ 21525	                                                let hint = connect_workspace_session(
+ 21526	                                                    sessions.clone(),
+ 21527	                                                    workspaces.clone(),
+ 21528	                                                    target,
+ 21529	                                                    None,
+ 21530	                                                )
+ 21531	                                                .await?;
+ 21532	                                                (hint.session_id.clone(), Some(hint))
+ 21533	                                            } else {
+ 21534	                                                let cwd = std::env::current_dir()
+ 21535	                                                    .ok()
+ 21536	                                                    .map(|path| path.display().to_string());
+ 21537	                                                let id = sessions
+ 21538	                                                    .create(api::SessionCreateRequest {
+ 21539	                                                        workspace_id: None,
+ 21540	                                                        cwd,
+ 21541	                                                        session_id: None,
+ 21542	                                                        agent_preset: None,
+ 21543	                                                    })
+ 21544	                                                    .await
+ 21545	                                                    .map_err(|error| error.to_string())?;
+ 21546	                                                (id, None)
+ 21547	                                            }
+ 21548	                                        };
+ 21549	                                        Ok::<_, String>((
+ 21550	                                            sessions,
+ 21551	                                            workspaces,
+ 21552	                                            follow,
+ 21553	                                            session_control,
+ 21554	                                            workspace_subscription,
+ 21555	                                            id,
+ 21556	                                            terminals,
+ 21557	                                            client,
+ 21558	                                            hint,
+ 21559	                                            tokio::runtime::Handle::current(),
+ 21560	                                        ))
+ 21561	                                    }
+ 21562	                                    .await;
+ 21563	                                    let _ = tx.send(result);
+ 21564	                                });
+ 21565	                            }
+ 21566	                        }
+ 21567	                        workspace_changed = workspace_changed_rx.recv() => {
+ 21568	                            if workspace_changed.is_some() {
+ 21569	                                let _ = runtime.update(cx, |_, cx| cx.notify());
+ 21570	                            }
+ 21571	                        }
+ 21572	                        created = created_rx.recv() => {
+ 21573	                            let Some(result) = created else { break };
+ 21574	                            match result {
+ 21575	                                Ok((
+ 21576	                                    sessions,
+ 21577	                                    workspaces,
+ 21578	                                    follow,
+ 21579	                                    session_control,
+ 21580	                                    workspace_subscription,
+ 21581	                                    id,
+ 21582	                                    terminals,
+ 21583	                                    client,
+ 21584	                                    hint,
+ 21585	                                    host_runtime,
+ 21586	                                )) => {
+ 21587	                                    let mut workspace_invalidations = workspaces.invalidations();
+ 21588	                                    let (session_list_tx, mut session_list_invalidations) =
+ 21589	                                        tokio::sync::watch::channel(0_u64);
+ 21590	                                    let session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+ 21591	                                        session_list_tx.send_modify(|revision| {
+ 21592	                                            *revision = revision.wrapping_add(1);
+ 21593	                                        });
+ 21594	                                    }));
+ 21595	                                    let sessions_for_runtime = sessions.clone();
+ 21596	                                    let terminals_for_runtime = terminals.clone();
+ 21597	                                    let _ = runtime.update(cx, |runtime, cx| {
+ 21598	                                        runtime.workspaces = Some(workspaces);
+ 21599	                                        runtime.workspace_follow = Some(follow);
+ 21600	                                        runtime.session_control = Some(session_control);
+ 21601	                                        runtime.workspace_subscription = Some(workspace_subscription);
+ 21602	                                        runtime.session_client = Some(client);
+ 21603	                                        runtime.host_runtime = Some(host_runtime);
+ 21604	                                        runtime.sessions = Some(sessions_for_runtime);
+ 21605	                                        runtime.terminals = Some(terminals_for_runtime);
+ 21606	                                        runtime.session_list_subscription = Some(session_list_subscription);
+ 21607	                                        runtime.error = None;
+ 21608	                                        cx.notify();
+ 21609	                                    });
+ 21610	                                    let runtime_for_invalidations = runtime.clone();
+ 21611	                                    cx.spawn(async move |cx| {
+ 21612	                                        loop {
+ 21613	                                            let workspace_changed = workspace_invalidations.changed();
+ 21614	                                            let sessions_changed = session_list_invalidations.changed();
+ 21615	                                            tokio::pin!(workspace_changed, sessions_changed);
+ 21616	                                            let alive = tokio::select! {
+ 21617	                                                changed = &mut workspace_changed => changed.is_ok(),
+ 21618	                                                changed = &mut sessions_changed => changed.is_ok(),
+ 21619	                                            };
+ 21620	                                            if !alive {
+ 21621	                                                break;
+ 21622	                                            }
+ 21623	                                            if runtime_for_invalidations
+ 21624	                                                .update(cx, |_, cx| cx.notify())
+ 21625	                                                .is_err()
+ 21626	                                            {
+ 21627	                                                break;
+ 21628	                                            }
+ 21629	                                        }
+ 21630	                                    })
+ 21631	                                    .detach();
+ 21632	                                    let _ = cx.update(|cx| {
+ 21633	                                        install_session_runtime(
+ 21634	                                            runtime.clone(),
+ 21635	                                            sessions,
+ 21636	                                            terminals,
+ 21637	                                            id,
+ 21638	                                            hint,
+ 21639	                                            cx,
+ 21640	                                        )
+ 21641	                                    });
+ 21642	                                }
+ 21643	                                Err(error) => {
+ 21644	                                    let _ = runtime.update(cx, |runtime, cx| {
+ 21645	                                        runtime.error = Some(error);
+ 21646	                                        cx.notify();
+ 21647	                                    });
+ 21648	                                }
+ 21649	                            }
+ 21650	                        }

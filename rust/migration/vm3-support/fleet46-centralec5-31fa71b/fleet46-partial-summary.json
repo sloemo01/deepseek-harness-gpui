@@ -1,0 +1,88 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "central_after_kill": "eb495ec39",
+  "central_at_launch": "ec5e99a5d",
+  "completed_result_files": 13,
+  "lanes": [
+    {
+      "defect_count": 7,
+      "lane": "attachment-paste-drop-residual",
+      "status": "fail",
+      "summary": "FAIL: all 7 fleet45 paste/drop/chip/storage defects remain residual at exact candidate 31fa71b4669701467269b310d760e99e69779a77. Direct image paste, card-local byte drop intake, attachment chips/progress/retry, and attachment-bearing submission are present, but generic clipboard file/directory paste, document paste routing, document-wide drop overlay/blocked feedback, desktop path-reference/directory classification, refusal click pinning, oracle-grade file dedup/alias/integrity/durability, and native pure-horizontal rail wheel behavior remain wrong. The ec5e99a5/main delta does not change the relevant ui-conversation, ui-attachment, ui-file-drag, attachment-local, or composer intake source files; command_plane changes are unrelated model-selection/title wiring."
+    },
+    {
+      "defect_count": 13,
+      "lane": "attachment-picker-chips",
+      "status": "fail",
+      "summary": "Exact-candidate static validation found all 13 fleet45 attachment picker/chip/upload-admission defects still residual. Picked pathful non-images still upload instead of becoming path references, picker availability/subagent/admission/access semantics diverge, upload repaint and stale-progress races remain, echo ownership is incomplete, and refusal/preview/File-row UI details still diverge. Fresh fleet46 binaries were hash-verified but runtime interaction was blocked by continuous shared-lock ownership."
+    },
+    {
+      "defect_count": 14,
+      "lane": "bash-jobs-lifecycle-residual",
+      "status": "fail",
+      "summary": "All 14 fleet45 bash/jobs lifecycle defects remain residual at exact candidate 31fa71b4669701467269b310d760e99e69779a77. Candidate backend.rs is not byte-identical to fleet45 because central ec5/title/model-selection composition and tests changed it, but the complete bash behavior implementation region (lines 1603-2448) is byte-identical, the BrowserJobsRegistryFacade behavior region is byte-identical after a one-line shift, and every other behavior-owning jobs/composition file is byte-identical. Static exact-candidate oracle comparison remains decisive: schema/ack mismatch, no production completion-notice/prompt wiring, no foreground timeout promotion, job_output unsafe concurrency, waiter leaks, error identity loss, kill mutex lockout, no SIGTERM escalation or process-group/tree termination, missing spill paths, wrong terminal outcome detail, and cwd/environment divergence. Runtime was not launched because static evidence is decisive and the fleet runtime lock remained occupied by oth"
+    },
+    {
+      "defect_count": 14,
+      "lane": "choose-workspace-picker",
+      "status": "fail",
+      "summary": "Exact-candidate static revalidation found all 14 fleet45 workspace-picker defects residual, with 7 passing comparisons and no fixed or new defects. Runtime binaries were hash-verified, but interaction was blocked before launch by the contended fleet46 serialization lock; no product source was modified."
+    },
+    {
+      "defect_count": 3,
+      "lane": "composer-submit-draft-paste",
+      "status": "fail",
+      "summary": "Exact-candidate static validation at 31fa71b4669701467269b310d760e99e69779a77 finds all three fleet45 defects residual, not fixed or stale: D1 in-flight composer remains mutable because editable/machine-busy is not enforced in ComposerInput mutation paths (and command execution never enters busy phase); D2 accepted ordinary/command submissions clear only on exact draft equality, leaving sent text after in-flight drift; D3 integrated paste strips line endings only and not oracle reference placeholders U+FFFC/U+E100..U+E11D. Failure preservation, one ordinary in-flight Enter lock, local echo before Host prompt, mixed image+text paste insertion, line-ending normalization, paste undo-boundary behavior, and narrow exact-match clear remain static passes. Oracle focused tests passed (16/16 input matrix; 8 paste-filtered tests). Runtime binaries matched the fresh fleet46 manifest, but serialized GUI interaction did not start because /tmp/dsh46-runtime-lock remained continuously owned by other "
+    },
+    {
+      "defect_count": 2,
+      "lane": "memory-payload-node-attribution",
+      "status": "fail",
+      "summary": "Exact candidate 31fa71b466 remains failing for node/payload memory attribution. rust/apps/dsh and rust/crates/cordis are byte-identical to the fleet45 candidate (zero-line diff; md5-verified for runtime_boot.rs, legacy-payload-materializer.mjs, node_worker.rs, inventory.rs, desktop_plane.rs), so both fleet45 defects are residual: first launch still runs system node/npm, peaks at 980.1 MiB tree RSS, writes a byte-identical 633.6 MiB logical payload into DSH_HOME (911.7 MiB logical incl cold npm cache), and leaves a 160.8 MiB Node worker dominating a 302.1 MiB steady tree. No restart loop, no idle leak (32 KiB final-45s growth), clean process-tree teardown. The wave26/central-ec5e99a5 inter-candidate delta is client UI, llm streaming and session-title only and does not touch payload or node-worker code."
+    },
+    {
+      "defect_count": 5,
+      "lane": "plugin-invoke-registry-residual",
+      "status": "fail",
+      "summary": "Exact-candidate static revalidation at 31fa71b confirms all five fleet45 lane defects remain residual: JS command registrations have no Cordis bridge capture/mirror, legacy plugin tools are not wired into production, plugin_manager is absent from the active GPUI model registry, its authorization adapter is missing, and live GPUI command rows still use the always-expanded legacy u115a renderer while the oracle-shaped u126a renderer is dead code. Commands endpoints/catalog, pluginManager Remote namespace, and basic running/ok/error state mapping still pass static comparison. Runtime was not launched because /tmp/dsh46-runtime-lock was continuously owned by other fleet46 lanes; no runtime pass claim is made."
+    },
+    {
+      "defect_count": 1,
+      "lane": "prompt-error-cancel-surface",
+      "status": "fail",
+      "summary": "Residual fleet45 defect at exact candidate 31fa71b: object-layer Session.cancel still records prompt_error op=stop, but GPUI never reads prompt_error, hardcodes composer toast None, routes cancel failures to runtime.error rendered as transcript Row::Error, and formats ordinary failure as code: message instead of oracle message (code). Fresh fleet46 binary hashes matched the candidate manifest; no runtime app was launched because the exact-source routing is decisive and an uninstrumented GUI cannot force a backend cancel RPC business failure."
+    },
+    {
+      "defect_count": 4,
+      "lane": "stats-pills-elapsed-residual",
+      "status": "fail",
+      "summary": "Exact-candidate mechanical oracle comparison passes labels/copy, compact-duration formatting, cache-hit rounding, normal context occupancy fallback/clamping, StatsPills trigger dismissal, and ordinary StatsPills Escape dismissal. Four fleet45 defects are residual at 31fa71b4669701467269b310d760e99e69779a77: windowed fallback drops decode when stepStartTime is absent, recursively counts nested tool time, ContextMeter cannot be closed by its own trigger, and ContextMeter Escape is not document-level. Runtime GUI validation was blocked by the mandated cross-lane lock and no process was launched."
+    },
+    {
+      "defect_count": 4,
+      "lane": "stop-render-oracle-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 6,
+      "lane": "streaming-autoscroll-residual",
+      "status": "fail",
+      "summary": "Fail by exact-candidate static oracle comparison: all six fleet45 streaming/scroll behavior defects remain residual at 31fa71b4669701467269b310d760e99e69779a77. Mechanical comparison shows the streaming transcript/markdown files byte-identical and the relevant scroll/reset/back-to-bottom logic exact-text identical. Runtime was not launched because the serialized fleet46 lock was owned by another lane at every probe; no runtime claim is made."
+    },
+    {
+      "defect_count": 8,
+      "lane": "sync-terminal-settings-residual",
+      "status": "fail",
+      "summary": ""
+    },
+    {
+      "defect_count": 9,
+      "lane": "workspace-rows-icons-visual",
+      "status": "fail",
+      "summary": "Exact candidate 31fa71b4669701467269b310d760e99e69779a77 revalidation fails mechanically: u165c/view.rs and generated icons are byte-identical to fleet45 central028 (zero-line diffs), so all 9 row-geometry/icon-action defects remain residual and 5 prior passes remain passing. rust/apps/dsh-gpui/src/main.rs changed between candidates, but exact-source integration still constructs and renders the same WorkspaceBrowser; no relevant ui-workspace or icon implementation changed. Fresh fleet46 binaries match the manifest sha256, but GUI runtime was not launched because /tmp/dsh46-runtime-lock remained owned by other lanes; the static failures are independent of runtime."
+    }
+  ],
+  "status": "killed-central-advanced",
+  "workflow": "wfr-1a3991e78e2344dca25e70e8fb92e8b4"
+}

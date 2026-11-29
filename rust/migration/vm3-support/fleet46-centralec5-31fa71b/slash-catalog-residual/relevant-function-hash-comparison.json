@@ -1,0 +1,57 @@
+{
+  "fn ensure_command_catalog": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+      "bytes": 1567
+    },
+    "31fa71b4669701467269b310d760e99e69779a77": {
+      "sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+      "bytes": 1567
+    },
+    "identical": true
+  },
+  "fn ensure_skill_catalog": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+      "bytes": 1146
+    },
+    "31fa71b4669701467269b310d760e99e69779a77": {
+      "sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+      "bytes": 1146
+    },
+    "identical": true
+  },
+  "fn command_menu_overlay": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "f79ee118e580684dbc84b85a166a49621d779f52d4481ac1d0d81763313d29dc",
+      "bytes": 9484
+    },
+    "31fa71b4669701467269b310d760e99e69779a77": {
+      "sha256": "f79ee118e580684dbc84b85a166a49621d779f52d4481ac1d0d81763313d29dc",
+      "bytes": 9484
+    },
+    "identical": true
+  },
+  "fn toggle_composer_command_menu": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "311ee7f17f80b37aaa9a206e6c044539aed52992e50b2519ec75d31ca1924e34",
+      "bytes": 1030
+    },
+    "31fa71b4669701467269b310d760e99e69779a77": {
+      "sha256": "311ee7f17f80b37aaa9a206e6c044539aed52992e50b2519ec75d31ca1924e34",
+      "bytes": 1030
+    },
+    "identical": true
+  },
+  "fn composer(": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "d9d37536b7644ea44adb9f32b0c9f82f00734f5638eb1fc5ebd1c51bac96b360",
+      "bytes": 16969
+    },
+    "31fa71b4669701467269b310d760e99e69779a77": {
+      "sha256": "d9d37536b7644ea44adb9f32b0c9f82f00734f5638eb1fc5ebd1c51bac96b360",
+      "bytes": 16969
+    },
+    "identical": true
+  }
+}

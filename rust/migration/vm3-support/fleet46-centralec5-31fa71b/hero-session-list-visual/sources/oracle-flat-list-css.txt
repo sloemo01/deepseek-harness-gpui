@@ -1,0 +1,7 @@
+# oracle packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css lines 396-400 (read-only checkout)
+
+  396	.flatList > * + *,
+  397	.searchTree > [role='treeitem'] + [role='treeitem'],
+  398	.groupSection > * + * {
+  399	  margin-top: 2px;
+  400	}

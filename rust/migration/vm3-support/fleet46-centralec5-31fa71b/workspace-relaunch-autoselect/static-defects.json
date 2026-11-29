@@ -1,0 +1,161 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "checks": [
+    {
+      "candidate_negative_evidence": {
+        "forced_true_line": 2149,
+        "shell_true_hero_line": 1072,
+        "workspace_hint_branch_line": 2148
+      },
+      "id": "WRA-D2-nonblank-restored-session-forced-blank-hero",
+      "mechanical_negative_patterns": {
+        "candidate_forces_blank_for_any_workspace_hint": true,
+        "candidate_shell_true_means_hero": true,
+        "oracle_only_summary_blank_true_exempts_hero": true
+      },
+      "oracle_positive_evidence": {
+        "hero_line": 33,
+        "settling_line": 32,
+        "summary_blank_line": 21
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "completion_install_line": 21633,
+        "decision_lines": [
+          21486,
+          21550
+        ],
+        "err_terminal_line": 21645
+      },
+      "id": "WRA-D3-startup-restoration-not-navigation-cancelable",
+      "mechanical_negative_patterns": {
+        "candidate_completion_calls_install_unconditionally": true,
+        "candidate_startup_lacks_cancellation_tokens": true,
+        "oracle_has_abort_guard": true
+      },
+      "oracle_positive_evidence": {
+        "aborted_before_replace_line": 326,
+        "open_workspace_begin_navigation_line": 319,
+        "startup_aborted_before_replace_line": 501,
+        "startup_begin_navigation_line": 487,
+        "supersession_test_line": 1371
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "first_require_line": 2655,
+        "startup_saved_selection_lines": [
+          2650,
+          2679
+        ]
+      },
+      "id": "WRA-D4-subagent-address-restoration-missing",
+      "mechanical_negative_patterns": {
+        "candidate_startup_function_never_reads_subagent_address": true,
+        "oracle_restores_subagent_first": true,
+        "unused_rust_planner_has_subagent_branch": true
+      },
+      "oracle_positive_evidence": {
+        "restore_subagent_line": 476,
+        "test_line": 1534
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "fallback_create_line": 21541,
+        "workspace_none_line": 21539
+      },
+      "id": "WRA-D5-unrequested-session-create-with-existing-history",
+      "mechanical_negative_patterns": {
+        "candidate_creates_workspace_none_when_no_target": true,
+        "candidate_does_not_require_empty_history_for_fallback_create": true,
+        "oracle_connects_only_when_target_defined": true
+      },
+      "oracle_positive_evidence": {
+        "history_test_line": 359,
+        "target_guard_line": 500
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "terminal_error_line": 21645
+      },
+      "id": "WRA-D6-restore-failure-has-no-retry-loop",
+      "mechanical_negative_patterns": {
+        "candidate_error_branch_terminal": true,
+        "candidate_no_waiting_retry_state": true,
+        "oracle_resets_waiting_on_failure": true
+      },
+      "oracle_positive_evidence": {
+        "console_line": 459,
+        "retry_reset_line": 458
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "recent_workspace_line": 21523,
+        "returns_none_line": 2678
+      },
+      "id": "WRA-D7-ineligible-blank-loses-workspace-affinity",
+      "mechanical_negative_patterns": {
+        "candidate_discards_workspace_when_ineligible": true,
+        "candidate_fallback_only_recent_workspace": true,
+        "oracle_prefers_owning_workspace": true
+      },
+      "oracle_positive_evidence": {
+        "owning_workspace_line": 494,
+        "test_line": 1145
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "connect_create_lines": [
+          2750,
+          2802
+        ],
+        "restore_create_lines": [
+          2699,
+          2748
+        ]
+      },
+      "id": "WRA-D8-declined-blank-projection-refresh-missing",
+      "mechanical_negative_patterns": {
+        "candidate_no_created_id_comparison_in_connect": true,
+        "candidate_no_named_decline_refresh_after_create": true,
+        "oracle_compares_and_refreshes_declined_named": true,
+        "unused_rust_planner_implements_cleanup": true
+      },
+      "oracle_positive_evidence": {
+        "create_named_refresh_line": 274,
+        "test_line": 1208
+      }
+    },
+    {
+      "candidate_negative_evidence": {
+        "initialize_error_line": 21519,
+        "terminal_error_line": 21645
+      },
+      "id": "WRA-D9-default-workspace-failure-not-oracle-notification",
+      "mechanical_negative_patterns": {
+        "candidate_default_failure_becomes_err": true,
+        "candidate_no_default_workspace_failed_notification": true,
+        "oracle_notify_default_workspace_failed": true
+      },
+      "oracle_positive_evidence": {
+        "notify_line": 510,
+        "test_line": 366
+      }
+    },
+    {
+      "id": "fleet45-to-fleet46-relevant-code-drift",
+      "mechanical_negative_patterns": {
+        "all_compared_relevant_functions_unchanged": true,
+        "relevant_function_hashes_file": "logs/relevant-function-diff-hashes.json"
+      }
+    }
+  ],
+  "generated_at": "2026-11-29T06:40:37.867155Z",
+  "method": "exact git show candidate source; pinned oracle checkout; lexical/function-boundary pattern comparison plus fleet45/fleet46 exact function hash comparison",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

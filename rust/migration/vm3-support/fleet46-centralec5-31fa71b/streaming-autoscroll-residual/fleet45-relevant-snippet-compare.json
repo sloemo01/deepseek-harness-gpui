@@ -1,0 +1,117 @@
+{
+  "changed_file_hashes": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45": {
+        "lines": 22993,
+        "sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f"
+      },
+      "fleet46": {
+        "lines": 23128,
+        "sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479"
+      },
+      "same_bytes": false
+    },
+    "rust/apps/web/src/backend.rs": {
+      "fleet45": {
+        "lines": 8655,
+        "sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800"
+      },
+      "fleet46": {
+        "lines": 8827,
+        "sha256": "115665960d532e65529da8de3325eb2687ed600d76528529cc10785f70577c1f"
+      },
+      "same_bytes": false
+    }
+  },
+  "generated_at": "2026-11-29T06:38:05.404936Z",
+  "mechanical_grep": {
+    "main_scroll_oracle_terms": [],
+    "streaming_markdown_renderer_consumers": []
+  },
+  "new_candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "new_exact_line_refs": {
+    "assistant_markdown_settled_call": 1925,
+    "back_bottom_conditional": 20312,
+    "back_bottom_reveal_click": 20331,
+    "backend_nvidia_adapter": 3146,
+    "browser_reasoning_projection": 555,
+    "browser_text_streaming_projection": 552,
+    "list_reset_on_count_change": 20037,
+    "reasoning_adapter_hard_false": 1629,
+    "row_assistant_streaming_field": 90,
+    "row_reasoning_variant_start": 92,
+    "scroll_handler_visible_end": 20063
+  },
+  "old_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "relevant_main_logic_exact_compare": {
+    "back_bottom_click": {
+      "fleet45_sha256": "202793a615db175fb6c5b7788573ab3a51c1048f50d31837a5bf70664e697641",
+      "fleet46_sha256": "202793a615db175fb6c5b7788573ab3a51c1048f50d31837a5bf70664e697641",
+      "fleet46_start_line": 20328,
+      "same_exact_text": true
+    },
+    "reset_on_count_change": {
+      "fleet45_sha256": "8da6746c27e0b6259e8ce04f4d6855cbf9d210725661bd59d9bb73c6e9d57100",
+      "fleet46_sha256": "8da6746c27e0b6259e8ce04f4d6855cbf9d210725661bd59d9bb73c6e9d57100",
+      "fleet46_start_line": 20036,
+      "same_exact_text": true
+    },
+    "scroll_handler": {
+      "fleet45_sha256": "af549e263af2005195f3000da984e2c6e99cb6a1f28346ad12013be3da439bfb",
+      "fleet46_sha256": "af549e263af2005195f3000da984e2c6e99cb6a1f28346ad12013be3da439bfb",
+      "fleet46_start_line": 20061,
+      "same_exact_text": true
+    }
+  },
+  "streaming_markdown_renderer_raw_grep": [
+    "31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1058:pub struct StreamingMarkdownRenderer {",
+    "31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1067:impl StreamingMarkdownRenderer {"
+  ],
+  "unchanged_file_hashes": {
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs": {
+      "fleet45": {
+        "lines": 502,
+        "sha256": "71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136"
+      },
+      "fleet46": {
+        "lines": 502,
+        "sha256": "71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136"
+      },
+      "same_bytes": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "fleet45": {
+        "lines": 2923,
+        "sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0"
+      },
+      "fleet46": {
+        "lines": 2923,
+        "sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0"
+      },
+      "same_bytes": true
+    },
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs": {
+      "fleet45": {
+        "lines": 1250,
+        "sha256": "bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447"
+      },
+      "fleet46": {
+        "lines": 1250,
+        "sha256": "bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447"
+      },
+      "same_bytes": true
+    },
+    "rust/crates/ui-prelude/src/components.rs": {
+      "fleet45": {
+        "lines": 270,
+        "sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d"
+      },
+      "fleet46": {
+        "lines": 270,
+        "sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d"
+      },
+      "same_bytes": true
+    }
+  },
+  "updated_at": "2026-11-29T06:38:37.643027Z"
+}

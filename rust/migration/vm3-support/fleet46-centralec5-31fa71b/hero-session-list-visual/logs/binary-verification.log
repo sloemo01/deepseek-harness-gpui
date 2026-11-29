@@ -1,0 +1,23 @@
+binary_verified_utc=2026-11-29T06:38:07Z
+{
+  "binaries": {
+    "dsh": {
+      "mtime": "2026-11-29T06:28:47.220819+00:00",
+      "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+      "size": 60176688
+    },
+    "dsh-gpui": {
+      "mtime": "2026-11-29T06:28:47.279943+00:00",
+      "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+      "size": 58968816
+    }
+  },
+  "built_at": "2026-11-29T06:28:47.371348+00:00",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "central_commit": "ec5e99a5d",
+  "validation_head": "31fa71b4669701467269b310d760e99e69779a77"
+}observed
+f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16  /Users/devin/dsh-fleet46-runtime/dsh
+d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b  /Users/devin/dsh-fleet46-runtime/dsh-gpui
+/Users/devin/dsh-fleet46-runtime/dsh size=60176688 mtime=2026-11-28T22:28:47Z
+/Users/devin/dsh-fleet46-runtime/dsh-gpui size=58968816 mtime=2026-11-28T22:28:47Z

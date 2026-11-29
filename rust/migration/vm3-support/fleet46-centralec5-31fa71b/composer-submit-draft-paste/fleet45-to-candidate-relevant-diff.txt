@@ -1,0 +1,4 @@
+$ git diff --name-only 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- lane-critical files
+rust/apps/dsh-gpui/src/main.rs
+
+$ git diff -G relevant-pattern 94dca..31fa -- rust/apps/dsh-gpui/src/main.rs

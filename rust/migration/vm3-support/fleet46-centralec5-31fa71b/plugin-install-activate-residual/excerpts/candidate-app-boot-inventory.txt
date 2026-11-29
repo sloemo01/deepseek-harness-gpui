@@ -1,0 +1,22 @@
+--- candidate rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 250-270
+  250	    LegacyAdmission {
+  251	        name: "@deepseek-ai/dsh-harness-dev-context",
+  252	        reason: "first-party product compatibility admission pending native factory implementation",
+  253	    },
+  254	    LegacyAdmission {
+  255	        name: "@deepseek-ai/dsh-headless",
+  256	        reason: "first-party product compatibility admission pending native factory implementation",
+  257	    },
+  258	    LegacyAdmission {
+  259	        name: "@deepseek-ai/dsh-headless/startup",
+  260	        reason: "first-party product compatibility admission pending native factory implementation",
+  261	    },
+  262	    LegacyAdmission {
+  263	        name: "@deepseek-ai/dsh-hmr",
+  264	        reason: "first-party product compatibility admission pending native factory implementation",
+  265	    },
+  266	    LegacyAdmission {
+  267	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+  268	        reason: "host integration compatibility admission pending its owning migration unit",
+  269	    },
+  270	    LegacyAdmission {

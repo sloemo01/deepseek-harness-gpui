@@ -1,0 +1,11 @@
+cp fleet45 scripts into artifact scope; sed-adapted candidate/paths only; scripts are evidence tooling, not copied conclusions
+python3 static_validate.py
+static_validate rc=0
+python3 inline: generated candidate-source-excerpts.txt and fleet45-relevant-blob-comparison.json using git show exact immutable blobs
+python3 inline: generated oracle-source-excerpts.txt from TypeScript oracle checkout paths/lines recorded in static-analysis.json
+python3 inline: verified fleet46 binary hashes/sizes/mtimes against manifest and runtime source HEAD before launch; wrote binary-verification.json
+sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/commands-catalog-residual/run_when_locked.sh
+python3 inline/diff -u: compared 81-line relevant fleet45/candidate backend and GPUI snippets; wrote relevant-snippet-diff.txt
+python3 inline: extracted candidate constructor registration, endpoint, regression-test, and catalog snippets into static-supplement.json
+python3 inline retry static-supplement rc=0 (first attempt failed before writing because multiline needle did not match)
+note: initial 2-second polling waiter shell f3bb53 was terminated while another lane owned the lock, before it acquired or launched any process; replacing it with a tighter same-lane mkdir waiter to avoid starvation

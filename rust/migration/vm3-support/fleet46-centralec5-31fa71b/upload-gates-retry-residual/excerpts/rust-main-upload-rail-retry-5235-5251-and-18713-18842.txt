@@ -1,0 +1,130 @@
+18713	    fn composer_attachment_slot(
+18714	        &mut self,
+18715	        window: &mut Window,
+18716	        cx: &mut Context<Self>,
+18717	    ) -> Option<gpui::AnyElement> {
+18718	        let attachments = self.composer_attachments();
+18719	        if attachments.is_empty() && self.composer_claim.is_none() {
+18720	            return None;
+18721	        }
+18722	        let language = cx.global::<Catalog>().locale().code().to_owned();
+18723	        let locale = cx.global::<Catalog>().locale();
+18724	        let limits = self.current_composer_image_limits(cx);
+18725	        let mut items = Vec::with_capacity(attachments.len());
+18726	        let mut projection_key = String::new();
+18727	        for attachment in &attachments {
+18728	            let id = attachment.id().to_owned();
+18729	            let name = attachment.file().name.clone();
+18730	            let upload = self.composer_uploads.get(&id);
+18731	            projection_key.push_str(&id);
+18732	            projection_key.push(':');
+18733	            match upload {
+18734	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+18735	                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
+18736	                }
+18737	                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+18738	                    projection_key.push_str(&format!("r{receipt_id};"))
+18739	                }
+18740	                Some(DraftFileUpload::Error { message, reason }) => {
+18741	                    projection_key.push_str(&format!("e{message}/{reason:?};"))
+18742	                }
+18743	                None => projection_key.push_str("n;"),
+18744	            }
+18745	            let upload_state = match upload {
+18746	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+18747	                    RailUpload::Loading(total.and_then(|total| {
+18748	                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
+18749	                    }))
+18750	                }
+18751	                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
+18752	                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
+18753	                    retryable: !attachment.is_image() || reason.is_none(),
+18754	                },
+18755	                None if attachment.is_image() => RailUpload::Ready,
+18756	                None => RailUpload::Loading(None),
+18757	            };
+18758	            let refusal = match upload {
+18759	                Some(DraftFileUpload::Error {
+18760	                    reason: Some(reason),
+18761	                    ..
+18762	                }) if attachment.is_image() => Some(
+18763	                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
+18764	                        &language, reason, limits,
+18765	                    ),
+18766	                ),
+18767	                _ => None,
+18768	            };
+18769	            let mut item = match attachment {
+18770	                ComposerAttachment::Image(image) => {
+18771	                    let source =
+18772	                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
+18773	                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
+18774	                                format,
+18775	                                image.file.bytes.clone(),
+18776	                            )))
+18777	                        });
+18778	                    if let Some(source) = source {
+18779	                        let mut item = RailAttachment::image(
+18780	                            id.clone(),
+18781	                            name.clone(),
+18782	                            source.clone(),
+18783	                            source,
+18784	                            upload_state,
+18785	                        );
+18786	                        item.width = image.width;
+18787	                        item.height = image.height;
+18788	                        item
+18789	                    } else {
+18790	                        RailAttachment::file(
+18791	                            id.clone(),
+18792	                            name.clone(),
+18793	                            image.file.bytes.len() as f64,
+18794	                            upload_state,
+18795	                        )
+18796	                    }
+18797	                }
+18798	                ComposerAttachment::File(file) => RailAttachment::file(
+18799	                    id.clone(),
+18800	                    name.clone(),
+18801	                    file.file.bytes.len() as f64,
+18802	                    upload_state,
+18803	                ),
+18804	            };
+18805	            item.refusal = refusal;
+18806	            items.push(item);
+18807	        }
+18808	        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+18809	        let drop_limits = limits.map(|limits| {
+18810	            (
+18811	                limits.max_images_per_message,
+18812	                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
+18813	                    limits.max_image_bytes,
+18814	                ),
+18815	            )
+18816	        });
+18817	        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
+18818	        if projection_key != self.composer_attachment_projection_key {
+18819	            self.composer_attachment_projection_key = projection_key;
+18820	            self.composer_attachment_view.update(cx, |view, cx| {
+18821	                view.project(items, locale, accepting, drop_limits, window, cx);
+18822	            });
+18823	        }
+18824	
+18825	        let mut rail = div()
+18826	            .id("composer-attachments")
+18827	            .flex()
+18828	            .items_center()
+18829	            .gap(px(6.0))
+18830	            .pb(px(6.0));
+18831	        if let Some(claim) = &self.composer_claim {
+18832	            rail = rail.child(command_chip(
+18833	                &CommandChipProps {
+18834	                    token: format!("/{}", claim.name),
+18835	                },
+18836	                cx,
+18837	            ));
+18838	        }
+18839	        if !attachments.is_empty() {
+18840	            rail = rail.child(self.composer_attachment_view.clone());
+18841	        }
+18842	        Some(rail.into_any_element())

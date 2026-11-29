@@ -1,0 +1,71 @@
+ 20640	        }
+ 20641	        self.last_viewport = viewport;
+ 20642	        let presentation = SidebarPresentation::for_viewport(viewport);
+ 20643	        let drawer = presentation == SidebarPresentation::Drawer;
+ 20644	        let requested = if self.sidebar_open && !drawer {
+ 20645	            self.sidebar_width
+ 20646	        } else {
+ 20647	            0.0
+ 20648	        };
+ 20649	        let collapsed = if drawer {
+ 20650	            0.0
+ 20651	        } else {
+ 20652	            layout::SIDEBAR_COLLAPSED
+ 20653	        };
+ 20654	        let session_present = self.runtime.read(cx).active_session_id.is_some();
+ 20655	        let (right_sidebar_requested, right_fullscreen) = {
+ 20656	            let controller = &self.right_sidebar.read(cx).controller;
+ 20657	            let expanded = session_present && controller.is_expanded();
+ 20658	            (
+ 20659	                if expanded {
+ 20660	                    controller.layout.width
+ 20661	                } else {
+ 20662	                    0.0
+ 20663	                },
+ 20664	                expanded && (controller.layout.fullscreen || viewport < 768.0),
+ 20665	            )
+ 20666	        };
+ 20667	        let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+ 20668	        let terminal_fullscreen =
+ 20669	            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+ 20670	        let terminal_requested = if terminal_expanded {
+ 20671	            if self.terminal_sidebar.layout.width_customized {
+ 20672	                self.terminal_sidebar.layout.width
+ 20673	            } else {
+ 20674	                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+ 20675	            }
+ 20676	        } else {
+ 20677	            0.0
+ 20678	        };
+ 20679	        // Workspace files are hosted in the unified right dock, so they do not
+ 20680	        // allocate a separate right-panel track here.
+ 20681	        let rightbar = right_sidebar_requested + terminal_requested;
+ 20682	        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+ 20683	        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+ 20684	            [right_sidebar_requested, terminal_requested, 0.0],
+ 20685	            columns.rightbar,
+ 20686	        );
+ 20687	        let terminal_draw_width = if terminal_fullscreen {
+ 20688	            viewport + 1.0
+ 20689	        } else {
+ 20690	            terminal_width
+ 20691	        };
+ 20692	        self.right_sidebar.update(cx, |view, _| {
+ 20693	            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+ 20694	        });
+ 20695	        let theme = cx.theme();
+ 20696	        let p = theme.palette;
+ 20697	        let background = theme.window_background();
+ 20698	        let mut root = div()
+ 20699	            .id("harness-shell")
+ 20700	            .relative()
+ 20701	            .flex()
+ 20702	            .size_full()
+ 20703	            .bg(background)
+ 20704	            .key_context("HarnessShell")
+ 20705	            .on_action(cx.listener(Self::toggle_sidebar))
+ 20706	            .on_action(cx.listener(Self::new_session))
+ 20707	            .on_action(cx.listener(Self::close_drawer))
+ 20708	            .on_action(cx.listener(Self::toggle_terminal))
+ 20709	            .on_action(cx.listener(Self::new_terminal))
+ 20710	            .on_action(cx.listener(Self::toggle_files))

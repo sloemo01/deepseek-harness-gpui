@@ -1,0 +1,13 @@
+--- rust/crates/boot/app-boot/src/units/u093a/factories.rs:765-776 at 31fa71b4669701467269b310d760e99e69779a77 ---
+765:     async fn apply(&self, ctx: &Context) -> Result<()> {
+766:         let connection =
+767:             dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
+768:         ctx.provide("connection", connection.clone())?;
+769:         ctx.provide("connection.authentication", connection.authentication())?;
+770:         if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+771:         {
+772:             let guard = connection.install_webserver_admission(&webserver);
+773:             ctx.effect(move || async move {
+774:                 guard.dispose();
+775:             })?;
+776:         }

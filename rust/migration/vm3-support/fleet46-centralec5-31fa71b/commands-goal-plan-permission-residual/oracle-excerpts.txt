@@ -1,0 +1,516 @@
+===== oracle packages/goal/command-goal/src/index.ts lines 1-210 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+     1	/**
+     2	 * Human-facing `/goal` command over the persisted same-session goal domain.
+     3	 * @module @deepseek-ai/dsh-command-goal
+     4	 */
+     5	
+     6	import type { Context } from '@deepseek-ai/cordis'
+     7	import { brandString } from '@deepseek-ai/dsh-brand'
+     8	import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
+     9	import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
+    10	import { GoalError } from '@deepseek-ai/dsh-goal'
+    11	import type { GoalPhase, GoalRef, GoalView } from '@deepseek-ai/dsh-goal'
+    12	import { createUserMessage } from '@deepseek-ai/dsh-llm'
+    13	
+    14	export const name = 'command-goal'
+    15	export const inject = ['commands', 'goals']
+    16	
+    17	const USAGE = 'Usage: /goal [<objective>|clear|edit <objective>|pause|resume]'
+    18	
+    19	type GoalCommand =
+    20	  | { readonly kind: 'show' }
+    21	  | { readonly kind: 'create'; readonly objective: string }
+    22	  | { readonly kind: 'edit'; readonly objective: string }
+    23	  | { readonly kind: 'invalid-edit' }
+    24	  | { readonly kind: 'pause' }
+    25	  | { readonly kind: 'resume' }
+    26	  | { readonly kind: 'clear' }
+    27	
+    28	/** Fail loudly if a locally closed union gains an unhandled member. */
+    29	/* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
+    30	function assertNever(value: never, label: string): never {
+    31	  throw new TypeError(`unknown ${label}: ${String(value)}`)
+    32	}
+    33	/* v8 ignore stop */
+    34	
+    35	/** Parse only the grammar owned by `/goal`; arbitrary other input is an objective. */
+    36	function parseGoalCommand(rawInput: string): GoalCommand {
+    37	  const input = rawInput.trim()
+    38	  if (input.length === 0) return { kind: 'show' }
+    39	  const control = input.toLowerCase()
+    40	  if (control === 'clear') return { kind: 'clear' }
+    41	  if (control === 'pause') return { kind: 'pause' }
+    42	  if (control === 'resume') return { kind: 'resume' }
+    43	  if (control === 'edit') return { kind: 'invalid-edit' }
+    44	  if (/^edit(?=\s)/iu.test(input)) return { kind: 'edit', objective: input.slice(4).trim() }
+    45	  return { kind: 'create', objective: input }
+    46	}
+    47	
+    48	/** Human label for one durable goal phase. */
+    49	function phaseLabel(phase: GoalPhase): string {
+    50	  switch (phase) {
+    51	    case 'active': return 'active'
+    52	    case 'paused': return 'paused'
+    53	    case 'blocked': return 'blocked'
+    54	    case 'complete': return 'complete'
+    55	    /* v8 ignore next 2 -- GoalPhase is closed and every member is handled above */
+    56	    default: return assertNever(phase, 'goal phase')
+    57	  }
+    58	}
+    59	
+    60	/** Commands that are meaningful from one exact live state. */
+    61	function commandHint(goal: GoalView): string {
+    62	  if (goal.phase === 'active') {
+    63	    return goal.activation === 'armed'
+    64	      ? '/goal edit <objective>, /goal pause, /goal clear'
+    65	      : '/goal edit <objective>, /goal resume, /goal clear'
+    66	  }
+    67	  switch (goal.phase) {
+    68	    case 'paused':
+    69	    case 'blocked':
+    70	      return '/goal edit <objective>, /goal resume, /goal clear'
+    71	    case 'complete':
+    72	      return '/goal <objective>, /goal clear'
+    73	    /* v8 ignore next 2 -- the active branch and every non-active phase are handled above */
+    74	    default: return assertNever(goal.phase, 'goal phase')
+    75	  }
+    76	}
+    77	
+    78	/** Render direct UI output without exposing compare-and-set internals. */
+    79	function renderGoal(title: string, goal: GoalView): CommandResult {
+    80	  const reason = goal.phase === 'blocked' ? goal.blockedReason : undefined
+    81	  /* v8 ignore next -- durable replay guarantees every blocked goal carries its validated reason */
+    82	  if (goal.phase === 'blocked' && reason === undefined) throw new TypeError('blocked goal is missing its reason')
+    83	  const blocker = reason === undefined ? [] : [`Blocker: ${reason.code}: ${reason.message}`]
+    84	  return {
+    85	    kind: 'success',
+    86	    text: [
+    87	      title,
+    88	      `Status: ${phaseLabel(goal.phase)}`,
+    89	      ...blocker,
+    90	      `Objective: ${goal.objective}`,
+    91	      `Rounds: ${goal.roundsStarted}/${goal.maxGoalRounds}`,
+    92	      `Activation: ${goal.activation}`,
+    93	      '',
+    94	      `Commands: ${commandHint(goal)}`,
+    95	    ].join('\n'),
+    96	  }
+    97	}
+    98	
+    99	/** Exact current compare-and-set ref. */
+   100	function goalRef(goal: GoalView): GoalRef {
+   101	  return { id: goal.id, revision: goal.revision }
+   102	}
+   103	
+   104	/** Direct error for an operation that requires a current goal. */
+   105	function missingGoal(action: string): CommandResult {
+   106	  return {
+   107	    kind: 'error',
+   108	    text: `No goal is currently set; /goal ${action} requires one. ${USAGE}`,
+   109	  }
+   110	}
+   111	
+   112	/**
+   113	 * Submit the invocation's admitted composer attachments as one model-visible user
+   114	 * message ahead of the goal's next round. The attachments precede a fixed text
+   115	 * block naming their role, so a later goal round reads them from ordinary
+   116	 * session history without the goal domain storing attachment state.
+   117	 */
+   118	function submitObjectiveAttachments(invocation: CommandInvocation): void {
+   119	  if (invocation.attachments.length === 0) return
+   120	  invocation.agent.followup(createUserMessage({
+   121	    content: [...invocation.attachments, { type: 'text', text: 'Reference attachments for the goal objective.' }],
+   122	    source: { kind: 'user' },
+   123	  }))
+   124	}
+   125	
+   126	/** Execute one parsed human command through the domain that owns persistence. */
+   127	function executeGoalCommand(ctx: Context, invocation: CommandInvocation): CommandResult {
+   128	  const command = parseGoalCommand(invocation.rawInput)
+   129	  if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
+   130	    return {
+   131	      kind: 'error',
+   132	      text: 'Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>.',
+   133	    }
+   134	  }
+   135	  try {
+   136	    const current = ctx.goals.get(invocation.agent)
+   137	    switch (command.kind) {
+   138	      case 'show':
+   139	        return current === undefined
+   140	          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+   141	          : renderGoal('Goal', current)
+   142	      case 'invalid-edit':
+   143	        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
+   144	      case 'create': {
+   145	        if (current !== undefined && current.phase !== 'complete') {
+   146	          return {
+   147	            kind: 'error',
+   148	            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
+   149	          }
+   150	        }
+   151	        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+   152	        submitObjectiveAttachments(invocation)
+   153	        return renderGoal('Goal created', created)
+   154	      }
+   155	      case 'edit': {
+   156	        if (current === undefined) return missingGoal('edit')
+   157	        if (current.phase === 'complete') {
+   158	          const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+   159	          submitObjectiveAttachments(invocation)
+   160	          return renderGoal('Goal created', replaced)
+   161	        }
+   162	        const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+   163	        submitObjectiveAttachments(invocation)
+   164	        return renderGoal('Goal updated', edited)
+   165	      }
+   166	      case 'pause':
+   167	        if (current === undefined) return missingGoal('pause')
+   168	        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
+   169	      case 'resume':
+   170	        if (current === undefined) return missingGoal('resume')
+   171	        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
+   172	      case 'clear':
+   173	        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
+   174	        ctx.goals.clear(invocation.agent, goalRef(current))
+   175	        return { kind: 'success', text: 'Goal cleared.' }
+   176	      /* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+   177	      default: return assertNever(command, 'goal command')
+   178	    }
+   179	  } catch (error: unknown) {
+   180	    // Corrupt goal state is not a command-shape problem; the command runtime reports its cause.
+   181	    if (error instanceof GoalError && error.code !== 'GOAL_STATE_CORRUPT') {
+   182	      return {
+   183	        kind: 'error',
+   184	        text: 'The goal command is not valid for the current state. Run /goal to view available commands.',
+   185	      }
+   186	    }
+   187	    throw error
+   188	  }
+   189	}
+   190	
+   191	/** Register the Codex-shaped `/goal` command for every composed command adapter. */
+   192	export function apply(ctx: Context): void {
+   193	  ctx.commands.register({
+   194	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+   195	    name: 'goal',
+   196	    description: 'Set or view the goal for a long-running task',
+   197	    input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+   198	    handler: invocation => executeGoalCommand(ctx, invocation),
+   199	  })
+   200	}
+===== oracle packages/goal/goal/src/index.ts lines 170-285 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   170	  /** Total rounds used when a create request omits its own cap. */
+   171	  defaultMaxGoalRounds?: number
+   172	}
+   173	
+   174	/** Resolved defaults. */
+   175	export interface ResolvedConfig {
+   176	  /** Validated positive safe-integer default round cap. */
+   177	  defaultMaxGoalRounds: number
+   178	}
+   179	
+   180	/** Process-local activation state crossing the synchronous append boundary. */
+   181	interface GoalRuntimeState {
+   182	  activation: GoalActivation
+   183	  pendingActivation: {
+   184	    readonly offset: SessionLogOffset
+   185	    readonly activation: GoalActivation
+   186	  } | undefined
+   187	}
+   188	
+   189	/** Validated create input with every deployment default materialized. */
+   190	interface ResolvedCreateGoal {
+   191	  readonly objective: string
+   192	  readonly maxGoalRounds: number
+   193	}
+   194	
+   195	/** Validate a caller-visible positive safe-integer round cap. */
+   196	function resolveMaxGoalRounds(value: number): number {
+   197	  if (!Number.isSafeInteger(value) || value < 1) {
+   198	    throw new GoalError('maxGoalRounds must be a positive safe integer', 'GOAL_INVALID_MAX_ROUNDS')
+   199	  }
+   200	  return value
+   201	}
+   202	
+   203	/** Validate and normalize an objective at the domain boundary. */
+   204	function resolveObjective(value: string): string {
+   205	  if (typeof value !== 'string' || value.trim().length === 0) {
+   206	    throw new GoalError('goal objective must be a non-empty string', 'GOAL_INVALID_OBJECTIVE')
+   207	  }
+   208	  return value.trim()
+   209	}
+   210	
+   211	/** Materialize deployment defaults and validate one create request. */
+   212	function resolveCreateGoal(request: CreateGoalRequest, defaultMaxGoalRounds: number): ResolvedCreateGoal {
+   213	  return {
+   214	    objective: resolveObjective(request.objective),
+   215	    maxGoalRounds: resolveMaxGoalRounds(request.maxGoalRounds ?? defaultMaxGoalRounds),
+   216	  }
+   217	}
+   218	
+   219	/** Validate and detach one policy-owned blocker explanation. */
+   220	function resolveBlockReason(reason: unknown): GoalBlockReason {
+   221	  const record = typeof reason === 'object' && reason !== null && !Array.isArray(reason)
+   222	    ? reason as Record<string, unknown>
+   223	    : undefined
+   224	  const code = record?.['code']
+   225	  const message = record?.['message']
+   226	  if (typeof code !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(code)
+   227	    || typeof message !== 'string' || message.trim().length === 0) {
+   228	    throw new GoalError(
+   229	      'goal block reason requires a lower-kebab-case code and a non-empty message',
+   230	      'GOAL_INVALID_BLOCK_REASON',
+   231	    )
+   232	  }
+   233	  return { code, message: message.trim() }
+   234	}
+   235	
+   236	/** Goal service (`ctx.goals`) backed exclusively by the owning session log. */
+   237	export class GoalService extends TypertRemoteService {
+   238	  static inject = ['agents', 'sessionProjections']
+   239	
+   240	  static Config: z<Config> = z.object({
+   241	    defaultMaxGoalRounds: z.number().default(256),
+   242	  })
+   243	
+   244	  private readonly resolved: ResolvedConfig
+   245	  private readonly runtimeStates = new WeakMap<Session, GoalRuntimeState>()
+   246	
+   247	  private goalProjectionHandle!: ProjectionHandle<GoalProjectionState>
+   248	
+   249	  constructor(ctx: Context, config: Config = {}) {
+   250	    super(ctx, 'goals')
+   251	    this.resolved = {
+   252	      defaultMaxGoalRounds: resolveMaxGoalRounds(config.defaultMaxGoalRounds ?? 256),
+   253	    }
+   254	  }
+   255	
+   256	  protected async [Service.init](): Promise<void> {
+   257	    const ctx = this.ctx
+   258	    this.goalProjectionHandle = await ctx.sessionProjections.register(goalProjectionDefinition)
+   259	    ctx.on('agent/created', ({ agent }) => {
+   260	      this.setActivation(agent.session, 'disarmed')
+   261	    })
+   262	    ctx.on('session/event', (session, event) => {
+   263	      if (event.type !== 'goal/change') return
+   264	      const runtime = this.runtimeState(session)
+   265	      const activation = runtime.pendingActivation !== undefined
+   266	        && SessionSeq(runtime.pendingActivation.offset) === event.seq
+   267	        ? runtime.pendingActivation.activation
+   268	        : 'disarmed'
+   269	      this.setActivation(session, activation)
+   270	    })
+   271	  }
+   272	
+   273	  /**
+   274	   * Read the current goal for one exact live agent.
+   275	   * @param agent - owning live agent.
+   276	   * @returns a fresh view or `undefined` when no goal is current.
+   277	   * @throws {@link GoalError} when the agent is not the registry's live instance.
+   278	   */
+   279	  @Remote('get')
+   280	  get(agent: Agent): GoalView | undefined {
+   281	    this.assertLive(agent)
+   282	    return this.view(this.state(agent.session), this.runtimeState(agent.session))
+   283	  }
+   284	
+   285	  /**
+===== oracle packages/goal/goal/src/index.ts lines 600-625 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   600	      ...goal,
+   601	      roundsStarted,
+   602	      createdAt,
+   603	      updatedAt,
+   604	      activation: runtime.activation,
+   605	    }
+   606	  }
+   607	
+   608	  /** Commit one mutation into the goal log and live event stream. */
+   609	  private commit(agent: Agent, runtime: GoalRuntimeState, change: GoalChangeMeta, activation: GoalActivation): void {
+   610	    const ref = goalChangeRef(change)
+   611	    runtime.pendingActivation = { offset: agent.session.seq, activation }
+   612	    try {
+   613	      const event = agent.session.append('goal/change', change)
+   614	      /* v8 ignore next -- Session.append returns the event committed at the pre-append seq. */
+   615	      if (SessionSeq(runtime.pendingActivation.offset) === event.seq) runtime.activation = activation
+   616	    } finally {
+   617	      runtime.pendingActivation = undefined
+   618	    }
+   619	    const goal = this.view(this.state(agent.session), runtime)
+   620	    const notification: GoalChanged = {
+   621	      operation: change.operation,
+   622	      ref: { ...ref },
+   623	      ...goal === undefined ? {} : { goal },
+   624	    }
+   625	    agentEvents(this.ctx, agent).emit('goal/changed', { change: notification })
+===== oracle packages/interaction/permission-presets/src/index.ts lines 260-360 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   260	    // popup contribution submits the picked preset as this line). The child
+   261	    // activates only when a command registry is composed.
+   262	    ctx.inject(['commands'], (commandCtx) => {
+   263	      commandCtx.commands.register({
+   264	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+   265	        name: 'permission',
+   266	        description: 'Switch the permission preset (sandbox mode + approval policy)',
+   267	        input: { hint: '<preset>' },
+   268	        // No settlement text labels its value with this command's own name: a
+   269	        // surface that renders `name · text` (the web command row) would
+   270	        // otherwise read `permission · Permission preset: workspace-write.`
+   271	        handler: ({ agent, rawInput }) => {
+   272	          const name = rawInput.trim()
+   273	          if (name === '') {
+   274	            return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
+   275	          }
+   276	          if (!this.names.includes(name)) {
+   277	            return { kind: 'error', text: `unknown preset "${name}" (available: ${this.names.join(', ')})` }
+   278	          }
+   279	          this.apply(agent.session, name, (policy) => { this.ctx.approval.setPolicy(agent, policy) })
+   280	          return { kind: 'success', text: `preset ${name}` }
+   281	        },
+   282	      })
+   283	    })
+   284	  }
+   285	
+   286	  /**
+   287	   * The advertised preset names: configured entries in declaration order,
+   288	   * followed by Auto while its integration is live.
+   289	   * @returns every switchable preset name.
+   290	   */
+   291	  get names(): readonly string[] {
+   292	    return [...Object.keys(this.presets), ...(this.autoAdmit === undefined ? [] : [AUTO_PRESET])]
+   293	  }
+   294	
+   295	  /**
+   296	   * Read the complete process-level catalog exposed to current-session UI.
+   297	   * @returns every currently selectable preset in contribution order.
+   298	   */
+   299	  @Remote('catalog')
+   300	  catalog(): PermissionCatalog {
+   301	    return {
+   302	      options: this.names.map(name => this.optionOf(name)),
+   303	      defaultOptions: Object.keys(this.presets).map(name => this.optionOf(name)),
+   304	      defaultPreset: this.defaultSettings().defaultPreset,
+   305	    }
+   306	  }
+   307	
+   308	  /**
+   309	   * Switch one live Session to another preset, opened as a Remote call so a
+   310	   * caller's Session access is decided before any preset is resolved or any
+   311	   * knob is written. The call's `session` resource is the Session named by
+   312	   * `request.sessionId`, per {@link PermissionPresetSetRequest}; the session
+   313	   * controller's resolver names it.
+   314	   *
+   315	   * The switch appends `permission/preset` and the changed knob events to the
+   316	   * Session log, so persisted-only Sessions are refused: they have no live log
+   317	   * to append to.
+   318	   * @param request - live target Session and the preset name to switch to.
+   319	   * @returns the Session's current selection after the switch, read the way
+   320	   * the client reads it: the recorded preset while its bundle still matches,
+   321	   * otherwise the first preset whose bundle matches, otherwise `custom`.
+   322	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+   323	   * Session this process does not hold live; neither call writes.
+   324	   */
+   325	  @Remote({ name: 'set' })
+   326	  setPreset(request: PermissionPresetSetRequest): PermissionSelection {
+   327	    return this.switchPreset(request, (session, policy) => { setApprovalPolicy(session, policy) })
+   328	  }
+   329	
+   330	  /**
+   331	   * Apply one preset switch, letting the caller own the approval write.
+   332	   *
+   333	   * A Remote parameter cannot carry an Agent, so a caller that holds the
+   334	   * target's Agent supplies a setter routing the approval knob through the
+   335	   * approval service; that caller then keeps the model-visible policy notice
+   336	   * its own switch produces. {@link setPreset} writes the knob directly.
+   337	   * @param request - live target Session and the preset name to switch to.
+   338	   * @param setApproval - writes the approval policy on the resolved Session.
+   339	   * @returns the Session's current selection after the switch.
+   340	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+   341	   * Session this process does not hold live; neither call writes.
+   342	   */
+   343	  private switchPreset(
+   344	    request: PermissionPresetSetRequest,
+   345	    setApproval: (session: Session, policy: ApprovalPolicy) => void,
+   346	  ): PermissionSelection {
+   347	    const session = this.callSession(request.sessionId)
+   348	    try {
+   349	      this.apply(session, request.preset, (policy) => { setApproval(session, policy) })
+   350	    } catch (error: unknown) {
+   351	      /* v8 ignore next -- the setters and the log append only throw Error subclasses, so `String` has nothing to render. */
+   352	      const message = error instanceof Error ? error.message : String(error)
+   353	      throw new RemoteError('gateway/bad-request', message, {}, { cause: error })
+   354	    }
+   355	    return { currentValue: this.current(session) }
+   356	  }
+   357	
+   358	  /**
+   359	   * Read the live Session one Remote call names.
+   360	   * @param sessionId - id carried by the request.
+===== oracle packages/plan/plan-mode/src/index.ts lines 248-295 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   248	    // The command child activates only when a command registry is composed.
+   249	    ctx.inject(['commands'], (commandCtx) => {
+   250	      commandCtx.commands.register({
+   251	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+   252	        name: 'plan',
+   253	        description: 'Enter or leave plan mode',
+   254	        input: { hint: '[off|message]', attachments: true },
+   255	        handler: ({ agent, rawInput, attachments }) => {
+   256	          const message = rawInput.trim()
+   257	          if (message === 'off' && attachments.length > 0) {
+   258	            return { kind: 'error', text: 'Attachments cannot accompany /plan off.' }
+   259	          }
+   260	          if (message === 'off') {
+   261	            switch (this.set(agent, false)) {
+   262	              case 'committed':
+   263	                return { kind: 'success', text: 'Plan mode off.' }
+   264	              case 'queued':
+   265	                return { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   266	              case 'cancelled':
+   267	                return { kind: 'success', text: 'Plan mode entry cancelled.' }
+   268	              case 'noop':
+   269	                // Repeat the queued wording while an exit still awaits the
+   270	                // next accepted pre-step; only a truly inactive session reads
+   271	                // idempotent.
+   272	                return this.loggedActive(agent.session)
+   273	                  ? { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   274	                  : { kind: 'success', text: 'Plan mode is already inactive.' }
+   275	            }
+   276	          }
+   277	          const outcome = this.set(agent, true)
+   278	          if (message !== '' || attachments.length > 0) {
+   279	            agent.steer(createUserMessage({
+   280	              content: [
+   281	                ...attachments,
+   282	                ...(message === '' ? [] : [{ type: 'text' as const, text: message }]),
+   283	              ],
+   284	              source: { kind: 'user' },
+   285	            }))
+   286	          }
+   287	          return {
+   288	            kind: 'success',
+   289	            text: outcome === 'committed'
+   290	              ? 'Plan mode on. Use /plan off to leave.'
+   291	              : 'Entering plan mode (applies from the next step). Use /plan off to leave.',
+   292	          }
+   293	        },
+   294	      })
+   295	    })
+===== oracle packages/interaction/user-approval/src/index.ts lines 205-223 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   205	  /**
+   206	   * Switch one live agent's policy and queue the transition for its next model
+   207	   * step. Session initialization uses {@link setApprovalPolicy} directly
+   208	   * because there is no previously visible policy to change.
+   209	   * @param agent - the live agent whose policy is changing.
+   210	   * @param policy - the new effective policy.
+   211	   */
+   212	  setPolicy(agent: Agent, policy: ApprovalPolicy): void {
+   213	    const previous = this.effectivePolicy(agent.session)
+   214	    if (previous === policy) return
+   215	    setApprovalPolicy(agent.session, policy)
+   216	    agent.inject(createUserMessage({
+   217	      content: [{
+   218	        type: 'text',
+   219	        text: `The user changed the approval policy from "${POLICY_NOTICE_NAMES[previous]}" to "${POLICY_NOTICE_NAMES[policy]}".`,
+   220	      }],
+   221	      source: { kind: 'user-approval' },
+   222	    }))
+   223	  }

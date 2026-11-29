@@ -1,0 +1,29 @@
+--- oracle packages/client/ui-plugin-market/src/client/index.ts lines 31-58
+   31	/** Services the section reads. */
+   32	export const inject = ['slots', 'locale', 'remote', 'remote.pluginMarket', 'remote.pluginRegistryProbe']
+   33	
+   34	/**
+   35	 * Contribute Discover to the Plugins page and keep it current on Host changes.
+   36	 * @param ctx - the browser plugin context.
+   37	 */
+   38	export function apply(ctx: ClientContext): void {
+   39	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-plugin-market: dictionaries')
+   40	  const controller = new DiscoverController(ctx, () => document.baseURI)
+   41	  ctx.effect(() => () => { controller.dispose() }, 'ui-plugin-market: controller')
+   42	  ctx.effect(() => {
+   43	    const disposers = [
+   44	      ctx.remote.$on('plugin-market/changed', () => { controller.sourcesChanged() }),
+   45	      ctx.remote.$on('plugin-manager/changed', () => { controller.bundlesChanged() }),
+   46	      ctx.on('connection/reset', () => {
+   47	        controller.sourcesChanged()
+   48	        controller.detailsReset()
+   49	      }),
+   50	    ]
+   51	    return () => { for (const dispose of disposers) dispose() }
+   52	  }, 'ui-plugin-market: host invalidations')
+   53	  const face = controller.face(text => ctx.locale.resolveText(text))
+   54	  const t = ctx.locale.bind(NS)
+   55	  ctx.slots.inject('plugins.tab', () => ctx.slots.register({
+   56	    name: 'plugins.tab', id: 'discover', label: () => t('title'), locale: NS, inject: () => face,
+   57	  }, DiscoverSection))
+   58	}

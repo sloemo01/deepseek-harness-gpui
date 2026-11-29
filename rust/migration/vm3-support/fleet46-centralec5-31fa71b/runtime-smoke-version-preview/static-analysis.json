@@ -1,0 +1,285 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "candidate_metadata": {
+    "commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "date": "2026-11-28T22:24:36-08:00",
+    "parents": [
+      "b850b4d60734e5d65819fcb24a81640d25712265"
+    ],
+    "subject": "Deduplicate web core agent dependency"
+  },
+  "checks": {
+    "expected_cli_version_stdout_exact": "0.2.3-alpha.2\n",
+    "main_calls_welcome_is_visible_count": 0,
+    "main_root_appends_welcome_entity_lines": [
+      21015,
+      21018
+    ],
+    "oracle_modal_expectations": {
+      "modal_layer_tab_lines": [
+        81
+      ],
+      "onboarding_inert_lines": [
+        30
+      ],
+      "reduced_motion_media_lines": [
+        55
+      ],
+      "welcome_paragraphs_split_lines": [
+        57
+      ]
+    },
+    "oracle_version_refs": {
+      "args_ts_version_registration_lines": [
+        154
+      ],
+      "bin_ts_get_runtime_version_lines": [
+        9,
+        27
+      ],
+      "package_json_version_line": [
+        4
+      ]
+    },
+    "rust_library_args_has_version_support": {
+      "file": "rust/apps/cli/src/units/u019a/args.rs",
+      "note": "library package dsh-app-cli is not the shipped rust/apps/dsh binary",
+      "parse_version_lines": [
+        214,
+        258
+      ],
+      "version_variant_lines": [
+        30
+      ]
+    },
+    "rust_shipped_binary_package_is_rust_apps_dsh": true,
+    "rust_shipped_config_has_version_arm": false,
+    "rust_shipped_main_has_version_dispatch": false,
+    "welcome_is_visible_definition_lines": [
+      96
+    ],
+    "welcome_reduce_motion_hardcoded_false_lines": [
+      8596
+    ],
+    "welcome_render_copy_structure": {
+      "button_min_width_120_lines": [
+        218
+      ],
+      "max_width_600_lines": [
+        245
+      ],
+      "scroll_container_lines": [
+        259
+      ],
+      "split_paragraphs_lines": [
+        281
+      ]
+    }
+  },
+  "copy_comparison": {
+    "welcomeBody": {
+      "exact_match": true,
+      "oracle_exact_unescaped": "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness\u2019s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+      "oracle_lines": [
+        169,
+        349,
+        703,
+        880,
+        1057,
+        1234,
+        1411
+      ],
+      "rust_exact_unescaped": "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness\u2019s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+      "rust_lines": [
+        317,
+        583,
+        912,
+        1274,
+        1636,
+        1989,
+        2336,
+        2677
+      ]
+    },
+    "welcomeContinue": {
+      "exact_match": true,
+      "oracle_exact_unescaped": "Continue",
+      "oracle_lines": [
+        170,
+        350,
+        704,
+        881,
+        1058,
+        1235,
+        1412
+      ],
+      "rust_exact_unescaped": "Continue",
+      "rust_lines": [
+        320,
+        586,
+        915,
+        1277,
+        1639,
+        1992,
+        2339,
+        2680
+      ]
+    },
+    "welcomeError": {
+      "exact_match": true,
+      "oracle_exact_unescaped": "The acknowledgement could not be saved. Please try again.",
+      "oracle_lines": [
+        171,
+        351,
+        705,
+        882,
+        1059,
+        1236,
+        1413
+      ],
+      "rust_exact_unescaped": "The acknowledgement could not be saved. Please try again.",
+      "rust_lines": [
+        322,
+        587,
+        917,
+        1279,
+        1641,
+        1994,
+        2341,
+        2682
+      ]
+    },
+    "welcomeTitle": {
+      "exact_match": true,
+      "oracle_exact_unescaped": "Preview Notice",
+      "oracle_lines": [
+        168,
+        348,
+        702,
+        879,
+        1056,
+        1233,
+        1410
+      ],
+      "rust_exact_unescaped": "Preview Notice",
+      "rust_lines": [
+        325,
+        588,
+        920,
+        1282,
+        1644,
+        1997,
+        2344,
+        2685
+      ]
+    }
+  },
+  "generated_at": "2026-11-29T06:37:49.562758Z",
+  "oracle_files": {
+    "apps/cli/src/args.ts": {
+      "line_count": 216,
+      "sha256": "adff9b75449f883529021bd931a25a380df25edbbf7fbda2e65e6ab2824128cd"
+    },
+    "apps/cli/src/bin.ts": {
+      "line_count": 78,
+      "sha256": "7081b6503a635eb6c6d9c3e4619e740afe157252b246aa17acbf1a1ceec54c88"
+    },
+    "packages/boot/app-boot/package.json": {
+      "line_count": 68,
+      "sha256": "8632bb1404667875d9c69297c290962fdd699ecef9e8293b2ffb4c2d34419af2"
+    },
+    "packages/boot/app-boot/src/plugin-compatibility.ts": {
+      "line_count": 117,
+      "sha256": "3aaddccc788734dbcea920f078ae7f8209f57b3330e8431d2f4a5936cf65558f"
+    },
+    "packages/client/ui-primitives/src/Modal.module.css": {
+      "line_count": 151,
+      "sha256": "5e40531bfa5d4abb407f0647d249dbd741e99a9b900e68cea4645d3295c123f8"
+    },
+    "packages/client/ui-primitives/src/Modal.tsx": {
+      "line_count": 96,
+      "sha256": "93f81657161f56f789771552462dee152004ec70444566101f3988327891220b"
+    },
+    "packages/client/ui-primitives/src/useModalLayer.ts": {
+      "line_count": 111,
+      "sha256": "9ac3878e1abfc8e7612c75720ef8b4aaf326e27f9a8a2ae2bf47f1c79eaba573"
+    },
+    "packages/client/ui-settings-models/src/client/OnboardingModal.module.css": {
+      "line_count": 33,
+      "sha256": "ac247bca06ca8d5f6ee46d7e658c11204275729d2784dd03825f79e593471ddd"
+    },
+    "packages/client/ui-settings-models/src/client/OnboardingModal.tsx": {
+      "line_count": 52,
+      "sha256": "9193fb68365d6aeec6cd8a8755be6e9b79b8c69eb3c51af0015eb3f3b65c155f"
+    },
+    "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css": {
+      "line_count": 36,
+      "sha256": "4765269e05cb3edaff0d2983421575b902263663e05596db853e00de373df438"
+    },
+    "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx": {
+      "line_count": 77,
+      "sha256": "d4d26399cdfc5a7aa59a98cea1d2697b1d5fcf322d019acb1dacbc2764700a25"
+    },
+    "packages/client/ui-settings-models/src/client/locales.ts": {
+      "line_count": 1420,
+      "sha256": "0916c78b9b328fdcb2190abef9d965d285b9be45b6cceaf10a95e37a1113135f"
+    }
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_files": {
+    "rust/apps/cli/Cargo.toml": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "d930a7166db38f8607ade205b812be29da0f4cf57bb4e2a7ce0aa80c7e4c4658",
+      "line_count": 13,
+      "sha256": "d930a7166db38f8607ade205b812be29da0f4cf57bb4e2a7ce0aa80c7e4c4658"
+    },
+    "rust/apps/cli/src/units/u019a/args.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "9c6e2cfc6e23f38da7a9cbf402ca31b50a92e5a8d916fa871e729352b9c950fa",
+      "line_count": 351,
+      "sha256": "9c6e2cfc6e23f38da7a9cbf402ca31b50a92e5a8d916fa871e729352b9c950fa"
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "byte_identical_to_fleet45": false,
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "line_count": 23128,
+      "sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479"
+    },
+    "rust/apps/dsh/Cargo.toml": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "30ab0def84f2b93de5dd808fdea20c7771b2d404a077e4144d4dee5b84dca775",
+      "line_count": 53,
+      "sha256": "30ab0def84f2b93de5dd808fdea20c7771b2d404a077e4144d4dee5b84dca775"
+    },
+    "rust/apps/dsh/src/config.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "d6b8959dcf8737917ca7b4baa4fa4306e36482ec18e27c4a4b54295eee4fadff",
+      "line_count": 183,
+      "sha256": "d6b8959dcf8737917ca7b4baa4fa4306e36482ec18e27c4a4b54295eee4fadff"
+    },
+    "rust/apps/dsh/src/main.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "1133b8c36a4f85b4455502e2b29cadf8056fb5095282a64860dc24381001528f",
+      "line_count": 483,
+      "sha256": "1133b8c36a4f85b4455502e2b29cadf8056fb5095282a64860dc24381001528f"
+    },
+    "rust/crates/client/ui-core/src/layout/metrics.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "94ca7374584639307e7b13b98a9d69baa6ea63b9798f3eb2245fd5e05657e874",
+      "line_count": 291,
+      "sha256": "94ca7374584639307e7b13b98a9d69baa6ea63b9798f3eb2245fd5e05657e874"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "48849543269acc35f75a1ef11ac6bccbd4057969544196c53fac169ffa7b77a0",
+      "line_count": 2686,
+      "sha256": "48849543269acc35f75a1ef11ac6bccbd4057969544196c53fac169ffa7b77a0"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs": {
+      "byte_identical_to_fleet45": true,
+      "fleet45_sha256": "99d2d47b00fdc19bd1fe03cd631ceb81df9d62c6a2c31c434cafa56cfaf24356",
+      "line_count": 332,
+      "sha256": "99d2d47b00fdc19bd1fe03cd631ceb81df9d62c6a2c31c434cafa56cfaf24356"
+    }
+  }
+}

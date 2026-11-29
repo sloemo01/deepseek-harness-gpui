@@ -1,0 +1,26 @@
+# exact commands — slash-enter-execution-residual fleet46
+# all read-only; no product source edited, no commits, no branch switches
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/slash-enter-execution-residual
+cat /Users/devin/dsh-fleet46-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet46-runtime/dsh /Users/devin/dsh-fleet46-runtime/dsh-gpui
+stat -f '%m %Sm %N' /Users/devin/dsh-fleet46-runtime/dsh-gpui /Users/devin/dsh-fleet46-runtime/dsh
+cd /Users/devin/repos/deepseek-harness-gpui && git log --oneline -3 31fa71b4669701467269b310d760e99e69779a77
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77
+git diff --name-only 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77
+git diff 94dca89161d346718661593dcac0d0b06be36273 31fa71b4669701467269b310d760e99e69779a77 -- rust/apps/dsh-gpui/src/main.rs > logs/fleet45-to-candidate-main-rs.diff
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs > /tmp/f46-main.rs
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs (sed -n 440,560p)
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/ui-prelude/src/composer_view.rs (sed -n 120,240p)
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/f46-inputbar.rs
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/api/session-controller/src/units/u003/session.rs (grep fn command)
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/crates/client/ui-commands/src/units/u144b/{mod,catalog,surface}.rs
+git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/Cargo.toml | grep -i command  # empty: u144b not wired into dsh-gpui
+grep -n u144b /tmp/f46-main.rs  # empty: no reference in GPUI app
+cd /Users/devin/repos/deepseek-harness && git log --oneline -1  # oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+sed -n 315,350p packages/client/ui-commands/src/client/service.ts
+sed -n 90,110p packages/client/ui-conversation/src/client/input/facade.ts
+sed -n 77,120p packages/client/ui-input-trigger/src/core/menu.ts
+sed -n 130,160p packages/client/ui-conversation/src/client/input/machine.ts
+sed -n 455,480p packages/client/ui-commands/src/client/service.ts
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/slash-enter-execution-residual/lock-wait.sh  # bounded 10-minute serialized-lock wait, mkdir-only, never steals
+ps aux | grep dsh  # lock contention observation

@@ -1,0 +1,18 @@
+--- oracle packages/core/session/src/types.ts:86-102 ---
+86:  * migration must account for all supported representations of its source.
+87:  * Compatibility review and the retained migration obligations are recorded in
+88:  * `.agents/notes/implemented/process/2026-10-08-session-reader-compatibility-review.md`.
+89:  */
+90: export const SESSION_FORMAT_VERSION = 4
+91: 
+92: /**
+93:  * Immutable validated storage metadata, kept outside the conversation event log.
+94:  */
+95: export interface SessionHeader {
+96:   /**
+97:    * Current logical format version, stamped from {@link SESSION_FORMAT_VERSION}.
+98:    * Historical physical headers are translated before entering this interface.
+99:    */
+100:   readonly version: typeof SESSION_FORMAT_VERSION
+101:   /** The session's id (mirrors the {@link Session}'s id). */
+102:   readonly id: SessionId

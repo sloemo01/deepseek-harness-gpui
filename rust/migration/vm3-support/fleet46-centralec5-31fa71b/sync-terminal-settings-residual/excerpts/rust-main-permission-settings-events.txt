@@ -1,0 +1,112 @@
+$ git show 31fa71b4669701467269b310d760e99e69779a77:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '3484,3594p'
+  3484	            })?;
+  3485	    let (mut writer, mut reader) = socket.split();
+  3486	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3487	    let open = json!({
+  3488	        "type": "open",
+  3489	        "streamId": stream_id.clone(),
+  3490	        "endpoint": "$events",
+  3491	        "payload": { "args": {} },
+  3492	    });
+  3493	    writer
+  3494	        .send(Message::Text(open.to_string().into()))
+  3495	        .await
+  3496	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3497	    let mut ready = false;
+  3498	    while let Some(message) = reader.next().await {
+  3499	        let message = message.map_err(|error| {
+  3500	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3501	        })?;
+  3502	        let Message::Text(text) = message else {
+  3503	            if matches!(message, Message::Close(_)) {
+  3504	                break;
+  3505	            }
+  3506	            continue;
+  3507	        };
+  3508	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3509	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3510	        })?;
+  3511	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3512	            continue;
+  3513	        }
+  3514	        match frame.get("type").and_then(Value::as_str) {
+  3515	            Some("item") => {
+  3516	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3517	                if !ready {
+  3518	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+  3519	                        return Err(HostRpcError::transport(
+  3520	                            "Remote event stream did not begin with ready",
+  3521	                        ));
+  3522	                    }
+  3523	                    ready = true;
+  3524	                    let _ = events.send(HostEvent {
+  3525	                        method: "permissionPresets/events-ready",
+  3526	                        result: Ok(Value::Null),
+  3527	                    });
+  3528	                    continue;
+  3529	                }
+  3530	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+  3531	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+  3532	                        Some("permission-presets/catalog-changed") => {
+  3533	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3534	                        }
+  3535	                        Some("settings/document-updated") => {
+  3536	                            ("settings/document-updated", settings_invalidation_pending)
+  3537	                        }
+  3538	                        _ => continue,
+  3539	                    };
+  3540	                    if !pending.swap(true, Ordering::SeqCst)
+  3541	                        && events
+  3542	                            .send(HostEvent {
+  3543	                                method,
+  3544	                                result: Ok(Value::Null),
+  3545	                            })
+  3546	                            .is_err()
+  3547	                    {
+  3548	                        pending.store(false, Ordering::SeqCst);
+  3549	                        return Err(HostRpcError::transport(
+  3550	                            "Remote event listener receiver is closed",
+  3551	                        ));
+  3552	                    }
+  3553	                }
+  3554	            }
+  3555	            Some("error") => {
+  3556	                let message = frame
+  3557	                    .get("error")
+  3558	                    .and_then(|error| error.get("message"))
+  3559	                    .and_then(Value::as_str)
+  3560	                    .unwrap_or("Remote event stream failed");
+  3561	                return Err(HostRpcError::transport(message.to_owned()));
+  3562	            }
+  3563	            Some("end") => {
+  3564	                return Err(HostRpcError::transport(
+  3565	                    "Remote event stream ended unexpectedly",
+  3566	                ));
+  3567	            }
+  3568	            _ => {}
+  3569	        }
+  3570	    }
+  3571	    Err(HostRpcError::transport(
+  3572	        "Remote event stream carrier disconnected",
+  3573	    ))
+  3574	}
+  3575	
+  3576	fn start_permission_event_listener(
+  3577	    bridge: HostBridge,
+  3578	    events: mpsc::Sender<HostEvent>,
+  3579	    invalidation_pending: Arc<AtomicBool>,
+  3580	    settings_invalidation_pending: Arc<AtomicBool>,
+  3581	) {
+  3582	    let runtime = bridge.runtime.clone();
+  3583	    runtime.spawn(async move {
+  3584	        loop {
+  3585	            let _ = permission_event_generation(
+  3586	                &bridge,
+  3587	                &events,
+  3588	                &invalidation_pending,
+  3589	                &settings_invalidation_pending,
+  3590	            )
+  3591	            .await;
+  3592	            tokio::time::sleep(Duration::from_millis(500)).await;
+  3593	        }
+  3594	    });

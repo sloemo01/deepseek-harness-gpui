@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-11-29T06:37:12.502155Z",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet46_candidate": "31fa71b4669701467269b310d760e99e69779a77",
+  "files": [
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+      "old_sha256": "7eb98ff7c467b3ca49ce60eba5ac03a04395020a34e9d8de8ce520e0428acbb5",
+      "new_sha256": "7eb98ff7c467b3ca49ce60eba5ac03a04395020a34e9d8de8ce520e0428acbb5",
+      "byte_identical": true,
+      "old_bytes": 42349,
+      "new_bytes": 42349
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+      "old_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+      "new_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+      "byte_identical": true,
+      "old_bytes": 20640,
+      "new_bytes": 20640
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "old_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "new_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "byte_identical": true,
+      "old_bytes": 59306,
+      "new_bytes": 59306
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/chat/format.rs",
+      "old_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "new_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "byte_identical": true,
+      "old_bytes": 10165,
+      "new_bytes": 10165
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "old_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+      "new_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+      "byte_identical": true,
+      "old_bytes": 2843070,
+      "new_bytes": 2843070
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "old_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "new_sha256": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+      "byte_identical": false,
+      "old_bytes": 945861,
+      "new_bytes": 951951
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+      "old_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "new_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "byte_identical": true,
+      "old_bytes": 3949,
+      "new_bytes": 3949
+    }
+  ],
+  "main_relevant_blocks": {
+    "close_stats_popover_on_escape": {
+      "exact_text_equal": true,
+      "old_sha256": "4e1618d0ff37904b7e168bf2267b83ee394947e93d1e873fdd314ce99fa1aba1",
+      "new_sha256": "4e1618d0ff37904b7e168bf2267b83ee394947e93d1e873fdd314ce99fa1aba1"
+    },
+    "escape_stats_branch": {
+      "exact_text_equal": true,
+      "old_sha256": "9cf0b8b7d4b58dca10b6d03f1062115ca2f72ed34ba7658c605f0eb9971a53ed",
+      "new_sha256": "9cf0b8b7d4b58dca10b6d03f1062115ca2f72ed34ba7658c605f0eb9971a53ed"
+    },
+    "production_stats_fallback": {
+      "exact_text_equal": true,
+      "old_sha256": "a4c7b755eb3851299cd610d7cdbeb22d5d495b192e7b635a596be17639145a51",
+      "new_sha256": "a4c7b755eb3851299cd610d7cdbeb22d5d495b192e7b635a596be17639145a51"
+    },
+    "root_capture_key_and_pointer": {
+      "exact_text_equal": true,
+      "old_sha256": "0e144ce9389ff56d41e2dd41929b9c7bb689c2982054b0d1d65c5fb1630cf855",
+      "new_sha256": "0e144ce9389ff56d41e2dd41929b9c7bb689c2982054b0d1d65c5fb1630cf855"
+    },
+    "context_meter_dispatch": {
+      "exact_text_equal": true,
+      "old_sha256": "996beba18b42750290560ec18d4d3b0e41daf057e241e20b55ac040c97cdd172",
+      "new_sha256": "996beba18b42750290560ec18d4d3b0e41daf057e241e20b55ac040c97cdd172"
+    }
+  },
+  "conclusion": "All lane-owned Rust unit files are byte-identical to fleet45 candidate. main.rs changed for unrelated surfaces, but every relevant block (production fallback selection, stats Escape close, Escape branch, root capture key/pointer handlers, ContextMeter dispatch) is exact-text identical."
+}

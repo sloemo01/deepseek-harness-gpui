@@ -1,0 +1,381 @@
+            rail = rail.child(self.composer_attachment_view.clone());
+        }
+        Some(rail.into_any_element())
+    }
+
+    fn composer(
+        &mut self,
+        hero: bool,
+        column: f32,
+        transcript: &BrowserTranscriptSnapshot,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let performance_mode = self
+            .setting("ui-chat", "performanceUsage")
+            .and_then(Value::as_str)
+            .and_then(PerformanceUsageMode::parse)
+            .unwrap_or_default();
+        if self.composer_stats_mode != performance_mode {
+            self.composer_stats_mode = performance_mode;
+            self.composer_stats_open = ComposerStatsOpen::default();
+        }
+        let locale = cx.global::<Catalog>().locale();
+        let language = locale.code();
+        self.ensure_command_catalog(cx);
+        self.ensure_composer_file_lifecycle(cx);
+        self.pump_composer_uploads();
+        self.ensure_skill_catalog(cx);
+        let draft = self.composer_draft_text(cx);
+        self.sync_composer_claim(&draft, cx);
+        let attachments = self.composer_attachments();
+        let uploads_pending =
+            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+                &attachments,
+                &self.composer_uploads,
+            );
+        let uploads_held_text =
+            dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+                language,
+                &attachments,
+                &self.composer_uploads,
+                self.current_composer_image_limits(cx),
+            );
+        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+        let trigger_hit = detect_trigger(
+            &draft,
+            caret,
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        );
+        if let Some(hit) = &trigger_hit {
+            self.ensure_reference_menu(hit, cx);
+        } else {
+            self.reference_menu.replace(None);
+            self.reference_menu_highlight = 0;
+            self.reference_menu_dismissed = None;
+            self.reference_menu_drilled = None;
+            self.command_menu_dismissed = None;
+        }
+        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+        }) && self.reference_menu.borrow().is_some();
+        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+            self.command_menu_dismissed
+                .as_ref()
+                .is_some_and(|(start, query)| {
+                    *start == hit.span.start && hit.query.starts_with(query)
+                })
+        });
+        let slash_trigger_open = !command_menu_dismissed
+            && trigger_hit.as_ref().is_some_and(|hit| {
+                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+            })
+            && self
+                .runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .is_some_and(|session_id| {
+                    let key = session_id.as_str();
+                    self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key)
+                        || self
+                            .command_catalog
+                            .get(key)
+                            .is_some_and(|commands| !commands.is_empty())
+                        || self
+                            .skill_catalog
+                            .get(key)
+                            .is_some_and(|skills| !skills.is_empty())
+                });
+        let (
+            projections,
+            session_present,
+            running,
+            subagent,
+            removed,
+            open_state,
+            pending_submissions,
+            queue_len,
+            pending_human_input,
+            retryable_failure,
+            plan_active,
+            has_goal,
+        ) = {
+            let runtime = self.runtime.read(cx);
+            let session_facts = runtime.session.as_ref().map(|session| {
+                let snapshot = session.snapshot();
+                let inbox = session
+                    .projections
+                    .get("inbox")
+                    .map(|inbox| decode_inbox_projection(&inbox));
+                let plan_active = session
+                    .projections
+                    .get("plan")
+                    .and_then(|plan| {
+                        let active = plan.get("active").and_then(Value::as_bool)?;
+                        let pending = plan
+                            .get("pending")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Some(if pending { !active } else { active })
+                    })
+                    .unwrap_or(false);
+                (
+                    snapshot.running,
+                    snapshot.subagent,
+                    snapshot.removed,
+                    Some(snapshot.open_state),
+                    !snapshot.pending_submissions.is_empty(),
+                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+                    inbox.as_ref().is_some_and(|inbox| {
+                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+                    }),
+                    session
+                        .projections
+                        .get("conversationContinuation")
+                        .is_some(),
+                    plan_active,
+                    session
+                        .projections
+                        .get("goal")
+                        .is_some_and(|goal| !goal.is_null()),
+                )
+            });
+            match session_facts {
+                Some((
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                )) => (
+                    runtime.composer_projections,
+                    true,
+                    running,
+                    subagent,
+                    removed,
+                    open_state,
+                    submission_pending,
+                    queue_len,
+                    pending_human_input,
+                    retryable_failure,
+                    plan_active,
+                    has_goal,
+                ),
+                None => (
+                    runtime.composer_projections,
+                    false,
+                    false,
+                    None,
+                    false,
+                    None,
+                    false,
+                    0,
+                    false,
+                    false,
+                    false,
+                    false,
+                ),
+            }
+        };
+        let continuable_subagent = subagent
+            .as_ref()
+            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+        let stats: WindowStats = projections
+            .session_stats
+            .map(Into::into)
+            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+        let activity = (!hero && session_present)
+            .then(|| activity_pill_model(stats, performance_mode, locale))
+            .flatten();
+        let usage = (!hero && session_present)
+            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+            .flatten();
+        let placeholder_key = match self.composer_placeholder_mode {
+            ComposerPlaceholderMode::Hero => "placeholder.hero",
+            ComposerPlaceholderMode::Session => "placeholder.default",
+        };
+        let command_claim = if draft.starts_with('/') {
+            self.runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+                .and_then(|commands| {
+                    commands.iter().find_map(|command| {
+                        let input = command.input.as_ref()?;
+                        let shown = if matches!(
+                            command.name.as_str(),
+                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                        ) {
+                            cx.t("command", &format!("token.{}", command.name))
+                                .to_string()
+                        } else {
+                            command.name.clone()
+                        };
+                        let token = format!("/{shown} ");
+                        draft.starts_with(&token).then(|| CommandClaim {
+                            name: command.name.clone(),
+                            token,
+                            hint: Some(input.hint.clone()),
+                            attachments: input.attachments.then_some(true),
+                        })
+                    })
+                })
+        } else {
+            None
+        };
+        let facts = InputBarFacts {
+            live_input: session_present,
+            live_keyboard: session_present,
+            live_actions: session_present,
+            draft: draft.clone(),
+            draft_rev: 0,
+            attachment_count: attachments.len(),
+            queue_len,
+            phase: if self.composer_submitting {
+                InputPhase::Sending
+            } else if command_claim.is_some() {
+                InputPhase::Claimed
+            } else {
+                InputPhase::Plain
+            },
+            claim: command_claim,
+            inert: !session_present,
+            blocked: false,
+            removed,
+            running,
+            retryable_failure,
+            retry_available: false,
+            pending_human_input,
+            history_open: open_state == Some(api::OpenState::Open),
+            submission_pending: pending_submissions,
+            subagent: subagent.is_some(),
+            continuable_subagent,
+            plan_active,
+            has_goal,
+            command_menu_open: slash_trigger_open || reference_trigger_open,
+            enter_claimed: (slash_trigger_open
+                && !self.command_menu_candidates.borrow().is_empty()
+                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+                    !menu.loading
+                        && !menu.rows.is_empty()
+                        && self.reference_menu_highlight < menu.rows.len()
+                }),
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            workspace_trigger_available: true,
+            workspace_picker_open: self.workspace_picker_open,
+            prompt_denied: false,
+            cancel_denied: false,
+            upload_denied: self.composer_upload_denied,
+            file_intake_available: session_present && self.composer_controller.is_some(),
+            uploads_pending,
+            uploads_held_text: uploads_held_text.into(),
+            notice: None,
+            toast: None,
+            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            session_present,
+            column_width: column,
+            user_width: None,
+            activity_expanded: false,
+            context_pressure: projections.context_pressure,
+            context_breakdown: projections.context_breakdown,
+        };
+        let composer_decision = derive_input_bar(&facts);
+        if composer_decision.editable {
+            let key = self
+                .runtime
+                .read(cx)
+                .active_session_id
+                .as_ref()
+                .map(|session_id| session_id.as_str().to_owned())
+                .unwrap_or_else(|| "session".to_owned());
+            if self.composer_focus_key.as_deref() != Some(key.as_str()) {
+                self.composer_focus_key = Some(key);
+                let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+                window.defer(cx, move |window, _| focus.focus(window));
+            }
+        } else {
+            self.composer_focus_key = None;
+        }
+        let permission_current = self.permission_session_current(cx);
+        self.project_permission_session_picker(composer_decision.locked, cx);
+        self.project_model_picker(composer_decision.locked, cx);
+        let permission_seat = self.permission_session_picker.clone();
+        let model_seat = self.model_picker.clone();
+        let command_menu = if reference_trigger_open {
+            self.reference_menu
+                .borrow()
+                .clone()
+                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+        } else if !command_menu_dismissed {
+            trigger_hit
+                .filter(|hit| {
+                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+                })
+                .and_then(|hit| {
+                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                    let key = session_id.as_str();
+                    let loading = self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key);
+                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                    if let Some(skills) = self.skill_catalog.get(key) {
+                        for skill in skills {
+                            if commands.iter().any(|command| command.name == skill.name) {
+                                continue;
+                            }
+                            let description = if skill.model_invocable {
+                                skill.description.clone()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    skill_message(locale, SkillKey::UserOnly),
+                                    skill.description
+                                )
+                            };
+                            commands.push(NativeCommandDescriptor {
+                                definition_id: None,
+                                name: skill.name.clone(),
+                                description,
+                                input: Some(NativeCommandInputDescriptor {
+                                    hint: String::new(),
+                                    attachments: false,
+                                }),
+                            });
+                        }
+                    }
+                    if !loading && commands.is_empty() {
+                        return None;
+                    }
+                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+                })
+        } else {
+            None
+        };
+        let command_menu = Rc::new(RefCell::new(command_menu));
+        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(window, cx)));
+        let stats_renderer = stats_pills_dock_slot_renderer(
+            activity,
+            usage,
+            self.composer_stats_open,
+            self.composer_stats_dispatch.clone(),
+        );
+        self.composer.update(cx, |bar, cx| {
+            bar.update(
+                InputBarProps {
+                    facts,
+                    variant: if hero {
+                        InputBarVariant::Hero
+                    } else {
+                        InputBarVariant::Docked
+                    },
+                    language: language.into(),

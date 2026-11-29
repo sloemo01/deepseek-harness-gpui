@@ -1,0 +1,200 @@
+--- packages/api/session-controller/src/client/sessions/session.ts:371-388 ---
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-71 ---
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:105-141 ---
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 ---
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+
+--- packages/client/ui-primitives/src/Toast.tsx:7-20 ---
+     7	/** Full-opacity hold before the fade starts, when the owner names none. */
+     8	const HOLD_MS = 3000
+     9	/** Fade duration. Must agree with the stylesheet's toast-fade duration. */
+    10	const FADE_MS = 1000
+    11	
+    12	/**
+    13	 * Transient top-center banner: slides in, holds at full opacity, fades out,
+    14	 * then reports done so the owner can unmount it. Re-showing the same text
+    15	 * restarts the cycle when the owner remounts the component (key it by a
+    16	 * per-show sequence). Rendered through a body portal so an owner inside a
+    17	 * transformed or filtered ancestor cannot trap the fixed banner in that
+    18	 * ancestor's box.
+    19	 * With unchanged holdMs, parent rerenders do not extend the lifetime.
+    20	 * Completion calls the latest onDone handler; fully faded actions receive no input.
+
+--- packages/client/ui-primitives/src/Toast.tsx:46-60 ---
+    46	export function Toast({ text, icon, tone, anchor, holdMs = HOLD_MS, actions, onDone }: {
+    47	  text: string
+    48	  icon?: ReactNode
+    49	  tone?: 'success'
+    50	  anchor?: HTMLElement | null
+    51	  holdMs?: number
+    52	  actions?: readonly { label: string; prefix?: string; onClick: () => void }[]
+    53	  onDone: () => void
+    54	}) {
+    55	  const latestOnDone = useRef(onDone)
+    56	  useLayoutEffect(() => { latestOnDone.current = onDone }, [onDone])
+    57	  useEffect(() => {
+    58	    const timer = setTimeout(() => { latestOnDone.current() }, holdMs + FADE_MS)
+    59	    return () => { clearTimeout(timer) }
+    60	  }, [holdMs])
+
+--- packages/client/ui-primitives/src/Toast.tsx:75-100 ---
+    75	  return createPortal(
+    76	    <div
+    77	      className={css.toast}
+    78	      role="alert"
+    79	      style={{
+    80	        ...left === null ? {} : { left },
+    81	        '--dsh-toast-hold': `${String(holdMs)}ms`,
+    82	      } as CSSProperties}
+    83	    >
+    84	      {tone === 'success'
+    85	        ? <span className={`${css.icon} ${css.success}`} aria-hidden><IconCheckCircleOutlineRegular /></span>
+    86	        : icon !== undefined && <span className={css.icon} aria-hidden>{icon}</span>}
+    87	      <span className={css.text}>
+    88	        {text}
+    89	        {actions?.map(action => (
+    90	          <Fragment key={action.label}>
+    91	            {action.prefix}
+    92	            <button type="button" className={css.action} onClick={action.onClick}>
+    93	              {action.label}
+    94	            </button>
+    95	          </Fragment>
+    96	        ))}
+    97	      </span>
+    98	    </div>,
+    99	    document.body,
+   100	  )
+
+--- packages/client/ui-conversation/src/client/apply.ts:262-265 ---
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+
+--- packages/api/session-controller/tests/session.client.spec.ts:918-927 ---
+   918	  it('lands an interrupt business failure in promptError with op=stop', async ({ mock, start }) => {
+   919	    const session = await sessionBench(mock, start, SID, { address: CHILD })
+   920	    mock.remote.subagents.interruptByUser.mockResolvedValue(err(new RemoteError('remote-access/denied', 'nope', { action: 'subagents/interruptByUser', reason: 'no-allow' })))
+   921	    await session.open()
+   922	    const cancelled = await session.cancel()
+   923	    expect(cancelled).toMatchObject({ ok: false, error: { code: 'remote-access/denied' } })
+   924	    expect(session.getSnapshot().promptError).toMatchObject({
+   925	      op: 'stop', error: { code: 'remote-access/denied' },
+   926	    })
+   927	  })
+
+--- packages/api/session-controller/tests/session.client.spec.ts:1151-1156 ---
+  1151	  it('cancel business error also lands op=stop promptError', async ({ mock, start }) => {
+  1152	    const session = await sessionBench(mock, start, SID)
+  1153	    mock.remote.session.cancel.mockResolvedValue(err(new RemoteError('session/agent-busy', 'nope', { reason: 'r' })))
+  1154	    await session.cancel()
+  1155	    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'session/agent-busy' } })
+  1156	  })
+
+--- packages/api/session-controller/tests/session.client.spec.ts:1312-1319 ---
+  1312	  it('successful cancel leaves no promptError', async ({ mock, start }) => {
+  1313	    const session = await sessionBench(mock, start, SID)
+  1314	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(0), 0, 'a', 'b'))))
+  1315	    await session.open()
+  1316	    const result = await session.cancel()
+  1317	    expect(result.ok).toBe(true)
+  1318	    expect(session.getSnapshot().promptError).toBeNull()
+  1319	  })
+
+--- packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2138 ---
+  2123	  it('announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)', () => {
+  2124	    vi.useFakeTimers()
+  2125	    try {
+  2126	      const send = bench({
+  2127	        promptError: { op: 'send', error: new RemoteError('session/agent-busy', 'boom', { reason: 'boom' }) },
+  2128	      })
+  2129	      // The toast body-portals (transformed ancestors must not trap it), so
+  2130	      // queries go through the view's document-bound helpers.
+  2131	      expect(send.view.getByRole('alert').textContent).toContain('boom (session/agent-busy)')
+  2132	      expect(send.view.queryByRole('button', { name: 'Retry' })).toBeNull()
+  2133	      act(() => { vi.advanceTimersByTime(4000) })
+  2134	      expect(send.view.queryByRole('alert')).toBeNull()
+  2135	    } finally {
+  2136	      vi.useRealTimers()
+  2137	    }
+  2138	  })

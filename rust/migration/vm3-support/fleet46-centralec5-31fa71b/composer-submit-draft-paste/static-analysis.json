@@ -1,0 +1,128 @@
+{
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "composer_input_has_general_editable_or_readonly_gate": false,
+  "composer_mutation_lines": {
+    "can_submit_read": [
+      189
+    ],
+    "delete": [
+      263,
+      289
+    ],
+    "ime_commit_text": [
+      431
+    ],
+    "ime_mark_text": [
+      443
+    ],
+    "newline_insert": [
+      200
+    ],
+    "paste_insert": [
+      311
+    ],
+    "redo": [
+      272,
+      279
+    ],
+    "undo": [
+      274
+    ]
+  },
+  "exact_file_sha256": {
+    "composer": "95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9",
+    "draft": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "facade": "5917bf9a95ce282a30d9ed820a8babcfdb953c256aac12a4a95f9088b8181ac9",
+    "inputbar": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+    "main": "22b8de9666f37ab5c6b7737ef21f7dcc9a57ed68df3e68cff87a724633649479",
+    "u121b": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078"
+  },
+  "facade_correct_commit_draft_exists_but_not_live": {
+    "clear_committed": [
+      607
+    ],
+    "commit_draft": [
+      1552
+    ],
+    "session_input_shell_refs_in_main": []
+  },
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_utc": "2026-11-29T06:38:30.628060Z",
+  "inputbar_editable_derivation": {
+    "editable_live_not_locked_not_machine_busy": [
+      170
+    ],
+    "editable_passed_only_to_set_can_submit_in_editor_constructor": [
+      626
+    ],
+    "focus_refused_unless_editable": [
+      1020
+    ],
+    "machine_busy_matches_adjudicating_submitting_sending": [
+      165
+    ]
+  },
+  "lane_critical_files_changed_since_fleet45": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "paste_lines": {
+    "draft_line_ending_normalization": [
+      38,
+      176
+    ],
+    "integrated_clipboard_text": [
+      310
+    ],
+    "integrated_insert": [
+      311
+    ],
+    "integrated_placeholder_sanitizer_present": false,
+    "unintegrated_u121b_paste_uses_sanitizer": [
+      551,
+      583,
+      599
+    ],
+    "unintegrated_u121b_sanitizer": [
+      22
+    ]
+  },
+  "relevant_main_diff_since_fleet45_empty": true,
+  "submission_lines": {
+    "command_error_no_clear": [
+      2287,
+      10732,
+      10897,
+      12604,
+      13592,
+      21645
+    ],
+    "command_exact_trim_equality_clear": [
+      12592
+    ],
+    "command_execute": [
+      12557
+    ],
+    "command_sets_no_busy_flag": true,
+    "ordinary_exact_equality_clear": [
+      13673
+    ],
+    "ordinary_failure_error_no_clear": [
+      12233,
+      13665
+    ],
+    "ordinary_inflight_guard": [
+      13559,
+      19083
+    ],
+    "ordinary_submitting_false": [
+      13671
+    ],
+    "ordinary_submitting_true": [
+      13616
+    ],
+    "phase_sending_while_submitting": [
+      19084
+    ]
+  }
+}

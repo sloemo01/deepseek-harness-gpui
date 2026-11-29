@@ -1,0 +1,44 @@
+# oracle-input-matrix-tests.txt
+source: /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/input-matrix.client.spec.tsx
+oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+## lines 155-171
+  155	    shell.dispose()
+  156	    expect(unsubscribe).toHaveBeenCalledOnce()
+  157	  })
+  158	
+  159	  it('enter falls to the default sink; no claim on the currency; the draft clears once accepted', async () => {
+  160	    const { textarea, shell, sink } = bench()
+  161	    act(() => { shell.setDraft('普通消息') })
+  162	    expect(shell.snapshot.claim).toBeUndefined()
+  163	    fireEvent.keyDown(textarea, { key: 'Enter' })
+  164	    expect(sink).toHaveBeenCalledWith('普通消息', [], 'queue', expect.any(AbortSignal), expect.any(Function))
+  165	    // The composer holds the message, read-only, until the Host accepts it.
+  166	    expect(shell.snapshot).toMatchObject({ phase: 'sending', draft: '普通消息' })
+  167	    await vi.waitFor(() => { expect(shell.snapshot.phase).toBe('plain') })
+  168	    expect(shell.snapshot.draft).toBe('')
+  169	    expect(shell.snapshot.claim).toBeUndefined()
+  170	  })
+  171	})
+
+## lines 312-331
+  312	  })
+  313	})
+  314	
+  315	describe('matrix row: submitting', () => {
+  316	  it('locks enter, renders pending + read-only, keeps the claim snapshot on the currency', async () => {
+  317	    const submit = vi.fn(() => new Promise<SubmitOutcome>(() => {})) // never settles
+  318	    const { textarea, shell, sink, claim } = bench({ submit })
+  319	    claim()
+  320	    fireEvent.keyDown(textarea, { key: 'Enter' })
+  321	    expect(shell.snapshot.phase).toBe('submitting')
+  322	    expect(shell.snapshot.claim).toBeDefined()
+  323	    expect(textarea.getAttribute('contenteditable')).toBe('false')
+  324	    // Enter is dead inside the lock (submit dispatch is microtask-deferred).
+  325	    await vi.waitFor(() => { expect(submit).toHaveBeenCalledTimes(1) })
+  326	    fireEvent.keyDown(textarea, { key: 'Enter' })
+  327	    await Promise.resolve()
+  328	    expect(submit).toHaveBeenCalledTimes(1)
+  329	    expect(sink).not.toHaveBeenCalled()
+  330	  })
+  331	

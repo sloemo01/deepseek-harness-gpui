@@ -1,0 +1,6 @@
+--- rust/apps/web/src/command_handlers.rs
+--- rust/apps/dsh/src/desktop_remote.rs
+--- rust/crates/goal/command-goal/src/units/u035b/mod.rs
+--- rust/crates/interaction/permission-presets/src/units/u006b/service.rs
+--- rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs

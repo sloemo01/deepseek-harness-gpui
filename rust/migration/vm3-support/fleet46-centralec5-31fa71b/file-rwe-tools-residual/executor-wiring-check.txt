@@ -1,0 +1,39 @@
+$ executor references outside implementation/tests
+git grep -n "executor::read_file|write_file(|edit_file(" candidate -- rust/crates/fs/tool-fs rust/apps rust/crates/boot
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:212:fn write_file(path: &Path, contents: &str) -> Result<()> {
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:331:            write_file(&home.join("npmrc"), "")?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:339:            write_file(&installed_plugin.join("package.json"), &dsh_prelude::serde_json::to_string(&json!({
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:346:            write_file(&installed_plugin.join("index.js"), r#"
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:352:            write_file(&installed_plugin.join("bundle.yml"), &format!(
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:358:            write_file(&workspace, &workspace_text)?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:402:            write_file(&plugin.join("package.json"), &dsh_prelude::serde_json::to_string(&json!({
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:410:            write_file(&plugin.join("index.js"), &external_plugin_source(&installed_plugin, &inputs_json))?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:411:            write_file(&plugin.join("bundle.yml"), "- insert:\n    - id: desktop-runtime-smoke-plugin\n      name: desktop-runtime-smoke-plugin\n      inject: [webServer, officeKit, pluginManager, skills]\n")?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:421:            write_file(&manifest_path, &dsh_prelude::serde_json::to_string(&manifest).unwrap())?;
+31fa71b4669701467269b310d760e99e69779a77:rust/apps/desktop/src/units/u014a/smoke_runtime.rs:422:            write_file(&profile.join("cordis.patch.yml"), "- id: webserver\n  config:\n    host: 127.0.0.1\n    port: 0\n")?;
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:170:pub fn write_file(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:193:pub fn edit_file(
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:948:        write_file(&local, Path::new("a.txt"), "one\n", None).unwrap();
+31fa71b4669701467269b310d760e99e69779a77:rust/crates/fs/tool-fs/src/units/u107a/executor.rs:949:        let edit = edit_file(&local, Path::new("a.txt"), "one", "two", false, None).unwrap();
+$ u107a module exports
+   388	}
+   389	
+   390	pub mod diff;
+   391	pub mod executor;
+   392	pub mod image;
+   393	pub mod patch;
+   394	pub mod text;
+   395	
+   396	pub use diff::*;
+   397	pub use executor::*;
+   398	pub use image::*;
+   399	pub use patch::*;
+   400	pub use text::*;
+$ backend u107a import
+    91	use dsh_fs_fs::units::u113a::tool_facade::{Tool as FsToolContract, ToolContext as FsToolContext};
+    92	use dsh_fs_fs_local::LocalFileSystem;
+    93	use dsh_fs_fs_observation_policy::units::u112a::Observations;
+    94	use dsh_fs_tool_fs::units::u107a::{
+    95	    FileReadOutcome, FileTextLine, FsTool, ObservationPolicy, Operation, ReadCaps as FsReadCaps,
+    96	    format_edit_output, format_read_output, format_write_output,
+    97	};

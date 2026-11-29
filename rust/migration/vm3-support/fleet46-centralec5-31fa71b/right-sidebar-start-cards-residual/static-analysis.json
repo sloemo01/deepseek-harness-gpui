@@ -1,0 +1,155 @@
+{
+  "generated_at": "2026-11-29T06:39:09Z",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "regions": {
+    "guide_composition": {
+      "fleet45_lines": [
+        16182,
+        16617
+      ],
+      "candidate_lines": [
+        16378,
+        16813
+      ],
+      "fleet45_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "candidate_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "byte_identical": true
+    },
+    "open_dock_page": {
+      "fleet45_lines": [
+        13902,
+        13935
+      ],
+      "candidate_lines": [
+        14098,
+        14131
+      ],
+      "fleet45_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "candidate_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "byte_identical": true
+    },
+    "post_more_tail": {
+      "fleet45_lines": [
+        16613,
+        16616
+      ],
+      "candidate_lines": [
+        16809,
+        16812
+      ],
+      "fleet45_sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+      "candidate_sha256": "1b13eaf8f0457756dc21319a992d44146d1d8f301bc7938ac1d7486e4b28c6ea",
+      "byte_identical": true
+    }
+  },
+  "proof_lines": {
+    ".justify_center()": [
+      13114,
+      14562,
+      14622,
+      14720,
+      14749,
+      14803,
+      15506,
+      15527,
+      15867,
+      15888,
+      15910,
+      15935,
+      15959,
+      16258,
+      16279,
+      16383,
+      16409,
+      16626,
+      16683,
+      16722,
+      16858,
+      16886,
+      17367,
+      17397,
+      17449,
+      17470,
+      17854,
+      19254,
+      19556,
+      19725
+    ],
+    ".id(\"terminal-guide-scroll\")": [
+      16387
+    ],
+    "vec![\"⌥\", \"⌘\", \"P\"]": [
+      16590
+    ],
+    "vec![\"Ctrl\", \"Alt\", \"P\"]": [
+      16592
+    ],
+    ".id(\"guide-entry-files-workspace\")": [
+      16600
+    ],
+    ".id(\"terminal-guide-entry\")": [
+      16658
+    ],
+    ".id(\"guide-entry-more-tools\")": [
+      16690
+    ],
+    "this.open_files_page();": [
+      16617
+    ],
+    "this.open_browser_page();": [
+      16753
+    ],
+    "self.select_terminal_tab(&key);": [
+      14107
+    ],
+    "return key;": [
+      14110
+    ],
+    "GUIDE_BROWSER_ARTWORK_SVG": [
+      2312,
+      15796
+    ],
+    "browser:": [
+      86,
+      247,
+      751,
+      1281,
+      4614,
+      16752
+    ],
+    "secondary-shift-f": [
+      21273,
+      21294
+    ]
+  },
+  "browser_guide_card_present": false,
+  "browser_artwork_reference_lines": [
+    2312,
+    15796
+  ],
+  "open_browser_references": [
+    14137,
+    16753
+  ],
+  "guide_entry_ids": [
+    "guide-entry-files-workspace",
+    "guide-entry-more-tools",
+    "right-guide-more-menu",
+    "terminal-guide-entry",
+    "terminal-guide-scroll"
+  ],
+  "diff_insertions_main_rs": "1 file changed, 266 insertions(+), 131 deletions(-)",
+  "rust_numeric_order_tokens": [
+    {
+      "line": 5709,
+      "text": "order: 10,"
+    },
+    {
+      "line": 20547,
+      "text": "order: 10,"
+    }
+  ]
+}

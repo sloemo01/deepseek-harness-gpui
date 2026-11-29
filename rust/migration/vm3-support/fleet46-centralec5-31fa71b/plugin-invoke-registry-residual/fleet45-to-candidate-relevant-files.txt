@@ -1,0 +1,8 @@
+rust/apps/web/src/backend.rs
+rust/crates/client/ui-chat/src/browser_detail.rs
+rust/crates/client/ui-chat/src/leptos.rs
+rust/crates/client/ui-chat/src/lib.rs
+rust/crates/client/ui-commands/src/units/u144b/catalog.rs
+rust/crates/client/ui-commands/src/units/u144b/directory.rs
+rust/crates/client/ui-commands/src/units/u144b/mod.rs
+rust/crates/client/ui-commands/src/units/u144b/surface.rs

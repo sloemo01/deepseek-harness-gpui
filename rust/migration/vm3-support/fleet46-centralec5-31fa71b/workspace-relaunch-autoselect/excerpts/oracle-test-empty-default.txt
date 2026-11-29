@@ -1,0 +1,29 @@
+   348	  it('leaves an ineligible empty installation without a Session or failure notice', async () => {
+   349	    const b = bench({ workspaces: workspaceState(), sessions: sessionState() })
+   350	    await setImmediate()
+   351	    b.workspaces.list.set(workspaceState())
+   352	    b.sessions.list.set(sessionState())
+   353	    await setImmediate()
+   354	    expect(b.workspaces.initializeDefault).toHaveBeenCalledOnce()
+   355	    expect(b.sessions.create).not.toHaveBeenCalled()
+   356	    expect(b.notify).not.toHaveBeenCalled()
+   357	  })
+   358	
+   359	  it('requires explicit selection when the startup Session list contains history', async () => {
+   360	    const b = bench({ workspaces: workspaceState(), sessions: sessionState([summary('history')]) })
+   361	    await setImmediate()
+   362	    expect(b.workspaces.initializeDefault).not.toHaveBeenCalled()
+   363	    expect(b.sessions.create).not.toHaveBeenCalled()
+   364	  })
+   365	
+   366	  it('publishes a startup directory failure once without creating a Session', async () => {
+   367	    const b = bench({ workspaces: workspaceState(), sessions: sessionState(), configureWorkspaces: (workspaces) => {
+   368	      workspaces.initializeDefault.mockRejectedValueOnce(new Error('denied'))
+   369	    } })
+   370	    await vi.waitFor(() => { expect(b.notify).toHaveBeenCalledExactlyOnceWith({ kind: 'defaultWorkspaceFailed' }) })
+   371	    b.workspaces.list.set(workspaceState())
+   372	    await setImmediate()
+   373	    expect(b.workspaces.initializeDefault).toHaveBeenCalledOnce()
+   374	    expect(b.sessions.create).not.toHaveBeenCalled()
+   375	    expect(b.notify).toHaveBeenCalledExactlyOnceWith({ kind: 'defaultWorkspaceFailed' })
+   376	  })

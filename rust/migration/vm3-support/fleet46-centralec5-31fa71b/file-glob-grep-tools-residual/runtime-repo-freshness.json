@@ -1,0 +1,10 @@
+{
+  "generated_at": "2026-11-29T06:42:28.453554Z",
+  "runtime_repo": "/Users/devin/dsh41-integrated-build",
+  "runtime_repo_head": "aa92bf5028de3426c46ee8e3627481b2dd7637b5",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "note": "runtime repo HEAD is a descendant/integration validation commit rather than exact candidate, but every TypeScript legacy-payload path relevant to glob/grep, working-directory/worktree, ripgrep, and the base/web-app bundle is unchanged between the candidate and that head; Rust-only later changes do not affect the legacy JS payload served to the exact candidate binary",
+  "relevant_ts_diff_names": [],
+  "relevant_ts_diff_empty": true,
+  "status_porcelain": []
+}

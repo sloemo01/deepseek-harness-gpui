@@ -1,0 +1,37 @@
+{
+  "close_stats_popover_on_escape": {
+    "old_sha256": "4e1618d0ff37904b7e168bf2267b83ee394947e93d1e873fdd314ce99fa1aba1",
+    "new_sha256": "4e1618d0ff37904b7e168bf2267b83ee394947e93d1e873fdd314ce99fa1aba1",
+    "exact_text_equal": true,
+    "old_excerpt": "fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n        if event.keystroke.key != \"escape\" {\n            return;\n        }\n        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();\n        let usage_open = !self.usage_open_turns.is_empty();\n        if stats_open {\n            self.composer_stats_open = ComposerStatsOpen::default();\n        }\n        if usage_open {\n            self.usage_open_turns.clear();\n        }\n        self.usage_toggle_suppressions.clear();\n        if stats_open || usage_open {\n            cx.notify();\n        }\n    }\n\n    ",
+    "new_excerpt": "fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n        if event.keystroke.key != \"escape\" {\n            return;\n        }\n        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();\n        let usage_open = !self.usage_open_turns.is_empty();\n        if stats_open {\n            self.composer_stats_open = ComposerStatsOpen::default();\n        }\n        if usage_open {\n            self.usage_open_turns.clear();\n        }\n        self.usage_toggle_suppressions.clear();\n        if stats_open || usage_open {\n            cx.notify();\n        }\n    }\n\n    "
+  },
+  "escape_stats_branch": {
+    "old_sha256": "9cf0b8b7d4b58dca10b6d03f1062115ca2f72ed34ba7658c605f0eb9971a53ed",
+    "new_sha256": "9cf0b8b7d4b58dca10b6d03f1062115ca2f72ed34ba7658c605f0eb9971a53ed",
+    "exact_text_equal": true,
+    "old_excerpt": "if self.composer_stats_open != ComposerStatsOpen::default()\n            || !self.usage_open_turns.is_empty()\n        {\n            self.close_stats_popover_on_escape(event, cx);\n            cx.stop_propagation();\n            return;\n        }\n        ",
+    "new_excerpt": "if self.composer_stats_open != ComposerStatsOpen::default()\n            || !self.usage_open_turns.is_empty()\n        {\n            self.close_stats_popover_on_escape(event, cx);\n            cx.stop_propagation();\n            return;\n        }\n        "
+  },
+  "production_stats_fallback": {
+    "old_sha256": "a4c7b755eb3851299cd610d7cdbeb22d5d495b192e7b635a596be17639145a51",
+    "new_sha256": "a4c7b755eb3851299cd610d7cdbeb22d5d495b192e7b635a596be17639145a51",
+    "exact_text_equal": true,
+    "old_excerpt": "let stats: WindowStats = projections\n            .session_stats\n            .map(Into::into)\n            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));\n        ",
+    "new_excerpt": "let stats: WindowStats = projections\n            .session_stats\n            .map(Into::into)\n            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));\n        "
+  },
+  "root_capture_key_and_pointer": {
+    "old_sha256": "0e144ce9389ff56d41e2dd41929b9c7bb689c2982054b0d1d65c5fb1630cf855",
+    "new_sha256": "0e144ce9389ff56d41e2dd41929b9c7bb689c2982054b0d1d65c5fb1630cf855",
+    "exact_text_equal": true,
+    "old_excerpt": ".capture_key_down(cx.listener(Self::shortcut_key_down))\n            .capture_key_up(cx.listener(Self::shortcut_key_up))\n            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();\n                }\n            }))\n            ",
+    "new_excerpt": ".capture_key_down(cx.listener(Self::shortcut_key_down))\n            .capture_key_up(cx.listener(Self::shortcut_key_up))\n            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();\n                }\n            }))\n            "
+  },
+  "context_meter_dispatch": {
+    "old_sha256": "996beba18b42750290560ec18d4d3b0e41daf057e241e20b55ac040c97cdd172",
+    "new_sha256": "996beba18b42750290560ec18d4d3b0e41daf057e241e20b55ac040c97cdd172",
+    "exact_text_equal": true,
+    "old_excerpt": "let context_meter_dispatch: ContextMeterDispatch = Rc::new(move |gesture, _window, cx| {\n            let _ = meter_entity.update(cx, |this, cx| {\n                match gesture {\n                    ContextMeterGesture::Toggle => this.context_meter.toggle(),\n                    ContextMeterGesture::Close => this.context_meter.close(),\n                }\n                cx.notify();\n            });\n        });\n        ",
+    "new_excerpt": "let context_meter_dispatch: ContextMeterDispatch = Rc::new(move |gesture, _window, cx| {\n            let _ = meter_entity.update(cx, |this, cx| {\n                match gesture {\n                    ContextMeterGesture::Toggle => this.context_meter.toggle(),\n                    ContextMeterGesture::Close => this.context_meter.close(),\n                }\n                cx.notify();\n            });\n        });\n        "
+  }
+}

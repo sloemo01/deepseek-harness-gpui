@@ -1,0 +1,183 @@
+  4665	    runtime: Entity<ChatRuntime>,
+  4666	    session_view: NativeSessionView,
+  4667	    header_menu: Option<NativeHeaderMenu>,
+  4668	    session_panel_state: SessionPanelState,
+  4669	    trajectory_table: Entity<TrajectoryTable>,
+  4670	    session_open_target: Entity<OpenTargetButton>,
+  4671	    usage_open_turns: BTreeSet<u32>,
+  4672	    usage_toggle_suppressions: TurnUsageToggleSuppressions,
+  4673	    copied_turn: Option<(u32, u64)>,
+  4674	    backend_revision: u64,
+  4675	    transcript_list: ListState,
+  4676	    transcript_scrolled_up: bool,
+  4677	    transcript_limits: ResidencyLimits,
+  4678	    compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+  7573	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7574	        if event.keystroke.key != "escape" {
+  7575	            return;
+  7576	        }
+  7577	        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();
+  7578	        let usage_open = !self.usage_open_turns.is_empty();
+  7579	        if stats_open {
+  7580	            self.composer_stats_open = ComposerStatsOpen::default();
+  7581	        }
+  7582	        if usage_open {
+  7583	            self.usage_open_turns.clear();
+  7584	        }
+  7585	        self.usage_toggle_suppressions.clear();
+  7586	        if stats_open || usage_open {
+  7587	            cx.notify();
+  7588	        }
+  7589	    }
+  7590	
+  9516	    fn escape_key_down(
+  9517	        &mut self,
+  9518	        event: &KeyDownEvent,
+  9519	        window: &mut Window,
+  9520	        cx: &mut Context<Self>,
+  9521	    ) {
+  9522	        let identity = gpui_key_identity(&event.keystroke);
+  9523	        if identity.code != "Escape" {
+  9524	            return;
+  9525	        }
+  9526	        stop_trace(format!(
+  9527	            "escape key target resolution start held={} composing={}",
+  9528	            event.is_held, identity.composition
+  9529	        ));
+  9530	        let modifiers = event.keystroke.modifiers;
+  9531	        let plain = !event.is_held
+  9532	            && !identity.composition
+  9533	            && !modifiers.control
+  9534	            && !modifiers.alt
+  9535	            && !modifiers.shift
+  9536	            && !modifiers.platform;
+  9537	        // Browser menu/dialog handlers run before fixed window input and mark
+  9538	        // Escape default-prevented. Preserve that ownership explicitly so an
+  9539	        // open shell surface is closed rather than arming turn cancellation.
+  9540	        if plain && self.escape_close_surface_open(window) {
+  9541	            self.stop_sequence.reset();
+  9542	            self.close_drawer_surface(window, cx);
+  9543	            cx.stop_propagation();
+  9544	            return;
+  9545	        }
+  9546	        let region = self.shortcut_region(window, cx);
+  9547	        if region == ShortcutRegion::Terminal {
+  9548	            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+  9549	            self.stop_sequence.reset();
+  9550	            return;
+  9551	        }
+  9552	        let filtered = event.is_held
+  9553	            || identity.composition
+  9554	            || modifiers.control
+  9555	            || modifiers.alt
+  9556	            || modifiers.shift
+  9557	            || modifiers.platform
+  9558	            || self.shortcut_modal(cx).is_some();
+  9559	        if filtered {
+  9560	            stop_trace(format!(
+  9561	                "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+  9562	                event.is_held,
+  9563	                identity.composition,
+  9564	                modifiers.control,
+  9565	                modifiers.alt,
+  9566	                modifiers.shift,
+  9567	                modifiers.platform,
+  9568	                self.shortcut_modal(cx).is_some(),
+  9569	                region
+  9570	            ));
+  9571	            self.stop_sequence.reset();
+  9572	            self.close_drawer_surface(window, cx);
+  9573	            cx.stop_propagation();
+  9574	            return;
+  9575	        }
+  9576	        if self.composer_stats_open != ComposerStatsOpen::default()
+  9577	            || !self.usage_open_turns.is_empty()
+  9578	        {
+  9579	            self.close_stats_popover_on_escape(event, cx);
+  9580	            cx.stop_propagation();
+  9581	            return;
+  9582	        }
+ 10768	        agent_preset: Option<String>,
+ 10769	        draft_prompt: Option<String>,
+ 10770	        cx: &mut Context<Self>,
+ 10771	    ) {
+ 10772	        self.sidebar_state.active_panel_id = None;
+ 10773	        self.usage_open_turns.clear();
+ 10774	        self.usage_toggle_suppressions.clear();
+ 10775	        self.copied_turn = None;
+ 10776	        let previous_draft = if draft_prompt.is_some() {
+ 10777	            Some(self.composer_draft_text(cx))
+ 10778	        } else {
+ 11949	        });
+ 11950	    }
+ 11951	
+ 11952	    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+ 11953	        self.composer_stats_open = ComposerStatsOpen::default();
+ 11954	        self.usage_open_turns.clear();
+ 11955	        self.usage_toggle_suppressions.clear();
+ 11956	        self.copied_turn = None;
+ 11957	        self.publish_workspace_snapshot(cx);
+ 11958	        let runtime_state = self.runtime.read(cx);
+ 11959	        let Some((sessions, terminals)) = runtime_state
+ 11960	            .sessions
+ 20198	                        let usage_dispatch = {
+ 20199	                            let entity = shell_entity.clone();
+ 20200	                            Rc::new(
+ 20201	                                move |gesture: TurnUsageGesture,
+ 20202	                                      _window: &mut Window,
+ 20203	                                      cx: &mut App| {
+ 20204	                                    let _ = entity.update(cx, |this, cx| {
+ 20205	                                        apply_turn_usage_gesture(
+ 20206	                                            &mut this.usage_open_turns,
+ 20207	                                            &mut this.usage_toggle_suppressions,
+ 20208	                                            turn,
+ 20209	                                            gesture,
+ 20210	                                        );
+ 20211	                                        if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20212	                                            && let Some(oldest) =
+ 20213	                                                this.usage_open_turns.iter().next().copied()
+ 20214	                                        {
+ 20215	                                            this.usage_open_turns.remove(&oldest);
+ 20216	                                            this.usage_toggle_suppressions.remove(&oldest);
+ 20217	                                        }
+ 20218	                                        cx.notify();
+ 20219	                                    });
+ 20220	                                },
+ 20221	                            ) as TurnUsageDispatch
+ 20222	                        };
+ 20223	                        let branch_action = {
+ 20224	                            let entity = shell_entity.clone();
+ 20225	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20226	                                let _ = entity.update(cx, |this, cx| {
+ 20227	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+ 20228	                                });
+ 20229	                            })
+ 20230	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20231	                        };
+ 20232	                        turn_tail_interaction = Some(TurnTailInteraction {
+ 20233	                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+ 20234	                                detailed_usage,
+ 20235	                                fork_allowed: session_connected,
+ 20236	                                has_later_chat_node: *has_later_chat_node,
+ 20237	                                ends_with_response: latest_tail_turn == Some(turn)
+ 20238	                                    && data.closing.is_some(),
+ 20239	                                usage_open: usage_open_turns.contains(&turn),
+ 20240	                                copied: copied_turn == Some(turn),
+ 20241	                                now_ms,
+ 20242	                            },
+ 20243	                            copy_action,
+ 20244	                            branch_action,
+ 20245	                            usage_dispatch,
+ 20246	                            locale: chat_locale,
+ 20247	                        });
+ 20614	                self.session_id = SessionId(session_id.as_str().to_owned());
+ 20615	                self.workflow_panels.clear();
+ 20616	                // The oracle remounts dock pills per session, so an open
+ 20617	                // statistics dialog never survives a session switch.
+ 20618	                self.composer_stats_open = ComposerStatsOpen::default();
+ 20619	                self.usage_open_turns.clear();
+ 20620	                self.usage_toggle_suppressions.clear();
+ 20621	                self.copied_turn = None;
+ 20622	            }
+ 20623	            if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+ 20624	                self.right_sidebar.update(cx, |view, cx| {

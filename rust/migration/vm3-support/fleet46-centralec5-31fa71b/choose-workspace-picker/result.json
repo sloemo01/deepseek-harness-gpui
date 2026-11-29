@@ -1,0 +1,49 @@
+{
+  "lane": "choose-workspace-picker",
+  "status": "fail",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "central_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T06:39:40.667566Z",
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "runtime_preflight": {
+    "binaries": {
+      "dsh": {
+        "manifest_mtime": "2026-11-29T06:28:47.220819+00:00",
+        "mtime_epoch": 1795933727.2208188,
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh",
+        "sha256": "f1803e31c156f1609ae8795fe2b253b7c21f2eeb7aa4eff26570159df286fa16",
+        "sha256_matches": true,
+        "size": 60176688
+      },
+      "dsh-gpui": {
+        "manifest_mtime": "2026-11-29T06:28:47.279943+00:00",
+        "mtime_epoch": 1795933727.2799425,
+        "path": "/Users/devin/dsh-fleet46-runtime/dsh-gpui",
+        "sha256": "d94054d5f1d3d0ea73369d200ea4ad7a505a5bfdfe6d3a1dab4ad517bba1885b",
+        "sha256_matches": true,
+        "size": 58968816
+      }
+    },
+    "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+    "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+    "manifest_candidate_matches": true,
+    "screenshots": [],
+    "started_utc": "2026-11-29T06:35:33.551218Z",
+    "steps": {}
+  },
+  "defect_count": 14,
+  "pass_count": 7,
+  "fixed_count": 0,
+  "residual_count": 14,
+  "new_count": 0,
+  "fleet45_overlap": "all 14 fleet45 choose-workspace-picker defects are residual at exact candidate; no relevant fixed defect found",
+  "matrix_file": "static-matrix.json",
+  "evidence_file": "evidence.md",
+  "runtime_status": "blocked-lock-not-acquired",
+  "runtime_finished_utc": "2026-11-29T06:39:56.760501Z",
+  "runtime_launched": false,
+  "screenshot_count": 0,
+  "summary": "Exact-candidate static revalidation found all 14 fleet45 workspace-picker defects residual, with 7 passing comparisons and no fixed or new defects. Runtime binaries were hash-verified, but interaction was blocked before launch by the contended fleet46 serialization lock; no product source was modified.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet46-centralec5-31fa71b/choose-workspace-picker"
+}

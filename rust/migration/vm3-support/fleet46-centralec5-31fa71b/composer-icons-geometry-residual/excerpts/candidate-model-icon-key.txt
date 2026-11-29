@@ -1,0 +1,15 @@
+--- rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1634-1646 model trigger data icon key includes weight suffix @ 31fa71b4669701467269b310d760e99e69779a77 ---
+ 1634	}
+ 1635	
+ 1636	/// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+ 1637	pub mod model_select_icons {
+ 1638	    /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+ 1639	    pub const DATA_OUTLINE: &str = "data-outline/regular";
+ 1640	    /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+ 1641	    pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+ 1642	    /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+ 1643	    pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+ 1644	    /// Selected row check (`IconCheckOutlineRegular`).
+ 1645	    pub const CHECK_OUTLINE: &str = "check-outline/regular";
+ 1646	    /// Clear-search glyph (`IconCloseFillRegular`).
+

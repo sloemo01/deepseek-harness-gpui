@@ -1,0 +1,25 @@
+{
+  "binary_built_at": "2026-11-29T06:28:47.371348+00:00",
+  "binary_verification": "binary-verification.json",
+  "blocked_reason": "shared runtime lock continuously owned by other lanes during static validation; no process launched and no stale binary used",
+  "final_lock_attempt": {
+    "acquired": false,
+    "attempt": "os.mkdir",
+    "attempted_at": "2026-11-29T06:41:17.531830Z",
+    "lane": "attachment-picker-chips",
+    "lock_path": "/tmp/dsh46-runtime-lock",
+    "owner": "lane=right-sidebar-start-cards-residual\npid=51054\nacquired=2026-11-29T06:40:32Z\n",
+    "pid": 70657
+  },
+  "generated_utc": "2026-11-29T06:41:17.531830Z",
+  "last_owner_observed": "lane=right-sidebar-start-cards-residual\npid=51054\nacquired=2026-11-29T06:40:32Z\n",
+  "launched": false,
+  "lock_free_at_generation": false,
+  "lock_path": "/tmp/dsh46-runtime-lock",
+  "manifest_fresh": true,
+  "post_result_observation": {
+    "note": "lock changed hands again without an observed free interval; lane did not steal it",
+    "owner": "lane=file-rwe-tools-residual pid=36844 acquired_at=2026-11-29T06:41:54Z",
+    "utc": "2026-11-29T06:42:16.946252Z"
+  }
+}

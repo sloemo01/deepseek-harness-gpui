@@ -1,0 +1,67 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "candidate_commit": "31fa71b4669701467269b310d760e99e69779a77",
+  "validated_at": "2026-11-29T06:39:57.637477Z",
+  "matrix": [
+    {
+      "check": "manifest candidate exact and binary hashes/sizes/mtimes",
+      "result": "pass",
+      "evidence": "freshness.json; build-manifest-copy.json"
+    },
+    {
+      "check": "exact-source static oracle comparison",
+      "result": "pass",
+      "evidence": "git show/grep at exact candidate; excerpts/; diff-fleet45-to-candidate.txt; main-model-functions-compare.json"
+    },
+    {
+      "check": "ordinary settings/document-updated emit invalidation resync",
+      "result": "pass-static-caveated",
+      "evidence": "main.rs:3487-3594 reconnects the permission/settings listener and coalesces emit invalidation; main.rs:7181-7195 requests settings/describe on ready/invalidation. Caveated by no runtime exercise and by STS-004/STS-101."
+    },
+    {
+      "check": "session/follow reconnect and stale-client notification",
+      "result": "fail",
+      "defect": "STS-001"
+    },
+    {
+      "check": "journal ordering/repair/assistant transport validation",
+      "result": "fail",
+      "defect": "STS-003"
+    },
+    {
+      "check": "forwarded remote waterfall/cancel/result behavior",
+      "result": "fail",
+      "defect": "STS-004"
+    },
+    {
+      "check": "terminal close/create ordering",
+      "result": "fail",
+      "defect": "STS-005"
+    },
+    {
+      "check": "terminal dispose quiescence",
+      "result": "fail",
+      "defect": "STS-006"
+    },
+    {
+      "check": "terminal attachment drop controller-state broadcast",
+      "result": "fail",
+      "defect": "STS-007"
+    },
+    {
+      "check": "model catalog settings invalidation and reconnect generation",
+      "result": "fail",
+      "defect": "STS-101"
+    },
+    {
+      "check": "session/selectModel optional reasoningEffort wire shape",
+      "result": "fail",
+      "defect": "STS-102"
+    },
+    {
+      "check": "runtime interaction/reconnect experiment",
+      "result": "not-run-static-only",
+      "evidence": "freshness.json runtime_not_run_reason"
+    }
+  ]
+}
