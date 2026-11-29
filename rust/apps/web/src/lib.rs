@@ -11,3 +11,4 @@ pub(crate) mod shortcuts;
 pub mod terminal;
 pub mod units;
 pub mod webhost;
+pub mod workspace_files;

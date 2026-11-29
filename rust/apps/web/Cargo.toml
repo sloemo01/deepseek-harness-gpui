@@ -42,6 +42,8 @@ dsh-session-session-projection = { path = "../../crates/session/session-projecti
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
+dsh-util-ripgrep = { path = "../../crates/util/ripgrep" }
+dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
 dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
@@ -71,6 +73,7 @@ resvg = "0.45.1"
 usvg = "0.45.1"
 libc = "0.2"
 portable-pty = "0.9.0"
+notify = "8"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
