@@ -62,17 +62,15 @@ mod tests {
     use serde_json::json;
 
     fn record(seq: i64, kind: &str) -> SessionHistoryRecord {
-        SessionHistoryRecord {
-            event: SessionWireEvent {
-                event_type: kind.into(),
-                seq,
-                time: 0,
-                data: json!({}),
-                ignorable: None,
-                source_event_seqs: None,
-                surface_op: None,
-            },
-        }
+        SessionHistoryRecord::event(SessionWireEvent {
+            event_type: kind.into(),
+            seq,
+            time: 0,
+            data: json!({}),
+            ignorable: None,
+            source_event_seqs: None,
+            surface_op: None,
+        })
     }
 
     #[test]

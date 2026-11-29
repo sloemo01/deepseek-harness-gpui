@@ -535,6 +535,7 @@ static NEXT_LIVE_SESSION_TOKEN: AtomicU64 = AtomicU64::new(1);
 #[derive(Clone)]
 pub struct LiveSession {
     token: u64,
+    first_live_seq: SessionLogOffset,
     inner: Arc<RwLock<SessionInner>>,
     projections: SharedMessageProjectionRegistry,
 }
@@ -544,6 +545,7 @@ pub struct LiveSession {
 #[derive(Clone)]
 pub struct WeakLiveSession {
     token: u64,
+    first_live_seq: SessionLogOffset,
     inner: Weak<RwLock<SessionInner>>,
     projections: SharedMessageProjectionRegistry,
 }
@@ -552,6 +554,7 @@ impl WeakLiveSession {
     pub fn upgrade(&self) -> Option<LiveSession> {
         Some(LiveSession {
             token: self.token,
+            first_live_seq: self.first_live_seq,
             inner: self.inner.upgrade()?,
             projections: self.projections.clone(),
         })
@@ -562,6 +565,7 @@ impl LiveSession {
     pub fn downgrade(&self) -> WeakLiveSession {
         WeakLiveSession {
             token: self.token,
+            first_live_seq: self.first_live_seq,
             inner: Arc::downgrade(&self.inner),
             projections: self.projections.clone(),
         }
@@ -595,6 +599,8 @@ impl LiveSession {
             )
             .map_err(SessionRuntimeError::Validation)?;
         }
+        let first_live_seq = SessionLogOffset::try_from(seed_events.len() as u64)
+            .map_err(|error| SessionRuntimeError::Validation(error.to_owned()))?;
         let events = shared_session_log();
         *events.write().expect("session events lock poisoned") = seed_events;
         let mut surface_manager =
@@ -611,6 +617,7 @@ impl LiveSession {
         }
         Ok(Self {
             token: NEXT_LIVE_SESSION_TOKEN.fetch_add(1, Ordering::Relaxed),
+            first_live_seq,
             inner: Arc::new(RwLock::new(SessionInner {
                 header,
                 events,
@@ -664,6 +671,15 @@ impl LiveSession {
             .expect("session lock poisoned")
             .header
             .clone()
+    }
+
+    /// Log offset at which this exact live generation began appending.
+    ///
+    /// Restored Sessions count their complete durable seed before activation;
+    /// fresh Sessions start at zero. This is the oracle `firstLiveSeq` object
+    /// generation property, not the inherited fork cut.
+    pub fn first_live_seq(&self) -> SessionLogOffset {
+        self.first_live_seq
     }
 
     pub fn len(&self) -> usize {

@@ -2800,29 +2800,12 @@ fn clear_session_transcript(state: ShellState) {
         .set(BrowserTranscriptProjection::default());
 }
 
-fn normalize_session_follow_value(mut value: Value) -> Value {
-    // Compatibility normalization for the existing wire entry shape. The raw
-    // JSON transcript defect is intentionally outside this merge's scope.
-    if value.get("type").and_then(Value::as_str) == Some("snapshot")
-        && let Some(records) = value.get_mut("records").and_then(Value::as_array_mut)
-    {
-        for record in records {
-            if let Some(object) = record.as_object_mut()
-                && !object.contains_key("type")
-            {
-                object.insert("type".to_owned(), Value::String("event".to_owned()));
-            }
-        }
-    }
-    value
-}
-
 fn apply_session_follow_value(
     state: ShellState,
     projection: &mut TranscriptProjection,
     value: Value,
 ) -> Result<(), String> {
-    let frame = serde_json::from_value::<SessionFollowFrame>(normalize_session_follow_value(value))
+    let frame = serde_json::from_value::<SessionFollowFrame>(value)
         .map_err(|error| error.to_string().chars().take(256).collect::<String>())?;
     cache_follow_events(state, &frame);
     projection.apply_frame(frame);
