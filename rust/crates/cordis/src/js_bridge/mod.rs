@@ -837,12 +837,24 @@ impl JsCompatFacade {
 /// and shuts down its backend during runtime teardown (after all consumer JS plugins dispose).
 pub struct JsBridgeProvider {
     facade: Arc<JsCompatFacade>,
+    shutdown_on_dispose: bool,
 }
 
 impl JsBridgeProvider {
     pub fn new(bridge: Arc<dyn JsBridge>) -> Self {
         Self {
             facade: Arc::new(JsCompatFacade::new(bridge)),
+            shutdown_on_dispose: true,
+        }
+    }
+
+    /// Mount the facade without owning backend process lifetime. Scoped preset
+    /// realms share the application bridge; tearing down one realm must not
+    /// kill activations mounted by the host or sibling realms.
+    pub fn new_shared(bridge: Arc<dyn JsBridge>) -> Self {
+        Self {
+            facade: Arc::new(JsCompatFacade::new(bridge)),
+            shutdown_on_dispose: false,
         }
     }
 
@@ -858,12 +870,14 @@ impl Plugin for JsBridgeProvider {
     }
 
     async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
-        let bridge = self.facade.bridge().clone();
-        ctx.effect(move || async move {
-            if let Err(err) = bridge.shutdown().await {
-                tracing::warn!(%err, "JS compatibility bridge shutdown failed");
-            }
-        })?;
+        if self.shutdown_on_dispose {
+            let bridge = self.facade.bridge().clone();
+            ctx.effect(move || async move {
+                if let Err(err) = bridge.shutdown().await {
+                    tracing::warn!(%err, "JS compatibility bridge shutdown failed");
+                }
+            })?;
+        }
         ctx.provide(JS_BRIDGE_SERVICE_KEY, self.facade.clone())?;
         Ok(())
     }
@@ -970,11 +984,27 @@ impl Plugin for JsBridgePlugin {
             .activate_plugin(&resolved_spec, &scope)
             .await?;
 
+        if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+            tracing::info!(
+                plugin_id = %self.spec.id,
+                specifier = %self.spec.specifier,
+                activation_id = %activation.activation_id,
+                effects = activation.effect_count,
+                provided = activation.provided_services.len(),
+                tools = activation.tool_captures.len(),
+                routes = activation.web_route_captures.len(),
+                "js plugin activated"
+            );
+        }
         // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
         //    service publication, so collisions or later errors roll back the JS activation LIFO.
         let dispose_bridge = facade.bridge().clone();
         let activation_id = activation.activation_id.clone();
+        let dispose_plugin_id = self.spec.id.clone();
         ctx.effect(move || async move {
+            if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+                tracing::info!(plugin_id = %dispose_plugin_id, activation_id = %activation_id, "js plugin disposed");
+            }
             if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
                 tracing::error!(%err, "failed to dispose JS plugin activation");
             }

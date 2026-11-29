@@ -9,6 +9,7 @@
 
 pub mod compatibility;
 mod composition;
+pub mod desktop_plane;
 mod environment;
 mod factories;
 mod host_factories;
@@ -24,6 +25,9 @@ pub use composition::{
     BundleAdmission, ComposeProfile, Composition, PATCH_FILENAME, Platform, ProfileLayer,
     SkippedBundle, compose_profile, embedded_bundle_patches, init_profile, profile_directory,
     resolve_home, template,
+};
+pub use desktop_plane::{
+    register_desktop_replaced_api_rows, register_desktop_replaced_client_rows,
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
 pub use factories::{NativeAgentLoopService, register_core_factories};

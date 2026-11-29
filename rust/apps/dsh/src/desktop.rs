@@ -48,6 +48,7 @@ fn boot_options(
     let install_directory = runtime_dir.unwrap_or_else(discover_install_directory);
     let profile_directory = project_dir.unwrap_or_else(|| home.join("profiles").join("desktop"));
     Ok(RuntimeBootOptions {
+        desktop_surface: true,
         // The Desktop surface embeds the Web application with browser handoff
         // disabled and an owned ephemeral loopback listener.
         args: vec![

@@ -40,6 +40,10 @@ const PROFILE_ROOT_CONFIG: &str = "# dsh profile root — an empty entry list. T
 /// Inputs every Host surface must freeze before profile evaluation.
 #[derive(Debug, Clone)]
 pub struct RuntimeBootOptions {
+    /// Whether this boot is supervised by the GPUI desktop Host. Only that
+    /// surface may replace oracle API rows already represented by its direct
+    /// native command plane.
+    pub desktop_surface: bool,
     pub args: Vec<String>,
     pub cwd: PathBuf,
     pub home: PathBuf,
@@ -910,6 +914,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 
     let mut registry = Registry::default();
     app_boot::register_builtin_factories(&mut registry);
+    if options.desktop_surface {
+        app_boot::register_desktop_replaced_api_rows(&mut registry);
+        app_boot::register_desktop_replaced_client_rows(&mut registry, &composition.tree.entries);
+    }
     registry.register_default(
         "@deepseek-ai/dsh-plugin-manager",
         Arc::new(PluginManagerNativeFactory::default()),
@@ -1067,6 +1075,25 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             approval,
             (*agents).clone(),
         ))));
+    }
+    // Inspection and `!!js` evaluation are stateless. Retire their worker
+    // immediately after the composition pass so inactive-row module graphs do
+    // not remain resident beside genuinely live activations.
+    node_bridge.retire_metadata_worker().await;
+    let retained_js = node_bridge.retained_activations().await;
+    tracing::info!(
+        retained_js_activations = retained_js.len(),
+        "profile boot: compatibility worker residency settled"
+    );
+    if std::env::var_os("DSH_REPORT_JS_RESIDENCY").is_some() {
+        for activation in &retained_js {
+            tracing::info!(
+                plugin_id = %activation.plugin_id,
+                specifier = %activation.specifier,
+                activation_id = %activation.activation_id,
+                "compatibility worker retained activation"
+            );
+        }
     }
     warnings.extend(
         booted
