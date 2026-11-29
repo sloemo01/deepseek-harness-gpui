@@ -610,6 +610,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             Some(credentials),
             booted.runtime.get("deepseekAuth"),
             booted.runtime.get("sandboxPolicy"),
+            booted.runtime.get("approval"),
         );
     }
     warnings.extend(

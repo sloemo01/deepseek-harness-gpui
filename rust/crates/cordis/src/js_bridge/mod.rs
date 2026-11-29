@@ -1331,6 +1331,7 @@ impl JsCompatFacade {
 #[serde(rename_all = "camelCase")]
 pub struct JsPreStepInvocation {
     pub agent_id: String,
+    pub scope_key: String,
     pub session_cwd: Option<String>,
     pub parent_session_id: Option<String>,
     pub delegation_depth: Option<u64>,
