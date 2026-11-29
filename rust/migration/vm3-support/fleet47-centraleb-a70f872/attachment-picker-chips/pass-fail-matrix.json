@@ -1,0 +1,141 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_utc": "2026-11-29T07:06:32.316411Z",
+  "lane": "attachment-picker-chips",
+  "rows": [
+    {
+      "candidate_actual": "GPUI picker/external-path conversion reads every picked file into bytes and `add_composer_draft_files` creates upload drafts. The oracle-shaped `classify_file_intake` helper exists in u121a but is not used by the picker path.",
+      "check": "APC-001 Picked pathful non-image files are uploaded as chips instead of inserted as file-reference mentions",
+      "evidence": "defects.json#APC-001",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Desktop oracle classifies a non-image File carrying an absolute host path as an @/path file-reference insertion; only pathless files and non-directory images become upload drafts.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust inserts a synthetic leading `file` command whenever host commands lack one. Choosing it unconditionally erases the slash span and calls the native picker; the picker checks only upload denial/controller presence, not subagent, locked, machine-busy, or live `canAcceptDrop`.",
+      "check": "APC-002 The synthetic File row is always offered and its action bypasses the live picker-availability gate",
+      "evidence": "defects.json#APC-002",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle contributes File only when `inputHub.canPickFiles(sessionId)` is true; the mounted binding requires `canAcceptDrop`, a mounted input, and a non-disabled file input, and the file input is disabled for every subagent.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "`add_composer_draft_files` hard-codes `create_drafts(&session_id, &files, true)`, forcing image uploads in every session shape.",
+      "check": "APC-003 Images in continuable subagent composers are forced through file upload instead of remaining inline image drafts",
+      "evidence": "defects.json#APC-003",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle permits intake in continuable subagents but computes `ordinary = subagent === null` and passes it to `createDrafts`, so subagent images remain inline.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust subscription sends unit values through `std::sync::mpsc`; sending cannot call `cx.notify`. `pump_composer_uploads` drains the channel only during render/submit paths, so a background state transition while idle does not itself schedule a frame.",
+      "check": "APC-004 Upload-state changes do not wake the GPUI composer, so chip progress/ready/error states can remain stale",
+      "evidence": "defects.json#APC-004",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle store writes invalidate React chip/input derivation immediately.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust progress closure captures only attachment id/shared store and writes `Uploading` whenever the id exists; it does not compare operation tokens. Final settlement has a token check, but progress does not.",
+      "check": "APC-005 Stale progress callbacks from a superseded upload can overwrite retry state",
+      "evidence": "defects.json#APC-005",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle progress callbacks first verify that the operation token in the cancellation table is still current.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust `send_session` uses a ready receipt when present but otherwise encodes the original image inline even if the row is Uploading or Error. The UI normally blocks submission, but the owner/service admission boundary is wrong and race-prone.",
+      "check": "APC-006 A non-ready image upload silently falls back to inline image content instead of failing admission",
+      "evidence": "defects.json#APC-006",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle throws when an image has an upload row that is not ready; only images intentionally lacking upload rows (for example continuable-subagent inline drafts) encode bytes inline.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust encodes/prepares prompt content before `begin_text_submission`, passes `on_retire: None`, and directly removes admitted attachment ids after admission. No next-paint ordering, retirement handoff, or settlement equivalent exists in the GPUI path.",
+      "check": "APC-007 Prompt echo/admission ownership does not implement the oracle paint/retire/settlement lifecycle",
+      "evidence": "defects.json#APC-007",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle `sendSession` begins local pending submission before serialization, waits one paint, passes `onRetire`, seeds admitted image previews, and settles/removes only through `settleSubmittedAttachments`.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust hard-codes `prompt_denied:false` and `cancel_denied:false` in InputBarFacts. Only upload denial is populated, and it is populated from the wrong global scope (APC-012).",
+      "check": "APC-008 Shared/free prompt and cancel access states are not projected into the input bar",
+      "evidence": "defects.json#APC-008",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle projects Session-scope `session/prompt`, `session/cancel`, and `fileUploads/upload` into Send/Stop/file-intake chrome.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Candidate retains Add-section ordering but omits `file` from both the localized-command list and glyph mapping, rendering lowercase `file` with no paperclip affordance. Runtime screenshot from the exact binary shows the lowercase row.",
+      "check": "APC-009 The File row still lacks the oracle localized label and paperclip icon",
+      "evidence": "defects.json#APC-009",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle row uses localized `input.file` label and `IconPaperclipOutlineRegular` plus Add-section ordering.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust refusal chip installs only a GPUI hover `.tooltip(...)` on a cursor-default frame; no click-to-pin interaction exists.",
+      "check": "APC-010 Refusal explanations remain hover-only and cannot be pinned by click/tap",
+      "evidence": "defects.json#APC-010",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle refusal Tooltip uses `openOnClick`, allowing click/tap pinning.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust stores/restores opener focus and handles Escape/backdrop/close, but opening focuses the preview container and its key handler handles only Escape; no Tab trap/focus cycling exists.",
+      "check": "APC-011 Preview lightbox keyboard focus does not match the oracle close-control focus/Tab trap",
+      "evidence": "defects.json#APC-011",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle focuses close control on open, traps Tab on that control while modal, closes on Escape/backdrop/close, and restores opener focus.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "`refresh_composer_access` reads `remote_access_state.global(\"fileUploads/upload\")`. Per-session grants cannot enable intake when no global grant exists.",
+      "check": "APC-012 Upload access is checked on the global resource instead of the bound Session resource",
+      "evidence": "defects.json#APC-012",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle InputBar uses Session-scope access; ui-session resolves it as `remoteAccess.source(\"session\", sessionId, action)`, so a per-session shared/free grant can enable upload intake.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Rust `can_accept_drop` correctly excludes noncontinuable subagents for external drop, but clipboard paste emits `PasteImages` without consulting that decision, and `intake_rejection` rejects non-image batches only for continuable children. No owner admission refusal specifically rejects images in noncontinuable subagents.",
+      "check": "APC-013 Non-continuable subagent image intake is not refused at the owner admission boundary",
+      "evidence": "defects.json#APC-013",
+      "fleet45_overlap": "residual",
+      "oracle_expected": "Oracle `intakeFiles` returns without intake whenever `subagent !== null && !continuable`; continuable subagents accept only images through a separate refusal path.",
+      "result": "fail"
+    },
+    {
+      "candidate_actual": "Manifest and binary matched sha256 4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d, size 59187744, built_at 2026-11-29T06:54:46.166035+00:00.",
+      "check": "Exact binary freshness",
+      "evidence": "runtime-summary.json",
+      "fleet45_overlap": "not-applicable",
+      "oracle_expected": "Manifest candidate_commit must equal a70f8725f89a66a9ba425bb05e98adaf4003fe28 and dsh-gpui sha256/size must match before launch.",
+      "result": "pass"
+    },
+    {
+      "candidate_actual": "First serialized probe acquired lock at 2026-11-29T07:03:04Z, launched pid 37862, killed it, removed temp state, released lock at 2026-11-29T07:03:27Z. A second probe was queued for improved native-picker text entry.",
+      "check": "Runtime serialization",
+      "evidence": "logs/runtime-actions.jsonl",
+      "fleet45_overlap": "fixed-runtime-access-only",
+      "oracle_expected": "Hold /tmp/dsh47-runtime-lock for entire GUI interaction and release only after process-tree kill.",
+      "result": "pass"
+    },
+    {
+      "candidate_actual": "Exact binary reached an ordinary session and opened the macOS file picker; screenshots 03-06 show the picker/Go-to-Folder surface. Automation did not complete file selection in the first probe because the Go-to-Folder text field was not yet focused when typed; this is a probe limitation, not a product pass/fail.",
+      "check": "Native picker reachability in ordinary session",
+      "evidence": "screenshots/03-after-text-picked.png and runtime-summary.json",
+      "fleet45_overlap": "new-runtime-evidence",
+      "oracle_expected": "Leading File action opens native picker only when available.",
+      "result": "inconclusive"
+    }
+  ],
+  "summary": {
+    "fail": 13,
+    "inconclusive": 1,
+    "pass": 2,
+    "total_checks": 16
+  }
+}

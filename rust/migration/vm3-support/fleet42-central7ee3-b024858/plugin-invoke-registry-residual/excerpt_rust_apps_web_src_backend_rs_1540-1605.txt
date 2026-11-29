@@ -1,0 +1,67 @@
+=== rust/apps/web/src/backend.rs 1540,1605 ===
+  1540	impl ComposedDirectoryPicker {
+  1541	    fn kind(&self) -> &'static str {
+  1542	        match self {
+  1543	            Self::Native(_) => "native",
+  1544	            Self::Browse(_) => "browse",
+  1545	        }
+  1546	    }
+  1547	}
+  1548	
+  1549	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1550	/// controller and directory-picker configuration.
+  1551	pub struct BrowserBackendOptions {
+  1552	    pub documents_directory: Option<String>,
+  1553	    pub documents_lookup_timeout: Duration,
+  1554	    pub directory_picker: DirectoryPickerBackendKind,
+  1555	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1556	}
+  1557	
+  1558	impl Default for BrowserBackendOptions {
+  1559	    fn default() -> Self {
+  1560	        Self {
+  1561	            documents_directory: None,
+  1562	            documents_lookup_timeout: Duration::from_secs(10),
+  1563	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1564	            legacy_tools: None,
+  1565	        }
+  1566	    }
+  1567	}
+  1568	
+  1569	/// Oracle legacy-tooling composition for the command plane.
+  1570	///
+  1571	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1572	/// against the live runtime. In the hybrid composition they execute inside
+  1573	/// the isolated Node compatibility worker; `entries` activate in order
+  1574	/// (service providers before consumers, exactly like the oracle tree) and
+  1575	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1576	/// registry. `payload_root` is a materialized legacy payload directory
+  1577	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1578	/// legacy-payload-materializer.mjs`).
+  1579	#[derive(Debug, Clone)]
+  1580	pub struct LegacyToolingConfig {
+  1581	    pub payload_root: PathBuf,
+  1582	    pub entries: Vec<LegacyToolingEntry>,
+  1583	}
+  1584	
+  1585	#[derive(Debug, Clone)]
+  1586	pub struct LegacyToolingEntry {
+  1587	    pub id: String,
+  1588	    pub specifier: String,
+  1589	    pub config: Value,
+  1590	}
+  1591	
+  1592	fn bridged_tokio_cancellation(
+  1593	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+  1594	) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+  1595	    let local = TokioCancellationToken::new();
+  1596	    if signal.is_cancelled() {
+  1597	        local.cancel();
+  1598	    }
+  1599	    let forwarded = local.clone();
+  1600	    let signal = signal.clone();
+  1601	    let bridge = tokio::spawn(async move {
+  1602	        signal.wait().await;
+  1603	        forwarded.cancel();
+  1604	    });
+  1605	    (local, bridge)

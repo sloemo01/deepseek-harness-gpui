@@ -1,0 +1,12 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|attach_controller|SystemPrompt|handle_event|subscribe\(' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs | sed -n '1,180p'
+exit 0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2946:        let subscription = jobs.registry().subscribe(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3028:    fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3029:        self.inner.events.subscribe()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3211:        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3740:        let mut receiver = self.control_events.subscribe();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:4390:        let mut receiver = self.workspace_events.subscribe();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:5045:        let mut receiver = self.session_events.subscribe();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:9315:        let controller = jobs.registry().attach_controller(None, "tool-jobs");
+
+Interpretation: backend.rs:2946-2972 is API/UI event forwarding only. attach_controller at backend.rs:3211 only registers controller availability/admission; no direct production path invokes ToolJobsController.handle_event or deliver_settlement, and register_tool_jobs_tools registers only the three tools.

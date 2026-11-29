@@ -1,0 +1,277 @@
+{
+  "lane": "terminal-basic-lifecycle-residual",
+  "status": "fail",
+  "candidate_commit": "b024858aee29f794a675b88dd5b05c44c17287db",
+  "central_commit": "b024858aee29f794a675b88dd5b05c44c17287db",
+  "integrated_central_commit": "7ee3c571dd016ae932b97397387422c408c6ec9a",
+  "oracle_repo_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T04:45:21.721096+00:00",
+  "binary_sha256_verified": {
+    "dsh": "533f4859f22ba7a955ec58e102970d9f13d4808da4fc8f082356d0aad3d70e76",
+    "dsh-gpui": "886330ae2d4dcca74d11f603db4fa8ff2618810a13637ea2a1d52e1f0a255e95",
+    "note": "both hashes and sizes matched /Users/devin/dsh-fleet42-runtime/build-manifest.json; only the dsh desktop-host binary was executed for headless wire validation"
+  },
+  "runtime": {
+    "method": "headless desktop-host wire validation using the exact native client protocol: fd-3 NDJSON desktop control channel, unary POST /api/<endpoint>, and websocket /api/remote.mux logical streams. No GUI screenshot was captured; sidebar presentation findings are exact static mechanical mismatches against the React oracle.",
+    "lock": "/tmp/dsh42-runtime-lock acquired at 2026-11-29T04:49:27Z and released at 2026-11-29T04:50:08Z. The prior lock owner pid 53463 was verified dead before removing that stale lock; evidence is logs/stale-lock-evidence.log.",
+    "initial_host_launch_window": "after lock acquisition 2026-11-29T04:49:27Z and before first probe event 2026-11-29T04:49:39Z; the exact first-launch control log was overwritten by the supervisor when the same artifact log was reused for restart",
+    "restart_host_launch_at": "2026-11-29T04:49:57Z",
+    "basic_probe": "2026-11-29T04:49:39Z..2026-11-29T04:49:42Z exit 0",
+    "lifecycle_probe": "2026-11-29T04:49:45Z..2026-11-29T04:49:49Z exit 0",
+    "postrestart_probe": "2026-11-29T04:50:02Z exit 0",
+    "screenshot_time": null,
+    "key_results": {
+      "shells": "terminal/shells returned zsh (/bin/zsh) before bash (/opt/homebrew/bin/bash); default-first oracle ordering fixed",
+      "basic_lifecycle": "create/idempotent-create/list/attach/input/output/resize/gap/rename/close/repeated-close/list-empty all passed",
+      "close_create_overlap": "16 overlapping create/close races produced 0 surviving terminals; fleet40 critical orphan defect fixed at runtime",
+      "ordering": "created order-a/order-b/order-c but terminal/list returned order-b/order-c/order-a; ordering defect remains runtime-confirmed",
+      "restart": "pre-restart terminals were not resurrected; postrestart terminal/list returned []",
+      "exited_close": "exit 7 reached exited state and explicit close removed the retained terminal"
+    },
+    "composition": "exact candidate rust/apps/dsh/src/desktop_remote.rs:678-688 opens native dsh_app_web::backend::BrowserBackend and lines 736-741 expose terminal unary endpoints; probes therefore exercise the Rust terminal controller, with standalone legacy-package warnings noted but not material to these endpoints"
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness/hash",
+      "result": "pass",
+      "evidence": "logs/binary-verification.log; manifest candidate_commit exactly b024858aee29f794a675b88dd5b05c44c17287db"
+    },
+    {
+      "surface": "terminal/environment limits",
+      "result": "pass-runtime",
+      "evidence": "maxInputBytes 65536, maxBufferedBytes 2097152, maxCols 500, maxRows 200, scrollback 1000 in runtime-terminal-e2e.jsonl"
+    },
+    {
+      "surface": "shell discovery content and default-first ordering",
+      "result": "pass-runtime-fixed",
+      "evidence": "zsh first, bash second; shells.rs:128-141 now uses preferred-first Vec rather than fleet40 BTreeMap ordering"
+    },
+    {
+      "surface": "terminal/create and idempotency",
+      "result": "pass-runtime",
+      "evidence": "runtime-terminal-e2e.jsonl terminal-create and terminal-create-idempotent"
+    },
+    {
+      "surface": "attach baseline and no extra state frame",
+      "result": "pass-runtime-fixed",
+      "evidence": "first frame was snapshot sequence 0; next observed frame was input ack, no duplicate state frame"
+    },
+    {
+      "surface": "typed input acknowledgement and output",
+      "result": "pass-runtime",
+      "evidence": "write sequence 1 acked; unique output marker observed in output sequence 1"
+    },
+    {
+      "surface": "resize acknowledgement",
+      "result": "pass-runtime",
+      "evidence": "resize sequence 2 acked"
+    },
+    {
+      "surface": "input sequence gap rejection",
+      "result": "pass-runtime",
+      "evidence": "gap probe produced Terminal input sequence has a gap"
+    },
+    {
+      "surface": "rename/close/repeated close/list cleanup",
+      "result": "pass-runtime",
+      "evidence": "rename accepted; close and repeated close succeeded; terminal/list after close was []"
+    },
+    {
+      "surface": "close overlapping in-flight create",
+      "result": "pass-runtime-fixed",
+      "evidence": "16/16 races ended with no surviving terminal; 1 close response finished before create and create could report Terminal was closed in this Session without leaking"
+    },
+    {
+      "surface": "failed allocation ownership/quota",
+      "result": "pass-static-fixed",
+      "evidence": "controller.rs:137-180 pending/allocation owners, 852-868 capacity accounting, 907-979 cancellation cleanup and failed allocation insertion"
+    },
+    {
+      "surface": "owner disposal retry ownership",
+      "result": "pass-static-fixed",
+      "evidence": "controller.rs:726-801 waits pending, disposes terminals/allocations, and removes owner only when errors are empty"
+    },
+    {
+      "surface": "host terminal list order",
+      "result": "FAIL-runtime-residual",
+      "defect": "TBLR-D1",
+      "evidence": "creation order a,b,c listed b,c,a; controller.rs:1282-1297 still iterates HashMap values"
+    },
+    {
+      "surface": "attachment drop control-release broadcast",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D2",
+      "evidence": "terminal.rs:831-844 Drop clears controller without broadcast_state; detach path does broadcast"
+    },
+    {
+      "surface": "client retry after list failure",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D3",
+      "evidence": "model.rs:226 calls inventory.read(false); inventory.rs:75-79 returns cached failure, unlike oracle retry-aware read"
+    },
+    {
+      "surface": "client close waits in-flight creation",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D4",
+      "evidence": "model.rs:693-721 has no creation/operation join before remote close; host orphan behavior is fixed, so impact is narrowed to client lifecycle/state parity"
+    },
+    {
+      "surface": "ended terminal New terminal replacement",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D5",
+      "evidence": "main.rs:15127-15143 calls open_terminal(None); main.rs:12854-12880 always opens a fresh UUID tab except guide replacement"
+    },
+    {
+      "surface": "missing terminal empty state",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D6",
+      "evidence": "main.rs lacks missingTerminal/terminal-new-missing; 15244-15258 renders issue only as bottom error text"
+    },
+    {
+      "surface": "agent-terminal roster disappearance cleanup",
+      "result": "FAIL-static-residual",
+      "defect": "TBLR-D7",
+      "evidence": "main.rs:13421-13429 removes layout/view/presentation entries directly without TerminalPresentation::unmount or service close cleanup"
+    },
+    {
+      "surface": "single scaled cursor presentation",
+      "result": "pass-static-fixed",
+      "evidence": "main.rs:15168-15242 now has only the scaled outer cursor; the fleet40 duplicate hard-coded inner cursor is absent"
+    },
+    {
+      "surface": "exited terminal explicit close",
+      "result": "pass-runtime",
+      "evidence": "exit 7 observed/listed as exited and terminal/close removed retained record"
+    },
+    {
+      "surface": "host restart inventory cleanup",
+      "result": "pass-runtime",
+      "evidence": "postrestart terminal/list returned [] for same project/home"
+    }
+  ],
+  "defects": [
+    {
+      "id": "TBLR-D1",
+      "severity": "minor",
+      "status": "residual-runtime-confirmed",
+      "fleet40_overlap": [
+        "terminal-basic/D6",
+        "terminal-lifecycle/TL-D9"
+      ],
+      "title": "Host terminal roster/list order remains nondeterministic HashMap iteration",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:175,1282-1297",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 insertion-ordered Map values",
+      "runtime_evidence": "created order-a/order-b/order-c; terminal/list returned order-b/order-c/order-a at 2026-11-29T04:49:45Z",
+      "reproduction": "Create several terminals in one Session and compare terminal/list or watch order with creation order.",
+      "user_impact": "Terminal roster/tab ordering can jump across host processes or reconnects."
+    },
+    {
+      "id": "TBLR-D2",
+      "severity": "minor",
+      "status": "residual-static",
+      "fleet40_overlap": [
+        "terminal-basic/D5"
+      ],
+      "title": "TerminalAttachment Drop clears input controller without broadcasting release",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:831-844; contrast detach broadcast at 783-809",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:111-121 finally path resets controller and broadcastState()",
+      "reproduction": "Attach a controlling follower and a second follower, then drop the controlling attachment without driving the async detach path (for example a cancelled remote stream dropped before completion). The remaining follower is not sent the control-release state frame.",
+      "user_impact": "Other attached views can retain stale writable/control state."
+    },
+    {
+      "id": "TBLR-D3",
+      "severity": "major",
+      "status": "residual-static",
+      "fleet40_overlap": [
+        "terminal-lifecycle/TL-D4"
+      ],
+      "title": "Retry after terminal-list failure reuses the cached failure",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:221-239 always inventory.read(false); inventory.rs:68-80 returns cached failure when refresh is false",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-151 computes retry and calls inventory.read(retry); inventory.ts:31-35 documents replacement on refresh",
+      "reproduction": "Restore/open an existing-terminal tab while initial discovery fails, then click Retry after transport recovery.",
+      "user_impact": "The tab repeats the stale failure and cannot rediscover the terminal."
+    },
+    {
+      "id": "TBLR-D4",
+      "severity": "major",
+      "status": "residual-static-narrowed",
+      "fleet40_overlap": [
+        "terminal-lifecycle/TL-D1 client subpath"
+      ],
+      "title": "Client close still does not await in-flight creation",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:188-240 refresh/create path; 692-721 close uses only close_lock and never joins creation/operation",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:308-320 awaits this.creation before remote.close",
+      "reproduction": "Close a terminal tab while its initial create/refresh is in flight and observe interleaved failure/success state patches. Host-side process leakage is now fixed; this defect is client lifecycle/state parity.",
+      "user_impact": "A closed tab can be left in an incorrect failed/loading state or report spurious creation errors even though the Host now cleans up the process."
+    },
+    {
+      "id": "TBLR-D5",
+      "severity": "major",
+      "status": "residual-static",
+      "fleet40_overlap": [
+        "terminal-lifecycle/TL-D5"
+      ],
+      "title": "New terminal after exit opens an additional tab instead of replacing the ended tab",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:15127-15143 button calls open_terminal(None); 12854-12880 always mints a fresh UUID tab and only replaces/closes a guide tab",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34,53-64 uses openTab(..., { replaceTab: true }) for ended terminals",
+      "reproduction": "Type exit in a terminal, wait for Process exited, then click New terminal.",
+      "user_impact": "Exited corpse tabs and retained terminal records accumulate instead of being replaced in place."
+    },
+    {
+      "id": "TBLR-D6",
+      "severity": "major",
+      "status": "residual-static",
+      "fleet40_overlap": [
+        "terminal-lifecycle/TL-D6"
+      ],
+      "title": "Missing-terminal empty state and in-place replacement action are absent from the GPUI body",
+      "rust": "rust/apps/dsh-gpui/src/main.rs has no missingTerminal or terminal-new-missing reference; 15244-15258 maps any issue into bottom error text. The unused generic implementation exists at rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:263-302.",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:36-45 returns a centered empty state with missingTerminal copy and a New terminal button",
+      "reproduction": "Restore/bind a tab to a terminal the Host no longer retains.",
+      "user_impact": "User sees a blank terminal plus bottom error rather than the oracle recovery surface."
+    },
+    {
+      "id": "TBLR-D7",
+      "severity": "major",
+      "status": "residual-static",
+      "fleet40_overlap": [
+        "terminal-lifecycle/TL-D7"
+      ],
+      "title": "Agent-terminal roster removal bypasses close/unmount cleanup",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:13421-13429 directly removes layout/view/presentation/scroll entries; TerminalPresentation::unmount is only in the explicit close path (main.rs:13043-13050; terminal.rs:261-266)",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:116-125 closeIn path plus ui-sidebar-right close handler routes through webTerminals.close",
+      "reproduction": "Let an Agent-controlled terminal leave the Host roster while its sidebar tab exists.",
+      "user_impact": "The UI attachment/detach callback and binding cleanup can be skipped, leaking mounted controller state or streams."
+    }
+  ],
+  "fleet40_classification": {
+    "terminal-basic": {
+      "D1 shell discovery ordering": "fixed-runtime",
+      "D2 close/in-flight create orphan": "fixed-runtime",
+      "D3 post-spawn cancellation allocation cleanup": "fixed-static",
+      "D4 extra state frame on attach": "fixed-static-and-runtime-negative",
+      "D5 attachment drop release broadcast": "residual-static as TBLR-D2",
+      "D6 nondeterministic roster ordering": "residual-runtime as TBLR-D1"
+    },
+    "terminal-lifecycle": {
+      "TL-D1 close/create orphan": "fixed-runtime for critical Host orphan behavior; narrowed client wait remains TBLR-D4",
+      "TL-D2 allocation lifecycle/quota": "fixed-static",
+      "TL-D3 owner disposal retry ownership": "fixed-static",
+      "TL-D4 retry cached failure": "residual-static as TBLR-D3",
+      "TL-D5 ended replacement": "residual-static as TBLR-D5",
+      "TL-D6 missing terminal state": "residual-static as TBLR-D6",
+      "TL-D7 roster removal cleanup": "residual-static as TBLR-D7",
+      "TL-D8 duplicate cursor": "fixed-static",
+      "TL-D9 nondeterministic list order": "residual-runtime as TBLR-D1"
+    },
+    "new_defects_at_candidate": []
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet42-central7ee3-b024858/terminal-basic-lifecycle-residual",
+  "defect_count": 7,
+  "notes": [
+    "No product source edited, no commits, no pushes, no PRs, no branch switches, no cargo builds, no dependency installs, no extra worktrees.",
+    "The prior runtime lock owner was confirmed dead before stale-lock cleanup; this was necessary because the lock would otherwise have remained permanently held. No active lock was stolen.",
+    "No GUI screenshot captured. Visual/sidebar outcomes are exact static mechanical comparisons; runtime validation intentionally exercised Host wire behavior headlessly.",
+    "Temporary /tmp/dsh42-terminal-lifecycle-host removed; runtime lock released; no lane process tree remains."
+  ]
+}

@@ -1,0 +1,1328 @@
+### rust input_bar.rs decision and button sections
+     1	//! Native GPUI composer bar corresponding to `InputBar.tsx`.
+     2	//!
+     3	//! Decision logic is kept platform-neutral in [`derive_input_bar`] and the
+     4	//! intake/image-label helpers. The GPUI entity below owns only focusable text
+     5	//! presentation, pointer/keyboard gestures, slot invocation, localized copy,
+     6	//! and exact InputBar/ConversationRoot geometry.
+     7	
+     8	use std::cell::Cell;
+     9	use std::path::PathBuf;
+    10	use std::rc::Rc;
+    11	use std::time::Duration;
+    12	
+    13	use dsh_ui_prelude::composer::{
+    14	    ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent, Draft,
+    15	};
+    16	use dsh_ui_prelude::gpui::{
+    17	    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths, Focusable,
+    18	    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
+    19	    prelude::*, px, radians, svg,
+    20	};
+    21	use dsh_ui_prelude::icons::icon_asset_path;
+    22	use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
+    23	use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
+    24	
+    25	use super::super::u117a::input_machine::{
+    26	    CommandClaim, InputPhase, InputSubmitMode, SubmissionSource,
+    27	};
+    28	use super::super::u117a::l10n;
+    29	use super::layout::{ConversationPresentation, conversation_width_axis};
+    30	use crate::units::u117c::PopoverViewport;
+    31	use crate::units::u117c::context_meter::{
+    32	    ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+    33	};
+    34	use crate::units::u119a::{ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads};
+    35	
+    36	/// Composer bar presentation variant.
+    37	pub type InputBarVariant = ConversationPresentation;
+    38	
+    39	/// Reactive facts projected by the owner. They intentionally mirror the
+    40	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+    41	/// pure and testable through [`derive_input_bar`].
+    42	#[derive(Clone, Debug, Default)]
+    43	pub struct InputBarFacts {
+    44	    pub live_input: bool,
+    45	    pub live_keyboard: bool,
+    46	    pub live_actions: bool,
+    47	    pub draft: String,
+    48	    pub draft_rev: u64,
+    49	    pub attachment_count: usize,
+    50	    pub queue_len: usize,
+    51	    pub phase: InputPhase,
+    52	    pub claim: Option<CommandClaim>,
+    53	    pub inert: bool,
+    54	    pub blocked: bool,
+    55	    pub removed: bool,
+    56	    pub running: bool,
+    57	    pub retryable_failure: bool,
+    58	    /// Whether the owner can execute the retry continuation. The oracle tests
+    59	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    60	    pub retry_available: bool,
+    61	    pub pending_human_input: bool,
+    62	    pub history_open: bool,
+    63	    pub submission_pending: bool,
+    64	    pub subagent: bool,
+    65	    pub continuable_subagent: bool,
+    66	    pub plan_active: bool,
+    67	    pub has_goal: bool,
+    68	    pub command_menu_open: bool,
+    69	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    70	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    71	    pub enter_claimed: bool,
+    72	    pub busy_enter: InputSubmitMode,
+    73	    pub workspace_trigger_available: bool,
+    74	    pub workspace_picker_open: bool,
+    75	    pub prompt_denied: bool,
+    76	    pub cancel_denied: bool,
+    77	    pub upload_denied: bool,
+    78	    /// Whether the owner has an add-files operation. The oracle includes
+    79	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    80	    /// not enough to accept files.
+    81	    pub file_intake_available: bool,
+    82	    pub uploads_pending: bool,
+    83	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    84	    pub uploads_held_text: SharedString,
+    85	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    86	    pub toast: Option<(SharedString, u64)>,
+    87	    pub owner_placeholder: Option<SharedString>,
+    88	    pub session_present: bool,
+    89	    pub column_width: f32,
+    90	    pub user_width: Option<f32>,
+    91	    pub activity_expanded: bool,
+    92	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    93	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    94	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    95	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    96	}
+    97	
+    98	/// Notice level of the input machine.
+    99	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   100	pub enum NoticeKind {
+   101	    Info,
+   102	    Error,
+   103	}
+   104	
+   105	/// Pure branch result of `InputBar.tsx`.
+   106	#[derive(Clone, Debug, PartialEq)]
+   107	pub struct InputBarDecision {
+   108	    pub live: bool,
+   109	    pub empty: bool,
+   110	    pub disabled: bool,
+   111	    pub locked: bool,
+   112	    pub model_seat_locked: bool,
+   113	    pub machine_busy: bool,
+   114	    pub sending: bool,
+   115	    pub workspace_trigger: bool,
+   116	    pub editor_disabled: bool,
+   117	    pub editable: bool,
+   118	    pub steering_available: bool,
+   119	    pub can_steer_queue: bool,
+   120	    pub primary_stops: bool,
+   121	    pub primary_retries: bool,
+   122	    pub primary_disabled: bool,
+   123	    pub interruptible: bool,
+   124	    pub primary_submit_mode: InputSubmitMode,
+   125	    pub plain_message_draft: bool,
+   126	    pub primary_label_key: &'static str,
+   127	    pub show_primary: bool,
+   128	    pub can_accept_drop: bool,
+   129	}
+   130	
+   131	impl Default for InputBarDecision {
+   132	    fn default() -> Self {
+   133	        derive_input_bar(&InputBarFacts::default())
+   134	    }
+   135	}
+   136	
+   137	/// Submission-policy function from `input/submission-policy.ts`.
+   138	pub fn resolve_submit_mode(
+   139	    preferred: InputSubmitMode,
+   140	    running: bool,
+   141	    accelerated: bool,
+   142	    steering_available: bool,
+   143	) -> InputSubmitMode {
+   144	    if !running || !steering_available {
+   145	        return InputSubmitMode::Queue;
+   146	    }
+   147	    if !accelerated {
+   148	        return preferred;
+   149	    }
+   150	    match preferred {
+   151	        InputSubmitMode::Queue => InputSubmitMode::Steer,
+   152	        InputSubmitMode::Steer => InputSubmitMode::Queue,
+   153	    }
+   154	}
+   155	
+   156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+   157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+   158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+   159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+   160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+   161	    let locked = disabled;
+   162	    let model_seat_locked = facts.removed || facts.inert || !live;
+   163	    let machine_busy = matches!(
+   164	        facts.phase,
+   165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   166	    );
+   167	    let sending = facts.phase == InputPhase::Sending;
+   168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   170	    let editable = live && !locked && !machine_busy;
+   171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   172	    let can_steer_queue = !locked
+   173	        && !machine_busy
+   174	        && !facts.command_menu_open
+   175	        && empty
+   176	        && facts.running
+   177	        && steering_available
+   178	        && facts.queue_len > 0;
+   179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   180	    let primary_retries = !facts.running
+   181	        && !facts.subagent
+   182	        && empty
+   183	        && facts.retryable_failure
+   184	        && facts.retry_available
+   185	        && !facts.pending_human_input
+   186	        && facts.history_open
+   187	        && !facts.submission_pending
+   188	        && !disabled
+   189	        && facts.queue_len == 0
+   190	        && facts.phase == InputPhase::Plain;
+   191	    let primary_disabled = if primary_stops {
+   192	        facts.cancel_denied
+   193	    } else {
+   194	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   195	    };
+   196	    let interruptible =
+   197	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   198	    let primary_submit_mode =
+   199	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   200	    let plain_message_draft =
+   201	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   202	    let primary_label_key = if primary_stops {
+   203	        "input.stop"
+   204	    } else if sending {
+   205	        "input.sending"
+   206	    } else if primary_retries {
+   207	        "input.continue"
+   208	    } else if facts.running
+   209	        && steering_available
+   210	        && !disabled
+   211	        && !facts.uploads_pending
+   212	        && plain_message_draft
+   213	    {
+   214	        match primary_submit_mode {
+   215	            InputSubmitMode::Steer => "input.send.steer",
+   216	            InputSubmitMode::Queue => "input.send.queue",
+   217	        }
+   218	    } else {
+   219	        "input.send"
+   220	    };
+   221	    InputBarDecision {
+   222	        live,
+   223	        empty,
+   224	        disabled,
+   225	        locked,
+   226	        model_seat_locked,
+   227	        machine_busy,
+   228	        sending,
+   229	        workspace_trigger,
+   230	        editor_disabled,
+   231	        editable,
+   232	        steering_available,
+   233	        can_steer_queue,
+   234	        primary_stops,
+   235	        primary_retries,
+   236	        primary_disabled,
+   237	        interruptible,
+   238	        primary_submit_mode,
+   239	        plain_message_draft,
+   240	        primary_label_key,
+   241	        show_primary: !(if primary_stops {
+   242	            facts.cancel_denied
+   243	        } else {
+   244	            facts.prompt_denied
+   245	        }),
+   246	        can_accept_drop: !facts.upload_denied
+   247	            && facts.file_intake_available
+   248	            && (!facts.subagent || facts.continuable_subagent)
+   249	            && !locked
+   250	            && !machine_busy,
+   251	    }
+   252	}
+   253	
+   254	/// Placeholder priority: owner value, unavailable, steer queue, plan, default.
+   255	pub fn input_placeholder(
+   256	    language: &str,
+   257	    facts: &InputBarFacts,
+   258	    decision: &InputBarDecision,
+   259	) -> String {
+   260	    if let Some(owner) = &facts.owner_placeholder {
+   261	        return owner.to_string();
+   262	    }
+   263	    let key = if decision.disabled {
+   264	        "placeholder.unavailable"
+   265	    } else if decision.can_steer_queue {
+   266	        "placeholder.steerQueue"
+   267	    } else if facts.plan_active {
+   268	        "placeholder.plan"
+   269	    } else {
+   270	        "placeholder.default"
+   680	        self.editor.update(cx, |editor, cx| {
+   681	            editor.set_placeholder(placeholder, cx);
+   682	            if replace_draft {
+   683	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   684	            }
+   685	        });
+   686	        self.applied_draft_rev = props.facts.draft_rev;
+   687	        self.context_meter
+   688	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   689	        self.props = props;
+   690	        cx.notify();
+   691	    }
+   692	
+   693	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   694	        let decision = derive_input_bar(&self.props.facts);
+   695	        if decision.primary_disabled {
+   696	            return;
+   697	        }
+   698	        if decision.primary_stops {
+   699	            cx.emit(InputBarEvent::Stop);
+   700	        } else if decision.primary_retries {
+   701	            cx.emit(InputBarEvent::RetryContinuation);
+   702	        } else {
+   703	            let draft = self.editor.read(cx).draft().text().to_owned();
+   704	            cx.emit(InputBarEvent::Submit {
+   705	                draft,
+   706	                mode: decision.primary_submit_mode,
+   707	                source: SubmissionSource::Click,
+   708	            });
+   709	        }
+   710	    }
+   711	
+   712	    fn circular_button(
+   713	        id: &'static str,
+   714	        label: String,
+   715	        disabled: bool,
+   716	        primary: bool,
+   717	        cx: &mut Context<Self>,
+   718	    ) -> Stateful<Div> {
+   719	        let palette = cx.theme().palette;
+   720	        div()
+   721	            .id(id)
+   722	            .flex()
+   723	            .flex_none()
+   724	            .w(px(composer_metrics::ROUND_BUTTON))
+   725	            .h(px(composer_metrics::ROUND_BUTTON))
+   726	            .items_center()
+   727	            .justify_center()
+   728	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+   729	            .bg(if primary {
+   730	                if disabled {
+   731	                    palette.alias_button_primary_dimmed
+   732	                } else {
+   733	                    palette.alias_button_primary_fill
+   734	                }
+   735	            } else {
+   736	                palette.specific_selector
+   737	            })
+   738	            .text_color(if primary {
+   739	                palette.alias_label_on_color
+   740	            } else {
+   741	                palette.alias_label_primary
+   742	            })
+   743	            .when(disabled, |button| button.opacity(0.55))
+   744	            .when(!disabled, |button| {
+   745	                button.cursor_pointer().hover(move |style| {
+   746	                    style.bg(if primary {
+   747	                        palette.alias_button_primary_hover
+   748	                    } else {
+   749	                        palette.alias_interactive_bg_hover_solid
+   750	                    })
+   751	                })
+   752	            })
+   753	            .child(div().hidden().child(label))
+   754	    }
+   755	
+   756	    fn render_slot(
+   757	        &self,
+   758	        slot: InputBarSlot,
+   759	        locked: bool,
+   760	        viewport: PopoverViewport,
+   940	        let permission = self.render_slot(
+   941	            InputBarSlot::Permission,
+   942	            decision.locked,
+   943	            popover_viewport,
+   944	            cx,
+   945	        );
+   946	        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
+   947	        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
+   948	        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
+   949	        let model = self.render_slot(
+   950	            InputBarSlot::Model,
+   951	            decision.model_seat_locked,
+   952	            popover_viewport,
+   953	            cx,
+   954	        );
+   955	        let activity = self.render_slot(
+   956	            InputBarSlot::Activity,
+   957	            decision.locked,
+   958	            popover_viewport,
+   959	            cx,
+   960	        );
+   961	
+   962	        let mut add =
+   963	            Self::circular_button("composer-add", command_label, decision.locked, false, cx)
+   964	                .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+   965	        if !decision.locked {
+   966	            add = add.on_click(cx.listener(|_, _, _, cx| {
+   967	                cx.emit(InputBarEvent::ToggleCommandMenu);
+   968	            }));
+   969	        }
+   970	
+   971	        let mut tools = div()
+   972	            .flex()
+   973	            .flex_1()
+   974	            .min_w_0()
+   975	            .items_center()
+   976	            .gap(px(12.0))
+   977	            .child(add);
+   978	        if let Some(permission) = permission {
+   979	            tools = tools.child(permission);
+   980	        }
+   981	        if let Some(plan) = plan {
+   982	            tools = tools.child(plan);
+   983	        }
+   984	        if let Some(left) = left {
+   985	            tools = tools.child(left);
+   986	        }
+   987	
+   988	        let mut trailing = div()
+   989	            .flex()
+   990	            .flex_none()
+   991	            .ml_auto()
+   992	            .items_center()
+   993	            .gap(px(12.0));
+   994	        if let Some(right) = right {
+   995	            trailing = trailing.child(right);
+   996	        }
+   997	        if let Some(model) = model {
+   998	            trailing = trailing.child(model);
+   999	        }
+  1000	        if let Some(activity) = activity {
+  1001	            trailing = trailing.child(activity);
+  1002	        }
+  1003	
+  1004	        if decision.interruptible && !facts.cancel_denied {
+  1005	            let mut stop = Self::circular_button(
+  1006	                "composer-independent-stop",
+  1007	                stop_label.clone(),
+  1008	                false,
+  1009	                true,
+  1010	                cx,
+  1011	            )
+  1012	            .child(icon("stop-fill").size(16.0));
+  1013	            // keepFocus in the oracle prevents the card-level editor focus grab
+  1014	            // from replacing the hit target before mouseup emits click.
+  1015	            stop = stop
+  1016	                .on_mouse_down(
+  1017	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1018	                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  1019	                )
+  1020	                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1021	            trailing = trailing.child(stop);
+  1022	        }
+  1023	
+  1024	        if decision.show_primary {
+  1025	            let icon_element: AnyElement = if decision.primary_stops {
+  1026	                icon("stop-fill").size(16.0).into_any_element()
+  1027	            } else if decision.sending {
+  1028	                svg()
+  1029	                    .path(icon_asset_path(
+  1030	                        "composer-sending-exact",
+  1031	                        IconWeight::Regular,
+  1032	                    ))
+  1033	                    .size(px(16.0))
+  1034	                    .with_animation(
+  1035	                        "composer-send-spin",
+  1036	                        Animation::new(Duration::from_millis(900)).repeat(),
+  1037	                        |element, progress| {
+  1038	                            element.with_transformation(Transformation::rotate(radians(
+  1039	                                progress * std::f32::consts::TAU,
+  1040	                            )))
+  1041	                        },
+  1042	                    )
+  1043	                    .into_any_element()
+  1044	            } else if decision.primary_retries {
+  1045	                icon("triangle-right-fill").size(16.0).into_any_element()
+  1046	            } else {
+  1047	                icon("composer-send-exact").size(16.0).into_any_element()
+  1048	            };
+  1049	            let mut primary = Self::circular_button(
+  1050	                "composer-primary",
+  1051	                primary_label,
+  1052	                decision.primary_disabled,
+  1053	                true,
+  1054	                cx,
+  1055	            )
+  1056	            .child(icon_element);
+  1057	            if decision.primary_stops {
+  1058	                primary = primary.on_mouse_down(
+  1059	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1060	                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  1061	                );
+  1062	            }
+  1063	            if !decision.primary_disabled {
+  1064	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+  1065	            }
+  1066	            trailing = trailing.child(primary);
+  1067	        }
+  1068	
+  1069	        card = card.child(
+  1070	            div()
+  1071	                .flex()
+  1072	                .items_center()
+  1073	                .gap(px(composer_metrics::ROW_GAP))
+  1074	                .pt(px(4.0))
+  1075	                .px(px(8.0))
+  1076	                .pb(px(8.0))
+  1077	                .child(tools)
+  1078	                .child(trailing),
+  1079	        );
+  1080	        root = root.child(card);
+  1081	
+  1082	        let dock = if self.props.variant == ConversationPresentation::Docked {
+  1083	            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+  1084	        } else {
+  1085	            None
+  1086	        };
+  1087	        let mut dock_row = div()
+  1088	            .w_full()
+  1089	            .max_w(px(axis.content_width))
+  1090	            .mx_auto()
+  1091	            .pt(px(4.0))
+  1092	            .flex()
+  1093	            .items_center()
+  1094	            .justify_center()
+  1095	            .gap(px(12.0))
+  1260	            f.busy_enter = InputSubmitMode::Queue;
+  1261	            assert_eq!(
+  1262	                effect(&f, false),
+  1263	                EnterSubmissionEffect::Submit {
+  1264	                    mode: InputSubmitMode::Queue
+  1265	                }
+  1266	            );
+  1267	            assert_eq!(
+  1268	                effect(&f, true),
+  1269	                EnterSubmissionEffect::Submit {
+  1270	                    mode: InputSubmitMode::Steer
+  1271	                }
+  1272	            );
+  1273	        }
+  1274	
+  1275	        // Frozen machine phases and blocked/removed composers refuse Enter. A
+  1276	        // blocked running ordinary composer still keeps Stop as primary even
+  1277	        // with a retained draft.
+  1278	        f.subagent = false;
+  1279	        f.continuable_subagent = false;
+  1280	        f.phase = InputPhase::Sending;
+  1281	        assert!(derive_input_bar(&f).interruptible);
+  1282	        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+  1283	        f.phase = InputPhase::Plain;
+  1284	        assert!(!derive_input_bar(&f).interruptible);
+  1285	        f.subagent = true;
+  1286	        f.continuable_subagent = true;
+  1287	        assert!(derive_input_bar(&f).interruptible);
+  1288	        f.subagent = false;
+  1289	        f.continuable_subagent = false;
+  1290	        f.blocked = true;
+  1291	        let decision = derive_input_bar(&f);
+  1292	        assert!(decision.primary_stops);
+  1293	        assert_eq!(effect(&f, false), EnterSubmissionEffect::Ignore);
+  1294	        f.blocked = false;
+  1295	
+  1296	        // Pending or failed uploads explain the hold before any delivery-mode
+  1297	        // resolution; menu-open state removes only the whole-queue chord.
+  1298	        f.uploads_pending = true;
+  1299	        assert_eq!(effect(&f, false), EnterSubmissionEffect::UploadsHeld);
+  1300	        f.uploads_pending = false;
+  1301	        f.draft.clear();
+  1302	        f.queue_len = 2;
+  1303	        assert_eq!(effect(&f, true), EnterSubmissionEffect::SteerQueue);
+  1304	        f.command_menu_open = true;
+  1305	        assert_eq!(
+  1306	            effect(&f, true),
+  1307	            EnterSubmissionEffect::Submit {
+  1308	                mode: InputSubmitMode::Steer
+  1309	            }
+  1310	        );
+  1311	    }
+  1312	
+  1313	    #[test]
+  1314	    fn whitespace_and_attachments_drive_stop_send_and_machine_semantics() {
+  1315	        let mut f = facts();
+  1316	        f.running = true;
+  1317	        f.draft = "   ".into();
+  1318	        let decision = derive_input_bar(&f);
+  1319	        assert!(decision.empty);
+  1320	        assert!(decision.primary_stops);
+  1321	        f.attachment_count = 1;
+  1322	        let decision = derive_input_bar(&f);
+  1323	        assert!(!decision.empty);
+  1324	        assert!(!decision.primary_stops);
+  1325	        assert_eq!(decision.primary_label_key, "input.send.queue");
+  1326	    }
+  1327	
+  1328	    #[test]
+  1329	    fn retry_and_drop_require_their_owner_capabilities() {
+  1330	        let mut f = facts();
+  1331	        f.retryable_failure = true;
+  1332	        f.history_open = true;
+  1333	        assert!(!derive_input_bar(&f).primary_retries);
+  1334	        f.retry_available = true;
+  1335	        assert!(derive_input_bar(&f).primary_retries);
+  1336	
+  1337	        assert!(!derive_input_bar(&f).can_accept_drop);
+  1338	        f.file_intake_available = true;
+  1339	        assert!(derive_input_bar(&f).can_accept_drop);
+  1340	    }
+  1341	
+  1342	    #[test]
+  1343	    fn upload_gate_and_copy_follow_attachment_kind_status_and_order() {
+  1344	        fn file(id: &str) -> ComposerAttachment {
+  1345	            ComposerAttachment::File(crate::units::u119a::ComposerFileAttachment {
+### rust u121a apply shortcut registration
+   360	                PhysicalKeyBinding {
+   361	                    code: "Enter",
+   362	                    modifiers: vec!["control"],
+   363	                },
+   364	                PhysicalKeyBinding {
+   365	                    code: "Enter",
+   366	                    modifiers: vec!["meta"],
+   367	                },
+   368	            ],
+   369	            group: "input",
+   370	        },
+   371	        FixedShortcutSpec {
+   372	            id: "fixed.slash",
+   373	            label_key: "shortcut.slash",
+   374	            keys: vec!["/".into()],
+   375	            bindings: vec![PhysicalKeyBinding {
+   376	                code: "Slash",
+   377	                modifiers: vec![],
+   378	            }],
+   379	            group: "input",
+   380	        },
+   381	        FixedShortcutSpec {
+   382	            id: "fixed.mention",
+   383	            label_key: "shortcut.mention",
+   384	            keys: vec!["@".into()],
+   385	            bindings: vec![PhysicalKeyBinding {
+   386	                code: "Digit2",
+   387	                modifiers: vec!["shift"],
+   388	            }],
+   389	            group: "input",
+   390	        },
+   391	    ]
+   392	}
+   393	
+   394	/// The fixed stop reference published after shortcut registration.
+   395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+   396	    FixedShortcutSpec {
+   397	        id: "response.stop",
+   398	        label_key: "input.stop",
+   399	        keys: vec!["Esc".into(), "Esc".into()],
+   400	        bindings: vec![PhysicalKeyBinding {
+   401	            code: "Escape",
+   402	            modifiers: vec![],
+   403	        }],
+   404	        group: "input",
+   405	    }
+   406	}
+   407	
+   408	/// One registered conversation view tab.
+   409	#[derive(Clone, Debug, PartialEq, Eq)]
+   410	pub struct ViewTab {
+   411	    pub id: String,
+   412	    pub label: String,
+   413	}
+   414	
+   415	pub const TRAJECTORY_VIEW_ID: &str = "trajectory";
+   416	
+   417	/// Exact tab filtering: registrations without ids cannot occur after load
+   418	/// validation, and trajectory is hidden unless developer tools are enabled.
+   419	pub fn view_tabs(
+   420	    entries: impl IntoIterator<Item = (Option<String>, Option<String>)>,
+   421	    developer_tools_enabled: bool,
+   422	) -> Vec<ViewTab> {
+   423	    let mut tabs = Vec::new();
+   424	    for (id, label) in entries {
+   425	        let Some(id) = id else { continue };
+   426	        if !developer_tools_enabled && id == TRAJECTORY_VIEW_ID {
+   427	            continue;
+   428	        }
+   429	        let resolved = label.unwrap_or_else(|| id.clone());
+   430	        tabs.push(ViewTab {
+### rust u121c mod exports
+     1	//! Conversation contract, registry, input-policy, prompt, and stop-sequence port.
+     2	//!
+     3	//! Cross-lane service seams are narrow traits documented in the modules;
+     4	//! GPUI rendering lives in `u125a` and `u119c`. Canonical data types already
+     5	//! owned by earlier conversation units are re-exported rather than duplicated.
+     6	
+     7	pub mod contracts;
+     8	pub mod decorations;
+     9	pub mod image_labels;
+    10	pub mod input;
+    11	pub mod prompt;
+    12	pub mod registries;
+    13	pub mod shortcut;
+    14	pub mod stop;
+    15	
+    16	pub use crate::units::u117c::context_meter::{
+    17	    ContextOccupancy, ContextPressureProjection, context_occupancy,
+    18	};
+    19	pub use crate::units::u117c::session::ViewTab;
+    20	pub use crate::units::u121a::{ContextProducerView, ContextRole, KnownContextForm};
+    21	pub use crate::units::u121b::{PositionedSystem, SystemPromptState, inspect_system_prompt};
+    22	pub use crate::units::u125a::{ConversationStoreState, ConversationViewRequest};
+    23	pub use crate::units::u125b::ConversationPhase;
+    24	pub use contracts::{
+    25	    CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, ComposerBlock, TextInteractionTrigger,
+    26	    decode_context_breakdown, decode_context_pressure, select_context_breakdown,
+    27	    select_context_pressure,
+    28	};
+    29	pub use decorations::{TextRefRange, scan_text_refs};
+    30	pub use image_labels::{
+    31	    attachment_error_text, attachment_error_text_for_language, image_size_text,
+    32	};
+    33	pub use input::{
+    34	    BUSY_ENTER_FIELD, CONVERSATION_SETTINGS_NAMESPACE, ComposerBlockRegistry,
+    35	    ComposerSubmissionPolicy, ComposerSubmitGesture, ConversationHostConfig, ConversationSettings,
+    36	    ConversationSettingsForm, DEFAULT_BUSY_ENTER_BEHAVIOR, ProductAnalyticsSink,
+    37	    decode_conversation_settings, report_message_submission, resolve_submit_mode,
+    38	};
+    39	pub use prompt::{
+    40	    serialize_draft_prompt_async, serialize_draft_prompt_with, serialize_reference_free_draft,
+    41	};
+    42	pub use registries::{
+    43	    ConversationDefinitionRegistry, ConversationEventDefinition, ConversationEventRegistry,
+    44	    ConversationEventRoute, ConversationGroupRegistry, ConversationInteractionRegistry,
+    45	    ConversationMatchResult, ConversationMatchRole, ConversationViewRegistry, EffectScope,
+    46	    LocalEffectScope, RegistrationDisposer, TargetedDefinition, TextInteractionDefinition,
+    47	    TextInteractionGesture, TextInteractionRequest, UserTextEvaluator, UserTextRegistry,
+    48	};
+    49	pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+    50	pub use stop::{StopSequence, StopTarget};
+### rust u121c shortcut.rs
+     1	//! Platform-neutral Escape shortcut gate and double-press orchestration.
+     2	//!
+     3	//! GPUI key-event adapters translate event and hit-test facts into
+     4	//! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+     5	//! are oracle behavior and deliberately contain no browser concepts.
+     6	
+     7	use std::sync::Arc;
+     8	use std::time::Duration;
+     9	
+    10	use super::stop::{StopSequence, StopTarget};
+    11	
+    12	/// Normalized keyboard facts consulted before conversation hit testing.
+    13	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    14	pub struct EscapeKeyEvent {
+    15	    pub repeat: bool,
+    16	    pub composing: bool,
+    17	    pub default_prevented: bool,
+    18	    pub alt: bool,
+    19	    pub ctrl: bool,
+    20	    pub meta: bool,
+    21	    pub shift: bool,
+    22	}
+    23	
+    24	impl EscapeKeyEvent {
+    25	    pub fn acceptable(&self) -> bool {
+    26	        !self.repeat
+    27	            && !self.composing
+    28	            && !self.default_prevented
+    29	            && !self.alt
+    30	            && !self.ctrl
+    31	            && !self.meta
+    32	            && !self.shift
+    33	    }
+    34	}
+    35	
+    36	/// Hit-test facts at the key target. Native adapters evaluate the nearest
+    37	/// conversation-session element and its region element.
+    38	#[derive(Clone, Debug, Default)]
+    39	pub struct EscapeTargetFacts {
+    40	    pub in_modal: bool,
+    41	    pub in_terminal: bool,
+    42	    pub null_target: bool,
+    43	    pub inert: bool,
+    44	    pub in_approval_surface: bool,
+    45	    pub in_iframe_or_xterm: bool,
+    46	    pub session_id: Option<String>,
+    47	    pub region: Option<usize>,
+    48	}
+    49	
+    50	impl EscapeTargetFacts {
+    51	    pub fn coordinates(&self) -> Option<(String, usize)> {
+    52	        if self.in_modal
+    53	            || self.in_terminal
+    54	            || self.null_target
+    55	            || self.inert
+    56	            || self.in_approval_surface
+    57	            || self.in_iframe_or_xterm
+    58	        {
+    59	            None
+    60	        } else {
+    61	            Some((self.session_id.clone()?, self.region?))
+    62	        }
+    63	    }
+    64	}
+    65	
+    66	/// Session facts read only after the key and hit-test gates pass.
+    67	pub trait EscapeSessionBinding: Send + Sync {
+    68	    fn running(&self, session_id: &str) -> bool;
+    69	    fn removed(&self, session_id: &str) -> bool;
+    70	    fn current_turn(&self, session_id: &str) -> Option<u64>;
+    71	    fn subagent_continuable(&self, session_id: &str) -> bool;
+    72	    fn has_pending_interaction(&self, session_id: &str) -> bool;
+    73	}
+    74	
+    75	pub struct EscapeShortcut {
+    76	    sequence: StopSequence,
+    77	    binding: Arc<dyn EscapeSessionBinding>,
+    78	}
+    79	
+    80	impl EscapeShortcut {
+    81	    pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+    82	        let interval_ms = interval.as_millis() as u64;
+    83	        Self {
+    84	            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+    85	            binding,
+    86	        }
+    87	    }
+    88	
+    89	    /// Handle one Escape keydown. Returns true when the native adapter must
+    90	    /// consume input. Cancellation is requested only on a same-identity second
+    91	    /// press inside the inclusive interval.
+    92	    pub fn keydown(
+    93	        &mut self,
+    94	        key: EscapeKeyEvent,
+    95	        target: &EscapeTargetFacts,
+    96	        cancel: Arc<dyn Fn() + Send + Sync>,
+    97	    ) -> bool {
+    98	        if !key.acceptable() {
+    99	            return false;
+   100	        }
+   101	        let Some((session_id, region)) = target.coordinates() else {
+   102	            return false;
+   103	        };
+   104	        if !self.binding.running(&session_id)
+   105	            || self.binding.removed(&session_id)
+   106	            || !self.binding.subagent_continuable(&session_id)
+   107	            || self.binding.has_pending_interaction(&session_id)
+   108	        {
+   109	            self.sequence.reset();
+   110	            return false;
+   111	        }
+   112	        let Some(turn) = self.binding.current_turn(&session_id) else {
+   113	            self.sequence.reset();
+   114	            return false;
+   115	        };
+   116	        let target = StopTarget {
+   117	            session_id,
+   118	            turn,
+   119	            generation: 0,
+   120	            region,
+   121	            cancel,
+   122	        };
+   123	        // Consume every valid first/second Escape in an active conversation,
+   124	        // not merely the cancelling second press.
+   125	        let _ = self.sequence.press(target);
+   126	        true
+   127	    }
+   128	
+   129	    /// Session/binding invalidation observed between the two presses.
+   130	    pub fn invalidate(&mut self) {
+   131	        self.sequence.reset();
+   132	    }
+   133	}
+   134	
+   135	#[cfg(test)]
+   136	mod tests {
+   137	    use std::sync::Mutex;
+   138	
+   139	    use super::*;
+   140	
+   141	    struct Binding;
+   142	    impl EscapeSessionBinding for Binding {
+   143	        fn running(&self, _: &str) -> bool {
+   144	            true
+   145	        }
+   146	        fn removed(&self, _: &str) -> bool {
+   147	            false
+   148	        }
+   149	        fn current_turn(&self, _: &str) -> Option<u64> {
+   150	            Some(9)
+   151	        }
+   152	        fn subagent_continuable(&self, _: &str) -> bool {
+   153	            true
+   154	        }
+   155	        fn has_pending_interaction(&self, _: &str) -> bool {
+   156	            false
+   157	        }
+   158	    }
+   159	
+   160	    #[test]
+   161	    fn gates_modifier_and_nonconversation_events() {
+   162	        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+   163	        let hits = Arc::new(Mutex::new(0usize));
+   164	        let cancel_hits = Arc::clone(&hits);
+   165	        let cancel = Arc::new(move || *cancel_hits.lock().unwrap() += 1);
+   166	        let facts = EscapeTargetFacts {
+   167	            session_id: Some("s".into()),
+   168	            region: Some(0),
+   169	            ..EscapeTargetFacts::default()
+   170	        };
+   171	        let key = EscapeKeyEvent {
+   172	            shift: true,
+   173	            ..EscapeKeyEvent::default()
+   174	        };
+   175	        assert!(!shortcut.keydown(key, &facts, cancel.clone()));
+   176	        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel.clone()));
+   177	        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel));
+   178	        assert_eq!(*hits.lock().unwrap(), 1);
+   179	    }
+   180	}
+### rust u121c stop.rs
+     1	//! Double-Escape stop sequencing, with timer ownership inside the sequence.
+     2	
+     3	use std::sync::{Arc, Mutex, Weak};
+     4	use std::thread;
+     5	use std::time::{Duration, Instant};
+     6	
+     7	/// Freshly resolved cancellation target. `generation` and `region` are opaque
+     8	/// native identity handles (for example `Arc::as_ptr` as usize); replacement
+     9	/// invalidates an earlier press exactly like object identity in the browser.
+    10	#[derive(Clone)]
+    11	pub struct StopTarget {
+    12	    pub session_id: String,
+    13	    pub turn: u64,
+    14	    pub generation: usize,
+    15	    pub region: usize,
+    16	    pub cancel: Arc<dyn Fn() + Send + Sync>,
+    17	}
+    18	
+    19	struct Pending {
+    20	    target_identity: (String, u64, usize, usize),
+    21	    deadline: Instant,
+    22	}
+    23	
+    24	struct State {
+    25	    first: Option<Pending>,
+    26	    timer_generation: u64,
+    27	}
+    28	
+    29	/// One short-lived first Escape press, cleared before accepted cancellation runs.
+    30	pub struct StopSequence {
+    31	    interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    32	    release: Arc<dyn Fn() + Send + Sync>,
+    33	    state: Arc<Mutex<State>>,
+    34	}
+    35	
+    36	impl StopSequence {
+    37	    pub fn new(
+    38	        interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    39	        release: Arc<dyn Fn() + Send + Sync>,
+    40	    ) -> Self {
+    41	        Self {
+    42	            interval_ms,
+    43	            release,
+    44	            state: Arc::new(Mutex::new(State {
+    45	                first: None,
+    46	                timer_generation: 0,
+    47	            })),
+    48	        }
+    49	    }
+    50	
+    51	    /// Clear the first press and invalidate its expiry timer.
+    52	    pub fn reset(&self) {
+    53	        {
+    54	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    55	            state.first = None;
+    56	            state.timer_generation += 1;
+    57	        }
+    58	        (self.release)();
+    59	    }
+    60	
+    61	    fn reset_if_current(
+    62	        weak: Weak<Mutex<State>>,
+    63	        generation: u64,
+    64	        release: Arc<dyn Fn() + Send + Sync>,
+    65	    ) {
+    66	        let Some(state) = weak.upgrade() else { return };
+    67	        let expired = {
+    68	            let mut state = state.lock().expect("stop sequence poisoned");
+    69	            if state.timer_generation == generation && state.first.is_some() {
+    70	                state.first = None;
+    71	                state.timer_generation += 1;
+    72	                true
+    73	            } else {
+    74	                false
+    75	            }
+    76	        };
+    77	        if expired {
+    78	            release();
+    79	        }
+    80	    }
+    81	
+    82	    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+    83	    pub fn press(&self, target: StopTarget) -> bool {
+    84	        let interval_ms = (self.interval_ms)();
+    85	        let now = Instant::now();
+    86	        let first = {
+    87	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    88	            let first = state.first.take();
+    89	            state.timer_generation += 1;
+    90	            first
+    91	        };
+    92	        // The oracle clears the pending press before either cancellation or
+    93	        // installation of the next first press, releasing watches in both paths.
+    94	        (self.release)();
+    95	
+    96	        if let Some(first) = first {
+    97	            let same = first.target_identity.0 == target.session_id
+    98	                && first.target_identity.1 == target.turn
+    99	                && first.target_identity.2 == target.generation
+   100	                && first.target_identity.3 == target.region;
+   101	            if same && now <= first.deadline {
+   102	                (target.cancel)();
+   103	                return true;
+   104	            }
+   105	        }
+   106	
+   107	        let generation = {
+   108	            let mut state = self.state.lock().expect("stop sequence poisoned");
+   109	            let generation = state.timer_generation;
+   110	            state.first = Some(Pending {
+   111	                target_identity: (
+   112	                    target.session_id,
+   113	                    target.turn,
+   114	                    target.generation,
+   115	                    target.region,
+   116	                ),
+   117	                deadline: now + Duration::from_millis(interval_ms),
+   118	            });
+   119	            generation
+   120	        };
+   121	        let weak = Arc::downgrade(&self.state);
+   122	        let release = Arc::clone(&self.release);
+   123	        thread::spawn(move || {
+   124	            thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+   125	            Self::reset_if_current(weak, generation, release);
+   126	        });
+   127	        false
+   128	    }
+   129	}
+   130	
+   131	#[cfg(test)]
+   132	mod tests {
+   133	    use super::*;
+   134	    use std::sync::atomic::{AtomicUsize, Ordering};
+   135	
+   136	    fn target(cancel: Arc<dyn Fn() + Send + Sync>) -> StopTarget {
+   137	        StopTarget {
+   138	            session_id: "s1".into(),
+   139	            turn: 1,
+   140	            generation: 1,
+   141	            region: 2,
+   142	            cancel,
+   143	        }
+   144	    }
+   145	
+   146	    #[test]
+   147	    fn requires_two_independent_presses_inside_interval() {
+   148	        let releases = Arc::new(AtomicUsize::new(0));
+   149	        let releases_clone = Arc::clone(&releases);
+   150	        let sequence = StopSequence::new(
+   151	            Arc::new(|| 30),
+   152	            Arc::new(move || {
+   153	                releases_clone.fetch_add(1, Ordering::SeqCst);
+   154	            }),
+   155	        );
+   156	        let cancels = Arc::new(AtomicUsize::new(0));
+   157	        let cancel = {
+   158	            let cancels = Arc::clone(&cancels);
+   159	            Arc::new(move || {
+   160	                cancels.fetch_add(1, Ordering::SeqCst);
+   161	            }) as Arc<dyn Fn() + Send + Sync>
+   162	        };
+   163	        assert!(!sequence.press(target(cancel.clone())));
+   164	        thread::sleep(Duration::from_millis(5));
+   165	        assert!(sequence.press(target(cancel.clone())));
+   166	        assert_eq!(cancels.load(Ordering::SeqCst), 1);
+   167	        assert!(!sequence.press(target(cancel)));
+   168	    }
+   169	
+   170	    #[test]
+   171	    fn expires_first_press_and_rereads_interval() {
+   172	        let interval = Arc::new(Mutex::new(15u64));
+   173	        let interval_clone = Arc::clone(&interval);
+   174	        let sequence = StopSequence::new(
+   175	            Arc::new(move || *interval_clone.lock().unwrap()),
+   176	            Arc::new(|| {}),
+   177	        );
+   178	        let cancel = Arc::new(|| {}) as Arc<dyn Fn() + Send + Sync>;
+   179	        assert!(!sequence.press(target(cancel.clone())));
+   180	        thread::sleep(Duration::from_millis(18));
+   181	        assert!(!sequence.press(target(cancel.clone())));
+   182	        *interval.lock().unwrap() = 50;
+   183	        assert!(sequence.press(target(cancel)));
+   184	    }
+   185	
+   186	    #[test]
+   187	    fn does_not_combine_across_target_identity_changes() {
+   188	        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+   189	        let count = Arc::new(AtomicUsize::new(0));
+   190	        let count_clone = Arc::clone(&count);
+   191	        let cancel = Arc::new(move || {
+   192	            count_clone.fetch_add(1, Ordering::SeqCst);
+   193	        }) as Arc<dyn Fn() + Send + Sync>;
+   194	        let first = target(cancel.clone());
+   195	        assert!(!sequence.press(first));
+   196	        let mut changed = target(cancel.clone());
+   197	        changed.turn = 2;
+   198	        assert!(!sequence.press(changed.clone()));
+   199	        assert!(sequence.press(changed));
+   200	        assert_eq!(count.load(Ordering::SeqCst), 1);
+   201	    }
+   202	}
+### rust generated stop-fill icon
+   345	        size: 16,
+   346	        aspect: None,
+   347	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M12.75 4.5V9.5C12.75 10.7598 12.2496 11.968 11.3588 12.8588C10.468 13.7496 9.25978 14.25 8 14.25C6.74022 14.25 5.53204 13.7496 4.64124 12.8588C3.75045 11.968 3.25 10.7598 3.25 9.5V5C3.25 4.13805 3.59241 3.3114 4.2019 2.7019C4.8114 2.09241 5.63805 1.75 6.5 1.75C7.36195 1.75 8.1886 2.09241 8.7981 2.7019C9.40759 3.3114 9.75 4.13805 9.75 5V9.5C9.75 9.96413 9.56563 10.4092 9.23744 10.7374C8.90925 11.0656 8.46413 11.25 8 11.25C7.53587 11.25 7.09075 11.0656 6.76256 10.7374C6.43437 10.4092 6.25 9.96413 6.25 9.5V5.5" stroke="currentColor"></path></svg>"##,
+   348	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path vector-effect="non-scaling-stroke" d="M12.75 4.5V9.5C12.75 10.7598 12.2496 11.968 11.3588 12.8588C10.468 13.7496 9.25978 14.25 8 14.25C6.74022 14.25 5.53204 13.7496 4.64124 12.8588C3.75045 11.968 3.25 10.7598 3.25 9.5V5C3.25 4.13805 3.59241 3.3114 4.2019 2.7019C4.8114 2.09241 5.63805 1.75 6.5 1.75C7.36195 1.75 8.1886 2.09241 8.7981 2.7019C9.40759 3.3114 9.75 4.13805 9.75 5V9.5C9.75 9.96413 9.56563 10.4092 9.23744 10.7374C8.90925 11.0656 8.46413 11.25 8 11.25C7.53587 11.25 7.09075 11.0656 6.76256 10.7374C6.43437 10.4092 6.25 9.96413 6.25 9.5V5.5" stroke="currentColor"></path></svg>"##,
+   349	    },
+   350	    IconArtwork {
+   351	        glyph: "loading-outline",
+   352	        size: 16,
+   353	        aspect: None,
+   354	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M12.596 12.596C11.687 13.5049 10.5288 14.1239 9.26798 14.3747C8.00716 14.6255 6.70028 14.4968 5.51261 14.0048C4.32494 13.5129 3.30981 12.6798 2.59557 11.611C1.88134 10.5421 1.50008 9.2855 1.5 7.99998C1.50008 6.71446 1.88134 5.45783 2.59557 4.38898C3.30981 3.32013 4.32494 2.48707 5.51261 1.99513C6.70028 1.50319 8.00716 1.37447 9.26798 1.62524C10.5288 1.87602 11.687 2.49502 12.596 3.40398" stroke="currentColor"></path></svg>"##,
+   355	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path vector-effect="non-scaling-stroke" d="M12.596 12.596C11.687 13.5049 10.5288 14.1239 9.26798 14.3747C8.00716 14.6255 6.70028 14.4968 5.51261 14.0048C4.32494 13.5129 3.30981 12.6798 2.59557 11.611C1.88134 10.5421 1.50008 9.2855 1.5 7.99998C1.50008 6.71446 1.88134 5.45783 2.59557 4.38898C3.30981 3.32013 4.32494 2.48707 5.51261 1.99513C6.70028 1.50319 8.00716 1.37447 9.26798 1.62524C10.5288 1.87602 11.687 2.49502 12.596 3.40398" stroke="currentColor"></path></svg>"##,
+   356	    },
+   357	    IconArtwork {
+   358	        glyph: "download-outline",
+   359	        size: 16,
+   360	        aspect: None,
+   361	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M8 1.95317V10.0469" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.25 6.29688L8 10.0469L11.75 6.29688" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.5 10.0469V13.158C1.5 13.3937 1.60536 13.6198 1.79289 13.7865C1.98043 13.9532 2.23478 14.0469 2.5 14.0469H13.5C13.7652 14.0469 14.0196 13.9532 14.2071 13.7865C14.3946 13.6198 14.5 13.3937 14.5 13.158V10.0469" stroke="currentColor"></path></svg>"##,
+   362	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path vector-effect="non-scaling-stroke" d="M8 1.95317V10.0469" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.25 6.29688L8 10.0469L11.75 6.29688" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.5 10.0469V13.158C1.5 13.3937 1.60536 13.6198 1.79289 13.7865C1.98043 13.9532 2.23478 14.0469 2.5 14.0469H13.5C13.7652 14.0469 14.0196 13.9532 14.2071 13.7865C14.3946 13.6198 14.5 13.3937 14.5 13.158V10.0469" stroke="currentColor"></path></svg>"##,
+   363	    },
+   364	    IconArtwork {
+   365	        glyph: "upload-outline",
+   366	        size: 16,
+   367	        aspect: None,
+   368	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path vector-effect="non-scaling-stroke" d="M8 10.0469V1.95317" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.25 5.70317L8 1.95317L11.75 5.70317" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.5 10.0469V13.158C1.5 13.3937 1.60536 13.6198 1.79289 13.7865C1.98043 13.9532 2.23478 14.0469 2.5 14.0469H13.5C13.7652 14.0469 14.0196 13.9532 14.2071 13.7865C14.3946 13.6198 14.5 13.3937 14.5 13.158V10.0469" stroke="currentColor"></path></svg>"##,
+   369	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path vector-effect="non-scaling-stroke" d="M8 10.0469V1.95317" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.25 5.70317L8 1.95317L11.75 5.70317" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.5 10.0469V13.158C1.5 13.3937 1.60536 13.6198 1.79289 13.7865C1.98043 13.9532 2.23478 14.0469 2.5 14.0469H13.5C13.7652 14.0469 14.0196 13.9532 14.2071 13.7865C14.3946 13.6198 14.5 13.3937 14.5 13.158V10.0469" stroke="currentColor"></path></svg>"##,
+   370	    },
+### rust GPUI owner input facts
+ 18820	                        } else {
+ 18821	                            command.name.clone()
+ 18822	                        };
+ 18823	                        let token = format!("/{shown} ");
+ 18824	                        draft.starts_with(&token).then(|| CommandClaim {
+ 18825	                            name: command.name.clone(),
+ 18826	                            token,
+ 18827	                            hint: Some(input.hint.clone()),
+ 18828	                            attachments: input.attachments.then_some(true),
+ 18829	                        })
+ 18830	                    })
+ 18831	                })
+ 18832	        } else {
+ 18833	            None
+ 18834	        };
+ 18835	        let facts = InputBarFacts {
+ 18836	            live_input: session_present,
+ 18837	            live_keyboard: session_present,
+ 18838	            live_actions: session_present,
+ 18839	            draft: draft.clone(),
+ 18840	            draft_rev: 0,
+ 18841	            attachment_count: attachments.len(),
+ 18842	            queue_len,
+ 18843	            phase: if self.composer_submitting {
+ 18844	                InputPhase::Sending
+ 18845	            } else if command_claim.is_some() {
+ 18846	                InputPhase::Claimed
+ 18847	            } else {
+ 18848	                InputPhase::Plain
+ 18849	            },
+ 18850	            claim: command_claim,
+ 18851	            inert: !session_present,
+ 18852	            blocked: false,
+ 18853	            removed,
+ 18854	            running,
+ 18855	            retryable_failure,
+ 18856	            retry_available: false,
+ 18857	            pending_human_input,
+ 18858	            history_open: open_state == Some(api::OpenState::Open),
+ 18859	            submission_pending: pending_submissions,
+ 18860	            subagent: subagent.is_some(),
+ 18861	            continuable_subagent,
+ 18862	            plan_active,
+ 18863	            has_goal,
+ 18864	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18865	            enter_claimed: (slash_trigger_open
+ 18866	                && !self.command_menu_candidates.borrow().is_empty()
+ 18867	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 18868	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 18869	                    !menu.loading
+ 18870	                        && !menu.rows.is_empty()
+ 18871	                        && self.reference_menu_highlight < menu.rows.len()
+ 18872	                }),
+ 18873	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18874	            workspace_trigger_available: true,
+ 18875	            workspace_picker_open: self.workspace_picker_open,
+ 18876	            prompt_denied: false,
+ 18877	            cancel_denied: false,
+ 18878	            upload_denied: self.composer_upload_denied,
+ 18879	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 18880	            uploads_pending,
+ 18881	            uploads_held_text: uploads_held_text.into(),
+ 18882	            notice: None,
+ 18883	            toast: None,
+ 18884	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18885	            session_present,
+ 18886	            column_width: column,
+ 18887	            user_width: None,
+ 18888	            activity_expanded: false,
+ 18889	            context_pressure: projections.context_pressure,
+ 18890	            context_breakdown: projections.context_breakdown,
+ 18891	        };
+ 18892	        let composer_decision = derive_input_bar(&facts);
+ 18893	        if composer_decision.editable {
+ 18894	            let key = self
+ 18895	                .runtime
+ 18896	                .read(cx)
+ 18897	                .active_session_id
+ 18898	                .as_ref()
+ 18899	                .map(|session_id| session_id.as_str().to_owned())
+ 18900	                .unwrap_or_else(|| "session".to_owned());
+ 18901	            if self.composer_focus_key.as_deref() != Some(key.as_str()) {
+ 18902	                self.composer_focus_key = Some(key);
+ 18903	                let focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+ 18904	                window.defer(cx, move |window, _| focus.focus(window));
+ 18905	            }
+ 18906	        } else {
+ 18907	            self.composer_focus_key = None;
+ 18908	        }
+ 18909	        let permission_current = self.permission_session_current(cx);
+ 18910	        self.project_permission_session_picker(composer_decision.locked, cx);
+### rust Escape bindings in main
+  4899	                InputBarEvent::ToggleCommandMenu => {
+  4900	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  4901	                    window.focus(&focus);
+  4902	                    this.toggle_composer_command_menu(cx);
+  4903	                }
+  4904	                InputBarEvent::CommandMenuKey(key) => {
+  4905	                    this.handle_command_menu_key(key, cx);
+  4906	                }
+  4907	                InputBarEvent::Escape(escape) => {
+  4908	                    let key_event = KeyDownEvent {
+  4909	                        keystroke: gpui::Keystroke {
+  4910	                            key: "escape".into(),
+  4911	                            key_char: None,
+  4912	                            modifiers: gpui::Modifiers {
+  4913	                                control: escape.control,
+  4914	                                alt: escape.alt,
+  4915	                                shift: escape.shift,
+--
+  8961	        if self.shortcut_recording_active
+  8962	            || identity.code.is_empty()
+  8963	            || identity.composition
+  8964	            || identity.alt_graph
+  8965	        {
+  8966	            return;
+  8967	        }
+  8968	        // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+  8969	        // fallback after editable children. Route Escape during capture so an
+  8970	        // input/search/edit surface cannot consume the first press before the
+  8971	        // double-press sequence sees it.
+  8972	        if identity.code == "Escape" {
+  8973	            self.escape_key_down(event, window, cx);
+  8974	            return;
+  8975	        }
+  8976	        if matches!(
+  8977	            identity.code.as_str(),
+  8978	            "ControlLeft"
+  8979	                | "ControlRight"
+  8980	                | "AltLeft"
+--
+  9157	
+  9158	    fn escape_key_down(
+  9159	        &mut self,
+  9160	        event: &KeyDownEvent,
+  9161	        window: &mut Window,
+  9162	        cx: &mut Context<Self>,
+  9163	    ) {
+  9164	        let identity = gpui_key_identity(&event.keystroke);
+  9165	        if identity.code != "Escape" {
+  9166	            return;
+  9167	        }
+  9168	        stop_trace(format!(
+  9169	            "escape key target resolution start held={} composing={}",
+  9170	            event.is_held, identity.composition
+  9171	        ));
+  9172	        let modifiers = event.keystroke.modifiers;
+  9173	        let plain = !event.is_held
+  9174	            && !identity.composition
+  9175	            && !modifiers.control
+  9176	            && !modifiers.alt
+  9177	            && !modifiers.shift
+  9178	            && !modifiers.platform;
+  9179	        // Browser menu/dialog handlers run before fixed window input and mark
+  9180	        // Escape default-prevented. Preserve that ownership explicitly so an
+  9181	        // open shell surface is closed rather than arming turn cancellation.
+  9182	        if plain && self.escape_close_surface_open(window) {
+  9183	            self.stop_sequence.reset();
+  9184	            self.close_drawer_surface(window, cx);
+  9185	            cx.stop_propagation();
+  9186	            return;
+  9187	        }
+  9188	        let region = self.shortcut_region(window, cx);
+--
+ 20948	        Some(window) => {
+ 20949	            let _ = window.update(cx, |_, window, _| window.activate_window());
+ 20950	        }
+ 20951	        None => open_main_window(runtime, host_bridge, cx),
+ 20952	    }
+ 20953	    cx.activate(true);
+ 20954	}
+ 20955	
+ 20956	/// Startup keymap. Escape is deliberately absent: matching gpui actions are
+ 20957	/// dispatched before key-event listeners, so a CloseDrawer binding consumes the
+ 20958	/// fixed Conversation stop sequence before capture routing can observe it.
+ 20959	fn initial_shell_key_bindings() -> Vec<KeyBinding> {
+ 20960	    vec![
+ 20961	        KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 20962	        KeyBinding::new("secondary-n", NewSession, None),
+ 20963	        KeyBinding::new("tab", FocusNext, None),
+ 20964	        KeyBinding::new("shift-tab", FocusPrevious, None),
+--
+ 22700	    }
+ 22701	
+ 22702	    #[test]
+ 22703	    fn startup_keymap_does_not_bind_escape_as_an_action() {
+ 22704	        assert!(
+ 22705	            initial_shell_key_bindings()
+ 22706	                .iter()
+ 22707	                .all(|binding| !format!("{binding:?}").contains("escape")),
+ 22708	            "Escape must reach capture key routing instead of a preempting keymap action"
+ 22709	        );
+ 22710	    }
+ 22711	}
+ 22712	
+ 22713	#[cfg(test)]
+ 22714	mod terminal_shell_bounds_tests {
+ 22715	    use super::*;
+ 22716	

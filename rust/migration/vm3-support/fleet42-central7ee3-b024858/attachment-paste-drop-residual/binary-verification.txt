@@ -1,0 +1,9 @@
+verification_time=2026-11-29T04:47:38Z
+path=/Users/devin/dsh-fleet42-runtime/dsh
+mtime=2026-11-28T20:45:21Z size=59590240
+533f4859f22ba7a955ec58e102970d9f13d4808da4fc8f082356d0aad3d70e76  /Users/devin/dsh-fleet42-runtime/dsh
+path=/Users/devin/dsh-fleet42-runtime/dsh-gpui
+mtime=2026-11-28T20:45:21Z size=54903120
+886330ae2d4dcca74d11f603db4fa8ff2618810a13637ea2a1d52e1f0a255e95  /Users/devin/dsh-fleet42-runtime/dsh-gpui
+/Users/devin/dsh-fleet42-runtime/dsh
+/Users/devin/dsh-fleet42-runtime/dsh-gpui

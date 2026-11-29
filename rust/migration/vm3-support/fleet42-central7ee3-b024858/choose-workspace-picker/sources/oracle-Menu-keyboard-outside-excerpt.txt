@@ -1,0 +1,168 @@
+   353	  useEffect(() => {
+   354	    if (open && positioned && exiting === undefined && hasSearch
+   355	      && !(skipAutoFocusOnTouch && openedByTouch.current)
+   356	      && !isBehindModal(triggerRef.current ?? rootRef.current)) {
+   357	      searchRef.current?.focus({ preventScroll: true })
+   358	    }
+   359	  }, [open, positioned, exiting, hasSearch, skipAutoFocusOnTouch])
+   360	
+   361	  useEffect(() => {
+   362	    if (!open || !positioned || exiting !== undefined || !autoFocus || hasSearch
+   363	      || listRef.current?.contains(document.activeElement) || submenu.contains(document.activeElement)) return
+   364	    const first = menuButtons(listRef.current)[0]
+   365	    walkIndex.current = first === undefined ? null : 0
+   366	    if (first !== undefined) focusWithoutRing(first)
+   367	  }, [open, autoFocus, hasSearch, items.length, footer?.length, positioned, exiting])
+   368	
+   369	  useEffect(() => {
+   370	    if (!open || exiting !== undefined) {
+   371	      walkIndex.current = null
+   372	      return
+   373	    }
+   374	    const composition = observeComposition(document)
+   375	    const onPointerDown = (e: PointerEvent) => {
+   376	      if (!(e.target instanceof Node) || (contextual && e.button === 2)) return
+   377	      // The portaled list is outside the anchor subtree; check both.
+   378	      if (rootRef.current?.contains(e.target) === true || anchorRef?.current?.contains(e.target) === true) return
+   379	      if (isExternalTrigger?.(e.target) === true) return
+   380	      if (listRef.current?.contains(e.target) === true || submenuEvents.current.contains(e.target)) return
+   381	      onClose()
+   382	    }
+   383	    // Activating another popup trigger closes this menu even when that trigger
+   384	    // isolates its presses from its owners, as the shared context-menu button
+   385	    // does: its pointerdown never reaches the listener above, so the
+   386	    // activating click is caught in the capture phase instead.
+   387	    const onOtherTrigger = (e: MouseEvent) => {
+   388	      const trigger = e.target instanceof Element ? e.target.closest('[aria-haspopup]') : null
+   389	      if (trigger === null || rootRef.current?.contains(trigger) === true || anchorRef?.current?.contains(trigger) === true) return
+   390	      if (isExternalTrigger?.(trigger) === true) return
+   391	      if (listRef.current?.contains(trigger) === true || submenuEvents.current.contains(trigger)) return
+   392	      onClose()
+   393	    }
+   394	    const onKeyDown = (e: KeyboardEvent) => {
+   395	      if (composition.guards(e) || isBehindModal(triggerRef.current ?? rootRef.current)
+   396	        || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
+   397	      // Where the keyboard is, computed once: the menu owns it when it holds a
+   398	      // row or sits on its anchor region.
+   399	      const focused = document.activeElement
+   400	      const inSearch = focused !== null && focused === searchRef.current
+   401	      const onClearSearch = !inSearch && searchFieldRef.current?.contains(focused) === true
+   402	      const insideList = listRef.current?.contains(focused) === true || submenuEvents.current.contains(focused)
+   403	      const anchored = focused === returnFocus?.() || anchorRef?.current?.contains(focused) === true
+   404	        || rootRef.current?.contains(focused) === true || insideList || (hasSearch && focused === triggerRef.current)
+   405	      if (inSearch && e.key === 'Enter' && !e.shiftKey) {
+   406	        e.preventDefault()
+   407	        if (!e.repeat) menuButtons(viewportRef.current).find(button =>
+   408	          button.getAttribute('role') === 'menuitem' && button.getAttribute('aria-disabled') !== 'true')?.click()
+   409	        return
+   410	      }
+   411	      if (e.key === 'Escape' && !e.shiftKey) {
+   412	        e.preventDefault()
+   413	        if (e.repeat) return
+   414	        if (submenuEvents.current.returnToParent()) return
+   415	        // Closing hands the keyboard back when the menu had it — and, as this
+   416	        // primitive always did for autoFocus menus, when it held the keyboard
+   417	        // and lost it again (a row that unmounted under it).
+   418	        onClose()
+   419	        if (anchored || autoFocus) refocusAnchor()
+   420	      }
+   421	      if (e.key === 'ArrowLeft' && anchored && submenuEvents.current.returnToParent()) {
+   422	        e.preventDefault()
+   423	        return
+   424	      }
+   425	      if (e.key === 'ArrowRight' && insideList && focused instanceof HTMLButtonElement
+   426	        && focused.getAttribute('aria-haspopup') === 'menu') {
+   427	        e.preventDefault()
+   428	        focused.click()
+   429	        return
+   430	      }
+   431	      // Tab settles like Enter and Shift+Tab leaves like Escape, so a menu's
+   432	      // keys mean what they mean in the composer. Only a keyboard already on
+   433	      // the trigger or inside the list is intercepted: Tab elsewhere on the
+   434	      // page keeps the browser's traversal even while a menu is open.
+   435	      if (e.key === 'Tab') {
+   436	        const list = submenuEvents.current.activeList(focused)
+   437	        if (list === null || !anchored) return
+   438	        if ((!e.shiftKey && inSearch && hasSearchClear) || (e.shiftKey && onClearSearch)) return
+   439	        if (e.shiftKey) {
+   440	          e.preventDefault()
+   441	          onClose()
+   442	          refocusAnchor(true)
+   443	          return
+   444	        }
+   445	        // Tab settles a focused row. Other controls inside the list keep
+   446	        // native traversal unless they belong to the search field.
+   447	        if (insideList && !inSearch && !onClearSearch) {
+   448	          if (focused instanceof Element && focused.getAttribute('role') === 'menuitem') {
+   449	            e.preventDefault()
+   450	            if (focused.getAttribute('aria-disabled') === 'true') {
+   451	              onClose()
+   452	              refocusAnchor(true)
+   453	              return
+   454	            }
+   455	            selectingWithTab.current = true
+   456	            try { (focused as HTMLElement).click() }
+   457	            finally { selectingWithTab.current = false }
+   458	          }
+   459	          return
+   460	        }
+   461	        const row = menuButtons(list)[0]
+   462	        if (row === undefined) {
+   463	          if (inSearch || onClearSearch) {
+   464	            e.preventDefault()
+   465	            searchRef.current?.focus()
+   466	          }
+   467	          return
+   468	        }
+   469	        e.preventDefault()
+   470	        row.focus()
+   471	        walkIndex.current = 0
+   472	        return
+   473	      }
+   474	      // Arrows walk the list whether or not the menu focused its first item on
+   475	      // open, so `autoFocus` chooses only that entry behavior. A keyboard still
+   476	      // on the anchor enters at the end the step comes from — unless it already
+   477	      // walked, in which case the walk resumes where it left off. The walk resumes
+   478	      // from where it last put focus, not from `document.activeElement`: a row
+   479	      // that refused focus (a hidden portal frame, a detached node) would
+   480	      // otherwise re-enter at the near end on every press and the walk would
+   481	      // alternate between two rows.
+   482	      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+   483	      if (inSearch && (e.key === 'Home' || e.key === 'End')) return
+   484	      const list = submenuEvents.current.activeList(focused)
+   485	      if (list === null || !anchored) return
+   486	      const buttons = menuButtons(list)
+   487	      if (buttons.length === 0) return
+   488	      const index = buttons.indexOf(focused as HTMLButtonElement)
+   489	      const from = index >= 0 ? index : inSearch || onClearSearch ? null : walkIndex.current
+   490	      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+   491	        : from === null
+   492	          ? (e.key === 'ArrowDown' ? 0 : buttons.length - 1)
+   493	          : (from + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+   494	      e.preventDefault()
+   495	      walkIndex.current = next
+   496	      buttons[next]?.focus()
+   497	    }
+   498	    // A pointerdown inside a cross-origin iframe (a sandboxed HTML preview)
+   499	    // never reaches this document; the focus move it causes blurs the window
+   500	    // instead. Only that case closes: an app or tab switch leaves the
+   501	    // document's focus where it was, so activeElement is not an iframe.
+   502	    const onWindowBlur = () => {
+   503	      if (document.activeElement instanceof HTMLIFrameElement) onClose()
+   504	    }
+   505	    document.addEventListener('pointerdown', onPointerDown)
+   506	    document.addEventListener('click', onOtherTrigger, true)
+   507	    const onEscape = (event: KeyboardEvent): void => { if (event.key === 'Escape') onKeyDown(event) }
+   508	    const onOtherKey = (event: KeyboardEvent): void => { if (event.key !== 'Escape') onKeyDown(event) }
+   509	    document.addEventListener('keydown', onOtherKey)
+   510	    document.addEventListener('keydown', onEscape, true)
+   511	    window.addEventListener('blur', onWindowBlur)
+   512	    return () => {
+   513	      composition.dispose()
+   514	      document.removeEventListener('pointerdown', onPointerDown)
+   515	      document.removeEventListener('click', onOtherTrigger, true)
+   516	      document.removeEventListener('keydown', onOtherKey)
+   517	      document.removeEventListener('keydown', onEscape, true)
+   518	      window.removeEventListener('blur', onWindowBlur)
+   519	    }
+   520	  }, [open, onClose, autoFocus, hasSearch, hasSearchClear, contextual, exiting, anchorRef, returnFocus, isExternalTrigger])

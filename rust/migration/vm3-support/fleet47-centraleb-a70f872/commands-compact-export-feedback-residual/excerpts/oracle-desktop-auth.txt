@@ -1,0 +1,29 @@
+--- oracle apps/desktop-host/src/index.ts:159-165 ---
+   159	  await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+   160	  if (!canPublish()) return
+   161	  const admission = ctx.connection.authentication.authenticate({
+   162	    headers: { cookie: `dsh-desktop-session=${secret}` },
+   163	  })
+   164	  if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')
+   165	  const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`
+
+--- oracle packages/host/authentication-desktop/src/index.ts:23-41 ---
+    23	export function apply(ctx: Context, config: Config): void {
+    24	  const expected = Buffer.from(config.readSecret(), 'ascii')
+    25	  const peer = ctx.connection.createPeer({ principal: { kind: 'owner' } })
+    26	  ctx.connection.authentication.register({
+    27	    authenticate(request) {
+    28	      const cookie = request.headers instanceof Headers ? request.headers.get('cookie') : request.headers.cookie
+    29	      if (typeof cookie !== 'string') return undefined
+    30	      let value: string | undefined
+    31	      for (const part of cookie.split(';')) {
+    32	        const equals = part.indexOf('=')
+    33	        if (equals < 0 || part.slice(0, equals).trim() !== 'dsh-desktop-session') continue
+    34	        if (value !== undefined) return undefined
+    35	        value = part.slice(equals + 1).trim()
+    36	      }
+    37	      if (value === undefined || !/^[A-Za-z0-9_-]{43}$/u.test(value)) return undefined
+    38	      const actual = Buffer.from(value, 'ascii')
+    39	      return actual.length === expected.length && timingSafeEqual(actual, expected) ? peer : undefined
+    40	    },
+    41	  })

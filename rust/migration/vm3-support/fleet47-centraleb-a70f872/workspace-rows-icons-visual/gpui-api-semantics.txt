@@ -1,0 +1,17 @@
+# GPUI 0.2.2 API semantics relevant to hidden/visibility defect
+source=/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs
+    52	        self.style().display = Some(Display::Grid);
+    53	        self
+    54	    }
+    55	
+    56	    /// Sets the display type of the element to `none`.
+    57	    /// [Docs](https://tailwindcss.com/docs/display)
+    58	    fn hidden(mut self) -> Self {
+    59	        self.style().display = Some(Display::None);
+    60	        self
+    61	    }
+    62	
+    63	    /// Sets the whitespace of the element to `normal`.
+    64	    /// [Docs](https://tailwindcss.com/docs/whitespace#normal)
+
+visibility methods are independent refinement; grep context:

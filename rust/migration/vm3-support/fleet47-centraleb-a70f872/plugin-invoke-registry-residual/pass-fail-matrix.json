@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-11-29T07:01:30Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "checks": [
+    {"id": "PIR-D1", "area": "JS plugin command registration capture/mirror into GPUI-visible CommandRuntime", "verdict": "fail", "note": "capture+mirror machinery now exists in booted runtime but mirror target is disjoint from the backend CommandRuntime serving commands/list+execute"},
+    {"id": "PIR-D2", "area": "legacy/installed plugin tools reach production model tool registry", "verdict": "fail", "note": "legacy_tools None in production composition; booted tools registry never extracted or injected into BrowserBackend"},
+    {"id": "PIR-D3", "area": "plugin_manager model-visible in active GPUI backend registry", "verdict": "fail", "note": "tool registers only in booted Cordis runtime registry; backend model registry wires bash/jobs/file only"},
+    {"id": "PIR-D4", "area": "plugin_manager authorization adapter provider", "verdict": "fail", "note": "zero PluginManagerAuthorization implementations in rust/; every action takes the authorization_unavailable branch"},
+    {"id": "PIR-D5", "area": "chat-visible command rows use oracle disclosure renderer", "verdict": "fail", "note": "u126a render_command_node_view still dead code; live u115a renderer appends multiline body unconditionally, always expanded"},
+    {"id": "PIR-P1", "area": "commands/list and commands/execute endpoints implemented and exposed", "verdict": "pass", "note": "backend.rs:718-721,5667; desktop router coverage test at desktop_remote.rs:2019+"},
+    {"id": "PIR-P2", "area": "backend-owned CommandRuntime composed with oracle first-party command catalog", "verdict": "pass", "note": "register_oracle_command_catalog command_handlers.rs:763"},
+    {"id": "PIR-P3", "area": "15 pluginManager Remote methods match oracle names in order", "verdict": "pass", "note": "manager.rs:2280-2297 METHODS unchanged; matches oracle ui-plugin-manager/liveshare endpoint names"},
+    {"id": "PIR-P4", "area": "command lifecycle projection maps running/ok/error with multiline body", "verdict": "pass", "note": "u115a/transcript.rs:715-728 exact state mapping; matches oracle GenericCommandCard semantics"},
+    {"id": "PIR-P5", "area": "JS command capture/mirror machinery exists (improvement since fleet45)", "verdict": "pass", "note": "JsCommandCapture/JsCommandMirror in js_bridge; CommandRuntimeMirror in u007c/js_mirror.rs; mounted by CommandsPlugin in app-boot factories.rs:1154-1158; worker shim captures ctx.commands.register (node_worker.rs:2335)"}
+  ]
+}

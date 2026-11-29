@@ -1,0 +1,37 @@
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52:pub async fn choose_git_transport_with<F, Fut>(spec: &ParsedInstallSpec, mut readable: F) -> String
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:25:pub use git_transport::{choose_git_transport_with, ssh_git_spec};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:106:    applying: bool,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:876:    pub async fn set_bundle_enabled(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:970:    pub async fn set_plugin_enabled(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1056:                        applying: false,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1168:                        let selected = this.set_bundle_enabled(&name, true).await?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1276:    pub fn cancel_install(&self, request_id: &str) -> PluginInstallCancellation {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1280:                .map(|control| (control.cancellation.clone(), control.applying))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1282:        let Some((cancellation, applying)) = control else {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1285:        if applying {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1308:    pub async fn remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1325:            let change = self.set_bundle_enabled(name, false).await?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1371:    pub async fn list_versions(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1534:    pub async fn update_bundle(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1672:        let removal = match self.remove_bundle(name).await {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1790:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1792:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2188:                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2364:                serde_json::to_value(manager.list_versions(&name, options).await)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2373:                serde_json::to_value(manager.update_bundle(&name, &version, options).await)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2381:                        .set_plugin_enabled(&id, enabled)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2392:                        .set_bundle_enabled(&name, enabled)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2417:                serde_json::to_value(manager.cancel_install(&id)).unwrap_or(Value::Null)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2423:                        .remove_bundle(&name)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2603:            .set_plugin_enabled("row", false)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2608:            .set_plugin_enabled("row", true)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2630:            .set_bundle_enabled("extra", true)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2634:            .set_bundle_enabled("extra", true)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2654:            .set_bundle_enabled("extra", true)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:32:            "The package is already installed. To reload its files after an in-place change, call set_plugin with enabled true on its entry from list_plugins; to install another version, call remove_bundle first, then install_bundle again."
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:113:        ChangeApplication::Overridden => Some("Saved, but a higher-priority layer such as the agent preset overrides it; tell the user it is not in effect.".to_owned()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:226:        "action": {"type":"string","required":true,"enum":["list_plugins","list_bundles","set_plugin","set_bundle","install_bundle","remove_bundle","list_version_exemptions","set_version_exemption"],"description":"Management operation."},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:319:                manager.set_plugin_enabled(target, enabled).await
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:321:                manager.set_bundle_enabled(target, enabled).await
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:363:        "remove_bundle" => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:368:                .remove_bundle(target)

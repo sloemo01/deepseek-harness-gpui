@@ -1,0 +1,218 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/ui-prelude/src/navigation.rs:21-27
+    21	const ROW_GAP: f32 = 2.0;
+    22	pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+    23	pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+    24	const TREE_INDENT: f32 = 12.0;
+    25	const SLOT_WIDTH: f32 = 16.0;
+    26	const SLOT_HEIGHT: f32 = 20.0;
+    27	
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/ui-prelude/src/navigation.rs:280-337
+   280	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   281	        let rows = self.rows.iter().map(|row| {
+   282	            let id = row.id();
+   283	            let focus = self.handles[&id].clone();
+   284	            let (title, path) = row.tooltip();
+   285	            let element = row_element(row, self.mode, cx).track_focus(&focus);
+   286	            let element = match self.mode {
+   287	                NavigationMode::Tree => element.focus_ring_inset(cx),
+   288	                NavigationMode::WorkspacePicker => {
+   289	                    let hover = cx.theme().palette.alias_interactive_bg_hover;
+   290	                    element.focus(move |style| style.bg(hover))
+   291	                }
+   292	            };
+   293	            let click_id = id.clone();
+   294	            element
+   295	                .tooltip(move |_, cx| {
+   296	                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
+   297	                        .into()
+   298	                })
+   299	                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+   300	                    // GPUI also synthesizes a click on Enter/Space key-up.
+   301	                    if event.is_keyboard() {
+   302	                        return;
+   303	                    }
+   304	                    if let Some(index) = this.index_of(&click_id) {
+   305	                        cx.emit(this.rows[index].activation());
+   306	                    }
+   307	                }))
+   308	                .on_key_down(cx.listener(move |this, event, window, cx| {
+   309	                    if focus.is_focused(window) {
+   310	                        this.on_key(&id, event, window, cx);
+   311	                    }
+   312	                }))
+   313	        });
+   314	        let scroller = div()
+   315	            .id("navigation-scroll")
+   316	            .gap(px(if self.mode == NavigationMode::Tree {
+   317	                ROW_GAP
+   318	            } else {
+   319	                0.0
+   320	            }))
+   321	            .pb(px(if self.mode == NavigationMode::Tree {
+   322	                16.0
+   323	            } else {
+   324	                0.0
+   325	            }))
+   326	            .on_scroll_wheel(|_, window, _| window.refresh())
+   327	            .children(rows);
+   328	        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+   329	        match self.mode {
+   330	            NavigationMode::Tree => area,
+   331	            NavigationMode::WorkspacePicker => {
+   332	                area.flex_auto()
+   333	                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+   334	                        * WORKSPACE_CHOICE_HEIGHT))
+   335	            }
+   336	        }
+   337	    }
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/ui-prelude/src/navigation.rs:372-408
+   372	fn keyboard_command(
+   373	    rows: &[NavigationRow],
+   374	    index: usize,
+   375	    mode: NavigationMode,
+   376	    key: &str,
+   377	) -> Option<KeyboardCommand> {
+   378	    use KeyboardCommand::{Emit, Focus};
+   379	
+   380	    let row = rows.get(index)?;
+   381	    match key {
+   382	        "up" if mode == NavigationMode::WorkspacePicker => {
+   383	            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+   384	        }
+   385	        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+   386	        "up" => index.checked_sub(1).map(Focus),
+   387	        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+   388	        "home" => Some(Focus(0)),
+   389	        "end" => Some(Focus(rows.len() - 1)),
+   390	        "enter" | "space" => Some(Emit(row.activation())),
+   391	        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+   392	        "left" if mode == NavigationMode::Tree => match row {
+   393	            NavigationRow::WorkspaceGroup { expanded: true, .. } => Some(Emit(row.activation())),
+   394	            _ => parent_index(rows, index).map(Focus),
+   395	        },
+   396	        "right" if mode == NavigationMode::Tree => match row {
+   397	            NavigationRow::WorkspaceGroup {
+   398	                expanded: false, ..
+   399	            } => Some(Emit(row.activation())),
+   400	            NavigationRow::WorkspaceGroup { expanded: true, .. } => rows
+   401	                .get(index + 1)
+   402	                .filter(|child| child.depth() > row.depth())
+   403	                .map(|_| Focus(index + 1)),
+   404	            _ => None,
+   405	        },
+   406	        _ => None,
+   407	    }
+   408	}
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/ui-prelude/src/navigation.rs:410-518
+   410	fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+   411	    let p = cx.theme().palette;
+   412	    let id = match row.id() {
+   413	        NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
+   414	        NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+   415	    };
+   416	    let (padding_left, padding_right, text_size) = match mode {
+   417	        NavigationMode::Tree => (
+   418	            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+   419	                + TREE_INDENT * row.depth() as f32,
+   420	            9.0,
+   421	            sidebar::FONT_SIZE,
+   422	        ),
+   423	        NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
+   424	    };
+   425	    let mut root = div()
+   426	        .id(id)
+   427	        .flex()
+   428	        .flex_none()
+   429	        .w_full()
+   430	        .h(px(mode.row_height()))
+   431	        .items_center()
+   432	        .min_w_0()
+   433	        .rounded(px(radius::MD))
+   434	        .cursor_pointer()
+   435	        .pl(px(padding_left))
+   436	        .pr(px(padding_right))
+   437	        .gap(px(sidebar::LABEL_GAP))
+   438	        .text_color(p.alias_label_primary)
+   439	        .text_size(px(text_size))
+   440	        .line_height(px(20.0))
+   441	        .hover(move |style| style.bg(p.alias_interactive_bg_hover));
+   442	    if row.selected() && mode == NavigationMode::Tree {
+   443	        root = root.bg(p.alias_interactive_bg_hover);
+   444	    }
+   445	
+   446	    match row {
+   447	        NavigationRow::WorkspaceGroup {
+   448	            title,
+   449	            expanded,
+   450	            contains_current,
+   451	            ..
+   452	        } => {
+   453	            let glyph = if *expanded {
+   454	                "folder-open"
+   455	            } else {
+   456	                "folder-close"
+   457	            };
+   458	            let color = if *contains_current {
+   459	                p.alias_state_business_primary
+   460	            } else {
+   461	                p.alias_label_tertiary
+   462	            };
+   463	            let triangle = svg()
+   464	                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+   465	                .size(px(SLOT_WIDTH))
+   466	                .text_color(p.alias_label_tertiary)
+   467	                .with_transformation(Transformation::rotate(radians(if *expanded {
+   468	                    TAU / 4.0
+   469	                } else {
+   470	                    0.0
+   471	                })));
+   472	            let group = "workspace-row";
+   473	            root.group(group)
+   474	                .child(
+   475	                    leading_slot()
+   476	                        .relative()
+   477	                        .child(
+   478	                            div()
+   479	                                .group_hover(group, |style| style.invisible())
+   480	                                .child(icon(glyph).color(color)),
+   481	                        )
+   482	                        .child(
+   483	                            div()
+   484	                                .absolute()
+   485	                                .inset_0()
+   486	                                .flex()
+   487	                                .items_center()
+   488	                                .justify_center()
+   489	                                .invisible()
+   490	                                .group_hover(group, |style| style.visible())
+   491	                                .child(triangle),
+   492	                        ),
+   493	                )
+   494	                .child(truncated(title.clone()).flex_1())
+   495	        }
+   496	        NavigationRow::WorkspaceChoice {
+   497	            title,
+   498	            detail,
+   499	            selected,
+   500	            ..
+   501	        } => root
+   502	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+   503	            .child(
+   504	                div()
+   505	                    .flex()
+   506	                    .flex_1()
+   507	                    .min_w_0()
+   508	                    .items_center()
+   509	                    .gap(px(4.0))
+   510	                    .child(truncated(title.clone()))
+   511	                    .children(detail.clone().map(|detail| {
+   512	                        truncated(detail)
+   513	                            .max_w(relative(0.5))
+   514	                            .text_color(p.alias_label_tertiary)
+   515	                    })),
+   516	            )
+   517	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+   518	        NavigationRow::Session { title, row, .. } => root

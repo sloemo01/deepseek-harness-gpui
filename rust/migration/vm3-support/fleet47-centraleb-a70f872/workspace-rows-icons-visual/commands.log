@@ -1,0 +1,17 @@
+# Exact command families used (validation/evidence only; no product edits, builds, tests, commits, pushes, or branch switches)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%P%n%cd%n%s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/ui-prelude/src/generated/icons.rs
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/rows/{Rows.tsx,Rows.module.css,WorkspaceBrowser.tsx,WorkspaceBrowser.module.css} oracle/packages/client/ui-workspace/src/client/rows/
+cp /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/artwork.ts oracle/packages/client/ui-primitives/src/icons/
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json
+nl -ba <exact-source-or-oracle-file> | sed -n <exact ranges>   # captured in rust-key-excerpts.txt, oracle-key-excerpts.txt, integration-evidence.txt
+./run-runtime.sh   # attempted at 2026-11-29T06:56:20Z; exited status 2 before launch because /tmp/dsh47-runtime-lock was owned by another lane
+mkdir /tmp/dsh47-runtime-lock   # never succeeded for this lane; owner only observed, never removed or overwritten

@@ -1,0 +1,458 @@
+{
+  "candidate": {
+    "composer_view": {
+      "needles": {
+        "\"up\" | \"down\" | \"escape\" => Some(key),": [
+          148
+        ],
+        "cx.emit(ComposerInputEvent::CommandKey(\"enter\".to_owned()));": [
+          196
+        ],
+        "gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);": [
+          186
+        ],
+        "if !overlay_claimed_enter {": [
+          326
+        ],
+        "let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();": [
+          145
+        ]
+      },
+      "path": "rust/crates/ui-prelude/src/composer_view.rs"
+    },
+    "input_bar": {
+      "needles": {
+        "cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));": [
+          850
+        ],
+        "if !this.props.facts.command_menu_open {": [
+          844
+        ],
+        "let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));": [
+          621
+        ],
+        "self.enter_claimed.set(props.facts.enter_claimed);": [
+          709
+        ],
+        "self.menu_open.set(props.facts.command_menu_open);": [
+          710
+        ]
+      },
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    },
+    "main_submit": {
+      "needles": {
+        "!self.command_menu_candidates.borrow().is_empty()": [
+          19188
+        ],
+        "\"commands/execute\"": [
+          12637
+        ],
+        "\"commands/list\"": [
+          12418
+        ],
+        "*self.command_menu_candidates.borrow_mut() = rows": [
+          13401
+        ],
+        "InputBarEvent::Submit { draft, mode, .. }": [
+          5027
+        ],
+        "Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))": [
+          19280
+        ],
+        "command_menu_open: slash_trigger_open || reference_trigger_open,": [
+          19186
+        ],
+        "enter_claimed: (slash_trigger_open": [
+          19187
+        ],
+        "fn ensure_command_catalog": [
+          12402
+        ],
+        "fn execute_claimed_command": [
+          12559
+        ],
+        "fn execute_command_line": [
+          12696
+        ],
+        "fn handle_command_menu_key": [
+          12719
+        ],
+        "fn submit_composer_admission": [
+          13633
+        ],
+        "fn sync_composer_claim": [
+          12527
+        ],
+        "if candidates.is_empty() {": [
+          12756
+        ],
+        "if let Err(error) = session.command(line).await": [
+          12709
+        ],
+        "if this.execute_claimed_command(trimmed.to_owned(), cx)": [
+          5029
+        ],
+        "let facts = InputBarFacts {": [
+          19157
+        ],
+        "return Err(format!(\"unknown or malformed command: {line}\"));": [
+          12648
+        ],
+        "self.composer.update(cx, |bar, cx|": [
+          10894,
+          12488,
+          12701,
+          13853,
+          19293
+        ],
+        "self.composer_submitting = true;": [
+          13696
+        ],
+        "this.command_catalog": [
+          5037,
+          12423,
+          12426,
+          12429
+        ],
+        "this.command_catalog.insert(key, Vec::new());": [
+          12429
+        ],
+        "this.execute_command_line(format!(\"/{}\", command.name), true, cx);": [
+          5055
+        ],
+        "this.submit_composer_admission(draft.clone(), *mode, cx);": [
+          5059
+        ],
+        "tier: GuardTier::Plain,": [
+          13835,
+          18970
+        ]
+      },
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    "session": {
+      "needles": {
+        ".map(|value| value.is_some())": [
+          656
+        ],
+        "pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>": [
+          651
+        ]
+      },
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs"
+    },
+    "trigger": {
+      "needles": {
+        "fn all_ready_empty": [
+          582
+        ],
+        "if all_ready_empty(&groups)": [
+          625
+        ],
+        "if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index)": [
+          499
+        ],
+        "pub fn detect_trigger": [
+          472
+        ],
+        "pub fn menu_reduce": [
+          591
+        ]
+      },
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+    }
+  },
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "checks": {
+    "catalog_error_is_cached_empty": true,
+    "claimed_execute_lacks_submitting_freeze": true,
+    "claimed_input_execute_transaction_present": true,
+    "detached_ok_false_ignored": true,
+    "editor_captures_menu_arrows": true,
+    "enter_claimed_depends_on_cache": true,
+    "menu_empty_key_handler_returns": true,
+    "native_menu_core_has_oracle_autoclose_but_shell_bypasses_it": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_failed_catalog_retries_and_rejects": true,
+    "prompt_admission_has_submitting_freeze": true,
+    "relevant_fleet45_functions_byte_identical": true,
+    "slash_detection_hardcoded_plain_in_composer": true,
+    "trigger_suppresses_only_claimed_tier": true,
+    "typed_enter_uses_only_already_cached_catalog": true
+  },
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet45_relevant_continuity": [
+    {
+      "byte_identical": true,
+      "candidate_bytes": 1572,
+      "candidate_sha256": "178908d8f6aa78b0c8164a68b0cb69d642d1a6058848c27f324dd95b7a6ad76e",
+      "fleet45_sha256": "178908d8f6aa78b0c8164a68b0cb69d642d1a6058848c27f324dd95b7a6ad76e",
+      "function": "ensure_command_catalog",
+      "old_bytes": 1572,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 1316,
+      "candidate_sha256": "ed48220dc6e3c9d08aab58c56a60011f4bf4687932340d4a74a08f203bea4fbb",
+      "fleet45_sha256": "ed48220dc6e3c9d08aab58c56a60011f4bf4687932340d4a74a08f203bea4fbb",
+      "function": "sync_composer_claim",
+      "old_bytes": 1316,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 5650,
+      "candidate_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+      "fleet45_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+      "function": "execute_claimed_command",
+      "old_bytes": 5650,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 814,
+      "candidate_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+      "fleet45_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+      "function": "execute_command_line",
+      "old_bytes": 814,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 2751,
+      "candidate_sha256": "419d947238fd2360ca503e1c8c86ede0a9e6a324af2c07dc2172612e707acc43",
+      "fleet45_sha256": "419d947238fd2360ca503e1c8c86ede0a9e6a324af2c07dc2172612e707acc43",
+      "function": "handle_command_menu_key",
+      "old_bytes": 2751,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 9489,
+      "candidate_sha256": "37ccc0a9f92ec33572c1924d35c81245e3481206bc5fe2c16e73eff67867da1d",
+      "fleet45_sha256": "37ccc0a9f92ec33572c1924d35c81245e3481206bc5fe2c16e73eff67867da1d",
+      "function": "command_menu_overlay",
+      "old_bytes": 9489,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 5858,
+      "candidate_sha256": "dd640451d9eef8e8bd9e75aee55496e0182d41365f9260c13faf06fd22fc639a",
+      "fleet45_sha256": "dd640451d9eef8e8bd9e75aee55496e0182d41365f9260c13faf06fd22fc639a",
+      "function": "submit_composer_admission",
+      "old_bytes": 5858,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 1035,
+      "candidate_sha256": "732bd5942f442ddf7c135d9e8107f60fcbb02d7a8161aaadef6651c652e25c78",
+      "fleet45_sha256": "732bd5942f442ddf7c135d9e8107f60fcbb02d7a8161aaadef6651c652e25c78",
+      "function": "toggle_composer_command_menu",
+      "old_bytes": 1035,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 1399,
+      "candidate_sha256": "9fbe1362bf1d0b8cb0cf0347c895b8c355a1f630061498398307485d07957bf9",
+      "fleet45_sha256": "9fbe1362bf1d0b8cb0cf0347c895b8c355a1f630061498398307485d07957bf9",
+      "function": "detect_trigger",
+      "old_bytes": 1399,
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 4403,
+      "candidate_sha256": "c8703b426a138e879405f6c7811eec581aaeffa0e4085479fcf6d5b04aa9d15f",
+      "fleet45_sha256": "c8703b426a138e879405f6c7811eec581aaeffa0e4085479fcf6d5b04aa9d15f",
+      "function": "menu_reduce",
+      "old_bytes": 4403,
+      "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 8384,
+      "candidate_sha256": "eb58c1b38d0e9ffdb1d5a40876a9cd036930627cbf603ea2d3553cb620d9ae11",
+      "fleet45_sha256": "eb58c1b38d0e9ffdb1d5a40876a9cd036930627cbf603ea2d3553cb620d9ae11",
+      "function": "key_down",
+      "old_bytes": 8384,
+      "path": "rust/crates/ui-prelude/src/composer_view.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 3526,
+      "candidate_sha256": "5afd0720724e9076b9cd05d06f5ca22ee36ced3aa22d53d8971785b2ddcb9c3c",
+      "fleet45_sha256": "5afd0720724e9076b9cd05d06f5ca22ee36ced3aa22d53d8971785b2ddcb9c3c",
+      "function": "facts-before-overlay",
+      "old_bytes": 3526,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_bytes": 2749,
+      "candidate_sha256": "56f48e2b2b54db1ef4c395fabd8df61d3819cce501b5a28bf887911d2b1fc352",
+      "fleet45_sha256": "56f48e2b2b54db1ef4c395fabd8df61d3819cce501b5a28bf887911d2b1fc352",
+      "function": "overlay-before-composer-update",
+      "old_bytes": 2749,
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    }
+  ],
+  "generated_at": "2026-11-29T07:04:20.709260Z",
+  "method": "git show exact commits; substring/line/function-hash mechanical extraction; no mutable parent source used",
+  "oracle": {
+    "controller": {
+      "needles": {
+        "if (!state.open) return 'pass'": [
+          268
+        ],
+        "if (group === undefined || group.status !== 'ready') return 'consumed'": [
+          293,
+          302
+        ],
+        "if (state.highlight === null) return 'pass'": [
+          288,
+          298
+        ],
+        "this.pick(state.highlight.source, state.highlight.index)": [
+          294,
+          309
+        ]
+      },
+      "path": "packages/client/ui-input-trigger/src/client/controller.ts"
+    },
+    "directory": {
+      "needles": {
+        "cold/failed launch a fresh pull": [
+          130
+        ],
+        "if (entry.state === 'failed')": [
+          142
+        ],
+        "throw new Error(`command directory warmup failed:": [
+          143
+        ]
+      },
+      "path": "packages/client/ui-commands/src/client/directory.ts"
+    },
+    "facade": {
+      "needles": {
+        "case 'claimed': return 'claimed'": [
+          100
+        ],
+        "function frozen(phase": [
+          106
+        ],
+        "this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev": [
+          259
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts"
+    },
+    "keymap": {
+      "needles": {
+        "handlers.submit(event?.ctrlKey === true || event?.metaKey === true)": [
+          339
+        ],
+        "if (handlers.arbitrate('enter', false) !== 'pass')": [
+          332
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts"
+    },
+    "machine": {
+      "needles": {
+        "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []": [
+          139
+        ],
+        "if (trimmed.startsWith('/'))": [
+          149
+        ],
+        "private onAdjudicationFailed": [
+          178
+        ],
+        "private onSubmitSettled": [
+          186
+        ],
+        "return [{ type: 'adjudicate', attempt, draft }]": [
+          151
+        ],
+        "return [{ type: 'notice', level: 'error', text: message }]": [
+          182
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/machine.ts"
+    },
+    "menu": {
+      "needles": {
+        "const allReadyEmpty": [
+          78
+        ],
+        "empty ready groups auto-close": [
+          3
+        ],
+        "if (allReadyEmpty(groups)) return closed(state)": [
+          118
+        ],
+        "if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)": [
+          126
+        ]
+      },
+      "path": "packages/client/ui-input-trigger/src/core/menu.ts"
+    },
+    "service": {
+      "needles": {
+        "await this.directory.ensureReady(session.sessionId, signal)": [
+          292,
+          344
+        ],
+        "if (desc.input !== undefined)": [
+          272,
+          359
+        ],
+        "if (outcome.kind === 'error') this.noticeFor": [
+          472
+        ],
+        "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }": [
+          427
+        ],
+        "private runDetached": [
+          468
+        ],
+        "this.runDetached(desc, session, canonical)": [
+          366
+        ]
+      },
+      "path": "packages/client/ui-commands/src/client/service.ts"
+    },
+    "skill": {
+      "needles": {
+        "return { text: `/${candidate.name} ` }": [
+          231
+        ],
+        "the prompt ships the same": [
+          6,
+          225
+        ]
+      },
+      "path": "packages/client/ui-skill/src/client/index.ts"
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "ordering": {
+    "candidate_cache_write_line": 13401,
+    "composer_update_line": 19293,
+    "enter_claimed_line": 19187,
+    "facts_line": 19157,
+    "facts_precede_overlay_construction": true,
+    "overlay_construct_line": 19280,
+    "overlay_construction_precedes_composer_update": true
+  }
+}

@@ -1,0 +1,15 @@
+{"action": "binary_verified", "built_at": "2026-11-29T06:54:46.166035+00:00", "utc": "2026-11-29T07:04:43.570835Z"}
+{"action": "lock_acquired", "pid": 61816, "utc": "2026-11-29T07:07:40.750233Z"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 214, "sha256": "3ebfb254f83e496c6eba021071389e9d9916f31ddc98a8e21f1d469882de149a"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "before", "utc": "2026-11-29T07:07:40.751418Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui", "cwd": "/Users/devin/dsh41-integrated-build", "launch_utc": "2026-11-29T07:07:40.751506Z", "utc": "2026-11-29T07:07:40.751530Z"}
+{"action": "launched", "pid": 8899, "utc": "2026-11-29T07:07:40.753509Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T07:07:55.870072Z"}
+{"action": "screenshot", "bytes": 72692, "file": "01-initial.png", "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2", "utc": "2026-11-29T07:08:03.390805Z", "window": [160, 190, 1280, 820], "window_id": "741"}
+{"action": "click", "label": "sidebar-plugins", "relative": [60, 157], "utc": "2026-11-29T07:08:03.985563Z", "x": 220, "y": 347}
+{"action": "screenshot", "bytes": 64756, "file": "02-plugins-panel.png", "sha256": "9c75585f2f6c28f5143532cd99eb1db60e60216bd03499c403c29e4020e51f88", "utc": "2026-11-29T07:08:09.021165Z", "window": [160, 190, 1280, 820], "window_id": "741"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 1405, "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "after-open", "utc": "2026-11-29T07:08:09.022561Z"}
+{"action": "accessibility_dump", "returncode": 0, "stderr": "", "stdout_bytes": 44, "utc": "2026-11-29T07:08:09.529252Z"}
+{"action": "runtime_probe_complete", "utc": "2026-11-29T07:08:09.529342Z"}
+{"action": "kill_tree", "pids": [8917, 12890, 8899], "utc": "2026-11-29T07:08:09.541742Z"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 1405, "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "final", "utc": "2026-11-29T07:08:10.548312Z"}
+{"action": "lock_release", "pid": 61816, "utc": "2026-11-29T07:08:10.548414Z"}

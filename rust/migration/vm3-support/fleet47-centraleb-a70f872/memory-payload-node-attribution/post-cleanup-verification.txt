@@ -1,0 +1,12 @@
+Post-cleanup verification, lane memory-payload-node-attribution
+Checked after measurement cleanup and lock release at 2026-11-29T07:06:35Z.
+
+Observed lane process IDs:
+- dsh-gpui shell 59243: absent by `ps -p 59243`
+- dsh host 59265: absent by `ps -p 59265`
+- retained node worker 62613: absent by `ps -p 62613`
+- processes matching isolated root `/tmp/dsh47-memory-payload-node-attribution-profile`: none by pgrep
+- isolated root `/tmp/dsh47-memory-payload-node-attribution-profile`: removed
+- `/tmp/dsh47-runtime-lock`: released by this lane; a different lane owned it when checked
+
+Note: launch-meta.json's `remaining_after_cleanup: [59243]` is the same zombie/reaping false positive shape as fleet45 (`shell_returncode` is -15); the independent post-cleanup `ps/pgrep` verification above is authoritative and shows no lane-owned process leak.

@@ -1,0 +1,240 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/view.rs:550-624
+   550	impl WorkspacePicker {
+   551	    pub fn new(
+   552	        choices: Vec<WorkspaceChoice>,
+   553	        selected: Option<&str>,
+   554	        add_available: bool,
+   555	        add_only: bool,
+   556	        window: &mut Window,
+   557	        cx: &mut Context<Self>,
+   558	    ) -> Self {
+   559	        let mut choices = choices;
+   560	        for choice in &mut choices {
+   561	            choice.selected = selected == Some(choice.id.as_str());
+   562	        }
+   563	        let rows = picker_rows(&choices, "");
+   564	        let list = cx.new(|cx| NavigationList::new(NavigationMode::WorkspacePicker, rows, cx));
+   565	        let search_input = cx.new(|cx| {
+   566	            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+   567	            input.set_can_submit(|_| false);
+   568	            input.set_enter_arbitration(|_| true);
+   569	            input
+   570	        });
+   571	        let mut subscriptions = Vec::new();
+   572	        subscriptions.push(cx.subscribe(&list, |_, _, event, cx| {
+   573	            match event {
+   574	                NavigationEvent::SwitchWorkspace(id) => {
+   575	                    cx.emit(WorkspacePickerEvent::Pick(id.to_string()))
+   576	                }
+   577	                NavigationEvent::Dismiss => cx.emit(WorkspacePickerEvent::Dismiss),
+   578	                _ => {}
+   579	            }
+   580	            cx.notify();
+   581	        }));
+   582	        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+   583	            if *event == ComposerInputEvent::DraftChanged {
+   584	                view.query = input.read(cx).draft().text().replace('\n', "");
+   585	                view.refresh_rows(cx);
+   586	            }
+   587	        }));
+   588	        let locale = cx
+   589	            .try_global::<Catalog>()
+   590	            .map_or(Locale::En, |catalog| catalog.locale());
+   591	        let this = Self {
+   592	            copy: workspace_copy(locale),
+   593	            choices,
+   594	            list,
+   595	            search_input,
+   596	            query: String::new(),
+   597	            add_available,
+   598	            add_busy: false,
+   599	            add_only,
+   600	            add_focus: cx.focus_handle().tab_stop(true),
+   601	            _subscriptions: subscriptions,
+   602	        };
+   603	        this.list.read(cx).focus_current(window);
+   604	        this
+   605	    }
+   606	
+   607	    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+   608	        self.add_busy = busy;
+   609	        cx.notify();
+   610	    }
+   611	
+   612	    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+   613	        if self.choices == choices {
+   614	            return;
+   615	        }
+   616	        self.choices = choices;
+   617	        self.refresh_rows(cx);
+   618	    }
+   619	
+   620	    fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+   621	        // The real Window is required for focus-preserving row replacement; the
+   622	        // next render performs it. Notify now so that render is scheduled.
+   623	        cx.notify();
+   624	    }
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/view.rs:630-708
+   630	    fn render_footer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+   631	        if !self.add_available {
+   632	            return None;
+   633	        }
+   634	        let p = cx.theme().palette;
+   635	        let copy = self.copy;
+   636	        let busy = self.add_busy;
+   637	        Some(
+   638	            div()
+   639	                .id("workspace-picker-add")
+   640	                .flex()
+   641	                .items_center()
+   642	                .h(px(36.0))
+   643	                .mx(px(-4.0))
+   644	                .px(px(12.0))
+   645	                .gap(px(8.0))
+   646	                .cursor_pointer()
+   647	                .text_color(if busy {
+   648	                    p.alias_label_dimmed
+   649	                } else {
+   650	                    p.alias_label_primary
+   651	                })
+   652	                .hover(move |s| {
+   653	                    if busy {
+   654	                        s
+   655	                    } else {
+   656	                        s.bg(p.alias_interactive_bg_hover)
+   657	                    }
+   658	                })
+   659	                .track_focus(&self.add_focus)
+   660	                .focus_ring(cx)
+   661	                .on_click(cx.listener(|_, _, _, cx| cx.emit(WorkspacePickerEvent::AddWorkspace)))
+   662	                .child(
+   663	                    icon("plus-outline")
+   664	                        .size(16.0)
+   665	                        .color(p.alias_label_secondary),
+   666	                )
+   667	                .child(copy.t("menu.addWorkspace"))
+   668	                .into_any_element(),
+   669	        )
+   670	    }
+   671	}
+   672	
+   673	fn picker_rows(choices: &[WorkspaceChoice], query: &str) -> Vec<NavigationRow> {
+   674	    let suffix_rows: Vec<(String, String, String)> = choices
+   675	        .iter()
+   676	        .map(|choice| (choice.id.clone(), choice.title.clone(), choice.path.clone()))
+   677	        .collect();
+   678	    let suffixes = distinguishing_path_suffixes(&suffix_rows);
+   679	    filtered_choice_indices(choices, query)
+   680	        .into_iter()
+   681	        .map(|index| {
+   682	            let choice = &choices[index];
+   683	            NavigationRow::WorkspaceChoice {
+   684	                id: choice.id.clone().into(),
+   685	                title: choice.title.clone().into(),
+   686	                detail: suffixes.get(&choice.id).cloned().map(Into::into),
+   687	                path: Some(choice.path.clone().into()),
+   688	                selected: choice.selected,
+   689	            }
+   690	        })
+   691	        .collect()
+   692	}
+   693	
+   694	fn filtered_choice_indices(choices: &[WorkspaceChoice], query: &str) -> Vec<usize> {
+   695	    if query.trim().is_empty() {
+   696	        return (0..choices.len()).collect();
+   697	    }
+   698	    let indexed: Vec<(usize, WorkspaceChoice)> = choices.iter().cloned().enumerate().collect();
+   699	    let index = TextSearchIndex::new(indexed, |(_, choice)| SearchKeys {
+   700	        fuzzy: vec![choice.title.clone()],
+   701	        substring: vec![choice.path.clone(), choice.id.clone()],
+   702	    });
+   703	    index
+   704	        .search(query)
+   705	        .into_iter()
+   706	        .map(|(index, _)| index)
+   707	        .collect()
+   708	}
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/view.rs:710-790
+   710	impl Render for WorkspacePicker {
+   711	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   712	        // Query edits can originate from the input entity before this parent is
+   713	        // repainted; perform focus-preserving publication here where Window exists.
+   714	        let rows = picker_rows(&self.choices, &self.query);
+   715	        self.list
+   716	            .update(cx, |list, cx| list.replace_rows(rows, window, cx));
+   717	        let p = cx.theme().palette;
+   718	        let copy = self.copy;
+   719	        let input = self.search_input.clone();
+   720	        let show_search = !self.add_only && self.choices.len() > 1;
+   721	        let header = show_search.then(|| {
+   722	            div()
+   723	                .flex()
+   724	                .items_center()
+   725	                .h(px(32.0))
+   726	                .mx(px(4.0))
+   727	                .mb(px(4.0))
+   728	                .px(px(8.0))
+   729	                .gap(px(6.0))
+   730	                .rounded(px(8.0))
+   731	                .border(px(0.5))
+   732	                .border_color(p.alias_border_l3)
+   733	                .child(
+   734	                    icon("search-outline")
+   735	                        .size(16.0)
+   736	                        .color(p.alias_label_tertiary),
+   737	                )
+   738	                .child(div().flex_1().min_w_0().child(input))
+   739	                .into_any_element()
+   740	        });
+   741	        let choices: AnyElement = if self.filtered_indices().is_empty() {
+   742	            div()
+   743	                .h(px(72.0))
+   744	                .flex()
+   745	                .items_center()
+   746	                .justify_center()
+   747	                .text_size(px(13.0))
+   748	                .text_color(p.alias_label_tertiary)
+   749	                .child(copy.t("picker.noResults"))
+   750	                .into_any_element()
+   751	        } else if self.add_only {
+   752	            div().into_any_element()
+   753	        } else {
+   754	            self.list.clone().into_any_element()
+   755	        };
+   756	        workspace_picker(header, choices, self.render_footer(cx), cx)
+   757	    }
+   758	}
+   759	
+   760	/// Pure presentation data for the workspace adoption error dialog.
+   761	#[derive(Clone, Debug, PartialEq)]
+   762	pub struct WorkspaceFolderError {
+   763	    pub message: String,
+   764	    pub retrying: bool,
+   765	}
+   766	
+   767	/// Render the folder error dialog content in the same 360px modal family.
+   768	pub fn workspace_folder_error(
+   769	    error: &WorkspaceFolderError,
+   770	    copy: WorkspaceCopy,
+   771	    cx: &gpui::App,
+   772	) -> impl IntoElement {
+   773	    let p = cx.theme().palette;
+   774	    div()
+   775	        .flex()
+   776	        .flex_col()
+   777	        .w(px(360.0))
+   778	        .rounded(px(16.0))
+   779	        .bg(p.alias_bg_layer_2)
+   780	        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+   781	        .p(px(20.0))
+   782	        .gap(px(12.0))
+   783	        .child(
+   784	            div()
+   785	                .text_size(px(16.0))
+   786	                .font_weight(gpui::FontWeight::SEMIBOLD)
+   787	                .child(copy.t("folderError.title")),
+   788	        )
+   789	        .child(
+   790	            div()

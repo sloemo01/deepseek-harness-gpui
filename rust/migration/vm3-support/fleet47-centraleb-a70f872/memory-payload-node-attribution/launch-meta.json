@@ -1,0 +1,27 @@
+{
+  "launch_at": "2026-11-29T07:04:31.905541Z",
+  "shell_pid": 59243,
+  "shell": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+  "shell_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "isolated_root": "/tmp/dsh47-memory-payload-node-attribution-profile",
+  "env": {
+    "HOME": "/tmp/dsh47-memory-payload-node-attribution-profile/os-home",
+    "DSH_HOME": "/tmp/dsh47-memory-payload-node-attribution-profile/dsh-home",
+    "DSH_DESKTOP_INSTANCE_DIR": "/tmp/dsh47-memory-payload-node-attribution-profile/instance",
+    "NPM_CONFIG_CACHE": "/tmp/dsh47-memory-payload-node-attribution-profile/npm-cache",
+    "DSH_REPORT_JS_RESIDENCY": "1"
+  },
+  "screenshot_at": "2026-11-29T07:05:07.251493Z",
+  "measure_end_at": "2026-11-29T07:06:17.535080Z",
+  "cleanup": {
+    "terminate_at": "2026-11-29T07:06:17.535098Z",
+    "pids_signaled_after_grace": [
+      59243
+    ],
+    "remaining_after_cleanup": [
+      59243
+    ],
+    "shell_returncode": -15
+  },
+  "sample_count": 102
+}

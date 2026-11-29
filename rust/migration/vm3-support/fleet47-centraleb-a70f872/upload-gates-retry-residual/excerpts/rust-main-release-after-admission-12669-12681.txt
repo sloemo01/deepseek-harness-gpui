@@ -1,0 +1,13 @@
+12669:             let _ = this.update(cx, |this, cx| {
+12670:                 match outcome {
+12671:                     Ok(()) => {
+12672:                         if this.composer_draft_text(cx).trim() == submitted_draft {
+12673:                             this.composer.update(cx, |bar, cx| {
+12674:                                 bar.editor().update(cx, |input, cx| {
+12675:                                     input.set_draft(Draft::new(""), cx);
+12676:                                 });
+12677:                             });
+12678:                         }
+12679:                         this.release_composer_attachment_ids(&submitted_attachment_ids);
+12680:                         this.composer_claim = None;
+12681:                     }

@@ -1,0 +1,302 @@
+=== rust/apps/dsh-gpui/src/main.rs 11340,11640 ===
+ 11340	    }
+ 11341	
+ 11342	    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+ 11343	        if let Some(controller) = &self.composer_controller {
+ 11344	            controller.release_draft_attachment(id);
+ 11345	        }
+ 11346	        self.composer_attachment_ids
+ 11347	            .retain(|candidate| candidate != id);
+ 11348	        self.composer_uploads.remove(id);
+ 11349	        cx.notify();
+ 11350	    }
+ 11351	
+ 11352	    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+ 11353	        let (Some(session_id), Some(controller)) = (
+ 11354	            self.composer_attachment_session.clone(),
+ 11355	            self.composer_controller.clone(),
+ 11356	        ) else {
+ 11357	            return;
+ 11358	        };
+ 11359	        controller.retry_file_upload(&session_id, id);
+ 11360	        self.composer_uploads = controller.file_uploads().snapshot();
+ 11361	        cx.notify();
+ 11362	    }
+ 11363	
+ 11364	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 11365	        let (client, session_id) = {
+ 11366	            let runtime = self.runtime.read(cx);
+ 11367	            match (&runtime.session_client, &runtime.active_session_id) {
+ 11368	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 11369	                _ => return,
+ 11370	            }
+ 11371	        };
+ 11372	        let key = session_id.as_str().to_owned();
+ 11373	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 11374	            return;
+ 11375	        }
+ 11376	        self.command_catalog_loading.insert(key.clone());
+ 11377	        cx.spawn(async move |this, cx| {
+ 11378	            let result = client
+ 11379	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 11380	                    "commands/list",
+ 11381	                    json!({ "agentId": session_id }),
+ 11382	                )
+ 11383	                .await;
+ 11384	            let _ = this.update(cx, |this, cx| {
+ 11385	                this.command_catalog_loading.remove(&key);
+ 11386	                match result {
+ 11387	                    Ok(commands) => {
+ 11388	                        this.command_catalog.insert(key, commands);
+ 11389	                    }
+ 11390	                    Err(error) => {
+ 11391	                        this.command_catalog.insert(key, Vec::new());
+ 11392	                        this.runtime.update(cx, |runtime, cx| {
+ 11393	                            runtime.error = Some(error.to_string());
+ 11394	                            cx.notify();
+ 11395	                        });
+ 11396	                    }
+ 11397	                }
+ 11398	                cx.notify();
+ 11399	            });
+ 11400	        })
+ 11401	        .detach();
+ 11402	    }
+ 11403	
+ 11404	    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+ 11405	        let (client, session_id) = {
+ 11406	            let runtime = self.runtime.read(cx);
+ 11407	            match (&runtime.session_client, &runtime.active_session_id) {
+ 11408	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 11409	                _ => return,
+ 11410	            }
+ 11411	        };
+ 11412	        let key = session_id.as_str().to_owned();
+ 11413	        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+ 11414	            return;
+ 11415	        }
+ 11416	        self.skill_catalog_loading.insert(key.clone());
+ 11417	        cx.spawn(async move |this, cx| {
+ 11418	            let result = client
+ 11419	                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+ 11420	                .await;
+ 11421	            let _ = this.update(cx, |this, cx| {
+ 11422	                this.skill_catalog_loading.remove(&key);
+ 11423	                this.skill_catalog.insert(
+ 11424	                    key,
+ 11425	                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+ 11426	                );
+ 11427	                cx.notify();
+ 11428	            });
+ 11429	        })
+ 11430	        .detach();
+ 11431	    }
+ 11432	
+ 11433	    fn replace_composer_span(
+ 11434	        &mut self,
+ 11435	        start: usize,
+ 11436	        end: usize,
+ 11437	        replacement: &str,
+ 11438	        cx: &mut Context<Self>,
+ 11439	    ) {
+ 11440	        let mut draft = self.composer_draft_text(cx);
+ 11441	        if start > end
+ 11442	            || end > draft.len()
+ 11443	            || !draft.is_char_boundary(start)
+ 11444	            || !draft.is_char_boundary(end)
+ 11445	        {
+ 11446	            return;
+ 11447	        }
+ 11448	        draft.replace_range(start..end, replacement);
+ 11449	        let caret = start + replacement.len();
+ 11450	        self.composer.update(cx, |bar, cx| {
+ 11451	            bar.editor().update(cx, |input, cx| {
+ 11452	                let mut next = Draft::new(&draft);
+ 11453	                next.select_to(caret, false);
+ 11454	                input.set_draft(next, cx);
+ 11455	            });
+ 11456	        });
+ 11457	    }
+ 11458	
+ 11459	    fn adjudicate_composer_space(&mut self, draft: &str, cx: &mut Context<Self>) {
+ 11460	        if self.composer_claim.is_some() || !draft.ends_with(' ') || draft.contains('\n') {
+ 11461	            return;
+ 11462	        }
+ 11463	        let Some(token) = draft.strip_suffix(' ') else {
+ 11464	            return;
+ 11465	        };
+ 11466	        let Some(name) = token.strip_prefix('/') else {
+ 11467	            return;
+ 11468	        };
+ 11469	        if name.is_empty() || name.chars().any(char::is_whitespace) {
+ 11470	            return;
+ 11471	        }
+ 11472	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+ 11473	            return;
+ 11474	        };
+ 11475	        let claim = self
+ 11476	            .command_catalog
+ 11477	            .get(session_id.as_str())
+ 11478	            .and_then(|commands| {
+ 11479	                commands
+ 11480	                    .iter()
+ 11481	                    .find(|command| command.name == name && command.input.is_some())
+ 11482	            })
+ 11483	            .cloned();
+ 11484	        if let Some(claim) = claim {
+ 11485	            self.composer_claim = Some(claim);
+ 11486	        }
+ 11487	    }
+ 11488	
+ 11489	    fn sync_composer_claim(&mut self, draft: &str, cx: &mut Context<Self>) {
+ 11490	        let valid = self.composer_claim.as_ref().is_some_and(|claim| {
+ 11491	            claim.input.is_some()
+ 11492	                && (draft == format!("/{} ", claim.name)
+ 11493	                    || draft.starts_with(&format!("/{} ", claim.name)))
+ 11494	        });
+ 11495	        if self.composer_claim.is_some() && !valid {
+ 11496	            self.composer_claim = None;
+ 11497	        }
+ 11498	        if self.composer_claim.is_none() {
+ 11499	            let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+ 11500	                return;
+ 11501	            };
+ 11502	            let key = session_id.as_str();
+ 11503	            self.composer_claim = self
+ 11504	                .command_catalog
+ 11505	                .get(key)
+ 11506	                .and_then(|commands| {
+ 11507	                    commands.iter().find(|command| {
+ 11508	                        command.input.is_some()
+ 11509	                            && native_command_token_spellings(command)
+ 11510	                                .iter()
+ 11511	                                .any(|spelling| {
+ 11512	                                    draft == format!("/{spelling} ")
+ 11513	                                        || draft.starts_with(&format!("/{spelling} "))
+ 11514	                                })
+ 11515	                    })
+ 11516	                })
+ 11517	                .cloned();
+ 11518	        }
+ 11519	    }
+ 11520	
+ 11521	    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+ 11522	        let trimmed = line.trim();
+ 11523	        if !trimmed.starts_with('/') {
+ 11524	            return false;
+ 11525	        }
+ 11526	        let separator = trimmed.find(char::is_whitespace);
+ 11527	        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+ 11528	        let typed_name = &token[1..];
+ 11529	        if typed_name.is_empty() {
+ 11530	            return false;
+ 11531	        }
+ 11532	        let (client, session_id, claim) = {
+ 11533	            let runtime = self.runtime.read(cx);
+ 11534	            let Some(session_id) = runtime.active_session_id.clone() else {
+ 11535	                return false;
+ 11536	            };
+ 11537	            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+ 11538	                self.command_catalog
+ 11539	                    .get(session_id.as_str())
+ 11540	                    .and_then(|commands| resolve_native_command(typed_name, commands))
+ 11541	                    .cloned()
+ 11542	                    .map(|claim| (client.clone(), claim))
+ 11543	            }) else {
+ 11544	                return false;
+ 11545	            };
+ 11546	            (claim.0, session_id, claim.1)
+ 11547	        };
+ 11548	        if claim.input.is_none() {
+ 11549	            return false;
+ 11550	        }
+ 11551	        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+ 11552	        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+ 11553	            let text = cx
+ 11554	                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+ 11555	                .to_string();
+ 11556	            self.runtime.update(cx, |runtime, cx| {
+ 11557	                runtime.error = Some(text);
+ 11558	                cx.notify();
+ 11559	            });
+ 11560	            return true;
+ 11561	        }
+ 11562	        let args = separator
+ 11563	            .map(|index| trimmed[index..].trim_start())
+ 11564	            .unwrap_or("");
+ 11565	        let line = if args.is_empty() {
+ 11566	            format!("/{} ", claim.name)
+ 11567	        } else {
+ 11568	            format!("/{} {}", claim.name, args)
+ 11569	        };
+ 11570	        let submitted_draft = trimmed.to_owned();
+ 11571	        let attachment_ids = self.composer_attachment_ids.clone();
+ 11572	        let submitted_attachment_ids = attachment_ids.clone();
+ 11573	        let controller = self.composer_controller.clone();
+ 11574	        cx.spawn(async move |this, cx| {
+ 11575	            let serialized = if attachment_ids.is_empty() {
+ 11576	                Ok(Vec::new())
+ 11577	            } else if let Some(controller) = controller {
+ 11578	                controller
+ 11579	                    .serialize_draft_attachments(&attachment_ids)
+ 11580	                    .await
+ 11581	                    .map(|result| {
+ 11582	                        result
+ 11583	                            .attachments
+ 11584	                            .into_iter()
+ 11585	                            .map(|attachment| {
+ 11586	                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+ 11587	                            })
+ 11588	                            .collect::<Vec<_>>()
+ 11589	                    })
+ 11590	            } else {
+ 11591	                Err(
+ 11592	                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+ 11593	                        .to_owned(),
+ 11594	                )
+ 11595	            };
+ 11596	            let outcome = match serialized {
+ 11597	                Ok(attachments) => client
+ 11598	                    .unary_args::<Option<Value>>(
+ 11599	                        "commands/execute",
+ 11600	                        json!({
+ 11601	                            "agentId": session_id,
+ 11602	                            "line": line.clone(),
+ 11603	                            "submittedAttachments": attachments,
+ 11604	                        }),
+ 11605	                    )
+ 11606	                    .await
+ 11607	                    .map_err(|error| error.to_string())
+ 11608	                    .and_then(|value| {
+ 11609	                        let Some(value) = value else {
+ 11610	                            return Err(format!("unknown or malformed command: {line}"));
+ 11611	                        };
+ 11612	                        if value
+ 11613	                            .get("result")
+ 11614	                            .and_then(|result| result.get("kind"))
+ 11615	                            .and_then(Value::as_str)
+ 11616	                            == Some("error")
+ 11617	                            && !submitted_attachment_ids.is_empty()
+ 11618	                        {
+ 11619	                            Err(value
+ 11620	                                .get("result")
+ 11621	                                .and_then(|result| result.get("text"))
+ 11622	                                .and_then(Value::as_str)
+ 11623	                                .unwrap_or("Command failed")
+ 11624	                                .to_owned())
+ 11625	                        } else {
+ 11626	                            Ok(())
+ 11627	                        }
+ 11628	                    }),
+ 11629	                Err(error) => Err(error),
+ 11630	            };
+ 11631	            let _ = this.update(cx, |this, cx| {
+ 11632	                match outcome {
+ 11633	                    Ok(()) => {
+ 11634	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 11635	                            this.composer.update(cx, |bar, cx| {
+ 11636	                                bar.editor().update(cx, |input, cx| {
+ 11637	                                    input.set_draft(Draft::new(""), cx);
+ 11638	                                });
+ 11639	                            });
+ 11640	                        }

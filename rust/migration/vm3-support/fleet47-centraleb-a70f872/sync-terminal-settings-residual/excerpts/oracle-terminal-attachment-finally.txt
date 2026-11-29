@@ -1,0 +1,26 @@
+   100	      const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+   101	      this.followers.add(follower)
+   102	      return snapshot
+   103	    })
+   104	    const uplink = input[Symbol.asyncIterator]()
+   105	    const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+   106	      follower.fail(error instanceof Error ? error : new Error(String(error)))
+   107	    })
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands
+   121	    }
+   122	  }
+   123	
+   124	  private async consumeInput(input: AsyncIterator<TerminalInput>, follower: TerminalFollower, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal): Promise<void> {
+   125	    let sequence = 0

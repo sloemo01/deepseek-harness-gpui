@@ -1,0 +1,139 @@
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+   126	                && *part != ".."
+   127	                && !GLOB_VCS_EXCLUDES.contains(part)
+   128	        })
+   129	    {
+   130	        let mut unique = Vec::new();
+   200	
+   201	/// Round-robin an over-cap result across distinct top-level entries. Every
+   202	/// entry receives one slot before any receives a second; group and item order
+   203	/// preserve ripgrep's modification-time ordering.
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+   243	}
+   244	
+   245	fn format_glob_page(
+   380	        "SEARCH_FAILED",
+   381	        format!("grep received malformed ripgrep --json output ({detail})"),
+   382	    )
+   383	}
+   384	
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   404	    let lines = data
+   405	        .get("lines")
+   406	        .filter(|value| value.is_object())
+   407	        .ok_or_else(|| malformed_record("a match record has no line content"))?;
+   408	    if let Some(text) = lines.get("text").and_then(|value| value.as_str()) {
+   409	        return Ok(Some(GrepMatch {
+   410	            path: path.into(),
+   600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+   601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+   602	pub fn run_ripgrep(
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),

@@ -1,0 +1,14 @@
+rust/crates/api/terminal-controller/src/units/u004c/inventory.rs:68-80 at b024858aee29f794a675b88dd5b05c44c17287db
+    68	    /// Read the cached list or join its single in-flight request.
+    69	    pub async fn read(self: &Arc<Self>, refresh: bool) -> InventoryResult {
+    70	        let existing = {
+    71	            let state = self.state.lock().expect("terminal inventory poisoned");
+    72	            match state.kind {
+    73	                LoadKind::Disposed => return Err("Terminal inventory disposed".into()),
+    74	                LoadKind::Ready if !refresh => return Ok(state.items.clone()),
+    75	                LoadKind::Failed if !refresh => {
+    76	                    return Err(state
+    77	                        .failure
+    78	                        .clone()
+    79	                        .unwrap_or_else(|| "Terminal discovery failed".into()));
+    80	                }

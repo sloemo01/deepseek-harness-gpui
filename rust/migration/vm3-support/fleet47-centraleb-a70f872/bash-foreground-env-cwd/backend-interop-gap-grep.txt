@@ -1,0 +1,6 @@
+cmd: git grep -n working-directory resolution is a documented a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs
+returncode: 0
+stdout:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:6844:        // working-directory resolution is a documented JS-interop gap: mirrored
+
+stderr:

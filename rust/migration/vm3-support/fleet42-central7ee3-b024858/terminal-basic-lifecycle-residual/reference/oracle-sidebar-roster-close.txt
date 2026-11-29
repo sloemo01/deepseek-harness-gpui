@@ -1,0 +1,13 @@
+   113	  // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent
+   114	  // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it.
+   115	  const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()
+   116	  const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {
+   117	    const listed = new Set(terminals.map(info => info.id))
+   118	    const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))
+   119	    const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')
+   120	    agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))
+   121	    if (ended.size === 0) return
+   122	    for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {
+   123	      const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined
+   124	      if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)
+   125	    }

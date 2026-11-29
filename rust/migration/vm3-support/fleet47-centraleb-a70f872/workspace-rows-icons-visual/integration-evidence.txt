@@ -1,0 +1,83 @@
+# Exact candidate integration evidence
+commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+## rust/apps/dsh-gpui/src/main.rs relevant lines
+   320	    WorkspaceActionKind, WorkspaceActionRequest,
+   321	};
+   322	use dsh_client_ui_workspace::units::u163b::{WorkspaceDialogEvent, WorkspaceDialogsView};
+   323	use dsh_client_ui_workspace::units::u163c::{
+   324	    ArchiveConfirmEvent, SessionArchiveConfirmView, SessionRenameEvent, SessionRenameView,
+   325	    WorkspaceToastEvent, WorkspaceToastView,
+   326	};
+   327	use dsh_client_ui_workspace::units::u165c::ordering::{
+   328	    OrderingInputs, active_session_orders, ordered_flat_sessions, ordered_ungrouped_sessions,
+   329	    ordered_workspace_sessions, ungrouped_member_ids,
+   330	};
+   331	use dsh_client_ui_workspace::units::u165c::{
+   332	    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+   333	};
+   334	use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
+   335	use dsh_host::supervisor::{BackendController, ProcessBackend};
+   336	use dsh_prelude::anyhow;
+  4608	    reference_menu_dismissed: Option<(usize, String)>,
+  4609	    reference_menu_drilled: Option<(usize, String)>,
+  4610	    reference_menu_generation: u64,
+  4611	    context_meter: ContextMeterState,
+  4612	    context_meter_dispatch: ContextMeterDispatch,
+  4613	    running_clock_active: Cell<bool>,
+  4614	    workspace_browser: Entity<WorkspaceBrowser>,
+  4615	    workspace_picker: Option<Entity<WorkspacePicker>>,
+  4616	    workspace_picker_subscription: Option<Subscription>,
+  4617	    workspace_picker_open: bool,
+  4618	    pending_workspace_id: Option<String>,
+  4619	    hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)>,
+  4620	    right_sidebar: Entity<SidebarRightView>,
+  5104	            archived_filter: workspace_view_store.state().archived_filter,
+  5105	            directory_flow_available: true,
+  5106	            search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+  5107	            ..BrowserSnapshot::default()
+  5108	        };
+  5109	        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+  5110	        let mut right_controller = SidebarRightController::new("local-session");
+  5111	        right_controller.hide();
+  5112	        let initial_backend_revision = runtime.read(cx).backend_revision;
+  5113	        let launch_backend_error = host_bridge.backend_error.clone();
+  5114	        let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+ 11748	
+ 11749	    fn handle_workspace_browser_event(
+ 11750	        &mut self,
+ 11751	        event: WorkspaceBrowserEvent,
+ 11752	        cx: &mut Context<Self>,
+ 11753	    ) {
+ 11754	        match event {
+ 11755	            WorkspaceBrowserEvent::OpenSession(session) => {
+ 11756	                self.select_workspace_session(&session, cx);
+ 11757	            }
+ 11758	            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+ 11759	                self.show_workspace_notice(RowToast::ArchivedNotOpenable, cx);
+ 11760	            }
+ 11761	            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+ 11762	                self.set_workspace_group_expanded(&key, expanded, cx);
+ 11763	            }
+ 11764	            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+ 11765	                let initial = self
+ 11766	                    .workspace_view_store
+ 11767	                    .state()
+ 11768	                    .session_order_by_account
+ 11769	                    .clone();
+ 11770	                self.workspace_view_store
+
+## gpui dependency exact lock entry
+  8030	 "bitflags 2.13.2",
+  8031	]
+  8032	
+  8033	[[package]]
+  8034	name = "gpui"
+  8035	version = "0.2.2"
+  8036	source = "registry+https://github.com/rust-lang/crates.io-index"
+  8037	checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+  8038	dependencies = [
+  8039	 "anyhow",
+  8040	 "as-raw-xcb-connection",
+  8041	 "ashpd 0.11.1",
+  8042	 "async-task",

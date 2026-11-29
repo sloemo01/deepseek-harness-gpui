@@ -1,0 +1,50 @@
+{
+  "blob_identity_vs_fleet45": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "fleet45": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "identical": false
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+      "candidate": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "fleet45": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+      "identical": true
+    },
+    "rust/crates/client/ui-core/src/layout/metrics.rs": {
+      "candidate": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "fleet45": "8d85331f1dc0623627ca4f1c7a9f1312285569ab",
+      "identical": true
+    },
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+      "candidate": "1c6af49da97a1eebf022db066718c9c356fcc1d7",
+      "fleet45": "1c6af49da97a1eebf022db066718c9c356fcc1d7",
+      "identical": true
+    }
+  },
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T06:58:52Z",
+  "mechanical_observations": {
+    "actions_hidden_then_visibility_only": true,
+    "archive_pin_action_size_14": true,
+    "ellipsis_context_trigger_size_px": 16.0,
+    "flat_render_loop_suppression_present": false,
+    "hero_helper_accepts_agent_preset": true,
+    "hero_helper_used_by_main": false,
+    "integrated_agent_preset_line": 19872,
+    "integrated_hero_agent_preset_inside_workspace_row": false,
+    "integrated_hero_row_closes_before_agent_preset": true,
+    "integrated_hero_row_min_width_zero_present": false,
+    "integrated_hero_workspace_chip_before_menu": true,
+    "integrated_workspace_chip_line": 19865,
+    "integrated_workspace_row_close_line": 19871,
+    "oracle_paint_inset_px": 3.0,
+    "paint_inset_modeled_as_focus_ring_width": true,
+    "radius_md_value_px": 12.0,
+    "resting_passive_pin_size_14": true,
+    "resting_uses_compact_timestamp": true,
+    "running_marker_loading_outline_size_10": true,
+    "session_radius_md": true,
+    "session_row_margin_top_every_row_line": 1322,
+    "workspace_triangle_size_px": 16.0
+  }
+}

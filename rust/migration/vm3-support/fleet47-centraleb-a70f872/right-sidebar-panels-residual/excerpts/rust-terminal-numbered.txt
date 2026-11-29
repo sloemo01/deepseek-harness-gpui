@@ -1,0 +1,193 @@
+===== terminal view.rs =====
+   230	    cx: &dsh_ui_prelude::gpui::App,
+   231	    key: &str,
+   232	    args: &[(&str, &str)],
+   233	) -> SharedString {
+   234	    locales::copy(locale(cx), key, args).into()
+   235	}
+   236	
+   237	/// Native terminal presentation. Process I/O belongs to the terminal-controller
+   238	/// seam; this view faithfully renders every state the sidebar tab exposes.
+   239	pub struct TerminalBodyView {
+   240	    pub state: TerminalViewState,
+   241	    pub visible: bool,
+   242	    pub on_connect: Option<fn(&mut Context<Self>)>,
+   243	    pub on_reconnect: Option<fn(&mut Context<Self>)>,
+   244	    pub on_new: Option<fn(&mut Context<Self>)>,
+   245	}
+   246	
+   247	impl TerminalBodyView {
+   248	    pub fn new(state: TerminalViewState) -> Self {
+   249	        Self {
+   250	            state,
+   251	            visible: true,
+   252	            on_connect: None,
+   253	            on_reconnect: None,
+   254	            on_new: None,
+   255	        }
+   256	    }
+   257	
+   258	    fn button(
+   259	        id: &'static str,
+   260	        label: SharedString,
+   261	        primary: bool,
+   262	        cx: &mut Context<Self>,
+   263	    ) -> dsh_ui_prelude::gpui::Stateful<dsh_ui_prelude::gpui::Div> {
+   264	        let p = cx.theme().palette;
+   265	        div()
+   266	            .id(id)
+   267	            .h(px(if primary { 32.0 } else { 24.0 }))
+   268	            .px(px(if primary { 14.0 } else { 9.0 }))
+   269	            .ml(px(8.0))
+   270	            .flex()
+   271	            .items_center()
+   272	            .rounded(px(6.0))
+   273	            .cursor_pointer()
+   274	            .bg(if primary {
+   275	                p.alias_button_primary_fill
+   276	            } else {
+   277	                p.alias_button_tool_bar_fill
+   278	            })
+   279	            .text_color(if primary {
+   280	                p.alias_label_on_color
+   281	            } else {
+   282	                p.alias_label_primary
+   283	            })
+   284	            .hover(move |style| {
+   285	                style.bg(if primary {
+   286	                    p.alias_button_primary_hover
+   287	                } else {
+   288	                    p.alias_button_tool_bar_hover
+   289	                })
+   290	            })
+   291	            .child(label)
+   292	    }
+   293	}
+   294	
+   295	impl Render for TerminalBodyView {
+   296	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   297	        let p = cx.theme().palette;
+   298	        let state = &self.state;
+   299	        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+   300	        let mut root = div()
+   301	            .flex()
+   302	            .flex_col()
+   303	            .size_full()
+   304	            .bg(p.alias_bg_base)
+   305	            .pt(px(8.0))
+   306	            .text_size(px(13.0))
+   307	            .text_color(p.alias_label_primary)
+   308	            .font_family(cx.theme().typography.text_family.clone());
+   309	        if missing {
+   310	            return root.child(
+   311	                div()
+   312	                    .flex()
+   313	                    .flex_col()
+   314	                    .flex_1()
+   315	                    .items_center()
+   316	                    .justify_center()
+   317	                    .gap(px(16.0))
+   318	                    .p(px(24.0))
+   319	                    .child(icon("api-outline").size(36.0))
+   320	                    .child(
+   321	                        div()
+   322	                            .text_color(p.alias_label_secondary)
+   323	                            .child(terminal_copy(cx, "missingTerminal", &[])),
+   324	                    )
+   325	                    .child(
+   326	                        Self::button(
+   327	                            "terminal-new-missing",
+   328	                            terminal_copy(cx, "new", &[]),
+   329	                            true,
+   330	                            cx,
+   331	                        )
+   332	                        .on_click(cx.listener(|this, _, _, cx| {
+   333	                            if let Some(callback) = this.on_new {
+   334	                                callback(cx)
+   335	                            }
+   336	                        })),
+   337	                    ),
+   338	            );
+   339	        }
+   340	        let status = terminal_status(state);
+   341	        let retry = matches!(
+   342	            state.phase,
+   343	            super::model::TerminalPhase::Failed | super::model::TerminalPhase::Disconnected
+   344	        ) && !matches!(
+   345	            status,
+   346	            Some(TerminalStatus::Exited(_)) | Some(TerminalStatus::Closed)
+   347	        );
+   348	        let readonly = state.phase == super::model::TerminalPhase::Connected
+   349	            && state.process_state == Some(super::model::TerminalProcessState::Running)
+   350	            && !state.writable;
+===== terminal model.rs issue =====
+     1	//! Terminal sidebar state model and shell-launch menu behavior.
+     2	
+     3	use super::theme::TerminalTheme;
+     4	use dsh_api_terminal_controller::units::u004b::types::TerminalStyledScreen;
+     5	use dsh_ui_prelude::serde::{Deserialize, Serialize};
+     6	
+     7	pub const TERMINAL_KIND: &str = "terminal";
+     8	pub const TERMINAL_ID: &str = "@deepseek-ai/dsh-client-ui-sidebar-terminal";
+     9	pub const TYPED_INPUT_WINDOW_MS: u64 = 250;
+    10	
+    11	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    12	#[serde(rename_all = "lowercase")]
+    13	pub enum TerminalPhase {
+    14	    Idle,
+    15	    Loading,
+    16	    Creating,
+    17	    Connecting,
+    18	    Connected,
+    19	    Disconnected,
+    20	    Closing,
+    21	    Closed,
+    22	    Failed,
+    23	}
+    24	
+    25	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    26	#[serde(rename_all = "camelCase")]
+    27	pub enum TerminalIssue {
+    28	    MissingTerminal,
+    29	    InputFull,
+    30	    AttachmentEnded,
+    31	    InvalidOutput,
+    32	    TerminalLimit,
+    33	}
+    34	
+    35	impl TerminalIssue {
+    36	    pub const fn locale_key(self) -> &'static str {
+    37	        match self {
+    38	            Self::MissingTerminal => "missingTerminal",
+    39	            Self::InputFull => "inputFull",
+    40	            Self::AttachmentEnded => "attachmentEnded",
+    41	            Self::InvalidOutput => "invalidOutput",
+    42	            Self::TerminalLimit => "terminalLimit",
+    43	        }
+    44	    }
+    45	}
+    46	
+    47	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    48	#[serde(rename_all = "lowercase")]
+    49	pub enum TerminalProcessState {
+    50	    Running,
+    51	    Exited,
+    52	    Failed,
+    53	}
+    54	
+    55	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    56	#[serde(rename_all = "camelCase")]
+    57	pub enum SandboxMode {
+    58	    ReadOnly,
+    59	    WorkspaceWrite,
+    60	    DangerFullAccess,
+    61	}
+    62	
+    63	/// Observable terminal state consumed by the native screen.
+    64	#[derive(Clone, Debug, PartialEq, Eq)]
+    65	pub struct TerminalViewState {
+    66	    pub phase: TerminalPhase,
+    67	    pub process_state: Option<TerminalProcessState>,
+    68	    pub exit_code: Option<i32>,
+    69	    pub title: Option<String>,
+    70	    pub writable: bool,

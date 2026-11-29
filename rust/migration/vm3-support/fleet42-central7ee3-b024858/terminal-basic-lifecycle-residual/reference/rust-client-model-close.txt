@@ -1,0 +1,31 @@
+rust/crates/api/terminal-controller/src/units/u004c/model.rs:692-721 at b024858aee29f794a675b88dd5b05c44c17287db
+  692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+  693	    pub async fn close(&self) -> Result<(), String> {
+  694	        let _close_operation = self.close_lock.lock().await;
+  695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+  696	            return Ok(());
+  697	        }
+  698	        self.patch(TerminalViewState {
+  699	            phase: TerminalViewPhase::Closing,
+  700	            writable: false,
+  701	            error: None,
+  702	            issue: None,
+  703	            ..self.state.get_snapshot()
+  704	        });
+  705	        self.detach();
+  706	        match self.remote.close(&self.session_id, &self.id).await {
+  707	            Ok(()) => {
+  708	                self.inventory.remove(&self.id);
+  709	                self.patch(TerminalViewState {
+  710	                    phase: TerminalViewPhase::Closed,
+  711	                    writable: false,
+  712	                    ..self.state.get_snapshot()
+  713	                });
+  714	                Ok(())
+  715	            }
+  716	            Err(error) => {
+  717	                self.fail(&error);
+  718	                Err(error)
+  719	            }
+  720	        }
+  721	    }

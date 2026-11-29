@@ -1,0 +1,9 @@
+memory harness constants: rust/migration/validation/memory-rss-harness/src/lib.rs:17-18
+memory harness doc/semantics: rust/migration/validation/README.md:32-35
+legacy materializer node fallback: rust/apps/dsh/src/runtime_boot.rs:447-455
+legacy materializer npm TypeScript install: rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:138-145
+legacy materializer npm external install: rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:388-392
+Node compatibility bridge: rust/apps/dsh/src/runtime_boot.rs:1018-1027
+materialize before bridge: rust/apps/dsh/src/runtime_boot.rs:1085-1123
+worker residency settle: rust/apps/dsh/src/runtime_boot.rs:1240-1244
+TypeScript oracle bundled runtime contract: /Users/devin/repos/deepseek-harness/apps/desktop/README.md:110,116,125,127

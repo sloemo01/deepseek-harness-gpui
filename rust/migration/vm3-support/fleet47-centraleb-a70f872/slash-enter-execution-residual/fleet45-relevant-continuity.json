@@ -1,0 +1,119 @@
+[
+  {
+    "byte_identical": true,
+    "candidate_bytes": 1572,
+    "candidate_sha256": "178908d8f6aa78b0c8164a68b0cb69d642d1a6058848c27f324dd95b7a6ad76e",
+    "fleet45_sha256": "178908d8f6aa78b0c8164a68b0cb69d642d1a6058848c27f324dd95b7a6ad76e",
+    "function": "ensure_command_catalog",
+    "old_bytes": 1572,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 1316,
+    "candidate_sha256": "ed48220dc6e3c9d08aab58c56a60011f4bf4687932340d4a74a08f203bea4fbb",
+    "fleet45_sha256": "ed48220dc6e3c9d08aab58c56a60011f4bf4687932340d4a74a08f203bea4fbb",
+    "function": "sync_composer_claim",
+    "old_bytes": 1316,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 5650,
+    "candidate_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+    "fleet45_sha256": "279e1f06dcf8f3a2be9a5187cca949988a2137098e355d0fa1fcadac6f62e0cf",
+    "function": "execute_claimed_command",
+    "old_bytes": 5650,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 814,
+    "candidate_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+    "fleet45_sha256": "39aebbf358dc7bb96a8cb8aa21318dab93d93d36b41dc98fec7601fc9dcae5e1",
+    "function": "execute_command_line",
+    "old_bytes": 814,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 2751,
+    "candidate_sha256": "419d947238fd2360ca503e1c8c86ede0a9e6a324af2c07dc2172612e707acc43",
+    "fleet45_sha256": "419d947238fd2360ca503e1c8c86ede0a9e6a324af2c07dc2172612e707acc43",
+    "function": "handle_command_menu_key",
+    "old_bytes": 2751,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 9489,
+    "candidate_sha256": "37ccc0a9f92ec33572c1924d35c81245e3481206bc5fe2c16e73eff67867da1d",
+    "fleet45_sha256": "37ccc0a9f92ec33572c1924d35c81245e3481206bc5fe2c16e73eff67867da1d",
+    "function": "command_menu_overlay",
+    "old_bytes": 9489,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 5858,
+    "candidate_sha256": "dd640451d9eef8e8bd9e75aee55496e0182d41365f9260c13faf06fd22fc639a",
+    "fleet45_sha256": "dd640451d9eef8e8bd9e75aee55496e0182d41365f9260c13faf06fd22fc639a",
+    "function": "submit_composer_admission",
+    "old_bytes": 5858,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 1035,
+    "candidate_sha256": "732bd5942f442ddf7c135d9e8107f60fcbb02d7a8161aaadef6651c652e25c78",
+    "fleet45_sha256": "732bd5942f442ddf7c135d9e8107f60fcbb02d7a8161aaadef6651c652e25c78",
+    "function": "toggle_composer_command_menu",
+    "old_bytes": 1035,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 1399,
+    "candidate_sha256": "9fbe1362bf1d0b8cb0cf0347c895b8c355a1f630061498398307485d07957bf9",
+    "fleet45_sha256": "9fbe1362bf1d0b8cb0cf0347c895b8c355a1f630061498398307485d07957bf9",
+    "function": "detect_trigger",
+    "old_bytes": 1399,
+    "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 4403,
+    "candidate_sha256": "c8703b426a138e879405f6c7811eec581aaeffa0e4085479fcf6d5b04aa9d15f",
+    "fleet45_sha256": "c8703b426a138e879405f6c7811eec581aaeffa0e4085479fcf6d5b04aa9d15f",
+    "function": "menu_reduce",
+    "old_bytes": 4403,
+    "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 8384,
+    "candidate_sha256": "eb58c1b38d0e9ffdb1d5a40876a9cd036930627cbf603ea2d3553cb620d9ae11",
+    "fleet45_sha256": "eb58c1b38d0e9ffdb1d5a40876a9cd036930627cbf603ea2d3553cb620d9ae11",
+    "function": "key_down",
+    "old_bytes": 8384,
+    "path": "rust/crates/ui-prelude/src/composer_view.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 3526,
+    "candidate_sha256": "5afd0720724e9076b9cd05d06f5ca22ee36ced3aa22d53d8971785b2ddcb9c3c",
+    "fleet45_sha256": "5afd0720724e9076b9cd05d06f5ca22ee36ced3aa22d53d8971785b2ddcb9c3c",
+    "function": "facts-before-overlay",
+    "old_bytes": 3526,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  },
+  {
+    "byte_identical": true,
+    "candidate_bytes": 2749,
+    "candidate_sha256": "56f48e2b2b54db1ef4c395fabd8df61d3819cce501b5a28bf887911d2b1fc352",
+    "fleet45_sha256": "56f48e2b2b54db1ef4c395fabd8df61d3819cce501b5a28bf887911d2b1fc352",
+    "function": "overlay-before-composer-update",
+    "old_bytes": 2749,
+    "path": "rust/apps/dsh-gpui/src/main.rs"
+  }
+]

@@ -1,0 +1,301 @@
+     1	//! Completed-turn token usage pill and accounting dialog.
+     2	
+     3	use std::collections::{BTreeMap, BTreeSet};
+     4	use std::rc::Rc;
+     5	
+     6	use dsh_ui_prelude::gpui::prelude::*;
+     7	use dsh_ui_prelude::gpui::{
+     8	    self, AnyElement, App, ElementId, FontWeight, IntoElement, Window, div, px,
+     9	};
+    10	use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+    11	
+    12	use crate::units::u115a::format::{format_cache_hit_percent, format_exact_tokens, format_tokens};
+    13	use crate::units::u115a::locale::{t, t_with};
+    14	use crate::units::u115a::model::TurnTokenUsage;
+    15	use crate::units::u116b::controls::{
+    16	    action_control_with_click, click_mouse_down_position, mouse_down_position,
+    17	};
+    18	
+    19	pub fn format_compact_count(value: u64, locale: Locale) -> String {
+    20	    t_with(
+    21	        locale,
+    22	        "message.turnUsage.count",
+    23	        &[("count", format_tokens(value, locale))],
+    24	    )
+    25	}
+    26	
+    27	pub fn format_exact_count(value: u64, locale: Locale) -> String {
+    28	    t_with(
+    29	        locale,
+    30	        "message.turnUsage.count",
+    31	        &[("count", format_exact_tokens(value, locale))],
+    32	    )
+    33	}
+    34	
+    35	/// One row in the usage details grid.
+    36	#[derive(Clone, Debug, PartialEq, Eq)]
+    37	pub struct TurnUsageDetailRow {
+    38	    pub label: String,
+    39	    pub value: String,
+    40	    /// Output-only reasoning suffix, separately colored like the oracle's nested span.
+    41	    pub reasoning_suffix: String,
+    42	    pub route: bool,
+    43	}
+    44	
+    45	/// Exact optional-fact projection used by the dialog. Optional buckets remain
+    46	/// absent when any contributing request omitted them; nothing is invented.
+    47	pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<TurnUsageDetailRow> {
+    48	    let mut rows = Vec::new();
+    49	    let routes = usage
+    50	        .routes
+    51	        .as_ref()
+    52	        .map(|routes| {
+    53	            routes
+    54	                .iter()
+    55	                .map(|route| format!("{}/{}", route.provider, route.model))
+    56	                .collect::<Vec<_>>()
+    57	                .join(", ")
+    58	        })
+    59	        .unwrap_or_default();
+    60	    if !routes.is_empty() {
+    61	        rows.push(TurnUsageDetailRow {
+    62	            label: t(locale, "message.turnUsage.model"),
+    63	            value: routes,
+    64	            route: true,
+    65	            reasoning_suffix: String::new(),
+    66	        });
+    67	    }
+    68	    if let Some(cache_read) = usage.cache_read_tokens {
+    69	        let prompt_tokens = usage.total_tokens.saturating_sub(usage.output_tokens);
+    70	        if let Some(percent) = format_cache_hit_percent(cache_read, prompt_tokens, 1) {
+    71	            rows.push(TurnUsageDetailRow {
+    72	                label: t(locale, "message.turnUsage.cacheHit"),
+    73	                value: format!("{percent}%"),
+    74	                route: false,
+    75	                reasoning_suffix: String::new(),
+    76	            });
+    77	        }
+    78	    }
+    79	    rows.push(TurnUsageDetailRow {
+    80	        label: t(locale, "message.turnUsage.input"),
+    81	        value: format_exact_count(usage.uncached_input_tokens, locale),
+    82	        route: false,
+    83	        reasoning_suffix: String::new(),
+    84	    });
+    85	    if let Some(cache_read) = usage.cache_read_tokens {
+    86	        rows.push(TurnUsageDetailRow {
+    87	            label: t(locale, "message.turnUsage.cacheRead"),
+    88	            value: format_exact_count(cache_read, locale),
+    89	            route: false,
+    90	            reasoning_suffix: String::new(),
+    91	        });
+    92	    }
+    93	    if let Some(cache_write) = usage.cache_write_tokens {
+    94	        rows.push(TurnUsageDetailRow {
+    95	            label: t(locale, "message.turnUsage.cacheWrite"),
+    96	            value: format_exact_count(cache_write, locale),
+    97	            route: false,
+    98	            reasoning_suffix: String::new(),
+    99	        });
+   100	    }
+   101	    let output = format_exact_count(usage.output_tokens, locale);
+   102	    let reasoning_suffix = usage
+   103	        .reasoning_tokens
+   104	        .map_or_else(String::new, |reasoning| {
+   105	            t_with(
+   106	                locale,
+   107	                "message.turnUsage.reasoning",
+   108	                &[("tokens", format_exact_count(reasoning, locale))],
+   109	            )
+   110	        });
+   111	    rows.push(TurnUsageDetailRow {
+   112	        label: t(locale, "message.turnUsage.output"),
+   113	        value: output,
+   114	        route: false,
+   115	        reasoning_suffix,
+   116	    });
+   117	    rows
+   118	}
+   119	
+   120	/// Pointer positions are compared exactly because GPUI click events carry the
+   121	/// same pointer-down position that the popover's outside-capture listener saw.
+   122	pub type PopoverPointerPosition = (f32, f32);
+   123	
+   124	/// Suppressed trigger activations keyed by turn. Several completed-turn usage
+   125	/// dialogs may be open at once, so one suppression slot cannot describe the
+   126	/// oracle's independent component instances.
+   127	pub type TurnUsageToggleSuppressions = BTreeMap<u32, PopoverPointerPosition>;
+   128	
+   129	/// Position-aware interaction emitted by the native TurnUsagePanel.
+   130	pub enum TurnUsageGesture {
+   131	    /// Trigger activation. Mouse activation carries the original pointer-down
+   132	    /// position; keyboard activation carries none.
+   133	    Toggle {
+   134	        mouse_down_position: Option<PopoverPointerPosition>,
+   135	    },
+   136	    /// Capture-phase pointer-down outside the deferred panel.
+   137	    CloseOutside { position: PopoverPointerPosition },
+   138	}
+   139	
+   140	/// Dispatch owned by the shell for one rendered turn-usage panel.
+   141	pub type TurnUsageDispatch = Rc<dyn Fn(TurnUsageGesture, &mut Window, &mut App)>;
+   142	
+   143	/// Oracle disclosure semantics for one turn. A trigger click that first closed
+   144	/// its own deferred panel in the capture phase must not reopen in the bubbling
+   145	/// click phase; a later pointer sequence clears that stale suppression before
+   146	/// any new outside-close listener runs.
+   147	pub fn apply_turn_usage_gesture(
+   148	    open_turns: &mut BTreeSet<u32>,
+   149	    suppressions: &mut TurnUsageToggleSuppressions,
+   150	    turn: u32,
+   151	    gesture: TurnUsageGesture,
+   152	) {
+   153	    match gesture {
+   154	        TurnUsageGesture::Toggle {
+   155	            mouse_down_position,
+   156	        } => {
+   157	            if mouse_down_position
+   158	                .is_some_and(|position| suppressions.get(&turn).copied() == Some(position))
+   159	            {
+   160	                suppressions.remove(&turn);
+   161	                return;
+   162	            }
+   163	            suppressions.remove(&turn);
+   164	            if !open_turns.insert(turn) {
+   165	                open_turns.remove(&turn);
+   166	            }
+   167	        }
+   168	        TurnUsageGesture::CloseOutside { position } => {
+   169	            if open_turns.remove(&turn) {
+   170	                suppressions.insert(turn, position);
+   171	            }
+   172	        }
+   173	    }
+   174	}
+   175	
+   176	fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement {
+   177	    let palette = cx.theme().palette;
+   178	    div()
+   179	        .flex()
+   180	        .flex_col()
+   181	        .min_w(px(300.0))
+   182	        .max_w(px(440.0))
+   183	        .p(px(16.0))
+   184	        .rounded(px(16.0))
+   185	        .border(px(0.5))
+   186	        .border_color(palette.alias_border_l2)
+   187	        .bg(palette.specific_menu)
+   188	        .text_size(px(12.0))
+   189	        .line_height(px(18.0))
+   190	        .text_color(palette.alias_label_secondary)
+   250	                                }
+   251	                                value
+   252	                            })
+   253	                            .into_any_element()
+   254	                    }),
+   255	            ),
+   256	        )
+   257	        .into_any_element()
+   258	}
+   259	
+   260	/// Render the Turn-usage trigger and, when open, a deferred panel positioned
+   261	/// above it. Escape/outside dismissal is owned by the integrating shell focus
+   262	/// layer; the pure open state and details projection live here.
+   263	pub fn render_turn_usage_panel(
+   264	    key: &str,
+   265	    usage: &TurnTokenUsage,
+   266	    open: bool,
+   267	    dispatch: TurnUsageDispatch,
+   268	    locale: Locale,
+   269	    cx: &App,
+   270	) -> AnyElement {
+   271	    let palette = cx.theme().palette;
+   272	    let total = format_compact_count(usage.total_tokens, locale);
+   273	    let toggle = dispatch.clone();
+   274	    let trigger = action_control_with_click(
+   275	        ElementId::Name(format!("turn-usage-{key}").into()),
+   276	        div()
+   277	            .flex()
+   278	            .flex_row()
+   279	            .items_center()
+   280	            .gap(px(4.0))
+   281	            .min_w_0()
+   282	            .h(px(28.0))
+   283	            .px(px(8.0))
+   284	            .py(px(6.0))
+   285	            .rounded(px(6.0))
+   286	            .text_size(px(12.0))
+   287	            .line_height(px(24.0))
+   288	            .text_color(palette.alias_label_tertiary)
+   289	            .when(open, |element| {
+   290	                element.bg(palette.alias_interactive_bg_hover)
+   291	            })
+   292	            .child(div().flex_none().child(icon("database-outline").size(15.0)))
+   293	            .child(
+   294	                div()
+   295	                    .min_w_0()
+   296	                    .overflow_hidden()
+   297	                    .text_ellipsis()
+   298	                    .whitespace_nowrap()
+   299	                    .child(t_with(
+   300	                        locale,
+   301	                        "message.turnUsage.consumed",
+   302	                        &[("total", total)],
+   303	                    )),
+   304	            ),
+   305	        Rc::new(move |event, window, cx| {
+   306	            toggle(
+   307	                TurnUsageGesture::Toggle {
+   308	                    mouse_down_position: click_mouse_down_position(event),
+   309	                },
+   310	                window,
+   311	                cx,
+   312	            )
+   313	        }),
+   314	        cx,
+   315	    )
+   316	    .hover(move |style| style.bg(palette.alias_interactive_bg_hover));
+   317	    let mut root = div().relative().flex().flex_row().min_w_0().child(trigger);
+   318	    if open {
+   319	        let close = dispatch.clone();
+   320	        let panel = div()
+   321	            .absolute()
+   322	            .bottom(px(36.0))
+   323	            .left(px(0.0))
+   324	            .child(usage_dialog(usage, locale, cx))
+   325	            .on_mouse_down_out(move |event, window, cx| {
+   326	                close(
+   327	                    TurnUsageGesture::CloseOutside {
+   328	                        position: mouse_down_position(event),
+   329	                    },
+   330	                    window,
+   331	                    cx,
+   332	                )
+   333	            });
+   334	        root = root.child(gpui::deferred(panel).with_priority(1));
+   335	    }
+   336	    root.into_any_element()
+   337	}
+   338	
+   339	#[cfg(test)]
+   340	mod tests {
+   341	    use super::*;
+   342	    use crate::units::u115a::model::TurnTokenUsageRoute;
+   343	
+   344	    #[test]
+   345	    fn usage_projection_matches_dialog_facts() {
+   346	        let usage = TurnTokenUsage {
+   347	            uncached_input_tokens: 5_060,
+   348	            cache_read_tokens: Some(4_940),
+   349	            cache_write_tokens: Some(0),
+   350	            output_tokens: 5_800,
+   351	            reasoning_tokens: Some(42),
+   352	            total_tokens: 15_800,
+   353	            routes: Some(vec![TurnTokenUsageRoute {
+   354	                provider: "deepseek".into(),
+   355	                model: "deepseek-chat".into(),
+   356	            }]),
+   357	        };
+   358	        assert_eq!(
+   359	            format_compact_count(usage.total_tokens, Locale::En),
+   360	            "15.8K tok"

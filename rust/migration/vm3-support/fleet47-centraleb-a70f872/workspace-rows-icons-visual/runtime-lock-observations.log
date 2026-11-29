@@ -1,0 +1,4 @@
+2026-11-29T06:56:20Z mkdir /tmp/dsh47-runtime-lock failed; owner: lane=upload-gates-retry-residual pid=10295 acquired=2026-11-29T06:55:46Z
+2026-11-29T06:57:33Z lock still present; owner: lane=memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z
+2026-11-29T06:58:19Z lock still present; owner: lane=memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z
+No lane lock was removed or overwritten by workspace-rows-icons-visual. No dsh/dsh-gpui process was launched.

@@ -1,0 +1,12 @@
+194:     ctx.effect(() => async () => {
+195:       const operations = [...this.fileUploadOperations.values()]
+196:       for (const operation of operations) operation.controller.abort()
+197:       await Promise.allSettled([...this.pendingFileUploads])
+198:       this.fileUploadOperations.clear()
+199:       this.fileUploadQueue.length = 0
+200:       for (const attachment of this.draftAttachments.values()) {
+201:         if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
+202:       }
+203:       this.draftAttachments.clear()
+204:       this.fileUploads.set({})
+205:     }, 'conversation draft attachments')

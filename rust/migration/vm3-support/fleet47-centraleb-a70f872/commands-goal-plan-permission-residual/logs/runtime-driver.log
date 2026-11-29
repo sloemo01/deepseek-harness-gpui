@@ -1,0 +1,5 @@
+probe_start=2026-11-29T07:07:34Z
+{"pid": 7128, "launch_at": "2026-11-29T07:07:34Z"}
+{"events": [{"type": "starting", "runId": "c7b0f077-d9de-4210-a519-20a52bf6f550"}, {"type": "ready", "url": "http://127.0.0.1:52067"}], "url": "http://127.0.0.1:52067", "poll": null}
+{"done": true, "pid": 7128, "poll": 0}
+probe_end=2026-11-29T07:07:37Z rc=0

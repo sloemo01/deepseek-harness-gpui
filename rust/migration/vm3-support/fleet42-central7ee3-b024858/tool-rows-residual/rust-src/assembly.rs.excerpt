@@ -1,0 +1,210 @@
+     1	//! Whole-row assembly mirroring the slot-specific Tool row wrappers.
+     2	//!
+     3	//! The individual card validators are deliberately strict. This assembler applies
+     4	//! the same priority order as the React rows and leaves malformed or unknown data
+     5	//! on the generic IN/OUT fallback path.
+     6	
+     7	use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
+     8	
+     9	use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
+    10	use crate::units::u127a::cards::{
+    11	    diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
+    12	    terminal_failed, web_card_model, web_fetch_href,
+    13	};
+    14	use crate::units::u127a::details::details_card_model;
+    15	use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
+    16	use crate::units::u127a::row::{ToolRowState, localize_auto_review_denial, tool_row_model};
+    17	use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
+    18	
+    19	/// Assemble the complete generic/specialized row input for one recorded block.
+    20	pub fn assemble_tool_row(
+    21	    block: &ToolCallBlock,
+    22	    tool_name: &str,
+    23	    session_cwd: Option<&str>,
+    24	    home: Option<&str>,
+    25	    locale: &str,
+    26	    expanded: bool,
+    27	    t: &TranslateFn<'_>,
+    28	) -> ToolRowRenderModel {
+    29	    assemble_tool_row_with_ask_inputs(
+    30	        block,
+    31	        tool_name,
+    32	        session_cwd,
+    33	        home,
+    34	        locale,
+    35	        expanded,
+    36	        None,
+    37	        t,
+    38	    )
+    39	}
+    40	
+    41	/// Assemble a row with the current user-question projection facts. Callers
+    42	/// without that projection use [`assemble_tool_row`], matching a composition
+    43	/// whose projection has no entries for the call.
+    44	#[allow(clippy::too_many_arguments)]
+    45	pub fn assemble_tool_row_with_ask_inputs(
+    46	    block: &ToolCallBlock,
+    47	    tool_name: &str,
+    48	    session_cwd: Option<&str>,
+    49	    home: Option<&str>,
+    50	    locale: &str,
+    51	    expanded: bool,
+    52	    ask_inputs: Option<&AskQuestionInputs>,
+    53	    t: &TranslateFn<'_>,
+    54	) -> ToolRowRenderModel {
+    55	    let base = tool_row_model(tool_name, block, session_cwd, home, None);
+    56	    let auto_review = base
+    57	        .auto_review_denial
+    58	        .as_ref()
+    59	        .map(|denial| localize_auto_review_denial(denial, t));
+    60	    // Oracle ToolCallBranch chooses the generic fallback before consulting
+    61	    // specialized card slots whenever Auto denied execution.
+    62	    let specialized_allowed = auto_review.is_none();
+    63	    let default_ask_inputs;
+    64	    let ask_inputs = match ask_inputs {
+    65	        Some(inputs) => inputs,
+    66	        None => {
+    67	            default_ask_inputs = AskQuestionInputs::default();
+    68	            &default_ask_inputs
+    69	        }
+    70	    };
+    71	    let ask = (specialized_allowed && tool_name == "ask_user_question")
+    72	        .then(|| ask_question_row_model(block.call_id(), tool_name, block, ask_inputs, t));
+    73	    let terminal = if specialized_allowed && ask.is_none() {
+    74	        terminal_card_model(block, session_cwd)
+    75	    } else {
+    76	        None
+    77	    };
+    78	    let diff = if ask.is_none() && terminal.is_none() {
+    79	        diff_card_model(block)
+    80	    } else {
+    81	        None
+    82	    };
+    83	    let read = if ask.is_none() && terminal.is_none() && diff.is_none() {
+    84	        read_card_model(block, session_cwd, home)
+    85	    } else {
+    86	        None
+    87	    };
+    88	    let image = if ask.is_none() && terminal.is_none() && diff.is_none() && read.is_none() {
+    89	        image_card_model(block)
+    90	    } else {
+    91	        None
+    92	    };
+    93	    let search = if ask.is_none()
+    94	        && terminal.is_none()
+    95	        && diff.is_none()
+    96	        && read.is_none()
+    97	        && image.is_none()
+    98	    {
+    99	        search_card_model(block)
+   100	    } else {
+   101	        None
+   102	    };
+   103	    let web = if ask.is_none()
+   104	        && terminal.is_none()
+   105	        && diff.is_none()
+   106	        && read.is_none()
+   107	        && image.is_none()
+   108	        && search.is_none()
+   109	    {
+   110	        web_card_model(block)
+   111	    } else {
+   112	        None
+   113	    };
+   114	    let details = if ask.is_none()
+   115	        && terminal.is_none()
+   116	        && diff.is_none()
+   117	        && read.is_none()
+   118	        && image.is_none()
+   119	        && search.is_none()
+   120	        && web.is_none()
+   121	    {
+   122	        details_card_model(block, t, locale)
+   123	    } else {
+   124	        None
+   125	    };
+   126	    let (terminal, diff, read, image, search, web, details) = if auto_review.is_some() {
+   127	        (None, None, None, None, None, None, None)
+   128	    } else {
+   129	        (terminal, diff, read, image, search, web, details)
+   130	    };
+   131	    let summary = ask
+   132	        .as_ref()
+   133	        .map(|ask| ask.summary.clone())
+   134	        .unwrap_or_else(|| {
+   135	            details
+   136	                .as_ref()
+   137	                .and_then(|details| details.summary.clone())
+   138	                .unwrap_or_else(|| base.summary.clone())
+   139	        });
+   140	    // GenericToolCard exactness: a single-file target suppresses generic raw
+   141	    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+   142	    // and a failed terminal result downgrades an otherwise successful row.
+   143	    let single_file = base.file_path.is_some();
+   144	    let terminal_failed_state =
+   145	        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+   146	    let generic_state = if terminal_failed_state {
+   147	        ToolRowState::Error
+   148	    } else {
+   149	        base.state
+   150	    };
+   151	    let body_raw = ask
+   152	        .as_ref()
+   153	        .map(|ask| ask.body_raw.clone())
+   154	        .unwrap_or_else(|| {
+   155	            if single_file || auto_review.is_some() {
+   156	                None
+   157	            } else {
+   158	                base.body_raw.clone()
+   159	            }
+   160	        });
+   161	    let output = ask
+   162	        .as_ref()
+   163	        .map(|ask| ask.output.clone())
+   164	        .unwrap_or_else(|| {
+   165	            auto_review
+   166	                .as_ref()
+   167	                .map(|review| Some(review.output.clone()))
+   168	                .unwrap_or_else(|| base.output.clone())
+   169	        });
+   170	    let error_summary = auto_review
+   171	        .as_ref()
+   172	        .map(|review| review.summary.clone())
+   173	        .or(base.error_summary);
+   174	    ToolRowRenderModel {
+   175	        variant: base.variant,
+   176	        tool_name: Some(tool_name.to_string()),
+   177	        title: tr(t, &base.title_key),
+   178	        summary,
+   179	        summary_suffix: None,
+   180	        body_raw,
+   181	        output,
+   182	        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+   183	        error_summary,
+   184	        terminal,
+   185	        diff,
+   186	        read,
+   187	        image,
+   188	        search,
+   189	        web,
+   190	        details,
+   191	        state: ask.as_ref().map_or(generic_state, |ask| ask.state),
+   192	        file_path: base.file_path,
+   193	        file_path_line: None,
+   194	        file_targets: base.file_targets,
+   195	        href: web_fetch_href(block),
+   196	        expanded,
+   197	    }
+   198	}
+   199	
+   200	/// Render one assembled block using native GPUI.
+   201	pub fn render_assembled_tool_row(
+   202	    block: &ToolCallBlock,
+   203	    tool_name: &str,
+   204	    session_cwd: Option<&str>,
+   205	    home: Option<&str>,
+   206	    locale: &str,
+   207	    expanded: bool,
+   208	    actions: &ToolRowActions,
+   209	    t: &TranslateFn<'_>,
+   210	    cx: &App,

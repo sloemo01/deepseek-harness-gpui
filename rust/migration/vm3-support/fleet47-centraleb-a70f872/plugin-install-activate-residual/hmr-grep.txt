@@ -1,0 +1,19 @@
+hmr factory/composition exact-candidate grep
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:263:        name: "@deepseek-ai/dsh-hmr",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/config-editor/src/units/u099a/mod.rs:3:use dsh_boot_hmr::units::u100a::{HMR_SERVICE, Hmr};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/config-editor/src/units/u099a/mod.rs:91:    pub fn with_hmr(document: PathBuf, profile: Arc<dyn LiveProfile>, hmr: Arc<Hmr>) -> Self {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/config-editor/src/units/u099a/mod.rs:277:            Editor::with_hmr(self.document.clone(), self.profile.clone(), hmr)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:171:    pub fn with_hmr(mut self, hmr: Arc<dyn PluginHmrFacade>) -> Self {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1902:/// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1914:impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1919:        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1925:                dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1928:                dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1934:                    dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1937:                    dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1940:                    dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2170:            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2184:            manager = manager.with_hmr(hmr);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2600:            .with_hmr(hmr.clone());
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2627:        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2651:        let manager = PluginManager::new(config).with_hmr(hmr.clone());

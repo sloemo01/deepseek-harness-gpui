@@ -1,0 +1,32 @@
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop_remote.rs
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/tool-bash/src/index.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/tool-bash/src/render.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/bash-local/src/index.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/shell-env/src/index.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/jobs/tool-jobs/src/index.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/jobs/jobs-local/src/index.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/subprocess/subprocess/src/types.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/subprocess/subprocess-local/src/spawn.ts
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deliver_settlement|attach_controller|SystemPrompt|handle_event|subscribe\(' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs | sed -n '1,180p'
+# exact command or logical extraction performed
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'process_group|pre_exec|CommandExt|setsid|start_kill|kill\(\)\.await|SIGTERM' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs | sed -n '1,120p'

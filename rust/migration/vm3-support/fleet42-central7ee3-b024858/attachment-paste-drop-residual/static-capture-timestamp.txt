@@ -1,0 +1,4 @@
+static_capture_time=2026-11-29T04:47:47Z
+candidate_object_type=commit
+rust_parent_checkout_head_not_product_evidence=57a22bc1c9747bb065bf72aa8a7435697f503641
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96

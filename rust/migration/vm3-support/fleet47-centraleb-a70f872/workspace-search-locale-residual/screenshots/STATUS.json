@@ -1,0 +1,5 @@
+{
+  "status": "not_captured",
+  "reason": "runtime lock continuously owned by other fleet47 lanes at atomic mkdir attempts; no GUI process launched, no screenshot legitimately available",
+  "recorded_at": "2026-11-29T07:04:15.355757+00:00"
+}

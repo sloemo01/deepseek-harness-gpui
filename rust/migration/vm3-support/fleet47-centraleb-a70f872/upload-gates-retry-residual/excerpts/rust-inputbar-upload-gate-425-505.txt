@@ -1,0 +1,81 @@
+425: pub fn draft_uploads_pending(
+426:     attachments: &[ComposerAttachment],
+427:     uploads: &DraftFileUploads,
+428: ) -> bool {
+429:     attachments.iter().any(|attachment| {
+430:         let upload = uploads.get(attachment.id());
+431:         if attachment.is_image() {
+432:             upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))
+433:         } else {
+434:             !matches!(upload, Some(DraftFileUpload::Ready { .. }))
+435:         }
+436:     })
+437: }
+438: 
+439: /// First failed draft upload in attachment order, matching the oracle's copy selection.
+440: pub fn first_failed_draft_upload<'a>(
+441:     attachments: &[ComposerAttachment],
+442:     uploads: &'a DraftFileUploads,
+443: ) -> Option<&'a DraftFileUpload> {
+444:     attachments
+445:         .iter()
+446:         .filter_map(|attachment| uploads.get(attachment.id()))
+447:         .find(|upload| matches!(upload, DraftFileUpload::Error { .. }))
+448: }
+449: 
+450: /// Exact localized explanation for Enter held by unfinished or failed uploads.
+451: pub fn uploads_held_text(
+452:     language: &str,
+453:     attachments: &[ComposerAttachment],
+454:     uploads: &DraftFileUploads,
+455:     limits: Option<ImageAttachmentLimits>,
+456: ) -> String {
+457:     let Some(DraftFileUpload::Error { reason, .. }) =
+458:         first_failed_draft_upload(attachments, uploads)
+459:     else {
+460:         return l10n::t(language, "file.stillUploading", &[]);
+461:     };
+462:     reason.as_deref().map_or_else(
+463:         || l10n::t(language, "file.uploadFailed", &[]),
+464:         |reason| attachment_error_text(language, reason, limits),
+465:     )
+466: }
+467: 
+468: /// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
+469: /// Menu/IME claiming happens earlier inside the editor and therefore is not a
+470: /// variant here.
+471: #[derive(Clone, Debug, PartialEq)]
+472: pub enum EnterSubmissionEffect {
+473:     Ignore,
+474:     SteerQueue,
+475:     UploadsHeld,
+476:     Submit { mode: InputSubmitMode },
+477: }
+478: 
+479: /// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+480: /// gate, empty-draft accelerated queue steering, pending-upload explanation,
+481: /// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+482: /// the input machine, whose frozen-slot rules reject them; the view must not
+483: /// pre-decide that machine concern.
+484: pub fn enter_submission_effect(
+485:     facts: &InputBarFacts,
+486:     decision: &InputBarDecision,
+487:     accelerated: bool,
+488: ) -> EnterSubmissionEffect {
+489:     if !decision.editable {
+490:         return EnterSubmissionEffect::Ignore;
+491:     }
+492:     if accelerated && decision.can_steer_queue {
+493:         return EnterSubmissionEffect::SteerQueue;
+494:     }
+495:     if facts.uploads_pending {
+496:         return EnterSubmissionEffect::UploadsHeld;
+497:     }
+498:     EnterSubmissionEffect::Submit {
+499:         mode: resolve_submit_mode(
+500:             facts.busy_enter,
+501:             facts.running,
+502:             accelerated,
+503:             decision.steering_available,
+504:         ),
+505:     }

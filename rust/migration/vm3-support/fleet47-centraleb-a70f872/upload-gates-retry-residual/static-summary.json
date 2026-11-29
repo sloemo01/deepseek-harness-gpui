@@ -1,0 +1,587 @@
+{
+  "defect_revalidation": {
+    "D1": true,
+    "D2": true,
+    "D3": true,
+    "D4": true,
+    "D5": true,
+    "D6": true,
+    "D7": true
+  },
+  "excerpts": [
+    "excerpts/rust-main-begin-submission-1885-1904.txt",
+    "excerpts/rust-main-composer-image-inline-2016-2040.txt",
+    "excerpts/rust-main-access-composer-facts-19185-19204.txt",
+    "excerpts/rust-main-intake-create-uploads-12278-12337.txt",
+    "excerpts/rust-main-release-after-admission-12669-12681.txt",
+    "excerpts/rust-main-acceptance-race-13678-13720.txt",
+    "excerpts/rust-service-uploadfor-470-505.txt",
+    "excerpts/rust-service-createdrafts-511-544.txt",
+    "excerpts/rust-service-dispose-686-702.txt",
+    "excerpts/rust-service-stale-progress-800-839.txt",
+    "excerpts/rust-service-current-settlement-877-890.txt",
+    "excerpts/rust-inputbar-denial-decision-235-251.txt",
+    "excerpts/rust-inputbar-intake-rejection-334-349.txt",
+    "excerpts/rust-inputbar-upload-gate-425-505.txt",
+    "excerpts/rust-upload-host-sessionkey-rollback-31-46.txt",
+    "excerpts/rust-upload-host-subagent-574-586.txt",
+    "excerpts/rust-upload-http-gates-80-108.txt",
+    "excerpts/oracle-inputbar-access-58-66.txt",
+    "excerpts/oracle-inputbar-intake-247-278.txt",
+    "excerpts/oracle-inputbar-submit-gate-376-407.txt",
+    "excerpts/oracle-service-send-ownership-248-320.txt",
+    "excerpts/oracle-service-dispose-194-205.txt",
+    "excerpts/oracle-service-progress-identity-384-396.txt",
+    "excerpts/oracle-apply-ordinary-526-529.txt",
+    "excerpts/oracle-upload-index-subagent-283-290.txt",
+    "excerpts/oracle-http-route-gates-23-35.txt",
+    "excerpts/oracle-http-route-no-store-65-70.txt"
+  ],
+  "oracle": {
+    "InputBar": {
+      "line_count": 606,
+      "needles": {
+        "const canAcceptDrop =": [
+          {
+            "line": 277,
+            "text": "const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined"
+          }
+        ],
+        "const cancelDenied = useAccess('session/cancel') === false": [
+          {
+            "line": 64,
+            "text": "const cancelDenied = useAccess('session/cancel') === false"
+          }
+        ],
+        "const promptDenied = useAccess('session/prompt') === false": [
+          {
+            "line": 63,
+            "text": "const promptDenied = useAccess('session/prompt') === false"
+          }
+        ],
+        "const uploadDenied = useAccess('fileUploads/upload') === false": [
+          {
+            "line": 65,
+            "text": "const uploadDenied = useAccess('fileUploads/upload') === false"
+          }
+        ],
+        "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+          {
+            "line": 248,
+            "text": "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)"
+          }
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    "apply": {
+      "line_count": 594,
+      "needles": {
+        "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null": [
+          {
+            "line": 527,
+            "text": "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null"
+          }
+        ],
+        "conversation.createDrafts(sessionId, uploads, ordinary)": [
+          {
+            "line": 528,
+            "text": "const drafts = conversation.createDrafts(sessionId, uploads, ordinary)"
+          }
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+    },
+    "checkout_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "generated_at": "2026-11-29T07:00:09.951381Z",
+    "http_route": {
+      "line_count": 86,
+      "needles": {
+        "'cache-control': 'no-store'": [
+          {
+            "line": 69,
+            "text": "'cache-control': 'no-store',"
+          }
+        ],
+        "application/octet-stream": [
+          {
+            "line": 28,
+            "text": "if (mediaType !== 'application/octet-stream') {"
+          },
+          {
+            "line": 29,
+            "text": "return new Response('content type must be application/octet-stream', { status: 415 })"
+          }
+        ],
+        "if (request.method !== 'POST')": [
+          {
+            "line": 24,
+            "text": "if (request.method !== 'POST') {"
+          }
+        ],
+        "url.searchParams.get('sessionId')": [
+          {
+            "line": 32,
+            "text": "const sessionId = url.searchParams.get('sessionId')"
+          }
+        ]
+      },
+      "path": "packages/client/file-upload/src/http-route.ts",
+      "sha256": "5388b212f564936918779e7ac67026c720eaf4c8d5d56841535aae6e34da316f"
+    },
+    "service": {
+      "line_count": 653,
+      "needles": {
+        "An image draft without an upload, such as a subagent continuation's, sends its bytes inline": [
+          {
+            "line": 262,
+            "text": "// An image draft without an upload, such as a subagent continuation's, sends its bytes inline."
+          }
+        ],
+        "await Promise.allSettled([...this.pendingFileUploads])": [
+          {
+            "line": 197,
+            "text": "await Promise.allSettled([...this.pendingFileUploads])"
+          }
+        ],
+        "createDrafts(sessionId: SessionId": [
+          {
+            "line": 335,
+            "text": "createDrafts(sessionId: SessionId, files: readonly File[], uploadImages: boolean): readonly ComposerAttachment[] {"
+          }
+        ],
+        "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return": [
+          {
+            "line": 395,
+            "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+          },
+          {
+            "line": 414,
+            "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+          },
+          {
+            "line": 430,
+            "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+          }
+        ],
+        "onRetire: (settlement) =>": [
+          {
+            "line": 297,
+            "text": "onRetire: (settlement) => {"
+          }
+        ],
+        "throw new Error('conversation.sendSession: one or more files have not finished uploading')": [
+          {
+            "line": 255,
+            "text": "throw new Error('conversation.sendSession: one or more files have not finished uploading')"
+          }
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+    },
+    "upload_index": {
+      "line_count": 342,
+      "needles": {
+        "private assertOrdinaryAgent": [
+          {
+            "line": 283,
+            "text": "private assertOrdinaryAgent(agent: Agent): void {"
+          }
+        ],
+        "private stage(agent: Agent": [
+          {
+            "line": 255,
+            "text": "private stage(agent: Agent, attachment: StagedAttachment): FileUploadReceiptId {"
+          }
+        ],
+        "subagent/attachment-invalid": [
+          {
+            "line": 286,
+            "text": "'subagent/attachment-invalid' as never,"
+          }
+        ]
+      },
+      "path": "packages/client/file-upload/src/index.ts",
+      "sha256": "11b62acb7be56ac85969c1c35f1f7701a4c4460233ede739fd03fa68ea6d3920"
+    }
+  },
+  "static": {
+    "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "file_comparison": {
+      "apply": {
+        "identical_to_fleet45": true,
+        "line_count_candidate": 726,
+        "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+        "sha256_candidate": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+        "sha256_fleet45": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+      },
+      "input_bar": {
+        "identical_to_fleet45": true,
+        "line_count_candidate": 1672,
+        "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "sha256_candidate": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+        "sha256_fleet45": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1"
+      },
+      "main": {
+        "identical_to_fleet45": false,
+        "line_count_candidate": 23210,
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "sha256_candidate": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+        "sha256_fleet45": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f"
+      },
+      "service": {
+        "identical_to_fleet45": true,
+        "line_count_candidate": 1085,
+        "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+        "sha256_candidate": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+        "sha256_fleet45": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b"
+      },
+      "upload_host": {
+        "identical_to_fleet45": true,
+        "line_count_candidate": 687,
+        "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+        "sha256_candidate": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107",
+        "sha256_fleet45": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107"
+      },
+      "upload_http": {
+        "identical_to_fleet45": true,
+        "line_count_candidate": 173,
+        "path": "rust/crates/client/file-upload/src/units/u167a/http.rs",
+        "sha256_candidate": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c",
+        "sha256_fleet45": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c"
+      }
+    },
+    "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+    "focused_conclusion": true,
+    "focused_main_function_comparison": {
+      "add_composer_draft_files": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "396d8494f77e63f25d3a495fc959be627d5adc2525773fb80cacea04335e7b75",
+        "sha256_old": "396d8494f77e63f25d3a495fc959be627d5adc2525773fb80cacea04335e7b75"
+      },
+      "begin_text_submission": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "16e17648da9a5b4e26965329871404ac5741f3c68256b02add479a28f8e341a6",
+        "sha256_old": "16e17648da9a5b4e26965329871404ac5741f3c68256b02add479a28f8e341a6"
+      },
+      "composer_attachments": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "1f26a3b69e93786c41a7b5a5ebed56e447e6a08cf07606da2a934af8caac5d82",
+        "sha256_old": "1f26a3b69e93786c41a7b5a5ebed56e447e6a08cf07606da2a934af8caac5d82"
+      },
+      "composer_is_continuable_subagent": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "28864f8aa04ef7ab9eec039a035c88aa6753aeb6e41066055490ce060411affd",
+        "sha256_old": "28864f8aa04ef7ab9eec039a035c88aa6753aeb6e41066055490ce060411affd"
+      },
+      "composer_prompt_parts": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "6b2e28230068a0f592ffecc34285a57b6c140d6844b2e6e381fabaa3f46fe47a",
+        "sha256_old": "6b2e28230068a0f592ffecc34285a57b6c140d6844b2e6e381fabaa3f46fe47a"
+      },
+      "ensure_composer_file_lifecycle": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "70373eec5b1e39f9c9efaed782212cd863e4d5114e8c0d713f8171abed1eda98",
+        "sha256_old": "70373eec5b1e39f9c9efaed782212cd863e4d5114e8c0d713f8171abed1eda98"
+      },
+      "pick_composer_files": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "bba39b39dfc14597c4060799811ed2bec8dbf4085fcf223de46d2bfa5449bcc0",
+        "sha256_old": "bba39b39dfc14597c4060799811ed2bec8dbf4085fcf223de46d2bfa5449bcc0"
+      },
+      "pump_composer_uploads": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "aaa9cb1a6bacbba6982414a6fb490107cf1ce94486e9a5ac6f89739718f8c90f",
+        "sha256_old": "aaa9cb1a6bacbba6982414a6fb490107cf1ce94486e9a5ac6f89739718f8c90f"
+      },
+      "refresh_composer_access": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "974171955fde56c9f372bbde5d984dddaadc9c2457fa266636f653ea87aa2a71",
+        "sha256_old": "974171955fde56c9f372bbde5d984dddaadc9c2457fa266636f653ea87aa2a71"
+      },
+      "remove_composer_attachment": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "40b9459cfcc927db2e07e43b9c0aa64fedd163590a7cfe3f5bab9c12ad0bb079",
+        "sha256_old": "40b9459cfcc927db2e07e43b9c0aa64fedd163590a7cfe3f5bab9c12ad0bb079"
+      },
+      "retry_composer_upload": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "a11b68952f2b6f41141f8ad58da2246dbc625296a491ea8d8ca0f1de2f3c3b06",
+        "sha256_old": "a11b68952f2b6f41141f8ad58da2246dbc625296a491ea8d8ca0f1de2f3c3b06"
+      },
+      "submit_composer": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "4f7f988994dbeff85355a46e89a6a8bd9262f61725b63e2ab3a29e1417c29f01",
+        "sha256_old": "4f7f988994dbeff85355a46e89a6a8bd9262f61725b63e2ab3a29e1417c29f01"
+      },
+      "submit_composer_admission": {
+        "identical": true,
+        "present_candidate": true,
+        "present_old": true,
+        "sha256_candidate": "f46ed98c4c65e2be100346dd4e45d5671aeca51725ae69f203dc0e29b5034a2c",
+        "sha256_old": "f46ed98c4c65e2be100346dd4e45d5671aeca51725ae69f203dc0e29b5034a2c"
+      }
+    },
+    "generated_at": "2026-11-29T07:00:09.911123Z",
+    "needle_hits": {
+      "input_bar": {
+        "EnterSubmissionEffect::UploadsHeld": [
+          {
+            "line": 496,
+            "text": "return EnterSubmissionEffect::UploadsHeld;"
+          },
+          {
+            "line": 646,
+            "text": "EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld("
+          },
+          {
+            "line": 1402,
+            "text": "EnterSubmissionEffect::UploadsHeld"
+          },
+          {
+            "line": 1498,
+            "text": "assert_eq!(effect(&f, false), EnterSubmissionEffect::UploadsHeld);"
+          }
+        ],
+        "can_accept_drop: !facts.upload_denied": [
+          {
+            "line": 246,
+            "text": "can_accept_drop: !facts.upload_denied"
+          }
+        ],
+        "continuable_child: bool": [
+          {
+            "line": 340,
+            "text": "continuable_child: bool,"
+          }
+        ],
+        "facts.cancel_denied": [
+          {
+            "line": 192,
+            "text": "facts.cancel_denied"
+          },
+          {
+            "line": 242,
+            "text": "facts.cancel_denied"
+          },
+          {
+            "line": 1194,
+            "text": "if decision.interruptible && !facts.cancel_denied {"
+          }
+        ],
+        "facts.prompt_denied": [
+          {
+            "line": 244,
+            "text": "facts.prompt_denied"
+          }
+        ],
+        "if continuable_child": [
+          {
+            "line": 343,
+            "text": "if continuable_child"
+          }
+        ],
+        "upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))": [
+          {
+            "line": 432,
+            "text": "upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))"
+          }
+        ]
+      },
+      "main": {
+        "cancel_denied: false": [
+          {
+            "line": 19199,
+            "text": "cancel_denied: false,"
+          }
+        ],
+        "composer_upload_denied || self.composer_controller.is_none": [
+          {
+            "line": 12335,
+            "text": "if self.composer_upload_denied || self.composer_controller.is_none() {"
+          }
+        ],
+        "create_drafts(&session_id, &files, true)": [
+          {
+            "line": 12324,
+            "text": "let created = controller.create_drafts(&session_id, &files, true);"
+          }
+        ],
+        "fileUploads/upload": [
+          {
+            "line": 1434,
+            "text": "\"fileUploads/upload\","
+          },
+          {
+            "line": 12192,
+            "text": "let access = self.remote_access_state.global(\"fileUploads/upload\").get();"
+          }
+        ],
+        "on_retire: None": [
+          {
+            "line": 1902,
+            "text": "on_retire: None,"
+          }
+        ],
+        "prompt_denied: false": [
+          {
+            "line": 19198,
+            "text": "prompt_denied: false,"
+          }
+        ],
+        "release_composer_attachment_ids(&submitted_attachment_ids)": [
+          {
+            "line": 12679,
+            "text": "this.release_composer_attachment_ids(&submitted_attachment_ids);"
+          }
+        ],
+        "self.composer_is_continuable_subagent(cx)": [
+          {
+            "line": 12309,
+            "text": "self.composer_is_continuable_subagent(cx),"
+          }
+        ]
+      },
+      "service": {
+        ".and_then(DraftFileUpload::ready_receipt)": [
+          {
+            "line": 486,
+            "text": ".and_then(DraftFileUpload::ready_receipt)"
+          }
+        ],
+        "ComposerAttachment::Image(_) => upload_images": [
+          {
+            "line": 535,
+            "text": "ComposerAttachment::Image(_) => upload_images,"
+          }
+        ],
+        "current.same_token(&task.cancellation)": [
+          {
+            "line": 808,
+            "text": ".is_some_and(|current| current.same_token(&task.cancellation));"
+          },
+          {
+            "line": 882,
+            "text": ".is_some_and(|current| current.same_token(&task.cancellation));"
+          }
+        ],
+        "let encoded = encode_image(&image.file)?;": [
+          {
+            "line": 492,
+            "text": "let encoded = encode_image(&image.file)?;"
+          }
+        ],
+        "pub fn create_drafts": [
+          {
+            "line": 511,
+            "text": "pub fn create_drafts("
+          }
+        ],
+        "pub fn dispose(&self)": [
+          {
+            "line": 687,
+            "text": "pub fn dispose(&self) {"
+          }
+        ],
+        "uploads.contains_key(&progress_id)": [
+          {
+            "line": 832,
+            "text": "if uploads.contains_key(&progress_id) {"
+          }
+        ]
+      },
+      "upload_host": {
+        "fn rollback(&mut self)": [
+          {
+            "line": 204,
+            "text": "fn rollback(&mut self) {"
+          }
+        ],
+        "pub struct SessionKey": [
+          {
+            "line": 33,
+            "text": "pub struct SessionKey(pub String);"
+          }
+        ],
+        "read_at_most(request.data, limit": [
+          {
+            "line": 359,
+            "text": "let data = read_at_most(request.data, limit, signal.clone()).await?;"
+          }
+        ],
+        "subagent/attachment-invalid": [
+          {
+            "line": 579,
+            "text": "\"subagent/attachment-invalid\","
+          }
+        ]
+      },
+      "upload_http": {
+        "\"allow\".to_owned(), \"POST\"": [
+          {
+            "line": 84,
+            "text": ".insert(\"allow\".to_owned(), \"POST\".to_owned());"
+          }
+        ],
+        "\"cache-control\".to_owned(), \"no-store\"": [
+          {
+            "line": 167,
+            "text": "headers.insert(\"cache-control\".to_owned(), \"no-store\".to_owned());"
+          }
+        ],
+        "application/octet-stream": [
+          {
+            "line": 93,
+            "text": "if media_type.as_deref() != Some(\"application/octet-stream\") {"
+          },
+          {
+            "line": 94,
+            "text": "return UploadHttpResponse::text(415, \"content type must be application/octet-stream\");"
+          }
+        ],
+        "if request.method != \"POST\"": [
+          {
+            "line": 80,
+            "text": "if request.method != \"POST\" {"
+          }
+        ],
+        "query_value(\"sessionId\")": [
+          {
+            "line": 104,
+            "text": "let Some(session_id) = query_value(\"sessionId\").filter(|value| !value.is_empty()) else {"
+          }
+        ]
+      }
+    },
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "source_method": "git show exact commit; no mutable checkout source used"
+  }
+}

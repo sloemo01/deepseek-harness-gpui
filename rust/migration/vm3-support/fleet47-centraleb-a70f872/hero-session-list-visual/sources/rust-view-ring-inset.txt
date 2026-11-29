@@ -1,0 +1,6 @@
+# rust candidate rust/crates/client/ui-workspace/src/units/u165c/view.rs:3140-3144
+  3140	/// The focus ring clips inside animated/rounded containers (`.iconButton`
+  3141	/// keeps its ring inside): the sidebar row padding compensates the ring width.
+  3142	pub(crate) fn view_ring_inset() -> f32 {
+  3143	    dsh_ui_prelude::metrics::focus::RING_WIDTH
+  3144	}

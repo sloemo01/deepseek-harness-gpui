@@ -1,0 +1,315 @@
+{
+ "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T07:02:11.585694+00:00",
+ "defect_count": 13,
+ "defects": [
+  {
+   "id": "F47-SCE-D1",
+   "severity": "high",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "chat-effects",
+   "title": "Transcript view setting still has no production GPUI transcript effect",
+   "reproduction": "Set Work details to Verbose or Compact, then inspect a session with completed process rows; grouping/filtering does not change because production filtering never reads transcriptView.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-45",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:25-53,80-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7480-7500 (values reach only the settings row)",
+    "rust/apps/dsh-gpui/src/main.rs:19894-19950 and 20193-20228 (production filtering/open state derives only latest completed turn/manual toggles)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D2",
+   "severity": "high",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "chat-effects",
+   "title": "Collapse timing setting still has no production GPUI transcript effect",
+   "reproduction": "Set When to collapse work details to On next input, complete a turn and send another prompt; production filtering has no collapseTiming input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:52-55",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:11-14,56-85",
+    "packages/client/ui-chat/src/client/apply.ts:190-195"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7485-7499 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19894-19950,20193-20228"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D3",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "chat-effects",
+   "title": "Folded replies setting still has no production GPUI transcript effect",
+   "reproduction": "Set Replies after collapse to Final reply only, then collapse a multi-reply turn; production filtering has no foldedReplies input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:62-65",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:13-14,56-85"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7490-7499 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19894-19950,20193-20228"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D4",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "appearance-effects",
+   "title": "Content font size still does not resize primary chat user/assistant Markdown rows",
+   "reproduction": "Move Content font size between extremes and inspect ordinary user/assistant rows; their primary text remains hardcoded 14px.",
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:81-96",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:90-104",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css:12"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1870-1880 (user bubble fixed 14/22)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1925 (assistant fixed 14/24)",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:849-870 (body/table fixed sizes)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D5",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "appearance-effects",
+   "title": "Code font size and code font family still do not affect primitive Markdown code",
+   "reproduction": "Change Code font or Code font size and inspect fenced or inline code in assistant Markdown; the primitive renderer remains hardcoded to monospace and 12/13px.",
+   "oracle_refs": [
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:174-182",
+    "packages/client/ui-layout/src/client/theme-presenter.ts:89-95"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:416-432 (production adapter delegates to primitive renderer)",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:516-524,573-581,875-882 (hardcoded monospace and sizes)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D6",
+   "severity": "low",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "appearance-effects",
+   "title": "Comma-separated font fallback lists are collapsed to the first family",
+   "reproduction": "Enter a comma-separated font fallback list in Appearance settings; GPUI keeps only the first family instead of the oracle complete list.",
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:92-95 (publishes the complete font list)"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7791-7804 (configured_family uses split comma then next)",
+    "rust/apps/dsh-gpui/src/main.rs:7806-7823"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D7",
+   "severity": "high",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "chat-effects",
+   "title": "Link opening setting still does not control assistant Markdown links; production rows pass no click handler",
+   "reproduction": "Set Link opening to Sidebar or New tab and click an assistant Markdown link; production assistant rows pass None, so no setting-controlled handler reaches the renderer.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/apply.ts:300-305"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18319-18349 (settings row only)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1925 (markdown_document(text, None, cx))",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:416-432"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D8",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "settings-persistence",
+   "title": "Transcript, link-opening, performance, and Enter settings still do not publish oracle-optimistic shared values when clicked",
+   "reproduction": "Click a transcript/link/performance/Enter preference and immediately inspect dependent UI before the Host echo; dependent UI reads authoritative settings_values while click handlers only spawn persistence or row-local state.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-65",
+    "packages/client/ui-chat/src/client/performance-usage.ts:29-32",
+    "packages/client/ui-chat/src/client/apply.ts:180-185",
+    "packages/client/ui-conversation/src/client/input/submission-policy.ts:71-73"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5826-5845 (transcript callback only spawns RPC)",
+    "rust/apps/dsh-gpui/src/main.rs:18319-18391 (link/performance cycle persists without local settings_values update)",
+    "rust/apps/dsh-gpui/src/main.rs:13623-13630 and 19195 (composer reads authoritative settings value)",
+    "rust/apps/dsh-gpui/src/main.rs:6601-6616 (new echo-time row sync only; not optimistic shared publication)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ],
+   "analysis_note": "fleet45 logic remains, although centraleb added accepted-namespace echo synchronization for the Enter row."
+  },
+  {
+   "id": "F47-SCE-D9",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "settings-persistence",
+   "title": "Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "reproduction": "Change transcript or Enter behavior; their direct settings/mutate calls carry only ns/ops even though the wire projection and oracle support expectedRevision.",
+   "oracle_refs": [
+    "packages/client/ui-settings/src/client/config-form.ts:129-134"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5837-5844",
+    "rust/apps/dsh-gpui/src/main.rs:5857-5864",
+    "rust/apps/dsh-gpui/src/main.rs:3439-3447 (wire projection can carry expectedRevision, but these callers omit it)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D10",
+   "severity": "high",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "permission-popovers",
+   "title": "Slash /permission popupSelect command surface is absent from the GPUI shell",
+   "reproduction": "Type /permission in the composer; no popupSelect permission surface exists because exact-candidate grep finds no popupSelect/command.decorate integration.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/index.ts:186-201"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/Cargo.toml (no command UI decoration dependency added)",
+    "rust/apps/dsh-gpui/src/main.rs:19180-19210 (generic composer construction; no permission popupSelect surface)",
+    "static/fleet45-to-candidate-scope-diff.txt (empty exact-candidate grep)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D11",
+   "severity": "medium",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "permission-popovers",
+   "title": "Risk confirmation is modal-like but still lacks oracle modal focus semantics",
+   "reproduction": "Open Full access confirmation and use Tab/Shift-Tab/Escape; no oracle-equivalent autofocus, focus containment, or restoration exists.",
+   "oracle_refs": [
+    "packages/client/ui-primitives/src/useModalLayer.ts:62-110",
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:195-209"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:174-220 (actions/focus shell only)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799 (mask/dialog but no autofocus/containment/restoration layer)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D12",
+   "severity": "low",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "permission-popovers",
+   "title": "Compact narrow-composer permission mode is still never enabled",
+   "reproduction": "Narrow the composer below the oracle collapse width; the GPUI permission trigger remains non-compact because compact is hardcoded false.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:75-91 (@container max-width 460 hides label only when a mode glyph exists)",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:273-286 (row is inline-size container)"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5900-5909 and 6732 (compact: false)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-432 (compact rendering exists but is unreachable)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  },
+  {
+   "id": "F47-SCE-D13",
+   "severity": "low",
+   "status": "open",
+   "fleet45_overlap": "residual: same scope re-inspected at exact candidate; no fixing change landed",
+   "area": "permission-popovers",
+   "title": "Settings permission errors are appended below the row instead of replacing the row description in-place",
+   "reproduction": "Force a permission catalog/descriptor error; GPUI appends a separate line below the row rather than replacing the description in-place.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-72 (state.error ?? description inside the row)"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18113-18151 (row then separate error child)"
+   ],
+   "evidence": [
+    "excerpts/candidate-key-excerpts.txt",
+    "excerpts/oracle-key-excerpts.txt",
+    "static/relevant-file-blob-equality.json",
+    "static/fleet45-to-candidate-scope-diff.txt"
+   ]
+  }
+ ],
+ "fixed_fleet45_defects": [],
+ "copy_order_status": "pass: fresh mechanical locale comparisons all zero-diff and row order matches oracle slot order"
+}

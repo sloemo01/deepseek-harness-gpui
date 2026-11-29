@@ -1,0 +1,216 @@
+{
+  "lane": "slash-catalog-residual",
+  "generated_at": "2026-11-29T07:03:43.202883Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "facts": {
+    "hardcoded_file_row": true,
+    "file_definition_absent": true,
+    "model_row_synthesis_absent_in_main": true,
+    "model_only_ordering_literal": true,
+    "popup_controller_not_in_apps": true,
+    "menu_pick_file_hardcoded": true,
+    "menu_pick_exact_builtin_names": true,
+    "commands_cache_returns_existing": true,
+    "commands_error_inserts_empty": true,
+    "skills_cache_returns_existing": true,
+    "skills_error_defaulted": true,
+    "no_catalog_invalidation_events_in_main": true,
+    "no_catalog_remove_or_clear_in_main": true,
+    "skills_merged_into_command_vector": true,
+    "same_name_skill_skipped": true,
+    "fuzzy_textsearch_production": true,
+    "u078a_byte_identical_to_fleet45": true,
+    "icons_exact_name_match": true,
+    "permission_shield_outline": true,
+    "no_file_or_model_icon_branch_in_main_glyph": true,
+    "trigger_plain_at_composer": true,
+    "toggle_plain": true,
+    "blocked_hardcoded_false": true,
+    "machine_busy_separate_from_locked": true,
+    "overlay_gated_by_locked_only": true,
+    "plus_mutates_draft": true,
+    "aggregate_loading_or": true,
+    "aggregate_skeleton_when_rows_empty": true,
+    "u141_frozen_support_exists": true,
+    "u141_independent_generation_core_exists": true,
+    "u144_canonical_support_exists": true,
+    "u144_icon_support_includes_file_model_permission": true,
+    "u144_popup_controller_exists": true,
+    "u144_directory_invalidation_exists": true,
+    "u142_model_popup_behavior_exists": true
+  },
+  "line_references": {
+    "main_cache_commands": 12402,
+    "main_cache_commands_error_insert": 12429,
+    "main_cache_skills": 12442,
+    "main_cache_skills_default": 12463,
+    "main_menu_pick": 12787,
+    "main_menu_overlay": 13314,
+    "main_file_row": 13331,
+    "main_exact_face_match": 13344,
+    "main_textsearch": 13375,
+    "main_ordering": 13384,
+    "main_icons": 13455,
+    "main_plus": 13829,
+    "main_trigger_plain": 18966,
+    "main_slash_open_cache_gate": 18992,
+    "main_blocked_false": 19174,
+    "main_skill_merge": 19252,
+    "main_render_slot": 19303,
+    "u141_guardtier": 46,
+    "u141_detect": 472,
+    "u141_menu_reduce": 591,
+    "u144_surface_canonical": 66,
+    "u144_surface_candidates": 242,
+    "u144_catalog_icons": 132,
+    "u144_directory_invalidate": 103,
+    "u144_popup_filter": 237,
+    "u144_popup_controller": 269,
+    "u142_model_popup": 1773,
+    "u119c_busy": 163,
+    "u119c_overlay": 896,
+    "u078a_alignment": 144
+  },
+  "function_continuity": [
+    {
+      "function": "fn ensure_command_catalog",
+      "identical_bytes": true,
+      "fleet45_sha256": "fe56b2034bb28f9ba1bda7980e4c4a11b3ac9ad22c17747ecc32af2dd20162e7",
+      "candidate_sha256": "fe56b2034bb28f9ba1bda7980e4c4a11b3ac9ad22c17747ecc32af2dd20162e7",
+      "fleet45_start_line": 12126,
+      "candidate_start_line": 12402,
+      "bytes": 1571
+    },
+    {
+      "function": "fn ensure_skill_catalog",
+      "identical_bytes": true,
+      "fleet45_sha256": "6af344926099393bcad07e9cd4addc1b9344c2233e061582f3bee05355d01407",
+      "candidate_sha256": "6af344926099393bcad07e9cd4addc1b9344c2233e061582f3bee05355d01407",
+      "fleet45_start_line": 12166,
+      "candidate_start_line": 12442,
+      "bytes": 1150
+    },
+    {
+      "function": "fn pick_command_candidate",
+      "identical_bytes": true,
+      "fleet45_sha256": "68ca7d792621b4e5d9c714bbe88e53a3826f23ce5cf6c05572f0e6df2d609bbe",
+      "candidate_sha256": "68ca7d792621b4e5d9c714bbe88e53a3826f23ce5cf6c05572f0e6df2d609bbe",
+      "fleet45_start_line": 12511,
+      "candidate_start_line": 12787,
+      "bytes": 1076
+    },
+    {
+      "function": "fn command_menu_overlay",
+      "identical_bytes": true,
+      "fleet45_sha256": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d",
+      "candidate_sha256": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d",
+      "fleet45_start_line": 13038,
+      "candidate_start_line": 13314,
+      "bytes": 9488
+    },
+    {
+      "function": "fn toggle_composer_command_menu",
+      "identical_bytes": true,
+      "fleet45_sha256": "26862093aecd321fd42f86890655964a034a7b1894151e657990a6b054920349",
+      "candidate_sha256": "26862093aecd321fd42f86890655964a034a7b1894151e657990a6b054920349",
+      "fleet45_start_line": 13553,
+      "candidate_start_line": 13829,
+      "bytes": 1034
+    }
+  ],
+  "textsearch_comparison": {
+    "mismatchCount": 1,
+    "first": {
+      "query": "mdl",
+      "oracle": [
+        "model",
+        "big-model",
+        "model-list",
+        "mxoxdxexl"
+      ],
+      "rust": [
+        "model-list",
+        "model",
+        "big-model",
+        "mxoxdxexl"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "check": "exact candidate authority",
+      "pass": true,
+      "evidence": "all Rust facts read through git show at exact a70f8725f89a66a9ba425bb05e98adaf4003fe28"
+    },
+    {
+      "check": "slash catalog product functions byte-identical to fleet45",
+      "pass": true,
+      "evidence": "ensure_command_catalog, ensure_skill_catalog, pick_command_candidate, command_menu_overlay, toggle_composer_command_menu"
+    },
+    {
+      "check": "client contribution production semantics absent",
+      "pass": true,
+      "evidence": "hard-coded file row; no model row synthesis"
+    },
+    {
+      "check": "popupSelect production wiring absent",
+      "pass": true,
+      "evidence": "PopupSelectController is absent from apps; see exact-source-grep.txt"
+    },
+    {
+      "check": "canonical presentation exact-name residual",
+      "pass": true,
+      "evidence": "definitionId resolver exists but menu face/icons/claims key exact names"
+    },
+    {
+      "check": "stale failure cache semantics residual",
+      "pass": true,
+      "evidence": "fetch-once plus permanent empty-on-error"
+    },
+    {
+      "check": "skill grouping/duplicates residual",
+      "pass": true,
+      "evidence": "skills appended into command vector and duplicate names skipped"
+    },
+    {
+      "check": "fuzzy mismatch residual",
+      "pass": true,
+      "evidence": "u078a unchanged; mdl mismatch oracle=['model', 'big-model', 'model-list', 'mxoxdxexl'] rust=['model-list', 'model', 'big-model', 'mxoxdxexl']"
+    },
+    {
+      "check": "icon mismatch residual",
+      "pass": true,
+      "evidence": "permission shield, no file/model glyph in production renderer"
+    },
+    {
+      "check": "frozen/blocked handling residual",
+      "pass": true,
+      "evidence": "Plain guard, blocked false, machine-busy does not suppress overlay"
+    },
+    {
+      "check": "plus launcher mutation residual",
+      "pass": true,
+      "evidence": "launcher appends slash into draft"
+    },
+    {
+      "check": "independent loading residual",
+      "pass": true,
+      "evidence": "aggregate OR loading and merged rows"
+    },
+    {
+      "check": "support cores exist but are unwired",
+      "pass": true,
+      "evidence": "wave26 support units exist; exact grep finds no production app wiring"
+    }
+  ],
+  "source_sha256": {
+    "rust/apps/dsh-gpui/src/main.rs": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+    "rust/crates/client/ui-commands/src/units/u144b/mod.rs": "cdaf10fe9ca426cd0a6edc0d63f7290b2b73b1bc67a5b60ed8093d85f984aff6",
+    "rust/crates/client/ui-commands/src/units/u144b/surface.rs": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+    "rust/crates/util/text-search/src/units/u078a/mod.rs": "26ff4699acc3e99e2075e8e9f7b3ecfb1129167f7202e160beeee07b6bcfd964"
+  },
+  "all_mechanical_checks_pass": true
+}

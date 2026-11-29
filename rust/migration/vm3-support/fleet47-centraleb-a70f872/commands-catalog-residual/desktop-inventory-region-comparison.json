@@ -1,0 +1,8 @@
+{
+  "file": "rust/apps/dsh/src/desktop_remote.rs",
+  "needle": "let dispatcher_unary_endpoints = dispatcher.unary_endpoints();",
+  "lines_from_needle": 50,
+  "byte_identical_to_fleet45": true,
+  "current_sha256": "14ff8405fbecd51f462a3518d9af0bd43cb1b73547ede311ae0cba2b744b0b32",
+  "fleet45_sha256": "14ff8405fbecd51f462a3518d9af0bd43cb1b73547ede311ae0cba2b744b0b32"
+}

@@ -1,0 +1,5 @@
+cmd: git grep -n workingDirectory\|working_directory a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src
+returncode: 1
+stdout:
+
+stderr:

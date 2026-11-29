@@ -1,0 +1,5 @@
+path=/Users/devin/dsh-fleet47-runtime/dsh-gpui
+size=59187744
+mtime_epoch=1795935286.0460305
+mtime_local=2026-11-28T22:54:46.046031
+verified_at=2026-11-29T06:58:54.626525Z

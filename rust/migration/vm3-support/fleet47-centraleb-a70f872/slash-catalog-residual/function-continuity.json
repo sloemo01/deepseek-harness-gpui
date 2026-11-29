@@ -1,0 +1,52 @@
+{
+  "generated_at": "2026-11-29T06:58:12.707960Z",
+  "old_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "functions": [
+    {
+      "function": "fn ensure_command_catalog",
+      "identical_bytes": true,
+      "fleet45_sha256": "fe56b2034bb28f9ba1bda7980e4c4a11b3ac9ad22c17747ecc32af2dd20162e7",
+      "candidate_sha256": "fe56b2034bb28f9ba1bda7980e4c4a11b3ac9ad22c17747ecc32af2dd20162e7",
+      "fleet45_start_line": 12126,
+      "candidate_start_line": 12402,
+      "bytes": 1571
+    },
+    {
+      "function": "fn ensure_skill_catalog",
+      "identical_bytes": true,
+      "fleet45_sha256": "6af344926099393bcad07e9cd4addc1b9344c2233e061582f3bee05355d01407",
+      "candidate_sha256": "6af344926099393bcad07e9cd4addc1b9344c2233e061582f3bee05355d01407",
+      "fleet45_start_line": 12166,
+      "candidate_start_line": 12442,
+      "bytes": 1150
+    },
+    {
+      "function": "fn pick_command_candidate",
+      "identical_bytes": true,
+      "fleet45_sha256": "68ca7d792621b4e5d9c714bbe88e53a3826f23ce5cf6c05572f0e6df2d609bbe",
+      "candidate_sha256": "68ca7d792621b4e5d9c714bbe88e53a3826f23ce5cf6c05572f0e6df2d609bbe",
+      "fleet45_start_line": 12511,
+      "candidate_start_line": 12787,
+      "bytes": 1076
+    },
+    {
+      "function": "fn command_menu_overlay",
+      "identical_bytes": true,
+      "fleet45_sha256": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d",
+      "candidate_sha256": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d",
+      "fleet45_start_line": 13038,
+      "candidate_start_line": 13314,
+      "bytes": 9488
+    },
+    {
+      "function": "fn toggle_composer_command_menu",
+      "identical_bytes": true,
+      "fleet45_sha256": "26862093aecd321fd42f86890655964a034a7b1894151e657990a6b054920349",
+      "candidate_sha256": "26862093aecd321fd42f86890655964a034a7b1894151e657990a6b054920349",
+      "fleet45_start_line": 13553,
+      "candidate_start_line": 13829,
+      "bytes": 1034
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+  1534	  it('restores a persisted subagent address without a parent catalog', () => {
+  1535	    const address: SubagentAddress = {
+  1536	      parentSessionId: sid('parent'),
+  1537	      childSessionId: sid('child'),
+  1538	      mode: 'continuable',
+  1539	    }
+  1540	    persistSelection({ sessionId: address.childSessionId, subagentAddress: address })
+  1541	
+  1542	    const b = bench({
+  1543	      workspaces: workspaceState(),
+  1544	      sessions: sessionState(),
+  1545	    })
+  1546	
+  1547	    expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(address, { source: 'mainView', facets: { conversation: true } })
+  1548	    expect(b.sessions.refreshProjections).not.toHaveBeenCalled()

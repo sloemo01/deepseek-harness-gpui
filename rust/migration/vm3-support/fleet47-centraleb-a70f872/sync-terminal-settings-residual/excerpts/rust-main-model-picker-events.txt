@@ -1,0 +1,23 @@
+  5908	                cx,
+  5909	            )
+  5910	        });
+  5911	        let permission_session_events =
+  5912	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+  5913	                this.select_session_permission_preset(mutation.clone(), cx);
+  5914	            });
+  5915	
+  5916	        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
+  5917	        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+  5918	            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+  5919	            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+  5920	        });
+  5921	
+  5922	        let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
+  5923	        let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
+  5924	            desktop_channel_path.clone(),
+  5925	            settings_shell::DesktopUpdateChannel::Nightly,
+  5926	        ));
+  5927	        let channel_carrier: Rc<dyn DesktopChannelBridge> = desktop_channel_bridge.clone();
+  5928	        let initial_channel = desktop_channel_bridge.state();
+  5929	        let mut initial_update = DesktopUpdatePresentation::idle();
+  5930	        initial_update.configuration_error = initial_channel.error;

@@ -1,0 +1,31 @@
+  1700	        expect(await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).count()).toBe(0)
+  1701	
+  1702	        await wheelTranscript(world.page, -1_200)
+  1703	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).waitFor({ timeout: 10_000 })
+  1704	        const awayAnchor = await visibleFlowAnchor(world.page)
+  1705	        const chunksBeforeRelease = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1706	        await writeFile(releasePath, 'release\n')
+  1707	        released = true
+  1708	        await expect.poll(
+  1709	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1710	          { timeout: 15_000 },
+  1711	        ).toBeGreaterThan(chunksBeforeRelease + 5)
+  1712	        await nextPaint(world.page)
+  1713	        // The loop appends tool/result before starting the next model request;
+  1714	        // these synchronous Host listeners therefore observe it before later chunks.
+  1715	        expect(world.events.some(event => event.type === 'tool/result')).toBe(true)
+  1716	        expect(Math.abs((await flowTop(world.page, awayAnchor.key)) - awayAnchor.top))
+  1717	          .toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+  1718	
+  1719	        const chunksAtRepin = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1720	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).click()
+  1721	        await expect.poll(
+  1722	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1723	          { timeout: 15_000 },
+  1724	        ).toBeGreaterThan(chunksAtRepin + 5)
+  1725	        await nextPaint(world.page)
+  1726	        expect(Math.abs((await scrollGeometry(world.page)).distanceFromBottom)).toBeLessThanOrEqual(1)
+  1727	      } finally {
+  1728	        if (!released) await writeFile(releasePath, 'release\n').catch(() => {})
+  1729	      }
+  1730	

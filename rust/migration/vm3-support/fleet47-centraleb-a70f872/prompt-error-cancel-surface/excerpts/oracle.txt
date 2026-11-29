@@ -1,0 +1,366 @@
+### oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+### packages/api/session-controller/src/client/sessions/session.ts
+   255	      placement, accepted: false, onAccept: input.onAccept, onRetire: input.onRetire, retiring: false,
+   256	    })
+   257	    return { requestId, abandon: () => { this.retireFailedSubmission(requestId) } }
+   258	  }
+   259	
+   260	  /**
+   261	   * Send (queue/steer passed through 1:1); failures land in the snapshot's
+   262	   * promptError. The Host can hold the prompt at its admission stage, so the
+   263	   * call can stay open; the echo appears and the blank → engaging edge flips
+   264	   * only once the Host accepts the prompt.
+   265	   * @param content - text, browser-owned temporary image uploads, and staged-file receipts.
+   266	   * @param mode - queue appends after the current turn; steer interrupts it.
+   267	   * @param signal - optional caller cancellation for the complete admission round-trip.
+   268	   * @param requestId - identity from {@link beginSubmission}; a failed identified prompt retires its echo.
+   269	   * @returns the prompt result (also mirrored into promptError on failure).
+   270	   */
+   271	  async prompt(
+   272	    content: PromptContentPart[],
+   273	    mode: 'queue' | 'steer',
+   274	    signal?: AbortSignal,
+   275	    requestId?: SessionRequestId,
+   276	  ): Promise<RemoteResult<{ accepted: true }>> {
+   277	    this.promptError = null
+   278	    this.lastAgentError = null
+   279	    // Before the first await, so a turn observed ahead of the receipt clears it.
+   280	    const firstPrompt = this.blankBit && !this.firstPromptPendingTurn
+   281	    if (firstPrompt) this.firstPromptPendingTurn = true
+   282	    let result: RemoteResult<{ accepted: true }>
+   283	    if (this.address === undefined) {
+   284	      const clientTimeZone = resolvedClientTimeZone()
+   285	      result = await this.remote.session.prompt({
+   286	        requestId: requestId ?? randomUUID() as SessionRequestId,
+   287	        sessionId: this.sessionId,
+   288	        mode,
+   289	        content,
+   290	        clientTimeZone,
+   291	      }, signal)
+   292	    } else if (content.some(part => part.type === 'file')) {
+   293	      result = {
+   294	        ok: false,
+   295	        error: new RemoteError(
+   296	          'subagent/attachment-invalid',
+   297	          'subagent continuation does not accept files',
+   298	          { reason: 'SUBAGENT_FILE_UNSUPPORTED' },
+   299	        ),
+   300	      }
+   301	    } else {
+   302	      // The preceding branch rejects file parts before the narrower subagent
+   303	      // wire type is used; this array is not filtered or reordered.
+   304	      const routedContent = content as Exclude<PromptContentPart, { readonly type: 'file' }>[]
+   305	      const routed = await this.remote.subagents.prompt({
+   306	        requestId: requestId ?? randomUUID() as SessionRequestId,
+   307	        childSessionId: this.address.childSessionId,
+   308	        delivery: mode,
+   309	        content: routedContent,
+   310	        clientTimeZone: resolvedClientTimeZone(),
+   311	      }, signal)
+   312	      result = routed.ok ? { ok: true, value: { accepted: true } } : routed
+   313	    }
+   314	    if (!result.ok) {
+   315	      // Rejection must leave a first prompt blank and eligible for workspace reuse.
+   316	      if (firstPrompt) this.firstPromptPendingTurn = false
+   317	      if (requestId !== undefined) this.retireFailedSubmission(requestId)
+   318	      this.promptError = { op: 'send', error: result.error }
+   319	      this.notifier.markDirty()
+   320	      return result
+   321	    }
+   322	    this.acceptPrompt(requestId)
+   323	    return result
+   324	  }
+   325	
+   368	    return this.remote.session.updateQueue({ sessionId: this.sessionId, itemId, action })
+   369	  }
+   370	
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+   389	
+   390	  /**
+  1058	        },
+  1059	      removed: this.removed,
+  1060	      openState: this.openState,
+  1061	      openError: this.openError,
+  1062	      hasMore: this.hasMore,
+  1063	      historyWasPartial: this.historyWasPartial,
+  1064	      loadingOlder: this.loadingOlder,
+  1065	      historyLoadStatus: this.historyLoadStatus,
+  1066	      promptError: this.promptError,
+  1067	      blank: this.blankBit,
+  1068	      lastAgentError: this.lastAgentError,
+  1069	      promptAttempted: this.promptAttempted,
+  1070	      // The flag is set before the receipt; the Session leaves blank only once the Host accepted the prompt.
+  1071	      awaitingFirstTurn: this.firstPromptPendingTurn && !this.blankBit,
+  1072	    }
+### packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+    59	  const stopKeys = useStopShortcut(keys => keys)
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+   142	  useEffect(() => {
+   143	    if (notice?.level === 'error') showToast(notice.text)
+   144	  }, [notice, showToast])
+   145	  const rowRef = useRef<HTMLDivElement | null>(null)
+   370	  // button (no pending upload) over a non-empty draft that is neither a
+   371	  // claimed command nor a `/` line headed for adjudication — so it never
+   372	  // describes a delivery the click cannot or does not perform; every other
+   373	  // state keeps plain Send. A continuable child keeps Send primary and
+   374	  // exposes Stop independently, and so does a running session while a
+   375	  // message waits for the Host.
+   376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+   377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+   378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+   379	    && input.phase === 'plain' && retry !== undefined
+   380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   381	  const primaryDisabled = primaryStops ? stopAction === undefined
+   382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   383	  const interruptible = running && (continuable || (sending && subagent === null))
+   384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+   385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+   386	  const primaryLabel = primaryStops
+   387	    ? t('input.stop')
+   388	    : sending
+   389	      ? t('input.sending')
+   390	      : primaryRetries
+   391	        ? t('input.continue')
+   392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+   393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+   394	          : t('input.send')
+   395	  const onPrimary = (): void => {
+   396	    if (primaryStops) {
+   397	      stopAction?.()
+   398	      return
+   399	    }
+   400	    if (primaryRetries) {
+   401	      retry(retryableFailure)
+   402	      return
+   403	    }
+   404	    if (keyboard === undefined) return // absent machine: the button is disabled
+   405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+   432	  // (the gate never consults plan mode), so the actionable hint wins.
+   433	    : canSteerQueue
+   434	      ? t('placeholder.steerQueue')
+   435	      : planActive ? t('placeholder.plan') : t('placeholder.default'))
+   436	
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+   448	      {notice?.level === 'info' && (
+   449	        <div className={css.notice} role="status">
+   450	          {notice.text}
+### packages/client/ui-conversation/src/client/apply.ts
+   255	    return () => {
+   256	      disposeDeveloperTools()
+   257	      disposeLocale()
+   258	      disposeViews()
+   259	    }
+   260	  }, 'ui-conversation: View selection')
+   261	
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }
+   267	  const stopShortcut = createSnapshotStore<readonly string[]>([])
+   268	  ctx.inject(['shortcuts'], (scope) => {
+   269	    const fixedInputs: readonly ShortcutFixedCommand[] = [
+   270	      { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+   550	            const snapshot = shell.snapshot
+   551	            inputTriggers.toggleSource('command', {
+   552	              trigger: '/',
+   553	              query: '',
+   554	              quoted: false,
+   555	              position: snapshot.draft.slice(0, selection.start).trim() === '' ? 'leading' : 'inline',
+   556	              span: { ...selection, draftRev: snapshot.draftRev },
+   557	            })
+   558	          },
+   559	        stop: () => { stop(sessionId) },
+   560	        retry: (failureSeq) => { inputHub.retry(sessionId, failureSeq) },
+   561	        hooks: {
+   562	          stopShortcut,
+   563	          busyEnter: submissionPolicy.busyEnter,
+   564	          fileUploads: conversation.fileUploads,
+   565	          notices: shell.notices,
+### packages/client/ui-primitives/src/Toast.tsx
+     1	import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+     2	import type { CSSProperties, ReactNode } from 'react'
+     3	import { createPortal } from 'react-dom'
+     4	import { IconCheckCircleOutlineRegular } from './icons/index.tsx'
+     5	import css from './Toast.module.css'
+     6	
+     7	/** Full-opacity hold before the fade starts, when the owner names none. */
+     8	const HOLD_MS = 3000
+     9	/** Fade duration. Must agree with the stylesheet's toast-fade duration. */
+    10	const FADE_MS = 1000
+    11	
+    12	/**
+    13	 * Transient top-center banner: slides in, holds at full opacity, fades out,
+    14	 * then reports done so the owner can unmount it. Re-showing the same text
+    15	 * restarts the cycle when the owner remounts the component (key it by a
+    16	 * per-show sequence). Rendered through a body portal so an owner inside a
+    17	 * transformed or filtered ancestor cannot trap the fixed banner in that
+    18	 * ancestor's box.
+    19	 * With unchanged holdMs, parent rerenders do not extend the lifetime.
+    20	 * Completion calls the latest onDone handler; fully faded actions receive no input.
+    21	 *
+    22	 * The hold is the owner's to set, because how long a banner has to stay
+    23	 * depends on how much there is to read: a one-line limit lands in the default
+    24	 * window, while a failure that names what broke does not. One value drives
+    25	 * both the unmount timer and the stylesheet's fade delay — the stylesheet
+    26	 * reads it as a custom property — so the two can no longer disagree and leave
+    27	 * the banner unmounting mid-fade.
+    28	 * @param props.text - resolved banner copy; the owner passes localized text.
+    29	 * @param props.icon - optional leading glyph (e.g. a warning icon); ignored
+    30	 * under `tone="success"`, which brings its own glyph.
+    31	 * @param props.tone - 'success' renders the design's circled green check as
+    32	 * the leading glyph; omitted, the icon seat keeps its warning tint.
+    33	 * @param props.actions - optional inline actions continuing the sentence:
+    34	 * each renders its plain-text `prefix` (a connective like 或) followed by its
+    35	 * localized `label` as blue clickable text, flowing after `text` as one
+    36	 * sentence. Each press is the owner's to handle (e.g. undo the reported
+    37	 * change, then unmount the toast). The banner surface stays click-through —
+    38	 * only the action text takes the pointer.
+    39	 * @param props.holdMs - full-opacity hold before the fade; defaults to 3000.
+    40	 * @param props.anchor - optional element whose horizontal center the banner
+    41	 * follows (e.g. the composer card, so the banner centers over the chat column
+    42	 * rather than the whole window); omitted, it centers on the viewport.
+    43	 * @param props.onDone - called once the fade completes; unmount the toast here.
+    44	 * @returns the floating banner.
+    45	 */
+    46	export function Toast({ text, icon, tone, anchor, holdMs = HOLD_MS, actions, onDone }: {
+    47	  text: string
+    48	  icon?: ReactNode
+    49	  tone?: 'success'
+    50	  anchor?: HTMLElement | null
+    51	  holdMs?: number
+    52	  actions?: readonly { label: string; prefix?: string; onClick: () => void }[]
+    53	  onDone: () => void
+    54	}) {
+    55	  const latestOnDone = useRef(onDone)
+    56	  useLayoutEffect(() => { latestOnDone.current = onDone }, [onDone])
+    57	  useEffect(() => {
+    58	    const timer = setTimeout(() => { latestOnDone.current() }, holdMs + FADE_MS)
+    59	    return () => { clearTimeout(timer) }
+    60	  }, [holdMs])
+    61	  // Anchor-centered placement re-measures on window resizes; the banner lives
+    62	  // four seconds, so sub-window layout drift within that span stays out of
+    63	  // scope.
+    64	  const [left, setLeft] = useState<number | null>(null)
+    65	  useLayoutEffect(() => {
+    66	    if (anchor == null) return
+    67	    const measure = (): void => {
+    68	      const rect = anchor.getBoundingClientRect()
+    69	      setLeft(rect.left + rect.width / 2)
+    70	    }
+    71	    measure()
+    72	    window.addEventListener('resize', measure)
+    73	    return () => { window.removeEventListener('resize', measure) }
+    74	  }, [anchor])
+    75	  return createPortal(
+    76	    <div
+    77	      className={css.toast}
+    78	      role="alert"
+    79	      style={{
+    80	        ...left === null ? {} : { left },
+    81	        '--dsh-toast-hold': `${String(holdMs)}ms`,
+    82	      } as CSSProperties}
+    83	    >
+    84	      {tone === 'success'
+    85	        ? <span className={`${css.icon} ${css.success}`} aria-hidden><IconCheckCircleOutlineRegular /></span>
+    86	        : icon !== undefined && <span className={css.icon} aria-hidden>{icon}</span>}
+    87	      <span className={css.text}>
+    88	        {text}
+    89	        {actions?.map(action => (
+    90	          <Fragment key={action.label}>
+    91	            {action.prefix}
+    92	            <button type="button" className={css.action} onClick={action.onClick}>
+    93	              {action.label}
+    94	            </button>
+    95	          </Fragment>
+    96	        ))}
+    97	      </span>
+    98	    </div>,
+    99	    document.body,
+   100	  )
+   101	}

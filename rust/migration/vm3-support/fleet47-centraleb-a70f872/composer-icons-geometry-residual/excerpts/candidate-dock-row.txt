@@ -1,0 +1,45 @@
+        card = card.child(control_row);
+        root = root.child(card);
+
+        let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
+            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+        } else {
+            None
+        };
+        let mut dock_row = div()
+            .w_full()
+            .max_w(px(axis.content_width))
+            .mx_auto()
+            .pt(px(4.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(12.0))
+            .min_h(px(22.0));
+        if let Some(dock) = dock {
+            dock_row = dock_row.child(dock);
+        }
+        if !facts.activity_expanded {
+            let entity = cx.entity();
+            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    match gesture {
+                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+                        ContextMeterGesture::Close => this.context_meter.close(),
+                    }
+                    cx.notify();
+                });
+            });
+            if let Some(meter) = render_context_meter(
+                &self.context_meter,
+                &language,
+                &dispatch,
+                popover_viewport,
+                cx,
+            ) {
+                dock_row = dock_row.child(meter);
+            }
+        }
+        root.child(dock_row)
+    }
+}

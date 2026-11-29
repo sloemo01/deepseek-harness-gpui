@@ -1,0 +1,402 @@
+--- rust/apps/web/src/backend.rs lines 5651-5667 (center 5659)
+5651:         Arc::new(move |args, _invocation| {
+5652:             let backend = backend.clone();
+5653:             Box::pin(async move {
+5654:                 let request = decode(&args, 0, "session/search request")?;
+5655:                 backend.session_search(request).await
+5656:             })
+5657:         })
+5658:     });
+5659:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5660:     // name-sorted effective descriptors of the receiving agent's scope after
+5661:     // scoped shadowing, read live from the one backend-owned registry.
+5662:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5663:         let backend = backend.clone();
+5664:         Arc::new(move |args, _invocation| {
+5665:             let backend = backend.clone();
+5666:             Box::pin(async move {
+5667:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+--- rust/apps/web/src/backend.rs lines 5654-5670 (center 5662)
+5654:                 let request = decode(&args, 0, "session/search request")?;
+5655:                 backend.session_search(request).await
+5656:             })
+5657:         })
+5658:     });
+5659:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5660:     // name-sorted effective descriptors of the receiving agent's scope after
+5661:     // scoped shadowing, read live from the one backend-owned registry.
+5662:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5663:         let backend = backend.clone();
+5664:         Arc::new(move |args, _invocation| {
+5665:             let backend = backend.clone();
+5666:             Box::pin(async move {
+5667:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5668:                 let scope = ScopeKey::new(agent_id);
+5669:                 encode(backend.command_runtime().list(Some(&scope)))
+5670:             })
+--- rust/apps/web/src/backend.rs lines 5661-5677 (center 5669)
+5661:     // scoped shadowing, read live from the one backend-owned registry.
+5662:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5663:         let backend = backend.clone();
+5664:         Arc::new(move |args, _invocation| {
+5665:             let backend = backend.clone();
+5666:             Box::pin(async move {
+5667:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5668:                 let scope = ScopeKey::new(agent_id);
+5669:                 encode(backend.command_runtime().list(Some(&scope)))
+5670:             })
+5671:         })
+5672:     });
+5673:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+5674:         let backend = backend.clone();
+5675:         Arc::new(move |args, _invocation| {
+5676:             let backend = backend.clone();
+5677:             Box::pin(async move {
+
+--- rust/apps/web/src/command_handlers.rs lines 755-771 (center 763)
+755:         description: description.to_owned(),
+756:         input,
+757:         record_input,
+758:         handler: Arc::new(CatalogCommandHandler { name, context }),
+759:     }
+760: }
+761: 
+762: /// Register the oracle web composition's first-party slash-command catalog.
+763: pub fn register_oracle_command_catalog(
+764:     runtime: &Arc<CommandRuntime>,
+765:     context: Arc<NativeCommandHandlerContext>,
+766: ) -> Result<Vec<InteractionCommandRegistration>, String> {
+767:     let definitions = [
+768:         catalog_definition(
+769:             "@deepseek-ai/dsh-command-compact",
+770:             "compact",
+771:             "Compact older conversation history",
+--- rust/apps/web/src/command_handlers.rs lines 761-777 (center 769)
+761: 
+762: /// Register the oracle web composition's first-party slash-command catalog.
+763: pub fn register_oracle_command_catalog(
+764:     runtime: &Arc<CommandRuntime>,
+765:     context: Arc<NativeCommandHandlerContext>,
+766: ) -> Result<Vec<InteractionCommandRegistration>, String> {
+767:     let definitions = [
+768:         catalog_definition(
+769:             "@deepseek-ai/dsh-command-compact",
+770:             "compact",
+771:             "Compact older conversation history",
+772:             None,
+773:             None,
+774:             context.clone(),
+775:         ),
+776:         catalog_definition(
+777:             "@deepseek-ai/dsh-session-log-export",
+--- rust/apps/web/src/command_handlers.rs lines 769-785 (center 777)
+769:             "@deepseek-ai/dsh-command-compact",
+770:             "compact",
+771:             "Compact older conversation history",
+772:             None,
+773:             None,
+774:             context.clone(),
+775:         ),
+776:         catalog_definition(
+777:             "@deepseek-ai/dsh-session-log-export",
+778:             "export",
+779:             "Download this Session log as a ZIP archive",
+780:             None,
+781:             None,
+782:             context.clone(),
+783:         ),
+784:         catalog_definition(
+785:             "@deepseek-ai/dsh-command-feedback",
+--- rust/apps/web/src/command_handlers.rs lines 777-793 (center 785)
+777:             "@deepseek-ai/dsh-session-log-export",
+778:             "export",
+779:             "Download this Session log as a ZIP archive",
+780:             None,
+781:             None,
+782:             context.clone(),
+783:         ),
+784:         catalog_definition(
+785:             "@deepseek-ai/dsh-command-feedback",
+786:             "feedback",
+787:             "Record feedback about this session",
+788:             Some(command_input("<text>", false)),
+789:             Some(false),
+790:             context.clone(),
+791:         ),
+792:         catalog_definition(
+793:             "@deepseek-ai/dsh-command-goal",
+--- rust/apps/web/src/command_handlers.rs lines 785-801 (center 793)
+785:             "@deepseek-ai/dsh-command-feedback",
+786:             "feedback",
+787:             "Record feedback about this session",
+788:             Some(command_input("<text>", false)),
+789:             Some(false),
+790:             context.clone(),
+791:         ),
+792:         catalog_definition(
+793:             "@deepseek-ai/dsh-command-goal",
+794:             "goal",
+795:             "Set or view the goal for a long-running task",
+796:             Some(command_input(
+797:                 "[<objective>|clear|edit <objective>|pause|resume]",
+798:                 true,
+799:             )),
+800:             None,
+801:             context.clone(),
+--- rust/apps/web/src/command_handlers.rs lines 796-812 (center 804)
+796:             Some(command_input(
+797:                 "[<objective>|clear|edit <objective>|pause|resume]",
+798:                 true,
+799:             )),
+800:             None,
+801:             context.clone(),
+802:         ),
+803:         catalog_definition(
+804:             "@deepseek-ai/dsh-permission-presets",
+805:             "permission",
+806:             "Switch the permission preset (sandbox mode + approval policy)",
+807:             Some(command_input("<preset>", false)),
+808:             None,
+809:             context.clone(),
+810:         ),
+811:         catalog_definition(
+812:             "@deepseek-ai/dsh-plan-mode",
+--- rust/apps/web/src/command_handlers.rs lines 804-820 (center 812)
+804:             "@deepseek-ai/dsh-permission-presets",
+805:             "permission",
+806:             "Switch the permission preset (sandbox mode + approval policy)",
+807:             Some(command_input("<preset>", false)),
+808:             None,
+809:             context.clone(),
+810:         ),
+811:         catalog_definition(
+812:             "@deepseek-ai/dsh-plan-mode",
+813:             "plan",
+814:             "Enter or leave plan mode",
+815:             Some(command_input("[off|message]", true)),
+816:             None,
+817:             context,
+818:         ),
+819:     ];
+820:     definitions
+
+--- rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 676-692 (center 684)
+676:             runtime: Arc::downgrade(self),
+677:             resolver,
+678:             active: true,
+679:         })
+680:     }
+681: 
+682:     /// List the effective immutable command descriptors for one agent scope,
+683:     /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+684:     pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+685:         let view = self.view(scope);
+686:         let mut descriptors: Vec<CommandDescriptor> = view
+687:             .values()
+688:             .map(|command| command.descriptor.clone())
+689:             .collect();
+690:         // Names are unique in the effective view, so equality is impossible.
+691:         descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+692:         descriptors
+--- rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 683-699 (center 691)
+683:     /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+684:     pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+685:         let view = self.view(scope);
+686:         let mut descriptors: Vec<CommandDescriptor> = view
+687:             .values()
+688:             .map(|command| command.descriptor.clone())
+689:             .collect();
+690:         // Names are unique in the effective view, so equality is impossible.
+691:         descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+692:         descriptors
+693:     }
+694: 
+695:     /// Resolve one effective command definition's handler-free descriptor and
+696:     /// registration by exact name. Mirrors `find`.
+697:     pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+698:         self.view(scope).get(name).map(|c| c.descriptor.clone())
+699:     }
+
+--- rust/crates/interaction/commands/src/units/u007c/types.rs lines 133-149 (center 141)
+133: /// Immutable metadata for a command's optional unstructured input.
+134: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+135: pub struct CommandInputDescriptor {
+136:     /// Placeholder shown before the user supplies free-form input.
+137:     pub hint: String,
+138:     /// Whether composer attachments may accompany an invocation. Absent or
+139:     /// false means the executor rejects an invocation carrying attachments.
+140:     /// Normalized definitions only ever carry `Some(true)`.
+141:     #[serde(skip_serializing_if = "Option::is_none", default)]
+142:     pub attachments: Option<bool>,
+143: }
+144: 
+145: /// Expected command outcome rendered directly by the dispatching UI.
+146: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+147: #[serde(tag = "kind")]
+148: pub enum CommandResult {
+149:     #[serde(rename = "success")]
+--- rust/crates/interaction/commands/src/units/u007c/types.rs lines 170-186 (center 178)
+170:     /// Pairing id carried by this execution's lifecycle events.
+171:     pub command_id: CommandId,
+172:     /// The handler's normalized outcome.
+173:     pub result: CommandResult,
+174: }
+175: 
+176: /// Handler-free immutable command view returned to UI adapters.
+177: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+178: #[serde(rename_all = "camelCase")]
+179: pub struct CommandDescriptor {
+180:     /// Stable plugin-owned identity; absent for definitions without
+181:     /// identity-based client behavior.
+182:     #[serde(skip_serializing_if = "Option::is_none", default)]
+183:     pub definition_id: Option<CommandDefinitionId>,
+184:     /// Lowercase command name without the leading slash.
+185:     pub name: String,
+186:     /// Human-readable summary used in discovery UI.
+--- rust/crates/interaction/commands/src/units/u007c/types.rs lines 171-187 (center 179)
+171:     pub command_id: CommandId,
+172:     /// The handler's normalized outcome.
+173:     pub result: CommandResult,
+174: }
+175: 
+176: /// Handler-free immutable command view returned to UI adapters.
+177: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+178: #[serde(rename_all = "camelCase")]
+179: pub struct CommandDescriptor {
+180:     /// Stable plugin-owned identity; absent for definitions without
+181:     /// identity-based client behavior.
+182:     #[serde(skip_serializing_if = "Option::is_none", default)]
+183:     pub definition_id: Option<CommandDefinitionId>,
+184:     /// Lowercase command name without the leading slash.
+185:     pub name: String,
+186:     /// Human-readable summary used in discovery UI.
+187:     pub description: String,
+
+--- rust/apps/dsh/src/desktop_remote.rs lines 702-718 (center 710)
+702:     let events = RemoteEventBroker::new(None);
+703:     backend.install_settings_event_broker(events.clone());
+704:     backend.install_session_event_broker(events.clone());
+705:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+706:         backend.clone(),
+707:         llm_runtime,
+708:         default_model,
+709:     );
+710:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+711:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+712: 
+713:     if let Some(registry) = agent_presets {
+714:         register(
+715:             router,
+716:             "agentPresets/list",
+717:             Arc::new(AgentPresetListEndpoint { registry }),
+718:         )?;
+--- rust/apps/dsh/src/desktop_remote.rs lines 726-742 (center 734)
+726:             }),
+727:         )?;
+728:     }
+729: 
+730:     // The desktop owner client may name every unary endpoint the composed
+731:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+732:     // full gateway surface to the owner. Deriving the route set from the
+733:     // dispatcher inventory — instead of a second handwritten copy — is the
+734:     // durable fix for the missing-route defect class (`commands/list`,
+735:     // `terminal/create` 404s): an implemented endpoint can never again be
+736:     // left unregistered. The inventory is bounded by the dispatcher's
+737:     // registered method set, and each registration is an Arc-owned endpoint
+738:     // dropped with the router.
+739:     for endpoint in dispatcher_unary_endpoints {
+740:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+741:             endpoint: endpoint.clone(),
+742:             gateway: gateway.clone(),
+--- rust/apps/dsh/src/desktop_remote.rs lines 731-747 (center 739)
+731:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+732:     // full gateway surface to the owner. Deriving the route set from the
+733:     // dispatcher inventory — instead of a second handwritten copy — is the
+734:     // durable fix for the missing-route defect class (`commands/list`,
+735:     // `terminal/create` 404s): an implemented endpoint can never again be
+736:     // left unregistered. The inventory is bounded by the dispatcher's
+737:     // registered method set, and each registration is an Arc-owned endpoint
+738:     // dropped with the router.
+739:     for endpoint in dispatcher_unary_endpoints {
+740:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+741:             endpoint: endpoint.clone(),
+742:             gateway: gateway.clone(),
+743:         });
+744:         register(router, &endpoint, target)?;
+745:     }
+746: 
+747:     Ok(gateway)
+--- rust/apps/dsh/src/desktop_remote.rs lines 736-752 (center 744)
+736:     // left unregistered. The inventory is bounded by the dispatcher's
+737:     // registered method set, and each registration is an Arc-owned endpoint
+738:     // dropped with the router.
+739:     for endpoint in dispatcher_unary_endpoints {
+740:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+741:             endpoint: endpoint.clone(),
+742:             gateway: gateway.clone(),
+743:         });
+744:         register(router, &endpoint, target)?;
+745:     }
+746: 
+747:     Ok(gateway)
+748: }
+749: 
+750: #[cfg(test)]
+751: mod tests {
+752:     use super::*;
+
+--- rust/crates/host/src/rpc.rs lines 216-232 (center 224)
+216:         Err(Rejection::Forbidden) => return (StatusCode::FORBIDDEN, "forbidden").into_response(),
+217:         Err(Rejection::Unavailable) => {
+218:             return (StatusCode::SERVICE_UNAVAILABLE, "service unavailable").into_response();
+219:         }
+220:     };
+221:     let Some(handler) = state
+222:         .remote
+223:         .endpoints
+224:         .get(endpoint)
+225:         .filter(|_| parts.method == Method::POST)
+226:     else {
+227:         return (StatusCode::NOT_FOUND, "not found").into_response();
+228:     };
+229:     let mut request = Request::from_parts(parts, body);
+230:     DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES).apply(&mut request);
+231:     let bytes = match Bytes::from_request(request, &()).await {
+232:         Ok(bytes) => bytes,
+--- rust/crates/host/src/rpc.rs lines 219-235 (center 227)
+219:         }
+220:     };
+221:     let Some(handler) = state
+222:         .remote
+223:         .endpoints
+224:         .get(endpoint)
+225:         .filter(|_| parts.method == Method::POST)
+226:     else {
+227:         return (StatusCode::NOT_FOUND, "not found").into_response();
+228:     };
+229:     let mut request = Request::from_parts(parts, body);
+230:     DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES).apply(&mut request);
+231:     let bytes = match Bytes::from_request(request, &()).await {
+232:         Ok(bytes) => bytes,
+233:         Err(error) if error.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+234:             return (
+235:                 StatusCode::PAYLOAD_TOO_LARGE,
+
+--- rust/apps/dsh-gpui/src/main.rs lines 12410-12426 (center 12418)
+12410:         let key = session_id.as_str().to_owned();
+12411:         if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12412:             return;
+12413:         }
+12414:         self.command_catalog_loading.insert(key.clone());
+12415:         cx.spawn(async move |this, cx| {
+12416:             let result = client
+12417:                 .unary_args::<Vec<NativeCommandDescriptor>>(
+12418:                     "commands/list",
+12419:                     json!({ "agentId": session_id }),
+12420:                 )
+12421:                 .await;
+12422:             let _ = this.update(cx, |this, cx| {
+12423:                 this.command_catalog_loading.remove(&key);
+12424:                 match result {
+12425:                     Ok(commands) => {
+12426:                         this.command_catalog.insert(key, commands);

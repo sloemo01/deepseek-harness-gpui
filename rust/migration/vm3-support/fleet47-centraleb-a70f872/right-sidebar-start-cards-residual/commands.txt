@@ -1,0 +1,27 @@
+# Exact command record (artifact-local scripts are small validation harnesses; no product source edited)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+# immutable candidate inspection (never mutable checkout state):
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %P %s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse eb495ec39
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | sed/grep excerpts as preserved in candidate-numbered-excerpts.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-{files,terminal,browser}/.../locales.rs | nl excerpts as preserved in candidate-locale-keybinding-excerpts.txt
+# oracle inspection at recorded HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+nl -ba packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx | sed -n '125,180p'
+nl -ba packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css | sed -n '1,105p'
+nl -ba packages/client/ui-sidebar-right/src/client/tab-registry.ts | sed -n '395,420p'
+nl -ba packages/client/ui-sidebar-files/src/client/definition.tsx | sed -n '25,45p'
+nl -ba packages/client/ui-sidebar-files/src/client/index.ts | sed -n '125,145p'
+nl -ba packages/client/ui-sidebar-terminal/src/client/index.ts | sed -n '65,80p'
+nl -ba packages/client/ui-sidebar-browser/src/client/definition.tsx | sed -n '18,35p'
+# mechanical validation generators:
+python3 static_validate47.py > static_validate47.stdout.json
+python3 mechanical_compare47.py > mechanical_compare47.stdout.json
+python3 - <<'PY'  # emitted guide-region-fleet45-to-a70.diff.txt using difflib over exact git-show regions
+PY
+# runtime (serialized by /tmp/dsh47-runtime-lock):
+python3 runtime_validate47.py > runtime_validate47.stdout.json 2> runtime_validate47.stderr.log

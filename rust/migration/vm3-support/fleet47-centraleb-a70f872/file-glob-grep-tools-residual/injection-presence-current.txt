@@ -1,0 +1,54 @@
+  1828	  },
+  1829	  once(name, listener, options) {
+  1830	    let dispose = () => false;
+  1831	    dispose = this.on(name, function (...args) {
+  1832	      dispose();
+  1833	      return listener.apply(this, args);
+  1834	    }, options);
+  1835	    return dispose;
+  1836	  },
+  1837	};
+  1838	serviceRegistry.events = workerEvents;
+  1839	serviceOwners.set('events', 'cordis-core');
+  1840	
+  1841	function servicePresent(name, scopeServices, serviceNames) {
+  1842	  // Injection is a live-service dependency, not topology knowledge. Native
+  1843	  // service names cross in serviceNames so `!!js` feature tests can observe
+  1844	  // the composition, but their objects do not exist inside this worker unless
+  1845	  // an explicit bridge projection was installed or a legacy plugin publishes
+  1846	  // the service here. Treating the bare name as present fired callbacks with
+  1847	  // the `{}` lookup placeholder before the real legacy provider activated.
+  1848	  void serviceNames;
+  1849	  if (serviceRegistry[name] !== undefined) return true;
+  1850	  if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+  1851	  return false;
+  1852	}
+  1853	
+  1854	function scheduleInjectCallback(pending) {
+  1855	  // Fiber._reload yields once before executing a dependency body, so injection
+  1856	  // never re-enters the still-running outer apply frame. Each callback runs on
+  1857	  // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+  1858	  // scoped service-boundary shadows are own properties of that child and must
+  4668	      } else if (typeof result === 'function') {
+  4669	        registerDisposer(result);
+  4670	      } else if (result && typeof result[Symbol.iterator] === 'function') {
+  4671	        for (const item of result) {
+  4672	          if (typeof item === 'function') registerDisposer(item);
+  4673	        }
+  4674	      }
+  4675	      return () => {};
+  4676	    },
+  4677	    inject(deps, callback) {
+  4678	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4679	      const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+  4680	      const hostCtx = serviceHostCtx ?? pluginCtx;
+  4681	      const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
+  4682	      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+  4683	        scheduleInjectCallback(pending);
+  4684	      } else {
+  4685	        pendingInjects.push(pending);
+  4686	      }
+  4687	      return () => {};
+  4688	    },
+  4689	    plugin(nestedPlugin, config) {
+  4690	      if (!activation.active) throw new Error('INACTIVE_EFFECT');

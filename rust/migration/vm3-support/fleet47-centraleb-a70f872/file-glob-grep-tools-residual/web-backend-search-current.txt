@@ -1,0 +1,216 @@
+  1935	            }),
+  1936	            json!({"type":"object","additionalProperties":false,"properties":{
+  1937	                "path":{"type":"string","required":true},
+  1938	                "operation":{"type":"string","required":true,"enum":["create","update"]},
+  1939	                "before":{"required":true,"oneOf":[{"type":"string"},{"type":"null"}]},
+  1940	                "after":{"type":"string","required":true}
+  1941	            }}),
+  1942	            Arc::new(|_args, value| {
+  1943	                Ok(vec![ContentBlock::Text {
+  1944	                    text: format_write_output(
+  1945	                        value
+  1946	                            .get("path")
+  1947	                            .and_then(Value::as_str)
+  1948	                            .unwrap_or_default(),
+  1949	                        value.get("operation").and_then(Value::as_str) == Some("create"),
+  1950	                    ),
+  1951	                    extra: Default::default(),
+  1952	                }])
+  1953	            }),
+  1954	        ),
+  1955	        Operation::Edit => (
+  1956	            "edit",
+  1957	            "Edit an existing UTF-8 text file by replacing literal text.",
+  1958	            json!({
+  1959	                "file_path": {"type":"string","required":true,"description":"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."},
+  1960	                "old_string": {"type":"string","required":true,"description":"Literal text to replace."},
+  1961	                "new_string": {"type":"string","required":true,"description":"Literal replacement text. Use an empty string to delete the match."},
+  1962	                "replace_all": {"type":"boolean","description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+  1963	            }),
+  1964	            json!({"type":"object","additionalProperties":false,"properties":{
+  1965	                "path":{"type":"string","required":true},
+  1966	                "before":{"type":"string","required":true},
+  1967	                "after":{"type":"string","required":true}
+  1968	            }}),
+  1969	            Arc::new(|args, value| {
+  1970	                Ok(vec![ContentBlock::Text {
+  1971	                    text: format_edit_output(
+  1972	                        value
+  1973	                            .get("path")
+  1974	                            .and_then(Value::as_str)
+  1975	                            .unwrap_or_default(),
+  1976	                        args.get("replace_all")
+  1977	                            .and_then(Value::as_bool)
+  1978	                            .unwrap_or(false),
+  1979	                    ),
+  1980	                    extra: Default::default(),
+  1981	                }])
+  1982	            }),
+  1983	        ),
+  1984	    };
+  1985	    let fallback = fallback_cwd.to_owned();
+  1986	    let definition = define_tool(DefineToolOptions {
+  1987	        name: name.into(),
+  1988	        description: description.into(),
+  1989	        parameters,
+  1990	        output_schema,
+  1991	        render,
+  1992	        presentation_meta: Some(Arc::new(|_args, value| {
+  1993	            let mut meta = serde_json::Map::new();
+  1994	            if let Some(path) = value.get("path").cloned() {
+  1995	                meta.insert("path".into(), path);
+  1996	            }
+  1997	            if let Some(operation) = value.get("operation").cloned() {
+  1998	                meta.insert("operation".into(), operation);
+  1999	            }
+  2000	            if let Some(offset) = value.get("offset").cloned() {
+  2001	                meta.insert("offset".into(), offset);
+  2002	            }
+  2003	            if let Some(lines) = value.get("lines").cloned() {
+  2004	                meta.insert("lines".into(), lines);
+  2005	            }
+  2006	            if let Some(total) = value.get("totalLines").cloned() {
+  2007	                meta.insert("totalLines".into(), total);
+  2008	            }
+  2009	            Ok(Value::Object(meta))
+  2010	        })),
+  2011	        defer_loading: None,
+  2012	        timeout_ms: Some(120_000.0),
+  2013	        is_concurrency_safe: Some(Arc::new(move |_| matches!(operation, Operation::Read(_)))),
+  2014	        execute: Arc::new(move |args, exec| {
+  2015	            let fallback = fallback.clone();
+  2016	            let observations = observations.clone();
+  2017	            Box::pin(async move {
+  2018	                let context = fs_context(&exec, &fallback);
+  2019	                let tool = native_fs_tool(
+  2020	                    operation,
+  2021	                    &context,
+  2022	                    native_observations(&observations, &exec),
+  2023	                )?;
+  2024	                let result = FsToolContract::execute(&tool, args, &context)
+  2025	                    .await
+  2026	                    .map_err(native_fs_tool_error);
+  2027	                context.cancellation.cancel();
+  2028	                result
+  2029	            })
+  2030	        }),
+  2031	        project_content: None,
+  2032	        finalize_content: None,
+  2033	        present_call: None,
+  2034	        present_result: None,
+  2035	    })
+  2036	    .map_err(|error| format!("native {name} tool definition failed: {error}"))?;
+  2037	    registry
+  2038	        .register(Arc::new(definition))
+  2039	        .map_err(|error| format!("native {name} tool registration failed: {error}"))
+  2040	}
+  2041	
+  2042	fn register_native_search_tools(
+  2043	    registry: &ToolRegistry,
+  2044	    fallback_cwd: &str,
+  2045	) -> Result<Vec<ToolRegistration>, String> {
+  2046	    let fallback_glob = fallback_cwd.to_owned();
+  2047	    let glob = define_tool(DefineToolOptions {
+  2048	        name: "glob".into(),
+  2049	        description: "Find files matching a glob pattern, sorted by modification time.".into(),
+  2050	        parameters: json!({
+  2051	            "pattern":{"type":"string","required":true,"description":"Glob pattern to match files."},
+  2052	            "path":{"type":"string","description":"Directory to search. Defaults to the session workspace."}
+  2053	        }),
+  2054	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  2055	            "root":{"type":"string","required":true},
+  2056	            "paths":{"type":"array","required":true,"items":{"type":"string"}}
+  2057	        }}),
+  2058	        render: Arc::new(|_args, value| {
+  2059	            let paths = value.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+  2060	            let root = value.get("root").and_then(Value::as_str).unwrap_or(".");
+  2061	            Ok(vec![ContentBlock::Text { text: render_glob_paths(&paths, SearchCaps::default(), root, None), extra: Default::default() }])
+  2062	        }),
+  2063	        presentation_meta: None,
+  2064	        defer_loading: None,
+  2065	        timeout_ms: Some(30_000.0),
+  2066	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2067	        execute: Arc::new(move |args, exec| {
+  2068	            let fallback = fallback_glob.clone();
+  2069	            Box::pin(async move {
+  2070	                let input = parse_glob_args(
+  2071	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  2072	                    args.get("path").and_then(Value::as_str),
+  2073	                ).map_err(native_args_error)?;
+  2074	                if exec.signal().aborted() {
+  2075	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  2076	                }
+  2077	                let cwd = native_tool_cwd(&exec, &fallback);
+  2078	                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+  2079	                    .await
+  2080	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  2081	                    .map_err(native_search_error)?;
+  2082	                Ok(json!({"root":value.root,"paths":value.paths}))
+  2083	            })
+  2084	        }),
+  2085	        project_content: None,
+  2086	        finalize_content: None,
+  2087	        present_call: None,
+  2088	        present_result: None,
+  2089	    }).map_err(|error| format!("native glob tool definition failed: {error}"))?;
+  2090	    let grep_fallback = fallback_cwd.to_owned();
+  2091	    let grep = define_tool(DefineToolOptions {
+  2092	        name: "grep".into(),
+  2093	        description: "Search file contents with a ripgrep regular expression.".into(),
+  2094	        parameters: json!({
+  2095	            "pattern":{"type":"string","required":true,"description":"Ripgrep regular expression to search for."},
+  2096	            "path":{"type":"string","description":"File or directory to search. Defaults to the session workspace."},
+  2097	            "include":{"type":"string","description":"One positive glob filter such as `*.rs` or `*.{ts,tsx}`."}
+  2098	        }),
+  2099	        output_schema: json!({"type":"object","additionalProperties":false,"properties":{
+  2100	            "matches":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{
+  2101	                "path":{"type":"string","required":true},"lineNumber":{"type":"integer","required":true},"line":{"type":"string","required":true}}}}
+  2102	        }}),
+  2103	        render: Arc::new(|_args, value| {
+  2104	            let matches = serde_json::from_value::<Vec<dsh_fs_tool_fs_search::units::u110a::GrepMatch>>(value.get("matches").cloned().unwrap_or_else(|| json!([])))
+  2105	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  2106	            let retained = retain_grep_matches(&matches, SearchCaps::default().grep_max_matches, SearchCaps::default().grep_max_line_bytes);
+  2107	            Ok(vec![ContentBlock::Text { text: format_retained_grep(&retained, None), extra: Default::default() }])
+  2108	        }),
+  2109	        presentation_meta: None,
+  2110	        defer_loading: None,
+  2111	        timeout_ms: Some(30_000.0),
+  2112	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  2113	        execute: Arc::new(move |args, exec| {
+  2114	            let fallback = grep_fallback.clone();
+  2115	            Box::pin(async move {
+  2116	                let input = parse_grep_args(
+  2117	                    args.get("pattern").and_then(Value::as_str).unwrap_or_default(),
+  2118	                    args.get("path").and_then(Value::as_str),
+  2119	                    args.get("include").and_then(Value::as_str),
+  2120	                ).map_err(native_args_error)?;
+  2121	                if exec.signal().aborted() {
+  2122	                    return Err(HarnessError::abort("tool call aborted", "ABORTED"));
+  2123	                }
+  2124	                let cwd = native_tool_cwd(&exec, &fallback);
+  2125	                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+  2126	                    .await
+  2127	                    .map_err(|error| HarnessError::named("SearchError", error.to_string(), "SEARCH_FAILED"))?
+  2128	                    .map_err(native_search_error)?;
+  2129	                Ok(json!({"matches":value.matches}))
+  2130	            })
+  2131	        }),
+  2132	        project_content: None,
+  2133	        finalize_content: None,
+  2134	        present_call: None,
+  2135	        present_result: None,
+  2136	    }).map_err(|error| format!("native grep tool definition failed: {error}"))?;
+  2137	    Ok(vec![
+  2138	        registry
+  2139	            .register(Arc::new(glob))
+  2140	            .map_err(|error| format!("native glob tool registration failed: {error}"))?,
+  2141	        registry
+  2142	            .register(Arc::new(grep))
+  2143	            .map_err(|error| format!("native grep tool registration failed: {error}"))?,
+  2144	    ])
+  2145	}
+  2146	
+  2147	fn register_native_file_tools(
+  2148	    registry: &ToolRegistry,
+  2149	    fallback_cwd: &str,
+  2150	) -> Result<Vec<ToolRegistration>, String> {

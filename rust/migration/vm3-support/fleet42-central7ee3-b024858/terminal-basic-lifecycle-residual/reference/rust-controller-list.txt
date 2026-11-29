@@ -1,0 +1,32 @@
+rust/crates/api/terminal-controller/src/units/u004b/controller.rs:1268-1298 at b024858aee29f794a675b88dd5b05c44c17287db
+ 1268	/// Read the current owner map at each publication point. Rosters can start before a Session owner exists and must
+ 1269	/// follow owner disposal and recreation rather than capturing an owner generation.
+ 1270	fn list_from_owners(
+ 1271	    owners: &Mutex<HashMap<SessionId, Arc<OwnedSession>>>,
+ 1272	    session: &SessionId,
+ 1273	) -> Vec<WebTerminalInfo> {
+ 1274	    let Some(owner) = owners
+ 1275	        .lock()
+ 1276	        .expect("terminal controller owners poisoned")
+ 1277	        .get(session)
+ 1278	        .cloned()
+ 1279	    else {
+ 1280	        return Vec::new();
+ 1281	    };
+ 1282	    let mut terminals: Vec<_> = owner
+ 1283	        .terminals
+ 1284	        .lock()
+ 1285	        .expect("terminal session terminals poisoned")
+ 1286	        .values()
+ 1287	        .map(|terminal| terminal.info())
+ 1288	        .collect();
+ 1289	    terminals.extend(
+ 1290	        owner
+ 1291	            .allocations
+ 1292	            .lock()
+ 1293	            .expect("terminal allocations poisoned")
+ 1294	            .values()
+ 1295	            .map(|allocation| allocation.info.clone()),
+ 1296	    );
+ 1297	    terminals
+ 1298	}

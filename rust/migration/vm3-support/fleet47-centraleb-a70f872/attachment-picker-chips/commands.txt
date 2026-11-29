@@ -1,0 +1,28 @@
+# Exact commands executed for this lane (all read-only with respect to product source)
+
+# artifact setup
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips
+
+# runtime manifest and exact binary verification (implemented in runtime_validate.py and binary-verification.json)
+python3 - <<'PY'
+import json,hashlib
+from pathlib import Path
+m=json.loads(Path('/Users/devin/dsh-fleet47-runtime/build-manifest.json').read_text())
+for name in ('dsh','dsh-gpui'):
+ p=Path('/Users/devin/dsh-fleet47-runtime')/name
+ print(name, hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_size, m['binaries'][name])
+print('candidate',m['candidate_commit'],'built_at',m['built_at'])
+PY
+
+# exact-candidate and oracle extraction (read-only git show/mechanical hashing)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips/extract_evidence.py
+
+# serialized runtime probe (internally uses atomic os.mkdir('/tmp/dsh47-runtime-lock'), never overwrites another owner;
+# launches only /Users/devin/dsh-fleet47-runtime/dsh-gpui after sha256/size verification, uses isolated /tmp state,
+# captures screenshots, kills process tree, removes /tmp state, then releases lock)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips/runtime_validate.py
+
+# artifact indexing/checks
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips/defects.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips/pass-fail-matrix.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-picker-chips/result.json >/dev/null

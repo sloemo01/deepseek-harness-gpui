@@ -1,0 +1,56 @@
+# Exact candidate grep evidence (git show a70f8725f89a66a9ba425bb05e98adaf4003fe28)
+## main.rs workspace_picker_open occurrences
+  4617	    workspace_picker_open: bool,
+  6157	            workspace_picker_open: false,
+ 10986	        self.workspace_picker_open = false;
+ 11029	        if self.workspace_picker_open {
+ 11054	        self.workspace_picker_open = true;
+ 11157	        if self.workspace_picker_open
+ 19197	            workspace_picker_open: self.workspace_picker_open,
+ 19797	            self.workspace_picker_open,
+
+## main.rs WorkspacePicker occurrences
+   316	    WorkspaceChoice, WorkspacePicker, WorkspacePickerEvent,
+  4615	    workspace_picker: Option<Entity<WorkspacePicker>>,
+ 11035	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+ 11038	                WorkspacePickerEvent::Pick(workspace_id) => {
+ 11044	                WorkspacePickerEvent::AddWorkspace => {
+ 11048	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+
+## u163a/view.rs ComposerInputEvent handling
+     9	use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+   201	            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+   203	            input.set_enter_arbitration(|_| true);
+   227	            if *event == ComposerInputEvent::DraftChanged {
+   566	            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+   568	            input.set_enter_arbitration(|_| true);
+   583	            if *event == ComposerInputEvent::DraftChanged {
+   603	        this.list.read(cx).focus_current(window);
+   607	    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+   612	    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+   661	                .on_click(cx.listener(|_, _, _, cx| cx.emit(WorkspacePickerEvent::AddWorkspace)))
+   720	        let show_search = !self.add_only && self.choices.len() > 1;
+   721	        let header = show_search.then(|| {
+
+## helper usage grep across rust at exact candidate
+-- derive_workspace_picker
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:882:        let decision = derive_workspace_picker(&pending);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:892:        let decision = derive_workspace_picker(&one);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:902:        assert!(derive_workspace_picker(&empty).menu_is_empty);
+-- workspace_display_title
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u117c/mod.rs:32:    split_visible_views, view_action_entries, visible_view_limit, workspace_display_title,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u117c/session.rs:421:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u117c/session.rs:501:    Some(workspace_display_title(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u117c/session.rs:611:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:215:        .map(|stored| workspace_display_title(&stored, localized_default))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:928:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default workspace"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:932:            workspace_display_title("typed", "Default workspace"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-schedule/src/units/u149a/mod.rs:42:    toggle_weekday, workspace_display_title,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-schedule/src/units/u149a/task_editor.rs:36:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-schedule/src/units/u149a/task_editor.rs:74:                label: workspace_display_title(&workspace.title, default_name),
+-- set_add_busy
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+-- workspace_folder_error
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/view.rs:768:pub fn workspace_folder_error(

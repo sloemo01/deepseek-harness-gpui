@@ -1,0 +1,18 @@
+{
+  "lock": "/tmp/dsh47-runtime-lock",
+  "observations": [
+    {
+      "observed_at": "2026-11-29T07:01:15.375639Z",
+      "exists": true,
+      "owner": "lane=stop-click-cancel-residual\npid=34942\nacquired_at=2026-11-29T07:00:40.655651Z\n",
+      "owner_pid_live": true
+    },
+    {
+      "observed_at": "2026-11-29T07:01:17.387055Z",
+      "exists": true,
+      "owner": "lane=prompt-error-cancel-surface\npid=69105\nacquired_at=2026-11-29T07:01:16.849045Z\n",
+      "owner_pid_live": true
+    }
+  ],
+  "note": "non-owning observations only; lock never stolen"
+}

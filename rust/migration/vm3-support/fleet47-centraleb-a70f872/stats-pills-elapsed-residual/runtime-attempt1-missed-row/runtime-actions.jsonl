@@ -1,0 +1,15 @@
+{"action": "seeded_runtime", "output": "{\"session_id\": \"session-11111111-2222-4333-8444-555555555555\", \"session_file\": \"/tmp/dsh47-stats-pills-runtime/home/profiles/desktop/desktop-backend/sessions/--private-tmp-dsh47-stats-pills-runtime-workspace--/session-11111111-2222-4333-8444-555555555555/session.v4.jsonl.zstd\", \"workspace\": \"/private/tmp/dsh47-stats-pills-runtime/workspace\"}", "utc": "2026-11-29T07:07:07.609672Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T07:07:27.157935Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui", "binary_built_at": "2026-11-29T06:54:46.166035+00:00", "pid": 4621, "utc": "2026-11-29T07:07:27.159902Z"}
+{"action": "activate", "pid": 4621, "utc": "2026-11-29T07:07:28.261121Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T07:07:28.261343Z"}
+{"action": "screenshot", "bytes": 78080, "captured_at": "2026-11-29T07:07:28.524698Z", "file": "screenshots/00-backend-ready.png", "sha256": "5e779a72056dc09468fdf1b507faa49a344028cd84e5b4b7a436f2dc4790cf34", "utc": "2026-11-29T07:07:28.524856Z", "window_id": "735"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T07:07:29.180669Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "name": "select-seeded-untitled", "utc": "2026-11-29T07:07:29.180803Z", "x": 224.0, "y": 534.4}
+{"action": "screenshot", "bytes": 78148, "captured_at": "2026-11-29T07:07:31.740508Z", "file": "screenshots/01-seeded-session.png", "sha256": "0479c91d97457af674b8c6c1581c9b7853ecffca44bbbf7f6f8d96efd3406f5c", "utc": "2026-11-29T07:07:31.740602Z", "window_id": "735"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T07:07:31.884712Z", "w": 1280, "x": 160, "y": 190}
+{"action": "ocr_bottom_rows", "rows": [{"h": 12.00000000000001, "lower": "\u2022.. more", "relx": 18.00000180734864, "rely": 791.9999998000001, "screen_x": 206.9999999, "screen_y": 987.9999998000001, "text": "\u2022.. More", "w": 57.999996185302734, "x": 18.00000180734864, "y": 791.9999998000001}], "utc": "2026-11-29T07:07:32.856264Z"}
+{"action": "drive_error", "error": "OCR did not locate bottom activity stats pill", "utc": "2026-11-29T07:07:32.856399Z"}
+{"action": "finish_begin", "pid": 4621, "utc": "2026-11-29T07:07:32.856544Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T07:07:34.556336Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T07:07:34.556583Z"}

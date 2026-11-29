@@ -1,0 +1,121 @@
+{
+ "generated_at": "2026-11-29T06:59:37Z",
+ "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "method": "fresh exact-candidate generated.rs extraction compared mechanically with cmp-ns4.py",
+ "rows": [
+  {
+   "file": "actioncards-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "chat-settings-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "enterbehavior-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "locale-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "permission-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "sessionlog-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "shortcuts-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  },
+  {
+   "file": "theme-diff.json",
+   "total_diffs": 0,
+   "per_locale": {
+    "zh": 0,
+    "en": 0,
+    "ja": 0,
+    "es": 0,
+    "fr": 0,
+    "de": 0,
+    "ru": 0,
+    "pt": 0
+   }
+  }
+ ],
+ "status": "pass"
+}

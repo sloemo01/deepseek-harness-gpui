@@ -1,0 +1,16 @@
+{
+  "scope": "main.rs hero workspace-chip/picker/agent-preset/composer render region from let(workspace_choices) through composer child",
+  "identical": true,
+  "regions": [
+    {
+      "commit": "94dca89161d346718661593dcac0d0b06be36273",
+      "sha256": "648cbe1037519fccad8b760c326f599e89f8b00f509ed2a61b1475148f12c500",
+      "bytes": 4391
+    },
+    {
+      "commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+      "sha256": "648cbe1037519fccad8b760c326f599e89f8b00f509ed2a61b1475148f12c500",
+      "bytes": 4391
+    }
+  ]
+}

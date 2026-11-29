@@ -1,0 +1,431 @@
+--- picker/input hub refs ---
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:1920:                .unwrap_or_else(|| "file".to_owned());
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:11913:                        .unwrap_or_else(|| "file".to_owned());
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:12351:        if command.name == "file" {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:12883:            && !commands.iter().any(|command| command.name == "file")
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:12889:                    name: "file".to_owned(),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:12920:                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:12945:                    "file" => 0,
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/apps/dsh-gpui/src/main.rs:15436:                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:186:/// File picker availability mirrors `installDraftFilePicker`.
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:2712:    (ConversationKey::InputCommands, "Add files or run commands"),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:253:pub trait FilePickerFace: Send + Sync {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:723:    file_picker: Option<Arc<dyn FilePickerFace>>,
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1519:    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1535:    pub fn can_pick_files(&self) -> bool {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1542:    pub fn pick_files(&self) -> bool {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119b/mod.rs:10:    ExecutableCommandClaim, ExecutablePickOutcome, FilePickerFace, GuardTier, InputNotice,
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1361:        assert!(draft_uploads_pending(&[file("file")], &uploads));
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1380:            "file".into(),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1386:        assert!(!draft_uploads_pending(&[file("file")], &uploads));
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1390:            uploads_held_text("en", &[file("file")], &failed, None),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1394:            "file".into(),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1401:            uploads_held_text("en", &[file("file")], &failed, None),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1405:            "file".into(),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1412:            uploads_held_text("en", &[file("file")], &failed, None),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:676:                "file" => "/tmp/a file.txt".into(),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:696:            file("file", "a.txt", "text/plain"),
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:214:    fn can_pick_files(&self) -> bool;
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:215:    fn pick_files(&mut self);
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:469:    pub fn can_pick_files(&self, session_id: &str) -> bool {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:477:            .is_some_and(|shell| shell.lock().expect("input shell poisoned").can_pick_files())
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:481:    pub fn pick_files(&self, session_id: &str) {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:492:            shell.lock().expect("input shell poisoned").pick_files();
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:643:        fn can_pick_files(&self) -> bool {
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:646:        fn pick_files(&mut self) {}
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:/// `installDraftFilePicker`. In GPUI the shell adapts its native open-panel
+cc253215c9cb701b6c407fdefc5bcaa8782c0dff:rust/crates/client/ui-conversation/src/units/u125a/queue_model.rs:94:            Some("file") => {
+--- execute command code matches ---
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn replace_composer_span(
+        &mut self,
+        start: usize,
+        end: usize,
+        replacement: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let mut draft = self.composer_draft_text(cx);
+        if start > end
+            || end > draft.len()
+            || !draft.is_char_boundary(start)
+            || !draft.is_char_boundary(end)
+        {
+            return;
+        }
+        draft.replace_range(start..end, replacement);
+        let caret = start + replacement.len();
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                let mut next = Draft::new(&draft);
+                next.select_to(caret, false);
+                input.set_draft(next, cx);
+            });
+        });
+    }
+
+    fn adjudicate_composer_space(&mut self, draft: &str, cx: &mut Context<Self>) {
+        if self.composer_claim.is_some() || !draft.ends_with(' ') || draft.contains('\n') {
+            return;
+        }
+        let Some(token) = draft.strip_suffix(' ') else {
+            return;
+        };
+        let Some(name) = token.strip_prefix('/') else {
+            return;
+        };
+        if name.is_empty() || name.chars().any(char::is_whitespace) {
+            return;
+        }
+        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+            return;
+        };
+        let claim = self
+            .command_catalog
+            .get(session_id.as_str())
+            .and_then(|commands| {
+                commands
+                    .iter()
+                    .find(|command| command.name == name && command.input.is_some())
+            })
+            .cloned();
+        if let Some(claim) = claim {
+            self.composer_claim = Some(claim);
+        }
+    }
+
+    fn sync_composer_claim(&mut self, draft: &str, cx: &mut Context<Self>) {
+        let valid = self.composer_claim.as_ref().is_some_and(|claim| {
+            claim.input.is_some()
+                && (draft == format!("/{} ", claim.name)
+                    || draft.starts_with(&format!("/{} ", claim.name)))
+        });
+        if self.composer_claim.is_some() && !valid {
+            self.composer_claim = None;
+        }
+        if self.composer_claim.is_none() {
+            let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+                return;
+            };
+            let key = session_id.as_str();
+            self.composer_claim = self
+                .command_catalog
+                .get(key)
+                .and_then(|commands| {
+                    commands.iter().find(|command| {
+                        command.input.is_some()
+                            && native_command_token_spellings(command)
+                                .iter()
+                                .any(|spelling| {
+                                    draft == format!("/{spelling} ")
+                                        || draft.starts_with(&format!("/{spelling} "))
+                                })
+                    })
+                })
+                .cloned();
+        }
+    }
+
+    fn execute_claimed_command(&mut self, line: String, cx: &mut Context<Self>) -> bool {
+        let trimmed = line.trim();
+        if !trimmed.starts_with('/') {
+            return false;
+        }
+        let separator = trimmed.find(char::is_whitespace);
+        let token = separator.map_or(trimmed, |index| &trimmed[..index]);
+        let typed_name = &token[1..];
+        if typed_name.is_empty() {
+            return false;
+        }
+        let (client, session_id, claim) = {
+            let runtime = self.runtime.read(cx);
+            let Some(session_id) = runtime.active_session_id.clone() else {
+                return false;
+            };
+            let Some(claim) = runtime.session_client.as_ref().and_then(|client| {
+                self.command_catalog
+                    .get(session_id.as_str())
+                    .and_then(|commands| resolve_native_command(typed_name, commands))
+                    .cloned()
+                    .map(|claim| (client.clone(), claim))
+            }) else {
+                return false;
+            };
+            (claim.0, session_id, claim.1)
+        };
+        if claim.input.is_none() {
+            return false;
+        }
+        let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+        if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+            let text = cx
+                .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+                .to_string();
+            self.runtime.update(cx, |runtime, cx| {
+                runtime.error = Some(text);
+                cx.notify();
+            });
+            return true;
+        }
+        let args = separator
+            .map(|index| trimmed[index..].trim_start())
+            .unwrap_or("");
+        let line = if args.is_empty() {
+            format!("/{} ", claim.name)
+        } else {
+            format!("/{} {}", claim.name, args)
+        };
+        let submitted_draft = trimmed.to_owned();
+        let attachment_ids = self.composer_attachment_ids.clone();
+        let submitted_attachment_ids = attachment_ids.clone();
+        let controller = self.composer_controller.clone();
+        cx.spawn(async move |this, cx| {
+            let serialized = if attachment_ids.is_empty() {
+                Ok(Vec::new())
+            } else if let Some(controller) = controller {
+                controller
+                    .serialize_draft_attachments(&attachment_ids)
+                    .await
+                    .map(|result| {
+                        result
+                            .attachments
+                            .into_iter()
+                            .map(|attachment| {
+                                serde_json::to_value(attachment).unwrap_or(Value::Null)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+            } else {
+                Err(
+                    "conversation.serializeDraftAttachments: attachment store is unavailable"
+                        .to_owned(),
+                )
+            };
+            let outcome = match serialized {
+                Ok(attachments) => client
+                    .unary_args::<Option<Value>>(
+                        "commands/execute",
+                        json!({
+                            "agentId": session_id,
+                            "line": line.clone(),
+                            "submittedAttachments": attachments,
+                        }),
+                    )
+                    .await
+                    .map_err(|error| error.to_string())
+                    .and_then(|value| {
+                        let Some(value) = value else {
+                            return Err(format!("unknown or malformed command: {line}"));
+                        };
+                        if value
+                            .get("result")
+                            .and_then(|result| result.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("error")
+                            && !submitted_attachment_ids.is_empty()
+                        {
+                            Err(value
+                                .get("result")
+                                .and_then(|result| result.get("text"))
+                                .and_then(Value::as_str)
+                                .unwrap_or("Command failed")
+                                .to_owned())
+                        } else {
+                            Ok(())
+                        }
+                    }),
+                Err(error) => Err(error),
+            };
+            let _ = this.update(cx, |this, cx| {
+                match outcome {
+                    Ok(()) => {
+                        if this.composer_draft_text(cx).trim() == submitted_draft {
+                            this.composer.update(cx, |bar, cx| {
+                                bar.editor().update(cx, |input, cx| {
+                                    input.set_draft(Draft::new(""), cx);
+                                });
+                            });
+                        }
+                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+                        this.composer_claim = None;
+                    }
+                    Err(error) => {
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error);
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        true
+    }
+
+    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if clear_draft {
+            self.composer.update(cx, |bar, cx| {
+                bar.editor().update(cx, |input, cx| {
+                    input.set_draft(Draft::new(""), cx);
+                });
+            });
+        }
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            if let Err(error) = session.command(line).await {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error.to_string());
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let reference_menu = self.reference_menu.borrow().clone();
+        if let Some(menu) = reference_menu {
+            match key {
+                "escape" | "tabBack" => {
+                    self.reference_menu_dismissed =
+                        Some((menu.hit.span.start, menu.hit.query.clone()));
+                    self.reference_menu.replace(None);
+                    self.reference_menu_highlight = 0;
+                    cx.notify();
+                }
+                _ if menu.rows.is_empty() => {}
+                "up" | "down" => {
+                    let len = menu.rows.len();
+                    let current = self.reference_menu_highlight.min(len - 1);
+                    self.reference_menu_highlight = if key == "up" {
+                        (current + len - 1) % len
+                    } else {
+                        (current + 1) % len
+                    };
+                    cx.notify();
+                }
+                "enter" | "tab" => {
+                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+                    let row = menu.rows[index].clone();
+                    self.pick_reference_candidate(
+                        row.clone(),
+                        menu.hit.clone(),
+                        key == "tab" && row.drill,
+                        cx,
+                    );
+                }
+                _ => {}
+            }
+--- init attachment view ---
+                            this.workspace_view_store
+                                .set_archived_filter(ArchivedFilter::Show);
+                            this.publish_workspace_snapshot(cx);
+                        }
+                        ToastActionId::OpenForkSource => {
+                            if let Some(session_id) = session_id {
+                                this.open_session_or_archived_notice(session_id, cx);
+                            }
+                        }
+                    }
+                }
+            }
+            cx.notify();
+        });
+        let registry = DefinitionRegistry::new();
+        let central_effects = register_central_definitions(&registry)
+            .expect("central workflow definitions register once");
+        let central_engine = CentralConversationEngine::new(registry);
+
+        let entity = cx.entity();
+        let composer_attachment_view = cx.new(|cx| {
+            AttachmentView::new(
+                AttachmentPresentation::Composer,
+                cx.global::<Catalog>().locale(),
+                cx,
+            )
+        });
+        let composer_attachment_view_events = cx.subscribe(
+            &composer_attachment_view,
+            |this, _, event, cx| match event {
+                RailAttachmentEvent::Retry(id) => {
+                    let id = id.clone();
+                    this.retry_composer_upload(&id, cx);
+                }
+                RailAttachmentEvent::Remove(id) => {
+                    let id = id.clone();
+                    this.remove_composer_attachment(&id, cx);
+                }
+            },
+        );
+        let sidebar_entity = entity.clone();
+        let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
+            let _ = sidebar_entity.update(cx, |this, cx| {
+                this.handle_sidebar_action(action, window, cx)
+            });
+        });
+        let stats_entity = entity.clone();
+        let composer_stats_dispatch: StatsPillDispatch = Rc::new(move |gesture, _window, cx| {
+            let _ = stats_entity.update(cx, |this, cx| {
+                stats_pills::apply_stats_pill_gesture(&mut this.composer_stats_open, gesture);
+                cx.notify();
+            });
+        });
+        let meter_entity = entity.clone();
+        let context_meter_dispatch: ContextMeterDispatch = Rc::new(move |gesture, _window, cx| {
+            let _ = meter_entity.update(cx, |this, cx| {
+                match gesture {
+                    ContextMeterGesture::Toggle => this.context_meter.toggle(),
+                    ContextMeterGesture::Close => this.context_meter.close(),
+                }
+                cx.notify();

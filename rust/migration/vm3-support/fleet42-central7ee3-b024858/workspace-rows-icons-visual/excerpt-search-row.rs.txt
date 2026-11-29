@@ -1,0 +1,146 @@
+                    )),
+            );
+        }
+        list.into_any_element()
+    }
+
+    fn render_search_result_row(
+        &mut self,
+        result: &crate::units::u163a::tree::SearchResultNode,
+        current: Option<&SessionId>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let selected = current == Some(&result.id);
+        let id = result.id.clone();
+        let title = if result.title.is_empty() {
+            copy.t("session.untitled")
+        } else {
+            SharedString::from(result.title.clone())
+        };
+        let node_like = SessionNode {
+            id: result.id.clone(),
+            blank: false,
+            pending_interaction: result.pending_interaction,
+            running: result.running,
+            running_subagent_count: result.running_subagent_count,
+            completed: result.completed,
+            failed: result.failed,
+            archived: result.archived,
+            ..SessionNode::default()
+        };
+        let activity = activity_of(&node_like);
+        let mut row = div()
+            .id(SharedString::from(format!("search-result:{}", result.id)))
+            .flex()
+            .flex_none()
+            .w_full()
+            .min_h(px(48.0))
+            .items_center()
+            .min_w_0()
+            .mt(px(ROW_GAP))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .px(px(sidebar::ROW_PADDING))
+            .py(px(6.0))
+            .gap(px(sidebar::LABEL_GAP))
+            .text_size(px(sidebar::FONT_SIZE))
+            .line_height(px(20.0))
+            .text_color(p.alias_label_primary)
+            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                if event.is_keyboard() {
+                    return;
+                }
+                this.open_search_result(&id, cx);
+            }));
+        if selected {
+            row = row.bg(p.alias_interactive_bg_hover);
+        }
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .w(px(16.0))
+                .h(px(20.0))
+                .items_center()
+                .justify_center()
+                .children(
+                    (!result.archived)
+                        .then(|| activity_marker(activity, cx))
+                        .flatten(),
+                ),
+        );
+        let mut text = div().flex().flex_col().flex_1().min_w_0();
+        text = text.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(dsh_ui_prelude::components::truncated(title).flex_1())
+                .child(
+                    dsh_ui_prelude::components::truncated(result.workspace.clone())
+                        .max_w(relative(0.4))
+                        .text_size(px(10.0))
+                        .line_height(px(16.0))
+                        .text_color(p.alias_label_tertiary),
+                ),
+        );
+        if let Some(snippet) = &result.snippet {
+            text = text.child(
+                dsh_ui_prelude::components::truncated(snippet.clone())
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_tertiary),
+            );
+        }
+        row = row.child(text);
+        // Archived results offer in-place restore.
+        if result.archived {
+            let restore_id = result.id.clone();
+            row = row.child(
+                div()
+                    .id(SharedString::from(format!("unarchive:{}", result.id)))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(24.0))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_secondary)
+                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(WorkspaceBrowserEvent::UnarchiveSession(restore_id.clone()));
+                        cx.stop_propagation();
+                    }))
+                    .child(icon("unarchive-outline").size(14.0)),
+            );
+        }
+        row.into_any_element()
+    }
+}
+
+#[derive(Clone)]
+enum DropZoneTarget {
+    Session { node_id: SessionId, blank: bool },
+    Workspace { workspace_id: WorkspaceId },
+}
+
+impl DropZoneTarget {
+    fn id(&self) -> String {
+        match self {
+            Self::Session { node_id, .. } => format!("s-{node_id}"),
+            Self::Workspace { workspace_id } => format!("w-{workspace_id}"),
+        }
+    }
+}
+
+struct TreeProjection {
+    workspaces: Vec<WorkspaceView>,
+    parents: HashMap<String, Option<WorkspaceId>>,
+    groups: Vec<GroupNode>,
+    children: HashMap<Option<String>, Vec<String>>,
+    roots: Vec<String>,
+    ungrouped: Vec<SessionId>,

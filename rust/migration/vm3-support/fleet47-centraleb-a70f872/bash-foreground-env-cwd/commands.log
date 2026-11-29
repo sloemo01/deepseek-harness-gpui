@@ -1,0 +1,7 @@
+git log -1 --format=%H %ci %s a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git log -1 --format=%H %ci %s 94dca89161d346718661593dcac0d0b06be36273
+git log -1 --format=%H %ci %s HEAD
+git diff --unified=4 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs rust/crates/shell/bash-local/src/units/u110b/process.rs rust/crates/subprocess/subprocess/src/execution.rs rust/crates/shell/shell-env/src/units/u114a/mod.rs rust/apps/dsh/src/runtime_boot.rs rust/crates/boot/app-boot/src/units/u093b/profile_context.rs rust/apps/web/src/backend.rs
+git grep -n workingDirectory\|working_directory a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git grep -n workingDirectory\|working_directory a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src
+git grep -n working-directory resolution is a documented a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs

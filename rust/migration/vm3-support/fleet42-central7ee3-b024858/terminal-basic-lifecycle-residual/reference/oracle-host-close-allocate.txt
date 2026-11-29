@@ -1,0 +1,81 @@
+/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:354-433
+  354	  async close(agent: Agent, id: WebTerminalId): Promise<void> {
+  355	    const owner = this.owner(agent)
+  356	    owner.closedIds.add(id)
+  357	    // create publishes the allocation before this wait settles; close owns it even if create then rejects.
+  358	    await owner.pending.get(id)?.catch(() => { /* Creation reports its failure; close still owns any allocated process. */ })
+  359	    const terminal = owner.terminals.get(id)
+  360	    if (terminal !== undefined) {
+  361	      await terminal.close()
+  362	      owner.terminals.delete(id)
+  363	    } else {
+  364	      const allocation = owner.allocations.get(id)
+  365	      if (allocation === undefined) return
+  366	      await allocation.cleanup.close()
+  367	      owner.allocations.delete(id)
+  368	    }
+  369	    this.changed(agent.id)
+  370	  }
+  371	
+  372	  private owner(agent: Agent): OwnedSession {
+  373	    let owner = this.owners.get(agent.id)
+  374	    if (owner === undefined) {
+  375	      owner = {
+  376	        terminals: new Map(), pending: new Map(), allocations: new Map(), closedIds: new Set(),
+  377	        lifetime: new AbortController(), agentPending: new Set(),
+  378	      }
+  379	      this.owners.set(agent.id, owner)
+  380	      const owned = owner
+  381	      agent.ctx.effect(() => async () => { await this.disposeOwner(agent.id, owned) }, 'terminal-controller.owner')
+  382	    }
+  383	    return owner
+  384	  }
+  385	
+  386	  private disposeOwner(id: SessionId, owner: OwnedSession): Promise<void> {
+  387	    if (owner.cleanup !== undefined) return owner.cleanup
+  388	    owner.lifetime.abort(new Error('Terminal Session owner disposed'))
+  389	    owner.cleanup = (async () => {
+  390	      await Promise.allSettled(owner.pending.values())
+  391	      const results = await Promise.allSettled([
+  392	        ...[...owner.terminals.values()].map(terminal => terminal.dispose()),
+  393	        ...[...owner.allocations.values()].map(allocation => allocation.cleanup.dispose()),
+  394	      ])
+  395	      const errors = results.filter(result => result.status === 'rejected').map(result => result.reason as unknown)
+  396	      if (errors.length > 0) throw new AggregateError(errors, 'Session terminal cleanup failed')
+  397	      owner.terminals.clear()
+  398	      owner.allocations.clear()
+  399	      this.owners.delete(id)
+  400	      this.changed(id)
+  401	    })().catch((error: unknown) => { delete owner.cleanup; throw error })
+  402	    return owner.cleanup
+  403	  }
+  404	
+  405	  private changed(sessionId: SessionId): void {
+  406	    for (const listener of this.rosters.get(sessionId) ?? []) listener()
+  407	  }
+  408	
+  409	  private requireCapacity(owner: OwnedSession): void {
+  410	    if (new Set([...owner.terminals.keys(), ...owner.pending.keys(), ...owner.allocations.keys()]).size >= this.config.maxTerminals) throw new RemoteError('terminal/limit-reached', 'Session terminal limit reached', { limit: this.config.maxTerminals })
+  411	  }
+  412	
+  413	  private async allocate(
+  414	    agent: Agent, owner: OwnedSession, id: WebTerminalId, prepare: (signal: AbortSignal) => Promise<TerminalLaunch>, signal: AbortSignal,
+  415	  ): Promise<BrowserTerminal> {
+  416	    const allocation = this.spawn(agent, owner, id, prepare, AbortSignal.any([signal, this.lifetime.signal, owner.lifetime.signal]))
+  417	    owner.pending.set(id, allocation)
+  418	    try {
+  419	      const terminal = await allocation
+  420	      owner.terminals.set(id, terminal)
+  421	      owner.allocations.delete(id)
+  422	      terminal.monitor(this.config, () => { owner.closedIds.add(id) }, () => {
+  423	        owner.terminals.delete(id)
+  424	        this.changed(agent.id)
+  425	      }, (error) => { this.ctx.logger.error('Browser terminal cleanup failed', error) })
+  426	      terminal.setStateListener(() => { this.changed(agent.id) })
+  427	      this.changed(agent.id)
+  428	      this.requireOpen(owner, id)
+  429	      return terminal
+  430	    } finally {
+  431	      owner.pending.delete(id)
+  432	    }
+  433	  }

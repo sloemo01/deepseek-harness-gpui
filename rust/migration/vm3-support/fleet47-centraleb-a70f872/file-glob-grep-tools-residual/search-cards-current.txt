@@ -1,0 +1,66 @@
+   450	fn flatten_content(blocks: &[crate::units::u127a::types::ToolContentBlock]) -> Option<String> {
+   451	    let text = blocks
+   452	        .iter()
+   453	        .filter(|block| block.kind == "text")
+   454	        .filter_map(|block| block.text.as_deref())
+   455	        .collect::<Vec<_>>()
+   456	        .join("\n");
+   457	    (!text.is_empty()).then_some(text)
+   458	}
+   459	
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+   510	
+   511	/// One web source retained in web_search metadata.
+   512	#[derive(Clone, Debug, PartialEq, Eq)]
+   513	pub struct WebSource {
+   514	    pub url: String,
+   515	    pub title: Option<String>,

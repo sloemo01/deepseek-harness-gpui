@@ -1,0 +1,34 @@
+[
+  {
+    "pattern": "missingTerminal",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "TerminalBodyView",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "terminal-new-missing",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "evaluate_terminal_key",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "terminal_paste_data",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "terminal_selection_text",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "terminal_cell_in_selection",
+    "present_in_integrated_main": false
+  },
+  {
+    "pattern": "terminal_word_selection",
+    "present_in_integrated_main": false
+  }
+]

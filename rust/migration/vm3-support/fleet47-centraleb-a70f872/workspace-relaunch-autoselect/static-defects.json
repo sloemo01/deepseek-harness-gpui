@@ -1,0 +1,158 @@
+{
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T07:06:31.023572Z",
+  "lane": "workspace-relaunch-autoselect",
+  "note": "Static exact-candidate verification complete. Runtime rows are in pass-fail-matrix.json; all classifications are against fleet45 baseline artifacts, revalidated at exact candidate.",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_defects": [
+    {
+      "candidate": "Exact-binary runtime evidence at candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. Round 2 frames screenshots/03-round2-at-backend-ready.png, 04-round2-hydrated-early.png, and 05-round2-hydrated-settled.png are byte-identical sha256 ae128f301c16a15d6c8d2df9d6d1ef387220c196850aa0999950427658159868.",
+      "classification": "residual",
+      "evidence": "Round 1 submitted `fleet47 relaunch hydration probe alpha`, persisted session-16d963f5-d542-43c8-9f68-eb95768d7dfd, and wrote a 2946-byte session.v4.jsonl.zstd whose decoded summary contains the exact prompt plus turn/start and user/message event types. Round 2 automatically restored the same id and visibly selected the workspace/session; the header/sidebar title and `1 turns 1 steps` status are visible. Despite that, byte-identical frames at +0.298s, +1.568s, and +6.841s after backend ready show no user prompt or transcript row in the chat viewport.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D1-visible-history-blank-after-relaunch",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:203-218 renders the session Views/transcript plus docked composer inside one scroll body for a non-hero active session; ConversationMainPanel.tsx:21-35 resolves nonblank/loaded sessions away from hero.",
+      "reproduction": [
+        "Use isolated HOME and the exact manifest dsh-gpui binary.",
+        "Round 1: let default workspace/session open, type `fleet47 relaunch hydration probe alpha`, press Enter, wait about six seconds.",
+        "Quit cleanly; verify dsh.sessions.current contains the same sessionId and a non-empty session.v4.jsonl.zstd exists.",
+        "Relaunch with the same HOME. Do not click anything.",
+        "Observed: workspace/session is selected automatically, but no user prompt or transcript row becomes visible even after seven seconds."
+      ],
+      "severity": "critical",
+      "status": "fail",
+      "title": "Persisted nonblank session auto-selects but its transcript never visibly hydrates"
+    }
+  ],
+  "static_defects": [
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:2148-2156 sets active_session_blank=Some(true) whenever workspace_hint.is_some(); main.rs:1055-1073 turns selected_session_blank==Some(true) into Hero; main.rs:21573-21581 passes a hint for every workspace-located saved session.",
+      "classification": "residual",
+      "evidence": "Exact candidate still contains the same mechanism. A nonblank workspace-owned restored session is misclassified as catalog-blank during binding/replay instead of settling with hidden composer/loading history. See excerpts/rust-install-session-runtime.txt and excerpts/rust-conversation-shell-phase.txt.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D2-nonblank-restored-session-forced-blank-hero",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx:21-35 uses real catalog summaryBlank; loading nonblank sessions are settling and only summaryBlank===true/open blank sessions are hero.",
+      "reproduction": [
+        "Persist a nonblank session owned by a workspace.",
+        "Relaunch.",
+        "During binding/history replay the candidate treats it as blank purely because workspace_hint exists, so the shell phase is Hero instead of Settling."
+      ],
+      "severity": "high",
+      "status": "fail",
+      "title": "Workspace hint forces restored nonblank sessions to catalog-blank, causing hero instead of settling during replay"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:21568-21644 performs restore/connect/create without a navigation token/generation check; main.rs:21714-21723 unconditionally installs whichever startup result arrives.",
+      "classification": "residual",
+      "evidence": "No beginNavigation/AbortSignal equivalent exists in the exact candidate startup path (logs/static-grep-evidence.txt); stale startup work can overwrite a user-selected workspace/session/panel.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D3-startup-restoration-not-navigation-cancelable",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:487-503 combines layout.beginNavigation() with the service lifetime and only replaceMain when not aborted; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:1371-1392 covers workspace/panel supersession.",
+      "reproduction": [
+        "Launch with a slow persisted workspace restore.",
+        "Before it completes, select another workspace/session or main panel.",
+        "The late startup completion still calls install_session_runtime for its stale target."
+      ],
+      "severity": "high",
+      "status": "fail",
+      "title": "Startup restoration is not superseded or cancelled by later user navigation"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:2655-2656 immediately requires saved.session_id and a catalog summary; startup_saved_selection has no subagent_address branch. main.rs:2169-2173 only writes subagent_address when persisting a normal session selection.",
+      "classification": "residual",
+      "evidence": "A persisted subagent-only selection falls through as if no selection exists and can initialize/connect/create an unrelated session instead of restoring the subagent.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D4-subagent-address-restoration-missing",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:475-479 restores saved.subagentAddress before consulting the parent catalog; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:1534-1548 expects direct retain without a parent catalog.",
+      "reproduction": [
+        "Persist dsh.sessions.current with subagentAddress and no catalog parent.",
+        "Relaunch.",
+        "Candidate never consumes subagentAddress in startup_saved_selection."
+      ],
+      "severity": "high",
+      "status": "fail",
+      "title": "Persisted subagentAddress is ignored at startup"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:21616-21628 creates a workspace_id=None session whenever recent_workspace_id returns None.",
+      "classification": "residual",
+      "evidence": "Existing ungrouped history therefore causes an extra new session and selection replacement instead of requiring explicit user selection.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D5-unrequested-session-create-with-existing-history",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:494-500 initializes default only when both workspaces/items and sessions.ids are empty, and connects only when target!==undefined; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:359-364 requires explicit selection with existing history.",
+      "reproduction": [
+        "Have at least one existing ungrouped session but no valid saved current summary/workspace target.",
+        "Relaunch.",
+        "Candidate calls sessions.create with workspace_id None; oracle creates nothing."
+      ],
+      "severity": "high",
+      "status": "fail",
+      "title": "Startup creates a new ungrouped session when session history exists but no workspace target"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:21725-21729 writes runtime.error once; the startup select loop ends and no subscription-driven retry exists.",
+      "classification": "residual",
+      "evidence": "A transient Host/catalog failure leaves startup without the oracle recovery path. The invalidation subscription installed at main.rs:21669-21713 is only post-success UI refresh, not a retry of restoration.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D6-restore-failure-has-no-retry-loop",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:440-461 resets initial to waiting after restoreSelection failure, so the next workspace/session projection notification retries.",
+      "reproduction": [
+        "Make workspace/session projection ready but fail initial retain/connect/create once.",
+        "Relaunch.",
+        "Oracle retries after subsequent projection notifications; candidate stays in runtime.error."
+      ],
+      "severity": "medium",
+      "status": "fail",
+      "title": "Initial restoration failure is terminal rather than retried on later ready projections"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:2663-2678 returns None for an ineligible blank without carrying its owning workspace; main.rs:21605-21628 then uses only global recent_workspace_id or creates ungrouped.",
+      "classification": "residual",
+      "evidence": "The replacement blank can be created in an unrelated recent workspace.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D7-ineligible-blank-loses-workspace-affinity",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:480-500 derives workspace from the workspace whose sessionIds includes the saved summary and uses workspace?.workspaceId ?? recentWorkspace; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:1142-1155 expects creation in that owning workspace.",
+      "reproduction": [
+        "Persist a blank in workspace A, make it ineligible (cwd mismatch/archive), and make workspace B globally more recent.",
+        "Relaunch.",
+        "Oracle connects/creates in A; candidate chooses B."
+      ],
+      "severity": "medium",
+      "status": "fail",
+      "title": "Ineligible saved blank restoration targets the global recent workspace instead of the blank\u2019s own workspace"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:2721-2742 and 2788-2796 pass session_id Some(...) but never compare the returned id with the requested id or refresh the requested id after a decline. Correct logic remains only in unused rust/crates/client/ui-core/src/workspace/navigation.rs:277-288; exact-candidate grep finds no RestorationPlan/UiWorkspaceNavigator consumer outside that module.",
+      "classification": "residual",
+      "evidence": "A stale cached blank can continue to hide Host refusal/nonblank log metadata in the session tree and startup decisions.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D8-declined-blank-projection-refresh-missing",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:261-279 reloads projections when create returns a different Session id than the requested named blank; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:1208-1218 covers it.",
+      "reproduction": [
+        "Request reuse of a named blank that the Host declines by returning another id.",
+        "Observe whether projections for the named id are reloaded.",
+        "Candidate does not implement the oracle cleanup read in the dsh-gpui startup path."
+      ],
+      "severity": "medium",
+      "status": "fail",
+      "title": "Host-declined named blanks are not projection-refreshed"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:21598-21603 converts failure to Err; main.rs:21725-21729 exposes it as terminal runtime.error.",
+      "classification": "residual",
+      "evidence": "The user-facing failure mode and recovery path diverge from oracle behavior.",
+      "fleet45_overlap": "residual \u2014 revalidated against exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 rather than copied from fleet45",
+      "id": "WRA-D9-default-workspace-failure-not-oracle-notification",
+      "oracle": "packages/client/ui-workspace/src/client/navigation.ts:506-512 catches initializeDefault failure and notifies {kind:\"defaultWorkspaceFailed\"} while allowing startup recovery semantics; packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:366-370 covers notification.",
+      "reproduction": [
+        "Force workspaces.initialize_default to fail on a completely empty install.",
+        "Relaunch.",
+        "Candidate reports startup runtime error; oracle emits defaultWorkspaceFailed and returns undefined without replacing selection."
+      ],
+      "severity": "low",
+      "status": "fail",
+      "title": "Default workspace initialization failure becomes terminal runtime.error, not oracle defaultWorkspaceFailed notification semantics"
+    }
+  ]
+}

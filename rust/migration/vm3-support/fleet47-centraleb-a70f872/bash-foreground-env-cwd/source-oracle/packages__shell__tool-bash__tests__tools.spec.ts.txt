@@ -1,0 +1,15 @@
+oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22 16:50:28 +0800 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2  packages/shell/tool-bash/tests/tools.spec.ts
+
+--- lines 388-398 ---
+   388	    expect(text(result)).toMatch(/"run_in_background" must be a boolean/)
+   389	  })
+   390	
+   391	  // Value constraints the ParameterSchemaSpec can't express stay in the tool body.
+   392	  it.each([
+   393	    [{ command: '  ', description: 'd' }, /invalid command/],
+   394	    [{ command: 'x', description: '   ' }, /invalid description/],
+   395	    [{ command: 'x', description: 'd', timeoutMs: -1 }, /invalid timeoutMs/],
+   396	  ])('rejects value-invalid args %j', async (args, pattern) => {
+   397	    const ctx = await setup()
+   398	    const result = await call(ctx, 'bash', args)
+

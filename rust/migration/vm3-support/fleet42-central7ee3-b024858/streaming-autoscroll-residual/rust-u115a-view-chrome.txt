@@ -1,0 +1,71 @@
+            controller: TurnNavigatorController::default(),
+            busy_turn: None,
+            preview_turn: None,
+            focused_turn: None,
+            outline: Value::Null,
+        }
+    }
+}
+
+/// Runtime chrome state not represented by durable conversation nodes.
+#[derive(Clone, Debug)]
+pub struct ChatChrome {
+    pub running: bool,
+    pub running_since_ms: Option<i64>,
+    pub now_ms: i64,
+    pub following_tail: bool,
+    pub active_turn: Option<u32>,
+    pub navigator: TurnNavigatorChrome,
+    pub history_state: HistoryChrome,
+    pub file_open_error: Option<FileOpenError>,
+    pub presentation: ChatPresentationPolicy,
+    pub store: ChatStoreState,
+}
+
+impl Default for ChatChrome {
+    fn default() -> Self {
+        Self {
+            running: false,
+            running_since_ms: None,
+            now_ms: 0,
+            following_tail: true,
+            active_turn: None,
+            navigator: TurnNavigatorChrome::default(),
+            history_state: HistoryChrome::Start,
+            file_open_error: None,
+            presentation: presentation_policy_for(
+                TranscriptViewMode::Detailed,
+                CollapseTiming::Completion,
+                FoldedReplies::All,
+            ),
+            store: ChatStoreState::default(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryChrome {
+    Hidden,
+    Start,
+    More,
+    Loading,
+    Processing,
+    Retry,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileOpenError {
+    pub path: String,
+    pub message: String,
+    pub busy: bool,
+}
+
+fn click(
+    id: impl Into<dsh_ui_prelude::gpui::ElementId>,
+    element: Div,
+    gesture: ChatGesture,
+    dispatch: &ChatDispatch,
+    cx: &App,
+) -> dsh_ui_prelude::gpui::Stateful<Div> {
+    let click = dispatch.clone();
+    let key = dispatch.clone();

@@ -1,0 +1,35 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/double-escape-cancel-residual",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_manifest_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "defect_count": 6,
+  "defect_ids": [
+    "R1",
+    "R2",
+    "R3",
+    "R6",
+    "R4",
+    "R5"
+  ],
+  "evidence": "evidence.md",
+  "fail_check_count": 11,
+  "fleet45_overlap": {
+    "R1": "residual",
+    "R2": "residual",
+    "R3": "residual",
+    "R4": "residual",
+    "R5": "residual",
+    "R6": "residual"
+  },
+  "generated_at": "2026-11-29T07:06:50.135697Z",
+  "lane": "double-escape-cancel-residual",
+  "matrix": "pass-fail-matrix.json",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 6,
+  "runtime_status": "blocked_lock_contention; fresh binary hashes verified, but /tmp/dsh47-runtime-lock remained owned by other lanes and the waiter was terminated before acquisition; no process launched, no runtime behavior claimed; static exact-source verdict decisive",
+  "status": "fail",
+  "summary": "All six fleet45 double-Escape oracle-parity defect clusters are residual at exact centraleb candidate a70f872: lane-relevant implementation files/blocks are byte-identical, timing/endpoint/generation internals pass statically, but production still lacks invalidation resets/watchers, Conversation hit-testing/unique region identity, bubble/local defaultPrevented arbitration, uiSession pending-interaction semantics, response.stop fixed registration, and composer promptError cancellation-failure surfacing. Runtime interaction was blocked by mandatory serialization lock contention; no runtime claims made."
+}

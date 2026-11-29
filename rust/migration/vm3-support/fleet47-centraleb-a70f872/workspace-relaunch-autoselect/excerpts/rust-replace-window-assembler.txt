@@ -1,0 +1,36 @@
+  1845	    fn snapshot(&self) -> BrowserTranscriptSnapshot {
+  1846	        self.assembler.snapshot()
+  1847	    }
+  1848	
+  1849	    /// Replace the contiguous window while retaining no duplicate raw event
+  1850	    /// vector. Browser rows own transcript state; central workflow events are
+  1851	    /// held only until the shell consumes them once.
+  1852	    fn replace_window(
+  1853	        &mut self,
+  1854	        entries: Arc<Vec<api::SessionEventLikeEntry>>,
+  1855	        composer_projections: ComposerProjectionValues,
+  1856	    ) {
+  1857	        let ended_turns = ended_turns(&entries);
+  1858	        let open_turns = open_turns(&entries);
+  1859	        self.running_turn_start_ms = open_turns.last().map(|(_, time)| *time).or_else(|| {
+  1860	            self.running_turn_start_ms.filter(|_| {
+  1861	                self.running_turn_id
+  1862	                    .is_some_and(|turn| !ended_turns.contains(&turn))
+  1863	            })
+  1864	        });
+  1865	        // Bounded windows may begin after turn/start while the turn is still
+  1866	        // streaming. Retain scalar active-turn identity across those
+  1867	        // replacements, but clear it as soon as this window carries turn/end.
+  1868	        self.running_turn_id = open_turns.last().map(|(turn, _)| *turn).or_else(|| {
+  1869	            self.running_turn_id
+  1870	                .filter(|turn| !ended_turns.contains(turn))
+  1871	        });
+  1872	        self.turn_statuses = completed_turn_evidence(&entries);
+  1873	        self.turn_tail_rows = project_turn_tail_rows(&entries);
+  1874	        let central_events = entries.iter().map(runtime_central_event).collect();
+  1875	        self.assembler.replace(entries.iter().map(runtime_event));
+  1876	        self.pending_central_events = Some(central_events);
+  1877	        self.composer_projections = composer_projections;
+  1878	        self.revision = self.revision.saturating_add(1);
+  1879	    }
+  1880	

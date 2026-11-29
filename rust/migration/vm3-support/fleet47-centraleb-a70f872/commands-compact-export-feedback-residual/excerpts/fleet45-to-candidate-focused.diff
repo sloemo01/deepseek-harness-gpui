@@ -1,0 +1,3511 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 2029d100d..f64275145 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -272,24 +272,31 @@ use dsh_client_ui_sidebar_right::units::u161a::{
+     SidebarRightView, SidebarTabState, clamp_floating_position, clamp_split_ratio, close_tab,
+     float_tab, occurrence_key, open_tab, sidebar_copy,
+ };
+ use dsh_client_ui_sidebar_terminal::units::u168c::{
+     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, rename_commit,
+     status_locale_key, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+     terminal_row_window, terminal_status, terminal_visible_rows,
+ };
+ use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
+ use dsh_client_ui_skill::units::u154c::row::{
+     ResultBlock as SkillResultBlock, SkillCall, SkillRow, ToolError as SkillToolError,
+ };
++use dsh_client_ui_subagent::units::u156a::{
++    Activity as SubagentActivity, CatalogActions, CatalogRow as SubagentCatalogRow,
++    Catalogs as SubagentCatalogs, FormatStatus as SubagentFormatStatus,
++    ProjectionState as SubagentProjectionState, SessionOrigin as SubagentSessionOrigin,
++    SessionSummary as SubagentPanelSessionSummary, SubagentCatalogSnapshot, SubagentCopy,
++    SubagentMode, SubagentsSectionView, Summaries as SubagentSummaries,
++};
+ use dsh_client_ui_theme::units::u138a::{FontRole, ThemeRuntime, ThemeSettings, ThemeSnapshot};
+ use dsh_client_ui_theme::units::u138b::{
+     AppearanceRow as ThemeAppearanceRow, FontSettingsGroup,
+     shortcuts::{Gesture as FontSizeGesture, match_font_size_gesture},
+ };
+ use dsh_client_ui_trajectory::units::u132a::event_projection::AssistantBlock as TrajectoryAssistantBlock;
+ use dsh_client_ui_trajectory::units::u132a::facade::{
+     AssistantMessageNode, AssistantTiming, ConversationLocation as TrajectoryConversationLocation,
+     ConversationNode as TrajectoryConversationNode, InputNode, InputNodeKind, PartialAssistant,
+     RunningToolCall, RunningToolCallPhase, ToolCallRef, ToolError as TrajectoryToolError,
+     ToolResultNode, TrajectoryLayoutInput,
+ };
+@@ -355,26 +362,26 @@ use futures::future::{FutureExt, LocalBoxFuture};
+ use futures::{SinkExt, StreamExt};
+ use model_picker::{ModelPicker, ModelPickerEvent};
+ use models_settings::NativeModelsSection;
+ use resilience::ResidencyLimits;
+ use serde_json::{Value, json};
+ use settings_integrations::{
+     ClipboardWriteReceiver, ClipboardWriteSender, NativeAgentPresetsRemote, NativeClipboardWriter,
+     NativeModelsHost, NativeRemoteConnectionRemote, NativeSettingsSchema,
+     NativeSettingsUpdateRemote, remote_connection_call_raw, remote_connection_method_missing,
+ };
+ use terminal::TerminalPresentation;
+ use workspace_files::{
+-    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, available_open_apps,
+-    open_target_path,
++    BINARY_PREVIEW_BYTES, FileOperationKind, WorkspaceBackend, WorkspaceFileWatch,
++    available_open_apps, open_target_path,
+ };
+ 
+ const MAX_RESIDENT_TURN_TAILS: usize = 256;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum NativeSessionView {
+     Chat,
+     Trajectory,
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum NativeHeaderMenu {
+@@ -4271,24 +4278,172 @@ struct RightFloatDrag {
+ }
+ 
+ #[derive(Clone, Debug)]
+ struct RightTabDrag {
+     key: String,
+     pane_id: String,
+     origin_x: f32,
+     origin_y: f32,
+     x: f32,
+     y: f32,
+ }
+ 
++fn native_subagent_mode(value: Option<&str>) -> SubagentMode {
++    match value {
++        Some("one-shot") => SubagentMode::OneShot,
++        Some("external") => SubagentMode::External,
++        Some("continuable") => SubagentMode::Continuable,
++        _ => SubagentMode::Unknown,
++    }
++}
++
++fn native_subagent_projection_state(state: api::ProjectionLoadState) -> SubagentProjectionState {
++    match state {
++        api::ProjectionLoadState::Idle => SubagentProjectionState::Idle,
++        api::ProjectionLoadState::Loading => SubagentProjectionState::Loading,
++        api::ProjectionLoadState::Ready => SubagentProjectionState::Ready,
++        api::ProjectionLoadState::MigrationRequired => SubagentProjectionState::MigrationRequired,
++        api::ProjectionLoadState::Error => SubagentProjectionState::Error,
++    }
++}
++
++fn native_subagent_catalogs_and_summaries(
++    list: &api::SessionListState,
++) -> (SubagentCatalogs, SubagentSummaries) {
++    let summaries: SubagentSummaries = list
++        .by_id
++        .iter()
++        .map(|(id, summary)| {
++            let projections = summary.projection_values.clone().unwrap_or_default();
++            let token_usage = projections
++                .get("tokenUsage")
++                .and_then(Value::as_object)
++                .map(|usage| dsh_client_ui_subagent::units::u156a::TokenUsage {
++                    uncached_input_tokens: usage
++                        .get("uncachedInputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    output_tokens: usage
++                        .get("outputTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_read_tokens: usage
++                        .get("cacheReadTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                    cache_write_tokens: usage
++                        .get("cacheWriteTokens")
++                        .and_then(Value::as_u64)
++                        .unwrap_or(0),
++                });
++            let subagent_timing = projections
++                .get("subagentTiming")
++                .and_then(Value::as_object)
++                .map(
++                    |timing| dsh_client_ui_subagent::units::u156a::SubagentTiming {
++                        settled_ms: timing.get("settledMs").and_then(Value::as_i64).unwrap_or(0),
++                        active: timing.get("active").and_then(Value::as_object).and_then(
++                            |active| {
++                                Some(dsh_client_ui_subagent::units::u156a::ActiveTurnTiming {
++                                    since: active.get("since").and_then(Value::as_i64)?,
++                                    through: active.get("through").and_then(Value::as_i64)?,
++                                })
++                            },
++                        ),
++                        last_turn_completed: timing
++                            .get("lastTurnCompleted")
++                            .and_then(Value::as_bool),
++                    },
++                );
++            (
++                id.as_str().to_owned(),
++                SubagentPanelSessionSummary {
++                    id: id.as_str().to_owned(),
++                    title: summary.title.clone(),
++                    updated_at: summary.updated_at,
++                    running: summary.running,
++                    format_status: summary.format_status.map(|status| match status {
++                        api::SessionFormatStatus::Current => SubagentFormatStatus::Current,
++                        api::SessionFormatStatus::MigrationRequired => {
++                            SubagentFormatStatus::MigrationRequired
++                        }
++                    }),
++                    parent_id: summary.parent_id.as_ref().map(|id| id.as_str().to_owned()),
++                    origin: summary.origin.map(|_| SubagentSessionOrigin::Subagent),
++                    projection_values: dsh_client_ui_subagent::units::u156a::SummaryProjections {
++                        token_usage,
++                        subagent_timing,
++                    },
++                },
++            )
++        })
++        .collect();
++    let catalogs: SubagentCatalogs = list
++        .projections_by_session
++        .iter()
++        .map(|(parent, projection)| {
++            let entries = projection
++                .values
++                .get("subagentCatalog")
++                .and_then(Value::as_array)
++                .map(|rows| {
++                    rows.iter()
++                        .filter_map(|row| {
++                            let object = row.as_object()?;
++                            let id = object.get("id").and_then(Value::as_str)?.to_owned();
++                            let activity =
++                                if summaries.get(&id).is_some_and(|summary| summary.running) {
++                                    SubagentActivity::Running
++                                } else {
++                                    SubagentActivity::Inactive
++                                };
++                            Some(SubagentCatalogRow {
++                                id,
++                                created_at: object
++                                    .get("createdAt")
++                                    .and_then(Value::as_i64)
++                                    .unwrap_or(0),
++                                mode: native_subagent_mode(
++                                    object.get("mode").and_then(Value::as_str),
++                                ),
++                                label: object
++                                    .get("label")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                name: object
++                                    .get("name")
++                                    .and_then(Value::as_str)
++                                    .map(str::to_owned),
++                                activity,
++                            })
++                        })
++                        .collect()
++                })
++                .unwrap_or_default();
++            (
++                parent.as_str().to_owned(),
++                SubagentCatalogSnapshot {
++                    state: native_subagent_projection_state(projection.state),
++                    error: projection
++                        .error
++                        .as_ref()
++                        .map(|error| format!("{}: {}", error.code, error.message)),
++                    entries,
++                },
++            )
++        })
++        .collect();
++    (catalogs, summaries)
++}
++
+ struct HarnessShell {
+     sidebar_open: bool,
+     sidebar_state: SidebarState,
+     sidebar_panels: Vec<SidebarPanelMetadata>,
+     sidebar_panel_actions: Vec<SidebarPanelActionsOccupant>,
+     sidebar_more_focus: SidebarMoreFocus,
+     sidebar_dispatch: sidebar_shell::Dispatch,
+     settings_state: SettingsShellState,
+     settings_document: SettingsDocumentState,
+     settings_desktop_update: DesktopUpdateView,
+     settings_desktop_channel: DesktopChannelSource,
+     desktop_channel_bridge: Rc<DesktopChannelFileBridge>,
+@@ -4522,32 +4677,35 @@ struct HarnessShell {
+     transcript_limits: ResidencyLimits,
+     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+     process_open_rows: RefCell<VecDeque<String>>,
+     skill_rows: BTreeMap<String, Entity<SkillRow>>,
+     sidebar_scroll: ScrollHandle,
+     _central_effects: CentralWorkflowEffects,
+     central_engine: CentralConversationEngine,
+     workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+     session_id: SessionId,
+     pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
++    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+     files_open: bool,
+     files_navigator: Entity<FilesNavigatorView>,
+     document_preview: Entity<DocumentPreview>,
+     open_target: Entity<OpenTargetButton>,
+     session_open_path_cell: Rc<RefCell<Option<String>>>,
+     open_toast: Entity<OpenInAppToast>,
+     open_toast_source: Rc<OpenInAppToastSource>,
+     workspace: Option<Arc<WorkspaceBackend>>,
++    workspace_watch: Option<WorkspaceFileWatch>,
++    workspace_watch_generation: u64,
+     manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+     file_workspace_key: Option<String>,
+     file_workspace_generation: u64,
+     workspace_error: Option<String>,
+     workspace_truncated: bool,
+     workspace_status: Option<String>,
+     base_entries: Vec<WorkspaceEntry>,
+     files_query: String,
+     files_search_excluded_paths: Vec<String>,
+     files_search_include_hidden: bool,
+     files_search_respect_gitignore: bool,
+     loaded_dirs: BTreeSet<String>,
+@@ -6059,32 +6217,35 @@ impl HarnessShell {
+             transcript_limits: ResidencyLimits::default(),
+             compaction_interactions: RefCell::new(BTreeMap::new()),
+             compaction_cancellations: RefCell::new(BTreeMap::new()),
+             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+             process_open_rows: RefCell::new(VecDeque::new()),
+             skill_rows: BTreeMap::new(),
+             sidebar_scroll: ScrollHandle::new(),
+             _central_effects: central_effects,
+             central_engine,
+             workflow_panels: HashMap::new(),
+             session_id: SessionId("local".to_owned()),
+             pending_navigations: Rc::new(RefCell::new(Vec::new())),
++            session_panel_subagents: None,
+             files_open: false,
+             files_navigator,
+             document_preview,
+             open_target,
+             session_open_path_cell,
+             open_toast,
+             open_toast_source,
+             manual_workspace,
++            workspace_watch: None,
++            workspace_watch_generation: 0,
+             file_workspace_key: Some(MANUAL_FILE_WORKSPACE_KEY.to_owned()),
+             file_workspace_generation: 0,
+             workspace,
+             workspace_error,
+             workspace_truncated: false,
+             workspace_status: None,
+             base_entries: Vec::new(),
+             files_query: String::new(),
+             files_search_excluded_paths: default_search_preferences()
+                 .rules
+                 .into_iter()
+                 .filter(|rule| rule.enabled)
+@@ -6164,25 +6325,25 @@ impl HarnessShell {
+         .detach();
+         let channel_read = DesktopChannelBridge::get(this.desktop_channel_bridge.as_ref());
+         cx.spawn(async move |entity, cx| {
+             let state = channel_read.await;
+             let _ = entity.update(cx, |this, cx| {
+                 this.settings_desktop_channel.finish_initial_read(state);
+                 cx.notify();
+             });
+         })
+         .detach();
+         this.refresh_workspace(cx);
+         this.load_open_apps(cx);
+-        this.start_workspace_polling(cx);
++        this.sync_workspace_watch(cx);
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+             .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+     }
+ 
+     /// Backend readiness owns the first RPC. The oracle connection layer does
+     /// not probe services before its endpoint exists; doing so produced a sticky
+@@ -6397,31 +6558,70 @@ impl HarnessShell {
+             }
+             let Some((nodes, text)) = Self::wire_json_measure(retained) else {
+                 return;
+             };
+             retained_nodes = retained_nodes.saturating_add(nodes);
+             retained_text = retained_text.saturating_add(text);
+         }
+         if retained_nodes.saturating_add(new_nodes) > 20_000
+             || retained_text.saturating_add(new_text) > 2 * 1024 * 1024
+         {
+             return;
+         }
+-        self.settings_values.insert(ns, value.clone());
++        self.settings_values.insert(ns.clone(), value.clone());
+         self.sync_stop_sequence_interval();
+         self.plugin_manager_surface.update(cx, |surface, cx| {
+             surface.accept_settings_namespace(&value, cx);
+         });
+         self.sync_welcome_settings_revision();
+         self.project_permission_picker(cx);
++        if ns == "locale" {
++            let preference = self
++                .setting("locale", "preference")
++                .and_then(Value::as_str)
++                .map(str::to_owned);
++            if let Some(preference) = preference
++                && let Some(locale) = Locale::ALL
++                    .iter()
++                    .copied()
++                    .find(|locale| locale.code() == preference)
++            {
++                cx.update_global::<Catalog, _>(|catalog, _| catalog.set_locale(locale));
++                self.adopt_locale_preference(cx);
++            }
++        }
++        if ns == "ui-theme" {
++            let theme_value = value.get("value").cloned().unwrap_or_else(|| json!({}));
++            if let Ok(section) = serde_json::from_value::<ThemeSettings>(theme_value) {
++                self.theme_runtime.adopt(section);
++                let snapshot = self.theme_runtime.snapshot();
++                self.theme_snapshot = snapshot.clone();
++                self.apply_theme_snapshot(&snapshot, cx);
++            }
++        }
++        if ns == "ui-conversation" {
++            let behavior = self
++                .setting("ui-conversation", "busyEnter")
++                .and_then(Value::as_str)
++                .and_then(|behavior| match behavior {
++                    "steer" => Some(InputSubmitMode::Steer),
++                    "queue" => Some(InputSubmitMode::Queue),
++                    _ => None,
++                });
++            if let Some(behavior) = behavior {
++                self.enter_behavior_row.update(cx, |row, cx| {
++                    row.sync(behavior, cx);
++                });
++            }
++        }
+         self.sync_chat_preference_rows(cx);
+     }
+ 
+     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
+         let bridge = self.host_bridge.clone();
+         cx.spawn(async move |entity, cx| {
+             let result = bridge
+                 .rpc_local_object("permissionPresets/catalog", json!({}))
+                 .await
+                 .map_err(|error| {
+                     HarnessShell::bounded_text(
+                         &format!("{}: {}", error.code, error.message),
+@@ -9577,47 +9777,49 @@ impl HarnessShell {
+         self.workflow_panels.retain(|key, _| live.contains(key));
+     }
+ 
+     /// Drain recorded subagent-navigation intents for the workspace/session
+     /// owner once real session navigation is bound.
+     #[allow(dead_code)]
+     pub fn take_pending_navigations(&self) -> Vec<SubagentAddress> {
+         std::mem::take(&mut *self.pending_navigations.borrow_mut())
+     }
+ 
+     fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
+         self.open_files_page();
++        self.sync_workspace_watch(cx);
+         cx.notify();
+     }
+ 
+     fn navigator_changed(&mut self, navigator: Entity<FilesNavigatorView>, cx: &mut Context<Self>) {
+         let (selected, query, expanded, excluded_paths, include_hidden, respect_gitignore) = {
+             let view = navigator.read(cx);
+             (
+                 view.controller.state().selected.clone(),
+                 view.controller.state().query.clone(),
+                 view.controller.state().expanded.clone(),
+                 view.search_excluded_paths(),
+                 view.controller.state().show_hidden,
+                 view.respect_gitignore(),
+             )
+         };
+         let search_preferences_changed = excluded_paths != self.files_search_excluded_paths
+             || include_hidden != self.files_search_include_hidden
+             || respect_gitignore != self.files_search_respect_gitignore;
+         self.files_search_excluded_paths = excluded_paths;
+         self.files_search_include_hidden = include_hidden;
+         self.files_search_respect_gitignore = respect_gitignore;
+         if expanded != self.loaded_dirs {
+             self.loaded_dirs = expanded;
++            self.sync_workspace_watch(cx);
+             self.refresh_workspace(cx);
+         }
+         if query != self.files_query || search_preferences_changed {
+             self.files_query = query.clone();
+             if query.trim().is_empty() {
+                 self.search_generation = self.search_generation.wrapping_add(1);
+                 self.pending_search = None;
+                 let entries = self.base_entries.clone();
+                 self.apply_file_entries(entries, false, cx);
+             } else {
+                 self.spawn_workspace_search(query, cx);
+             }
+@@ -9647,24 +9849,120 @@ impl HarnessShell {
+             } else {
+                 Vec::new()
+             };
+             view.controller.replace_entries(entries);
+             view.controller.set_truncated(truncated);
+             for path in expand {
+                 view.controller.expand(&path);
+             }
+             cx.notify();
+         });
+     }
+ 
++    /// Own the workspace watch for the current backend and visible targets.
++    /// There is deliberately no polling fallback: the oracle reports
++    /// `watch-unsupported` while reads and manual reload stay available.
++    fn sync_workspace_watch(&mut self, cx: &mut Context<Self>) {
++        let Some(backend) = self.workspace.clone() else {
++            if self.workspace_watch.take().is_some() {
++                self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            }
++            return;
++        };
++        let replace = self
++            .workspace_watch
++            .as_ref()
++            .is_none_or(|watch| !watch.same_backend(&backend));
++        if replace {
++            self.workspace_watch = None;
++            self.workspace_watch_generation = self.workspace_watch_generation.wrapping_add(1);
++            match WorkspaceFileWatch::start(backend.clone()) {
++                Ok((watch, events)) => {
++                    self.workspace_watch = Some(watch);
++                    let generation = self.workspace_watch_generation;
++                    cx.spawn(async move |this, cx| {
++                        let mut events = events;
++                        while events.recv().await.is_some() {
++                            let keep_watching = this
++                                .update(cx, |this, cx| {
++                                    if this.workspace_watch_generation != generation {
++                                        return false;
++                                    }
++                                    this.handle_workspace_watch_event(cx);
++                                    true
++                                })
++                                .unwrap_or(false);
++                            if !keep_watching {
++                                break;
++                            }
++                        }
++                    })
++                    .detach();
++                }
++                Err(error) => {
++                    self.workspace_error = Some(error);
++                    return;
++                }
++            }
++        }
++
++        let empty = BTreeSet::new();
++        let tree_enabled = self.files_open;
++        let expanded = if tree_enabled {
++            &self.loaded_dirs
++        } else {
++            &empty
++        };
++        let document = self.selected_file.clone();
++        let sync = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.sync(tree_enabled, expanded, document.as_deref()));
++        match sync {
++            Some(Ok(true)) => {
++                self.workspace_status = Some(
++                    "Automatic workspace refresh is bounded to 256 watched targets; use Reload for omitted directories."
++                        .into(),
++                );
++            }
++            Some(Ok(false)) => {}
++            Some(Err(error)) => {
++                self.workspace_error = Some(format!("workspace watch unavailable: {error}"));
++            }
++            None => {}
++        }
++    }
++
++    fn handle_workspace_watch_event(&mut self, cx: &mut Context<Self>) {
++        let invalidation = self
++            .workspace_watch
++            .as_mut()
++            .map(|watch| watch.drain_invalidation());
++        let Some(invalidation) = invalidation else {
++            return;
++        };
++        if let Some(error) = invalidation.error {
++            self.workspace_error = Some(format!("workspace watch failed: {error}"));
++        }
++        // Target types can change across delete/recreate. Re-resolve before the
++        // next event batch, matching the oracle's stat-driven target semantics.
++        self.sync_workspace_watch(cx);
++        if invalidation.tree && self.files_open {
++            self.refresh_workspace(cx);
++        }
++        if invalidation.document {
++            self.poll_selected_document(cx);
++        }
++    }
++
+     fn refresh_workspace(&mut self, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.scan_generation = self.scan_generation.wrapping_add(1);
+         let generation = self.scan_generation;
+         if self.scan_in_flight {
+             self.scan_pending = true;
+             return;
+         }
+         self.scan_in_flight = true;
+         self.scan_pending = false;
+@@ -9752,49 +10050,24 @@ impl HarnessShell {
+                             "file is absent",
+                         ));
+                         this.preview_tab.loading = false;
+                         this.update_document_snapshot(cx);
+                     }
+                     _ => {}
+                 }
+             });
+         })
+         .detach();
+     }
+ 
+-    /// Poll the real filesystem backend at desktop UI cadence. This preserves
+-    /// live-refresh behavior on platforms where the local capability does not
+-    /// expose an invalidation stream through the migrated units yet.
+-    fn start_workspace_polling(&mut self, cx: &mut Context<Self>) {
+-        cx.spawn(async move |this, cx| {
+-            loop {
+-                cx.background_executor().timer(Duration::from_secs(2)).await;
+-                let alive = this
+-                    .update(cx, |this, cx| {
+-                        if this.files_open {
+-                            this.refresh_workspace(cx);
+-                        }
+-                        if this.preview_tab.auto_refresh {
+-                            this.poll_selected_document(cx);
+-                        }
+-                    })
+-                    .is_ok();
+-                if !alive {
+-                    break;
+-                }
+-            }
+-        })
+-        .detach();
+-    }
+-
+     fn spawn_workspace_search(&mut self, query: String, cx: &mut Context<Self>) {
+         let Some(backend) = self.workspace.clone() else {
+             return;
+         };
+         self.search_generation = self.search_generation.wrapping_add(1);
+         let generation = self.search_generation;
+         if self.search_in_flight {
+             self.pending_search = Some(query);
+             return;
+         }
+         self.search_in_flight = true;
+         let excluded_paths = self.files_search_excluded_paths.clone();
+@@ -10010,24 +10283,25 @@ impl HarnessShell {
+                 cx.notify();
+             });
+         })
+         .detach();
+     }
+ 
+     /// Update the document owner for one workspace file without changing tab layout.
+     fn activate_document_path(&mut self, path: String, cx: &mut Context<Self>) {
+         if self.selected_file.as_deref() == Some(path.as_str()) {
+             return;
+         }
+         self.selected_file = Some(path.clone());
++        self.sync_workspace_watch(cx);
+         self.preview_zoom = ZoomPreference::default();
+         if let Some(workspace) = &self.workspace {
+             if let Ok(absolute) = workspace.absolute_child(&path) {
+                 *self.open_path_cell.borrow_mut() = Some(absolute.display().to_string());
+             }
+         }
+         let selection = path.clone();
+         self.files_navigator.update(cx, |view, _cx| {
+             view.controller.select(&selection);
+         });
+         self.update_open_target(cx);
+         self.load_selected_document(cx);
+@@ -10319,24 +10593,25 @@ impl HarnessShell {
+                 }
+             }
+             FileOperationKind::Rename | FileOperationKind::Delete => operation.target.clone(),
+         };
+         match backend.perform_operation(operation.kind, &path, &draft) {
+             Ok(message) => {
+                 self.workspace_status = Some(message);
+                 self.workspace_error = None;
+                 if operation.kind == FileOperationKind::Delete
+                     && self.selected_file.as_deref() == Some(path.as_str())
+                 {
+                     self.selected_file = None;
++                    self.sync_workspace_watch(cx);
+                     *self.open_path_cell.borrow_mut() = self
+                         .workspace
+                         .as_ref()
+                         .map(|workspace| workspace.root().display().to_string());
+                     self.update_document_snapshot(cx);
+                 }
+                 self.refresh_workspace(cx);
+             }
+             Err(error) => {
+                 self.workspace_error = Some(error);
+             }
+         }
+@@ -10957,24 +11232,25 @@ impl HarnessShell {
+                 *self.session_open_path_cell.borrow_mut() = None;
+                 self.workspace = None;
+                 self.workspace_error = Some(error);
+             }
+             None => {
+                 *self.open_path_cell.borrow_mut() = None;
+                 *self.session_open_path_cell.borrow_mut() = None;
+                 self.workspace = None;
+                 self.workspace_error = None;
+             }
+         }
+         self.update_open_target(cx);
++        self.sync_workspace_watch(cx);
+         if self.workspace.is_some() {
+             self.refresh_workspace(cx);
+         }
+         cx.notify();
+     }
+ 
+     fn publish_workspace_snapshot(&mut self, cx: &mut Context<Self>) {
+         self.workspace_dirty = true;
+         cx.notify();
+     }
+ 
+     /// Show one bounded Workspace notice. A newer gesture replaces the older
+@@ -16410,24 +16686,25 @@ impl HarnessShell {
+                         .min_h(px(56.0))
+                         .px(px(20.0))
+                         .py(px(14.0))
+                         .overflow_hidden()
+                         .rounded(px(radius::XL))
+                         .border(px(0.5))
+                         .border_color(p.alias_border_l3)
+                         .bg(p.alias_bg_layer_1)
+                         .cursor_pointer()
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(
+                             div()
+                                 .flex_none()
+                                 .w(px(26.0))
+                                 .h(px(26.0))
+                                 .items_center()
+                                 .justify_center()
+                                 .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+                         )
+                         .child(
+@@ -16698,28 +16975,24 @@ impl HarnessShell {
+                                 .child(icon("compare-split-outline").size(20.0))
+                                 .child(sidebar_copy(cx, "dock.drop.right", &[])),
+                         ),
+                 );
+         }
+         if let Some(file_menu) = self.file_context_menu.clone() {
+             #[derive(Clone, Copy)]
+             enum FileMenuAction {
+                 OpenInSidebar,
+                 OpenInFloat,
+                 OpenExternal,
+                 Reveal,
+-                NewFile,
+-                NewFolder,
+-                Rename,
+-                Delete,
+                 CopyPath,
+             }
+ 
+             let locale = cx.global::<Catalog>().locale();
+             let reveal_label = open_in_app_message(locale, "menu.finder");
+             let mut items: Vec<(usize, String, FileMenuAction)> = if file_menu.directory {
+                 vec![
+                     (0, reveal_label, FileMenuAction::Reveal),
+                     (
+                         1,
+                         open_in_app_message(locale, "menu.copyDirectoryPath"),
+                         FileMenuAction::CopyPath,
+@@ -16741,30 +17014,24 @@ impl HarnessShell {
+                     (
+                         3,
+                         open_in_app_message(locale, "menu.defaultApp"),
+                         FileMenuAction::OpenExternal,
+                     ),
+                     (
+                         4,
+                         open_in_app_message(locale, "menu.copyPath"),
+                         FileMenuAction::CopyPath,
+                     ),
+                 ]
+             };
+-            items.extend([
+-                (5, "New file".to_owned(), FileMenuAction::NewFile),
+-                (6, "New folder".to_owned(), FileMenuAction::NewFolder),
+-                (7, "Rename".to_owned(), FileMenuAction::Rename),
+-                (8, "Delete".to_owned(), FileMenuAction::Delete),
+-            ]);
+             let mut menu = div()
+                 .id("workspace-file-context-menu")
+                 .flex()
+                 .flex_col()
+                 .min_w(px(160.0))
+                 .p(px(4.0))
+                 .rounded(px(6.0))
+                 .border(px(0.5))
+                 .border_color(p.alias_border_l2)
+                 .bg(p.alias_bg_layer_2)
+                 .shadow_lg();
+             for (index, label, action) in items {
+@@ -16801,56 +17068,24 @@ impl HarnessShell {
+                                         &menu_path,
+                                         OpenTargetOperation::Default,
+                                         cx,
+                                     );
+                                 }
+                                 FileMenuAction::Reveal => {
+                                     this.spawn_open_workspace_path(
+                                         &menu_path,
+                                         OpenTargetOperation::Reveal,
+                                         cx,
+                                     );
+                                 }
+-                                FileMenuAction::NewFile | FileMenuAction::NewFolder => {
+-                                    let base = if directory {
+-                                        menu_path.clone()
+-                                    } else {
+-                                        menu_path
+-                                            .rsplit_once('/')
+-                                            .map(|(parent, _)| parent.to_string())
+-                                            .unwrap_or_default()
+-                                    };
+-                                    let kind = if matches!(action, FileMenuAction::NewFile) {
+-                                        FileOperationKind::NewFile
+-                                    } else {
+-                                        FileOperationKind::NewFolder
+-                                    };
+-                                    this.begin_file_operation_at(kind, base, window, cx);
+-                                }
+-                                FileMenuAction::Rename => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Rename,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+-                                FileMenuAction::Delete => {
+-                                    this.begin_file_operation_at(
+-                                        FileOperationKind::Delete,
+-                                        menu_path.clone(),
+-                                        window,
+-                                        cx,
+-                                    );
+-                                }
+                                 FileMenuAction::CopyPath => {
+                                     if let Some(backend) = &this.workspace
+                                         && let Ok(path) = backend.absolute_child(&menu_path)
+                                     {
+                                         cx.write_to_clipboard(ClipboardItem::new_string(
+                                             path.display().to_string(),
+                                         ));
+                                     }
+                                 }
+                             }
+                             cx.notify();
+                         }))
+@@ -18437,112 +18672,39 @@ impl HarnessShell {
+                     p.alias_bg_base
+                 })
+                 .text_color(if enabled {
+                     p.alias_label_primary
+                 } else {
+                     p.alias_label_tertiary
+                 })
+                 .text_size(px(11.0))
+                 .line_height(px(16.0))
+                 .cursor_pointer()
+                 .child(label)
+         };
+-        let selected = self.selected_file.is_some();
+         let toolbar = div()
+             .flex()
+             .flex_wrap()
+             .gap(px(4.0))
+             .px(px(8.0))
+             .pb(px(6.0))
+-            .child(
+-                action_button("workspace-new-file", "New file", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFile, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-new-folder", "New folder", true).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::NewFolder, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-rename", "Rename", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Rename, window, cx)
+-                    },
+-                )),
+-            )
+-            .child(
+-                action_button("workspace-delete", "Delete", selected).on_click(cx.listener(
+-                    |this, _, window, cx| {
+-                        this.begin_file_operation(FileOperationKind::Delete, window, cx)
+-                    },
+-                )),
+-            )
+             .child(
+                 action_button("workspace-refresh", "Refresh", true)
+                     .on_click(cx.listener(|this, _, _, cx| this.refresh_workspace(cx))),
+             )
+             .child(
+                 action_button("workspace-reveal", "Reveal", true).on_click(cx.listener(
+                     |this, _, _, cx| this.spawn_open_selected(OpenTargetOperation::Reveal, cx),
+                 )),
+             );
+-        let operation_editor = self.operation.as_ref().map(|operation| {
+-            let kind = match operation.kind {
+-                FileOperationKind::NewFile => "New file",
+-                FileOperationKind::NewFolder => "New folder",
+-                FileOperationKind::Rename => "Rename",
+-                FileOperationKind::Delete => "Delete (Enter confirms)",
+-            };
+-            div()
+-                .flex()
+-                .items_center()
+-                .gap(px(6.0))
+-                .mx(px(8.0))
+-                .mb(px(6.0))
+-                .px(px(7.0))
+-                .py(px(5.0))
+-                .rounded(px(radius::SM))
+-                .bg(p.specific_input_major)
+-                .track_focus(&self.operation_focus)
+-                .on_key_down(cx.listener(Self::file_operation_key))
+-                .on_mouse_down(
+-                    MouseButton::Left,
+-                    cx.listener(|this, _, window, _| {
+-                        window.focus(&this.operation_focus);
+-                    }),
+-                )
+-                .child(
+-                    div()
+-                        .text_size(px(11.0))
+-                        .text_color(p.alias_label_secondary)
+-                        .child(kind),
+-                )
+-                .child(
+-                    div()
+-                        .flex_1()
+-                        .min_w_0()
+-                        .text_size(px(12.0))
+-                        .text_color(p.alias_label_primary)
+-                        .child(if operation.draft.is_empty() {
+-                            SharedString::from("type name/path")
+-                        } else {
+-                            SharedString::from(operation.draft.clone())
+-                        }),
+-                )
+-        });
+         let status = self
+             .workspace_error
+             .as_ref()
+             .map(|message| (message.clone(), p.alias_state_warn_label))
+             .or_else(|| {
+                 self.workspace_status
+                     .as_ref()
+                     .map(|message| (message.clone(), p.alias_label_secondary))
+             })
+             .map(|(message, color)| {
+                 div()
+                     .px(px(8.0))
+@@ -18568,30 +18730,24 @@ impl HarnessShell {
+             .py(px(5.0))
+             .border_b_1()
+             .border_color(p.alias_border_l2)
+             .child(self.open_target.clone());
+         div()
+             .flex()
+             .flex_col()
+             .w(px(width))
+             .h_full()
+             .border_l_1()
+             .border_color(p.alias_border_l2)
+             .bg(p.alias_bg_layer_1)
+-            .drag_over::<ExternalPaths>(move |style, _, _, _| {
+-                style.bg(p.alias_state_business_tertiary)
+-            })
+-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+-                this.import_external_paths(paths.paths(), cx)
+-            }))
+             .child(
+                 div()
+                     .flex()
+                     .items_center()
+                     .justify_between()
+                     .h(px(42.0))
+                     .px(px(10.0))
+                     .border_b_1()
+                     .border_color(p.alias_border_l2)
+                     .child(
+                         div()
+                             .text_size(px(13.0))
+@@ -18602,45 +18758,45 @@ impl HarnessShell {
+                                 |workspace| SharedString::from(workspace.root_title()),
+                             )),
+                     )
+                     .child(
+                         div()
+                             .id("workspace-close")
+                             .cursor_pointer()
+                             .px(px(5.0))
+                             .text_color(p.alias_label_secondary)
+                             .child("×")
+                             .on_click(cx.listener(|this, _, _, cx| {
+                                 this.files_open = false;
++                                this.sync_workspace_watch(cx);
+                                 cx.notify();
+                             })),
+                     ),
+             )
+             .child(toolbar)
+-            .children(operation_editor)
+             .children(status)
+             .child(navigator)
+             .child(open_row)
+             .child(preview)
+             .child(
+                 div()
+                     .flex_none()
+                     .px(px(8.0))
+                     .py(px(4.0))
+                     .text_size(px(10.0))
+                     .text_color(p.alias_label_tertiary)
+                     .child(if self.workspace_truncated {
+                         "Listing/search truncated; narrow the query."
+                     } else {
+-                        "Drop files here to import them."
++                        ""
+                     }),
+             )
+     }
+ 
+     fn composer_attachment_slot(
+         &mut self,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> Option<gpui::AnyElement> {
+         let attachments = self.composer_attachments();
+         if attachments.is_empty() && self.composer_claim.is_none() {
+             return None;
+@@ -20401,34 +20557,95 @@ impl HarnessShell {
+         let session_panel_overlay = (panel_open && session_present).then(|| {
+             let path = self
+                 .session_open_path_cell
+                 .borrow()
+                 .clone()
+                 .unwrap_or_else(|| session_key.clone());
+             let entry = SessionPanelSectionEntry {
+                 id: ENVIRONMENT_SECTION_ID.to_owned(),
+                 label: panel_copy.section_environment.to_owned(),
+                 order: 0,
+             };
+             let row = native_session_project_row(&path, cx);
++            let mut sections = vec![
++                dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                    entry,
++                    actions: None,
++                    body: Some(row),
++                },
++            ];
++            if let Some(list) = self
++                .runtime
++                .read(cx)
++                .sessions
++                .as_ref()
++                .map(|sessions| sessions.list_snapshot())
++            {
++                let (catalogs, summaries) = native_subagent_catalogs_and_summaries(&list);
++                let shell = cx.entity().downgrade();
++                let open_child: dsh_client_ui_subagent::units::u156a::AddressAction =
++                    Rc::new(move |address, _, app| {
++                        let child = api::SessionId::from(address.child_session_id.clone());
++                        if let Some(entity) = shell.upgrade() {
++                            let _ = entity.update(app, |this, cx| {
++                                this.open_session_or_archived_notice(child.as_str(), cx);
++                            });
++                        }
++                    });
++                let actions = CatalogActions {
++                    open_child: open_child.clone(),
++                    open_child_aside: open_child,
++                    prepare_level: Rc::new(|_, _, _| {}),
++                    on_opened: Rc::new(|_, _| {}),
++                };
++                let section = match self.session_panel_subagents.as_ref() {
++                    Some((mounted_session, section)) if *mounted_session == session_key => {
++                        section.clone()
++                    }
++                    _ => {
++                        let section = cx.new(|cx| {
++                            SubagentsSectionView::new(
++                                session_key.clone(),
++                                SubagentCopy::new(cx.global::<Catalog>().locale()),
++                                actions,
++                                None,
++                                cx,
++                            )
++                        });
++                        self.session_panel_subagents = Some((session_key.clone(), section.clone()));
++                        section
++                    }
++                };
++                section.update(cx, |section, cx| {
++                    section.set_data(catalogs, summaries, cx);
++                    section.set_reduced_motion(false, cx);
++                });
++                sections.push(
++                    dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
++                        entry: SessionPanelSectionEntry {
++                            id: "subagents".to_owned(),
++                            label: SubagentCopy::new(cx.global::<Catalog>().locale())
++                                .t("section.title")
++                                .to_string(),
++                            order: 10,
++                        },
++                        actions: None,
++                        body: Some(section.into_any_element()),
++                    },
++                );
++            }
+             session_panel(
+                 dsh_client_ui_session_panel::units::u126b::SessionPanelRenderInput {
+                     presentation: panel_presentation,
+-                    sections: vec![
+-                        dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+-                            entry,
+-                            actions: None,
+-                            body: Some(row),
+-                        },
+-                    ],
++                    sections,
+                     aside_gutter: 360.0,
+                     aside_width: 360.0,
+                     end_reserve_max: 348.0,
+                     viewport_height: 800.0,
+                     composer_height: 120.0,
+                     reserve_requested: false,
+                     motion_phase: None,
+                     dragged_section: None,
+                     drop_target: None,
+                     hovered_head: None,
+                     movable_shown_sections: 0,
+                     reduced_motion: false,
+diff --git a/rust/apps/dsh/src/desktop.rs b/rust/apps/dsh/src/desktop.rs
+index 04fd940d9..d4fbd5391 100644
+--- a/rust/apps/dsh/src/desktop.rs
++++ b/rust/apps/dsh/src/desktop.rs
+@@ -1,22 +1,20 @@
+ //! `dsh desktop-host`: the Host child supervised by the native desktop shell.
+ //! Oracle: `apps/desktop-host/src/index.ts` and its `authentication.ts`.
+ //!
+ //! The production protocol stays external: the shell reaches this Host only
+ //! over its owned loopback HTTP listener, authenticated by the private
+ //! credential received on the inherited control socket.
+ 
+-use crate::desktop_remote::{
+-    install_authorization_remote, install_desktop_remote, install_plugin_manager_remote,
+-};
++use crate::desktop_remote::{install_authorization_remote, install_desktop_remote};
+ use crate::runtime_boot::{
+     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
+ };
+ use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
+ use dsh_host::{
+     HostOptions, HostState,
+     authentication::DesktopAdmission,
+     control::{self, HostEvent, ShellMessage},
+     rpc::RpcRouter,
+     serve_until,
+     shutdown::{PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
+ };
+@@ -170,31 +168,38 @@ pub async fn run(
+     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+     let default_model = runtime
+         .booted
+         .runtime
+         .get::<AgentDefaultModelConfig>("agentDefaultModel")
+         .map(|service| service.current_selection());
+     let agent_presets =
+         runtime
+             .booted
+             .runtime
+             .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+     let permission_presets = runtime.permission_presets.clone();
++    let plugin_manager = runtime
++        .booted
++        .runtime
++        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
++        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
++    );
+     let gateway = match install_desktop_remote(
+         &mut router,
+         &backend_state_root,
+         llm_runtime,
+         default_model,
+         agent_presets,
+         permission_presets,
++        plugin_manager,
+     )
+     .await
+     {
+         Ok(gateway) => gateway,
+         Err(error) => {
+             runtime.mark_transport_failed();
+             let message = format!("dsh desktop host Remote composition failed: {error:#}");
+             runtime.shutdown().await;
+             events
+                 .send(HostEvent::Fatal {
+                     message,
+                     diagnostic: None,
+@@ -316,41 +321,37 @@ pub async fn run(
+     if let Trigger::Natural(0) = trigger {
+         let _ = events.send(HostEvent::ShutdownComplete).await;
+     }
+     crate::finish(exit)
+ }
+ 
+ /// Bind the booted profile's plugin-manager service to the Host transport and
+ /// mount the forwarded-event contribution its lifecycle events stream through.
+ /// The service is absent only in a profile genuinely composed without plugin
+ /// management; the oracle equally exposes no Remote surface there, so transport
+ /// composition continues and every call to the namespace fails as unknown.
+ async fn compose_plugin_manager_surface(
+-    router: &mut dsh_host::rpc::RpcRouter,
++    _router: &mut dsh_host::rpc::RpcRouter,
+     runtime: &mut RuntimeBoot,
+     gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
+ ) -> anyhow::Result<()> {
+     use dsh_boot_plugin_manager::units::u094b::manager::{
+-        PLUGIN_MANAGER_SERVICE_KEY, PluginManager, PluginManagerRemoteNamespace,
++        PLUGIN_MANAGER_SERVICE_KEY, PluginManager,
+     };
+-    if let Some(manager) = runtime
++    if runtime
+         .booted
+         .runtime
+         .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
++        .is_none()
+     {
+-        install_plugin_manager_remote(
+-            router,
+-            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+-        )?;
+-    } else {
+         tracing::warn!(
+             "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
+         );
+     }
+     runtime
+         .booted
+         .runtime
+         .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+             gateway.clone(),
+         ))
+         .await?;
+     Ok(())
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 446fd87ab..abf5b9127 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -64,29 +64,37 @@ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCa
+ use dsh_api_terminal_controller::units::u004b::types::{
+     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
+ };
+ use dsh_api_workspace_controller::units::u005a::{
+     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
+     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
+     WorkspaceFollowFrame, WorkspaceInsertBeforeRequest, WorkspaceInsertSessionBeforeRequest,
+     WorkspaceOrderValue, WorkspacePinSessionRequest, WorkspacePinValue, WorkspaceRenameRequest,
+     WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
+     default_workspace_directory,
+ };
+ use dsh_boot_app_boot::units::u093a::jobs_factories::{JobsService, register_tool_jobs_tools};
++use dsh_boot_plugin_manager::units::u094b::manager::{
++    OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
++    RustOfficialCatalog,
++};
++use dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase as ManagerFiberPhase;
+ use dsh_client_file_upload::units::u167a::host::{AgentRegistryFacade, HostUploadError};
+ use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as UploadLiveAgents;
+ use dsh_client_file_upload::units::u167a::types::{
+     EncodedFileUploadRequest, SessionId as UploadSessionId,
+ };
++use dsh_client_shortcuts::units::u144a::{
++    ShortcutPlatform, parse_shortcut_definitions, parse_shortcut_edit,
++};
+ use dsh_core::events::EventEnvelope;
+ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
+ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+ use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+ use dsh_core_session::units::u023a::SessionEventInput;
+ use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+ use dsh_core_tools::units::u022b::{
+     ContentBlock, DefineToolOptions, HarnessError, ToolRunContext, define_tool,
+ };
+ use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+ use dsh_fs_fs::units::u113a::tool_facade::{Tool as FsToolContract, ToolContext as FsToolContext};
+ use dsh_fs_fs_local::LocalFileSystem;
+@@ -137,46 +145,109 @@ use dsh_workspace_workspace::units::u036b::{
+     WorkspaceRegistrySnapshot,
+ };
+ use futures::stream::{BoxStream, StreamExt};
+ use serde::Serialize;
+ use serde::de::DeserializeOwned;
+ use serde_json::{Value, json};
+ use tokio::io::AsyncReadExt;
+ use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+ use tokio::time::MissedTickBehavior;
+ use tokio_util::sync::CancellationToken as TokioCancellationToken;
+ 
+ use crate::account_backend::AccountBackend;
++use crate::shortcuts::{
++    BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
++    MAX_SHORTCUT_EDIT_BYTES,
++};
+ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+ 
+ fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
+ }
+ 
+ fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+     let details = match details {
+         Value::Object(details) => details,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(code, message.into(), details)
+ }
+ 
+ fn bad_request(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/bad-request", message)
+ }
+ 
+ fn internal(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/internal", message)
+ }
+ 
++fn plugin_manager_remote_failure(
++    error: dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteFailure,
++) -> RemoteFailure {
++    RemoteFailure::with_details(&error.code, error.message, error.details)
++}
++
++/// Rebuild the oracle service's named argument object from the Typert gateway's
++/// positional invocation vector. Missing trailing optional arguments stay absent;
++/// explicit null remains visible so required-argument validation stays owned by
++/// the plugin-manager namespace rather than this transport adapter.
++fn named_arguments(parameters: &[&str], args: Vec<Value>) -> Value {
++    let mut object = serde_json::Map::new();
++    for (index, value) in args.into_iter().enumerate() {
++        if let Some(name) = parameters.get(index) {
++            object.insert((*name).to_owned(), value);
++        }
++    }
++    Value::Object(object)
++}
++
++fn inventory_fiber_phase(
++    phase: Option<ManagerFiberPhase>,
++) -> Option<dsh_host_plugin_inventory::units::u008c::PluginFiberPhase> {
++    use dsh_host_plugin_inventory::units::u008c::PluginFiberPhase as InventoryPhase;
++    match phase {
++        Some(ManagerFiberPhase::Pending) => Some(InventoryPhase::Pending),
++        Some(ManagerFiberPhase::Loading) => Some(InventoryPhase::Loading),
++        Some(ManagerFiberPhase::Active) => Some(InventoryPhase::Active),
++        Some(ManagerFiberPhase::Failed) => Some(InventoryPhase::Failed),
++        Some(ManagerFiberPhase::Unloading) => Some(InventoryPhase::Unloading),
++        None => None,
++    }
++}
++
++/// Create the browser backend's persistent management profile. This is the web
++/// Host's real plugin-management root, not a fixture: when no profile exists the
++/// backend mints an empty manifest and every inventory/update decision derives
++/// from subsequent writes through the manager itself.
++fn open_web_plugin_manager(state_root: &Path) -> Result<Arc<PluginManager>, String> {
++    let profile_dir = state_root.join("plugin-profile");
++    let install_root = state_root.join("plugin-install");
++    let install_anchor = install_root.join("package.json");
++    std::fs::create_dir_all(&profile_dir).map_err(|error| error.to_string())?;
++    std::fs::create_dir_all(&install_root).map_err(|error| error.to_string())?;
++    let manifest = profile_dir.join("package.json");
++    if !manifest.exists() {
++        std::fs::write(&manifest, "{}\n").map_err(|error| error.to_string())?;
++    }
++    if !install_anchor.exists() {
++        std::fs::write(&install_anchor, "{}\n").map_err(|error| error.to_string())?;
++    }
++    let catalog = RustOfficialCatalog;
++    let mut config = PluginManagerConfig::new("web", profile_dir, install_anchor);
++    config.optional_bundles = catalog.optional_bundles();
++    config.protected_plugins = catalog.protected_plugins();
++    config.official_catalog = catalog.entries();
++    Ok(Arc::new(PluginManager::new(config)))
++}
++
+ /// Convert one `u003` command-plane wire failure into the gateway failure
+ /// shape. Both are field-for-field ports of the same oracle RemoteError
+ /// contract; a non-object details value normalizes to the empty object exactly
+ /// as the gateway's own input normalization does.
+ fn serving_failure(
+     error: dsh_api_session_controller::units::u003::wire::RemoteFailure,
+ ) -> RemoteFailure {
+     let details = match error.details {
+         Value::Object(map) => map,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(&error.code, error.message, details)
+@@ -713,24 +784,43 @@ fn decode_optional<T: DeserializeOwned>(
+         None | Some(Value::Null) => Ok(None),
+         Some(value) => serde_json::from_value(value.clone())
+             .map(Some)
+             .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+     }
+ }
+ 
+ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
+     serde_json::to_value(value)
+         .map_err(|error| internal(format!("result serialization failed: {error}")))
+ }
+ 
++/// Measure one already-decoded JSON payload without retaining a serialized
++/// copy; ingress budgets reject the value before domain structures grow.
++fn json_wire_len(value: &Value) -> usize {
++    struct Len(usize);
++    impl std::io::Write for Len {
++        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
++            self.0 = self.0.saturating_add(bytes.len());
++            Ok(bytes.len())
++        }
++        fn flush(&mut self) -> std::io::Result<()> {
++            Ok(())
++        }
++    }
++    let mut len = Len(0);
++    serde_json::to_writer(&mut len, value)
++        .map(|()| len.0)
++        .unwrap_or(usize::MAX)
++}
++
+ const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
+ const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
+ const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
+ 
+ /// RAII owner for the settings document observer. The task is aborted when the
+ /// last backend clone releases this owner; it never keeps the backend alive.
+ struct SettingsFileWatch {
+     task: tokio::task::JoinHandle<()>,
+ }
+ 
+ impl SettingsFileWatch {
+     fn spawn(
+@@ -972,25 +1062,25 @@ async fn watch_settings_file(
+             Err(error) => {
+                 warn_settings_reload_once(&mut last_error, error);
+                 continue;
+             }
+         };
+         let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+         publish_settings_changes(&events, changes);
+         last_error = None;
+     }
+ }
+ 
+ impl SettingsBackend {
+-    async fn open(state_root: &Path) -> Result<Self, String> {
++    pub(crate) async fn open(state_root: &Path) -> Result<Self, String> {
+         let file = state_root.join("settings.json");
+         let mut rows = match read_settings_document_bytes(&file).await? {
+             Some(bytes) => serde_json::from_slice::<Value>(&bytes)
+                 .map_err(|error| format!("invalid settings store: {error}"))?,
+             None => json!({}),
+         };
+         if !rows.is_object() {
+             return Err("invalid settings store: root must be an object".into());
+         }
+         for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+             rows.as_object_mut()
+                 .expect("settings object")
+@@ -1515,33 +1605,37 @@ impl ComposedDirectoryPicker {
+             Self::Browse(_) => "browse",
+         }
+     }
+ }
+ 
+ /// Explicit backend-composition choices that the oracle exposes as Workspace
+ /// controller and directory-picker configuration.
+ pub struct BrowserBackendOptions {
+     pub documents_directory: Option<String>,
+     pub documents_lookup_timeout: Duration,
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
++    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
++    /// set this false and inject the booted profile's manager instead.
++    pub compose_plugin_manager: bool,
+ }
+ 
+ impl Default for BrowserBackendOptions {
+     fn default() -> Self {
+         Self {
+             documents_directory: None,
+             documents_lookup_timeout: Duration::from_secs(10),
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
++            compose_plugin_manager: true,
+         }
+     }
+ }
+ 
+ /// Oracle legacy-tooling composition for the command plane.
+ ///
+ /// In the TypeScript oracle the builtin tools activate as Cordis plugins
+ /// against the live runtime. In the hybrid composition they execute inside
+ /// the isolated Node compatibility worker; `entries` activate in order
+ /// (service providers before consumers, exactly like the oracle tree) and
+ /// their `ctx.tools.register` calls mirror into the command plane's native
+ /// registry. `payload_root` is a materialized legacy payload directory
+@@ -2683,41 +2777,46 @@ pub struct BrowserBackend {
+     documents_lookup_timeout: Duration,
+     projections: Arc<SessionProjectionRuntime>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+     next_projection_token: AtomicU64,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+     /// surface. Command plugins register into this one runtime as their
+     /// migration units land; the endpoint reads the live registry, so the
+     /// catalog is never a second handwritten copy.
+     command_runtime: Arc<CommandRuntime>,
++    /// Late-bound profile manager. One Arc cell only; inventory is read live on
++    /// every Remote call, never cached into a second growing authority.
++    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+     agent_host: LiveAgentHost,
+     _command_registrations: Vec<InteractionCommandRegistration>,
+     host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+     default_model: AgentModelSelection,
+     session_event_objects: SyncMutex<HashMap<String, u64>>,
+     account: AccountBackend,
+     settings: SettingsBackend,
++    shortcuts: BrowserShortcutsBackend,
+     credentials: CredentialsBackend,
+     home: String,
+     cwd: String,
+     _builtin_tool_registrations: Vec<ToolRegistration>,
+     _jobs_service: Arc<JobsService>,
+     _jobs_controller: JobControllerRegistration,
+     file_uploads: Arc<dsh_client_file_upload::units::u167a::host::FileUploads>,
+     upload_agents: Arc<UploadLiveAgents>,
+     session_agents: Arc<ApiSessionAgentController>,
+     _legacy_runtime: Option<LegacyToolingRuntime>,
++    _title_plane: crate::title_plane::TitlePlane,
+ }
+ 
+ fn truncate_code_points(text: &str, limit: usize) -> String {
+     text.chars().take(limit).collect()
+ }
+ 
+ fn event_content_text(data: &Value) -> String {
+     data.get("content")
+         .or_else(|| {
+             data.get("message")
+                 .and_then(|message| message.get("content"))
+         })
+@@ -3028,24 +3127,27 @@ impl BrowserBackend {
+         workspace.start().await.map_err(|error| error.to_string())?;
+         let (workspace_events, _) = broadcast::channel(256);
+         let (session_events, _) = broadcast::channel(1024);
+         let (control_events, _) = broadcast::channel(256);
+         let account = AccountBackend::open(state_root).await?;
+         let projections = SessionProjectionRuntime::new();
+         projections
+             .register_ready_units()
+             .map_err(|error| format!("projection unit registration failed: {error}"))?;
+         projections
+             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+             .map_err(|error| format!("continuation projection registration failed: {error}"))?;
++        projections
++            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
++            .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
+             Arc::new(SyncMutex::new(HashMap::new()));
+         {
+             let control_sender = control_events.clone();
+             let ids = Arc::clone(&projection_session_ids);
+             projections
+                 .registry()
+                 .on_event_change(Box::new(move |token, changes, seq| {
+                     let session_id = ids.lock().expect("poisoned").get(&token).cloned();
+                     let Some(session_id) = session_id else {
+                         return;
+                     };
+@@ -3065,24 +3167,25 @@ impl BrowserBackend {
+                     });
+                 }));
+         }
+         let home = std::env::var_os("HOME")
+             .map(PathBuf::from)
+             .unwrap_or_else(std::env::temp_dir)
+             .display()
+             .to_string();
+         let cwd = std::env::current_dir()
+             .map(|path| path.display().to_string())
+             .unwrap_or_else(|_| "/".to_owned());
+         let settings = SettingsBackend::open(state_root).await?;
++        let shortcuts = BrowserShortcutsBackend::new(settings.clone());
+         let credentials = CredentialsBackend::open(state_root).await?;
+         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+         let terminals = TerminalController::new(
+             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+             TerminalControllerConfig::default(),
+         );
+         let directory_picker = match options.directory_picker {
+             DirectoryPickerBackendKind::Native => {
+                 ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+             }
+             DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+                 BrowseDirectoryPicker::default().browse_capability(),
+@@ -3111,117 +3214,183 @@ impl BrowserBackend {
+         let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+             &tool_registry,
+             jobs_service.clone(),
+             dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+         )?;
+         let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+         let legacy_runtime = match &options.legacy_tools {
+             Some(tooling) => {
+                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+             }
+             None => None,
+         };
++        // The session-title plane composes over the same live-agent registry
++        // the persistence runtime hands to the session host, so titles
++        // generate and stream for every agent the composition activates.
++        let title_plane = crate::title_plane::install_title_plane(
++            projections.as_ref(),
++            runtime.agents(),
++            api_key_resolver.clone(),
++        )?;
++        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
++            title_plane.service(),
++            runtime.agents(),
++        ));
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
+             projections.clone(),
+             settings.clone(),
+             api_key_resolver.clone(),
+             attachments,
+             runtime.clone(),
+             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+                 tool_registry,
+                 api_key_resolver,
+             ),
+             crate::command_plane::ComposedModelRoute {
+                 provider: default_model.provider.clone(),
+                 model: default_model.model.clone(),
+             },
+             cwd.clone(),
++            Some(titles),
+         );
+         runtime.install_projection_runtime(projections.clone());
+         let composition =
+             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+                 services,
+             );
+         // The fork-query and upload facades late-bind exactly this one host;
+         // composition is fully assembled before any command can execute.
+         let _ = shared.host.set(composition.host.clone());
+         let agent_host = composition.host.clone();
+         let command_port = composition.command_port.clone();
+         let command_runtime = Arc::new(CommandRuntime::new());
+         let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+             agent_host.clone(),
+         )?);
+         let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+             &command_runtime,
+             command_context,
+         )?;
++        let plugin_manager = if options.compose_plugin_manager {
++            Some(open_web_plugin_manager(state_root)?)
++        } else {
++            None
++        };
+         let backend = Arc::new(Self {
+             workspace,
+             persistence,
+             runtime,
+             catalog,
+             session_cwds,
+             terminals,
+             workspace_events,
+             session_events,
+             control_events,
+             workspace_mutations: Mutex::new(()),
+             directory_picker,
+             documents_directory: options.documents_directory,
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             projections,
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+             next_projection_token: AtomicU64::new(1),
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
++            plugin_manager: SyncMutex::new(plugin_manager),
+             agent_host,
+             command_runtime,
+             _command_registrations: command_registrations,
+             host_event_broker: Arc::new(SyncMutex::new(None)),
+             default_model,
+             session_event_objects: SyncMutex::new(HashMap::new()),
+             account,
+             settings,
++            shortcuts,
+             credentials,
+             home,
+             cwd,
+             _builtin_tool_registrations: {
+                 let mut registrations = vec![bash_registration];
+                 registrations.extend(job_tool_registrations);
+                 registrations.extend(file_registrations);
+                 registrations
+             },
+             _jobs_service: jobs_service,
+             _jobs_controller: jobs_controller,
+             file_uploads: shared.uploads.clone(),
+             upload_agents: shared.upload_agents.clone(),
+             session_agents: composition.agents.clone(),
+             _legacy_runtime: legacy_runtime,
++            _title_plane: title_plane,
+         });
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+         backend.install_session_status_events();
+         Ok(backend)
+     }
+ 
+     /// Install the production Session command-plane serving adapter. When a
+     /// full command plane is present it owns the oracle command semantics;
+     /// otherwise this backend still executes prompt and cancel through the
+     /// directly composed live agent host while fork, attachment, and queued
+     /// update operations fail loudly rather than fabricating those writes.
+     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+         *self.command_serving.lock().expect("poisoned") = Some(serving);
+     }
+ 
++    /// Bind the authoritative profile plugin manager before dispatcher
++    /// composition. Replacing the cell is bounded to one Arc and is intended for
++    /// the desktop Host, whose booted Cordis profile owns the real manager.
++    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
++        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
++    }
++
++    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
++        self.plugin_manager.lock().expect("poisoned").clone()
++    }
++
++    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
++    /// rows on every call. No inventory cache is retained by this backend.
++    async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
++        let manager = self.plugin_manager().ok_or_else(|| {
++            failure(
++                "plugin-inventory/unavailable",
++                "plugin inventory is unavailable",
++            )
++        })?;
++        let entries = manager
++            .inventory_entries()
++            .into_iter()
++            .map(
++                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
++                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
++                        row.entry_id,
++                    ),
++                    module_name: row.module_name,
++                    meta: row.meta,
++                    enabled: row.enabled,
++                    fiber_phase: inventory_fiber_phase(row.fiber_phase),
++                    diagnostic: row.diagnostic,
++                },
++            )
++            .collect();
++        encode(
++            dsh_host_plugin_inventory::units::u008c::PluginInventorySnapshot {
++                management_available: Some(true),
++                entries,
++                agent_presets: None,
++            },
++        )
++    }
++
+     /// Forward committed settings revisions through the Host's Remote event owner.
+     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+         self.settings.set_event_broker(broker);
+     }
+ 
+     /// Forward live Session status edges through the Host's Remote event owner.
+     pub fn install_session_event_broker(&self, broker: RemoteEventBroker) {
+         *self
+             .host_event_broker
+             .lock()
+             .expect("host event broker lock poisoned") = Some(broker);
+     }
+@@ -3586,29 +3755,52 @@ impl BrowserBackend {
+                     Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                     Err(broadcast::error::RecvError::Lagged(_)) => {
+                         yield Err(failure("gateway/internal", "session control stream lagged"));
+                         break;
+                     }
+                     Err(broadcast::error::RecvError::Closed) => break,
+                 }
+             }
+         }
+         .boxed())
+     }
+ 
++    /// Project the Session's committed working directory into the terminal
++    /// runtime's synchronous handoff map immediately before environment or
++    /// spawn resolution. Null projection state means the deployment fallback,
++    /// exactly as `workingDirectory.get` applies `defaultDirectory`.
++    async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
++        let (header, events) = self.read_session(session).await?;
++        let facade = self.projection_facade(session, &header, Arc::new(events));
++        let cwd = self
++            .projections
++            .registry()
++            .state_of("workingDirectory", &facade)
++            .as_ref()
++            .and_then(Value::as_str)
++            .map(str::to_owned)
++            .unwrap_or_else(|| self.cwd.clone());
++        self.session_cwds
++            .lock()
++            .expect("terminal session cwd map poisoned")
++            .insert(session.to_owned(), cwd);
++        Ok(())
++    }
++
+     async fn terminal_environment(
+         &self,
+         session: String,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
++        self.refresh_terminal_working_directory(&session).await?;
+         self.terminals
+             .environment(&session, &cancellation.token)
+             .map_err(terminal_failure)
+             .and_then(encode)
+     }
+ 
+     async fn terminal_shells(
+         &self,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
+         self.terminals
+             .shells(&cancellation.token)
+@@ -3618,24 +3810,25 @@ impl BrowserBackend {
+     }
+ 
+     async fn terminal_list(&self, session: String) -> Result<Value, RemoteFailure> {
+         encode(self.terminals.list(&session))
+     }
+ 
+     async fn terminal_create(
+         &self,
+         session: String,
+         request: TerminalCreateRequest,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
++        self.refresh_terminal_working_directory(&session).await?;
+         self.terminals
+             .create(&session, request, &cancellation.token)
+             .await
+             .map_err(terminal_failure)
+             .and_then(encode)
+     }
+ 
+     async fn terminal_rename(
+         &self,
+         session: String,
+         id: String,
+         title: String,
+@@ -5135,26 +5328,27 @@ pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<Browse
+ /// decision the oracle's adaptive plugin makes.
+ pub async fn compose_dispatcher_for_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+     let facts = sample_host_facts(
+         bind_host,
+         allows_remote_authorities,
+         environment,
+         environment,
+     );
++    let state_root = state_root();
+     let backend = BrowserBackend::open_with_options(
+-        &state_root(),
++        &state_root,
+         BrowserBackendOptions {
+             directory_picker: resolve_directory_picker_backend(&facts),
+             ..BrowserBackendOptions::default()
+         },
+     )
+     .await?;
+     Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+ }
+ 
+ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+     compose_dispatcher_with_backend_and_llm(backend, None, None)
+ }
+@@ -5165,24 +5359,84 @@ pub fn compose_dispatcher_with_backend_and_llm(
+     default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+ ) -> TypertGatewayDispatcher {
+     let mut dispatcher = TypertGatewayDispatcher::new();
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         Arc::new(backend.settings.clone());
+     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+         Arc::new(backend.credentials.clone());
+     let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+         settings: Some(settings_provider),
+         credentials: Some(credential_provider),
+     })));
+ 
++    // Oracle plugin management surface. Registration is conditional because an
++    // oracle profile without pluginManager has no Remote surface at all; when
++    // composed, every method is backed by the same live manager rather than a
++    // browser-specific fixture. The dispatcher inventory itself is bounded by
++    // this fixed 15-method oracle namespace.
++    if backend.plugin_manager().is_some() {
++        const PLUGIN_MANAGER_SIGNATURES: [(&str, &[&str]); 15] = [
++            ("readBundleDetail", &["name", "language", "options"]),
++            ("listVersionExemptions", &[]),
++            (
++                "setVersionExemption",
++                &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
++            ),
++            ("listPlugins", &[]),
++            ("listBundles", &[]),
++            ("registries", &[]),
++            ("inspect", &["spec", "options"]),
++            ("listVersions", &["name", "options"]),
++            ("updateBundle", &["name", "version", "options"]),
++            ("setPluginEnabled", &["id", "enabled"]),
++            ("setBundleEnabled", &["name", "enabled"]),
++            ("installBundle", &["spec", "options"]),
++            ("waitForInstall", &["requestId"]),
++            ("cancelInstall", &["requestId"]),
++            ("removeBundle", &["name"]),
++        ];
++        for (method, parameters) in PLUGIN_MANAGER_SIGNATURES {
++            let backend = backend.clone();
++            register_unary(
++                &mut dispatcher,
++                "pluginManager",
++                method,
++                parameters.to_vec(),
++                Arc::new(move |args, _invocation| {
++                    let backend = backend.clone();
++                    Box::pin(async move {
++                        let manager = backend.plugin_manager().ok_or_else(|| {
++                            failure(
++                                "plugin-manager/unavailable",
++                                "plugin management is unavailable",
++                            )
++                        })?;
++                        let args = named_arguments(parameters, args);
++                        PluginManagerRemoteNamespace::new(manager)
++                            .invoke(method, args)
++                            .await
++                            .map_err(plugin_manager_remote_failure)
++                    })
++                }),
++            );
++        }
++        register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
++            let backend = backend.clone();
++            Arc::new(move |_args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move { backend.plugin_inventory_list().await })
++            })
++        });
++    }
++
+     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
+         let backend = backend.clone();
+         Arc::new(move |_args, invocation| {
+             let backend = backend.clone();
+             Box::pin(async move {
+                 backend
+                     .workspace_initialize_default(invocation.signal.clone())
+                     .await
+             })
+         })
+     });
+     register_unary(&mut dispatcher, "workspace", "state", vec![], {
+@@ -5651,24 +5905,73 @@ pub fn compose_dispatcher_with_backend_and_llm(
+                 Box::pin(async move {
+                     let cancellation = settings_cancellation(&invocation.signal);
+                     settings_controller_result(
+                         controller
+                             .open_settings_document(cancellation.token.clone())
+                             .await,
+                     )
+                 })
+             })
+         },
+     );
+ 
++    register_unary(
++        &mut dispatcher,
++        "shortcuts",
++        "get",
++        vec!["definitions", "platform"],
++        {
++            let backend = backend.clone();
++            Arc::new(move |args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    let definitions_value: Value = decode(&args, 0, "shortcut catalog")?;
++                    if json_wire_len(&definitions_value) > MAX_SHORTCUT_DEFINITIONS_BYTES
++                        || definitions_value
++                            .as_array()
++                            .is_some_and(|definitions| definitions.len() > MAX_SHORTCUT_DEFINITIONS)
++                    {
++                        return Err(bad_request("shortcut catalog exceeds the browser budget"));
++                    }
++                    let definitions =
++                        parse_shortcut_definitions(&definitions_value).map_err(bad_request)?;
++                    let platform: ShortcutPlatform = decode(&args, 1, "shortcut platform")?;
++                    encode(backend.shortcuts.get(definitions, platform).await)
++                })
++            })
++        },
++    );
++    register_unary(
++        &mut dispatcher,
++        "shortcuts",
++        "edit",
++        vec!["edit", "revision", "platform"],
++        {
++            let backend = backend.clone();
++            Arc::new(move |args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    let edit_value: Value = decode(&args, 0, "shortcut edit")?;
++                    if json_wire_len(&edit_value) > MAX_SHORTCUT_EDIT_BYTES {
++                        return Err(bad_request("shortcut edit exceeds the browser budget"));
++                    }
++                    let edit = parse_shortcut_edit(&edit_value).map_err(bad_request)?;
++                    let revision: String = decode(&args, 1, "shortcut revision")?;
++                    let platform: ShortcutPlatform = decode(&args, 2, "shortcut platform")?;
++                    encode(backend.shortcuts.edit(edit, revision, platform).await)
++                })
++            })
++        },
++    );
++
+     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
+         let controller = controller.clone();
+         Arc::new(move |args, _invocation| {
+             let controller = controller.clone();
+             Box::pin(async move {
+                 let refs = decode(&args, 0, "credential references")?;
+                 settings_controller_result(controller.credentials_controller().describe(refs).await)
+             })
+         })
+     });
+     register_unary(
+         &mut dispatcher,
+@@ -6307,24 +6610,166 @@ mod tests {
+                     root.display()
+                 );
+                 break;
+             }
+             if std::time::Instant::now() >= deadline {
+                 panic!("turn did not settle; kinds={kinds:?}");
+             }
+             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+         }
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    /// Real-turn projection wiring proof: one NVIDIA NIM turn must commit a
++    /// fallback then a provider-generated `session/title`, publish the exact
++    /// `modelSelection` wire face of the composed route, and accumulate real
++    /// usage in the `tokenUsage` projection.
++    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
++    async fn nvidia_nim_turn_generates_titles_model_selection_and_usage() {
++        assert!(
++            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
++            "NVIDIA_NIM_API_KEY is required"
++        );
++        let (backend, session_id, root) = backend_with_session().await;
++        backend
++            .session_prompt(
++                SessionPromptRequest {
++                    request_id: "request-nim-titles".into(),
++                    session_id: session_id.as_str().into(),
++                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
++                    content: vec![
++                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
++                            text: "Reply with exactly the word pineapple and nothing else.".into(),
++                        },
++                    ],
++                    client_time_zone: None,
++                },
++                None,
++            )
++            .await
++            .expect("prompt accepted");
++
++        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
++        let projection_value = |backend: &BrowserBackend, key: &str| {
++            let facade = backend
++                .projections
++                .facade_of(&CoreSessionId::from(session_id.clone()))?;
++            let mut keys = std::collections::HashSet::new();
++            keys.insert(key.to_owned());
++            let snapshot = backend
++                .projections
++                .registry()
++                .snapshot(facade.as_ref(), Some(&keys));
++            snapshot.values.get(key).cloned()
++        };
++        let mut provider_title = None;
++        let mut fallback_title = None;
++        loop {
++            let (_header, events) = backend
++                .read_session(&session_id)
++                .await
++                .expect("read session");
++            let kinds = events
++                .iter()
++                .map(|event| event.kind.as_str())
++                .collect::<Vec<_>>();
++            for event in &events {
++                if event.kind == "session/title" {
++                    match event
++                        .data
++                        .get("source")
++                        .and_then(|s| s.get("kind"))
++                        .and_then(Value::as_str)
++                    {
++                        Some("fallback") => {
++                            fallback_title = event
++                                .data
++                                .get("title")
++                                .and_then(Value::as_str)
++                                .map(str::to_owned)
++                        }
++                        Some("provider") => {
++                            provider_title = event
++                                .data
++                                .get("title")
++                                .and_then(Value::as_str)
++                                .map(str::to_owned)
++                        }
++                        _ => {}
++                    }
++                }
++            }
++            if kinds.contains(&"turn/end") && provider_title.is_some() {
++                break;
++            }
++            if std::time::Instant::now() >= deadline {
++                panic!(
++                    "turn or provider title did not settle; kinds={kinds:?} fallback={fallback_title:?} provider={provider_title:?}"
++                );
++            }
++            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
++        }
++
++        // Fallback landed first with the oracle word cap, then the provider
++        // revision superseded it.
++        let fallback = fallback_title.expect("fallback title committed");
++        assert!(!fallback.is_empty());
++        assert!(
++            fallback.split_whitespace().count() <= 5,
++            "fallback cap: {fallback}"
++        );
++        let provider = provider_title.expect("provider title committed");
++        assert!(!provider.is_empty());
++
++        // The `title` projection publishes the latest generated title.
++        let projected = projection_value(&backend, "title").expect("title projection value");
++        assert_eq!(projected, json!(provider));
++
++        // The `modelSelection` projection publishes the exact wire face of the
++        // composed route: `lastUsed` retires into the request header and
++        // `next` carries the effective selection.
++        let selection =
++            projection_value(&backend, "modelSelection").expect("modelSelection projection value");
++        assert_eq!(selection["next"]["provider"], json!("nvidia-nim"));
++        assert!(
++            selection["next"]["model"]
++                .as_str()
++                .is_some_and(|model| !model.is_empty()),
++            "modelSelection next model: {selection}"
++        );
++        assert_eq!(selection["lastUsed"]["model"], selection["next"]["model"]);
++
++        // Real usage accumulates in the oracle's cumulative buckets.
++        let usage = projection_value(&backend, "tokenUsage").expect("tokenUsage projection value");
++        let total = [
++            "uncachedInputTokens",
++            "outputTokens",
++            "cacheReadTokens",
++            "cacheWriteTokens",
++        ]
++        .iter()
++        .map(|bucket| usage[bucket].as_u64().unwrap_or(0))
++        .sum::<u64>();
++        assert!(total > 0, "tokenUsage buckets must be positive: {usage}");
++        assert!(
++            usage["outputTokens"].as_u64().unwrap_or(0) > 0,
++            "a settled reply must produce output tokens at oracle scale: {usage}"
++        );
++        println!(
++            "projection-wiring-ok fallback={fallback:?} provider={provider:?} selection={selection} usage={usage}"
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     /// Last bytes of the durable tool-chain trace, for failure evidence. The
+     /// trace captures every link of the live chain (request tools payload, raw
+     /// model stream events, dispatch decisions, mirror invocation outcomes) so
+     /// a failed live run names the broken link instead of a bare assert.
+     fn tool_chain_trace_tail() -> String {
+         let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
+             return "DSH_TOOL_TRACE_LOG unset".to_owned();
+         };
+         let Ok(content) = std::fs::read_to_string(&path) else {
+             return format!("trace log {path} unreadable");
+         };
+         let tail = content
+@@ -6467,30 +6912,31 @@ mod tests {
+             if std::time::Instant::now() >= deadline {
+                 panic!(
+                     "turn did not settle; kinds={kinds:?}\n{}",
+                     tool_chain_trace_tail()
+                 );
+             }
+             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+         }
+         let _ = std::fs::remove_dir_all(root);
+         let _ = std::fs::remove_dir_all(work);
+     }
+ 
+-    fn remote_request(
++    fn remote_namespace_request(
++        namespace: &str,
+         method: &str,
+         args: Value,
+     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+         dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+-            namespace: "terminal".into(),
++            namespace: namespace.into(),
+             method: method.into(),
+             args: args.as_object().expect("object args").clone(),
+             uplink_window: None,
+             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
+             signal: None,
+         }
+     }
+ 
+     fn commands_request(method: &str, args: Value) -> InvokeRemoteRequest {
+         InvokeRemoteRequest {
+             namespace: "commands".into(),
+             method: method.into(),
+@@ -6561,24 +7007,181 @@ mod tests {
+         let unknown = dispatcher
+             .invoke(commands_request(
+                 "list",
+                 json!({ "agentId": "commands-list-missing-session" }),
+             ))
+             .await
+             .expect_err("unknown Agent lookup propagates the oracle Session failure");
+         assert_eq!(unknown.code, "session/not-found");
+ 
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    fn remote_request(
++        method: &str,
++        args: Value,
++    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
++        remote_namespace_request("terminal", method, args)
++    }
++
++    fn shortcut_request(
++        method: &str,
++        args: Value,
++    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
++        remote_namespace_request("shortcuts", method, args)
++    }
++
++    fn shortcut_test_definitions() -> Value {
++        json!([{
++            "id": "shortcuts.open",
++            "defaults": {
++                "web:macos": {"code": "Slash", "modifiers": ["primary"]}
++            }
++        }])
++    }
++
++    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++    async fn shortcuts_dispatcher_round_trips_update_reset_and_reset_all_through_settings() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let definitions = shortcut_test_definitions();
++
++        let initial = dispatcher
++            .invoke(shortcut_request(
++                "get",
++                json!({"definitions": definitions, "platform": "macos"}),
++            ))
++            .await
++            .expect("shortcuts/get dispatches");
++        assert_eq!(initial["status"], "ready");
++        assert_eq!(initial["usingDefaults"], true);
++        assert_eq!(initial["document"]["profiles"], json!({}));
++
++        let saved = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {
++                        "type": "set",
++                        "id": "shortcuts.open",
++                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
++                    },
++                    "revision": initial["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcuts/edit set dispatches");
++        assert_eq!(saved["status"], "saved");
++        assert!(
++            saved.get("issue").is_none() && saved.get("conflicts").is_none(),
++            "successful saves keep the oracle's optional fields absent: {saved}"
++        );
++        assert_eq!(
++            saved["snapshot"]["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK"
++        );
++
++        let settings_text = tokio::fs::read_to_string(root.join("settings.json"))
++            .await
++            .expect("settings document persisted");
++        let settings: Value = serde_json::from_str(&settings_text).expect("settings json");
++        assert_eq!(
++            settings["shortcuts"]["value"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK",
++            "shortcut write must be backed by settings storage: {settings_text}"
++        );
++
++        let reread = dispatcher
++            .invoke(shortcut_request(
++                "get",
++                json!({"definitions": shortcut_test_definitions(), "platform": "macos"}),
++            ))
++            .await
++            .expect("shortcut round-trip read dispatches");
++        assert_eq!(reread["usingDefaults"], false);
++        assert_eq!(
++            reread["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK"
++        );
++
++        let reset = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset", "id": "shortcuts.open"},
++                    "revision": reread["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut reset dispatches");
++        assert_eq!(reset["status"], "saved");
++        assert_eq!(
++            reset["snapshot"]["document"]["profiles"]["web:macos"],
++            json!({})
++        );
++
++        let stale = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset", "id": "shortcuts.open"},
++                    "revision": reread["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("stale shortcut edit still returns a business result");
++        assert_eq!(stale["status"], "stale");
++
++        let saved_again = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {
++                        "type": "set",
++                        "id": "shortcuts.open",
++                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
++                    },
++                    "revision": reset["snapshot"]["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut second set dispatches");
++        assert_eq!(
++            saved_again["status"], "saved",
++            "a save revision must remain usable after the settings-backed reread"
++        );
++        let reset_all = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset-all"},
++                    "revision": saved_again["snapshot"]["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut reset-all dispatches");
++        assert_eq!(reset_all["status"], "saved");
++        assert_eq!(
++            reset_all["snapshot"]["document"]["profiles"]["web:macos"],
++            json!({})
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn terminal_dispatcher_supports_shells_create_attach_input_and_close() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let shells = dispatcher
+             .invoke(remote_request("shells", json!({ "agentId": session_id })))
+             .await
+             .expect("terminal/shells dispatches");
+         let shells = shells.as_array().expect("shell list");
+         assert!(!shells.is_empty());
+         let first = shells[0].as_object().expect("shell object");
+@@ -6792,25 +7395,32 @@ mod tests {
+             })
+             .await
+             .expect("rename");
+         let value = backend
+             .session_projections(SessionProjectionsRequest {
+                 session_id: session_id.as_str().into(),
+             })
+             .await
+             .expect("projections read");
+         assert_eq!(value["kind"], json!("sequenced"));
+         assert_eq!(value["asOfSeq"], json!(0));
+         let values = value["values"].as_object().expect("values object");
+-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
++        for key in [
++            "workingDirectory",
++            "todos",
++            "turnOutline",
++            "sessionStats",
++            "timeline",
++            "modelSelection",
++        ] {
+             assert!(values.contains_key(key), "missing projection key {key}");
+         }
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     #[tokio::test]
+     async fn follow_snapshot_carries_real_projection_baseline() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let mut stream = backend
+             .session_follow_stream(SessionFollowRequest {
+                 address: SessionAddress::Session {
+                     session_id: session_id.as_str().into(),
+@@ -6822,25 +7432,32 @@ mod tests {
+             })
+             .await
+             .expect("follow stream");
+         let first = stream
+             .next()
+             .await
+             .expect("snapshot frame")
+             .expect("frame ok");
+         let frame = first.expect("frame value");
+         assert_eq!(frame["type"], json!("snapshot"));
+         let projections = &frame["projections"];
+         let values = projections["values"].as_object().expect("values object");
+-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
++        for key in [
++            "workingDirectory",
++            "todos",
++            "turnOutline",
++            "sessionStats",
++            "timeline",
++            "modelSelection",
++        ] {
+             assert!(values.contains_key(key), "missing baseline key {key}");
+         }
+         assert_eq!(projections["asOfSeq"], json!(-1));
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     #[test]
+     fn assistant_stream_wire_uses_oracle_field_names() {
+         let outcome = serde_json::to_value(AssistantStreamOutcome::Committed {
+             event_type:
+                 dsh_api_session_controller::units::u003::wire::AssistantCommitEventType::Message,
+             seq: 7,
+@@ -7858,24 +8475,119 @@ mod tests {
+         BrowserBackend::open_with_options(
+             root,
+             BrowserBackendOptions {
+                 documents_directory: documents,
+                 directory_picker: DirectoryPickerBackendKind::Browse,
+                 ..BrowserBackendOptions::default()
+             },
+         )
+         .await
+         .unwrap()
+     }
+ 
++    struct FixtureInventory;
++
++    impl dsh_boot_plugin_manager::units::u094b::manager::PluginInventoryFacade for FixtureInventory {
++        fn plugin_inventory(
++            &self,
++        ) -> Vec<dsh_boot_plugin_manager::units::u094c::types::PluginInfo> {
++            vec![dsh_boot_plugin_manager::units::u094c::types::PluginInfo {
++                entry_id: "fixture-entry".into(),
++                module_name: "@fixture/inventory-plugin".into(),
++                meta: Some(json!({"title":"Fixture inventory"})),
++                enabled: true,
++                fiber_phase: Some(
++                    dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase::Active,
++                ),
++                diagnostic: None,
++                patch_id: None,
++                read_only_reason: None,
++            }]
++        }
++    }
++
++    #[tokio::test]
++    async fn plugin_inventory_and_manager_endpoints_return_live_manager_inventory() {
++        let root = labeled_root("plugin-inventory");
++        let state = root.join("state");
++        let profile = root.join("profile");
++        std::fs::create_dir_all(&profile).unwrap();
++        std::fs::create_dir_all(root.join("install")).unwrap();
++        std::fs::write(profile.join("package.json"), "{}\n").unwrap();
++        std::fs::write(root.join("install/package.json"), "{}\n").unwrap();
++        let manager = Arc::new(
++            PluginManager::new(PluginManagerConfig::new(
++                "web",
++                profile,
++                root.join("install/package.json"),
++            ))
++            .with_inventory_facade(Arc::new(FixtureInventory)),
++        );
++        let backend = browse_backend(&state, None).await;
++        backend.install_plugin_manager(manager);
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let endpoints = dispatcher.unary_endpoints();
++        for endpoint in [
++            "pluginInventory/list",
++            "pluginManager/readBundleDetail",
++            "pluginManager/listVersionExemptions",
++            "pluginManager/setVersionExemption",
++            "pluginManager/listPlugins",
++            "pluginManager/listBundles",
++            "pluginManager/registries",
++            "pluginManager/inspect",
++            "pluginManager/listVersions",
++            "pluginManager/updateBundle",
++            "pluginManager/setPluginEnabled",
++            "pluginManager/setBundleEnabled",
++            "pluginManager/installBundle",
++            "pluginManager/waitForInstall",
++            "pluginManager/cancelInstall",
++            "pluginManager/removeBundle",
++        ] {
++            assert!(
++                endpoints.iter().any(|row| row.as_str() == endpoint),
++                "missing composed endpoint {endpoint}"
++            );
++        }
++
++        let inventory = invoke(&dispatcher, "pluginInventory", "list", json!({}))
++            .await
++            .expect("pluginInventory/list dispatches");
++        assert_eq!(inventory["managementAvailable"], json!(true));
++        assert_eq!(inventory["entries"].as_array().unwrap().len(), 1);
++        assert_eq!(inventory["entries"][0]["entryId"], json!("fixture-entry"));
++        assert_eq!(
++            inventory["entries"][0]["moduleName"],
++            json!("@fixture/inventory-plugin")
++        );
++        assert_eq!(inventory["entries"][0]["fiberPhase"], json!("active"));
++        assert!(inventory["entries"][0].get("patchId").is_none());
++
++        let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
++            .await
++            .expect("pluginManager/listPlugins dispatches");
++        assert_eq!(plugins[0]["entryId"], json!("fixture-entry"));
++        assert_eq!(plugins[0]["fiberPhase"], json!("active"));
++        let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
++            .await
++            .expect("pluginManager/listBundles dispatches");
++        assert_eq!(bundles, json!([]));
++        let missing = invoke(&dispatcher, "pluginManager", "setBundleEnabled", json!({}))
++            .await
++            .expect_err("missing arguments fail through the oracle namespace");
++        assert_eq!(missing.code, "plugin-manager/arguments-invalid");
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn initialize_default_uses_documents_workspace_and_oracle_shape() {
+         let root = labeled_root("default");
+         let state = root.join("state");
+         let documents = root.join("Documents");
+         std::fs::create_dir_all(&documents).unwrap();
+         let backend = browse_backend(&state, Some(documents.display().to_string())).await;
+         let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let value = invoke(&dispatcher, "workspace", "initializeDefault", json!({}))
+             .await
+             .unwrap();
+@@ -8090,24 +8802,105 @@ mod tests {
+             json!({"path": root.display().to_string(), "name": "fresh"}),
+         )
+         .await
+         .unwrap_err();
+         assert_eq!(duplicate.code, "directory-picker/exists");
+         let unavailable = invoke(&dispatcher, "directoryPicker", "pick", json!({}))
+             .await
+             .unwrap_err();
+         assert_eq!(unavailable.code, "directory-picker/unavailable");
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    #[tokio::test]
++    async fn terminal_environment_and_session_list_use_projected_workspace_root() {
++        let root = labeled_root("projected-terminal-root");
++        let backend = browse_backend(&root.join("state"), None).await;
++        let workspace_path = root.join("workspace");
++        let moved_path = root.join("moved");
++        std::fs::create_dir_all(&workspace_path).unwrap();
++        std::fs::create_dir_all(&moved_path).unwrap();
++        let workspace = backend
++            .workspace_create(WorkspaceCreateRequest {
++                path: workspace_path.display().to_string(),
++            })
++            .await
++            .unwrap();
++        let workspace_id = workspace["workspace"]["workspaceId"]
++            .as_str()
++            .unwrap()
++            .to_owned();
++        backend
++            .session_create(SessionCreateRequest {
++                workspace_id: Some(workspace_id.into()),
++                cwd: None,
++                session_id: Some("session-projected-root".into()),
++                agent_preset: None,
++            })
++            .await
++            .unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend.clone());
++        let initial = invoke(
++            &dispatcher,
++            "terminal",
++            "environment",
++            json!({"agentId": "session-projected-root"}),
++        )
++        .await
++        .unwrap();
++        let initial_expected = std::fs::canonicalize(&workspace_path)
++            .unwrap()
++            .display()
++            .to_string();
++        assert_eq!(initial["cwd"], json!(initial_expected));
++
++        let moved = std::fs::canonicalize(&moved_path)
++            .unwrap()
++            .display()
++            .to_string();
++        backend
++            .append_events(
++                "session-projected-root",
++                vec![event("workspace-root/change", 0, json!({ "cwd": moved })).unwrap()],
++            )
++            .await
++            .unwrap();
++        let environment = invoke(
++            &dispatcher,
++            "terminal",
++            "environment",
++            json!({"agentId": "session-projected-root"}),
++        )
++        .await
++        .unwrap();
++        let expected = std::fs::canonicalize(&moved_path)
++            .unwrap()
++            .display()
++            .to_string();
++        assert_eq!(environment["cwd"], json!(expected));
++
++        let list = backend.session_list().await.unwrap();
++        let row = list["items"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .find(|row| row["sessionId"] == json!("session-projected-root"))
++            .expect("session row");
++        assert_eq!(
++            row["projections"]["values"]["workingDirectory"],
++            json!(expected)
++        );
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn session_create_validates_input_defaults_cwd_and_reuses_blank_named_session() {
+         let root = labeled_root("session-create");
+         let backend = browse_backend(&root.join("state"), None).await;
+         let workspace_path = root.join("workspace");
+         std::fs::create_dir_all(&workspace_path).unwrap();
+         let workspace = backend
+             .workspace_create(WorkspaceCreateRequest {
+                 path: workspace_path.display().to_string(),
+             })
+             .await
+             .unwrap();
+diff --git a/rust/crates/client/ui-commands/src/units/u144b/surface.rs b/rust/crates/client/ui-commands/src/units/u144b/surface.rs
+index 89d073f17..a73e5bd7d 100644
+--- a/rust/crates/client/ui-commands/src/units/u144b/surface.rs
++++ b/rust/crates/client/ui-commands/src/units/u144b/surface.rs
+@@ -2,82 +2,169 @@
+ //! execution admission mapping: the pure decision surface of the oracle
+ //! `CommandUiRuntime` (`packages/client/ui-commands/src/client/service.ts`).
+ //! RPC, composer notices, token consumption, and popup wiring stay with the
+ //! session adapter; every admission ordering rule is decided here.
+ 
+ use std::rc::Rc;
+ 
+ use dsh_client_ui_input_trigger::units::u141b::{
+     ClientSessionContext, CommandClaim, InputTriggerCandidate, SubmitEnvelope, TriggerPosition,
+ };
+ use dsh_util_text_search::units::u078a::{SearchKeys, TextSearchIndex};
+ 
+-use super::{CommandUiRegistry, CommandUiSpec, section_rows};
++use super::{
++    CommandUiRegistry, CommandUiSpec,
++    catalog::{BuiltinCommand, CommandLocale, SlashCommandIcon, builtin_face, section_labels},
++    directory::Descriptor,
++    section_rows,
++};
+ 
+ /// The host input declaration of one effective command descriptor.
+ #[derive(Clone, Debug, Default, Eq, PartialEq)]
+ pub struct HostInput {
+     /// Composer hint shown in the row and the claim.
+     pub hint: Option<String>,
+     /// Whether the command declares attachment acceptance.
+     pub attachments: bool,
+ }
+ 
+ /// The effective Host command descriptor projection the decision surface reads.
+ #[derive(Clone, Debug, Default, Eq, PartialEq)]
+ pub struct HostDescriptor {
++    /// Stable plugin-owned identity; absent for definitions without identity-based client behavior.
++    pub definition_id: Option<String>,
+     /// Registered catalog name without the leading slash.
+     pub name: String,
+     /// Catalog description, kept for rows without a localized built-in face.
+     pub description: Option<String>,
+     /// Leading-input declaration; absent means a bare command.
+     pub input: Option<HostInput>,
+ }
+ 
++impl Descriptor for HostDescriptor {
++    fn name(&self) -> &str {
++        &self.name
++    }
++
++    fn definition_id(&self) -> Option<&str> {
++        self.definition_id.as_deref()
++    }
++}
++
+ /// The localized client face of one built-in Host command row.
+ #[derive(Clone, Debug, Eq, PartialEq)]
+ pub struct BuiltinFace {
+     /// Localized menu row title.
+     pub label: String,
+     /// Localized menu row description.
+     pub description: String,
++    /// Oracle menu glyph identity.
++    pub icon: SlashCommandIcon,
++}
++
++/// Identify a first-party definition after scoped shadowing. Identity comes
++/// from `definition_id`, never from the command's registered spelling.
++pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
++    BuiltinCommand::ALL
++        .into_iter()
++        .find(|command| descriptor.definition_id.as_deref() == Some(command.definition_id()))
++}
++
++/// Resolve the menu spelling of a menu-picked command in one shipped locale.
++pub fn localized_claim_token(descriptor: &HostDescriptor, locale: CommandLocale) -> String {
++    builtin_command_name(descriptor).map_or_else(
++        || descriptor.name.clone(),
++        |builtin| builtin_face(builtin, locale).token.to_string(),
++    )
++}
++
++/// The shipped first-party host catalog in the oracle's Host registration
++/// order. Real sessions should prefer their effective `commands/list` catalog;
++/// this is the exact fallback/projection for composing and offline renderers.
++pub fn shipped_host_catalog() -> Vec<HostDescriptor> {
++    let input = |hint: &str, attachments: bool| {
++        Some(HostInput {
++            hint: Some(hint.to_string()),
++            attachments,
++        })
++    };
++    vec![
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Compact.definition_id().to_string()),
++            name: "compact".to_string(),
++            description: Some("Compact older conversation history".to_string()),
++            input: None,
++        },
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Export.definition_id().to_string()),
++            name: "export".to_string(),
++            description: Some("Download this Session log as a ZIP archive".to_string()),
++            input: None,
++        },
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Feedback.definition_id().to_string()),
++            name: "feedback".to_string(),
++            description: Some("Record feedback about this session".to_string()),
++            input: input("<text>", false),
++        },
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Goal.definition_id().to_string()),
++            name: "goal".to_string(),
++            description: Some("Set or view the goal for a long-running task".to_string()),
++            input: input("[<objective>|clear|edit <objective>|pause|resume]", true),
++        },
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Permission.definition_id().to_string()),
++            name: "permission".to_string(),
++            description: Some(
++                "Switch the permission preset (sandbox mode + approval policy)".to_string(),
++            ),
++            input: input("<preset>", false),
++        },
++        HostDescriptor {
++            definition_id: Some(BuiltinCommand::Plan.definition_id().to_string()),
++            name: "plan".to_string(),
++            description: Some("Enter or leave plan mode".to_string()),
++            input: input("[off|message]", true),
++        },
++    ]
+ }
+ 
+ /// Candidate synthesis failure: a client contribution shadowed a host command.
+ #[derive(Clone, Debug, Eq, PartialEq)]
+ pub struct CandidateCollision(pub String);
+ 
+ /// Menu candidates: host catalog plus contribution availability, built-in rows
+ /// localized through `face`, position filtering, then sections for an empty
+ /// query or the shared search filter over name and label for a typed one.
+ /// Descriptions stay unmatched, exactly as the oracle source indexes them.
+ ///
+ /// * `face` resolves the localized face of one built-in row by catalog name.
+ /// * `add_label`/`commands_label` are the localized section headings.
+ pub fn candidates(
+     catalog: &[HostDescriptor],
+     registry: &CommandUiRegistry,
+     session: &ClientSessionContext,
+     query: &str,
+     position: TriggerPosition,
+-    face: &dyn Fn(&str) -> Option<BuiltinFace>,
++    face: &dyn Fn(&HostDescriptor) -> Option<BuiltinFace>,
+     add_label: &str,
+     commands_label: &str,
+ ) -> Result<Vec<InputTriggerCandidate>, CandidateCollision> {
+     let mut rows: Vec<InputTriggerCandidate> = Vec::new();
+     let mut seen = std::collections::HashSet::new();
+     for descriptor in catalog {
+         seen.insert(descriptor.name.clone());
+         let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+-        if let Some(face) = face(&descriptor.name) {
++        if let Some(face) = face(descriptor) {
+             row.label = Some(face.label);
+             row.description = Some(face.description);
+         } else {
+             row.description = descriptor.description.clone();
+         }
+         if let Some(input) = &descriptor.input {
+             row.hint = input.hint.clone();
+         }
+         rows.push(row);
+     }
+     for contribution in registry.contributions(session) {
+         if seen.contains(&contribution.name) {
+@@ -99,24 +186,136 @@ pub fn candidates(
+         .filter(|row| position == TriggerPosition::Leading || row.hint.is_none())
+         .collect();
+     if query.is_empty() {
+         return Ok(section_rows(&visible, add_label, commands_label));
+     }
+     let index = TextSearchIndex::new(visible, |row: &InputTriggerCandidate| SearchKeys {
+         fuzzy: vec![Some(row.name.clone()), row.label.clone()],
+         substring: Vec::new(),
+     });
+     Ok(index.search(query).into_iter().cloned().collect())
+ }
+ 
++/// A menu row plus the render metadata the serializable input-trigger model
++/// cannot carry. Framework mounts render `icon` through their exact icon set.
++#[derive(Clone, Debug, Eq, PartialEq)]
++pub struct CommandCandidate {
++    /// Oracle input-trigger candidate fields.
++    pub row: InputTriggerCandidate,
++    /// Oracle glyph identity for built-in rows and icon-bearing contributions.
++    pub icon: Option<SlashCommandIcon>,
++    /// First-party capability when this is a host row with a stable definition id.
++    pub builtin: Option<BuiltinCommand>,
++    /// Whether the row came from the Host catalog or a client contribution.
++    pub host: bool,
++}
++
++fn section_details(
++    rows: Vec<CommandCandidate>,
++    add_label: &str,
++    commands_label: &str,
++) -> Vec<CommandCandidate> {
++    let candidates = rows
++        .iter()
++        .map(|detail| detail.row.clone())
++        .collect::<Vec<_>>();
++    let sectioned = section_rows(&candidates, add_label, commands_label);
++    let mut remaining = rows;
++    sectioned
++        .into_iter()
++        .filter_map(|row| {
++            let index = remaining
++                .iter()
++                .position(|detail| detail.row.name == row.name)?;
++            let mut detail = remaining.remove(index);
++            detail.row = row;
++            Some(detail)
++        })
++        .collect()
++}
++
++/// Fully localized oracle menu candidates with icon metadata. This is the
++/// browser/GPUI mount-facing form of `candidates`: host rows use their
++/// definition-id face rather than their possibly shadowed spelling, available
++/// contributions follow registration order, leading-input rows are leading-only,
++/// an empty query receives Add/Commands sections in usage order, and a typed
++/// query is ranked flat by the shared text-search index over only name+label.
++pub fn candidates_detailed(
++    catalog: &[HostDescriptor],
++    registry: &CommandUiRegistry,
++    session: &ClientSessionContext,
++    query: &str,
++    position: TriggerPosition,
++    locale: CommandLocale,
++) -> Result<Vec<CommandCandidate>, CandidateCollision> {
++    let mut rows: Vec<CommandCandidate> = Vec::new();
++    let mut seen = std::collections::HashSet::new();
++    for descriptor in catalog {
++        seen.insert(descriptor.name.clone());
++        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
++        let builtin = builtin_command_name(descriptor);
++        let mut icon = None;
++        if let Some(builtin) = builtin {
++            let face = builtin_face(builtin, locale);
++            row.label = Some(face.label.to_string());
++            row.description = Some(face.description.to_string());
++            icon = Some(face.icon);
++        } else {
++            row.description = descriptor.description.clone();
++        }
++        if let Some(input) = &descriptor.input {
++            row.hint = input.hint.clone();
++        }
++        rows.push(CommandCandidate {
++            row,
++            icon,
++            builtin,
++            host: true,
++        });
++    }
++    for contribution in registry.contributions(session) {
++        if seen.contains(&contribution.name) {
++            return Err(CandidateCollision(format!(
++                "ui-commands: contribution /{} collides with a host command",
++                contribution.name
++            )));
++        }
++        let mut row = InputTriggerCandidate::new(contribution.name.clone());
++        row.label = contribution.label.as_ref().map(|label| label());
++        row.description = contribution
++            .description
++            .as_ref()
++            .map(|description| description());
++        rows.push(CommandCandidate {
++            row,
++            icon: contribution.icon,
++            builtin: None,
++            host: false,
++        });
++    }
++    let visible: Vec<CommandCandidate> = rows
++        .into_iter()
++        .filter(|detail| position == TriggerPosition::Leading || detail.row.hint.is_none())
++        .collect();
++    if query.is_empty() {
++        let (add, commands) = section_labels(locale);
++        return Ok(section_details(visible, add, commands));
++    }
++    let index = TextSearchIndex::new(visible, |detail: &CommandCandidate| SearchKeys {
++        fuzzy: vec![Some(detail.row.name.clone()), detail.row.label.clone()],
++        substring: Vec::new(),
++    });
++    Ok(index.search(query).into_iter().cloned().collect())
++}
++
+ /// The UI behavior kind of one invoked contribution or decoration.
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+ pub enum InvokeKind {
+     /// Open the session's popup-select shell.
+     Popup,
+     /// Consume the token, then run the client-side action.
+     Action,
+ }
+ 
+ impl InvokeKind {
+     fn of(ui: &CommandUiSpec) -> Self {
+         match ui {
+@@ -417,28 +616,29 @@ pub fn admit_outcome(
+         );
+     };
+     let name = submitted_command_name(line);
+     if attachments > 0 && result.is_error {
+         return (AdmitOutcome::Error(result.text.clone()), Some(name));
+     }
+     (AdmitOutcome::Success, Some(name))
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-    use crate::units::u144b::{CommandContribution, CommandDecoration};
++    use crate::units::u144b::{CommandContribution, CommandDecoration, directory::resolve_command};
+ 
+     fn host(name: &str) -> HostDescriptor {
+         HostDescriptor {
++            definition_id: None,
+             name: name.into(),
+             description: Some(format!("{name} description")),
+             input: None,
+         }
+     }
+ 
+     fn host_input(name: &str, attachments: bool) -> HostDescriptor {
+         HostDescriptor {
+             input: Some(HostInput {
+                 hint: Some("hint".into()),
+                 attachments,
+             }),
+@@ -449,37 +649,33 @@ mod tests {
+     fn registry() -> CommandUiRegistry {
+         CommandUiRegistry::default()
+     }
+ 
+     fn session() -> ClientSessionContext {
+         ClientSessionContext {
+             session_id: "s".into(),
+         }
+     }
+ 
+     fn resolve_of(descriptors: Vec<HostDescriptor>) -> impl Fn(&str) -> Option<Rc<HostDescriptor>> {
+         let descriptors: Vec<Rc<HostDescriptor>> = descriptors.into_iter().map(Rc::new).collect();
+-        move |name| {
+-            descriptors
+-                .iter()
+-                .find(|descriptor| descriptor.name == name)
+-                .cloned()
+-        }
++        move |name| resolve_command(name, &descriptors).cloned()
+     }
+ 
+     fn action_contribution(name: &str) -> CommandContribution {
+         CommandContribution {
+             name: name.into(),
+             label: None,
+             description: None,
++            icon: None,
+             available: Rc::new(|_| true),
+             ui: CommandUiSpec::Action(Rc::new(|_| {})),
+         }
+     }
+ 
+     #[test]
+     fn empty_query_sections_and_catalog_first() {
+         let rows = candidates(
+             &[host("compact"), host("export"), host("other")],
+             &registry(),
+             &session(),
+             "",
+@@ -496,27 +692,28 @@ mod tests {
+         assert_eq!(rows[0].section.as_deref(), Some("Commands"));
+     }
+ 
+     #[test]
+     fn typed_query_matches_name_and_label_but_not_description() {
+         let mut rows = candidates(
+             &[host("export")],
+             &registry(),
+             &session(),
+             "download",
+             TriggerPosition::Leading,
+             &|name| {
+-                (name == "export").then(|| BuiltinFace {
++                (name.name == "export").then(|| BuiltinFace {
+                     label: "Download logs".into(),
+                     description: "unrelated".into(),
++                    icon: SlashCommandIcon::DownloadOutline,
+                 })
+             },
+             "Add",
+             "Commands",
+         )
+         .unwrap();
+         assert_eq!(rows.len(), 1);
+         rows = candidates(
+             &[host("export")],
+             &registry(),
+             &session(),
+             "unrelated",
+@@ -748,24 +945,346 @@ mod tests {
+ 
+     #[test]
+     fn space_claim_never_fires_for_contributions_or_bare_commands() {
+         let mut registry = registry();
+         registry.register(action_contribution("review")).unwrap();
+         let resolve = resolve_of(vec![host("compact"), host_input("goal", false)]);
+         assert!(match_space("goal", &registry, &resolve).is_none());
+         assert!(match_space("/review", &registry, &resolve).is_none());
+         assert!(match_space("/compact", &registry, &resolve).is_none());
+         assert!(match_space("/goal", &registry, &resolve).is_some());
+     }
+ 
++    fn icon_contribution(
++        name: &str,
++        label: &'static str,
++        description: Option<&'static str>,
++        icon: SlashCommandIcon,
++    ) -> CommandContribution {
++        CommandContribution {
++            name: name.into(),
++            label: Some(Rc::new(move || label.to_string())),
++            description: description
++                .map(|text| Rc::new(move || text.to_string()) as Rc<dyn Fn() -> String>),
++            icon: Some(icon),
++            available: Rc::new(|_| true),
++            ui: CommandUiSpec::Action(Rc::new(|_| {})),
++        }
++    }
++
++    #[test]
++    fn shipped_catalog_is_oracle_exact() {
++        let catalog = shipped_host_catalog();
++        assert_eq!(
++            catalog
++                .iter()
++                .map(|row| row.name.as_str())
++                .collect::<Vec<_>>(),
++            [
++                "compact",
++                "export",
++                "feedback",
++                "goal",
++                "permission",
++                "plan"
++            ]
++        );
++        let goal = catalog.iter().find(|row| row.name == "goal").unwrap();
++        assert_eq!(
++            goal.definition_id.as_deref(),
++            Some("@deepseek-ai/dsh-command-goal")
++        );
++        assert_eq!(
++            goal.input.as_ref().unwrap().hint.as_deref(),
++            Some("[<objective>|clear|edit <objective>|pause|resume]")
++        );
++        assert!(goal.input.as_ref().unwrap().attachments);
++        let permission = catalog.iter().find(|row| row.name == "permission").unwrap();
++        assert_eq!(
++            permission.input.as_ref().unwrap().hint.as_deref(),
++            Some("<preset>")
++        );
++        assert!(!permission.input.as_ref().unwrap().attachments);
++        assert!(
++            catalog
++                .iter()
++                .find(|row| row.name == "compact")
++                .unwrap()
++                .input
++                .is_none()
++        );
++        assert!(
++            catalog
++                .iter()
++                .find(|row| row.name == "export")
++                .unwrap()
++                .input
++                .is_none()
++        );
++    }
++
++    #[test]
++    fn detailed_empty_query_lists_oracle_sections_faces_and_icons() {
++        let mut catalog = shipped_host_catalog();
++        catalog.push(host("deploy"));
++        let mut registry = registry();
++        registry
++            .register(icon_contribution(
++                "model",
++                "模型",
++                Some("选择本会话使用的模型"),
++                SlashCommandIcon::DataOutline,
++            ))
++            .unwrap();
++        registry
++            .register(icon_contribution(
++                "file",
++                "File",
++                None,
++                SlashCommandIcon::PaperclipOutline,
++            ))
++            .unwrap();
++        let rows = candidates_detailed(
++            &catalog,
++            &registry,
++            &session(),
++            "",
++            TriggerPosition::Leading,
++            CommandLocale::En,
++        )
++        .unwrap();
++        assert_eq!(
++            rows.iter()
++                .map(|row| row.row.name.as_str())
++                .collect::<Vec<_>>(),
++            [
++                "file",
++                "goal",
++                "plan",
++                "feedback",
++                "compact",
++                "permission",
++                "model",
++                "export",
++                "deploy",
++            ]
++        );
++        assert_eq!(
++            rows.iter()
++                .map(|row| row.row.section.as_deref())
++                .collect::<Vec<_>>(),
++            [
++                Some("Add"),
++                Some("Add"),
++                Some("Add"),
++                Some("Add"),
++                Some("Commands"),
++                Some("Commands"),
++                Some("Commands"),
++                Some("Commands"),
++                Some("Commands"),
++            ]
++        );
++        let goal = rows.iter().find(|row| row.row.name == "goal").unwrap();
++        assert_eq!(goal.row.label.as_deref(), Some("Goal"));
++        assert_eq!(
++            goal.row.description.as_deref(),
++            Some("Set or view the goal for a long-running task")
++        );
++        assert_eq!(goal.icon, Some(SlashCommandIcon::GoalOutline));
++        assert_eq!(goal.builtin, Some(BuiltinCommand::Goal));
++        assert_eq!(
++            goal.row.hint.as_deref(),
++            Some("[<objective>|clear|edit <objective>|pause|resume]")
++        );
++        let permission = rows
++            .iter()
++            .find(|row| row.row.name == "permission")
++            .unwrap();
++        assert_eq!(
++            permission.icon,
++            Some(SlashCommandIcon::PermissionFullAccess)
++        );
++        let model = rows.iter().find(|row| row.row.name == "model").unwrap();
++        assert_eq!(model.icon, Some(SlashCommandIcon::DataOutline));
++        let deploy = rows.iter().find(|row| row.row.name == "deploy").unwrap();
++        assert_eq!(deploy.row.label, None);
++        assert_eq!(
++            deploy.row.description.as_deref(),
++            Some("deploy description")
++        );
++        assert_eq!(deploy.icon, None);
++    }
++
++    #[test]
++    fn detailed_typed_query_is_flat_and_matches_only_name_or_label() {
++        let mut catalog = shipped_host_catalog();
++        catalog.push(host("deploy"));
++        let mut registry = registry();
++        registry
++            .register(icon_contribution(
++                "model",
++                "模型",
++                Some("选择本会话使用的模型"),
++                SlashCommandIcon::DataOutline,
++            ))
++            .unwrap();
++        let names = |query: &str| {
++            candidates_detailed(
++                &catalog,
++                &registry,
++                &session(),
++                query,
++                TriggerPosition::Leading,
++                CommandLocale::Zh,
++            )
++            .unwrap()
++            .into_iter()
++            .map(|detail| detail.row.name)
++            .collect::<Vec<_>>()
++        };
++        assert_eq!(names("模型"), ["model"]);
++        assert_eq!(names("ex"), ["export"]);
++        assert_eq!(names("pl"), ["plan", "deploy"]);
++        assert!(names("历史").is_empty(), "descriptions never match");
++        let rows = candidates_detailed(
++            &catalog,
++            &registry,
++            &session(),
++            "pl",
++            TriggerPosition::Leading,
++            CommandLocale::Zh,
++        )
++        .unwrap();
++        assert!(rows.iter().all(|detail| detail.row.section.is_none()));
++    }
++
++    #[test]
++    fn same_spelling_shadow_without_definition_id_keeps_plain_catalog_face() {
++        let shadow = HostDescriptor {
++            definition_id: None,
++            name: "goal".into(),
++            description: Some("scoped goal override".into()),
++            input: Some(HostInput {
++                hint: Some("x".into()),
++                attachments: false,
++            }),
++        };
++        let rows = candidates_detailed(
++            &[shadow],
++            &registry(),
++            &session(),
++            "",
++            TriggerPosition::Leading,
++            CommandLocale::En,
++        )
++        .unwrap();
++        assert_eq!(rows.len(), 1);
++        assert_eq!(rows[0].row.label, None);
++        assert_eq!(
++            rows[0].row.description.as_deref(),
++            Some("scoped goal override")
++        );
++        assert_eq!(rows[0].icon, None);
++        assert_eq!(rows[0].builtin, None);
++    }
++
++    #[test]
++    fn localized_claim_token_comes_from_definition_identity_not_spelling() {
++        let catalog = shipped_host_catalog();
++        let plan = catalog.iter().find(|row| row.name == "plan").unwrap();
++        assert_eq!(localized_claim_token(plan, CommandLocale::Zh), "计划");
++        assert_eq!(localized_claim_token(plan, CommandLocale::En), "plan");
++        let shadow = HostDescriptor {
++            name: "plan".into(),
++            ..HostDescriptor::default()
++        };
++        assert_eq!(localized_claim_token(&shadow, CommandLocale::Zh), "plan");
++    }
++
++    #[test]
++    fn localized_builtin_spellings_drive_space_and_enter_with_catalog_lines() {
++        let resolve = resolve_of(shipped_host_catalog());
++        let space = match_space("/计划", &registry(), &resolve).unwrap();
++        assert_eq!(space.0.name, "plan");
++        assert_eq!(space.0.token, "/计划 ");
++        assert_eq!(space.0.hint.as_deref(), Some("[off|message]"));
++        assert!(space.0.attachments);
++        assert_eq!(space.1, "/plan ");
++
++        let outcome = match_enter(
++            "/目标 ship it",
++            SubmitEnvelope::default(),
++            &registry(),
++            &session(),
++            &resolve,
++        )
++        .unwrap();
++        match outcome {
++            Some(EnterDecision::Claim { claim, line_prefix }) => {
++                assert_eq!(claim.name, "goal");
++                assert_eq!(claim.token, "/目标 ");
++                assert!(claim.attachments);
++                assert_eq!(line_prefix, "/goal ");
++            }
++            other => panic!("expected localized goal claim, got {other:?}"),
++        }
++
++        let compact = match_enter(
++            "/压缩",
++            SubmitEnvelope::default(),
++            &registry(),
++            &session(),
++            &resolve,
++        )
++        .unwrap();
++        assert_eq!(
++            compact,
++            Some(EnterDecision::DetachedExecute {
++                line: "/compact".into(),
++                token: "/压缩".into(),
++            })
++        );
++    }
++
++    #[test]
++    fn exact_scoped_shadowing_blocks_builtin_alias_resolution() {
++        let shadow = HostDescriptor {
++            definition_id: None,
++            name: "目标".into(),
++            description: Some("scoped".into()),
++            input: None,
++        };
++        let canonical = shipped_host_catalog()
++            .into_iter()
++            .find(|row| row.name == "goal")
++            .unwrap();
++        let resolve = resolve_of(vec![shadow, canonical]);
++        assert!(match_space("/目标", &registry(), &resolve).is_none());
++        assert_eq!(
++            match_enter(
++                "/目标",
++                SubmitEnvelope::default(),
++                &registry(),
++                &session(),
++                &resolve
++            )
++            .unwrap(),
++            Some(EnterDecision::DetachedExecute {
++                line: "/目标".into(),
++                token: "/目标".into(),
++            })
++        );
++    }
++
+     #[test]
+     fn admission_mapping_matches_oracle() {
+         assert_eq!(submitted_command_name("  /export now "), "export");
+         let error = HostCommandResult {
+             is_error: true,
+             text: "boom".into(),
+         };
+         assert_eq!(
+             admit_outcome("/missing", None, 0).0,
+             AdmitOutcome::Error("unknown or malformed command: /missing".into())
+         );
+         assert_eq!(

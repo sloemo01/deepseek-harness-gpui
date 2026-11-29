@@ -1,0 +1,21 @@
+/// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+pub mod model_select_icons {
+    /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+    pub const DATA_OUTLINE: &str = "data-outline/regular";
+    /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+    pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+    /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+    pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+    /// Selected row check (`IconCheckOutlineRegular`).
+    pub const CHECK_OUTLINE: &str = "check-outline/regular";
+    /// Clear-search glyph (`IconCloseFillRegular`).
+    pub const CLOSE_FILL: &str = "close-fill/regular";
+    /// Selection-failure toast glyph (`IconWarningOutlineRegular`).
+    pub const WARNING_OUTLINE: &str = "warning-outline/regular";
+}
+
+/// `/model` command name in the oracle command registry.
+pub const MODEL_COMMAND_NAME: &str = "model";
+/// `/model` command and composer trigger glyph (`IconDataOutlineRegular`).
+pub const MODEL_COMMAND_ICON_GLYPH: &str = "data-outline";
+/// Composer model locale namespace.

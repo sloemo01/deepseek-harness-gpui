@@ -1,0 +1,1104 @@
+===== u141b guard/detect:44-60 =====
+   44	/// Trigger availability tier derived from the input phase.
+   45	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   46	pub enum GuardTier {
+   47	    /// `/` and `@` are live.
+   48	    Plain,
+   49	    /// `/` is claimed by command mode; `@` remains live.
+   50	    Claimed,
+   51	    /// No trigger is live.
+   52	    Frozen,
+   53	}
+   54	
+   55	/// Guard input for detection.
+   56	#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+   57	pub struct TriggerGuard {
+   58	    /// Availability tier.
+   59	    pub tier: GuardTier,
+   60	}
+
+===== u141b detect:471-515 =====
+  471	/// Detect a trigger token at the caret under the guard tier.
+  472	pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+  473	    if guard.tier == GuardTier::Frozen {
+  474	        return None;
+  475	    }
+  476	    let caret = floor_char_boundary(draft, caret);
+  477	    if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+  478	        return Some(TriggerHit {
+  479	            trigger: TriggerChar::At,
+  480	            query,
+  481	            quoted,
+  482	            position: token_position(draft, start),
+  483	            span: TokenSpan {
+  484	                start,
+  485	                end: caret,
+  486	                draft_rev: 0,
+  487	            },
+  488	        });
+  489	    }
+  490	    let mut index = caret;
+  491	    while let Some((slash_index, ch)) = prev_char(draft, index) {
+  492	        if ch.is_whitespace() {
+  493	            return None;
+  494	        }
+  495	        if ch != '/' {
+  496	            index = slash_index;
+  497	            continue;
+  498	        }
+  499	        if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+  500	            return Some(TriggerHit {
+  501	                trigger: TriggerChar::Slash,
+  502	                query: draft.get(slash_index + 1..caret)?.to_string(),
+  503	                quoted: false,
+  504	                position: token_position(draft, slash_index),
+  505	                span: TokenSpan {
+  506	                    start: slash_index,
+  507	                    end: caret,
+  508	                    draft_rev: 0,
+  509	                },
+  510	            });
+  511	        }
+  512	        index = slash_index;
+  513	    }
+  514	    None
+  515	}
+
+===== u141b menu reducer independent generations:517-650 =====
+  517	/// Replace the group roster with pending groups in menu order.
+  518	pub fn seed_groups(state: &MenuState, sources: &[(String, bool)]) -> MenuState {
+  519	    MenuState {
+  520	        groups: sources
+  521	            .iter()
+  522	            .map(|(source, show_group_title)| MenuGroup {
+  523	                source: source.clone(),
+  524	                show_group_title: *show_group_title,
+  525	                status: MenuGroupStatus::Pending,
+  526	                items: Vec::new(),
+  527	            })
+  528	            .collect(),
+  529	        highlight: None,
+  530	        ..state.clone()
+  531	    }
+  532	}
+  533	
+  534	fn closed(state: &MenuState) -> MenuState {
+  535	    if state.open || state.hit.is_some() || !state.groups.is_empty() || state.highlight.is_some() {
+  536	        MenuState {
+  537	            open: false,
+  538	            hit: None,
+  539	            generation: state.generation,
+  540	            groups: Vec::new(),
+  541	            highlight: None,
+  542	        }
+  543	    } else {
+  544	        state.clone()
+  545	    }
+  546	}
+  547	
+  548	fn first_highlight(groups: &[MenuGroup]) -> Option<MenuHighlight> {
+  549	    groups
+  550	        .iter()
+  551	        .find(|group| group.status == MenuGroupStatus::Ready && !group.items.is_empty())
+  552	        .map(|group| MenuHighlight {
+  553	            source: group.source.clone(),
+  554	            index: 0,
+  555	        })
+  556	}
+  557	
+  558	fn valid_highlight(highlight: &MenuHighlight, groups: &[MenuGroup]) -> Option<MenuHighlight> {
+  559	    let group = groups
+  560	        .iter()
+  561	        .find(|group| group.source == highlight.source)?;
+  562	    (group.status == MenuGroupStatus::Ready && highlight.index < group.items.len())
+  563	        .then(|| highlight.clone())
+  564	}
+  565	
+  566	fn positions(groups: &[MenuGroup]) -> Vec<MenuHighlight> {
+  567	    let mut out = Vec::new();
+  568	    for group in groups {
+  569	        if group.status != MenuGroupStatus::Ready {
+  570	            continue;
+  571	        }
+  572	        for index in 0..group.items.len() {
+  573	            out.push(MenuHighlight {
+  574	                source: group.source.clone(),
+  575	                index,
+  576	            });
+  577	        }
+  578	    }
+  579	    out
+  580	}
+  581	
+  582	fn all_ready_empty(groups: &[MenuGroup]) -> bool {
+  583	    groups
+  584	        .iter()
+  585	        .all(|group| group.status == MenuGroupStatus::Ready && group.items.is_empty())
+  586	}
+  587	
+  588	/// Pure menu reducer. Stale/no-op events return an equal state; callers can
+  589	/// skip republishing by equality. Generation fencing, auto-close, stale rows,
+  590	/// and shared pointer/keyboard highlight semantics match the TypeScript reducer.
+  591	pub fn menu_reduce(state: &MenuState, event: MenuEvent) -> MenuState {
+  592	    match event {
+  593	        MenuEvent::Hit(hit) => {
+  594	            let Some(hit) = hit else { return closed(state) };
+  595	            MenuState {
+  596	                open: true,
+  597	                hit: Some(hit),
+  598	                generation: state.generation + 1,
+  599	                groups: state
+  600	                    .groups
+  601	                    .iter()
+  602	                    .cloned()
+  603	                    .map(|mut group| {
+  604	                        group.status = MenuGroupStatus::Pending;
+  605	                        group
+  606	                    })
+  607	                    .collect(),
+  608	                highlight: state.highlight.clone(),
+  609	            }
+  610	        }
+  611	        MenuEvent::SourceSettled {
+  612	            generation,
+  613	            source,
+  614	            items,
+  615	        } => {
+  616	            if !state.open || generation != state.generation {
+  617	                return state.clone();
+  618	            }
+  619	            let Some(index) = state.groups.iter().position(|group| group.source == source) else {
+  620	                return state.clone();
+  621	            };
+  622	            let mut groups = state.groups.clone();
+  623	            groups[index].status = MenuGroupStatus::Ready;
+  624	            groups[index].items = items;
+  625	            if all_ready_empty(&groups) {
+  626	                return closed(state);
+  627	            }
+  628	            let highlight = state
+  629	                .highlight
+  630	                .as_ref()
+  631	                .and_then(|highlight| valid_highlight(highlight, &groups))
+  632	                .or_else(|| first_highlight(&groups));
+  633	            MenuState {
+  634	                groups,
+  635	                highlight,
+  636	                ..state.clone()
+  637	            }
+  638	        }
+  639	        MenuEvent::SourceFailed { generation, source } => {
+  640	            if !state.open || generation != state.generation {
+  641	                return state.clone();
+  642	            }
+  643	            if !state.groups.iter().any(|group| group.source == source) {
+  644	                return state.clone();
+  645	            }
+  646	            let groups: Vec<_> = state
+  647	                .groups
+  648	                .iter()
+  649	                .filter(|group| group.source != source)
+  650	                .cloned()
+
+===== u141b view projection:1-20 =====
+    1	//! Oracle-exact trigger-menu projection and native GPUI presentation.
+    2	//!
+    3	//! The projection keeps the browser MenuView's semantic decisions testable
+    4	//! without a renderer: empty ready groups vanish, pending groups keep stale
+    5	//! rows, only empty pending groups skeleton, contiguous sections head rows,
+    6	//! localized labels carry their command-name alias, and source breadcrumbs
+    7	//! stay outside the scrollable option list.
+    8	
+    9	use std::collections::BTreeMap;
+   10	use std::rc::Rc;
+   11	
+   12	use dsh_ui_prelude::gpui::{
+   13	    AnyElement, App, FontWeight, MouseButton, SharedString, div, prelude::*, px, relative,
+   14	};
+   15	use dsh_ui_prelude::metrics::radius;
+   16	use dsh_ui_prelude::{ActiveTheme, Localize, icon};
+   17	
+   18	use super::{InputTriggerCrumb, MenuGroupStatus, MenuState, PickAction};
+   19	
+   20	/// Design maximum of the browser menu.
+
+===== u141b view grouping/skeletons:154-200 =====
+  154	            })
+  155	        })
+  156	        .collect();
+  157	    let groups = state
+  158	        .groups
+  159	        .iter()
+  160	        .filter(|group| !(group.status == MenuGroupStatus::Ready && group.items.is_empty()))
+  161	        .map(|group| {
+  162	            let sectioned = group.items.iter().any(|item| item.section.is_some());
+  163	            let title = (!sectioned && group.show_group_title).then(|| group_title(&group.source));
+  164	            let skeleton = group.status == MenuGroupStatus::Pending && group.items.is_empty();
+  165	            let mut rows = Vec::new();
+  166	            if !skeleton {
+  167	                for (index, item) in group.items.iter().enumerate() {
+  168	                    let active = state.highlight.as_ref().is_some_and(|highlight| {
+  169	                        highlight.source == group.source && highlight.index == index
+  170	                    });
+  171	                    let section_start = item.section.as_ref().filter(|section| {
+  172	                        index == 0
+  173	                            || group
+  174	                                .items
+  175	                                .get(index - 1)
+  176	                                .and_then(|previous| previous.section.as_ref())
+  177	                                != Some(*section)
+  178	                    });
+  179	                    rows.push(TriggerMenuRowView {
+  180	                        source: group.source.clone(),
+  181	                        index,
+  182	                        id: option_id(&group.source, index),
+  183	                        label: item.display_label().to_string(),
+  184	                        alias: item.needs_alias().then(|| item.name.clone()),
+  185	                        description: item.description.clone(),
+  186	                        icon: item.icon,
+  187	                        drill: item.drill,
+  188	                        active,
+  189	                        section_start: section_start.cloned(),
+  190	                    });
+  191	                }
+  192	            }
+  193	            TriggerMenuGroupView {
+  194	                source: group.source.clone(),
+  195	                title,
+  196	                skeleton,
+  197	                rows,
+  198	            }
+  199	        })
+  200	        .collect();
+
+===== u144b catalog built-ins/icons:54-165 =====
+   54	/// First-party command capabilities, independent of their registered names.
+   55	#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+   56	pub enum BuiltinCommand {
+   57	    /// `@deepseek-ai/dsh-command-goal`.
+   58	    Goal,
+   59	    /// `@deepseek-ai/dsh-plan-mode`.
+   60	    Plan,
+   61	    /// `@deepseek-ai/dsh-command-feedback`.
+   62	    Feedback,
+   63	    /// `@deepseek-ai/dsh-command-compact`.
+   64	    Compact,
+   65	    /// `@deepseek-ai/dsh-permission-presets`.
+   66	    Permission,
+   67	    /// `@deepseek-ai/dsh-session-log-export`.
+   68	    Export,
+   69	}
+   70	
+   71	impl BuiltinCommand {
+   72	    /// Oracle `BUILTINS` key order.
+   73	    pub const ALL: [Self; 6] = [
+   74	        Self::Goal,
+   75	        Self::Plan,
+   76	        Self::Feedback,
+   77	        Self::Compact,
+   78	        Self::Permission,
+   79	        Self::Export,
+   80	    ];
+   81	
+   82	    /// Capability key used in dictionary suffixes.
+   83	    pub fn as_str(self) -> &'static str {
+   84	        match self {
+   85	            Self::Goal => "goal",
+   86	            Self::Plan => "plan",
+   87	            Self::Feedback => "feedback",
+   88	            Self::Compact => "compact",
+   89	            Self::Permission => "permission",
+   90	            Self::Export => "export",
+   91	        }
+   92	    }
+   93	
+   94	    /// Stable plugin-owned definition id.
+   95	    pub fn definition_id(self) -> &'static str {
+   96	        match self {
+   97	            Self::Goal => "@deepseek-ai/dsh-command-goal",
+   98	            Self::Plan => "@deepseek-ai/dsh-plan-mode",
+   99	            Self::Feedback => "@deepseek-ai/dsh-command-feedback",
+  100	            Self::Compact => "@deepseek-ai/dsh-command-compact",
+  101	            Self::Permission => "@deepseek-ai/dsh-permission-presets",
+  102	            Self::Export => "@deepseek-ai/dsh-session-log-export",
+  103	        }
+  104	    }
+  105	
+  106	    /// English input spelling recognized by the oracle resolver.
+  107	    pub fn english_token(self) -> &'static str {
+  108	        self.as_str()
+  109	    }
+  110	
+  111	    /// Simplified Chinese input spelling recognized by the oracle resolver.
+  112	    pub fn chinese_token(self) -> &'static str {
+  113	        match self {
+  114	            Self::Goal => "目标",
+  115	            Self::Plan => "计划",
+  116	            Self::Feedback => "反馈",
+  117	            Self::Compact => "压缩",
+  118	            Self::Permission => "权限",
+  119	            Self::Export => "导出",
+  120	        }
+  121	    }
+  122	
+  123	    /// The two alias spellings `resolveCommand` recognizes, in oracle map order.
+  124	    pub fn resolver_tokens(self) -> [&'static str; 2] {
+  125	        [self.chinese_token(), self.english_token()]
+  126	    }
+  127	}
+  128	
+  129	/// Menu glyph identities. These names mirror the oracle ui-primitives assets;
+  130	/// the render layer owns the concrete SVG/component type for its framework.
+  131	#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+  132	pub enum SlashCommandIcon {
+  133	    /// `IconGoalOutlineRegular`.
+  134	    GoalOutline,
+  135	    /// `IconPlanOutlineRegular`.
+  136	    PlanOutline,
+  137	    /// `IconPaperPlaneOutlineRegular`.
+  138	    PaperPlaneOutline,
+  139	    /// `IconCompactOutlineRegular`.
+  140	    CompactOutline,
+  141	    /// `PermissionIconFullAccessRegular`.
+  142	    PermissionFullAccess,
+  143	    /// `IconDownloadOutlineRegular`.
+  144	    DownloadOutline,
+  145	    /// `IconPaperclipOutlineRegular` (the client File contribution).
+  146	    PaperclipOutline,
+  147	    /// `IconDataOutlineRegular` (the client Model contribution).
+  148	    DataOutline,
+  149	}
+  150	
+  151	impl SlashCommandIcon {
+  152	    /// Oracle ui-primitives product icon asset where one exists. Permission is
+  153	    /// a permission-category glyph rather than a product asset and returns None.
+  154	    pub fn product_asset(self) -> Option<&'static str> {
+  155	        match self {
+  156	            Self::GoalOutline => Some("goal-outline"),
+  157	            Self::PlanOutline => Some("plan-outline"),
+  158	            Self::PaperPlaneOutline => Some("paper-plane-outline"),
+  159	            Self::CompactOutline => Some("compact-outline"),
+  160	            Self::PermissionFullAccess => None,
+  161	            Self::DownloadOutline => Some("download-outline"),
+  162	            Self::PaperclipOutline => Some("paperclip-outline"),
+  163	            Self::DataOutline => Some("data-outline"),
+  164	        }
+  165	    }
+
+===== u144b directory invalidation:61-110 =====
+   61	}
+   62	
+   63	pub struct Directory<C, E> {
+   64	    entries: BTreeMap<String, Entry<C, E>>,
+   65	}
+   66	
+   67	impl<C, E> Default for Directory<C, E> {
+   68	    fn default() -> Self {
+   69	        Self {
+   70	            entries: BTreeMap::new(),
+   71	        }
+   72	    }
+   73	}
+   74	
+   75	impl<C, E> Directory<C, E> {
+   76	    pub fn status(&self, session: &str) -> Status {
+   77	        self.entries
+   78	            .get(session)
+   79	            .map_or(Status::Cold, |entry| entry.status)
+   80	    }
+   81	
+   82	    pub fn snapshot(&self, session: &str) -> Option<Rc<[C]>> {
+   83	        let entry = self.entries.get(session)?;
+   84	        (entry.status == Status::Ready).then(|| entry.commands.clone())
+   85	    }
+   86	
+   87	    pub fn last_error(&self, session: &str) -> Option<&E> {
+   88	        self.entries.get(session)?.failure.as_ref()
+   89	    }
+   90	
+   91	    pub fn warm(&mut self, session: &str) -> Option<Pull> {
+   92	        matches!(self.status(session), Status::Cold | Status::Failed).then(|| self.refresh(session))
+   93	    }
+   94	
+   95	    pub fn refresh(&mut self, session: &str) -> Pull {
+   96	        self.begin(session, false)
+   97	    }
+   98	
+   99	    pub fn reset_session(&mut self, session: &str) -> Pull {
+  100	        self.begin(session, true)
+  101	    }
+  102	
+  103	    pub fn invalidate_all(&mut self) -> Vec<Pull> {
+  104	        self.refresh_all(false)
+  105	    }
+  106	
+  107	    pub fn reset_connected(&mut self) -> Vec<Pull> {
+  108	        self.refresh_all(true)
+  109	    }
+  110	
+
+===== u144b surface canonical/contribution/search:64-78 =====
+   64	/// Identify a first-party definition after scoped shadowing. Identity comes
+   65	/// from `definition_id`, never from the command's registered spelling.
+   66	pub fn builtin_command_name(descriptor: &HostDescriptor) -> Option<BuiltinCommand> {
+   67	    BuiltinCommand::ALL
+   68	        .into_iter()
+   69	        .find(|command| descriptor.definition_id.as_deref() == Some(command.definition_id()))
+   70	}
+   71	
+   72	/// Resolve the menu spelling of a menu-picked command in one shipped locale.
+   73	pub fn localized_claim_token(descriptor: &HostDescriptor, locale: CommandLocale) -> String {
+   74	    builtin_command_name(descriptor).map_or_else(
+   75	        || descriptor.name.clone(),
+   76	        |builtin| builtin_face(builtin, locale).token.to_string(),
+   77	    )
+   78	}
+
+===== u144b surface candidates:136-195 =====
+  136	/// Menu candidates: host catalog plus contribution availability, built-in rows
+  137	/// localized through `face`, position filtering, then sections for an empty
+  138	/// query or the shared search filter over name and label for a typed one.
+  139	/// Descriptions stay unmatched, exactly as the oracle source indexes them.
+  140	///
+  141	/// * `face` resolves the localized face of one built-in row by catalog name.
+  142	/// * `add_label`/`commands_label` are the localized section headings.
+  143	pub fn candidates(
+  144	    catalog: &[HostDescriptor],
+  145	    registry: &CommandUiRegistry,
+  146	    session: &ClientSessionContext,
+  147	    query: &str,
+  148	    position: TriggerPosition,
+  149	    face: &dyn Fn(&HostDescriptor) -> Option<BuiltinFace>,
+  150	    add_label: &str,
+  151	    commands_label: &str,
+  152	) -> Result<Vec<InputTriggerCandidate>, CandidateCollision> {
+  153	    let mut rows: Vec<InputTriggerCandidate> = Vec::new();
+  154	    let mut seen = std::collections::HashSet::new();
+  155	    for descriptor in catalog {
+  156	        seen.insert(descriptor.name.clone());
+  157	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+  158	        if let Some(face) = face(descriptor) {
+  159	            row.label = Some(face.label);
+  160	            row.description = Some(face.description);
+  161	        } else {
+  162	            row.description = descriptor.description.clone();
+  163	        }
+  164	        if let Some(input) = &descriptor.input {
+  165	            row.hint = input.hint.clone();
+  166	        }
+  167	        rows.push(row);
+  168	    }
+  169	    for contribution in registry.contributions(session) {
+  170	        if seen.contains(&contribution.name) {
+  171	            return Err(CandidateCollision(format!(
+  172	                "ui-commands: contribution /{} collides with a host command",
+  173	                contribution.name
+  174	            )));
+  175	        }
+  176	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+  177	        row.label = contribution.label.as_ref().map(|label| label());
+  178	        row.description = contribution
+  179	            .description
+  180	            .as_ref()
+  181	            .map(|description| description());
+  182	        rows.push(row);
+  183	    }
+  184	    let visible: Vec<InputTriggerCandidate> = rows
+  185	        .into_iter()
+  186	        .filter(|row| position == TriggerPosition::Leading || row.hint.is_none())
+  187	        .collect();
+  188	    if query.is_empty() {
+  189	        return Ok(section_rows(&visible, add_label, commands_label));
+  190	    }
+  191	    let index = TextSearchIndex::new(visible, |row: &InputTriggerCandidate| SearchKeys {
+  192	        fuzzy: vec![Some(row.name.clone()), row.label.clone()],
+  193	        substring: Vec::new(),
+  194	    });
+  195	    Ok(index.search(query).into_iter().cloned().collect())
+
+===== u144b surface detailed canonical/icons/contributions:236-307 =====
+  236	/// Fully localized oracle menu candidates with icon metadata. This is the
+  237	/// browser/GPUI mount-facing form of `candidates`: host rows use their
+  238	/// definition-id face rather than their possibly shadowed spelling, available
+  239	/// contributions follow registration order, leading-input rows are leading-only,
+  240	/// an empty query receives Add/Commands sections in usage order, and a typed
+  241	/// query is ranked flat by the shared text-search index over only name+label.
+  242	pub fn candidates_detailed(
+  243	    catalog: &[HostDescriptor],
+  244	    registry: &CommandUiRegistry,
+  245	    session: &ClientSessionContext,
+  246	    query: &str,
+  247	    position: TriggerPosition,
+  248	    locale: CommandLocale,
+  249	) -> Result<Vec<CommandCandidate>, CandidateCollision> {
+  250	    let mut rows: Vec<CommandCandidate> = Vec::new();
+  251	    let mut seen = std::collections::HashSet::new();
+  252	    for descriptor in catalog {
+  253	        seen.insert(descriptor.name.clone());
+  254	        let mut row = InputTriggerCandidate::new(descriptor.name.clone());
+  255	        let builtin = builtin_command_name(descriptor);
+  256	        let mut icon = None;
+  257	        if let Some(builtin) = builtin {
+  258	            let face = builtin_face(builtin, locale);
+  259	            row.label = Some(face.label.to_string());
+  260	            row.description = Some(face.description.to_string());
+  261	            icon = Some(face.icon);
+  262	        } else {
+  263	            row.description = descriptor.description.clone();
+  264	        }
+  265	        if let Some(input) = &descriptor.input {
+  266	            row.hint = input.hint.clone();
+  267	        }
+  268	        rows.push(CommandCandidate {
+  269	            row,
+  270	            icon,
+  271	            builtin,
+  272	            host: true,
+  273	        });
+  274	    }
+  275	    for contribution in registry.contributions(session) {
+  276	        if seen.contains(&contribution.name) {
+  277	            return Err(CandidateCollision(format!(
+  278	                "ui-commands: contribution /{} collides with a host command",
+  279	                contribution.name
+  280	            )));
+  281	        }
+  282	        let mut row = InputTriggerCandidate::new(contribution.name.clone());
+  283	        row.label = contribution.label.as_ref().map(|label| label());
+  284	        row.description = contribution
+  285	            .description
+  286	            .as_ref()
+  287	            .map(|description| description());
+  288	        rows.push(CommandCandidate {
+  289	            row,
+  290	            icon: contribution.icon,
+  291	            builtin: None,
+  292	            host: false,
+  293	        });
+  294	    }
+  295	    let visible: Vec<CommandCandidate> = rows
+  296	        .into_iter()
+  297	        .filter(|detail| position == TriggerPosition::Leading || detail.row.hint.is_none())
+  298	        .collect();
+  299	    if query.is_empty() {
+  300	        let (add, commands) = section_labels(locale);
+  301	        return Ok(section_details(visible, add, commands));
+  302	    }
+  303	    let index = TextSearchIndex::new(visible, |detail: &CommandCandidate| SearchKeys {
+  304	        fuzzy: vec![Some(detail.row.name.clone()), detail.row.label.clone()],
+  305	        substring: Vec::new(),
+  306	    });
+  307	    Ok(index.search(query).into_iter().cloned().collect())
+
+===== u144b popup filter/controller/retry:234-365 =====
+  234	/// Filter and rank rows within each group through the shared text-search
+  235	/// index: labels are fuzzy keys, details substring keys, a blank search keeps
+  236	/// every row in build order, and groups keep first-occurrence order.
+  237	pub fn filter_options(options: &[SelectOption], search: &str) -> Vec<SelectOption> {
+  238	    group_options(options)
+  239	        .into_iter()
+  240	        .flat_map(|group| {
+  241	            TextSearchIndex::new(group.rows, |option: &SelectOption| SearchKeys {
+  242	                fuzzy: vec![Some(option.label.clone())],
+  243	                substring: vec![option.detail.clone()],
+  244	            })
+  245	            .search(search)
+  246	            .into_iter()
+  247	            .cloned()
+  248	            .collect::<Vec<_>>()
+  249	        })
+  250	        .collect()
+  251	}
+  252	
+  253	fn current_index(options: &[SelectOption], search: &str) -> usize {
+  254	    filter_options(options, search)
+  255	        .iter()
+  256	        .position(|option| option.active)
+  257	        .unwrap_or(0)
+  258	}
+  259	
+  260	struct OpenBinding {
+  261	    generation: u64,
+  262	    behavior: Rc<dyn PopupSelectBehavior>,
+  263	    context: Rc<dyn Any>,
+  264	    segment: TokenSegment,
+  265	}
+  266	
+  267	/// Headless controller of one session's popup-select shell. Late settlements
+  268	/// lose write rights through generation identity.
+  269	pub struct PopupSelectController {
+  270	    state: PopupState,
+  271	    binding: Option<OpenBinding>,
+  272	    next_generation: u64,
+  273	    deps: PopupSelectDeps,
+  274	}
+  275	
+  276	impl PopupSelectController {
+  277	    /// Construct a controller with session wiring callbacks.
+  278	    pub fn new(deps: PopupSelectDeps) -> Self {
+  279	        Self {
+  280	            state: POPUP_CLOSED,
+  281	            binding: None,
+  282	            next_generation: 0,
+  283	            deps,
+  284	        }
+  285	    }
+  286	
+  287	    /// Current immutable snapshot.
+  288	    pub fn state(&self) -> &PopupState {
+  289	        &self.state
+  290	    }
+  291	
+  292	    /// Open the shell and publish its pending state. Call [`load_open`](Self::load_open)
+  293	    /// in the host's task executor to perform the single options fetch.
+  294	    pub fn open(
+  295	        &mut self,
+  296	        command: impl Into<String>,
+  297	        behavior: Rc<dyn PopupSelectBehavior>,
+  298	        context: Rc<dyn Any>,
+  299	        segment: TokenSegment,
+  300	    ) {
+  301	        self.next_generation += 1;
+  302	        let command = command.into();
+  303	        let search_labels = behavior.search_labels();
+  304	        self.binding = Some(OpenBinding {
+  305	            generation: self.next_generation,
+  306	            behavior,
+  307	            context,
+  308	            segment,
+  309	        });
+  310	        self.state = PopupState {
+  311	            open: true,
+  312	            command: Some(command),
+  313	            search_labels,
+  314	            ..POPUP_CLOSED
+  315	        };
+  316	    }
+  317	
+  318	    /// Run the one options fetch of the current binding.
+  319	    pub async fn load_open(&mut self) {
+  320	        let Some(binding) = self.binding.as_ref() else {
+  321	            return;
+  322	        };
+  323	        let generation = binding.generation;
+  324	        let behavior = binding.behavior.clone();
+  325	        let context = binding.context.clone();
+  326	        match behavior.options(&context).await {
+  327	            Ok(options) => {
+  328	                if self
+  329	                    .binding
+  330	                    .as_ref()
+  331	                    .is_none_or(|current| current.generation != generation)
+  332	                {
+  333	                    return;
+  334	                }
+  335	                let active = current_index(&options, &self.state.search);
+  336	                self.state.status = PopupStatus::Ready;
+  337	                self.state.options = options;
+  338	                self.state.active = active;
+  339	                self.state.error = None;
+  340	            }
+  341	            Err(error) => {
+  342	                if self
+  343	                    .binding
+  344	                    .as_ref()
+  345	                    .is_none_or(|current| current.generation != generation)
+  346	                {
+  347	                    return;
+  348	                }
+  349	                self.state.status = PopupStatus::Failed;
+  350	                self.state.options.clear();
+  351	                self.state.active = 0;
+  352	                self.state.error = Some(error);
+  353	            }
+  354	        }
+  355	    }
+  356	
+  357	    /// Re-run a failed options fetch. Search survives.
+  358	    pub async fn retry(&mut self) {
+  359	        if !self.state.open || self.state.status != PopupStatus::Failed {
+  360	            return;
+  361	        }
+  362	        self.state.status = PopupStatus::Pending;
+  363	        self.state.error = None;
+  364	        self.load_open().await;
+  365	    }
+
+===== u142b model popup constants/behavior:1635-1812 =====
+ 1635	
+ 1636	/// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+ 1637	pub mod model_select_icons {
+ 1638	    /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+ 1639	    pub const DATA_OUTLINE: &str = "data-outline/regular";
+ 1640	    /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+ 1641	    pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+ 1642	    /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+ 1643	    pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+ 1644	    /// Selected row check (`IconCheckOutlineRegular`).
+ 1645	    pub const CHECK_OUTLINE: &str = "check-outline/regular";
+ 1646	    /// Clear-search glyph (`IconCloseFillRegular`).
+ 1647	    pub const CLOSE_FILL: &str = "close-fill/regular";
+ 1648	    /// Selection-failure toast glyph (`IconWarningOutlineRegular`).
+ 1649	    pub const WARNING_OUTLINE: &str = "warning-outline/regular";
+ 1650	}
+ 1651	
+ 1652	/// `/model` command name in the oracle command registry.
+ 1653	pub const MODEL_COMMAND_NAME: &str = "model";
+ 1654	/// `/model` command and composer trigger glyph (`IconDataOutlineRegular`).
+ 1655	pub const MODEL_COMMAND_ICON_GLYPH: &str = "data-outline";
+ 1656	/// Composer model locale namespace.
+ 1657	pub const MODEL_LOCALE_NAMESPACE: &str = "model";
+ 1658	
+ 1659	/// One selectable `/model` popup row id. Row ids are opaque to every caller:
+ 1660	/// resolution is a lookup over the same catalog snapshot that produced them.
+ 1661	pub fn popup_row_id(provider_id: &str, model_id: &str) -> String {
+ 1662	    format!("{provider_id}/{model_id}")
+ 1663	}
+ 1664	
+ 1665	fn display_provider_name<'a>(id: &str, name: &'a str, account_provider_name: &'a str) -> &'a str {
+ 1666	    if id == "deepseek-account" {
+ 1667	        account_provider_name
+ 1668	    } else {
+ 1669	        name
+ 1670	    }
+ 1671	}
+ 1672	
+ 1673	/// Flatten the shared directory into `/model` popup rows exactly as the oracle
+ 1674	/// contribution does. Provider-local failure rows remain visible but carry no
+ 1675	/// group and are never resolvable through [`popup_selection_of`].
+ 1676	///
+ 1677	/// `account_provider_name` is `t('provider.account')`; `load_error` receives
+ 1678	/// the provider failure message and returns `t('option.loadError', { message })`.
+ 1679	pub fn popup_options(
+ 1680	    directory: &ModelDirectoryState,
+ 1681	    account_provider_name: &str,
+ 1682	    load_error: impl Fn(&str) -> String,
+ 1683	) -> Vec<SelectOption> {
+ 1684	    let mut rows = Vec::new();
+ 1685	    for group in order_model_providers(&directory.groups) {
+ 1686	        let provider_name = display_provider_name(&group.id, &group.name, account_provider_name);
+ 1687	        for model in &group.models {
+ 1688	            let mut row = SelectOption::new(popup_row_id(&group.id, &model.id), model.name.clone());
+ 1689	            row.group = Some(SelectOptionGroup {
+ 1690	                name: group.id.clone(),
+ 1691	                label: provider_name.to_string(),
+ 1692	            });
+ 1693	            row.active = directory
+ 1694	                .current
+ 1695	                .as_ref()
+ 1696	                .is_some_and(|current| current.provider == group.id && current.model == model.id);
+ 1697	            rows.push(row);
+ 1698	        }
+ 1699	    }
+ 1700	    for failure in &directory.failures {
+ 1701	        let mut row = SelectOption::new(
+ 1702	            format!("failure/{}", failure.id),
+ 1703	            display_provider_name(&failure.id, &failure.name, account_provider_name),
+ 1704	        );
+ 1705	        row.detail = Some(load_error(&failure.message));
+ 1706	        rows.push(row);
+ 1707	    }
+ 1708	    rows
+ 1709	}
+ 1710	
+ 1711	/// Resolve a picked `/model` row back to its complete selection by lookup in
+ 1712	/// the same loaded directory snapshot. Unlike the composer's drilled model
+ 1713	/// rows, popup selection preserves the current effort on the same route and
+ 1714	/// otherwise applies the newly picked model's adapter default effort.
+ 1715	pub fn popup_selection_of(state: &ModelDirectoryState, id: &str) -> Option<ModelSelection> {
+ 1716	    for group in &state.groups {
+ 1717	        for model in &group.models {
+ 1718	            if popup_row_id(&group.id, &model.id) != id {
+ 1719	                continue;
+ 1720	            }
+ 1721	            let same_route = state
+ 1722	                .current
+ 1723	                .as_ref()
+ 1724	                .is_some_and(|current| current.provider == group.id && current.model == model.id);
+ 1725	            let reasoning_effort = if same_route {
+ 1726	                state
+ 1727	                    .current
+ 1728	                    .as_ref()
+ 1729	                    .and_then(|current| current.reasoning_effort.clone())
+ 1730	                    .or_else(|| {
+ 1731	                        model
+ 1732	                            .reasoning
+ 1733	                            .as_ref()
+ 1734	                            .and_then(|reasoning| reasoning.default_effort.clone())
+ 1735	                    })
+ 1736	            } else {
+ 1737	                model
+ 1738	                    .reasoning
+ 1739	                    .as_ref()
+ 1740	                    .and_then(|reasoning| reasoning.default_effort.clone())
+ 1741	            };
+ 1742	            return Some(ModelSelection {
+ 1743	                provider: group.id.clone(),
+ 1744	                model: model.id.clone(),
+ 1745	                reasoning_effort,
+ 1746	            });
+ 1747	        }
+ 1748	    }
+ 1749	    None
+ 1750	}
+ 1751	
+ 1752	/// Oracle error thrown when a `/model` popup failure row or stale row id is picked.
+ 1753	pub const POPUP_UNRESOLVABLE_SELECTION_ERROR: &str =
+ 1754	    "this provider's catalog failed to load — pick a model from a loaded group";
+ 1755	
+ 1756	/// Filter one provider group with the oracle `TextSearchIndex` semantics:
+ 1757	/// name/id are fuzzy keys, description is substring-only, every whitespace
+ 1758	/// term must match, and equal scores keep provider catalog order.
+ 1759	pub fn filter_model_group(group: &ModelProviderGroup, query: &str) -> Vec<ModelCatalogModel> {
+ 1760	    let index = TextSearchIndex::new(group.models.clone(), |model| SearchKeys {
+ 1761	        fuzzy: vec![Some(model.name.clone()), Some(model.id.clone())],
+ 1762	        substring: vec![model.description.clone()],
+ 1763	    });
+ 1764	    index.search(query).into_iter().cloned().collect()
+ 1765	}
+ 1766	
+ 1767	/// Remote code whose only correct popup/copy surface is ownership guidance.
+ 1768	pub const MODEL_SELECTION_WRITER_HELD_CODE: &str = "session/writer-held";
+ 1769	
+ 1770	/// `/model` popup business adapter. The generic popup shell owns loading,
+ 1771	/// applying, focus restoration, key handling, and footer chrome; this adapter
+ 1772	/// owns exact model rows and submits selections through the per-session directory.
+ 1773	pub struct ModelPopupBehavior {
+ 1774	    directory: Rc<RefCell<ModelDirectory>>,
+ 1775	    catalog: Rc<RefCell<ModelCatalogDirectory>>,
+ 1776	    projection: Rc<dyn Fn() -> Option<ModelSelectionProjection>>,
+ 1777	    labels: PopupSearchLabels,
+ 1778	    account_provider_name: String,
+ 1779	    load_error: Rc<dyn Fn(&str) -> String>,
+ 1780	    session_in_use: String,
+ 1781	}
+ 1782	
+ 1783	impl ModelPopupBehavior {
+ 1784	    /// Construct the `/model` behavior. `projection` is evaluated at each open
+ 1785	    /// and selection so a live session never applies a stale picker snapshot.
+ 1786	    #[allow(clippy::too_many_arguments)]
+ 1787	    pub fn new(
+ 1788	        directory: Rc<RefCell<ModelDirectory>>,
+ 1789	        catalog: Rc<RefCell<ModelCatalogDirectory>>,
+ 1790	        projection: impl Fn() -> Option<ModelSelectionProjection> + 'static,
+ 1791	        labels: PopupSearchLabels,
+ 1792	        account_provider_name: impl Into<String>,
+ 1793	        load_error: impl Fn(&str) -> String + 'static,
+ 1794	        session_in_use: impl Into<String>,
+ 1795	    ) -> Self {
+ 1796	        Self {
+ 1797	            directory,
+ 1798	            catalog,
+ 1799	            projection: Rc::new(projection),
+ 1800	            labels,
+ 1801	            account_provider_name: account_provider_name.into(),
+ 1802	            load_error: Rc::new(load_error),
+ 1803	            session_in_use: session_in_use.into(),
+ 1804	        }
+ 1805	    }
+ 1806	}
+ 1807	
+ 1808	#[async_trait(?Send)]
+ 1809	impl PopupSelectBehavior for ModelPopupBehavior {
+ 1810	    fn search_labels(&self) -> Option<PopupSearchLabels> {
+ 1811	        Some(self.labels.clone())
+ 1812	    }
+
+===== u119c input_bar busy/locked derivation:156-251 =====
+  156	/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+  157	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+  158	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+  159	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+  160	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+  161	    let locked = disabled;
+  162	    let model_seat_locked = facts.removed || facts.inert || !live;
+  163	    let machine_busy = matches!(
+  164	        facts.phase,
+  165	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+  166	    );
+  167	    let sending = facts.phase == InputPhase::Sending;
+  168	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+  169	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+  170	    let editable = live && !locked && !machine_busy;
+  171	    let steering_available = !facts.subagent || facts.continuable_subagent;
+  172	    let can_steer_queue = !locked
+  173	        && !machine_busy
+  174	        && !facts.command_menu_open
+  175	        && empty
+  176	        && facts.running
+  177	        && steering_available
+  178	        && facts.queue_len > 0;
+  179	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+  180	    let primary_retries = !facts.running
+  181	        && !facts.subagent
+  182	        && empty
+  183	        && facts.retryable_failure
+  184	        && facts.retry_available
+  185	        && !facts.pending_human_input
+  186	        && facts.history_open
+  187	        && !facts.submission_pending
+  188	        && !disabled
+  189	        && facts.queue_len == 0
+  190	        && facts.phase == InputPhase::Plain;
+  191	    let primary_disabled = if primary_stops {
+  192	        facts.cancel_denied
+  193	    } else {
+  194	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+  195	    };
+  196	    let interruptible =
+  197	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+  198	    let primary_submit_mode =
+  199	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+  200	    let plain_message_draft =
+  201	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+  202	    let primary_label_key = if primary_stops {
+  203	        "input.stop"
+  204	    } else if sending {
+  205	        "input.sending"
+  206	    } else if primary_retries {
+  207	        "input.continue"
+  208	    } else if facts.running
+  209	        && steering_available
+  210	        && !disabled
+  211	        && !facts.uploads_pending
+  212	        && plain_message_draft
+  213	    {
+  214	        match primary_submit_mode {
+  215	            InputSubmitMode::Steer => "input.send.steer",
+  216	            InputSubmitMode::Queue => "input.send.queue",
+  217	        }
+  218	    } else {
+  219	        "input.send"
+  220	    };
+  221	    InputBarDecision {
+  222	        live,
+  223	        empty,
+  224	        disabled,
+  225	        locked,
+  226	        model_seat_locked,
+  227	        machine_busy,
+  228	        sending,
+  229	        workspace_trigger,
+  230	        editor_disabled,
+  231	        editable,
+  232	        steering_available,
+  233	        can_steer_queue,
+  234	        primary_stops,
+  235	        primary_retries,
+  236	        primary_disabled,
+  237	        interruptible,
+  238	        primary_submit_mode,
+  239	        plain_message_draft,
+  240	        primary_label_key,
+  241	        show_primary: !(if primary_stops {
+  242	            facts.cancel_denied
+  243	        } else {
+  244	            facts.prompt_denied
+  245	        }),
+  246	        can_accept_drop: !facts.upload_denied
+  247	            && facts.file_intake_available
+  248	            && (!facts.subagent || facts.continuable_subagent)
+  249	            && !locked
+  250	            && !machine_busy,
+  251	    }
+
+===== u119c input_bar overlay gate:894-899 =====
+  894	        let input_present = facts.live_input && facts.session_present;
+  895	        let overlay = if facts.session_present {
+  896	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+  897	        } else {
+  898	            None
+  899	        };
+
+===== u078a fuzzy approximation:141-230 =====
+  141	/// Approximate the oracle fuzzysort ranking with sequence alignment. The exact
+  142	/// numeric score is implementation-private; externally meaningful behavior is
+  143	/// the tier ordering and relative preference for contiguous word-start hits.
+  144	fn alignment_score(term: &[char], target: &[char], target_stripped: &[char]) -> Option<f64> {
+  145	    // Dynamic programming over suffix positions. Matches prefer consecutive
+  146	    // alignment, target word starts, and early positions; skipped target chars
+  147	    // cost a small amount. No-match states remain `NEG`.
+  148	    const NEG: f64 = -1.0e100;
+  149	    let mut previous = vec![NEG; target.len() + 1];
+  150	    for (ti, tc) in target.iter().enumerate() {
+  151	        if *tc == term[0] {
+  152	            let mut score = 1.0;
+  153	            if word_start(target_stripped, ti) {
+  154	                score += 2.0;
+  155	            }
+  156	            previous[ti + 1] = score;
+  157	        }
+  158	    }
+  159	    for (term_index, qc) in term.iter().enumerate().skip(1) {
+  160	        let mut current = vec![NEG; target.len() + 1];
+  161	        let mut best_before = NEG;
+  162	        for (ti, tc) in target.iter().enumerate() {
+  163	            best_before = best_before.max(previous[ti]);
+  164	            if *tc != *qc || best_before <= NEG / 2.0 {
+  165	                continue;
+  166	            }
+  167	            let mut score = best_before + 1.0;
+  168	            if previous[ti] > NEG / 2.0 {
+  169	                // Consecutive target positions.
+  170	                score += 2.0;
+  171	            }
+  172	            if word_start(target_stripped, ti) {
+  173	                score += 1.5;
+  174	            }
+  175	            let gap = ti.saturating_sub(term_index);
+  176	            score -= gap as f64 * 0.025;
+  177	            current[ti + 1] = score;
+  178	        }
+  179	        previous = current;
+  180	    }
+  181	    let best = previous.into_iter().fold(NEG, f64::max);
+  182	    if best <= NEG / 2.0 {
+  183	        None
+  184	    } else {
+  185	        // Bound to the oracle's [0,1) contribution range while preserving order.
+  186	        Some((best / (best + 20.0)).min(0.99))
+  187	    }
+  188	}
+  189	
+  190	fn fuzzy_name_score(term: Term<'_>, name: &PreparedName) -> Option<f64> {
+  191	    let term_folded = chars(term.folded);
+  192	    let name_folded = chars(&name.folded);
+  193	    if !in_order(&term_folded, &name_folded) {
+  194	        return None;
+  195	    }
+  196	    let stripped_chars = chars(&name.stripped);
+  197	    let folded_chars = chars(&name.folded);
+  198	    let first = term_folded.first().copied()?;
+  199	    let mut best = None;
+  200	    for start in name.starts() {
+  201	        if folded_chars.get(start).copied() != Some(first) {
+  202	            continue;
+  203	        }
+  204	        let target = &folded_chars[start..];
+  205	        if let Some(score) = alignment_score(&term_folded, target, &stripped_chars[start..]) {
+  206	            best = Some(best.map_or(score, |old: f64| old.max(score)));
+  207	        }
+  208	    }
+  209	    best
+  210	}
+  211	
+  212	fn term_score(term: Term<'_>, keys: &PreparedKeys) -> Option<f64> {
+  213	    let mut best: Option<f64> = None;
+  214	    let mut take = |score: f64| best = Some(best.map_or(score, |old| old.max(score)));
+  215	    for name in &keys.fuzzy {
+  216	        if name.folded.starts_with(term.folded) {
+  217	            take(FUZZY_PREFIX);
+  218	        } else if name.folded.contains(term.folded) {
+  219	            take(FUZZY_SUBSTRING);
+  220	        } else if let Some(score) = fuzzy_name_score(term, name) {
+  221	            take(FUZZY_SUBSEQUENCE + score.min(0.99));
+  222	        }
+  223	    }
+  224	    for text in &keys.substring {
+  225	        if text.contains(term.folded) {
+  226	            take(SUBSTRING);
+  227	        }
+  228	    }
+  229	    best
+  230	}
+

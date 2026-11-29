@@ -1,0 +1,245 @@
+--- rust/crates/ui-prelude/src/composer_view.rs:45-125 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+45: type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+46: 
+47: /// Focusable plain-text input. The owner decides if submission is available,
+48: /// handles submit events, and decides when to clear or replace the draft.
+49: pub struct ComposerInput {
+50:     draft: Draft,
+51:     focus: FocusHandle,
+52:     placeholder: SharedString,
+53:     layout: Option<DraftLayout>,
+54:     mouse_selecting: bool,
+55:     preferred_x: Option<Pixels>,
+56:     can_submit: DraftGate,
+57:     claim_enter: DraftGate,
+58:     menu_open: DraftGate,
+59: }
+60: 
+61: impl ComposerInput {
+62:     pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+63:         Self {
+64:             draft,
+65:             focus: cx.focus_handle(),
+66:             placeholder: placeholder.into(),
+67:             layout: None,
+68:             mouse_selecting: false,
+69:             preferred_x: None,
+70:             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+71:             claim_enter: Box::new(|_| false),
+72:             menu_open: Box::new(|_| false),
+73:         }
+74:     }
+75: 
+76:     pub fn draft(&self) -> &Draft {
+77:         &self.draft
+78:     }
+79: 
+80:     pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+81:         self.draft = draft;
+82:         self.edited(true, cx);
+83:     }
+84: 
+85:     pub fn set_placeholder(
+86:         &mut self,
+87:         placeholder: impl Into<SharedString>,
+88:         cx: &mut Context<Self>,
+89:     ) {
+90:         self.placeholder = placeholder.into();
+91:         cx.notify();
+92:     }
+93: 
+94:     /// Caret vertical metrics in the draft document's own coordinate space.
+95:     /// `top`/`bottom` are relative to the top of the laid-out text, independent
+96:     /// of the surrounding scrollport's current offset; the third value is the
+97:     /// full laid-out document height.
+98:     pub fn caret_document_metrics(&self) -> Option<(f32, f32, f32)> {
+99:         let layout = self.layout.as_ref()?;
+100:         let caret = layout.position(self.draft.caret())?;
+101:         let top = f32::from(caret.y - layout.bounds.origin.y);
+102:         let line_height = f32::from(layout.line_height);
+103:         let content_height = if layout.empty {
+104:             line_height
+105:         } else {
+106:             layout
+107:                 .rows
+108:                 .iter()
+109:                 .map(|row| f32::from(row.size(layout.line_height).height))
+110:                 .sum()
+111:         };
+112:         Some((top, top + line_height, content_height))
+113:     }
+114: 
+115:     pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+116:         self.can_submit = Box::new(gate);
+117:     }
+118: 
+119:     /// Return true after handling Enter in an open completion or command menu.
+120:     pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+121:         self.claim_enter = Box::new(claim);
+122:     }
+123: 
+124:     /// Return true while a trigger/completion menu owns navigation keys.
+125:     pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+
+--- rust/crates/ui-prelude/src/composer_view.rs:175-205 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+175:         if key == "enter" {
+176:             let mut gesture = EnterGesture {
+177:                 shift: mods.shift,
+178:                 control: mods.control,
+179:                 command: mods.platform,
+180:                 alt: mods.alt,
+181:                 composing: self.draft.composition_guard(),
+182:                 repeat: event.is_held,
+183:                 ..EnterGesture::default()
+184:             };
+185:             if gesture.resolve() == EnterAction::Consume {
+186:                 gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+187:                 overlay_claimed_enter = gesture.claimed_by_overlay;
+188:                 if !gesture.claimed_by_overlay && !gesture.repeat {
+189:                     gesture.can_submit = (self.can_submit)(&self.draft);
+190:                 }
+191:             }
+192:             match gesture.resolve() {
+193:                 EnterAction::Pass => return,
+194:                 EnterAction::Consume => {
+195:                     if overlay_claimed_enter {
+196:                         cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+197:                     }
+198:                 }
+199:                 EnterAction::Newline => {
+200:                     let changed = self.draft.insert("\n");
+201:                     self.edited(changed, cx);
+202:                 }
+203:                 EnterAction::Submit { modified } => {
+204:                     cx.emit(ComposerInputEvent::Submit { modified })
+205:                 }
+
+--- rust/crates/ui-prelude/src/composer_view.rs:231-329 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+231:             let mut changed = false;
+232:             let vertical = match key {
+233:                 "up" | "down" if plain => {
+234:                     let Some(layout) = &self.layout else { return };
+235:                     let Some(mut caret) = layout.position(self.draft.caret()) else {
+236:                         return;
+237:                     };
+238:                     caret.x = *self.preferred_x.get_or_insert(caret.x);
+239:                     caret.y += if key == "up" {
+240:                         -layout.line_height
+241:                     } else {
+242:                         layout.line_height
+243:                     };
+244:                     self.draft.select_to(layout.index(caret), mods.shift);
+245:                     cx.notify();
+246:                     true
+247:                 }
+248:                 "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+249:                     self.draft.move_caret(horizontal(key == "left"), mods.shift);
+250:                     false
+251:                 }
+252:                 "home" | "end" if plain || (shortcut && !mods.alt) => {
+253:                     let motion = match (key, shortcut) {
+254:                         ("home", true) => Motion::DocumentStart,
+255:                         ("home", false) => Motion::LineStart,
+256:                         (_, true) => Motion::DocumentEnd,
+257:                         _ => Motion::LineEnd,
+258:                     };
+259:                     self.draft.move_caret(motion, mods.shift);
+260:                     false
+261:                 }
+262:                 "backspace" | "delete" if plain || word => {
+263:                     changed = self.draft.delete(horizontal(key == "backspace"));
+264:                     false
+265:                 }
+266:                 "a" if shortcut && !mods.alt && !mods.shift => {
+267:                     self.draft.select_all();
+268:                     false
+269:                 }
+270:                 "z" if shortcut && !mods.alt => {
+271:                     changed = if mods.shift {
+272:                         self.draft.redo()
+273:                     } else {
+274:                         self.draft.undo()
+275:                     };
+276:                     false
+277:                 }
+278:                 "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+279:                     changed = self.draft.redo();
+280:                     false
+281:                 }
+282:                 "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+283:                     let selection = self.draft.selection();
+284:                     if !selection.is_empty() {
+285:                         cx.write_to_clipboard(ClipboardItem::new_string(
+286:                             self.draft.text()[selection].to_owned(),
+287:                         ));
+288:                         if key == "x" {
+289:                             changed = self.draft.delete(Motion::Left);
+290:                         }
+291:                     }
+292:                     false
+293:                 }
+294:                 "v" if shortcut && !mods.alt && !mods.shift => {
+295:                     if let Some(item) = cx.read_from_clipboard() {
+296:                         let images = item
+297:                             .entries()
+298:                             .iter()
+299:                             .filter_map(|entry| match entry {
+300:                                 ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+301:                                     media_type: image.format.mime_type().to_owned(),
+302:                                     bytes: image.bytes.clone(),
+303:                                 }),
+304:                                 ClipboardEntry::String(_) => None,
+305:                             })
+306:                             .collect::<Vec<_>>();
+307:                         if !images.is_empty() {
+308:                             cx.emit(ComposerInputEvent::PasteImages(images));
+309:                         }
+310:                         if let Some(text) = item.text() {
+311:                             changed = self.draft.insert(&text);
+312:                         }
+313:                     }
+314:                     false
+315:                 }
+316:                 _ => return,
+317:             };
+318:             if !vertical {
+319:                 self.edited(changed, cx);
+320:             }
+321:         }
+322:         window.prevent_default();
+323:         // A completion menu owns this Enter, but the menu itself is rendered by
+324:         // the InputBar parent. Let that parent see the key instead of consuming
+325:         // it here; ordinary editing/submission keys still stop at the editor.
+326:         if !overlay_claimed_enter {
+327:             cx.stop_propagation();
+328:         }
+329:     }
+
+--- rust/crates/ui-prelude/src/composer_view.rs:419-445 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+419:     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+420:         self.draft.finish_composition();
+421:         cx.notify();
+422:     }
+423: 
+424:     fn replace_text_in_range(
+425:         &mut self,
+426:         range: Option<Range<usize>>,
+427:         text: &str,
+428:         _: &mut Window,
+429:         cx: &mut Context<Self>,
+430:     ) {
+431:         let changed = self.draft.commit_text(range, text);
+432:         self.edited(changed, cx);
+433:     }
+434: 
+435:     fn replace_and_mark_text_in_range(
+436:         &mut self,
+437:         range: Option<Range<usize>>,
+438:         text: &str,
+439:         selection: Option<Range<usize>>,
+440:         _: &mut Window,
+441:         cx: &mut Context<Self>,
+442:     ) {
+443:         let changed = self.draft.mark_text(range, text, selection);
+444:         self.edited(changed, cx);
+445:     }

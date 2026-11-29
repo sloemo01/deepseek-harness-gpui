@@ -1,0 +1,20 @@
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:pub mod prompt_error;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:pub use prompt_error::{
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:    prompt_error_text,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs://! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:/// Exact InputBar promptError toast text. Operation identity deliberately
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:pub fn prompt_error_text(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:pub struct PromptErrorToastMachine {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:impl PromptErrorToastMachine {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:            text: prompt_error_text(language, error, limits),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:            prompt_error_text("en", &stop, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:        let mut machine = PromptErrorToastMachine::new();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:        let mut remounted = PromptErrorToastMachine::new();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:pub fn prompt_error_toast_text(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:    fn prompt_error_copy_preserves_writer_attachment_and_diagnostic_branches() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),

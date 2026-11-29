@@ -1,0 +1,47 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T06:57:00.492871Z",
+  "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+  "binary_mtime": "1795935286.0460305",
+  "binary_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "binary_size": 59187744,
+  "binary_verified": true,
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "finished_at": "2026-11-29T06:57:07.180809Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": "2026-11-29T06:57:00.140065Z",
+  "manifest_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "panic_in_stderr": false,
+  "pid": 23789,
+  "process_alive_after_interactions": true,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 74953,
+      "captured_at": "2026-11-29T06:57:02.374530Z",
+      "file": "screenshots/00-initial-backend-ready.png",
+      "mode": "window-586",
+      "sha256": "b1d6d8bd9c59b6eb55bfe3fbab3ef8069bb71d70fa7df0988a7aff6af349fefb",
+      "window": "586|23789|dsh-gpui|160|190|1280|820"
+    },
+    {
+      "bytes": 74953,
+      "captured_at": "2026-11-29T06:57:04.773993Z",
+      "file": "screenshots/01-after-cmd-n.png",
+      "mode": "window-586",
+      "sha256": "b1d6d8bd9c59b6eb55bfe3fbab3ef8069bb71d70fa7df0988a7aff6af349fefb",
+      "window": "586|23789|dsh-gpui|160|190|1280|820"
+    },
+    {
+      "bytes": 72523,
+      "captured_at": "2026-11-29T06:57:06.247639Z",
+      "file": "screenshots/02-slash-file-composer.png",
+      "mode": "window-586",
+      "sha256": "c06c4f53f4b17191f1f1a8cfe642f0f98cc902e1e2d4e2694995774e5d58b56e",
+      "window": "586|23789|dsh-gpui|160|190|1280|820"
+    }
+  ],
+  "started_at": "2026-11-29T06:57:00.113000Z",
+  "status": "completed"
+}

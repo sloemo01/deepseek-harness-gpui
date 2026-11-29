@@ -1,0 +1,122 @@
+## exact candidate mechanical checks
+2026-11-29T06:57:19Z
+--- browser.new
+--- guide-entry-browser
+--- NewBrowser
+--- open_browser_page
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14217:    fn open_browser_page(&mut self) -> String {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16834:                                        this.open_browser_page();
+--- ensure_browser_view
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14221:    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16445:                let browser = self.ensure_browser_view(&key, cx);
+--- TerminalBodyView
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:38:    TerminalBodyView, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239:pub struct TerminalBodyView {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:247:impl TerminalBodyView {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295:impl Render for TerminalBodyView {
+--- terminal-new-missing
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:327:                            "terminal-new-missing",
+--- MissingTerminal
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:28:    MissingTerminal,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/model.rs:38:            Self::MissingTerminal => "missingTerminal",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:299:        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+--- tab.unavailable
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16440:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16452:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:43:    ("tab.unavailable", "这类内容还没有可用的查看方式。"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:94:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:153:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:212:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:274:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:339:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:404:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/locales.rs:463:        "tab.unavailable",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs:301:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs:312:                    .child(sidebar_copy(cx, "tab.unavailable", &[])),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:355:                        copy(cx, "tab.unavailable")
+--- secondary-t
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21375:            KeyBinding::new("secondary-t", NewTerminal, None),
+--- secondary-shift-f
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21355:        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21376:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+--- menu_entries
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16823:                let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16860:                    &menu_entries,
+--- pending_requests
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+--- handle_loaded
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+--- handle_load_failed
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));
+--- justify_center
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:13194:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14642:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14702:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14800:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14829:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:14883:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:15586:                            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:15607:                            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:15947:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:15968:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:15990:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16015:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16039:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16338:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16359:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16463:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16489:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16707:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16764:                            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16803:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16939:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:16967:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:17448:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:17478:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:17530:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:17551:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:17935:                        div().flex().justify_center().py(px(16.0)).child(state_dot(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19336:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19638:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19807:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19823:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:20362:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:20403:                                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21213:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:118:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:311:                            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:327:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:382:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs:174:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161a/view.rs:205:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs:31:        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs:109:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/guide_body.rs:149:                        .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:60:            .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:234:                                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:262:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:290:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:327:                    .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-right/src/units/u161c/shell.rs:365:                .justify_center()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:316:                    .justify_center()
+--- relevant diff fleet45..fleet47
+ rust/apps/dsh-gpui/src/main.rs | 535 +++++++++++++++++++++++++++++------------
+ 1 file changed, 376 insertions(+), 159 deletions(-)

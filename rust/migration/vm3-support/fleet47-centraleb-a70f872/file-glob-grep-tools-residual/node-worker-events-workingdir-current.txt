@@ -1,0 +1,501 @@
+  1650	import { EventEmitter } from 'node:events';
+  1651	import { createRequire, isBuiltin } from 'node:module';
+  1652	import { AsyncLocalStorage } from 'node:async_hooks';
+  1653	import os from 'node:os';
+  1654	import path from 'node:path';
+  1655	import { fileURLToPath, pathToFileURL } from 'node:url';
+  1656	import { format as formatNode } from 'node:util';
+  1657	import { Readable } from 'node:stream';
+  1658	
+  1659	const writeRaw = process.stdout.write.bind(process.stdout);
+  1660	const writeErr = (...args) => {
+  1661	  try {
+  1662	    process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\n');
+  1663	  } catch {
+  1664	    // ignore stderr failures
+  1665	  }
+  1666	};
+  1667	console.log = writeErr;
+  1668	console.info = writeErr;
+  1669	console.warn = writeErr;
+  1670	console.error = writeErr;
+  1671	console.debug = writeErr;
+  1672	
+  1673	function expandTilde(input) {
+  1674	  if (input === '~') return os.homedir();
+  1675	  if (input.startsWith('~/') || input.startsWith('~\\')) {
+  1676	    return path.join(os.homedir(), input.slice(2));
+  1677	  }
+  1678	  return input;
+  1679	}
+  1680	
+  1681	function resolveDshHome(configured, env) {
+  1682	  const raw = typeof configured === 'string' && configured.trim() !== ''
+  1683	    ? configured
+  1684	    : (typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== '' ? env.DSH_HOME : undefined);
+  1685	  if (raw !== undefined) {
+  1686	    return path.resolve(expandTilde(raw.trim()));
+  1687	  }
+  1688	  return path.resolve(path.join(os.homedir(), '.dsh'));
+  1689	}
+  1690	
+  1691	function makePathHelpers(scope, effectiveEnv) {
+  1692	  const defaultHome = scope?.dshHome ?? undefined;
+  1693	  const dshHomePath = (...segments) => path.join(resolveDshHome(defaultHome, effectiveEnv), ...segments);
+  1694	  const dshPath = (location, ...segments) => {
+  1695	    if (typeof location === 'string') {
+  1696	      return path.join(resolveDshHome(defaultHome, effectiveEnv), location, ...segments);
+  1697	    }
+  1698	    return path.join(resolveDshHome(location?.dshHome ?? defaultHome, effectiveEnv), location.category, ...segments);
+  1699	  };
+  1700	  return { dshHomePath, dshPath };
+  1701	}
+  1702	
+  1703	function makeScopedProcess(scope, effectiveEnv) {
+  1704	  const cwdOverride = scope?.cwd ?? undefined;
+  1705	  return new Proxy(process, {
+  1706	    get(target, prop, receiver) {
+  1707	      if (prop === 'env') return effectiveEnv;
+  1708	      if (prop === 'cwd') return () => cwdOverride ?? target.cwd();
+  1709	      const value = Reflect.get(target, prop, receiver);
+  1710	      return typeof value === 'function' ? value.bind(target) : value;
+  1711	    },
+  1712	  });
+  1713	}
+  1714	
+  1715	// ---------------------------------------------------------------------------
+  1716	// Worker-global cordis service runtime.
+  1717	//
+  1718	// Mirrors vendor/cordis service semantics for plugins co-resident in this
+  1719	// worker: services provided by one plugin are visible to every other plugin,
+  1720	// ownership is per activation, and `ctx.inject` callbacks fire once their
+  1721	// dependency set is fully present.
+  1722	// ---------------------------------------------------------------------------
+  1723	
+  1724	const serviceRegistry = Object.create(null);
+  1725	const serviceOwners = new Map();
+  1726	const pendingInjects = [];
+  1727	const lifecycleListeners = new Map();
+  1728	const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+  1729	const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+  1730	const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+  1731	const CORDIS_FILTER_SYMBOL = Symbol.for('cordis.filter');
+  1732	
+  1733	function isBailed(value) {
+  1734	  return value !== null && value !== false && value !== undefined;
+  1735	}
+  1736	
+  1737	function normalizeListenerOptions(options) {
+  1738	  if (options && typeof options === 'object') return options;
+  1739	  return { prepend: options };
+  1740	}
+  1741	
+  1742	function resolveEventDispatch(type, args) {
+  1743	  const thisArg = typeof args[0] === 'object' || typeof args[0] === 'function' ? args.shift() : null;
+  1744	  const name = args.shift();
+  1745	  if ((typeof name !== 'string' || !name.startsWith('internal/')) && lifecycleListeners.get('internal/dispatch')?.length) {
+  1746	    workerEvents.emit('internal/dispatch', type, name, args, thisArg);
+  1747	  }
+  1748	  const filter = thisArg?.[CORDIS_FILTER_SYMBOL];
+  1749	  const callbacks = [...(lifecycleListeners.get(name) ?? [])]
+  1750	    .filter((hook) => hook.global || !filter || filter.call(thisArg, hook.ctx))
+  1751	    .map((hook) => hook.callback);
+  1752	  return [thisArg, callbacks, name];
+  1753	}
+  1754	
+  1755	function registerEventListener(name, listener, options, ctx) {
+  1756	  if (typeof listener !== 'function') return () => false;
+  1757	  const normalized = normalizeListenerOptions(options);
+  1758	  const hook = { ctx, callback: listener, ...normalized };
+  1759	  const hooks = lifecycleListeners.get(name) ?? [];
+  1760	  if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
+  1761	  if (normalized.prepend) hooks.unshift(hook);
+  1762	  else hooks.push(hook);
+  1763	  return () => {
+  1764	    const current = lifecycleListeners.get(name);
+  1765	    if (!current) return false;
+  1990	        let revoked = false;
+  1991	        return () => {
+  1992	          if (revoked) return;
+  1993	          revoked = true;
+  1994	          void ask.then((revocationId) => {
+  1995	            if (typeof revocationId === 'string') {
+  1996	              return hostServiceCall('agents/revokeToolsRestriction', { agentId: id, revocationId }).catch(() => undefined);
+  1997	            }
+  1998	            return undefined;
+  1999	          });
+  2000	        };
+  2001	      },
+  2002	    },
+  2003	    __dispose() {
+  2004	      for (const dispose of [...disposers]) {
+  2005	        try { dispose(); } catch { /* disposal containment */ }
+  2006	      }
+  2007	      disposers.clear();
+  2008	      listeners.clear();
+  2009	    },
+  2010	  };
+  2011	  agentMirror.set(id, agent);
+  2012	  return agent;
+  2013	}
+  2014	
+  2015	function applyAgentFacts(facts) {
+  2016	  agentFactsById.set(facts.id, facts);
+  2017	  const agent = agentMirror.get(facts.id);
+  2018	  if (agent !== undefined) {
+  2019	    agent.session.header.parentSession = facts.parentSessionId;
+  2020	    agent.session.header.cwd = facts.cwd;
+  2021	  }
+  2022	}
+  2023	
+  2024	function applyAgentSnapshot(roster) {
+  2025	  if (!Array.isArray(roster)) return;
+  2026	  const seen = new Set();
+  2027	  for (const facts of roster) {
+  2028	    if (!facts || typeof facts.id !== 'string') continue;
+  2029	    seen.add(facts.id);
+  2030	    applyAgentFacts(facts);
+  2031	    mirrorAgent(facts.id);
+  2032	  }
+  2033	  for (const [id, agent] of [...agentMirror]) {
+  2034	    if (seen.has(id)) continue;
+  2035	    agent.ctx.__dispose();
+  2036	    agentMirror.delete(id);
+  2037	    agentFactsById.delete(id);
+  2038	  }
+  2039	}
+  2040	
+  2041	function applySubagentSnapshot(snapshot) {
+  2042	  if (!snapshot || typeof snapshot !== 'object') return;
+  2043	  subagentMirror.links.clear();
+  2044	  for (const child of snapshot.children ?? []) {
+  2045	    if (!child || typeof child.childId !== 'string') continue;
+  2046	    subagentMirror.links.set(child.childId, {
+  2047	      parentId: child.parentId,
+  2048	      rootId: child.rootId,
+  2049	      ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+  2050	    });
+  2051	  }
+  2052	  subagentMirror.providers.clear();
+  2053	  for (const provider of snapshot.providers ?? []) {
+  2054	    if (!provider || typeof provider.name !== 'string') continue;
+  2055	    subagentMirror.providers.set(provider.name, provider);
+  2056	  }
+  2057	  subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
+  2058	  residentMirror.clear();
+  2059	  for (const [childId, link] of subagentMirror.links) {
+  2060	    const root = agentMirror.get(link.rootId);
+  2061	    if (root === undefined) continue;
+  2062	    residentMirror.set(childId, {
+  2063	      root,
+  2064	      childId,
+  2065	      ancestors: [...link.ancestors],
+  2066	      path: childId,
+  2067	    });
+  2068	  }
+  2069	}
+  2070	
+  2770	    }
+  2771	    if (!Number.isFinite(item.order)) {
+  2772	      throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+  2773	    }
+  2774	    if (map.has(item.name)) {
+  2775	      throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+  2776	    }
+  2777	    map.set(item.name, item);
+  2778	    changed();
+  2779	    let disposed = false;
+  2780	    const dispose = () => {
+  2781	      if (disposed) return;
+  2782	      disposed = true;
+  2783	      if (map.get(item.name) === item) map.delete(item.name);
+  2784	      changed();
+  2785	    };
+  2786	    if (currentActivation) currentActivation.disposers.push(dispose);
+  2787	    return dispose;
+  2788	  };
+  2789	  const resolveText = async (text, input) => {
+  2790	    if (typeof text !== 'function') return text ?? '';
+  2791	    let resolved = text;
+  2792	    let depth = 0;
+  2793	    while (typeof resolved === 'function') {
+  2794	      if (depth >= 8) throw new Error('prompt section text exceeded dynamic resolution depth');
+  2795	      resolved = resolved(input);
+  2796	      if (resolved && typeof resolved.then === 'function') resolved = await resolved;
+  2797	      depth += 1;
+  2798	    }
+  2799	    return resolved ?? '';
+  2800	  };
+  2801	  const interpolate = (text, values) => String(text).replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+  2802	    if (!Object.prototype.hasOwnProperty.call(values, name)) return match;
+  2803	    const value = values[name];
+  2804	    if (value === undefined || value === null) return '';
+  2805	    if (value instanceof Date) return value.toISOString();
+  2806	    return String(value);
+  2807	  });
+  2808	  const registry = {
+  2809	    __bridgeProjection: 'systemPrompt',
+  2810	    section(spec) {
+  2811	      const dispose = registerNamed(sections, 'section', spec);
+  2812	      const callbackId = `prompt-cb-${nextCallbackId++}`;
+  2813	      promptCallbacks.set(callbackId, spec);
+  2814	      const activation = currentActivation;
+  2815	      if (activation) {
+  2816	        activation.promptSectionCaptures.push({
+  2817	          callbackId,
+  2818	          name: typeof spec.name === 'string' ? spec.name : '',
+  2819	          order: typeof spec.order === 'number' ? spec.order : undefined,
+  2820	          staticText: typeof spec.text === 'string' ? spec.text : undefined,
+  2821	          retirement: typeof spec.retirement === 'string' ? spec.retirement : undefined,
+  2822	        });
+  2823	        activation.disposers.push(() => {
+  2824	          promptCallbacks.delete(callbackId);
+  2825	        });
+  2826	      }
+  2827	      return () => {
+  2828	        promptCallbacks.delete(callbackId);
+  2829	        dispose();
+  2830	      };
+  2831	    },
+  2832	    context(context) {
+  2833	      return registerNamed(contexts, 'context', context);
+  2834	    },
+  2835	    variable(name, spec) {
+  2836	      if (typeof name !== 'string' || name.length === 0) {
+  2837	        throw new TypeError('prompt variable name must be a non-empty string');
+  2838	      }
+  2839	      if (variables.has(name)) {
+  2840	        throw new Error(`prompt variable name conflict: "${name}"`);
+  2841	      }
+  2842	      const registration = spec ?? {};
+  2843	      variables.set(name, registration);
+  2844	      changed();
+  2845	      const dispose = () => {
+  2915	      for (const callback of toolCallbacks) {
+  2916	        const next = callback(tools);
+  2917	        if (next !== undefined) tools = next;
+  2918	      }
+  2919	      return { text: blocks.join('\n\n'), tools };
+  2920	    },
+  2921	    tools(callback) {
+  2922	      if (typeof callback !== 'function') {
+  2923	        throw new TypeError('systemPrompt.tools expects a callback');
+  2924	      }
+  2925	      const callbackId = `prompt-cb-${nextCallbackId++}`;
+  2926	      promptCallbacks.set(callbackId, { name: 'tools', tools: callback });
+  2927	      const dispose = () => {
+  2928	        promptCallbacks.delete(callbackId);
+  2929	        changed();
+  2930	      };
+  2931	      if (currentActivation) currentActivation.disposers.push(dispose);
+  2932	      changed();
+  2933	      return dispose;
+  2934	    },
+  2935	  };
+  2936	  return registry;
+  2937	}
+  2938	
+  2939	function makeWorkingDirectoryProjection(scope) {
+  2940	  const defaultDirectory = scope?.cwd ?? process.cwd();
+  2941	  return {
+  2942	    __bridgeProjection: 'workingDirectory',
+  2943	    defaultDirectory,
+  2944	    get(session) {
+  2945	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+  2946	    },
+  2947	    async ensure(agent, signal) {
+  2948	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  2949	      if (agent === undefined || agent === null) {
+  2950	        throw new TypeError('workingDirectory.ensure requires an agent');
+  2951	      }
+  2952	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+  2953	    },
+  2954	    async set(agent, path, signal) {
+  2955	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  2956	      if (agent === undefined || agent === null) {
+  2957	        throw new TypeError('workingDirectory.set requires an agent');
+  2958	      }
+  2959	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+  2960	    },
+  2961	  };
+  2962	}
+  2963	
+  2964	function captureWebRoute(kind, path, route, resourceStyle, auth) {
+  2965	  const callbackId = `web-route-cb-${nextCallbackId++}`;
+  2966	  webRouteCallbacks.set(callbackId, route);
+  2967	  // Oracle authPolicy: a missing rule defaults to 'required'. A function
+  2968	  // selector cannot cross the bridge synchronously at admission time; the
+  2969	  // conservative projection is 'required' so admission never widens beyond
+  2970	  // what the selector could have decided.
+  2971	  const capturedAuth = typeof auth === 'string' ? auth : 'required';
+  2972	  const activation = currentActivation;
+  2973	  const capture = {
+  2974	    callbackId,
+  2975	    kind,
+  2976	    path,
+  2977	    auth: capturedAuth,
+  2978	    resourceStyle,
+  2979	  };
+  2980	  // Initial activation captures are mirrored atomically by the host. After
+  2981	  // the activation frame has committed, oracle registration still commits
+  2982	  // immediately, so the worker pushes the same capture through the topology
+  2983	  // service instead of waiting for a snapshot that will never be retaken.
+  2984	  let mirroredLive = false;
+  2985	  if (activation && !activation.committed) {
+  2986	    activation.webRouteCaptures.push(capture);
+  2987	  } else {
+  2988	    mirroredLive = true;
+  2989	    hostServiceCall('web/registerRoute', capture).catch((error) => {
+  2990	      writeErr(`web route topology registration failed: ${error?.message ?? error}`);
+  2991	    });
+  2992	  }
+  2993	  let disposed = false;
+  2994	  const disposeCapture = () => {
+  2995	    if (disposed) return;
+  3900	    const index = bridgeIncludeParent.data.indexOf(previousOptions);
+  3901	    if (index < 0) bridgeIncludeParent.data.push(options);
+  3902	    else bridgeIncludeParent.data[index] = options;
+  3903	    activationLoaderEntries.set(activationId, prior);
+  3904	    return prior;
+  3905	  }
+  3906	  const entry = {
+  3907	    id: options.id,
+  3908	    name,
+  3909	    options,
+  3910	    parent: bridgeIncludeParent,
+  3911	    subgroup: undefined,
+  3912	    subtree: undefined,
+  3913	    disabled: false,
+  3914	    fiber: undefined,
+  3915	    ctx: null,
+  3916	    _initTask: Promise.resolve(),
+  3917	  };
+  3918	  bridgeIncludeParent.data.push(options);
+  3919	  loaderEntries.set(options.id, entry);
+  3920	  activationLoaderEntries.set(activationId, entry);
+  3921	  return entry;
+  3922	}
+  3923	
+  3924	function hydrateBridgeLoaderEntries(scope) {
+  3925	  const rows = scope?.services?.loader?.entries;
+  3926	  if (!Array.isArray(rows)) return;
+  3927	  for (const row of rows) {
+  3928	    if (!row || typeof row !== 'object') continue;
+  3929	    const id = typeof row.id === 'string' && row.id.length > 0 ? row.id : undefined;
+  3930	    if (id === undefined || loaderEntries.has(id)) continue;
+  3931	    const patchId = typeof row.patchId === 'string' && row.patchId.length > 0 ? row.patchId : id;
+  3932	    const name = typeof row.name === 'string' ? row.name : '';
+  3933	    const options = {
+  3934	      id: patchId,
+  3935	      name,
+  3936	      disabled: row.disabled === true,
+  3937	    };
+  3938	    const entry = {
+  3939	      id,
+  3940	      name,
+  3941	      options,
+  3942	      parent: bridgeIncludeParent,
+  3943	      subgroup: undefined,
+  3944	      subtree: undefined,
+  3945	      disabled: row.disabled === true,
+  3946	      fiber: undefined,
+  3947	      ctx: null,
+  3948	      _initTask: Promise.resolve(),
+  3949	    };
+  3950	    bridgeIncludeParent.data.push(options);
+  3951	    loaderEntries.set(id, entry);
+  3952	  }
+  3953	}
+  3954	
+  3955	function configureBridgeLoaderBaseUrl(scope, fallbackBaseUrl) {
+  3956	  const profileDir = scope?.services?.profileContext?.dir;
+  3957	  const source = typeof profileDir === 'string' && profileDir.length > 0
+  3958	    ? profileDir
+  3959	    : bridgeLoaderBaseUrl === undefined ? fallbackBaseUrl : undefined;
+  3960	  if (typeof source === 'string' && source.length > 0) {
+  3961	    bridgeLoaderBaseUrl = toBaseHref(source);
+  3962	    if (workerRootContext) workerRootContext.baseUrl = bridgeLoaderBaseUrl;
+  3963	  }
+  3964	  return bridgeLoaderBaseUrl;
+  3965	}
+  3966	
+  3967	function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
+  3968	  const fiber = {
+  3969	    uid: nextLoaderFiberUid++,
+  3970	    state: FIBER_STATE.ACTIVE,
+  3971	    runtime: {
+  3972	      name: entry.options.name,
+  3973	      Config: configSchema,
+  3974	      callback: plugin,
+  3975	    },
+  3976	    config: entry.options.config,
+  3977	    rawConfig: entry.options.config,
+  3978	    effectiveConfig: resolvedConfig,
+  3979	    ctx: proxiedCtx,
+  3980	    entry,
+  3981	    inject: Object.create(null),
+  3982	    resolveConfig(candidate) {
+  3983	      if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
+  3984	        return candidate;
+  3985	      }
+  3986	      const validation = configSchema['~standard'].validate(candidate ?? {});
+  3987	      if (validation && typeof validation.then === 'function') {
+  3988	        throw new TypeError('Async config validation is not supported');
+  3989	      }
+  3990	      if (validation?.issues) {
+  3991	        const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+  3992	        const error = new TypeError(`invalid config: ${issues}`);
+  3993	        error.issues = validation.issues;
+  3994	        throw error;
+  3995	      }
+  4035	    locate(fiber) {
+  4036	      // Mirrors vendor/loader/src/index.ts: walk fiber parents until the
+  4037	      // owning loader entry and return its qualified string id (or undefined).
+  4038	      let current = fiber;
+  4039	      while (current) {
+  4040	        if (current.entry) return current.entry.id;
+  4041	        const next = current.parent?.fiber ?? current.parent;
+  4042	        if (!next || next === current) return undefined;
+  4043	        current = next;
+  4044	      }
+  4045	      return undefined;
+  4046	    },
+  4047	    unwrapExports,
+  4048	    getTasks() {
+  4049	      return [];
+  4050	    },
+  4051	    import(name, getOuterStack) {
+  4052	      return importLoaderModule(this, name, getOuterStack);
+  4053	    },
+  4054	    getLocation(id, entryPath) {
+  4055	      return Array.isArray(entryPath) ? [id, ...entryPath].join('/') : String(id ?? '');
+  4056	    },
+  4057	  };
+  4058	}
+  4059	
+  4060	let workerRootContext = null;
+  4061	function getWorkerRootContext() {
+  4062	  if (workerRootContext) return workerRootContext;
+  4063	  const root = Object.create(null);
+  4064	  const rootLogger = {
+  4065	    debug: (...args) => writeErr(...args),
+  4066	    info: (...args) => writeErr(...args),
+  4067	    warn: (...args) => writeErr(...args),
+  4068	    error: (...args) => writeErr(...args),
+  4069	  };
+  4070	  Object.assign(root, {
+  4071	    loader: makeBridgeLoaderProjection(),
+  4072	    logger: rootLogger,
+  4073	    events: workerEvents,
+  4074	    registry: { counter: 0 },
+  4075	    baseUrl: '',
+  4076	    get(name) {
+  4077	      return serviceRegistry[name];
+  4078	    },
+  4079	    emit(event, ...args) {
+  4080	      workerEvents.emit(event, ...args);
+  4081	      notifyHost(event, args);
+  4082	    },
+  4083	  });
+  4084	  root[CORDIS_ROOT_SYMBOL] = root;
+  4085	  root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);

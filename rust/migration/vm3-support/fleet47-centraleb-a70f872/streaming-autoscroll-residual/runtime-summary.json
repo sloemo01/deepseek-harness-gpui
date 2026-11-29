@@ -1,0 +1,13 @@
+{
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "last_observed_owner": "lane=workspace-relaunch-autoselect pid=25534 acquired=2026-11-29T07:02:22.683940Z",
+  "launch_at": "",
+  "launched": false,
+  "lock": "/tmp/dsh47-runtime-lock",
+  "lock_acquired": false,
+  "notes": "atomic mkdir waiter never acquired; no dsh/dsh-gpui process launched; no lock stolen or removed",
+  "runtime_result": "blocked-lock-contention-static-only",
+  "runtime_state_removed": true,
+  "screenshot_times": [],
+  "utc": "2026-11-29T07:02:43.531014Z"
+}

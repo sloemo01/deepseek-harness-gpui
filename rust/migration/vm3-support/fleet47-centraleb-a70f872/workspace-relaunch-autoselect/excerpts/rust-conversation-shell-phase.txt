@@ -1,0 +1,50 @@
+  1028	
+  1029	/// Oracle Conversation shell phase. `Hero` is the only state that may show
+  1030	/// home copy; `Settling` keeps the existing-session composer mounted but
+  1031	/// invisible while history replay makes blankness unknowable.
+  1032	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  1033	enum ConversationShellPhase {
+  1034	    Hero,
+  1035	    Settling,
+  1036	    Active,
+  1037	}
+  1038	
+  1039	/// Port of `conversationPhase` plus the hero/settling decision in the
+  1040	/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+  1041	/// the blank state the oracle's lazily materialized Session object already
+  1042	/// carries before its open round-trip settles.
+  1043	#[allow(clippy::too_many_arguments)]
+  1044	fn conversation_shell_phase(
+  1045	    session_present: bool,
+  1046	    live_session_blank: Option<bool>,
+  1047	    live_awaiting_first_turn: Option<bool>,
+  1048	    live_prompt_attempted: Option<bool>,
+  1049	    live_running: bool,
+  1050	    live_open_state: Option<api::OpenState>,
+  1051	    binding_pending: bool,
+  1052	    selected_session_blank: Option<bool>,
+  1053	    conversation_active: bool,
+  1054	) -> ConversationShellPhase {
+  1055	    if !session_present {
+  1056	        return ConversationShellPhase::Hero;
+  1057	    }
+  1058	    let blank = live_session_blank.or(selected_session_blank);
+  1059	    let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+  1060	    let active = conversation_active || live_running || nonblank_active;
+  1061	    let shell_blank = !active && live_prompt_attempted != Some(true);
+  1062	    if !shell_blank {
+  1063	        return ConversationShellPhase::Active;
+  1064	    }
+  1065	    // A reference starts opening as soon as it is retained. Before the native
+  1066	    // binding is installed there is no live open state, which is the same
+  1067	    // replay-settling window rather than evidence of a blank home session.
+  1068	    let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+  1069	    if loading && selected_session_blank != Some(true) {
+  1070	        return ConversationShellPhase::Settling;
+  1071	    }
+  1072	    if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+  1073	        ConversationShellPhase::Hero
+  1074	    } else {
+  1075	        ConversationShellPhase::Active
+  1076	    }
+  1077	}

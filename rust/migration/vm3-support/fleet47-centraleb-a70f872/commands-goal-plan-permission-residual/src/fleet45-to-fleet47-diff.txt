@@ -1,0 +1,197 @@
+sha256 exact-file comparison fleet45 central028 -> fleet47 centraleb
+rust/apps/web/src/command_handlers.rs fleet45=4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79 candidate=4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79 identical
+rust/crates/goal/command-goal/src/units/u035b/mod.rs fleet45=1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d candidate=1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d identical
+rust/crates/interaction/permission-presets/src/units/u006b/service.rs fleet45=82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480 candidate=82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480 identical
+rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs fleet45=2f759d73f9e64f7ceb074a27701f2279b5fb0cc8af8d14f6d354d0a6a0c8b1ac candidate=2f759d73f9e64f7ceb074a27701f2279b5fb0cc8af8d14f6d354d0a6a0c8b1ac identical
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs fleet45=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e candidate=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e identical
+rust/apps/dsh/src/desktop_remote.rs fleet45=80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7 candidate=42f940282fac4ef6bb6ec43376180e0549ce40b22d0c7c04028583e019a70ad8 changed
+
+diff stat for desktop_remote only:
+ rust/apps/dsh/src/desktop_remote.rs | 87 ++++++++++++++++++++++++++-----------
+ 1 file changed, 61 insertions(+), 26 deletions(-)
+
+desktop_remote diff central028->centraleb (permission-relevant inspection: no permissionPresets/set registration added)
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 07d6d1b93..cf67b6b4c 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -21,7 +21,7 @@ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::types::{
+     CancelToken, Interactions, PeerScope, Principal, PrincipalKind,
+ };
+-use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteNamespace;
++use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerRemoteNamespace};
+ use dsh_core_agent_default_model::units::u041a::ModelSelection;
+ use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+ use dsh_interaction_permission_presets::units::u006b::{
+@@ -47,6 +47,17 @@ fn positional_args(endpoint: &str, args: &[Value]) -> Value {
+         "credentials/set" => &["ref", "value"],
+         "credentials/unset" => &["ref"],
+         "llm/discoverModels" => &["settingsNs", "request"],
++        "pluginManager/readBundleDetail" => &["name", "language", "options"],
++        "pluginManager/setVersionExemption" => {
++            &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"]
++        }
++        "pluginManager/inspect" | "pluginManager/installBundle" => &["spec", "options"],
++        "pluginManager/listVersions" => &["name", "options"],
++        "pluginManager/updateBundle" => &["name", "version", "options"],
++        "pluginManager/setPluginEnabled" => &["id", "enabled"],
++        "pluginManager/setBundleEnabled" => &["name", "enabled"],
++        "pluginManager/waitForInstall" | "pluginManager/cancelInstall" => &["requestId"],
++        "pluginManager/removeBundle" => &["name"],
+         _ => &[],
+     };
+     let mut object = dsh_prelude::serde_json::Map::new();
+@@ -674,10 +685,20 @@ pub async fn install_desktop_remote(
+     default_model: Option<ModelSelection>,
+     agent_presets: Option<Arc<AgentPresetRegistry>>,
+     permission_presets: Option<PermissionPresetComposition>,
++    plugin_manager: Option<Arc<PluginManager>>,
+ ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+-    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+-        .await
+-        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
++    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
++        state_root,
++        dsh_app_web::backend::BrowserBackendOptions {
++            compose_plugin_manager: false,
++            ..dsh_app_web::backend::BrowserBackendOptions::default()
++        },
++    )
++    .await
++    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
++    if let Some(manager) = plugin_manager {
++        backend.install_plugin_manager(manager);
++    }
+     let events = RemoteEventBroker::new(None);
+     backend.install_settings_event_broker(events.clone());
+     backend.install_session_event_broker(events.clone());
+@@ -872,9 +893,10 @@ mod tests {
+     async fn desktop_remote_observes_real_credential_lifecycle_through_controller() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+         let reference = "DSH_VM4REM_HOST_CONTROLLER_LANE_KEY";
+         let secret = "sk-host-controller-lifecycle-proof";
+@@ -960,9 +982,10 @@ mod tests {
+     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
+ 
+         let settings = unary(state.clone(), "settings/describe", json!({})).await;
+@@ -1240,6 +1263,7 @@ mod tests {
+                 shell_sandbox_mode: Some("workspace-write".into()),
+                 approval_default_policy: Some("ask".into()),
+             }),
++            None,
+         )
+         .await
+         .expect("desktop remote composition installs");
+@@ -1341,6 +1365,7 @@ mod tests {
+             default_model,
+             None,
+             None,
++            None,
+         )
+         .await
+         .expect("desktop remote composition installs with llm runtime");
+@@ -1420,9 +1445,10 @@ mod tests {
+     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+         let server = tokio::spawn(dsh_host::serve_until(
+@@ -1545,9 +1571,10 @@ mod tests {
+     async fn desktop_remote_terminal_create_attach_input_and_close() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+         let server = tokio::spawn(dsh_host::serve_until(
+@@ -1988,17 +2015,24 @@ mod tests {
+     async fn desktop_remote_router_covers_every_dispatcher_unary_endpoint() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let _state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+         // Recompose the inventory independently so this test detects drift in
+         // either direction instead of trivially mirroring the install path.
+         let inventory_root = tempfile::tempdir().unwrap();
+-        let inventory_backend = dsh_app_web::backend::BrowserBackend::open(inventory_root.path())
+-            .await
+-            .expect("inventory backend opens");
++        let inventory_backend = dsh_app_web::backend::BrowserBackend::open_with_options(
++            inventory_root.path(),
++            dsh_app_web::backend::BrowserBackendOptions {
++                compose_plugin_manager: false,
++                ..dsh_app_web::backend::BrowserBackendOptions::default()
++            },
++        )
++        .await
++        .expect("inventory backend opens");
+         let inventory = dsh_app_web::backend::compose_dispatcher_with_backend(inventory_backend)
+             .unary_endpoints();
+         assert!(
+@@ -2011,7 +2045,7 @@ mod tests {
+         let mut probe = RpcRouter::new(Arc::new(Admit));
+         let probe_root = tempfile::tempdir().unwrap();
+         let probe_gateway =
+-            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None)
++            install_desktop_remote(&mut probe, probe_root.path(), None, None, None, None, None)
+                 .await
+                 .expect("probe desktop remote composition installs");
+         drop(probe_gateway);
+@@ -2098,9 +2132,10 @@ mod tests {
+     async fn desktop_remote_commands_list_serves_the_session_command_catalog() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+
+additional plan file hashes
+rust/crates/plan/plan-mode/src/units/u032b/controller.rs fleet45=9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44 candidate=9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44 identical
+rust/crates/plan/plan-mode/src/units/u032b/projection.rs fleet45=f4c67c3ca99e69d785e5041e7ad184ec10593cfb611d4f01b3e89430e571709f candidate=f4c67c3ca99e69d785e5041e7ad184ec10593cfb611d4f01b3e89430e571709f identical

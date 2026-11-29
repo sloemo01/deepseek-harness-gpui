@@ -1,0 +1,512 @@
+   700	    let limits = ResidencyLimits::default();
+   701	    for row in &mut rows {
+   702	        enforce_row_budget(row, limits.max_item_bytes);
+   703	    }
+   704	    retain_rows_tail_within(&mut rows, MAX_RESIDENT_TURN_TAILS, limits.max_bytes);
+   705	    rows
+   706	}
+   707	
+   708	fn skill_error_from_metadata(metadata: Option<&str>) -> Option<SkillToolError> {
+   709	    let value = serde_json::from_str::<Value>(metadata?).ok()?;
+   710	    let error = value.get("error")?.as_object()?;
+   711	    Some(SkillToolError {
+   712	        name: error.get("name")?.as_str()?.to_owned(),
+   713	        code: error.get("code")?.as_str()?.to_owned(),
+   714	    })
+   715	}
+   716	
+   717	/// Rebuild the exact keyed skill payload retained by the flat transcript row.
+   718	fn skill_call_from_tool_row(row: &Row) -> Option<SkillCall> {
+   719	    let Row::Tool {
+   720	        call_id,
+   721	        name,
+   722	        phase,
+   723	        args_raw,
+   724	        result_content,
+   725	        is_error,
+   726	        metadata,
+   727	        ..
+   728	    } = row
+   729	    else {
+   730	        return None;
+   731	    };
+   732	    if name != "skill" {
+   733	        return None;
+   734	    }
+   735	    let args_raw = (!args_raw.is_empty()).then(|| args_raw.clone());
+   736	    match phase.as_str() {
+   737	        "preparing" => Some(SkillCall::Preparing),
+   738	        "result" => {
+   739	            let content = result_content
+   740	                .iter()
+   741	                .map(|part| {
+   742	                    if part.get("type").and_then(Value::as_str) == Some("text") {
+   743	                        if let Some(text) = part.get("text").and_then(Value::as_str) {
+   744	                            return SkillResultBlock::Text(text.to_owned());
+   745	                        }
+   746	                    }
+   747	                    SkillResultBlock::StructuredJson(
+   748	                        serde_json::to_string_pretty(part).unwrap_or_else(|_| "null".into()),
+   749	                    )
+   750	                })
+   751	                .collect();
+   752	            Some(SkillCall::Settled {
+   753	                call_id: call_id.clone(),
+   754	                args_raw,
+   755	                is_error: *is_error,
+   756	                error: skill_error_from_metadata(metadata.as_deref()),
+   757	                content,
+   758	            })
+   759	        }
+   760	        _ => Some(SkillCall::Started {
+   761	            call_id: call_id.clone(),
+   762	            args_raw,
+   763	        }),
+   764	    }
+   765	}
+   766	
+   767	fn completed_turn_rows(
+   768	    turns: &[CompletedTurnEvidence],
+   769	    facts: &[dsh_client_ui_chat::browser::BrowserTurnFacts],
+   770	    locale: Locale,
+   771	) -> Vec<Row> {
+   772	    turns
+   773	        .iter()
+   774	        .filter_map(|turn| {
+   775	            let stopped = matches!(
+   776	                turn.reason,
+   777	                Some(NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+   778	            );
+   779	            let elapsed = turn
+   780	                .start_time_ms
+   781	                .map(|start| (turn.end_time_ms - start).max(1000));
+   782	            let duration = match (elapsed, stopped, turn.reason) {
+   783	                (Some(ms), false, reason) if reason != Some(NativeTurnEndReason::Error) => {
+   784	                    format_run_duration(ms, locale)
+   785	                }
+   786	                _ => Vec::new(),
+   787	            };
+   788	            let label = if stopped {
+   789	                chat_t(locale, "message.stopped")
+   790	            } else if turn.reason == Some(NativeTurnEndReason::Error) {
+   791	                chat_t(locale, "message.turnProcess.failed")
+   792	            } else if duration.is_empty() {
+   793	                chat_t(locale, "message.turnProcess.worked")
+   794	            } else {
+   795	                chat_t(locale, "message.turnProcess.took")
+   796	            };
+   797	            let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
+   798	            Some(Row::TurnStatus {
+   799	                seq: turn.process_seq.or(turn.start_seq).unwrap_or(turn.seq),
+   800	                label,
+   801	                duration,
+   802	                message_count: facts.map(|facts| facts.message_count),
+   803	                tool_call_count: facts.map(|facts| facts.tool_call_count),
+   804	                subagent_count: facts.map(|facts| facts.subagent_count),
+   805	            })
+   806	        })
+   807	        .collect()
+   808	}
+   809	
+   810	#[derive(Clone, Debug, serde::Deserialize)]
+   811	struct NativeCommandInputDescriptor {
+   812	    hint: String,
+   813	    #[serde(default)]
+   814	    attachments: bool,
+   815	}
+   816	
+   817	#[derive(Clone, Debug, serde::Deserialize)]
+   818	struct NativeCommandDescriptor {
+   819	    #[serde(default, rename = "definitionId")]
+   820	    definition_id: Option<String>,
+   821	    name: String,
+   822	    description: String,
+   823	    input: Option<NativeCommandInputDescriptor>,
+   824	}
+   825	
+   826	/// First-party command identity aliases exactly as `commands/builtin.ts` publishes them.
+   827	fn native_builtin_command_name(descriptor: &NativeCommandDescriptor) -> Option<&'static str> {
+   828	    match descriptor.definition_id.as_deref() {
+   829	        Some("@deepseek-ai/dsh-command-goal") => Some("goal"),
+   830	        Some("@deepseek-ai/dsh-plan-mode") => Some("plan"),
+ 18740	                                                .whitespace_nowrap()
+ 18741	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 18742	                                        ),
+ 18743	                                ),
+ 18744	                        )
+ 18745	                        .child(
+ 18746	                            div()
+ 18747	                                .relative()
+ 18748	                                .flex()
+ 18749	                                .items_center()
+ 18750	                                .gap(px(2.0))
+ 18751	                                .w_full()
+ 18752	                                .mt(px(4.0))
+ 18753	                                .pl(px(20.0))
+ 18754	                                .pr(px(16.0))
+ 18755	                                .child(workspace_chip)
+ 18756	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 18757	                                    row.child(
+ 18758	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 18759	                                    )
+ 18760	                                }),
+ 18761	                        )
+ 18762	                        .child(self.agent_preset_seat.clone())
+ 18763	                        .child(self.composer(true, column, &snapshot, window, cx)),
+ 18764	                )
+ 18765	                .into_any_element()
+ 18766	        } else {
+ 18767	            let width = conv::chat_content_width(column);
+ 18768	            let mut terminal_rows =
+ 18769	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 18770	            let mut turn_ranges = Vec::new();
+ 18771	            for row in &mut terminal_rows {
+ 18772	                if let Row::TurnStatus { seq, .. } = row {
+ 18773	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 18774	                }
+ 18775	            }
+ 18776	            let latest_completed_turn_start = turn_statuses
+ 18777	                .iter()
+ 18778	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 18779	                .max()
+ 18780	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 18781	            for turn in &turn_statuses {
+ 18782	                if let Some(start) = turn.start_seq {
+ 18783	                    let control = turn.process_seq.unwrap_or(start);
+ 18784	                    turn_ranges.push((
+ 18785	                        start.saturating_mul(1024),
+ 18786	                        turn.seq.saturating_mul(1024),
+ 18787	                        control.saturating_mul(1024).saturating_sub(1),
+ 18788	                    ));
+ 18789	                }
+ 18790	            }
+ 18791	            let browser_rows = browser_rows_tail_within(
+ 18792	                &snapshot,
+ 18793	                chat_language,
+ 18794	                self.transcript_limits.max_item_bytes,
+ 18795	                self.transcript_limits.max_items,
+ 18796	                self.transcript_limits.max_bytes,
+ 18797	            );
+ 18798	            let mut base_rows = browser_rows;
+ 18799	            base_rows.extend(terminal_rows);
+ 18800	            base_rows.sort_by_key(Row::seq);
+ 18801	            if !turn_ranges.is_empty() {
+ 18802	                let session_prefix = compaction_session
+ 18803	                    .as_ref()
+ 18804	                    .map(|session| session.as_str().to_owned())
+ 18805	                    .unwrap_or_else(|| "offline".to_owned());
+ 18806	                let open_rows = self.process_open_rows.borrow();
+ 18807	                base_rows.retain(|row| {
+ 18808	                    let process = matches!(
+ 18809	                        row,
+ 18810	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 18811	                    );
+ 18812	                    if !process {
+ 18813	                        return true;
+ 18814	                    }
+ 18815	                    let seq = row.seq();
+ 18816	                    turn_ranges.iter().all(|(start, end, control)| {
+ 18817	                        if seq < *start || seq >= *end {
+ 18818	                            return true;
+ 18819	                        }
+ 18820	                        {
+ 18821	                            let key = format!("{session_prefix}:turn:{control}");
+ 18822	                            let manually_toggled = open_rows.contains(&key);
+ 18823	                            let default_open = latest_completed_turn_start == Some(*control);
+ 18824	                            if manually_toggled {
+ 18825	                                !default_open
+ 18826	                            } else {
+ 18827	                                default_open
+ 18828	                            }
+ 18829	                        }
+ 18830	                    })
+ 18831	                });
+ 18832	            }
+ 18833	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 18834	            if live_open_state == Some(api::OpenState::Loading)
+ 18835	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 18836	            {
+ 18837	                transcript_rows.insert(
+ 18838	                    0,
+ 18839	                    Row::Notice {
+ 18840	                        seq: 0,
+ 18841	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 18842	                    },
+ 18843	                );
+ 18844	            }
+ 18845	            if session_running || running_turn_start_ms.is_some() {
+ 18846	                transcript_rows.push(Row::RunningStatus {
+ 18847	                    start_time_ms: running_turn_start_ms,
+ 18848	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 18849	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 18850	                });
+ 18851	            }
+ 18852	            retain_rows_tail_within(
+ 18853	                &mut transcript_rows,
+ 18854	                self.transcript_limits.max_items,
+ 18855	                self.transcript_limits.max_bytes,
+ 18856	            );
+ 18857	            let transcript_session_key_for_skills = compaction_session
+ 18858	                .as_ref()
+ 18859	                .map(|session| session.as_str().to_owned())
+ 18860	                .unwrap_or_else(|| "offline".to_owned());
+ 18861	            let mut active_skill_keys = BTreeSet::new();
+ 18862	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 18863	            for row in &transcript_rows {
+ 18864	                let mut item = None;
+ 18865	                if let Row::Tool {
+ 18866	                    call_id,
+ 18867	                    name,
+ 18868	                    depth,
+ 18869	                    ..
+ 18870	                } = row
+ 18871	                {
+ 18872	                    if name == "skill" {
+ 18873	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 18874	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 18875	                            active_skill_keys.insert(key.clone());
+ 18876	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 18877	                            {
+ 18878	                                let _ = existing.update(cx, |skill_row, cx| {
+ 18879	                                    skill_row.update(&call, None, cx);
+ 18880	                                });
+ 18881	                                existing
+ 18882	                            } else {
+ 18883	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 18884	                                self.skill_rows.insert(key, entity.clone());
+ 18885	                                entity
+ 18886	                            };
+ 18887	                            item = Some((entity, *depth));
+ 18888	                        }
+ 18889	                    }
+ 18890	                }
+ 18891	                skill_row_entities.push(item);
+ 18892	            }
+ 18893	            self.skill_rows
+ 18894	                .retain(|key, _| active_skill_keys.contains(key));
+ 18895	            let compaction_available = session_connected && compaction_session.is_some();
+ 18896	            if let Some(session) = compaction_session.as_ref() {
+ 18897	                let prefix = format!("{}:", session.as_str());
+ 18898	                let mut retired = Vec::new();
+ 18899	                {
+ 18900	                    let mut states = self.compaction_interactions.borrow_mut();
+ 18901	                    for (row_seq, state) in states.iter_mut() {
+ 18902	                        if !state.identity.starts_with(&prefix)
+ 18903	                            && let Some(epoch) = state.cancel()
+ 18904	                        {
+ 18905	                            retired.push((*row_seq, epoch));
+ 18906	                        }
+ 18907	                    }
+ 18908	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+ 18909	                }
+ 18910	                if !retired.is_empty() {
+ 18911	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+ 18912	                    for key in retired {
+ 18913	                        if let Some(cancellation) = cancellations.remove(&key) {
+ 18914	                            cancellation.cancel();
+ 18915	                        }
+ 18916	                    }
+ 18917	                }
+ 18918	            }
+ 18919	            let shell_weak = cx.weak_entity();
+ 18920	            let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();
+ 18921	            for row in &transcript_rows {
+ 18922	                let Row::Compaction {
+ 18923	                    seq,
+ 18924	                    summary_event_seq,
+ 18925	                    ..
+ 18926	                } = row
+ 18927	                else {
+ 18928	                    compaction_bindings.push(None);
+ 18929	                    continue;
+ 18930	                };
+ 18931	                let available = compaction_available && summary_event_seq.is_some();
+ 18932	                let identity = format!(
+ 18933	                    "{}:{seq}:{}",
+ 18934	                    compaction_session
+ 18935	                        .as_ref()
+ 18936	                        .map(|session| session.as_str())
+ 18937	                        .unwrap_or("offline"),
+ 18938	                    summary_event_seq
+ 18939	                        .map(|summary_seq| summary_seq.to_string())
+ 18940	                        .unwrap_or_else(|| "none".into())
+ 18941	                );
+ 18942	                let interaction = {
+ 18943	                    let mut states = self.compaction_interactions.borrow_mut();
+ 18944	                    while states.len() >= 128 && !states.contains_key(seq) {
+ 18945	                        let Some(oldest) = states.keys().next().copied() else {
+ 18946	                            break;
+ 18947	                        };
+ 18948	                        states.remove(&oldest);
+ 18949	                    }
+ 18950	                    let state = states
+ 18951	                        .entry(*seq)
+ 18952	                        .or_insert_with(|| CompactionInteractionState::new(identity.clone()));
+ 18953	                    if let Some(retired) = state.reset_identity(identity) {
+ 18954	                        if let Some(cancellation) = self
+ 18955	                            .compaction_cancellations
+ 18956	                            .borrow_mut()
+ 18957	                            .remove(&(*seq, retired))
+ 18958	                        {
+ 18959	                            cancellation.cancel();
+ 18960	                        }
+ 18961	                    }
+ 18962	                    state.clone()
+ 18963	                };
+ 18964	                let open = if let (true, Some(summary_seq)) = (available, *summary_event_seq) {
+ 18965	                    let weak = shell_weak.clone();
+ 18966	                    let row_seq = *seq;
+ 18967	                    std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+ 18968	                        let _ = weak.update(cx, |this, cx| {
+ 18969	                            this.open_compaction(row_seq, summary_seq, cx);
+ 18970	                        });
+ 18971	                    })
+ 18972	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 18973	                } else {
+ 18974	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 18975	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 18976	                };
+ 18977	                compaction_bindings.push(Some(CompactionRowBinding {
+ 18978	                    available,
+ 18979	                    interaction,
+ 18980	                    open,
+ 18981	                }));
+ 18982	            }
+ 18983	            if let Some(error) = runtime_error {
+ 18984	                transcript_rows.push(Row::Error {
+ 18985	                    seq: 0,
+ 18986	                    text: error,
+ 18987	                });
+ 18988	                compaction_bindings.push(None);
+ 18989	            }
+ 18990	            let workflow_rows: Vec<_> = workflow_nodes
+ 18991	                .iter()
+ 18992	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 18993	                .collect();
+ 18994	            let chat_row_count = transcript_rows.len();
+ 18995	            let workflow_row_count = workflow_rows.len();
+ 18996	            // The session-level running indicator is already the final
+ 18997	            // transcript row above, so it participates in tail retention and
+ 18998	            // memory budgeting. Do not add a second copy outside that window.
+ 18999	            let row_count = chat_row_count + workflow_row_count;
+ 19000	            if self.transcript_list.item_count() != row_count {
+ 19001	                self.transcript_list.reset(row_count);
+ 19002	            }
+ 19003	            let detailed_usage = self
+ 19004	                .setting("ui-chat", "performanceUsage")
+ 19005	                .and_then(Value::as_str)
+ 19006	                .and_then(PerformanceUsageMode::parse)
+ 19007	                .unwrap_or_default()
+ 19008	                == PerformanceUsageMode::Detailed;
+ 19009	            let usage_open_turns = self.usage_open_turns.clone();
+ 19010	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19011	            let shell_entity = cx.entity();
+ 19012	            let transcript_session_key = compaction_session
+ 19013	                .as_ref()
+ 19014	                .map(|session| session.as_str().to_owned())
+ 19015	                .unwrap_or_else(|| "offline".to_owned());
+ 19016	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 19017	            let latest_tail_turn = transcript_rows
+ 19018	                .iter()
+ 19019	                .filter_map(|row| match row {
+ 19020	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 19021	                    _ => None,
+ 19022	                })
+ 19023	                .max();
+ 19024	            let transcript_scroll_entity = cx.entity();
+ 19025	            self.transcript_list
+ 19026	                .set_scroll_handler(move |event, _, cx| {
+ 19027	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 19028	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 19029	                        if this.transcript_scrolled_up != scrolled_up {
+ 19030	                            this.transcript_scrolled_up = scrolled_up;
+ 19031	                            cx.notify();
+ 19032	                        }
+ 19033	                    });
+ 19034	                });
+ 19035	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19036	                let turn_tail_interaction;
+ 19037	                let system_prompt_interaction;
+ 19038	                let process_interaction;
+ 19039	                let row = if index < chat_row_count {
+ 19040	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19041	                        let key = format!("{transcript_session_key}:{seq}");
+ 19042	                        let open = shell_entity
+ 19043	                            .read(cx)
+ 19044	                            .system_prompt_open_rows
+ 19045	                            .borrow()
+ 19046	                            .contains(&key);
+ 19047	                        let entity = shell_entity.clone();
+ 19048	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19049	                            let _ = entity.update(cx, |this, cx| {
+ 19050	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 19051	                                if !rows.insert(key.clone()) {
+ 19052	                                    rows.remove(&key);
+ 19053	                                }
+ 19054	                                while rows.len() > 128 {
+ 19055	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 19056	                                        break;
+ 19057	                                    };
+ 19058	                                    rows.remove(&oldest);
+ 19059	                                }
+ 19060	                                drop(rows);
+ 19061	                                cx.notify();
+ 19062	                            });
+ 19063	                        })
+ 19064	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19065	                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+ 19066	                    } else {
+ 19067	                        system_prompt_interaction = None;
+ 19068	                    }
+ 19069	                    let process_key = match &transcript_rows[index] {
+ 19070	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 19071	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 19072	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 19073	                        _ => None,
+ 19074	                    };
+ 19075	                    if let Some(identity) = process_key {
+ 19076	                        let key = format!("{transcript_session_key}:{identity}");
+ 19077	                        let manually_toggled = shell_entity
+ 19078	                            .read(cx)
+ 19079	                            .process_open_rows
+ 19080	                            .borrow()
+ 19081	                            .contains(&key);
+ 19082	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 19083	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 19084	                            if manually_toggled {
+ 19085	                                !default_open
+ 19086	                            } else {
+ 19087	                                default_open
+ 19088	                            }
+ 19089	                        } else {
+ 19090	                            manually_toggled
+ 19091	                        };
+ 19092	                        let entity = shell_entity.clone();
+ 19093	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19094	                            let _ = entity.update(cx, |this, cx| {
+ 19095	                                let mut rows = this.process_open_rows.borrow_mut();
+ 19096	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 19097	                                    rows.remove(index);
+ 19098	                                } else {
+ 19099	                                    rows.push_back(key.clone());
+ 19100	                                }
+ 19101	                                while rows.len() > 128 {
+ 19102	                                    rows.pop_front();
+ 19103	                                }
+ 19104	                                drop(rows);
+ 19105	                                cx.notify();
+ 19106	                            });
+ 19107	                        })
+ 19108	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 19109	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 19110	                    } else {
+ 19111	                        process_interaction = None;
+ 19112	                    }
+ 19113	                    if let Row::TurnTail {
+ 19114	                        data,
+ 19115	                        has_later_chat_node,
+ 19116	                        ..
+ 19117	                    } = &transcript_rows[index]
+ 19118	                    {
+ 19119	                        let turn = data.turn;
+ 19120	                        let at_seq = data.seq;

@@ -1,0 +1,1 @@
+$ git diff 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs | grep relevant slash-catalog terms

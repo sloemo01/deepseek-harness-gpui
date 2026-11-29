@@ -1,0 +1,67 @@
+[
+  {
+    "id": "D4",
+    "severity": "moderate",
+    "classification": "residual",
+    "fleet45_overlap": "residual unchanged at exact candidate",
+    "title": "Panel placement lacks viewport clamping, flip fallbacks, and scrolling",
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34",
+      "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:321-323"
+    ],
+    "reproduction": "Open TurnUsagePanel on a turn near the viewport top or with enough routes/content to exceed available height. Candidate remains fixed at bottom=36px/left=0 with no max-height, clamping, flip fallback, or scroll; oracle clamps/flips and scrolls within viewport insets.",
+    "exact_candidate_evidence": "usage.rs sha256 5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5, byte-identical to fleet45; mechanical_compare facts placement_fixed_bottom_left=true, placement_lacks_max_height=true, panel_lacks_scroll_container=true."
+  },
+  {
+    "id": "D3",
+    "severity": "minor",
+    "classification": "residual",
+    "fleet45_overlap": "residual unchanged; mouse path remains fixed but keyboard-activation path diverges",
+    "title": "Keyboard activation of a sibling trigger leaves multiple usage panels open",
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-52"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:4671",
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:126-174"
+    ],
+    "reproduction": "Open turn 1 usage with mouse. Tab-focus turn 2 usage pill and press Enter/Space. Keyboard activation has no pointerdown, so no outside close is emitted for turn 1; usage_open_turns is a multi-member BTreeSet and apply_turn_usage_gesture never evicts siblings. Oracle capture-phase document click closes the first dialog before the sibling opens.",
+    "exact_candidate_evidence": "apply_turn_usage_gesture, controls.rs, and usage dispatch region are byte-identical to fleet45; MAX_RESIDENT_TURN_TAILS eviction occurs only after 256 open panels and is not sibling exclusion."
+  },
+  {
+    "id": "D6",
+    "severity": "minor",
+    "classification": "residual",
+    "fleet45_overlap": "residual unchanged",
+    "title": "Trigger press closes the panel at mouse-down time rather than click time; press-and-drag-away closes without a click",
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx:41-51",
+      "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-33"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-chat/src/units/u116b/usage.rs:321-333"
+    ],
+    "reproduction": "Open the usage panel. Press and hold its pill: candidate immediately closes because the trigger is outside the deferred panel and therefore matches on_mouse_down_out; oracle keeps it open because the trigger is inside rootRef. Drag away and release: candidate remains closed despite no click; oracle remains open.",
+    "exact_candidate_evidence": "usage.rs byte-identical to fleet45; trigger remains outside deferred panel and CloseOutside remains attached only to the panel."
+  },
+  {
+    "id": "D7",
+    "severity": "minor",
+    "classification": "residual",
+    "fleet45_overlap": "residual unchanged edge cases of otherwise-fixed D2",
+    "title": "Escape dismissal is unreachable in filtered contexts where the oracle still closes",
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-52"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:9520-9664",
+      "rust/apps/dsh-gpui/src/main.rs:9550-9579",
+      "rust/apps/dsh-gpui/src/main.rs:9580-9585"
+    ],
+    "reproduction": "Open usage panel, move focus into the terminal region without an outside pointerdown, then press Escape; candidate returns before the usage-close branch. Alternatively press Shift+Escape or a held/repeating Escape with transcript focus. Oracle document keydown listener closes for any e.key === Escape without those filters.",
+    "exact_candidate_evidence": "escape_key_down exact text is byte-identical to fleet45 candidate, sha256 dac8f8598f8c597fe863a9083465e0a79d32620ab80e3bffddeec8294a2fa97c."
+  }
+]

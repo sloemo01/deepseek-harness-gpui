@@ -1,0 +1,22 @@
+{
+  "note": "Corroborating exact-candidate runtime evidence captured by fleet47 lane workspace-relaunch-autoselect using the same manifest binary; this lane's own probe spins non-stealing on /tmp/dsh47-runtime-lock",
+  "source_lane": "workspace-relaunch-autoselect",
+  "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+  "binary_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "source_finished_at": "2026-11-29T06:57:25.276751Z",
+  "sources": {
+    "01-round1-ready.png": "e0cb3d7ed21172b85863ae7b3002769daf6d1b3566562654ccb87810917e9c93",
+    "02-round1-after-submit.png": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2"
+  },
+  "derivatives": {
+    "corroborating-crops/hero-ready.png": "7a2a450316dc4e0b492254501b56a74eb70f1444d078a48051982a26d1807c79",
+    "corroborating-crops/after-submit.png": "95959e3140c912c4549e9e737f3ee1ffeeaa872cca7c1811f0cbf6d696886589"
+  },
+  "observations": [
+    "hero-ready.png: workspace chip 'default-workspace' alone on its row, no agent-preset/mode chip beside it, composer card below as a separate vertical sibling \u2014 consistent with defect-hero-agent-preset-row-split (oracle shows workspace chip and Standard mode chip sharing one row)",
+    "after-submit.png: trailing control row shows 'Select model' text with no visible leading data glyph \u2014 consistent with the blank/invalid-icon-seat defect (unconditional 16px seat resolving no artwork); model seat wiring itself remains fixed (seat renders)",
+    "no permission/mode trigger visible in the hero control row in this configuration; compaction defects are static-evidence-only"
+  ]
+}

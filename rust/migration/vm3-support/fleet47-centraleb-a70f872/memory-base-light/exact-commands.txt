@@ -1,0 +1,39 @@
+# Exact commands used by lane memory-base-light (paths abbreviated only in comments; scripts contain exact literals)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+swiftc -O /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/ui-driver.swift -o /tmp/dsh47-memlight-ui-driver
+nohup bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/acquire-and-run.sh > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/acquire-run.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/acquire-run.stderr.log &
+
+# acquire-and-run.sh atomically uses:
+mkdir /tmp/dsh47-runtime-lock
+printf 'lane=memory-base-light\npid=<pid>\nacquired=<utc>\n' > /tmp/dsh47-runtime-lock/owner
+cd /Users/devin/dsh41-integrated-build && bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/run-validation.sh
+rm -f /tmp/dsh47-runtime-lock/owner /tmp/dsh47-runtime-lock/pid && rmdir /tmp/dsh47-runtime-lock
+
+# run-validation.sh launches exactly:
+env HOME=/tmp/dsh47-memlight-profile/home python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/memory_gate.py --shell /Users/devin/dsh-fleet47-runtime/dsh-gpui --host /Users/devin/dsh-fleet47-runtime/dsh --instance /tmp/dsh47-memlight-profile/instance --startup-secs 45 --warmup-secs 5 --measure-secs 60 --light-use-secs 45 --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/measure-raw.json
+
+# memory_gate.py sets DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh47-memlight-profile/instance, DSH_DESKTOP_HOST=/Users/devin/dsh-fleet47-runtime/dsh, DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build, DSH_REPORT_JS_RESIDENCY=1, DSH_TRACE_JS_ACTIVATIONS=1, then launches:
+/Users/devin/dsh-fleet47-runtime/dsh-gpui
+
+# Light-use driving commands (exact arguments in run-validation.sh):
+osascript -e 'tell application "System Events" ... set frontmost/position/size ...'
+/tmp/dsh47-memlight-ui-driver hover-grid 300 250 1350 930 7 12
+/tmp/dsh47-memlight-ui-driver click 640 850
+/tmp/dsh47-memlight-ui-driver type 'hello memory validation light use probe'
+screencapture -x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/light-use-composer.png
+/tmp/dsh47-memlight-ui-driver click 220 400
+/tmp/dsh47-memlight-ui-driver click 220 300
+/tmp/dsh47-memlight-ui-driver click 1360 230
+/tmp/dsh47-memlight-ui-driver hover-grid 300 250 1350 930 7 12
+screencapture -x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/memory-base-light/light-use-end.png
+
+# Static exact-candidate inspection:
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/validation/README.md
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh/src/runtime_boot.rs rust/apps/dsh/src/assets/legacy-payload-materializer.mjs rust/migration/validation/memory-rss-harness/src/lib.rs rust/migration/validation/README.md
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '95,140p'

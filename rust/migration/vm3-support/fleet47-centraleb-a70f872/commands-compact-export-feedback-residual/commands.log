@@ -1,0 +1,8 @@
+# Exact command/evidence provenance (times UTC)
+2026-11-29T06:54:45Z  manifest/binary build completed (per /Users/devin/dsh-fleet47-runtime/build-manifest.json)
+2026-11-29T06:54:xxZ  shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+2026-11-29T06:55:xxZ  git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <lane-relevant paths>
+2026-11-29T06:56:xxZ  git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path> (exact-candidate static excerpts; see excerpts/)
+2026-11-29T06:58:54Z  python3 /tmp/cef47_static.py (wrote exact-candidate/oracle excerpts, blob comparisons, production-use greps, binary facts)
+2026-11-29T06:59:18Z  mkdir /tmp/dsh47-runtime-lock (busy; owner memory-base-light pid 15727; not stolen)
+2026-11-29T07:00:35Z  mkdir /tmp/dsh47-runtime-lock (busy; owner sync-session-multiclient-residual pid 37273; not stolen)

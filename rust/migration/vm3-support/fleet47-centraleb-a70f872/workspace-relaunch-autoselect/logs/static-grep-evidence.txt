@@ -1,0 +1,45 @@
+## exact candidate grep evidence
+commit a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+### active_session_blank assignments
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:1717:    active_session_blank: Option<bool>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2148:        runtime.active_session_blank = if workspace_hint.is_some() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19446:                runtime_state.active_session_blank,
+
+### startup/nav cancellation symbols
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:13928:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+
+### subagent startup selection area symbols
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:1675:    subagent_address: Option<api::SubagentAddress>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2097:        .subagent_address(session_id)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2172:                subagent_address: sessions.subagent_address(&session_id),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2638:enum StartupSavedSelection {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2650:fn startup_saved_selection(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2654:) -> Option<StartupSavedSelection> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2664:        return Some(StartupSavedSelection::Session(session_id.clone()));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2673:        return Some(StartupSavedSelection::WorkspaceBlank {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3078:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3081:            .subagent_address(&api::SessionId::from(session_id))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21568:                                        let saved_selection = startup_saved_selection(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21575:                                                StartupSavedSelection::Session(session_id) => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:21583:                                                StartupSavedSelection::WorkspaceBlank {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22126:            subagent_address: None,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22139:            startup_saved_selection(&saved_selection("prior"), &workspaces, &sessions),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22140:            Some(StartupSavedSelection::Session(api::SessionId::new("prior")))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22153:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22154:            Some(StartupSavedSelection::WorkspaceBlank {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22169:            startup_saved_selection(&saved_selection("ungrouped-blank"), &workspaces, &sessions),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22170:            Some(StartupSavedSelection::Session(api::SessionId::new(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22184:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:22194:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+
+### ui-core planner usage across exact candidate rust tree
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:331:    ) -> RestorationPlan {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:333:            return RestorationPlan::RestoreSubagent(address.clone());
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:348:                return RestorationPlan::RestoreSession(summary.id.clone());
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:365:        RestorationPlan::ConnectWorkspace {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:420:pub enum RestorationPlan {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(

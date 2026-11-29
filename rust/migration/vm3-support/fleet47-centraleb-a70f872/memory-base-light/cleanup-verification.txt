@@ -1,0 +1,7 @@
+cleanup_checked_at=2026-11-29T07:01:20Z
+isolated_profile_absent=true
+ui_driver_absent=true
+measured_pids_remaining=0
+lane_lock_release_evidence=timestamps.log contains lock released at 2026-11-29T07:00:12Z
+current_lock_owner_note=lock path may be occupied by a different lane after release; this lane did not remove another owner
+current_lock_owner_observed_after_release: lane=prompt-error-cancel-surface current_lock_owner_observed_after_release: pid=69105 current_lock_owner_observed_after_release: acquired_at=2026-11-29T07:01:16.849045Z 

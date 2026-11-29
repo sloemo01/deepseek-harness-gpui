@@ -1,0 +1,116 @@
+   215	   * Record that the domain no longer publishes entries before `cursor`, so a later page may return them again.
+   216	   * @param cursor - first cursor of an entry the open, published window still holds.
+   217	   */
+   218	  protected releaseBefore(cursor: Cursor): void {
+   219	    this.firstCursor = cursor
+   220	  }
+   221	
+   222	  /** Replace the active physical generation while retaining the published window. */
+   223	  restart(): void {
+   224	    this.stream.restart()
+   225	  }
+   226	
+   227	  /**
+   228	   * Permanently stop follow, page requests, and the background consumer.
+   229	   * @returns when no stream work or publication callback can still run.
+   230	   */
+   231	  dispose(): Promise<void> {
+   232	    if (this.closing !== undefined) return this.closing
+   233	    this.disposed = true
+   234	    const done = this.done
+   235	    const closing = (async () => {
+   236	      await this.stream.dispose()
+   237	      await done
+   238	    })()
+   239	    this.closing = closing
+   240	    return closing
+   241	  }
+   242	
+   243	  private async consume(
+   244	    iterator: AsyncIterator<JournalStreamItem<Page, Entry, Cursor, Notification>>,
+   245	  ): Promise<void> {
+   246	    try {
+   247	      while (true) {
+   248	        const next = await this.takeNext(iterator)
+   249	        if (next.done) return
+   250	        const item = next.value
+   251	        if (item.generation !== this.generation) {
+   252	          this.replaceGeneration(item, true)
+   253	          continue
+   254	        }
+   255	        if (item.value.type === 'opened') {
+   256	          throw protocolViolation(`${this.options.name} emitted more than one opening cursor`)
+   257	        }
+   258	        if (item.value.type === 'notification') {
+   259	          this.publishNotification(item.value.notification)
+   260	          continue
+   261	        }
+   262	        await this.acceptEntry(item.value.entry, item, iterator)
+   263	      }
+   264	    } catch (error) {
+   265	      if (!this.disposed) this.options.failed(error)
+   266	    }
+   267	  }
+   268	
+   269	  private replaceGeneration(
+   270	    initial: JournalStreamItem<Page, Entry, Cursor, Notification>,
+   271	    resumed: boolean,
+   272	  ): void {
+   273	    const opening = this.opening(initial, resumed)
+   274	    this.replaceFromOpening(opening.page, opening.cursor)
+   275	  }
+   276	
+   277	  private opening(
+   278	    item: RemoteStreamItem<RemoteJournalFrame<Entry, Cursor, Page, Notification>>,
+   279	    resumed: boolean,
+   280	  ): { readonly cursor: Cursor; readonly page: Page } {
+   281	    if (item.value.type !== 'opened') {
+   282	      throw protocolViolation(`${resumed ? 'resumed ' : ''}${this.options.name} emitted an entry before its opening cursor`)
+   283	    }
+   284	    const cursor = item.value.cursor
+   285	    if (resumed && this.lastCursor !== undefined
+   286	      && this.options.compare(cursor, this.lastCursor) < 0) {
+   287	      throw protocolViolation(
+   288	        `${this.options.name} resumed at a cursor behind the last applied entry`,
+   289	      )
+   290	    }
+   291	    this.generation = item.generation
+   292	    item.accept()
+   293	    return { cursor, page: item.value.page }
+   294	  }
+   295	
+   296	  /** Publish a generation's opening page without issuing a second Remote call. */
+   297	  private replaceFromOpening(page: Page, cursor: Cursor): void {
+   298	    this.assertPageThrough(page, cursor)
+   299	    const entries = [...this.options.entries(page)]
+   300	    this.assertPage(entries)
+   301	    const first = entries[0]
+   302	    this.firstCursor = first === undefined ? undefined : this.options.first(first)
+   303	    this.lastCursor = cursor
+   304	    this.setResumeCursor(cursor)
+   305	    this.options.publish({
+   306	      type: 'replace',
+   307	      page,
+   308	      entries,
+   309	      hasMore: this.options.hasMore(page),
+   310	    })
+   311	  }
+   312	
+   313	  private async acceptEntry(
+   314	    entry: Entry,
+   315	    item: JournalStreamItem<Page, Entry, Cursor, Notification>,
+   316	    iterator: AsyncIterator<JournalStreamItem<Page, Entry, Cursor, Notification>>,
+   317	  ): Promise<void> {
+   318	    const { first, last: cursor } = this.entryRange(entry)
+   319	    const last = this.lastCursor as Cursor
+   320	    if (this.options.compare(cursor, last) <= 0) return
+   321	    if (this.options.compare(first, last) <= 0) {
+   322	      throw protocolViolation(`${this.options.name} emitted a partially overlapping entry`)
+   323	    }
+   324	    if (!this.options.follows(last, first)) {
+   325	      const request = this.repairPageRequest()
+   326	      const superseded = await this.replaceThrough(
+   327	        request,
+   328	        cursor,
+   329	        item.generation,
+   330	        item.signal,

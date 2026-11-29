@@ -1,0 +1,48 @@
+  2088	    /// Submit this complete selection through `session/selectModel`.
+  2089	    Submit(ModelSelection),
+  2090	    /// No selection exists, so the effort row cannot apply.
+  2091	    Ignore,
+  2092	}
+  2093	
+  2094	/// Composer model-row semantics: picking the current route only closes. A
+  2095	/// different route submits provider/model with no effort field; the adapter's
+  2096	/// default is resolved host-side rather than pinned by the composer row.
+  2097	pub fn composer_model_decision(
+  2098	    current: Option<&ModelSelection>,
+  2099	    provider: &str,
+  2100	    model: &str,
+  2101	) -> ComposerSelectionDecision {
+  2102	    if current.is_some_and(|current| current.provider == provider && current.model == model) {
+  2103	        return ComposerSelectionDecision::CloseOnly;
+  2104	    }
+  2105	    ComposerSelectionDecision::Submit(ModelSelection {
+  2106	        provider: provider.into(),
+  2107	        model: model.into(),
+  2108	        reasoning_effort: None,
+  2109	    })
+  2110	}
+  2111	
+  2112	/// Composer effort-row semantics: the effective effort (explicit or adapter
+  2113	/// default) is the comparison value; a changed row submits the current route
+  2114	/// with the row's optional effort. `None` omits `reasoningEffort` on the wire.
+  2115	pub fn composer_effort_decision(
+  2116	    current: Option<&ModelSelection>,
+  2117	    effective: Option<&str>,
+  2118	    chosen: Option<&str>,
+  2119	) -> ComposerSelectionDecision {
+  2120	    let Some(current) = current else {
+  2121	        return ComposerSelectionDecision::Ignore;
+  2122	    };
+  2123	    if effective == chosen {
+  2124	        return ComposerSelectionDecision::CloseOnly;
+  2125	    }
+  2126	    ComposerSelectionDecision::Submit(ModelSelection {
+  2127	        provider: current.provider.clone(),
+  2128	        model: current.model.clone(),
+  2129	        reasoning_effort: chosen.map(ToOwned::to_owned),
+  2130	    })
+  2131	}
+  2132	
+  2133	/// Fully derived trigger presentation. The renderer only paints these values;
+  2134	/// no label, aria, busy, or chevron decision may be recomputed at the view layer.
+  2135	#[derive(Clone, Debug, Eq, PartialEq)]

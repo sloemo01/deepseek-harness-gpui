@@ -1,0 +1,22 @@
+# Exact commands run by lane commands-catalog-residual (times UTC)
+
+## Static / freshness
+- `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/commands-catalog-residual`
+- `cat /Users/devin/dsh-fleet47-runtime/build-manifest.json`
+- `git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28` => `commit`
+- `git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD` => `57a22bc1c9747bb065bf72aa8a7435697f503641` (mutable parent head recorded only as context; candidate reads use `git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/<path>`)
+- `git -C /Users/devin/dsh41-integrated-build rev-parse HEAD` => `a70f8725f89a66a9ba425bb05e98adaf4003fe28`
+- `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` => `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`
+- `git -C` status checks for rust clone, TS oracle, and integrated runtime tree were all empty.
+- `python3 .../commands-catalog-residual/static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log` => rc 0
+- `python3 .../commands-catalog-residual/extract_evidence.py` => wrote numbered exact-source excerpts and fleet45 blob/region comparisons.
+- `cp /Users/devin/dsh-fleet47-runtime/build-manifest.json build-manifest-copy.json`
+- `shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui`
+- `stat -f ... /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui`
+- artifact-local Python wrote `binary-verification.json` comparing sha256/size/mtime with manifest.
+
+## Serialized runtime
+- `sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/commands-catalog-residual/run_when_locked.sh` launched in background at about 2026-11-29T06:57Z.
+  - waits for mkdir lock `/tmp/dsh47-runtime-lock`, writes owner/pid/acquired time, invokes `validate_runtime.py`, then removes only its acquired lock directory.
+  - child command inside validator after acquisition: `/Users/devin/dsh-fleet47-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh47-commands-catalog-<random>/project` with fd-3 production control channel.
+  - HTTP unary posts after ready: `/api/session/create`, then `/api/commands/list` using GPUI-shaped client-request envelopes.

@@ -1,0 +1,49 @@
+    body: Option<&str>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let c = cx.theme().palette;
+    let color = match state {
+        "error" => c.alias_state_error_primary,
+        "ok" => c.alias_state_success_primary,
+        _ => c.alias_label_tertiary,
+    };
+    let mut card = div().flex().flex_col().py(px(2.0)).child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .h(px(24.0))
+            .rounded(px(6.0))
+            .text_size(px(13.0))
+            .child(div().flex_none().child(title.to_owned()))
+            .child(
+                div()
+                    .flex_none()
+                    .size(px(2.0))
+                    .mx(px(8.0))
+                    .rounded(px(1.0))
+                    .bg(c.alias_label_caption),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(color)
+                    .child(summary.to_owned()),
+            ),
+    );
+    if let Some(body) = body {
+        card = card.child(
+            div()
+                .mt(px(4.0))
+                .pl(px(24.0))
+                .text_size(px(12.0))
+                .text_color(c.alias_label_secondary)
+                .child(body.to_owned()),
+        );
+    }
+    card.into_any_element()
+}

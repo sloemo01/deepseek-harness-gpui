@@ -1,0 +1,36 @@
+/// Narrow keyed-slot facade. The slots lane supplies command-name keyed
+/// specializations; absence uses the generic card exactly like the oracle fallback.
+pub trait CommandViewRegistry {
+    fn render_specialized(
+        &self,
+        entry_key: &str,
+        node: &CommandNode,
+        cx: &App,
+    ) -> Option<AnyElement>;
+}
+
+/// Ordinary command lifecycle renderer with command-name keyed specialization.
+pub fn render_command_node_view(
+    node: &ChatNode,
+    registry: Option<&dyn CommandViewRegistry>,
+    expanded: bool,
+    on_toggle: Option<UiAction>,
+    locale: Locale,
+    cx: &App,
+) -> AnyElement {
+    let ChatNodeData::Command(command) = &node.data else {
+        return div().into_any_element();
+    };
+    let entry_key = command.name.as_deref().unwrap_or("");
+    let content = registry
+        .and_then(|registry| registry.render_specialized(entry_key, command, cx))
+        .unwrap_or_else(|| {
+            render_generic_command_card(command, None, expanded, on_toggle, locale, cx)
+        });
+    div().rounded(px(6.0)).child(content).into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u115a::model::{CommandOutcome, CommandOutcomeKind};

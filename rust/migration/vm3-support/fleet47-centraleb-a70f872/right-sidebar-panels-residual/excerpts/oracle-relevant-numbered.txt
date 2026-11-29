@@ -1,0 +1,2852 @@
+===== packages/client/ui-sidebar-browser/src/client/definition.tsx =====
+     1	/** Static Browser tab type and guide declaration. */
+     2	import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+     3	import type { TranslateNS } from '@deepseek-ai/dsh-client-locale/client'
+     4	import { GuideArtworkBrowser } from '@deepseek-ai/dsh-client-ui-primitives'
+     5	import type { SidebarRightTabDefinition } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+     6	import type {} from './locales.ts'
+     7	
+     8	/** Browser tab kind. */
+     9	export const BROWSER_KIND = 'browser'
+    10	
+    11	/** Browser implementation identity and keyed Slot dispatch key. */
+    12	export const BROWSER_ID = '@deepseek-ai/dsh-client-ui-sidebar-browser'
+    13	
+    14	/** Build the Browser type with locale-live copy. */
+    15	export function browserDefinition(t: TranslateNS<'sidebarBrowser'>): SidebarRightTabDefinition {
+    16	  return {
+    17	    id: BROWSER_ID,
+    18	    kind: BROWSER_KIND,
+    19	    multiple: true,
+    20	    priority: 'builtin',
+    21	    title: () => t('type.label'),
+    22	    guide: [{
+    23	      id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+    24	      description: () => t('guide.description'), icon: GuideArtworkBrowser,
+    25	    }],
+    26	  }
+    27	}
+===== packages/client/ui-sidebar-browser/src/client/index.ts =====
+     1	/** Register the HTTP(S) Browser tab type in the right Sidebar. */
+     2	import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+     3	import type { Context } from '@deepseek-ai/cordis'
+     4	import type {} from '@deepseek-ai/dsh-client-locale/client'
+     5	import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+     6	import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+     7	import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+     8	import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+     9	import { BrowserBody, type BrowserBodyProps } from './view/BrowserBody.tsx'
+    10	import { BrowserTitle } from './view/BrowserTitle.tsx'
+    11	import { createBrowserControllers } from './browser/BrowserController.ts'
+    12	import type { BrowserInjected } from './browser/BrowserController.ts'
+    13	import { createIframePage } from './pages.ts'
+    14	import { createElectronPage } from './electron/pages.ts'
+    15	import type { DesktopBrowserBridge } from '../types.ts'
+    16	import { browserWorkspace } from './electron/workspace.ts'
+    17	import type { BrowserPageFactory } from './browser/BrowserPage.ts'
+    18	import { BROWSER_ID, browserDefinition } from './definition.tsx'
+    19	import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
+    20	import { createBrowserStore } from './browser/store.ts'
+    21	
+    22	export type { BrowserBodyProps } from './view/BrowserBody.tsx'
+    23	export type { BrowserControllerState, BrowserInjected, BrowserMountRequest } from './browser/BrowserController.ts'
+    24	export type { BrowserFrame, BrowserFrameState, BrowserLoadError, BrowserSandboxControl } from './browser/BrowserFrame.ts'
+    25	export type { BrowserPage, BrowserPageFactory, BrowserPageOptions } from './browser/BrowserPage.ts'
+    26	export type { BrowserPresentation } from './view/BrowserPresentation.ts'
+    27	export type { BrowserFailure, BrowserHistoryEntry, BrowserNavigationStatus, BrowserTabState } from './browser/BrowserPersistence.ts'
+    28	export type { SidebarBrowserKey } from './locales.ts'
+    29	export type { BrowserState } from './browser/store.ts'
+    30	export type { BrowserAddressFailure, BrowserAddressResult, BrowserTarget } from './browser/url.ts'
+    31	
+    32	declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
+    33	  interface SidebarRightTabParamsMap {
+    34	    /** Optional initial Browser URL. */
+    35	    browser: { readonly url?: string }
+    36	  }
+    37	}
+    38	
+    39	/** Required Browser services. */
+    40	export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
+    41	
+    42	/** Register the Browser type, localized guide entry, body, and title. */
+    43	export function apply(ctx: Context): void {
+    44	  const namespace = 'sidebarBrowser'
+    45	  const t = ctx.locale.bind(namespace)
+    46	  ctx.inject(['shortcuts'], (ctx) => {
+    47	    ctx.effect(() => ctx.shortcuts.register({
+    48	      id: 'browser.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser', 'new browser tab'],
+    49	      defaults: {
+    50	        'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+    51	        'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+    52	        'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+    53	        'web:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    54	        'web:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+    55	      },
+    56	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+    57	      /* jscpd:ignore-start */
+    58	      regions: ['page', 'editable', 'terminal'], modals: [],
+    59	      resolve: ({ target: element }) => {
+    60	        const target = ctx.sidebarRight.commandTarget(element)
+    61	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+    62	        return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
+    63	      },
+    64	      /* jscpd:ignore-end */
+    65	    }), 'ui-sidebar-browser: shortcut')
+    66	  })
+    67	  const store = createBrowserStore()
+    68	  const openTabs = ctx.sidebarRight.openTabs
+    69	  const carrier = (globalThis as typeof globalThis & {
+    70	    dshDesktop?: { readonly protocolVersion: number; readonly browser?: DesktopBrowserBridge }
+    71	  }).dshDesktop
+    72	  const desktop = carrier?.protocolVersion === 1 ? carrier.browser : undefined
+    73	  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-browser.copy')
+    74	  ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserDefinition(t), keepMounted: desktop !== undefined }), 'ui-sidebar-browser.type')
+    75	  const installFrames = (scope: Context, factory: (sessionId: BrowserBodyProps['sessionId']) => BrowserPageFactory): void => {
+    76	    const controllers = new Map<BrowserBodyProps['sessionId'], BrowserInjected>()
+    77	    scope.effect(() => async () => {
+    78	      const pending = [...controllers.values()].map(controller => controller.dispose())
+    79	      controllers.clear()
+    80	      await Promise.all(pending)
+    81	    }, 'ui-sidebar-browser.frames')
+    82	    scope.effect(() => scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
+    83	      name: 'sidebar.right.pane.tab', key: BROWSER_ID, locale: namespace, store,
+    84	      inject: (sessionId, actions) => {
+    85	        const existing = controllers.get(sessionId)
+    86	        if (existing !== undefined) {
+    87	          existing.rebind(actions)
+    88	          return existing
+    89	        }
+    90	        const controller = createBrowserControllers(actions, factory(sessionId), tabId =>
+    91	          openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
+    92	        controllers.set(sessionId, controller)
+    93	        return controller
+    94	      },
+    95	    }, BrowserBody)), 'ui-sidebar-browser.body')
+    96	  }
+    97	  if (desktop === undefined) installFrames(ctx, () => createIframePage)
+    98	  else ctx.inject(['workspaces'], (scope) => {
+    99	    installFrames(scope, sessionId => options => createElectronPage(options, desktop,
+   100	      signal => browserWorkspace(scope.workspaces.list, sessionId, signal)))
+   101	  })
+   102	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+   103	    name: 'sidebar.right.pane.tab.title', key: BROWSER_ID, store,
+   104	  }, BrowserTitle)), 'ui-sidebar-browser.title')
+   105	}
+===== packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx =====
+     1	/**
+     2	 * The guide tab's body: a chain host, and the guide it falls back to.
+     3	 *
+     4	 * The chain is the replacement seam. A product with its own idea of what an
+     5	 * empty sidebar should say registers into `sidebar.right.tab.guide`, and its entry
+     6	 * takes the whole body; with no entry, or with every entry declining, the guide
+     7	 * below renders. The shipped guide is the owner's fallback rather than a chain
+     8	 * entry of its own, so there is always exactly one body and the shipped one
+     9	 * cannot be outvoted by accident.
+    10	 *
+    11	 * The shipped guide is a muted compass over the pinned entry capsules every
+    12	 * registered type contributed, centred in the body (scrolling from the top when
+    13	 * taller than the pane), with no heading, as a browser start page shows its
+    14	 * doors without a caption. While at most four
+    15	 * capsules are visible, a capsule with a description shows it under the title;
+    16	 * a longer list drops every description to stay light. A More card follows
+    17	 * while `sidebar.right.tab.guide.actions` has registrations.
+    18	 * Picking one opens that type as a page
+    19	 * in this tab's place, so the guide is a doorway rather than a page that stays
+    20	 * open.
+    21	 */
+    22	import { useState } from 'react'
+    23	import { Menu, ShortcutKeys } from '@deepseek-ai/dsh-client-ui-primitives'
+    24	import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+    25	import type { ReactNode } from 'react'
+    26	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+    27	import type {
+    28	  ChainRenderOpts, HookContextOf, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime,
+    29	} from '@deepseek-ai/dsh-client-ui-slots'
+    30	import type { SidebarRightGuideActionsOwnerProps } from '../../contract/slots.ts'
+    31	import type { SidebarRightGuideBox } from '../../tab-registry.ts'
+    32	import { CompassGlyph, CubeGlyph } from './GuideTitle.tsx'
+    33	import { GuideMoreIcon } from './GuideMoreIcon.tsx'
+    34	import { FIXED_GUIDE_KIND, guideEntryId } from './guide-pins.ts'
+    35	import css from './GuideBody.module.css'
+    36	
+    37	/** What the guide body needs from its host beyond the framework shares. */
+    38	export interface GuideInjected {
+    39	  /** The registry's guide entries in `order`; observable, so a type registering later appears. */
+    40	  readonly hooks: {
+    41	    readonly shortcuts: ObservableSnapshot<readonly ShortcutCatalogEntry[]>
+    42	    readonly guideEntries: ObservableSnapshot<readonly SidebarRightGuideBox[]>
+    43	    /** Unpinned `kind:id` card ids held in memory until plugin reload. */
+    44	    readonly entryPins: ObservableSnapshot<readonly string[]>
+    45	    /** Whether `sidebar.right.tab.guide.actions` has registrations. */
+    46	    readonly entryActions: ObservableSnapshot<boolean>
+    47	  }
+    48	  /**
+    49	   * Show or unpin one guide card; cards of kind `files` are ignored.
+    50	   * @param id - `kind:id` card id.
+    51	   * @param pinned - Whether the card shows on the guide.
+    52	   */
+    53	  readonly setPinned: (id: string, pinned: boolean) => void
+    54	}
+    55	
+    56	/** The guide body's composed props: the tab it draws, its chain child, and the entries. */
+    57	export type GuideBodyProps =
+    58	  & PropsRuntime<'sidebar.right.pane.tab'>
+    59	  & PropsRenderSlots<'sidebar.right.tab.guide' | 'sidebar.right.tab.guide.entry' | 'sidebar.right.tab.guide.actions'>
+    60	  & InjectFace<GuideInjected> & PropsLocale<'sidebarRight'>
+    61	
+    62	/** Entry count past which the guide drops the capsules' descriptions to stay light. */
+    63	const MAX_DESCRIBED_ENTRIES = 4
+    64	
+    65	/** One entry capsule: the contributing type's glyph and title, and its description while the guide is short. */
+    66	function EntryBox({ entry, described, onPick, shortcut }: {
+    67	  shortcut: ShortcutCatalogEntry | undefined
+    68	  entry: SidebarRightGuideBox
+    69	  described: boolean
+    70	  onPick: (entry: SidebarRightGuideBox) => void
+    71	}): ReactNode {
+    72	  const Icon = entry.icon ?? CubeGlyph
+    73	  const description = described ? entry.description?.() : undefined
+    74	  return (
+    75	    <button
+    76	      type="button"
+    77	      className={css.entry}
+    78	      data-sidebar-right-guide-entry={entry.kind}
+    79	      aria-keyshortcuts={shortcut?.aria}
+    80	      onClick={() => { onPick(entry) }}
+    81	    >
+    82	      {/* The glyph rides the capsule's height: 22 beside a bare title, 26 beside two lines. */}
+    83	      <span className={css.entryIcon}>
+    84	        <Icon size={description === undefined ? 22 : 26} className={entry.icon === undefined ? css.placeholderInk : undefined} />
+    85	      </span>
+    86	      <span className={css.entryText}>
+    87	        <span className={css.entryTitle}>{entry.title()}</span>
+    88	        {description !== undefined && <span className={css.entryDescription}>{description}</span>}
+    89	      </span>
+    90	      {shortcut !== undefined && shortcut.keys.length > 0 && <ShortcutKeys keys={shortcut.keys} />}
+    91	    </button>
+    92	  )
+    93	}
+    94	
+    95	type GuideMoreMenuProps =
+    96	  Omit<SidebarRightGuideActionsOwnerProps, 'onDismiss'>
+    97	  & Pick<GuideBodyProps, 'renderSlot'>
+    98	  & { readonly label: string }
+    99	
+   100	/** The guide's More card; its menu rows come from `sidebar.right.tab.guide.actions` and span at least the card width. */
+   101	function GuideMoreMenu({ label, entries, onOpen, onPinnedChange, renderSlot }: GuideMoreMenuProps): ReactNode {
+   102	  const [open, setOpen] = useState(false)
+   103	  const onDismiss = (): void => { setOpen(false) }
+   104	  return (
+   105	    <Menu open={open} onClose={onDismiss} portal autoFocus minWidthFromAnchor align="end"
+   106	      className={css.moreAnchor} listClassName={css.moreMenu}
+   107	      anchor={(
+   108	        <button type="button" className={css.entry} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+   109	          onClick={() => { setOpen(value => !value) }}>
+   110	          <span className={css.entryIcon}><GuideMoreIcon /></span>
+   111	          <span className={css.entryText}><span className={css.entryTitle}>{label}</span></span>
+   112	        </button>
+   113	      )}>
+   114	      {renderSlot('sidebar.right.tab.guide.actions', { entries, onOpen, onPinnedChange, onDismiss })}
+   115	    </Menu>
+   116	  )
+   117	}
+   118	
+   119	/** The shipped guide: the tab's own compass over the doors out of the column. */
+   120	function ShippedGuide({ children }: { children: ReactNode }): ReactNode {
+   121	  return (
+   122	    <div className={css.guide} data-sidebar-right-guide>
+   123	      <span className={css.hero} aria-hidden="true"><CompassGlyph size={56} /></span>
+   124	      {children}
+   125	    </div>
+   126	  )
+   127	}
+   128	
+   129	/** The guide tab's body, replaceable through its chain child. */
+   130	export function GuideBody({
+   131	  useTabInfo, useGuideEntries, renderSlot, renderSlotChain, useShortcuts, useEntryPins, useEntryActions, setPinned, t,
+   132	}: GuideBodyProps): ReactNode {
+   133	  const shortcuts = useShortcuts(entries => entries)
+   134	  const { tab } = useTabInfo()
+   135	  const entries = useGuideEntries(entries => entries)
+   136	  const unpinned = useEntryPins(ids => ids)
+   137	  const hasEntryActions = useEntryActions(registered => registered)
+   138	  // A new page replaces the guide; a page already in its pane is revealed, and the guide then closes itself.
+   139	  const open = (kind: string): void => {
+   140	    tab.actions.openTab(kind, { replaceTab: true })
+   141	    tab.actions.close()
+   142	  }
+   143	  const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+   144	  const options = {
+   145	    hookContext: useTabInfo,
+   146	    fallback: (
+   147	      <ShippedGuide>{visibleEntries.map((entry) => {
+   148	        const described = visibleEntries.length <= MAX_DESCRIBED_ENTRIES
+   149	        const description = described ? entry.description?.() : undefined
+   150	        return <div key={JSON.stringify([entry.providerId, entry.id])} className={css.entryCell}>
+   151	          {renderSlot('sidebar.right.tab.guide.entry', {
+   152	            entryId: entry.id, kind: entry.kind, title: entry.title(),
+   153	            ...description === undefined ? {} : { description },
+   154	          }, {
+   155	            entryKey: entry.providerId, hookContext: useTabInfo,
+   156	            fallback: <EntryBox entry={entry} described={described} shortcut={shortcuts.find(shortcut => shortcut.id === entry.commandId)}
+   157	              onPick={(selected) => { open(selected.kind) }} />,
+   158	          })}
+   159	        </div>
+   160	      })}
+   161	      {hasEntryActions && (
+   162	        <GuideMoreMenu
+   163	          label={t('tab.guide.more')}
+   164	          entries={entries.filter(entry => entry.kind !== FIXED_GUIDE_KIND)
+   165	            .map(entry => ({ id: guideEntryId(entry), label: entry.title(), pinned: !unpinned.includes(guideEntryId(entry)) }))}
+   166	          onOpen={(id) => {
+   167	            const entry = entries.find(candidate => guideEntryId(candidate) === id)
+   168	            if (entry !== undefined) open(entry.kind)
+   169	          }}
+   170	          onPinnedChange={setPinned}
+   171	          renderSlot={renderSlot}
+   172	        />
+   173	      )}
+   174	      </ShippedGuide>
+   175	    ),
+   176	  } satisfies ChainRenderOpts & { hookContext: HookContextOf<'sidebar.right.tab.guide'> }
+   177	  return renderSlotChain('sidebar.right.tab.guide', {}, options)
+   178	}
+===== packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css =====
+     1	/* The guide body's own sheet: its domain owns these rules, so the shell's
+     2	   stylesheet does not carry them. Tokens only. */
+     3	
+     4	/* The capsules form one centred column at the column's own 14px gap, lifted
+     5	   above the body's middle by the spacer below. The guide fills the tab body,
+     6	   which clips, and scrolls itself; `safe` centring starts a guide taller than
+     7	   the pane at its top so every capsule stays reachable. The block padding
+     8	   keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+     9	.guide {
+    10	  --dsl-guide-entry-radius: var(--dsw-radius-xl);
+    11	  display: flex;
+    12	  flex: 1 1 auto;
+    13	  flex-direction: column;
+    14	  gap: 14px;
+    15	  align-items: center;
+    16	  justify-content: safe center;
+    17	  box-sizing: border-box;
+    18	  padding: 14px 24px;
+    19	  overflow-y: auto;
+    20	}
+    21	
+    22	/* The lift, as a share of the pane's height (a column flex basis resolves
+    23	   against it): the centred column rises 5% of the pane, and a short pane
+    24	   gives it up before the column overflows. */
+    25	.guide::after {
+    26	  content: '';
+    27	  flex: 0 1 10%;
+    28	}
+    29	
+    30	/* The guide tab's own compass above the capsules, at 56px on watermark ink —
+    31	   not a control. The ink uses the pure-gray guide-hero token
+    32	   because the label aliases all ride the bluish ramp, whose cast shows at
+    33	   this size. Its margin over the column's gap holds the first capsule 30px
+    34	   below it; the capsules keep the bare gap between them. */
+    35	.hero {
+    36	  display: flex;
+    37	  margin-bottom: 16px;
+    38	  color: var(--dsw-specific-guide-hero);
+    39	}
+    40	
+    41	/* A filled pill, 380px wide by default, its icon and text anchored at the
+    42	   left inset; `max-width: 100%` shrinks it inside the column's own 24px
+    43	   insets, so a narrow pane still keeps that gutter. The 56px minimum is the
+    44	   title-only height; a capsule with a description grows on its vertical
+    45	   padding. Long text ellipsizes inside rather than widening it. */
+    46	.entry {
+    47	  display: flex;
+    48	  gap: 14px;
+    49	  align-items: center;
+    50	  box-sizing: border-box;
+    51	  width: 380px;
+    52	  max-width: 100%;
+    53	  min-height: 56px;
+    54	  padding: 14px 20px;
+    55	  color: var(--dsw-alias-label-primary);
+    56	  font: inherit;
+    57	  text-align: left;
+    58	  background: var(--dsw-alias-bg-layer-1);
+    59	  border: 0.5px solid var(--dsw-alias-border-l3);
+    60	  border-radius: var(--dsl-guide-entry-radius);
+    61	  cursor: pointer;
+    62	}
+    63	
+    64	@media (hover: hover) {
+    65	  .entry:hover {
+    66	    background: var(--dsw-alias-interactive-bg-hover);
+    67	  }
+    68	}
+    69	
+    70	/* A fixed 26px box — the described glyph's size — so an entry's glyph sits
+    71	   centred and every capsule's words start at the same left edge while glyph
+    72	   sizes differ. */
+    73	.entryIcon {
+    74	  display: flex;
+    75	  flex: none;
+    76	  align-items: center;
+    77	  justify-content: center;
+    78	  width: 26px;
+    79	  height: 26px;
+    80	  color: var(--dsw-alias-label-secondary);
+    81	}
+    82	
+    83	/* The capsule's placeholder cube on ink one step quieter than a registered
+    84	   glyph's, marking the unclaimed slot. */
+    85	.placeholderInk {
+    86	  color: var(--dsw-alias-label-tertiary);
+    87	}
+    88	
+    89	/* The capsule's words in one column beside the glyph: the title, and the
+    90	   description while the guide shows one. */
+    91	.entryText {
+    92	  display: flex;
+    93	  flex: 1;
+    94	  flex-direction: column;
+    95	  gap: 3px;
+    96	  min-width: 0;
+    97	}
+    98	
+    99	.entryTitle {
+   100	  overflow: hidden;
+   101	  font-size: 14px;
+   102	  line-height: 1.4;
+   103	  white-space: nowrap;
+   104	  text-overflow: ellipsis;
+   105	}
+   106	
+   107	/* One line under the title on the quieter ink; it ellipsizes like the title. */
+   108	.entryDescription {
+   109	  overflow: hidden;
+   110	  color: var(--dsw-alias-label-tertiary);
+   111	  font-size: 11px;
+   112	  line-height: 1.4;
+   113	  white-space: nowrap;
+   114	  text-overflow: ellipsis;
+   115	}
+   116	
+   117	/* The chip title's compass, beside the label the strip lays out; the glyph
+   118	   draws on currentColor, so this ink is the chip rendering's own. */
+   119	.titleIcon {
+   120	  flex: none;
+   121	  color: var(--dsw-alias-label-tertiary);
+   122	}
+   123	
+   124	.entryCell { width: 380px; max-width: 100%; }
+   125	
+   126	/* The More card keeps the capsule width inside the menu's anchor wrapper. */
+   127	.moreAnchor { display: flex; width: 380px; max-width: 100%; }
+   128	
+   129	.moreAnchor .entry[aria-expanded='true'] { background: var(--dsw-alias-interactive-bg-hover); }
+   130	
+   131	.moreMenu { width: max-content; max-width: min(480px, calc(100vw - 24px)); }
+===== packages/client/ui-sidebar-terminal/src/client/terminal.tsx =====
+     1	/** Sidebar terminal screen and connection recovery. */
+     2	import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+     3	import { Terminal } from '@xterm/xterm'
+     4	import { FitAddon } from '@xterm/addon-fit'
+     5	import { Button, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     6	import type { TerminalViewState, TerminalView } from '@deepseek-ai/dsh-api-terminal-controller/client'
+     7	import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+     8	import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
+     9	import type { TerminalBodyInjected } from './face.ts'
+    10	import type {} from './locales.ts'
+    11	import '@xterm/xterm/css/xterm.css'
+    12	import css from './terminal.module.css'
+    13	import { TerminalTheme } from './terminal-theme.ts'
+    14	import { observeTerminalCursor } from './terminal-cursor.ts'
+    15	
+    16	/** Standard sidebar owner share plus terminal model and localized copy. */
+    17	export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>
+    18	
+    19	/**
+    20	 * Render the retained terminal with the application theme.
+    21	 * @param props - sidebar occurrence, model lookup and translated copy.
+    22	 * @returns the terminal screen and any pending or exceptional state.
+    23	 */
+    24	export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, t }: TerminalBodyProps): ReactNode {
+    25	  const { tab } = useTabInfo()
+    26	  const theme = useTheme(value => value)
+    27	  const model = view(tab.id)
+    28	  const state = useTerminal(tab.id)
+    29	  useEffect(() => model.mount(), [model])
+    30	  if (state === undefined) return null
+    31	  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    32	    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    33	    onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+    34	    {t('new')}
+    35	  </Button>
+    36	  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    37	    <div className={css.empty}>
+    38	      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    39	        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+    40	        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    41	      </svg>
+    42	      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+    43	      {newTerminal}
+    44	    </div>
+    45	  </section>
+    46	  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+    47	  let status: string | undefined
+    48	  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+    49	  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+    50	  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+    51	  else if (state.info?.state === 'failed') status = t('unavailable')
+    52	  else if (state.phase === 'closed') status = t('closed')
+    53	  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+    54	  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+    55	  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+    56	  return (
+    57	    <section className={css.root} data-sidebar-terminal>
+    58	      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+    59	        {status}
+    60	        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+    61	        {retry && (state.info === undefined
+    62	          ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+    63	          : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+    64	        {ended && newTerminal}
+    65	      </div>}
+    66	      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+    67	      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    68	    </section>
+    69	  )
+    70	}
+    71	
+    72	/**
+    73	 * xterm.js reports the person's input and terminal-protocol replies through the same data event, so input that
+    74	 * follows a person's gesture within this window counts as typed; IME commits arrive in a later task. Scrolling is
+    75	 * not a gesture: xterm turns the wheel into arrow keys on the alternate screen, and reading must not take over.
+    76	 */
+    77	const TYPED_INPUT_WINDOW_MS = 250
+    78	const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'mousedown', 'touchstart'] as const
+    79	/** Focus-in and focus-out reports (DECSET 1004) that xterm.js sends when a click focuses the screen. */
+    80	const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
+    81	
+    82	/* oxlint-disable typescript/no-non-null-assertion -- React sets the DOM ref, then these effects initialize and use the emulator. */
+    83	function TerminalScreen({ state, model, visible, label, theme }: {
+    84	  state: TerminalViewState
+    85	  model: TerminalView
+    86	  visible: boolean
+    87	  label: string
+    88	  theme: ThemeSnapshot
+    89	}): ReactNode {
+    90	  const element = useRef<HTMLDivElement>(null)
+    91	  const terminal = useRef<Terminal>()
+    92	  const fit = useRef<FitAddon>()
+    93	  const colors = useRef<TerminalTheme>()
+    94	  const lastRevision = useRef(0)
+    95	  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)
+    96	  const fontSize = theme.fontSizes.terminal
+    97	  const current = useRef({ state, visible, fontFamily, fontSize })
+    98	  current.current = { state, visible, fontFamily, fontSize }
+    99	
+   100	  useLayoutEffect(() => {
+   101	    const node = element.current!
+   102	    const xterm = new Terminal({
+   103	      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,
+   104	      scrollback: current.current.state.environment?.scrollback ?? 0,
+   105	    })
+   106	    const addon = new FitAddon()
+   107	    xterm.loadAddon(addon)
+   108	    xterm.open(node)
+   109	    const palette = new TerminalTheme(xterm)
+   110	    colors.current = palette
+   111	    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)
+   112	    xterm.textarea?.setAttribute('aria-label', label)
+   113	    terminal.current = xterm
+   114	    fit.current = addon
+   115	    lastRevision.current = 0
+   116	    let gestureAt = Number.NEGATIVE_INFINITY
+   117	    const gesture = (): void => { gestureAt = performance.now() }
+   118	    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+   119	    const input = xterm.onData((data) => {
+   120	      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+   121	    })
+   122	    const measure = (): void => {
+   123	      if (!current.current.visible || !current.current.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return
+   124	      fitScreen(xterm, addon, current.current.state, model)
+   125	    }
+   126	    const observer = new ResizeObserver(measure)
+   127	    observer.observe(node)
+   128	    return () => {
+   129	      observer.disconnect()
+   130	      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
+   131	      input.dispose()
+   132	      cursor.dispose()
+   133	      palette.dispose()
+   134	      xterm.dispose()
+   135	      terminal.current = undefined
+   136	      fit.current = undefined
+   137	    }
+   138	  }, [model])
+   139	
+   140	  useLayoutEffect(() => {
+   141	    const style = getComputedStyle(element.current!)
+   142	    colors.current!.update(style.backgroundColor, style.color)
+   143	  }, [theme, model])
+   144	
+   145	  useLayoutEffect(() => {
+   146	    const xterm = terminal.current!
+   147	    if (xterm.options.fontFamily === fontFamily && xterm.options.fontSize === fontSize) return
+   148	    // xterm remeasures cells on option change; refit so the Host grid follows the new cell size.
+   149	    xterm.options.fontFamily = fontFamily
+   150	    xterm.options.fontSize = fontSize
+   151	    const { state: live, visible: shown } = current.current
+   152	    if (shown && live.writable && element.current!.clientWidth && element.current!.clientHeight) {
+   153	      fitScreen(xterm, fit.current!, live, model)
+   154	    }
+   155	  }, [fontFamily, fontSize, model])
+   156	
+   157	  useLayoutEffect(() => {
+   158	    const xterm = terminal.current!
+   159	    const render = state.render
+   160	    if (render === undefined || render.revision <= lastRevision.current) return
+   161	    lastRevision.current = render.revision
+   162	    if (render.frame.type === 'snapshot') {
+   163	      xterm.reset()
+   164	      xterm.resize(render.frame.info.cols, render.frame.info.rows)
+   165	    }
+   166	    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })
+   167	  }, [state.render, model])
+   168	
+   169	  useLayoutEffect(() => {
+   170	    const xterm = terminal.current!
+   171	    xterm.options.disableStdin = !state.writable
+   172	    if (visible && state.writable && element.current?.clientWidth && element.current.clientHeight) {
+   173	      fitScreen(xterm, fit.current!, state, model)
+   174	    } else if (state.info !== undefined && !state.writable) xterm.resize(state.info.cols, state.info.rows)
+   175	  }, [visible, state.writable, state.info?.cols, state.info?.rows, model])
+   176	  useEffect(() => {
+   177	    terminal.current!.textarea?.setAttribute('aria-label', label)
+   178	  }, [label])
+   179	  useEffect(() => { if (visible && state.writable) terminal.current!.focus() }, [visible, state.writable])
+   180	  return <div className={css.screen} ref={element} />
+   181	}
+   182	/* oxlint-enable typescript/no-non-null-assertion */
+   183	
+   184	/** Built-in terminal stack placed after the user's normalized list. */
+   185	const TERMINAL_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+   186	
+   187	function terminalFontFamily(list: string): string {
+   188	  return list === '' ? TERMINAL_FONT_STACK : `${list}, ${TERMINAL_FONT_STACK}`
+   189	}
+   190	
+   191	function fitScreen(xterm: Terminal, fit: FitAddon, state: TerminalViewState, model: TerminalView): void {
+   192	  const dimensions = fit.proposeDimensions()
+   193	  const environment = state.environment
+   194	  if (dimensions === undefined || environment === undefined) return
+   195	  const cols = Math.min(dimensions.cols, environment.maxCols)
+   196	  const rows = Math.min(dimensions.rows, environment.maxRows)
+   197	  if (cols < 2 || rows < 1) return
+   198	  xterm.resize(cols, rows)
+   199	  model.resize(cols, rows)
+   200	}
+===== packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx =====
+     1	/**
+     2	 * The Sidebar's seat in the frame, and the panel it draws.
+     3	 *
+     4	 * The frame owns the right column's geometry; this package owns one content
+     5	 * tree at the column width or spanning the viewport. A shown wide panel
+     6	 * retains its track in fullscreen, preserving the conversation width. Below
+     7	 * 768px fullscreen is derived from viewport width, without changing manual mode.
+     8	 *
+     9	 * Docked content stays mounted while collapsed, translated off the frame's right
+    10	 * edge, so opening and closing are one gesture in both presentations: a slide
+    11	 * from and to that edge. An item mounted by the opening, such as the first tab
+    12	 * of an empty column, starts at that edge, so it joins the slide. Normal
+    13	 * presentation moves the frame's tracks with the panel. A fullscreen opening
+    14	 * reserves its underlying track only after the panel covers the frame, without
+    15	 * animating those hidden columns.
+    16	 *
+    17	 * The panel has no header of its own: its two controls — presentation switch
+    18	 * and collapse — ride the docking kit's chrome seat at the end of the top-right
+    19	 * pane's tab strip, so the strip is the panel's whole top edge. The way back in
+    20	 * while collapsed is not here either: it is one button in the conversation
+    21	 * header (`ExpandButton.tsx`), because it exists only while this panel is
+    22	 * hidden. Floating panels remain in the same content tree; untransformed
+    23	 * ancestors let their fixed-position frames cross the column and conversation.
+    24	 *
+    25	 * Tab bodies do not live here. Each one is a registration under its type's kind,
+    26	 * dispatched through the keyed `sidebar.right.pane.tab` seat (and a live chip
+    27	 * title through `sidebar.right.pane.tab.title`), so a new tab type needs no edit
+    28	 * to this file. What a body receives beyond the record — navigation, lifetime
+    29	 * signal, actions — is read through the slot-owned useTabInfo hook. The Tab
+    30	 * domain follows each session's store commits, including sessions off screen.
+    31	 */
+    32	import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+    33	import type { CSSProperties, ReactNode, RefObject } from 'react'
+    34	import type { ContextMenuTarget } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+    35	import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+    36	import { IconPanelLeftOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+    37	import type {
+    38	  HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore,
+    39	} from '@deepseek-ai/dsh-client-ui-slots'
+    40	import type {} from '../contract/slots.ts'
+    41	import type { DockIntents, DockMode, DockSurfaceProps, FloatRect, TabId, TabRecord, TabRenderer } from '@deepseek-ai/dsh-client-ui-dockkit'
+    42	import { canSplit, dockPaneIds, DockLayout, findPaneContentTab } from '@deepseek-ai/dsh-client-ui-dockkit'
+    43	import type { HalvesFit, LayoutState, PaneId } from '@deepseek-ai/dsh-client-ui-dockkit'
+    44	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    45	import { GUIDE_KIND, isContentTab, pageAddress } from '../contract/seed.ts'
+    46	import { dockLabels } from '../labels.ts'
+    47	import type { SidebarRightFlash, SidebarRightOpenTabOptions } from '../service.ts'
+    48	import type { SidebarRightTabDefinition } from '../tab-registry.ts'
+    49	import type { createSidebarRightStore, SurfaceState } from '../stores.ts'
+    50	import { canCloseTab } from '../stores.ts'
+    51	import type { TabOccurrence } from '../tab-domain.ts'
+    52	import type { SidebarRightTabNavigation } from '../contract/slots.ts'
+    53	import type { TabHookContext } from '../tab-info.ts'
+    54	import { flashPane } from './flash.ts'
+    55	import css from './SidebarRight.module.css'
+    56	
+    57	/** The store share the seat receives. */
+    58	type Store = PropsStore<ReturnType<typeof createSidebarRightStore>>
+    59	
+    60	/** The child seats this component renders. */
+    61	type Children = PropsRenderSlots<'sidebar.right.pane.tab' | 'sidebar.right.pane.tab.title'>
+    62	
+    63	/** What the panel reports to the frame: drawn or not, and whether it wants a track. */
+    64	export interface SidebarRightPresentation {
+    65	  /** Whether the panel is drawn at all. */
+    66	  readonly shown: boolean
+    67	  /** Whether the drawn panel wants the conversation to make room for it. */
+    68	  readonly track: boolean
+    69	  /** Whether the panel fills the viewport, independently of its retained track. */
+    70	  readonly fullscreen: boolean
+    71	}
+    72	
+    73	/** What this package needs from its host beyond the framework shares. */
+    74	export interface SidebarRightInjected {
+    75	  /**
+    76	   * Report the panel's presentation to the frame.
+    77	   *
+    78	   * The frame sizes the track and places the resize handle; this only tells it
+    79	   * the composition of the facts this package owns, and is called whenever that
+    80	   * composition changes.
+    81	   */
+    82	  readonly syncPresentation: (presentation: SidebarRightPresentation) => void
+    83	  /**
+    84	   * Record this seat's room rule for `ctx.sidebarRight`'s splits, replacing its previous one.
+    85	   *
+    86	   * The docking kit measures its panes after it renders; the seat forwards each
+    87	   * reading, and the service applies it when it splits this seat's Session.
+    88	   * @param canSplitPane - whether two working halves of a docked pane would fit; unmeasured panes fit.
+    89	   */
+    90	  readonly measureRoom: (canSplitPane: (paneId: PaneId) => boolean) => void
+    91	  /**
+    92	   * Record whether the frame width this seat renders at presents an expanded panel fullscreen automatically.
+    93	   *
+    94	   * The fullscreen command reads the latest report: while it holds, the command
+    95	   * closes the panel instead of switching its recorded mode.
+    96	   * @param autoFullscreen - whether the frame is narrower than the automatic fullscreen width.
+    97	   */
+    98	  readonly reportAutoFullscreen: (autoFullscreen: boolean) => void
+    99	  /**
+   100	   * The navigation face's `openTab`, for the strip's add control: a new tab is
+   101	   * the guide opened by kind, through the same path as every other open.
+   102	   */
+   103	  readonly openTab: (kind: string, options?: SidebarRightOpenTabOptions) => void
+   104	  /** Close through the resource owner's cleanup handler. */
+   105	  readonly closeTab: (tabId: TabId) => void
+   106	  /** Split through the same controller as keyboard commands. */
+   107	  readonly splitPane: (paneId: PaneId) => void
+   108	  /** Toggle the dock panel using its current display mode. */
+   109	  readonly toggleFullscreen: () => void
+   110	  readonly hooks: {
+   111	    readonly contextMenuTarget: HostObservable<ContextMenuTarget | null>
+   112	    readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+   113	    readonly tabTypes: HostObservable<readonly SidebarRightTabDefinition[]>
+   114	    /** This Session's latest request to make the pane holding a revealed tab glow. */
+   115	    readonly flash: HostObservable<SidebarRightFlash | undefined>
+   116	  }
+   117	  readonly keyedHooks: {
+   118	    readonly tabNavigation: (key: string) => HostObservable<SidebarRightTabNavigation>
+   119	  }
+   120	  /** Read a committed record's lifetime; never creates an occurrence. */
+   121	  readonly occurrence: (tab: Pick<TabRecord, 'id'>) => TabOccurrence
+   122	}
+   123	
+   124	/** The column seat's props: session scope, so the session arrives as a standard prop. */
+   125	export type RightbarSeatProps =
+   126	  & PropsRuntime<'rightbar.session'>
+   127	  & Children
+   128	  & Store
+   129	  & PropsLocale<'sidebarRight'>
+   130	  & InjectFace<SidebarRightInjected>
+   131	
+   132	/** Everything the panel needs, already bound to one session. */
+   133	interface PanelProps {
+   134	  readonly sessionId: SessionId
+   135	  readonly surface: SurfaceState
+   136	  readonly actions: Store['actions']
+   137	  readonly t: RightbarSeatProps['t']
+   138	  readonly renderSlot: Children['renderSlot']
+   139	  readonly openTab: SidebarRightInjected['openTab']
+   140	  readonly closeTab: SidebarRightInjected['closeTab']
+   141	  readonly getTabTriggerProps: NonNullable<DockSurfaceProps['getTabTriggerProps']>
+   142	  readonly tabMenuOpen: boolean
+   143	  readonly splitPane: SidebarRightInjected['splitPane']
+   144	  readonly toggleFullscreen: SidebarRightInjected['toggleFullscreen']
+   145	  readonly shortcuts: readonly ShortcutCatalogEntry[]
+   146	  readonly useTabTypes: RightbarSeatProps['useTabTypes']
+   147	  readonly useTabNavigation: RightbarSeatProps['useTabNavigation']
+   148	  readonly useStore: Store['useStore']
+   149	  readonly useFlash: RightbarSeatProps['useFlash']
+   150	  readonly occurrence: SidebarRightInjected['occurrence']
+   151	  readonly fullscreen: boolean
+   152	  readonly autoFullscreen: boolean
+   153	  readonly active: boolean
+   154	  readonly retainTab: RightbarSeatProps['retainTab']
+   155	  /** Receives the kit's room-rule readings for the service's `split`. */
+   156	  readonly reportRoom: (fits: ReadonlyMap<PaneId, HalvesFit>) => void
+   157	}
+   158	
+   159	/** The guide tab one pane holds, if any: a pane holds at most one. */
+   160	function guideIn(layout: LayoutState, paneId: PaneId): TabId | undefined {
+   161	  return findPaneContentTab(layout, paneId, pageAddress(GUIDE_KIND), GUIDE_KIND)
+   162	}
+   163	
+   164	/**
+   165	 * Build the kit's intent face for one session out of the store's actions.
+   166	 * @param sessionId - the session the seat draws; every action is bound to it.
+   167	 * @param actions - the seat's bound store actions.
+   168	 * @param openTab - the navigation face's `openTab`, which the strip's add control asks for a guide through.
+   169	 * @returns the intents the kit reports gestures to.
+   170	 */
+   171	export function intentsFor(sessionId: SessionId, actions: Store['actions'], openTab: PanelProps['openTab'], closeTab?: PanelProps['closeTab'], splitPane?: PanelProps['splitPane']): DockIntents {
+   172	  return {
+   173	    focusTab: (tabId) => { actions.focusTab(sessionId, tabId) },
+   174	    focusPane: (paneId) => { actions.focusPane(sessionId, paneId) },
+   175	    splitPane: splitPane ?? ((paneId) => { actions.splitPane(sessionId, paneId) }),
+   176	    // The guide is unique per pane: the control is drawn only while its pane
+   177	    // holds none (`canAddTab` below) and asks for one there without regard to
+   178	    // guides in other panes; the store settles the open on a guide the pane
+   179	    // already holds, so the ask is idempotent all the same.
+   180	    addTab: (paneId) => { openTab(GUIDE_KIND, { paneId, revealIfOpened: false }) },
+   181	    closeTab: closeTab ?? ((tabId) => { actions.closeTab(sessionId, tabId) }),
+   182	    duplicateTab: (tabId) => { actions.duplicateTab(sessionId, tabId) },
+   183	    floatTab: (tabId, rect?: FloatRect) => { actions.floatTab(sessionId, tabId, rect) },
+   184	    unfloatPane: (paneId) => { actions.unfloatPane(sessionId, paneId) },
+   185	    placeTab: (tabId, toPaneId, index) => { actions.placeTab(sessionId, tabId, toPaneId, index) },
+   186	    dropTab: (tabId, paneId, zone) => { actions.dropTab(sessionId, tabId, paneId, zone) },
+   187	    moveFloat: (paneId, x, y) => { actions.moveFloat(sessionId, paneId, x, y) },
+   188	    resizeFloat: (paneId, rect) => { actions.resizeFloat(sessionId, paneId, rect) },
+   189	    resizeSplit: (splitId, sizes) => { actions.resizeSplit(sessionId, splitId, sizes) },
+   190	  }
+   191	}
+   192	
+   193	function retainsBody(tab: TabRecord, definition: SidebarRightTabDefinition | undefined): boolean {
+   194	  return definition !== undefined && (definition.keepMounted === true || isContentTab(tab))
+   195	}
+   196	
+   197	/** One tab's slot dispatch: which seat, and what to render when no type registered. */
+   198	interface TabSlotProps extends Pick<PanelProps, 'renderSlot' | 'occurrence' | 'useTabTypes' | 'useTabNavigation' | 'useStore' | 'fullscreen' | 'active' | 'retainTab' | 'shortcuts'> {
+   199	  readonly tab: TabRecord
+   200	  readonly seat: 'sidebar.right.pane.tab' | 'sidebar.right.pane.tab.title'
+   201	  readonly fallback: ReactNode
+   202	}
+   203	
+   204	/**
+   205	 * Dispatch one tab's body or title with stable framework hooks and record lifetime.
+   206	 */
+   207	function TabSlot({
+   208	  renderSlot, occurrence, useTabTypes, useTabNavigation, useStore, fullscreen, shortcuts, active, retainTab, tab, seat, fallback,
+   209	}: TabSlotProps): ReactNode {
+   210	  const { id, signal, tabActions } = occurrence(tab)
+   211	  const definition = useTabTypes(types => types.find(definition => definition.kind === tab.kind))
+   212	  const retained = seat === 'sidebar.right.pane.tab' && retainsBody(tab, definition)
+   213	  useLayoutEffect(() => retained ? retainTab(tab.id, signal) : undefined, [retained, retainTab, tab.id, signal])
+   214	  const hookContext = useMemo((): TabHookContext => ({
+   215	    tabId: tab.id,
+   216	    shortcuts,
+   217	    title: seat === 'sidebar.right.pane.tab.title',
+   218	    fullscreen,
+   219	    active,
+   220	    signal,
+   221	    actions: tabActions,
+   222	    useStore,
+   223	    useTabNavigation,
+   224	  }), [tab.id, seat, fullscreen, active, signal, tabActions, useStore, useTabNavigation, shortcuts])
+   225	  const content = renderSlot(seat, {}, { entryKey: definition?.id ?? tab.kind, fallback, hookContext })
+   226	  return seat === 'sidebar.right.pane.tab.title'
+   227	    ? <span key={id} className={css.tabTitle} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</span>
+   228	    : <div key={id} className={css.tabBody} data-sidebar-right-tab={tab.id} data-sidebar-right-occurrence={id}>{content}</div>
+   229	}
+   230	
+   231	/**
+   232	 * Dispatch a tab's body to its registered type.
+   233	 *
+   234	 * A kind with no registrant is a real state, not a defect: a session log can
+   235	 * carry a tab whose type shipped in a plugin that is no longer mounted. Saying so
+   236	 * is better than an empty pane.
+   237	 */
+   238	function bodiesFor(panel: PanelProps): TabRenderer {
+   239	  const { t, ...rest } = panel
+   240	  // Slot dispatch selects a type; the record key separates bodies of that type.
+   241	  return tab => (
+   242	    <TabSlot
+   243	      key={tab.id}
+   244	      {...rest}
+   245	      tab={tab}
+   246	      seat="sidebar.right.pane.tab"
+   247	      fallback={<p className={css.unavailable} data-sidebar-right-unavailable>{t('tab.unavailable')}</p>}
+   248	    />
+   249	  )
+   250	}
+   251	
+   252	/** Dispatch a tab's title to its registered type; without one the chip shows the title captured at open time. */
+   253	function titlesFor(panel: PanelProps): TabRenderer {
+   254	  return tab => <TabSlot key={tab.id} {...panel} tab={tab} seat="sidebar.right.pane.tab.title" fallback={tab.title} />
+   255	}
+   256	
+   257	/** Expand-to-viewport glyph from the shared product artwork. */
+   258	function FullscreenGlyph(): ReactNode {
+   259	  return (
+   260	    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+   261	      <path d="M2.33203 10.4054V13.1681C2.33229 13.444 2.55605 13.6681 2.83203 13.6681H5.49512V14.6681H2.83203C2.00376 14.6681 1.33229 13.9963 1.33203 13.1681V10.4054H2.33203ZM14.6689 13.1681C14.6687 13.996 13.9968 14.6676 13.1689 14.6681H10.4951V13.6681H13.1689C13.4445 13.6676 13.6687 13.4437 13.6689 13.1681V10.4054H14.6689V13.1681ZM13.1689 1.33118C13.9969 1.33163 14.6688 2.00315 14.6689 2.83118V5.4054H13.6689V2.83118C13.6688 2.55544 13.4446 2.33162 13.1689 2.33118H10.4951V1.33118H13.1689ZM5.49512 2.33118H2.83203C2.55598 2.33118 2.33218 2.55516 2.33203 2.83118V5.4054H1.33203V2.83118C1.33218 2.00288 2.00369 1.33118 2.83203 1.33118H5.49512V2.33118Z" fill="currentColor" />
+   262	    </svg>
+   263	  )
+   264	}
+   265	
+   266	/** Restore-from-fullscreen glyph from the shared product artwork. */
+   267	function ExitFullscreenGlyph(): ReactNode {
+   268	  return (
+   269	    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+   270	      <path d="M9 2.5V6C9 6.26522 9.10536 6.51957 9.29289 6.70711C9.48043 6.89464 9.73478 7 10 7H13.5" stroke="currentColor" />
+   271	      <path d="M7 13.5V10C7 9.73478 6.89464 9.48043 6.70711 9.29289C6.51957 9.10536 6.26522 9 6 9H2.5" stroke="currentColor" />
+   272	    </svg>
+   273	  )
+   274	}
+   275	
+   276	/** The panel's two controls, placed by the kit at the top-right pane's strip end. */
+   277	function PanelChrome({ sessionId, fullscreen, actions, t, shortcuts, toggleFullscreen }: Pick<PanelProps, 'sessionId' | 'actions' | 't' | 'fullscreen' | 'shortcuts' | 'toggleFullscreen'>): ReactNode {
+   278	  const next: DockMode = fullscreen ? 'push' : 'fullscreen'
+   279	  const modeLabel = fullscreen ? t('chrome.exitFullscreen') : t('chrome.toFullscreen')
+   280	  const mode = shortcuts.find(entry => entry.id === 'pane.fullscreen.toggle')
+   281	  const toggle = shortcuts.find(entry => entry.id === 'sidebar.right.toggle')
+   282	  return (
+   283	    <>
+   284	      <Tooltip label={modeLabel} shortcutKeys={mode?.keys} side="bottom" delayMs={500}>
+   285	        <button
+   286	          type="button"
+   287	          className={css.iconButton}
+   288	          aria-label={modeLabel}
+   289	          aria-keyshortcuts={mode?.aria}
+   290	          data-sidebar-right-mode={next}
+   291	          onClick={toggleFullscreen}
+   292	        >
+   293	          {fullscreen ? <ExitFullscreenGlyph /> : <FullscreenGlyph />}
+   294	        </button>
+   295	      </Tooltip>
+   296	      <Tooltip label={t('chrome.collapse')} shortcutKeys={toggle?.keys} side="bottom" delayMs={500}>
+   297	        <button
+   298	          type="button"
+   299	          className={css.iconButton}
+   300	          aria-label={t('chrome.collapseAria')}
+   301	          aria-keyshortcuts={toggle?.aria}
+   302	          data-sidebar-right-toggle
+   303	          onClick={() => { actions.toggleExpanded(sessionId) }}
+   304	        >
+   305	          <IconPanelLeftOutlineRegular className={css.collapseGlyph} />
+   306	        </button>
+   307	      </Tooltip>
+   308	    </>
+   309	  )
+   310	}
+   311	
+   312	/**
+   313	 * The panel: the docked surface with the two controls in its top-right strip,
+   314	 * anchored to the frame's right edge and slid off it while collapsed.
+   315	 */
+   316	function SidebarPanel(panel: PanelProps & { width: number; panelRef: RefObject<HTMLDivElement> }): ReactNode {
+   317	  const { sessionId, surface, actions, t, openTab, width, reportRoom, fullscreen, panelRef } = panel
+   318	  const { expanded } = surface.layout
+   319	  const types = panel.useTabTypes(value => value)
+   320	  const flash = panel.useFlash(value => value)
+   321	  // Each request plays at most once, and only on screen: the request current
+   322	  // when the panel mounts, or one arriving while its Session is hidden, is
+   323	  // already past. Hiding the Session ends a glow in progress.
+   324	  const played = useRef(flash?.serial)
+   325	  // The glow is DOM-only: the docking kit owns the pane elements it marks.
+   326	  useLayoutEffect(() => {
+   327	    if (flash === undefined || flash.serial === played.current) return undefined
+   328	    played.current = flash.serial
+   329	    return panel.active ? flashPane(panelRef.current, flash) : undefined
+   330	  }, [flash, panel.active, panelRef])
+   331	  // True from the render that opens the on-screen panel until a transition in
+   332	  // it ends, the panel closes, or it leaves the screen, which cancels the
+   333	  // slide; the stylesheet starts items mounted meanwhile at the closed position.
+   334	  const [opened, setOpened] = useState(expanded)
+   335	  const [opening, setOpening] = useState(false)
+   336	  if (opened !== expanded) {
+   337	    setOpened(expanded)
+   338	    setOpening(expanded && panel.active)
+   339	  } else if (opening && !panel.active) {
+   340	    setOpening(false)
+   341	  }
+   342	  return (
+   343	    <div
+   344	      ref={panelRef}
+   345	      className={css.panel}
+   346	      // Fullscreen is 1px wider than the viewport: the first column's divider,
+   347	      // which separates the panel from the conversation, sits past the window's
+   348	      // left edge where the frame clips it, and slides into view with the panel.
+   349	      style={{ '--dsh-sidebar-right-panel-width': fullscreen ? 'calc(100vw + 1px)' : `${width}px` } as CSSProperties}
+   350	      data-sidebar-right-session={sessionId}
+   351	      data-sidebar-right-panel={fullscreen ? 'fullscreen' : 'push'}
+   352	      data-sidebar-right-open={expanded || undefined}
+   353	      data-sidebar-right-opening={opening || undefined}
+   354	      onTransitionEnd={opening ? () => { setOpening(false) } : undefined}
+   355	      // Dockkit hides individual docked hosts; floating descendants remain accessible.
+   356	      aria-hidden={(!expanded && surface.layout.floats.length === 0) || undefined}
+   357	    >
+   358	      <div className={css.panelBody}>
+   359	        <DockLayout
+   360	          state={surface.layout}
+===== packages/client/ui-sidebar-right/src/client/stores.ts =====
+     1	/**
+     2	 * The store shell over the docking kit: one surface per session, held as plain
+     3	 * data so the kit's pure functions are the only thing that ever computes a
+     4	 * layout.
+     5	 *
+     6	 * Every action follows the same steps — mint the ids the intent needs, ask the
+     7	 * kit's planner what operations carry it out, let the settle planner keep every
+     8	 * pane populated, record it all as one history entry — and then assigns the
+     9	 * session's whole surface back in one go. Nothing here reaches into a draft to
+    10	 * edit a layout in place, which is what keeps the kit testable without a store
+    11	 * and keeps snapshot identity honest.
+    12	 *
+    13	 * The settle step is this product's rule, not the kit's: an intent never leaves
+    14	 * an expanded column with an empty pane — emptied side panes merge away, and an
+    15	 * empty root pane seeds the default page. A collapsed column may stand empty;
+    16	 * the seed waits for the expansion that would otherwise show nothing.
+    17	 *
+    18	 * A focus that changes nothing — a tab already active in its already-active
+    19	 * pane, a pane already active — plans nothing and records nothing, whoever
+    20	 * asks: the kit's chip click and `ctx.sidebarRight.focus` alike.
+    21	 *
+    22	 * So is page uniqueness: a pane holds at most one tab of each page kind (a tab
+    23	 * whose content is the kind's own page address — the guide, the explorer).
+    24	 * Opening a page into a pane that shows it focuses that tab, in that pane and
+    25	 * nowhere else, and a page dragged, dropped, or docked into such a pane merges
+    26	 * into the pane's own — the arriving tab closes and the pane's own is focused.
+    27	 * The kit plans none of this; it is decided here before its planners run.
+    28	 */
+    29	import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
+    30	import { clearSidebarLayout, readSidebarLayout, writeSidebarLayout } from './persistence.ts'
+    31	import type {
+    32	  DockMode, DockZone, FloatRect, History, LayoutOp, LayoutState, Mint, PaneId, PlannedTab, SplitId, TabId, TabRecord,
+    33	} from '@deepseek-ai/dsh-client-ui-dockkit'
+    34	import {
+    35	  activeDockPaneId, createInitialState, dockPaneIds, EMPTY_HISTORY, findContentTab, findPaneContentTab, findTabPane, getPane,
+    36	  planDropTab, planDuplicateTab, planFloatTab, planOpenContent, planPlaceTab, planResizeSplit, planSetExpanded,
+    37	  planSetMode, planSettle, planSplitPane, planUnfloatPane, record, replay, stepBack, stepForward,
+    38	} from '@deepseek-ai/dsh-client-ui-dockkit'
+    39	import { GUIDE_KIND, pageAddress, type SidebarRightSeed } from './contract/seed.ts'
+    40	import type { SidebarRightDestination } from './contract/slots.ts'
+    41	
+    42	/** One session's docking surface: the layout, its sequence, and the id counter. */
+    43	export interface SurfaceState {
+    44	  readonly layout: LayoutState
+    45	  readonly history: History
+    46	  /** How many ids this surface has minted; carried so replay stays reproducible. */
+    47	  readonly minted: number
+    48	}
+    49	
+    50	/**
+    51	 * Every session's surface, keyed by session id.
+    52	 *
+    53	 * Written mutable because an action receives this type as its draft; the
+    54	 * immutability that matters is behavioural — actions only ever assign a whole
+    55	 * new map, never reach into one.
+    56	 */
+    57	export interface SidebarRightState {
+    58	  bySession: Record<string, SurfaceState>
+    59	}
+    60	
+    61	/** A planner call, as the store needs it: state and a mint in, operations out. */
+    62	type SurfacePlan = (state: LayoutState, mint: Mint, makeTab: (id: TabId) => TabRecord) => readonly LayoutOp[]
+    63	
+    64	/**
+    65	 * Decide whether an explicit close may remove a tab.
+    66	 * @param surface - current surface.
+    67	 * @param tabId - tab requested for closing.
+    68	 * @returns false for a missing tab or the guide standing as the only docked tab.
+    69	 */
+    70	export function canCloseTab(surface: SurfaceState, tabId: TabId): boolean {
+    71	  const tab = surface.layout.tabs[tabId]
+    72	  return tab !== undefined && !(tab.kind === GUIDE_KIND && soleDockedTab(surface.layout, tabId))
+    73	}
+    74	
+    75	/** Build the currently selected default tab. */
+    76	function seedRecord(id: TabId, seed: () => SidebarRightSeed): TabRecord {
+    77	  const initial = seed()
+    78	  return { id, kind: initial.kind, title: initial.title, contentId: pageAddress(initial.kind) }
+    79	}
+    80	
+    81	/**
+    82	 * What the navigation controller asks the store to open, the address already
+    83	 * claimed. Placement is by `replaceTab` first, then `paneId`, then the active pane.
+    84	 */
+    85	export interface OpenContentIntent {
+    86	  readonly kind: string
+    87	  readonly contentId: string
+    88	  readonly title: string
+    89	  /** Land a new tab in this pane. */
+    90	  readonly paneId?: PaneId
+    91	  /** Split the target pane and put new content alone in the new pane. */
+    92	  readonly preferNewPane?: boolean
+    93	  /** Land new content in this tab's place and close it in the same entry; a reveal keeps it. See `SidebarRightPlacement.replaceTab`. */
+    94	  readonly replaceTab?: TabId
+    95	  /** Resource tabs reveal an existing identity by default; `false` permits duplicates. Pages always deduplicate within the target pane. */
+    96	  readonly revealIfOpened?: boolean
+    97	  /** Settle in this host instead, ignoring every placement field above; see `SidebarRightOpenResourceOptions.destination`. */
+    98	  readonly destination?: SidebarRightDestination
+    99	}
+   100	
+   101	/**
+   102	 * First tab showing (kind, contentId) in one host: docked panes in visual
+   103	 * order, or floating panels from the bottom of the stack.
+   104	 * @param state - current layout.
+   105	 * @param destination - the host searched.
+   106	 * @param contentId - the content identity.
+   107	 * @param kind - the claimed kind.
+   108	 * @returns the tab, or `undefined` when that host shows no such content.
+   109	 */
+   110	export function findHostContentTab(
+   111	  state: LayoutState, destination: SidebarRightDestination, contentId: string, kind: string,
+   112	): TabId | undefined {
+   113	  const panes = destination === 'sidebar' ? dockPaneIds(state) : state.floats
+   114	  for (const paneId of panes) {
+   115	    const found = findPaneContentTab(state, paneId, contentId, kind)
+   116	    if (found !== undefined) return found
+   117	  }
+   118	  return undefined
+   119	}
+   120	
+   121	/**
+   122	 * Plan an open into an explicit host: reveal the copy already there, else move
+   123	 * one copy from the other host, else open a new tab there. A move keeps the
+   124	 * tab record, so its occurrence survives the commit.
+   125	 * @param state - current layout.
+   126	 * @param mint - id source for a new tab or floating pane.
+   127	 * @param intent - the claimed content and its host.
+   128	 * @param destination - the host.
+   129	 * @returns the operations plus the tab they settle on.
+   130	 */
+   131	function planOpenIn(state: LayoutState, mint: Mint, intent: OpenContentIntent, destination: SidebarRightDestination): PlannedTab {
+   132	  const { kind, contentId, title } = intent
+   133	  const other = destination === 'sidebar' ? 'float' : 'sidebar'
+   134	  const here = findHostContentTab(state, destination, contentId, kind)
+   135	  const there = here === undefined ? findHostContentTab(state, other, contentId, kind) : undefined
+   136	  if (destination === 'sidebar') {
+   137	    const expand = planSetExpanded(state, true)
+   138	    if (here !== undefined) return { ops: [...expand, { type: 'focusTab', tabId: here }], tabId: here }
+   139	    const paneId = activeDockPaneId(state)
+   140	    if (there !== undefined) return { ops: [...expand, ...planUnfloatPane(state, findTabPane(state, there).id, paneId)], tabId: there }
+   141	    const opened = planOpenContent(state, mint, { kind, contentId, title, paneId, revealIfOpened: false })
+   142	    return { ops: [...expand, ...opened.ops], tabId: opened.tabId }
+   143	  }
+   144	  if (here !== undefined) return { ops: [{ type: 'focusTab', tabId: here }], tabId: here }
+   145	  if (there !== undefined) return { ops: planFloatTab(state, mint, there).ops, tabId: there }
+   146	  // A new floating tab passes through the default docked pane inside this one
+   147	  // entry, seated just after that pane's active tab so the pane's selection is
+   148	  // what it was once the tab leaves; no state between the two is ever committed.
+   149	  const paneId = activeDockPaneId(state)
+   150	  const pane = getPane(state, paneId)
+   151	  const index = pane.activeTabId === undefined ? 0 : pane.tabs.indexOf(pane.activeTabId) + 1
+   152	  const opened = planOpenContent(state, mint, { kind, contentId, title, paneId, index, revealIfOpened: false })
+   153	  return { ops: [...opened.ops, ...planFloatTab(state, mint, opened.tabId).ops], tabId: opened.tabId }
+   154	}
+   155	
+   156	/** A mint that counts, so the surface can carry its position forward. */
+   157	function counting(from: number): { mint: Mint; used: () => number } {
+   158	  let counter = from
+   159	  // The mint is where a string becomes a branded id: the prefix names the kind,
+   160	  // the counter keeps every id of this surface unique.
+   161	  const mint = ((prefix: string): string => {
+   162	    counter += 1
+   163	    return `${prefix}${counter}`
+   164	  }) as Mint
+   165	  return { mint, used: () => counter }
+   166	}
+   167	
+   168	/**
+   169	 * The surface a session starts with: collapsed, one pane, no tabs. The default
+   170	 * page is not seeded here — the settle rule seeds it when the column first
+   171	 * expands still empty, so a collapsed column never holds a page nobody asked
+   172	 * for, and an open into a fresh surface shows only what it opened.
+   173	 * @returns the initial surface.
+   174	 */
+   175	export function createSurface(): SurfaceState {
+   176	  const counter = counting(0)
+   177	  return {
+   178	    layout: createInitialState({ next: counter.mint }),
+   179	    history: EMPTY_HISTORY,
+   180	    minted: counter.used(),
+   181	  }
+   182	}
+   183	
+   184	/** The tab showing `kind`'s page in a pane, if any. */
+   185	function panePage(state: LayoutState, paneId: PaneId, kind: string): TabId | undefined {
+   186	  return findPaneContentTab(state, paneId, pageAddress(kind), kind)
+   187	}
+   188	
+   189	/**
+   190	 * The kind whose page a tab shows, or `undefined` for a resource tab. A pane
+   191	 * holds at most one page of each kind, so a page tab is never copied.
+   192	 */
+   193	function pageKind(state: LayoutState, tabId: TabId): string | undefined {
+   194	  const tab = state.tabs[tabId]
+   195	  return tab !== undefined && tab.contentId === pageAddress(tab.kind) ? tab.kind : undefined
+   196	}
+   197	
+   198	/**
+   199	 * Whether a tab stands alone on the docked surface: its pane is the sole docked
+   200	 * pane and holds nothing else. Floating panels do not count — they render
+   201	 * whether or not the column is expanded.
+   202	 * @param state - current layout.
+   203	 * @param tabId - the tab asked about.
+   204	 * @returns `true` for the docked surface's only tab.
+   205	 */
+   206	export function soleDockedTab(state: LayoutState, tabId: TabId): boolean {
+   207	  const pane = findTabPane(state, tabId)
+   208	  return pane.host === 'dock' && pane.tabs.length === 1 && dockPaneIds(state).length === 1
+   209	}
+   210	
+   211	/** Focus a tab: nothing to plan while it is its pane's active tab and its pane is the active one. */
+   212	function planFocusTab(state: LayoutState, tabId: TabId): readonly LayoutOp[] {
+   213	  const pane = findTabPane(state, tabId)
+   214	  return pane.activeTabId === tabId && state.activePaneId === pane.id ? [] : [{ type: 'focusTab', tabId }]
+   215	}
+   216	
+   217	/** Focus a pane: nothing to plan while it is the active one. */
+   218	function planFocusPane(state: LayoutState, paneId: PaneId): readonly LayoutOp[] {
+   219	  return state.activePaneId === paneId ? [] : [{ type: 'focusPane', paneId }]
+   220	}
+   221	
+   222	/**
+   223	 * Plan a tab's arrival in a docked pane: a page arriving where its kind's page
+   224	 * already shows merges into it, anything else plans as the kit does.
+   225	 * @param state - current layout.
+   226	 * @param tabId - the arriving tab.
+   227	 * @param toPaneId - the pane it arrives in.
+   228	 * @param otherwise - the kit's plan for the move.
+   229	 * @returns the operations.
+   230	 */
+   231	function arriving(state: LayoutState, tabId: TabId, toPaneId: PaneId, otherwise: () => readonly LayoutOp[]): readonly LayoutOp[] {
+   232	  const kind = pageKind(state, tabId)
+   233	  if (kind === undefined) return otherwise()
+   234	  const existing = panePage(state, toPaneId, kind)
+   235	  if (existing === undefined || existing === tabId) return otherwise()
+   236	  return [{ type: 'closeTab', tabId }, { type: 'focusTab', tabId: existing }]
+   237	}
+   238	
+   239	/**
+   240	 * Run one planner against a surface, settle what it left behind, and record the
+   241	 * whole intent as one history entry.
+   242	 * @param surface - the session's current surface.
+   243	 * @param plan - the kit planner to consult.
+   244	 * @param seed - the registered default page for an empty docked pane.
+   245	 * @returns the next surface, or the same one when the intent changes nothing.
+   246	 */
+   247	function advance(surface: SurfaceState, plan: SurfacePlan, seed: () => SidebarRightSeed): SurfaceState {
+   248	  const counter = counting(surface.minted)
+   249	  const makeTab = (id: TabId): TabRecord => seedRecord(id, seed)
+   250	  const planned = plan(surface.layout, counter.mint, makeTab)
+   251	  if (planned.length === 0) return surface
+   252	  // The settle planner reads the state the intent produces, so it is applied
+   253	  // to a scratch copy first; the record then applies both parts once. The
+   254	  // seed factory is withheld while the intent leaves the column collapsed:
+   255	  // an empty collapsed column stays empty until the expansion that shows it.
+   256	  const after = replay(surface.layout, planned)
+   257	  const settled = planSettle(after, counter.mint, after.expanded ? makeTab : undefined)
+   258	  const stepped = record(surface.history, surface.layout, [...planned, ...settled])
+   259	  return { layout: stepped.state, history: stepped.history, minted: counter.used() }
+   260	}
+   261	
+   262	/**
+   263	 * Replace one session's surface, leaving every other session by reference.
+   264	 *
+   265	 * A session with no surface yet gets its initial one even when the intent
+   266	 * changes nothing: materializing is itself the change.
+   267	 */
+   268	function seat(
+   269	  state: SidebarRightState,
+   270	  sessionId: string,
+   271	  next: (surface: SurfaceState) => SurfaceState,
+   272	): Record<string, SurfaceState> {
+   273	  const existing = state.bySession[sessionId]
+   274	  const updated = next(existing ?? createSurface())
+   275	  return updated === existing ? state.bySession : { ...state.bySession, [sessionId]: updated }
+   276	}
+   277	
+   278	/** Declared write set; each entry is one settled intent. */
+   279	type SidebarRightActions = {
+   280	  open: (draft: SidebarRightState, sessionId: string) => void
+   281	  setExpanded: (draft: SidebarRightState, sessionId: string, expanded: boolean) => void
+   282	  toggleExpanded: (draft: SidebarRightState, sessionId: string) => void
+   283	  setMode: (draft: SidebarRightState, sessionId: string, mode: DockMode) => void
+   284	  splitPane: (draft: SidebarRightState, sessionId: string, paneId?: PaneId, settled?: (paneId: PaneId) => void) => void
+   285	  openContent: (
+   286	    draft: SidebarRightState,
+   287	    sessionId: string,
+   288	    intent: OpenContentIntent,
+   289	    settled: (tabId: TabId) => void,
+   290	  ) => void
+   291	  duplicateTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   292	  closeTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   293	  focusTab: (draft: SidebarRightState, sessionId: string, tabId: TabId) => void
+   294	  focusPane: (draft: SidebarRightState, sessionId: string, paneId: PaneId) => void
+   295	  placeTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, toPaneId: PaneId, index: number) => void
+   296	  dropTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, paneId: PaneId, zone: DockZone) => void
+   297	  floatTab: (draft: SidebarRightState, sessionId: string, tabId: TabId, rect?: FloatRect) => void
+   298	  unfloatPane: (draft: SidebarRightState, sessionId: string, paneId: PaneId) => void
+   299	  moveFloat: (draft: SidebarRightState, sessionId: string, paneId: PaneId, x: number, y: number) => void
+   300	  resizeFloat: (draft: SidebarRightState, sessionId: string, paneId: PaneId, rect: FloatRect) => void
+   301	  resizeSplit: (draft: SidebarRightState, sessionId: string, splitId: SplitId, sizes: readonly number[]) => void
+   302	  undo: (draft: SidebarRightState, sessionId: string) => void
+   303	  redo: (draft: SidebarRightState, sessionId: string) => void
+   304	}
+   305	
+   306	/** One direction through the recorded sequence. */
+   307	type HistoryStepper =
+   308	  (history: History, state: LayoutState) => { history: History; state: LayoutState } | undefined
+   309	
+   310	/** Step a surface through the history in one direction. */
+   311	function stepped(surface: SurfaceState, step: HistoryStepper): SurfaceState {
+   312	  const moved = step(surface.history, surface.layout)
+   313	  return moved === undefined ? surface : { ...surface, layout: moved.state, history: moved.history }
+   314	}
+   315	
+   316	/**
+   317	 * Create the Sidebar store handle with per-Session JSON persistence in localStorage.
+   318	 *
+   319	 * The default page arrives as a thunk: a pane is seeded when a split or an
+   320	 * expansion of an empty column needs one, which can be long after the store was
+   321	 * built and in a language the user has since changed to.
+   322	 * @param seed - the registered default page, read at each mint.
+   323	 * @returns the handle (spec, type, identity, and factory in one).
+   324	 */
+   325	export function createSidebarRightStore(
+   326	  seed: () => SidebarRightSeed,
+   327	): EngineStoreHandle<SidebarRightState, SidebarRightActions> {
+   328	  const handle = defineStore<SidebarRightState, SidebarRightActions>({
+   329	    init: (): SidebarRightState => ({ bySession: {} }),
+   330	    actions: {
+   331	      // Materialize a session's surface without changing it, so the first read
+   332	      // after a session switch sees the collapsed empty column rather than nothing.
+   333	      open: (d, sessionId: string) => { d.bySession = seat(d, sessionId, surface => surface) },
+   334	      setExpanded: (d, sessionId: string, expanded: boolean) => {
+   335	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetExpanded(state, expanded), seed))
+   336	      },
+   337	      toggleExpanded: (d, sessionId: string) => {
+   338	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetExpanded(state, !state.expanded), seed))
+   339	      },
+   340	      // Switching presentation is recorded like any other change, so stepping
+   341	      // back through the sequence puts the surface back the way it was drawn.
+   342	      setMode: (d, sessionId: string, mode: DockMode) => {
+   343	        d.bySession = seat(d, sessionId, s => advance(s, state => planSetMode(state, mode), seed))
+   344	      },
+   345	      // `settled` reports the pane the split created, synchronously, because
+   346	      // actions return nothing; it is not called when nothing was split.
+   347	      splitPane: (d, sessionId: string, paneId?: PaneId, settled?: (paneId: PaneId) => void) => {
+   348	        d.bySession = seat(d, sessionId, (s) => {
+   349	          const next = advance(s, (state, mint, makeTab) => dockPaneIds(state).length >= 2
+   350	            || getPane(state, paneId ?? activeDockPaneId(state)).tabs.length === 0
+   351	            ? []
+   352	            : planSplitPane(state, mint, paneId, makeTab), seed)
+   353	          if (settled !== undefined && next !== s) {
+   354	            const before = new Set(dockPaneIds(s.layout))
+   355	            for (const id of dockPaneIds(next.layout)) {
+   356	              if (!before.has(id)) settled(id)
+   357	            }
+   358	          }
+   359	          return next
+   360	        })
+===== packages/client/ui-sidebar-files/src/client/index.ts =====
+     1	import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+     2	/**
+     3	 * Browser half: register `files` as a right-Sidebar tab type, and the
+     4	 * workspace navigator beside every file preview. The navigator, the page body,
+     5	 * and the toggle share one store and one face per store instance. The package
+     6	 * README lists the registrations. Search lives in `search-workspace.ts`, which
+     7	 * binds the Host's workspace search, `search-rules.ts`, `search-tree.ts`,
+     8	 * `search-preferences.ts`, and `SearchSettings.tsx`.
+     9	 */
+    10	import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+    11	import type { Context as ClientContext } from '@deepseek-ai/cordis'
+    12	import type {} from '@deepseek-ai/dsh-api-remotes/client'
+    13	import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+    14	import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+    15	import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+    16	import { createSnapshotStore, type BoundActions } from '@deepseek-ai/dsh-client-store'
+    17	import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+    18	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    19	import { FILES_ID, FILES_KIND, filesDefinition } from './definition.tsx'
+    20	import { canOpenOf, createList, createWatch, filesFace, type FilesInjected } from './face.ts'
+    21	import { createSearch } from './search-workspace.ts'
+    22	import { FileTree } from './FileTree.tsx'
+    23	import { FileNavigator } from './FileNavigator.tsx'
+    24	import { FilesBody } from './FilesBody.tsx'
+    25	import { FilesTitle } from './FilesTitle.tsx'
+    26	import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
+    27	import { NavigatorToggle } from './NavigatorToggle.tsx'
+    28	import { createSearchPreferenceBook, SEARCH_PREFERENCES_KEY } from './search-preferences.ts'
+    29	import { createFilesStore } from './store.ts'
+    30	
+    31	export type { SidebarFilesKey } from './locales.ts'
+    32	export type { DirLevel, FilesPaneState, FilesSearchResult, FilesSearchState, FilesState, FilesTreeState, LevelState } from './store.ts'
+    33	export type { FilesInjected, ListWorkspaceDirectory, WorkspaceFilesListRemote } from './face.ts'
+    34	export type { SearchWorkspace, WorkspaceFilesSearchRemote, WorkspaceSearchAnswer, WorkspaceSearchRequest } from './search-workspace.ts'
+    35	export type { SearchMatch } from './search-tree.ts'
+    36	export type { ExclusionRule, WorkspaceSearchPreferences } from './search-rules.ts'
+    37	export type { FilesBodyProps } from './FilesBody.tsx'
+    38	// Also keeps the Factory declaration in this entry's emitted types, which an `import type {}` would not.
+    39	export type { TreeEntry, TreeEntryMeta, TreeEntryKind, TreeDirectoryState, FileTreeInput } from './FileTree.tsx'
+    40	export type { FileNavigatorInput } from './FileNavigator.tsx'
+    41	export type { NavigatorToggleInput } from './NavigatorToggle.tsx'
+    42	
+    43	declare module '@deepseek-ai/dsh-client-ui-slots' {
+    44	  interface SlotMap {
+    45	    /** Workspace directory actions after the `files` page's reload control. */
+    46	    'sidebar.right.tab.files.actions': {
+    47	      kind: 'list'
+    48	      scope: 'session'
+    49	      owner: {
+    50	        /** Absolute directory path displayed by the file tree. */
+    51	        readonly absolutePath: string
+    52	      }
+    53	    }
+    54	  }
+    55	}
+    56	
+    57	/** This package's copy namespace. */
+    58	const NS = 'sidebarFiles'
+    59	
+    60	/**
+    61	 * Required browser services: the tab registry, the keyed seat, the Remote
+    62	 * carrier and its namespace, and copy.
+    63	 */
+    64	export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'remote', 'remote.workspaceFiles']
+    65	
+    66	/**
+    67	 * Client plugin body: register the type, its shortcut, its dictionaries, the
+    68	 * navigator and toggle Factories, the page body, and its
+    69	 * chip title.
+    70	 * @param ctx - client root context carrying the registry, the slots, and the Remote face.
+    71	 */
+    72	export function apply(ctx: ClientContext): void {
+    73	  const t = ctx.locale.bind(NS)
+    74	  const handle = createFilesStore()
+    75	  // One book for the plugin, not per Session: Sessions rooted at the same workspace share its preferences.
+    76	  const preferences = createSearchPreferenceBook(createSnapshotStore<unknown>({}, { persist: { name: SEARCH_PREFERENCES_KEY } }))
+    77	  const face = filesFace(createList(ctx.remote), createWatch(ctx.remote), canOpenOf(ctx.sidebarRightTabs), (sessionId, tabId) => {
+    78	    const source = ctx.sidebarRight.tabDomain.occurrence(sessionId, { id: tabId }).navigation
+    79	    return {
+    80	      getSnapshot: () => source.getSnapshot(),
+    81	      subscribe: listener => ctx.effect(() => {
+    82	        let active = true
+    83	        const unsubscribe = source.subscribe(() => {
+    84	          // The tab's navigation is recorded inside the layout operation; observe its committed drawing.
+    85	          queueMicrotask(() => { if (active) listener() })
+    86	        })
+    87	        return () => { active = false; unsubscribe() }
+    88	      }, 'ui-sidebar-files: tab navigation'),
+    89	    }
+    90	  }, createSearch(ctx.remote), preferences)
+    91	  // A Factory runs its inject per occurrence, so each store instance gets its
+    92	  // one face when it is minted. The shortcut, which acts outside any body, finds
+    93	  // the face placed beside the target tab; a tab's loading and loaded drawings
+    94	  // each place it, so placements are counted, and the latest face placed wins.
+    95	  const faces = new WeakMap<object, FilesInjected>()
+    96	  const beside = new Map<SessionId, Map<TabId, { readonly face: FilesInjected; placed: number }>>()
+    97	  const place = (sessionId: SessionId) => (tabId: TabId, bound: FilesInjected): () => void => {
+    98	    const tabs = beside.get(sessionId) ?? new Map<TabId, { readonly face: FilesInjected; placed: number }>()
+    99	    beside.set(sessionId, tabs)
+   100	    const held = tabs.get(tabId)
+   101	    const entry = held?.face === bound ? held : { face: bound, placed: 0 }
+   102	    entry.placed += 1
+   103	    tabs.set(tabId, entry)
+   104	    let placed = true
+   105	    return () => {
+   106	      if (!placed) return
+   107	      placed = false
+   108	      entry.placed -= 1
+   109	      if (entry.placed > 0 || tabs.get(tabId) !== entry) return
+   110	      tabs.delete(tabId)
+   111	      if (tabs.size === 0) beside.delete(sessionId)
+   112	    }
+   113	  }
+   114	  const store: typeof handle = {
+   115	    ...handle,
+   116	    create: (scopeKey) => {
+   117	      const instance = handle.create(scopeKey)
+   118	      if (scopeKey === undefined) return instance
+   119	      const sessionId = scopeKey as SessionId
+   120	      faces.set(instance.actions, face(sessionId, instance, place(sessionId)))
+   121	      return instance
+   122	    },
+   123	  }
+   124	  const injectFace = (sessionId: SessionId, actions: BoundActions<typeof handle>): FilesInjected => {
+   125	    const bound = faces.get(actions)
+   126	    if (bound === undefined) throw new Error(`ui-sidebar-files: Session "${sessionId}" has no files store instance`)
+   127	    return bound
+   128	  }
+   129	
+   130	  ctx.inject(['shortcuts'], (ctx) => {
+   131	    ctx.effect(() => ctx.shortcuts.register({
+   132	      id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+   133	      defaults: {
+   134	        'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+   135	        'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+   136	        'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+   137	        'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   138	        'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+   139	      },
+   140	      // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+   141	      /* jscpd:ignore-start */
+   142	      regions: ['page', 'editable', 'terminal'], modals: [],
+   143	      resolve: ({ target: element }) => {
+   144	        const target = ctx.sidebarRight.commandTarget(element)
+   145	        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+   146	        /* jscpd:ignore-end */
+   147	        return { status: 'handled', run: () => {
+   148	          // A docked tab with a navigator beside its content that can draw a tree keeps it:
+   149	          // the navigator is shown and its search field takes the keyboard.
+   150	          const placed = target.tabId === undefined ? undefined : beside.get(target.sessionId)?.get(target.tabId)
+   151	          if (target.host === 'dock' && placed !== undefined) {
+   152	            if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded()
+   153	            placed.face.focus(target.paneId)
+   154	            return
+   155	          }
+   156	          // Elsewhere the files page opens or is revealed and focused; its tree always shows.
+   157	          ctx.sidebarRight.openTabFromTarget(FILES_KIND, target)
+   158	        } }
+   159	      },
+   160	    }), 'ui-sidebar-files: shortcut')
+   161	  })
+   162	  ctx.effect(() => ctx.sidebarRightTabs.register(filesDefinition(t)), 'ui-sidebar-files: files type')
+   163	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-files: dictionaries')
+   164	
+   165	  ctx.effect(() => ctx.slots.registerFactory({
+   166	    name: 'sidebar.files.tree', scope: 'root', locale: NS, slots: { accessory: { scope: 'root' } },
+   167	  }, FileTree), 'ui-sidebar-files: tree factory')
+   168	  ctx.effect(() => ctx.slots.registerFactory({
+   169	    name: 'sidebar.files.navigator', scope: 'session', locale: NS, store, inject: injectFace,
+   170	  }, FileNavigator), 'ui-sidebar-files: navigator factory')
+   171	  ctx.effect(() => ctx.slots.registerFactory({
+   172	    name: 'sidebar.files.navigator.toggle', scope: 'session', locale: NS, store, inject: injectFace,
+   173	  }, NavigatorToggle), 'ui-sidebar-files: navigator toggle factory')
+   174	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+   175	    {
+   176	      name: 'sidebar.right.pane.tab', key: FILES_ID, locale: NS, store, inject: injectFace,
+   177	      children: { 'sidebar.right.tab.files.actions': { kind: 'list', scope: 'session' } },
+   178	    },
+   179	    FilesBody,
+   180	  )), 'ui-sidebar-files: files tab body')
+   181	  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
+   182	    { name: 'sidebar.right.pane.tab.title', key: FILES_ID },
+   183	    FilesTitle,
+   184	  )), 'ui-sidebar-files: files tab title')
+   185	}
+===== packages/client/ui-layout/src/client/columns.ts =====
+     1	/**
+     2	 * Normal column geometry: the right column shrinks, then loses its track,
+     3	 * before the center drops below its minimum. The sidebar never concedes here;
+     4	 * AppFrame supplies its effective preference after responsive collapse.
+     5	 */
+     6	
+     7	/** Resolved widths for one frame. */
+     8	export interface Columns { sidebar: number; center: number; rightbar: number }
+     9	
+    10	/** Center width protected while the normal right column is open. */
+    11	export const CENTER_MIN = 400
+    12	/** Sidebar drag clamp floor. */
+    13	export const SIDEBAR_MIN = 264
+    14	/** Sidebar drag clamp ceiling. */
+    15	export const SIDEBAR_MAX = 420
+    16	/** Sidebar width before any user drag. */
+    17	export const SIDEBAR_DEFAULT = 280
+    18	/** Closed-sidebar rail: a 24px icon column between 16px horizontal paddings. */
+    19	export const SIDEBAR_COLLAPSED = 56
+    20	/** Frame width below which the sidebar overlays the main content without a rail. */
+    21	export const SIDEBAR_DRAWER_BREAKPOINT = 768
+    22	/** Viewport width below which the sidebar auto-collapses to the rail (deepsuite
+    23	 * LG breakpoint); a manual toggle below it re-expands over the squeezed center
+    24	 * (stores.ts narrowExpanded). */
+    25	export const SIDEBAR_AUTO_COLLAPSE = 1024
+    26	/** Right column drag clamp floor. */
+    27	export const RIGHTBAR_MIN = 300
+    28	/** Maximum normal right panel width as a fraction of the frame. */
+    29	export const RIGHTBAR_MAX_RATIO = 0.7
+    30	/** First-open right panel preference as a fraction of the frame. */
+    31	export const RIGHTBAR_DEFAULT_RATIO = 0.45
+    32	
+    33	/**
+    34	 * Clamp a panel width into its contract range.
+    35	 * @param px - requested width.
+    36	 * @param min - range lower bound.
+    37	 * @param max - range upper bound.
+    38	 * @returns the clamped width.
+    39	 */
+    40	export function clampWidth(px: number, min: number, max: number): number {
+    41	  return Math.min(max, Math.max(min, Math.round(px)))
+    42	}
+    43	
+    44	/**
+    45	 * Solve the three column widths for one viewport frame.
+    46	 * @param viewport - available frame width in px.
+    47	 * @param sidebar - sidebar width preference in px (0 = closed).
+    48	 * @param rightbar - requested right panel width in px (0 = no track).
+    49	 * @param collapsedWidth - track width of the closed sidebar; the default keeps
+    50	 *   the icon rail, 0 hides the column entirely (macOS desktop).
+    51	 * @param centeredSidebar - place an expanded sidebar's edge at the frame midpoint.
+    52	 * @returns actual widths after shrinking or removing the right track; only
+    53	 *   without that track may the center fall below its minimum, down to zero.
+    54	 */
+    55	export function computeColumns(
+    56	  viewport: number, sidebar: number, rightbar: number, collapsedWidth = SIDEBAR_COLLAPSED, centeredSidebar = false,
+    57	): Columns {
+    58	  const s = sidebar === 0 ? collapsedWidth : centeredSidebar ? viewport / 2 : clampWidth(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+    59	  const available = viewport - s - CENTER_MIN
+    60	  const r = rightbar === 0 || available < RIGHTBAR_MIN
+    61	    ? 0
+    62	    : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, viewport * RIGHTBAR_MAX_RATIO))
+    63	  return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
+    64	}
+===== packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx =====
+     1	/** Common browser chrome; a presentation adapter attaches the page inside its content container. */
+     2	import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+     3	import type { FormEvent, ReactNode } from 'react'
+     4	import {
+     5	  Button,
+     6	  IconChevronLeftOutlineRegular,
+     7	  IconChevronRightOutlineRegular,
+     8	  IconLinkOutlineRegular,
+     9	  IconRefreshOutlineRegular, Tooltip,
+    10	  IconRightUpOutlineRegular,
+    11	  SHIELD_OUTLINE_PATH,
+    12	  ICON_REGULAR_STROKE,
+    13	} from '@deepseek-ai/dsh-client-ui-primitives'
+    14	import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+    15	import type { BrowserInjected } from '../browser/BrowserController.ts'
+    16	import { emptyBrowserFrame } from '../browser/BrowserFrame.ts'
+    17	import { currentBrowserTarget } from '../browser/BrowserPersistence.ts'
+    18	import type { BrowserStore } from '../browser/store.ts'
+    19	import css from './Browser.module.css'
+    20	
+    21	const EMPTY_FRAME = emptyBrowserFrame()
+    22	
+    23	function SandboxPolicyIcon({ sandboxed }: { readonly sandboxed: boolean }): ReactNode {
+    24	  return (
+    25	    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
+    26	      <path d={SHIELD_OUTLINE_PATH} stroke="currentColor" strokeWidth={ICON_REGULAR_STROKE} strokeLinejoin="round" />
+    27	      {sandboxed
+    28	        ? <path d="M12.1654 5.7552L8.9447 9.41475C8.73044 9.65816 8.53628 9.8804 8.35774 10.0423C8.1713 10.2114 7.94235 10.3717 7.64016 10.4254C7.48207 10.4535 7.32 10.4552 7.16151 10.4294C6.85843 10.3801 6.62728 10.2223 6.43836 10.0559C6.25752 9.89653 6.06037 9.67732 5.84264 9.43705L4.72925 8.20897L5.63557 7.38707L6.74897 8.61594C6.98603 8.87755 7.12974 9.03533 7.24673 9.13839C7.31033 9.19443 7.34485 9.21476 7.35823 9.22122C7.38068 9.22484 7.40352 9.22515 7.42593 9.22122C7.40522 9.22502 7.42893 9.23294 7.53583 9.136C7.65132 9.03126 7.79316 8.87139 8.02643 8.60638L11.2479 4.94763L12.1654 5.7552Z" fill="currentColor" />
+    29	        : <path d="M10.6074 4.40278L8.00975 6.99973L10.6074 9.59739L9.59736 10.6074L6.9997 8.00978L4.40274 10.6074L3.3927 9.59739L5.98966 6.99973L3.3927 4.40278L4.40274 3.39273L6.9997 5.98969L9.59736 3.39273L10.6074 4.40278Z" fill="currentColor" transform="translate(1.2 0.8)" />}
+    30	    </svg>
+    31	  )
+    32	}
+    33	
+    34	/** Browser body props assembled by the tab seat. */
+    35	export type BrowserBodyProps = PropsRuntime<'sidebar.right.pane.tab'>
+    36	  & PropsStore<BrowserStore>
+    37	  & PropsLocale<'sidebarBrowser'>
+    38	  & InjectFace<BrowserInjected>
+    39	
+    40	function useBrowserDraft(url: string | undefined, revision: number): readonly [string, (value: string) => void] {
+    41	  const [edit, setEdit] = useState<{ readonly revision: number; readonly value: string }>()
+    42	  return [edit?.revision === revision ? edit.value : url ?? '',
+    43	    (value) => { setEdit({ revision, value }) }]
+    44	}
+    45	
+    46	/** Render provider-neutral navigation state and optional controls. */
+    47	export function BrowserBody(props: BrowserBodyProps): ReactNode {
+    48	  const { mount, loadUrl, restore, goBack, goForward, reload, setSandbox, useBrowserState, useStore, useTabInfo, t } = props
+    49	  const { tab } = useTabInfo()
+    50	  useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
+    51	  const saved = useStore(state => state.byTab[tab.id])
+    52	  const initial = useRef(saved)
+    53	  const initialUrl = useRef(tab.navigation.params?.url)
+    54	  const viewportId = useId()
+    55	  const [mountEpoch, setMountEpoch] = useState(0)
+    56	  const state = useBrowserState(tab.id)
+    57	  const frame = state?.frame ?? EMPTY_FRAME
+    58	  const restoreTarget = state === undefined ? currentBrowserTarget(initial.current) : state.restoreTarget
+    59	  const target = frame.target ?? restoreTarget
+    60	  const [draft, setDraft] = useBrowserDraft(target?.url ?? initialUrl.current, state?.addressRevision ?? 0)
+    61	
+    62	  useLayoutEffect(() => {
+    63	    const hide = mount({
+    64	      tabId: tab.id, signal: tab.signal, viewportId, applicationOrigin: window.location.origin,
+    65	      initial: initial.current, initialUrl: initialUrl.current,
+    66	      openTab: (url) => { tab.actions.openTab('browser', { params: { url }, revealIfOpened: false }) },
+    67	    })
+    68	    setMountEpoch(value => value + 1)
+    69	    return hide
+    70	  }, [mount, tab.id, tab.signal, tab.actions, viewportId, props.actions])
+    71	
+    72	  const unknown = frame.address === 'unknown'
+    73	  const externalUrl = unknown ? undefined : target?.url
+    74	  const sandboxed = frame.sandboxEnabled
+    75	  const failure = state?.addressFailure
+    76	  const error = frame.error
+    77	  const submit = (event: FormEvent): void => { event.preventDefault(); loadUrl(tab.id, draft) }
+    78	
+    79	  return (
+    80	    <div className={css.root}>
+    81	      <form className={css.toolbar} onSubmit={submit}>
+    82	        <button type="button" className={css.tool} aria-label={t('back')} title={t('back')} disabled={!frame.canGoBack} onClick={() => { goBack(tab.id) }}><IconChevronLeftOutlineRegular /></button>
+    83	        <button type="button" className={css.tool} aria-label={t('forward')} title={t('forward')} disabled={!frame.canGoForward} onClick={() => { goForward(tab.id) }}><IconChevronRightOutlineRegular /></button>
+    84	        <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
+    85	          <button type="button" className={css.tool} aria-label={t('reload')} aria-keyshortcuts={tab.refreshShortcut?.aria} disabled={target === undefined || mountEpoch === 0} onClick={() => { reload(tab.id) }}><IconRefreshOutlineRegular /></button>
+    86	        </Tooltip>
+    87	        <div className={css.addressBox}>
+    88	          <input
+    89	            className={[css.address, unknown ? css.addressUnknown : ''].join(' ')}
+    90	            value={draft}
+    91	            aria-label={t('address.placeholder')}
+    92	            placeholder={t('address.placeholder')}
+    93	            spellCheck={false}
+    94	            onChange={(event) => { setDraft(event.currentTarget.value) }}
+    95	          />
+    96	          {unknown && <span className={css.addressChanged}>{t('address.changed')}</span>}
+    97	          <button type="submit" className={[css.tool, css.addressGo].join(' ')} aria-label={t('go')} title={t('go')}><IconLinkOutlineRegular /></button>
+    98	        </div>
+    99	        <button type="button" className={css.tool} aria-label={t('external')} title={t('external')} disabled={externalUrl === undefined}
+   100	          onClick={externalUrl === undefined ? undefined : () => { window.open(externalUrl, '_blank', 'noopener,noreferrer') }}
+   101	        ><IconRightUpOutlineRegular size={14} /></button>
+   102	        {sandboxed !== undefined && <button
+   103	          type="button"
+   104	          className={[css.tool, sandboxed ? '' : css.sandboxOff].join(' ')}
+   105	          aria-label={t(sandboxed ? 'sandbox.disable' : 'sandbox.enable')}
+   106	          title={t(sandboxed ? 'sandbox.disable' : 'sandbox.enable')}
+   107	          aria-pressed={!sandboxed}
+   108	          onClick={() => { setSandbox(tab.id, !sandboxed) }}
+   109	        ><SandboxPolicyIcon sandboxed={sandboxed} /></button>}
+   110	      </form>
+   111	      {sandboxed === false && <div className={css.sandboxWarning} role="status">{t('sandbox.warning')}</div>}
+   112	      {error !== undefined && <div className={css.failure} role="status">{error.code !== undefined && error.description !== undefined
+   113	        ? t('load.failed.detail', { code: String(error.code), description: error.description })
+   114	        : t('load.failed')}</div>}
+   115	      {failure !== undefined && <div className={css.failure} role="alert">{t(`error.${failure}`)}</div>}
+   116	      <div className={css.content} aria-busy={frame.loading}>
+   117	        <div id={viewportId} className={css.viewport} aria-label={t('type.label')} />
+   118	        {restoreTarget !== undefined && <section className={css.restore} aria-label={t('restore.previous')}>
+   119	          <p className={css.restoreLabel}>{t('restore.previous')}</p>
+   120	          <p className={css.restoreTitle}>{restoreTarget.title}</p>
+   121	          <p className={css.restoreUrl}>{restoreTarget.url}</p>
+   122	          <Button variant="primary" size="sm" disabled={mountEpoch === 0} onClick={() => { restore(tab.id) }}>
+   123	            {t('restore.action')}
+   124	          </Button>
+   125	        </section>}
+   126	        {restoreTarget === undefined && (target === undefined || frame.loading) && error === undefined && <div className={css.placeholder}>
+   127	          <div className={css.start}>{t(target === undefined ? 'start' : 'loading')}</div>
+   128	        </div>}
+   129	      </div>
+   130	      {unknown && <p className={css.limit}>{t('address.unknown')}</p>}
+   131	    </div>
+   132	  )
+   133	}
+===== packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts =====
+     1	/** Iframe navigation provider with bounded application-known history. */
+     2	import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     3	import type { IframePresentation } from '../view/IframePresentation.ts'
+     4	import { emptyBrowserFrame, type BrowserFrame, type BrowserFrameState, type BrowserLoadError, type BrowserSandboxControl } from './BrowserFrame.ts'
+     5	import type { BrowserPageOptions } from './BrowserPage.ts'
+     6	import { BrowserNavigation } from './BrowserNavigation.ts'
+     7	import type { BrowserTarget } from './url.ts'
+     8	
+     9	/** Owns iframe navigation; the view reports loads without reading cross-origin content. */
+    10	export class IframeImpl implements BrowserFrame {
+    11	  readonly sandbox: BrowserSandboxControl = { setEnabled: (enabled) => { this.setSandbox(enabled) } }
+    12	  private readonly navigation: BrowserNavigation
+    13	  private readonly store: SnapshotStore<BrowserFrameState>
+    14	  private sandboxed = true
+    15	  private error: BrowserLoadError | undefined
+    16	  private disposed = false
+    17	  private disposal: Promise<void> | undefined
+    18	
+    19	  /** @param options - initial checkpoint and persistence writer. @param presentation - iframe DOM adapter. */
+    20	  constructor(private readonly options: BrowserPageOptions, private readonly presentation: IframePresentation) {
+    21	    this.navigation = new BrowserNavigation(options.initial)
+    22	    this.store = createSnapshotStore({ ...emptyBrowserFrame(), sandboxEnabled: this.sandboxed })
+    23	  }
+    24	
+    25	  /**
+    26	   * Record a controlled load or a later navigation to an unreadable address.
+    27	   * @param revision - document generation whose iframe emitted load.
+    28	   */
+    29	  handleLoaded(revision: number): void {
+    30	    if (this.disposed) return
+    31	    this.navigation.frameLoaded(revision)
+    32	    this.publish()
+    33	  }
+    34	
+    35	  /**
+    36	   * Publish a failure only for the current document generation.
+    37	   * @param revision - document generation whose iframe reported failure.
+    38	   */
+    39	  handleLoadFailed(revision: number): void {
+    40	    if (this.disposed || this.navigation.snapshot.request?.revision !== revision) return
+    41	    this.error = { code: undefined, description: undefined }
+    42	    this.publish()
+    43	  }
+    44	
+    45	  /** @returns immutable navigation state. */
+    46	  getSnapshot = (): BrowserFrameState => this.store.getSnapshot()
+    47	  /** @param listener - state invalidation. @returns unsubscribe callback. */
+    48	  subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
+    49	
+    50	  /** @param target - validated address; submitting the current address reloads it. */
+    51	  loadUrl(target: BrowserTarget): void {
+    52	    if (this.disposed) return
+    53	    const request = BrowserNavigation.current(this.navigation.snapshot)?.url === target.url
+    54	      ? this.navigation.reload() : this.navigation.navigate(target)
+    55	    this.load(request)
+    56	  }
+    57	
+    58	  /** Move through application-known history while the iframe address remains known. */
+    59	  goBack(): void { if (!this.disposed) this.load(this.navigation.back()) }
+    60	  /** Move through application-known history while the iframe address remains known. */
+    61	  goForward(): void { if (!this.disposed) this.load(this.navigation.forward()) }
+    62	  /** Reload the last application-known address. */
+    63	  reload(): void { if (!this.disposed) this.load(this.navigation.reload()) }
+    64	
+    65	  /** @returns after the presentation has been removed; repeated calls join disposal. */
+    66	  dispose(): Promise<void> {
+    67	    if (this.disposal !== undefined) return this.disposal
+    68	    this.disposed = true
+    69	    this.presentation.dispose()
+    70	    this.disposal = Promise.resolve()
+    71	    return this.disposal
+    72	  }
+    73	
+    74	  private setSandbox(enabled: boolean): void {
+    75	    if (this.disposed || enabled === this.sandboxed) return
+    76	    this.sandboxed = enabled
+    77	    if (this.store.getSnapshot().target === undefined) {
+    78	      this.store.set({ ...this.store.getSnapshot(), sandboxEnabled: enabled })
+    79	      return
+    80	    }
+    81	    this.load(this.navigation.reload())
+    82	  }
+    83	
+    84	  private load(request: ReturnType<BrowserNavigation['navigate']> | undefined): void {
+    85	    if (request === undefined) return
+    86	    this.error = undefined
+    87	    this.publish()
+    88	    this.presentation.show({ target: request.target, revision: request.revision, sandboxed: this.sandboxed })
+    89	  }
+    90	
+    91	  private snapshot(): BrowserFrameState {
+    92	    const state = this.navigation.snapshot
+    93	    const target = BrowserNavigation.current(state)
+    94	    return { target, address: target === undefined ? 'empty' : state.navigation.status === 'unknown' ? 'unknown' : 'requested',
+    95	      loading: state.navigation.status === 'loading' && this.error === undefined,
+    96	      canGoBack: this.navigation.canGoBack, canGoForward: this.navigation.canGoForward,
+    97	      error: this.error, sandboxEnabled: this.sandboxed }
+    98	  }
+    99	
+   100	  private publish(): void {
+   101	    this.store.set(this.snapshot())
+   102	    this.options.persist(this.navigation.snapshot)
+   103	  }
+   104	}
+===== packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts =====
+     1	/** Electron navigation and guest lifetime, independent from DOM placement. */
+     2	import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     3	import type { DesktopBrowserBridge, DesktopBrowserLeaseId } from '../../types.ts'
+     4	import type { ElectronWebviewPresentation, WebviewElement } from './ElectronWebviewPresentation.ts'
+     5	import { emptyBrowserFrame, type BrowserFrame, type BrowserFrameState, type BrowserLoadError } from '../browser/BrowserFrame.ts'
+     6	import type { BrowserPageOptions } from '../browser/BrowserPage.ts'
+     7	import { browserAddressCheckpoint, currentBrowserTarget } from '../browser/BrowserPersistence.ts'
+     8	import { parseBrowserAddress, type BrowserTarget } from '../browser/url.ts'
+     9	
+    10	interface NavigationEvent extends Event { readonly isMainFrame: boolean }
+    11	interface LoadFailureEvent extends NavigationEvent {
+    12	  readonly errorCode: number
+    13	  readonly errorDescription: string
+    14	}
+    15	
+    16	/** Owns native history and translates Electron observations into common frame state. */
+    17	export class ElectronWebViewImpl implements BrowserFrame {
+    18	  private readonly store: SnapshotStore<BrowserFrameState>
+    19	  private readonly lifetime = new AbortController()
+    20	  private guestLifetime: AbortController | undefined
+    21	  private element: WebviewElement | undefined
+    22	  private lease: DesktopBrowserLeaseId | undefined
+    23	  private workspaceKey: string | undefined
+    24	  private initializing: Promise<void> | undefined
+    25	  private ready = false
+    26	  private pending: BrowserTarget | undefined
+    27	  private revision = 0
+    28	  private firstDocument = true
+    29	  private checkpoint: BrowserTarget | undefined
+    30	  private disposal: Promise<void> | undefined
+    31	  private attachment: AbortController | undefined
+    32	  private readonly releases = new Set<Promise<void>>()
+    33	
+    34	  /**
+    35	   * @param options - saved address, persistence and source-tab opening callback.
+    36	   * @param bridge - main-process guest operations.
+    37	   * @param workspace - resolves the storage account once for this frame lifetime.
+    38	   * @param presentation - tag and Sidebar placement adapter.
+    39	   */
+    40	  constructor(private readonly options: BrowserPageOptions, private readonly bridge: DesktopBrowserBridge,
+    41	    private readonly workspace: (signal: AbortSignal) => Promise<string>,
+    42	    private readonly presentation: ElectronWebviewPresentation) {
+    43	    this.checkpoint = currentBrowserTarget(options.initial)
+    44	    this.store = createSnapshotStore(emptyBrowserFrame())
+    45	  }
+    46	
+    47	  /** @returns immutable carrier-neutral navigation state. */
+    48	  getSnapshot = (): BrowserFrameState => this.store.getSnapshot()
+    49	  /** @param listener - state invalidation. @returns unsubscribe callback. */
+    50	  subscribe = (listener: () => void): (() => void) => this.store.subscribe(listener)
+    51	
+    52	  /** A physical mount may recreate a lost guest; ordinary Sidebar hiding never calls this. */
+    53	  attach(): void {
+    54	    if (this.lifetime.signal.aborted) return
+    55	    this.attachment = new AbortController()
+    56	    this.pending ??= this.store.getSnapshot().target
+    57	    if (this.pending !== undefined) {
+    58	      this.store.set({ ...this.store.getSnapshot(), address: 'requested', loading: true,
+    59	        canGoBack: false, canGoForward: false, error: undefined })
+    60	      this.initialize()
+    61	    }
+    62	  }
+    63	
+    64	  /** Invalidate pending attachment before the containing DOM is removed. */
+    65	  detach(): void {
+    66	    this.attachment?.abort()
+    67	    this.attachment = undefined
+    68	    this.pending = this.store.getSnapshot().target
+    69	    void this.dropGuest()
+    70	  }
+    71	
+    72	  /** @param target - validated address, loaded without replacing the guest. */
+    73	  loadUrl(target: BrowserTarget): void {
+    74	    if (this.lifetime.signal.aborted) return
+    75	    const current = this.store.getSnapshot()
+    76	    if (this.ready && current.address === 'observed' && current.target?.url === target.url) {
+    77	      this.reload()
+    78	      return
+    79	    }
+    80	    this.revision++
+    81	    this.pending = target
+    82	    this.store.set({ ...current, target, address: 'requested', loading: true, error: undefined })
+    83	    this.persist(target)
+    84	    if (this.ready) this.loadPending()
+    85	    else this.initialize()
+    86	  }
+    87	
+    88	  /** Move backward through Chromium history. */
+    89	  goBack(): void {
+    90	    if (this.store.getSnapshot().canGoBack) this.navigate('goBack')
+    91	  }
+    92	
+    93	  /** Move forward through Chromium history. */
+    94	  goForward(): void {
+    95	    if (this.store.getSnapshot().canGoForward) this.navigate('goForward')
+    96	  }
+    97	
+    98	  /** Reload the actual current page, or retry failed guest creation. */
+    99	  reload(): void {
+   100	    const current = this.store.getSnapshot()
+   101	    if (this.lifetime.signal.aborted || current.target === undefined) return
+   102	    if (!this.ready || current.error !== undefined) {
+   103	      this.revision++
+   104	      this.pending = current.target
+   105	      this.store.set({ ...current, loading: true, error: undefined })
+   106	      if (this.ready) this.loadPending()
+   107	      else this.initialize()
+   108	    } else this.navigate('reload')
+   109	  }
+   110	
+   111	  /** @returns after pending initialization and the owned guest have been released. */
+   112	  dispose(): Promise<void> {
+   113	    if (this.disposal !== undefined) return this.disposal
+   114	    this.lifetime.abort()
+   115	    this.pending = undefined
+   116	    this.disposal = Promise.all([this.dropGuest(), this.initializing])
+   117	      .then(() => Promise.all(this.releases)).then(() => {})
+   118	    this.presentation.dispose()
+   119	    return this.disposal
+   120	  }
+   121	
+   122	  private navigate(command: 'goBack' | 'goForward' | 'reload'): void {
+   123	    if (this.lifetime.signal.aborted || !this.ready || this.element === undefined) return
+   124	    this.revision++
+   125	    this.pending = undefined
+   126	    this.store.set({ ...this.store.getSnapshot(), loading: true, error: undefined })
+   127	    try { this.element[command]() }
+   128	    catch (error) { this.commandFailed(error) }
+   129	  }
+   130	
+   131	  private initialize(): void {
+   132	    const attachment = this.attachment
+   133	    if (attachment === undefined || this.initializing !== undefined || this.element !== undefined || this.lifetime.signal.aborted) return
+   134	    const signal = AbortSignal.any([this.lifetime.signal, attachment.signal])
+   135	    this.initializing = this.createGuest(signal).catch(async (error: unknown) => {
+   136	      await this.dropGuest()
+   137	      if (!signal.aborted) this.commandFailed(error)
+   138	    }).finally(() => {
+   139	      this.initializing = undefined
+   140	      if (this.attachment !== attachment && this.pending !== undefined) this.initialize()
+   141	    })
+   142	  }
+   143	
+   144	  private async createGuest(attachmentSignal: AbortSignal): Promise<void> {
+   145	    this.workspaceKey ??= await this.workspace(attachmentSignal)
+   146	    if (attachmentSignal.aborted) return
+   147	    const reservation = await this.bridge.acquire(this.workspaceKey)
+   148	    // oxlint-disable-next-line typescript/no-unnecessary-condition -- The signal can abort while acquire is pending.
+   149	    if (attachmentSignal.aborted) { await this.release(reservation.lease); return }
+   150	    this.lease = reservation.lease
+   151	    this.guestLifetime = new AbortController()
+   152	    const signal = AbortSignal.any([attachmentSignal, this.guestLifetime.signal])
+   153	    const element = this.presentation.createElement(reservation)
+   154	    this.element = element
+   155	    const unsubscribeOpen = this.bridge.onOpenRequested(reservation.lease, (url) => {
+   156	      if (this.element === element && !signal.aborted) this.options.openRequested(url)
+   157	    })
+   158	    signal.addEventListener('abort', unsubscribeOpen, { once: true })
+   159	    element.addEventListener('dom-ready', () => {
+   160	      this.ready = true
+   161	      this.observe(this.store.getSnapshot().address !== 'requested')
+   162	      this.loadPending()
+   163	    }, { signal })
+   164	    element.addEventListener('did-navigate', () => { this.observe(true) }, { signal })
+   165	    element.addEventListener('did-navigate-in-page', (event) => {
+   166	      if ((event as NavigationEvent).isMainFrame) this.observe(true)
+   167	    }, { signal })
+   168	    element.addEventListener('did-start-navigation', (event) => {
+   169	      if ((event as NavigationEvent).isMainFrame) {
+   170	        this.store.set({ ...this.store.getSnapshot(), loading: true, error: undefined })
+   171	      }
+   172	    }, { signal })
+   173	    for (const name of ['did-start-loading', 'did-stop-loading', 'page-title-updated']) {
+   174	      element.addEventListener(name, () => {
+   175	        this.observe(name === 'page-title-updated' && this.store.getSnapshot().address === 'observed')
+   176	      }, { signal })
+   177	    }
+   178	    element.addEventListener('did-fail-load', (event) => {
+   179	      const failure = event as LoadFailureEvent
+   180	      if (failure.isMainFrame && failure.errorCode !== -3) {
+   181	        this.failed({ code: failure.errorCode, description: failure.errorDescription })
+   182	      }
+   183	    }, { signal })
+   184	    for (const name of ['render-process-gone', 'destroyed']) {
+   185	      element.addEventListener(name, () => { void this.dropGuest(); this.failed() }, { signal })
+   186	    }
+   187	    this.presentation.present(element)
+   188	  }
+   189	
+   190	  private loadPending(): void {
+   191	    const target = this.pending
+   192	    const element = this.element
+   193	    if (!this.ready || target === undefined || element === undefined) return
+   194	    const revision = this.revision
+   195	    this.pending = undefined
+   196	    void element.loadURL(target.url).catch((error: unknown) => {
+   197	      if (this.element !== element || this.lifetime.signal.aborted || this.revision !== revision) return
+   198	      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ERR_ABORTED') return
+   199	      if (this.store.getSnapshot().error === undefined) this.commandFailed(error)
+   200	    })
+   201	  }
+   202	
+   203	  private observe(committed: boolean): void {
+   204	    if (!this.ready || this.element === undefined || this.lifetime.signal.aborted) return
+   205	    try { this.observeReady(this.element, committed) }
+   206	    catch (error) { this.commandFailed(error) }
+   207	  }
+   208	
+   209	  private observeReady(element: WebviewElement, committed: boolean): void {
+   210	    const current = this.store.getSnapshot()
+   211	    const parsed = committed ? parseBrowserAddress(element.getURL()) : undefined
+   212	    if (parsed?.ok && this.firstDocument) {
+   213	      // The lease-bearing bootstrap document is not a user history entry.
+   214	      element.clearHistory()
+   215	      this.firstDocument = false
+   216	    }
+   217	    let target = current.target
+   218	    let address = current.address
+   219	    if (parsed?.ok) {
+   220	      target = { ...parsed.target, title: element.getTitle() || parsed.target.title }
+   221	      address = 'observed'
+   222	      this.presentation.show(target.title)
+   223	    }
+   224	    const loading = current.error === undefined && element.isLoading()
+   225	    const canGoBack = element.canGoBack()
+   226	    const canGoForward = element.canGoForward()
+   227	    if (target?.url !== current.target?.url || target?.title !== current.target?.title || address !== current.address
+   228	      || loading !== current.loading || canGoBack !== current.canGoBack || canGoForward !== current.canGoForward) {
+   229	      this.store.set({ ...current, target, address, loading, canGoBack, canGoForward })
+   230	    }
+   231	    if (parsed?.ok && target !== undefined) this.persist(target)
+   232	  }
+   233	
+   234	  private persist(target: BrowserTarget): void {
+   235	    if (target.url === this.checkpoint?.url && target.title === this.checkpoint.title) return
+   236	    this.checkpoint = target
+   237	    this.options.persist(browserAddressCheckpoint(target, this.revision))
+   238	  }
+   239	
+   240	  private failed(error: BrowserLoadError = { code: undefined, description: undefined }): void {
+   241	    if (this.lifetime.signal.aborted) return
+   242	    const current = this.store.getSnapshot()
+   243	    this.store.set({ ...current, loading: false, error,
+   244	      canGoBack: this.ready && current.canGoBack, canGoForward: this.ready && current.canGoForward })
+   245	  }
+   246	
+   247	  private commandFailed(error: unknown): void {
+   248	    console.error('Desktop browser operation failed', error)
+   249	    this.failed()
+   250	  }
+   251	
+   252	  private dropGuest(): Promise<void> {
+   253	    this.guestLifetime?.abort()
+   254	    this.guestLifetime = undefined
+   255	    this.presentation.clear()
+   256	    this.element = undefined
+   257	    this.ready = false
+   258	    this.firstDocument = true
+   259	    const lease = this.lease
+   260	    this.lease = undefined
+   261	    return lease === undefined ? Promise.resolve() : this.release(lease)
+   262	  }
+   263	
+   264	  private release(lease: DesktopBrowserLeaseId): Promise<void> {
+   265	    const released = this.bridge.release(lease)
+   266	      .catch((error: unknown) => { console.error('Desktop browser guest release failed', error) })
+   267	      .finally(() => { this.releases.delete(released) })
+   268	    this.releases.add(released)
+   269	    return released
+   270	  }
+   271	}
+===== packages/api/terminal-controller/src/client/model.ts =====
+     1	/** React-free browser terminal state and reconnecting Remote-stream ownership. */
+     2	import { preferredShell, rememberShell } from './shell-preference.ts'
+     3	import type { TerminalInventory } from './inventory.ts'
+     4	import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     5	import { Deque } from '@deepseek-ai/dsh-deque'
+     6	import { isRemoteStreamCarrierFailure, type ClientRemote, type RemoteStream } from '@deepseek-ai/dsh-api-gateway/client'
+     7	import { RemoteError, remoteErrorOf, type RemoteResult, type RemoteStreamHandle, type RemoteUplinkWindow } from '@deepseek-ai/dsh-typert-protocol'
+     8	import type {} from '@deepseek-ai/dsh-api-terminal-controller/remote'
+     9	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    10	import type {
+    11	  TerminalInput, TerminalEnvironment, TerminalFrame,
+    12	  WebTerminalId, WebTerminalInfo,
+    13	} from '../types.ts'
+    14	
+    15	/** The generated terminal namespace's browser-facing operations. */
+    16	export type TerminalRemote = ClientRemote['terminal']
+    17	
+    18	/** Product error identifiers translated by the terminal UI. */
+    19	export type TerminalViewIssue = 'missingTerminal' | 'inputFull' | 'attachmentEnded' | 'invalidOutput' | 'terminalLimit'
+    20	
+    21	declare module '@deepseek-ai/dsh-typert-protocol' {
+    22	  interface RemoteErrorDetailsMap {
+    23	    /** Client terminal failure preserved through the Remote stream supervisor. */
+    24	    'terminal/view': { readonly issue: TerminalViewIssue }
+    25	  }
+    26	}
+    27	
+    28	class TerminalViewError extends RemoteError<'terminal/view'> {
+    29	  constructor(issue: TerminalViewIssue, message: string = issue) { super('terminal/view', message, { issue }) }
+    30	}
+    31	
+    32	/** One screen write awaiting the DOM emulator's callback. */
+    33	export interface TerminalRenderFrame {
+    34	  readonly revision: number
+    35	  readonly frame: Extract<TerminalFrame, { type: 'snapshot' | 'output' }>
+    36	}
+    37	
+    38	/** Observable state of one sidebar occurrence. */
+    39	export interface TerminalViewState {
+    40	  readonly phase: 'idle' | 'loading' | 'creating' | 'connecting' | 'connected' | 'disconnected' | 'closing' | 'closed' | 'failed'
+    41	  readonly environment?: TerminalEnvironment | undefined
+    42	  readonly title?: string | undefined
+    43	  readonly info?: WebTerminalInfo | undefined
+    44	  readonly writable: boolean
+    45	  readonly render?: TerminalRenderFrame | undefined
+    46	  readonly error?: string | undefined
+    47	  readonly issue?: TerminalViewIssue | undefined
+    48	}
+    49	
+    50	interface InputCost {
+    51	  readonly inputBytes: number
+    52	  readonly frameBytes: number
+    53	}
+    54	
+    55	interface TerminalInputAttachment {
+    56	  readonly handle: RemoteStreamHandle<TerminalFrame, TerminalInput>
+    57	  readonly signal: AbortSignal
+    58	  sequence: number
+    59	  acknowledged: number
+    60	  readonly pending: Map<number, InputCost>
+    61	  readonly queued: Deque<InputCost & { readonly command: TerminalInput }>
+    62	  window: RemoteUplinkWindow | undefined
+    63	  bytes: number
+    64	  bufferedBytes: number
+    65	  inFlightBytes: number
+    66	}
+    67	
+    68	/** A view survives DOM unmount; its process only ends on explicit close. */
+    69	export class TerminalView {
+    70	  /** Observable controls, process metadata and the next screen update awaiting acknowledgement. */
+    71	  readonly state: SnapshotStore<TerminalViewState> = createSnapshotStore<TerminalViewState>({ phase: 'idle', writable: false })
+    72	  private readonly lifetime = new AbortController()
+    73	  private stream: RemoteStream<TerminalFrame> | undefined
+    74	  private mounted = false
+    75	  private attachment: TerminalInputAttachment | undefined
+    76	  private pendingRender: { revision: number; resolve: () => void } | undefined
+    77	  private revision = 0
+    78	  private creation: Promise<void> | undefined
+    79	  private loading: Promise<void> | undefined
+    80	  private closing: Promise<void> | undefined
+    81	  private readonly detaching = new Set<Promise<void>>()
+    82	
+    83	  /**
+    84	   * @param sessionId - Session owning the terminal.
+    85	   * @param remote - typed terminal Remote operations.
+    86	   * @param gateway - reconnecting stream factory.
+    87	   * @param inventory - Session-owned terminal list shared by all views.
+    88	   * @param id - Host terminal identity, reused when recovering an item from its Session list.
+    89	   * @param createWhenMissing - allow allocation only for a new tab, never a listed terminal.
+    90	   * @param shellPath - explicit shell chosen at the guide; omission uses the remembered available shell.
+    91	   * @param retain - window hold acknowledgement required before output attachment.
+    92	   */
+    93	  constructor(
+    94	    private readonly sessionId: SessionId,
+    95	    private readonly remote: TerminalRemote,
+    96	    private readonly gateway: Pick<ClientRemote, '$stream'>,
+    97	    private readonly inventory: TerminalInventory,
+    98	    readonly id: WebTerminalId,
+    99	    private createWhenMissing = true,
+   100	    private readonly shellPath?: string,
+   101	    private readonly retain?: (signal: AbortSignal) => Promise<void>,
+   102	  ) {}
+   103	
+   104	  /**
+   105	   * Attach the DOM lifetime, starting the chosen shell or reconnecting the saved process.
+   106	   * @returns a detach callback that leaves the terminal process alive.
+   107	   */
+   108	  mount(): () => void {
+   109	    this.mounted = true
+   110	    const state = this.state.getSnapshot()
+   111	    if (state.phase === 'idle') void this.refresh()
+   112	    else if (state.info !== undefined && state.phase !== 'failed' && state.phase !== 'closed') this.connect()
+   113	    return () => {
+   114	      this.mounted = false
+   115	      this.detach()
+   116	    }
+   117	  }
+   118	
+   119	  /**
+   120	   * Start or explicitly retry this tab, sharing Session discovery with other views.
+   121	   * New identities allocate directly; confirmed or restored terminals cannot be replaced.
+   122	   * @returns after environment lookup and creation or recovery settle.
+   123	   */
+   124	  refresh(): Promise<void> {
+   125	    if (this.creation !== undefined) return this.creation
+   126	    if (this.loading !== undefined) return this.loading
+   127	    if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+   128	    const retry = this.state.getSnapshot().phase !== 'idle'
+   129	    this.patch({ phase: 'loading', error: undefined, issue: undefined })
+   130	    this.loading = (async () => {
+   131	      const [environment, available] = await Promise.all([
+   132	        this.remote.environment(this.sessionId, this.lifetime.signal),
+   133	        this.createWhenMissing ? undefined : this.inventory.read(retry),
+   134	      ])
+   135	      if (this.stopped()) return
+   136	      this.patch({ environment: valueOf(environment) })
+   137	      const info = available?.get(this.id)
+   138	      if (info !== undefined) this.adopt(info)
+   139	      else if (this.createWhenMissing) {
+   140	        let path = this.shellPath
+   141	        if (path === undefined) {
+   142	          const shells = valueOf(await this.remote.shells(this.sessionId, this.lifetime.signal))
+   143	          const previous = preferredShell()
+   144	          path = shells.find(shell => shell.path === previous)?.path ?? shells[0]?.path
+   145	        }
+   146	        if (this.stopped()) return
+   147	        if (path !== undefined) rememberShell(path)
+   148	        await this.create(valueOf(environment), path)
+   149	      }
+   150	      else throw new TerminalViewError('missingTerminal')
+   151	    })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.loading = undefined })
+   152	    return this.loading
+   153	  }
+   154	
+   155	  private stopped(): boolean { return this.lifetime.signal.aborted || this.closing !== undefined }
+   156	
+   157	  private async create(environment: TerminalEnvironment, shellPath?: string): Promise<void> {
+   158	    this.patch({ phase: 'creating', error: undefined, issue: undefined })
+   159	    this.creation = (async () => {
+   160	      const info = valueOf(await this.remote.create(this.sessionId, {
+   161	        id: this.id, ...shellPath === undefined ? {} : { shellPath },
+   162	        cols: Math.min(80, environment.maxCols), rows: Math.min(24, environment.maxRows),
+   163	      }, this.lifetime.signal))
+   164	      if (!this.lifetime.signal.aborted) {
+   165	        this.inventory.update(info)
+   166	        this.adopt(info)
+   167	      }
+   168	    })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.creation = undefined })
+   169	    await this.creation
+   170	  }
+   171	
+   172	  private adopt(info: WebTerminalInfo): void {
+   173	    this.createWhenMissing = false
+   174	    this.patch({ info, title: info.title })
+   175	    if (this.retain === undefined) { if (this.mounted && this.closing === undefined) this.connect(); return }
+   176	    void this.retain(this.lifetime.signal).then(() => {
+   177	      if (this.mounted && this.closing === undefined) this.connect()
+   178	    }).catch((error: unknown) => { if (!this.stopped()) this.fail(error) })
+   179	  }
+   180	
+   181	  /** Reattach with a fresh screen and regain input control. */
+   182	  connect(): void {
+   183	    const info = this.state.getSnapshot().info
+   184	    if (info === undefined || !this.mounted || this.closing !== undefined || this.lifetime.signal.aborted) return
+   185	    this.detach()
+   186	    const stream = this.gateway.$stream<TerminalFrame>({
+   187	      name: 'Browser terminal output',
+   188	      open: async function* (this: TerminalView, signal: AbortSignal) {
+   189	        await this.retain?.(signal)
+   190	        signal.throwIfAborted()
+   191	        const handle = this.remote.attach(this.sessionId, info.id, signal)
+   192	        const attachment: TerminalInputAttachment = {
+   193	          handle, signal, sequence: 0, acknowledged: 0,
+   194	          pending: new Map(), queued: new Deque(), window: undefined,
+   195	          bytes: 0, bufferedBytes: 0, inFlightBytes: 0,
+   196	        }
+   197	        this.attachment = attachment
+   198	        try {
+   199	          for await (const frame of handle) {
+   200	            if (frame.type === 'snapshot') attachment.window = frame.inputWindow
+   201	            yield frame
+   202	          }
+   203	        }
+   204	        finally { if (this.attachment === attachment) this.attachment = undefined }
+   205	      }.bind(this),
+   206	      ended: () => new TerminalViewError('attachmentEnded'),
+   207	      carrierFailed: () => { if (this.stream === stream) this.patch({ phase: 'disconnected', writable: false }) },
+   208	    })
+   209	    this.stream = stream
+   210	    this.patch({ phase: 'connecting', writable: false, error: undefined, issue: undefined, render: undefined })
+   211	    void this.consume(stream)
+   212	  }
+   213	
+   214	  /**
+   215	   * Release the next stream item after xterm has parsed this frame.
+   216	   * @param revision - locally delivered render revision.
+   217	   */
+   218	  acknowledge(revision: number): void {
+   219	    if (this.pendingRender?.revision !== revision) return
+   220	    this.pendingRender.resolve()
+   221	    this.pendingRender = undefined
+   222	  }
+   223	
+   224	  /**
+   225	   * Queue input within the raw UTF-8 and encoded-frame budgets, waiting for carrier capacity.
+   226	   * @param data - input from the terminal emulator; never replayed after disconnection.
+   227	   * @param typed - whether the person produced the input, as opposed to a terminal-protocol reply.
+   228	   */
+   229	  write(data: string, typed: boolean = false): void {
+   230	    const state = this.state.getSnapshot()
+   231	    const attachment = this.attachment
+   232	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   233	    if (data.length === 0) return
+   234	    const bytes = new TextEncoder().encode(data).byteLength
+   235	    if (attachment.bytes + bytes > (state.environment?.maxInputBytes ?? 0)) { this.failInput(new TerminalViewError('inputFull')); return }
+   236	    this.send(attachment, { type: 'write', sequence: attachment.sequence + 1, data, ...typed ? { typed: true } : {} }, bytes)
+   237	  }
+   238	
+   239	  /**
+   240	   * Resize only from the currently writable view, ordered with keyboard input.
+   241	   * @param cols - measured column count.
+   242	   * @param rows - measured row count.
+   243	   */
+   244	  resize(cols: number, rows: number): void {
+   245	    const state = this.state.getSnapshot()
+   246	    const attachment = this.attachment
+   247	    if (!state.writable || state.info === undefined || attachment === undefined || attachment.signal.aborted) return
+   248	    if (state.info.cols === cols && state.info.rows === rows) return
+   249	    cols = Math.min(cols, state.environment?.maxCols ?? cols)
+   250	    rows = Math.min(rows, state.environment?.maxRows ?? rows)
+   251	    this.send(attachment, { type: 'resize', sequence: attachment.sequence + 1, cols, rows }, 0)
+   252	  }
+   253	
+   254	  private send(attachment: TerminalInputAttachment, command: TerminalInput, bytes: number): void {
+   255	    const frameBytes = new TextEncoder().encode(JSON.stringify(command)).byteLength + (attachment.window?.frameOverheadBytes ?? 0)
+   256	    if (attachment.bufferedBytes + frameBytes > (this.state.getSnapshot().environment?.maxBufferedBytes ?? 0)
+   257	      || (attachment.window !== undefined && frameBytes > attachment.window.maxBytes)) {
+   258	      this.failInput(new TerminalViewError('inputFull'))
+   259	      return
+   260	    }
+   261	    attachment.queued.pushBack({ command, inputBytes: bytes, frameBytes })
+   262	    attachment.sequence = command.sequence
+   263	    attachment.bytes += bytes
+   264	    attachment.bufferedBytes += frameBytes
+   265	    this.flushInput(attachment)
+   266	  }
+   267	
+   268	  private flushInput(attachment: TerminalInputAttachment): void {
+   269	    while (this.attachment === attachment && !attachment.signal.aborted && this.state.getSnapshot().writable) {
+   270	      const next = attachment.queued.popFront()
+   271	      if (next === undefined) return
+   272	      if (attachment.window !== undefined && attachment.inFlightBytes + next.frameBytes > attachment.window.maxBytes) {
+   273	        attachment.queued.pushFront(next)
+   274	        return
+   275	      }
+   276	      try { attachment.handle.send(next.command) }
+   277	      catch (error) { this.failInput(error); return }
+   278	      attachment.pending.set(next.command.sequence, { inputBytes: next.inputBytes, frameBytes: next.frameBytes })
+   279	      attachment.inFlightBytes += next.frameBytes
+   280	    }
+   281	  }
+   282	
+   283	  private failInput(error: unknown): void {
+   284	    this.fail(error)
+   285	    this.detach()
+   286	  }
+   287	
+   288	  /**
+   289	   * Update the Host terminal's display name.
+   290	   * @param title - user-entered terminal title.
+   291	   * @returns after the rename settles and its result is reflected in view state.
+   292	   */
+   293	  async rename(title: string): Promise<void> {
+   294	    if (title.trim() === this.state.getSnapshot().title || this.lifetime.signal.aborted) return
+   295	    try {
+   296	      valueOf(await this.remote.rename(this.sessionId, this.id, title))
+   297	      if (this.stopped()) return
+   298	      const current = this.state.getSnapshot().info
+   299	      if (current !== undefined) this.inventory.update({ ...current, title: title.trim() })
+   300	      this.patch({ ...(current === undefined ? {} : { info: { ...current, title: title.trim() } }), title: title.trim() })
+   301	    } catch (error) { this.fail(error) }
+   302	  }
+   303	
+   304	  /**
+   305	   * Explicitly terminate this view's process independently of its DOM lifetime.
+   306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+   307	   */
+   308	  close(): Promise<void> {
+   309	    if (this.closing !== undefined) return this.closing
+   310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+   311	    this.detach()
+   312	    this.closing = (async () => {
+   313	      // Even a refused or lost creation response may leave an allocation to close.
+   314	      await this.creation
+   315	      valueOf(await this.remote.close(this.sessionId, this.id))
+   316	      this.inventory.remove(this.id)
+   317	      this.detach()
+   318	      this.patch({ phase: 'closed', writable: false })
+   319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+   320	    return this.closing
+   321	  }
+   322	
+   323	  /**
+   324	   * Stop Client work on plugin unload without closing Host terminals.
+   325	   * @returns after active and previously detached stream iterators have closed.
+   326	   */
+   327	  async dispose(): Promise<void> {
+   328	    this.mounted = false
+   329	    this.lifetime.abort()
+   330	    this.detach()
+   331	    await Promise.all(this.detaching)
+   332	  }
+   333	
+   334	  private detach(): void {
+   335	    const previous = this.stream
+   336	    this.stream = undefined
+   337	    this.attachment = undefined
+   338	    this.pendingRender?.resolve()
+   339	    this.pendingRender = undefined
+   340	    if (previous !== undefined) {
+   341	      const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+   342	      this.detaching.add(cleanup)
+   343	    }
+   344	  }
+   345	
+   346	  private async consume(stream: RemoteStream<TerminalFrame>): Promise<void> {
+   347	    let generation = 0
+   348	    let sequence = 0
+   349	    try {
+   350	      for await (const item of stream) {
+   351	        if (this.stream !== stream) return
+   352	        const frame = item.value
+   353	        if (generation !== item.generation) {
+   354	          if (frame.type !== 'snapshot') throw new TerminalViewError('invalidOutput', 'Terminal output generation is missing its screen snapshot')
+   355	          generation = item.generation
+   356	          sequence = frame.sequence
+   357	          item.accept()
+   358	        } else if (frame.type === 'output') {
+   359	          if (frame.sequence !== sequence + 1) throw new TerminalViewError('invalidOutput', 'Terminal output sequence has a gap')
+   360	          sequence = frame.sequence
+===== packages/api/terminal-controller/src/terminal.ts =====
+     1	/** One PTY, a bounded terminal emulator and its detachable browser followers. */
+     2	import { assertNever } from '@deepseek-ai/dsh-util-values'
+     3	import { RemoteError, remoteErrorOf, type RemoteUplinkWindow } from '@deepseek-ai/dsh-typert-protocol'
+     4	import type { Terminal as HeadlessTerminal } from '@xterm/headless'
+     5	import type { SerializeAddon as Serializer } from '@xterm/addon-serialize'
+     6	import type { SubprocessTerminalActivity, SubprocessTerminalForeground, SubprocessTerminalHandle, SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
+     7	import { createLazyRequire } from '@deepseek-ai/dsh-lazy-require'
+     8	import { AgentTerminalError } from './agent.ts'
+     9	import { cursorLineStart, lastContentRow, pageLines, renderLines } from './screen.ts'
+    10	import { TerminalFollower } from './stream.ts'
+    11	import { TerminalRetention, type TerminalRetentionPolicy } from './retention.ts'
+    12	import type {
+    13	  TerminalEnvironment, TerminalInput, TerminalFrame, TerminalRetentionFrame, TerminalScreenMark, TerminalScreenPage,
+    14	  TerminalScreenRequest, WebTerminalInfo,
+    15	} from './types.ts'
+    16	
+    17	const requireHeadless = createLazyRequire<typeof import('@xterm/headless')>('@xterm/headless', import.meta.url)
+    18	const requireSerialize = createLazyRequire<typeof import('@xterm/addon-serialize')>('@xterm/addon-serialize', import.meta.url)
+    19	
+    20	/** Process lifetime is independent of follower and component lifetimes. */
+    21	export class BrowserTerminal {
+    22	  private readonly screen: HeadlessTerminal
+    23	  private readonly serializer: Serializer
+    24	  private readonly followers = new Set<TerminalFollower>()
+    25	  private sequence = 0
+    26	  private operations: Promise<unknown> = Promise.resolve()
+    27	  private readonly drained: Promise<void>
+    28	  /** Provider completion precedes output drainage and the published exit state. */
+    29	  private exited = false
+    30	  private closing: Promise<void> | undefined
+    31	  private screenDisposed = false
+    32	  private retention: TerminalRetention | undefined
+    33	  private controller: TerminalFollower | undefined
+    34	  private changes = 0
+    35	  private readonly waiters = new Set<() => void>()
+    36	  private stateListener: (() => void) | undefined
+    37	
+    38	  /**
+    39	   * @param handle - allocated terminal process range.
+    40	   * @param info - initial metadata.
+    41	   * @param scrollback - maximum retained scrollback rows.
+    42	   * @param maxBufferedBytes - per-follower queue cap.
+    43	   * @param release - removes files the launch created once the process has ended; it must not throw.
+    44	   */
+    45	  constructor(
+    46	    private readonly handle: SubprocessTerminalHandle,
+    47	    public info: WebTerminalInfo,
+    48	    scrollback: number,
+    49	    private readonly maxBufferedBytes: number,
+    50	    private readonly release: () => Promise<void> = () => Promise.resolve(),
+    51	  ) {
+    52	    const { Terminal } = requireHeadless()
+    53	    const { SerializeAddon } = requireSerialize()
+    54	    this.screen = new Terminal({ cols: info.cols, rows: info.rows, scrollback, allowProposedApi: true })
+    55	    this.serializer = new SerializeAddon()
+    56	    this.screen.loadAddon(this.serializer)
+    57	    this.drained = this.consume()
+    58	  }
+    59	
+    60	  /**
+    61	   * Start monitoring after this allocation is committed to its Session owner.
+    62	   * @param policy - validated Host timing policy.
+    63	   * @param closing - closes the id before any asynchronous termination.
+    64	   * @param closed - removes the exact successfully terminated owner record.
+    65	   * @param failed - diagnostic sink for background cleanup failure.
+    66	   */
+    67	  monitor(policy: TerminalRetentionPolicy, closing: () => void, closed: () => void, failed: (error: unknown) => void): void {
+    68	    this.retention = new TerminalRetention(policy, () => this.handle.inspectActivity(), async () => {
+    69	      closing()
+    70	      await this.closeProcess()
+    71	      closed()
+    72	    }, failed)
+    73	  }
+    74	
+    75	  /**
+    76	   * Retain this committed process independently of output attachment.
+    77	   * @param signal - physical window stream lifetime.
+    78	   * @returns its hold acknowledgement and lifetime.
+    79	   */
+    80	  retain(signal: AbortSignal): AsyncIterable<TerminalRetentionFrame> {
+    81	    if (this.retention === undefined) throw new Error('Terminal has not been committed')
+    82	    return this.retention.retain(signal)
+    83	  }
+    84	
+    85	  /**
+    86	   * Attach with exclusive input control; older attachments keep receiving output.
+    87	   * @param input - Gateway-decoded commands; returning its iterator must interrupt pending reads.
+    88	   * @param limits - input byte and PTY dimension limits validated at the Remote boundary.
+    89	   * @param signal - attachment cancellation; never terminates the process.
+    90	   * @param inputWindow - carrier frame capacity; absent for a carrier without an encoded-frame inbox limit.
+    91	   * @returns a screen baseline, output, per-attachment state and ordered command acknowledgements.
+    92	   */
+    93	  async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+    94	    signal.throwIfAborted()
+    95	    const follower = new TerminalFollower(this.maxBufferedBytes)
+    96	    const baseline = await this.enqueue(() => {
+    97	      signal.throwIfAborted()
+    98	      this.controller = follower
+    99	      this.broadcastState()
+   100	      const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+   101	      this.followers.add(follower)
+   102	      return snapshot
+   103	    })
+   104	    const uplink = input[Symbol.asyncIterator]()
+   105	    const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+   106	      follower.fail(error instanceof Error ? error : new Error(String(error)))
+   107	    })
+   108	    try {
+   109	      yield baseline
+   110	      yield* follower.read(signal)
+   111	    } finally {
+   112	      this.followers.delete(follower)
+   113	      follower.close()
+   114	      if (this.controller === follower) {
+   115	        this.controller = undefined
+   116	        this.broadcastState()
+   117	      }
+   118	      // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+   119	      await uplink.return?.()
+   120	      await commands
+   121	    }
+   122	  }
+   123	
+   124	  private async consumeInput(input: AsyncIterator<TerminalInput>, follower: TerminalFollower, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal): Promise<void> {
+   125	    let sequence = 0
+   126	    while (true) {
+   127	      const next = await input.next()
+   128	      if (next.done === true || signal.aborted || !follower.active) return
+   129	      const command = next.value
+   130	      if (!Number.isSafeInteger(command.sequence) || command.sequence !== ++sequence) throw new Error('Terminal input sequence has a gap')
+   131	      try {
+   132	        await this.enqueue(async () => {
+   133	          signal.throwIfAborted()
+   134	          this.requireController(follower)
+   135	          switch (command.type) {
+   136	            case 'write':
+   137	              if (Buffer.byteLength(command.data, 'utf8') > limits.maxInputBytes) throw new Error('Terminal input exceeds the configured limit')
+   138	              // Control passes before the write so queued agent input cannot follow the person's keystrokes.
+   139	              if (command.typed === true && this.info.control === 'agent') {
+   140	                this.info = { ...this.info, control: 'user' }
+   141	                this.broadcastState()
+   142	              }
+   143	              this.retention?.invalidate()
+   144	              await this.handle.write(command.data)
+   145	              break
+   146	            case 'resize':
+   147	              if (!Number.isSafeInteger(command.cols) || command.cols < 2 || command.cols > limits.maxCols
+   148	                || !Number.isSafeInteger(command.rows) || command.rows < 1 || command.rows > limits.maxRows) throw new Error('Terminal dimensions exceed the configured limits')
+   149	              await this.handle.resize(command.cols, command.rows)
+   150	              this.screen.resize(command.cols, command.rows)
+   151	              this.info = { ...this.info, cols: command.cols, rows: command.rows }
+   152	              this.broadcastState()
+   153	              break
+   154	            /* v8 ignore next -- the Gateway codec validates this closed union. */
+   155	            default: assertNever(command)
+   156	          }
+   157	        })
+   158	        follower.push({ type: 'ack', sequence })
+   159	      } catch (error) {
+   160	        const failure = remoteErrorOf(error)
+   161	        if (failure?.code === 'terminal/control-unavailable') {
+   162	          follower.push({ type: 'ack', sequence, refusal: failure.details.reason })
+   163	        } else if (this.exited) {
+   164	          follower.push({ type: 'ack', sequence, refusal: 'not-running' })
+   165	        } else throw error
+   166	      }
+   167	    }
+   168	  }
+   169	
+   170	  private writable(follower: TerminalFollower): boolean {
+   171	    return !this.exited && this.closing === undefined && this.info.state === 'running' && this.controller === follower
+   172	  }
+   173	
+   174	  private broadcastState(): void {
+   175	    for (const follower of this.followers) follower.push({ type: 'state', info: this.info, writable: this.writable(follower) })
+   176	    this.advance()
+   177	    this.stateListener?.()
+   178	  }
+   179	
+   180	  /**
+   181	   * Set the one listener that reports published state changes to the owner's roster; a later call replaces it.
+   182	   * @param listener - called after each state publication; it must not throw.
+   183	   */
+   184	  setStateListener(listener: () => void): void { this.stateListener = listener }
+   185	
+   186	  /**
+   187	   * Observe shell lifecycle without interpreting output.
+   188	   * @returns idle, busy, or unknown for unsupported shells and incomplete observations.
+   189	   */
+   190	  async inspectActivity(): Promise<SubprocessTerminalActivity['state']> {
+   191	    return (await this.handle.inspectActivity()).state
+   192	  }
+   193	
+   194	  /** Top-level terminal process id reported by the provider. */
+   195	  get pid(): number { return this.handle.pid }
+   196	
+   197	  /** Advances after each applied output chunk and each published state change. */
+   198	  get revision(): number { return this.changes }
+   199	
+   200	  /**
+   201	   * Wait until output or state changes after a known revision.
+   202	   * @param after - revision the caller has observed.
+   203	   * @param signal - wait cancellation.
+   204	   * @returns the current revision, which exceeds `after`.
+   205	   */
+   206	  async changed(after: number, signal: AbortSignal): Promise<number> {
+   207	    while (this.changes <= after) {
+   208	      signal.throwIfAborted()
+   209	      // Abort only wakes the wait; the loop rethrows the caller's exact reason.
+   210	      await new Promise<void>((resolve) => {
+   211	        const wake = (): void => { signal.removeEventListener('abort', wake); this.waiters.delete(wake); resolve() }
+   212	        this.waiters.add(wake)
+   213	        signal.addEventListener('abort', wake, { once: true })
+   214	      })
+   215	    }
+   216	    return this.changes
+   217	  }
+   218	
+   219	  private advance(): void {
+   220	    this.changes++
+   221	    const waiters = [...this.waiters]
+   222	    this.waiters.clear()
+   223	    for (const wake of waiters) wake()
+   224	  }
+   225	
+   226	  /**
+   227	   * Write agent input in order with browser input and output.
+   228	   * @param data - text delivered without implicit newline conversion.
+   229	   * @returns after the provider accepts the input.
+   230	   * @throws AgentTerminalError when the user controls the terminal or it is not running.
+   231	   */
+   232	  agentWrite(data: string): Promise<void> {
+   233	    return this.enqueue(async () => {
+   234	      this.requireAgentControl()
+   235	      this.retention?.invalidate()
+   236	      await this.handle.write(data)
+   237	    })
+   238	  }
+   239	
+   240	  /**
+   241	   * Deliver a signal to the foreground process group on the agent's behalf.
+   242	   * @param signal - permitted terminal signal.
+   243	   * @returns the process group that received it.
+   244	   * @throws AgentTerminalError when the user controls the terminal or it is not running.
+   245	   */
+   246	  agentSignal(signal: SubprocessTerminalSignal): Promise<number> {
+   247	    return this.enqueue(async () => {
+   248	      this.requireAgentControl()
+   249	      this.retention?.invalidate()
+   250	      return this.handle.signalForeground(signal)
+   251	    })
+   252	  }
+   253	
+   254	  /**
+   255	   * Inspect the foreground process group without changing input control.
+   256	   * @returns the group and its input-wait fact, or undefined when the provider cannot resolve one.
+   257	   */
+   258	  inspectForeground(): Promise<SubprocessTerminalForeground | undefined> {
+   259	    return this.handle.inspectForeground()
+   260	  }
+   261	
+   262	  /**
+   263	   * Wait until output received before the call, and input queued before it, are applied.
+   264	   * @returns after the queued work settles, whether or not it failed.
+   265	   */
+   266	  async drain(): Promise<void> {
+   267	    await this.enqueue(() => undefined)
+   268	  }
+   269	
+   270	  /**
+   271	   * Render a newest-relative page of the screen as applied so far; {@link drain} first to include received output.
+   272	   * @param request - page position and byte bound.
+   273	   * @returns rendered text; alternate-screen applications return their current screen.
+   274	   * @throws AgentTerminalError after the screen is released.
+   275	   */
+   276	  readScreen(request: TerminalScreenRequest): TerminalScreenPage {
+   277	    this.requireScreen()
+   278	    const buffer = this.screen.buffer.active
+   279	    return pageLines(renderLines(buffer, 0, lastContentRow(buffer) + 1), request)
+   280	  }
+   281	
+   282	  /**
+   283	   * Mark the start of the cursor's logical line on the screen as applied so far; {@link drain} first to place it after received output.
+   284	   * @returns a mark whose lines begin with that logical line; a change of active buffer renders the whole new buffer.
+   285	   * @throws AgentTerminalError after the screen is released.
+   286	   */
+   287	  markScreen(): TerminalScreenMark {
+   288	    this.requireScreen()
+   289	    const buffer = this.screen.buffer.active
+   290	    const marked = buffer.type
+   291	    const marker = this.screen.registerMarker(cursorLineStart(buffer) - buffer.baseY - buffer.cursorY)
+   292	    return {
+   293	      lines: () => {
+   294	        this.requireScreen()
+   295	        const active = this.screen.buffer.active
+   296	        const end = lastContentRow(active) + 1
+   297	        if (active.type !== marked || marker === undefined) return { lines: renderLines(active, 0, end), truncated: false }
+   298	        if (marker.isDisposed) return { lines: renderLines(active, 0, end), truncated: true }
+   299	        return { lines: renderLines(active, marker.line, end), truncated: false }
+   300	      },
+   301	      dispose: () => { marker?.dispose() },
+   302	    }
+   303	  }
+   304	
+   305	  private requireAgentControl(): void {
+   306	    if (this.exited || this.closing !== undefined || this.info.state !== 'running') throw new AgentTerminalError('not-running', 'The terminal is not running')
+   307	    if (this.info.control !== 'agent') throw new AgentTerminalError('user-control', 'The user has taken over this terminal')
+   308	  }
+   309	
+   310	  /** Whether closing released the screen; reads and marks then fail. */
+   311	  get screenReleased(): boolean { return this.screenDisposed }
+   312	
+   313	  private requireScreen(): void {
+   314	    if (this.screenDisposed) throw new AgentTerminalError('unavailable', 'The terminal was closed')
+   315	  }
+   316	
+   317	  /**
+   318	   * Publish a display name to every attached view.
+   319	   * @param title - validated user title.
+   320	   */
+   321	  rename(title: string): void {
+   322	    this.info = { ...this.info, title }
+   323	    this.broadcastState()
+   324	  }
+   325	
+   326	  /**
+   327	   * Terminate the complete provider-owned process range before releasing its screen.
+   328	   * @returns after process cleanup and final output drainage; failures remain retryable.
+   329	   */
+   330	  close(): Promise<void> {
+   331	    return this.retention?.close() ?? this.closeProcess()
+   332	  }
+   333	
+   334	  /**
+   335	   * Stop unattended cleanup scheduling and await final process cleanup.
+   336	   * @returns after terminal and monitor quiescence.
+   337	   */
+   338	  dispose(): Promise<void> { return this.retention?.dispose() ?? this.closeProcess() }
+   339	
+   340	  private closeProcess(): Promise<void> {
+   341	    if (this.closing !== undefined) return this.closing
+   342	    this.closing = (async () => {
+   343	      await this.handle.terminate()
+   344	      await this.drained
+   345	      await this.release()
+   346	      for (const follower of this.followers) follower.finish()
+   347	      this.followers.clear()
+   348	      this.screenDisposed = true
+   349	      this.screen.dispose()
+   350	    })().catch((error: unknown) => { this.closing = undefined; throw error })
+   351	    return this.closing
+   352	  }
+   353	
+   354	  private requireController(follower: TerminalFollower): void {
+   355	    if (this.exited || this.closing !== undefined || this.info.state !== 'running') throw new RemoteError('terminal/control-unavailable', 'Terminal is not running', { reason: 'not-running' })
+   356	    if (this.controller !== follower || !follower.active) throw new RemoteError('terminal/control-unavailable', 'Terminal input is controlled by another attachment', { reason: 'read-only' })
+   357	  }
+   358	
+   359	  private broadcast(frame: TerminalFrame): void {
+   360	    for (const follower of this.followers) follower.push(frame)

@@ -1,0 +1,67 @@
+  1009	/// Render a settled Markdown document. Raw HTML is omitted by the shared parser;
+  1010	/// `omit_html` is retained in options because settled/streaming callers key the
+  1011	/// render pipeline by this behavioral switch.
+  1012	pub fn markdown_document(text: &str, options: &MarkdownRenderOptions, cx: &App) -> AnyElement {
+  1013	    let (encoded, html_blocks, html_tags) = encode_raw_html(text);
+  1014	    let mut nodes = parse(&encoded);
+  1015	    rewrite_raw_html(&mut nodes, &html_blocks, &html_tags, options.omit_html);
+  1016	    let mut root = div().flex().flex_col().min_w_0().text_color(
+  1017	        if options.variant == MarkdownVariant::Compact {
+  1018	            cx.theme().palette.alias_label_tertiary
+  1019	        } else {
+  1020	            cx.theme().palette.alias_label_primary
+  1021	        },
+  1022	    );
+  1023	    for node in &nodes {
+  1024	        if matches!(
+  1025	            &node.kind,
+  1026	            MarkdownKind::Container(Tag::FootnoteDefinition(_))
+  1027	        ) {
+  1028	            continue;
+  1029	        }
+  1030	        root = root.child(markdown_block(
+  1031	            node,
+  1032	            options.link_handler.as_ref(),
+  1033	            options.labels.as_ref(),
+  1034	            options.variant,
+  1035	            options.file_mentions.as_ref(),
+  1036	            options.path_images.as_ref(),
+  1037	            options.syntax_highlighter.as_ref(),
+  1038	            cx,
+  1039	        ));
+  1040	    }
+  1041	    if let Some(section) = footnote_section(
+  1042	        &nodes,
+  1043	        options.link_handler.as_ref(),
+  1044	        options.labels.as_ref(),
+  1045	        options.variant,
+  1046	        options.file_mentions.as_ref(),
+  1047	        options.path_images.as_ref(),
+  1048	        options.syntax_highlighter.as_ref(),
+  1049	        cx,
+  1050	    ) {
+  1051	        root = root.child(section);
+  1052	    }
+  1053	    root.into_any_element()
+  1054	}
+  1055	
+  1056	/// Streaming render state for one growing message. The shared parser freezes
+  1057	/// all but the trailing two blocks and retains source-offset identity.
+  1058	pub struct StreamingMarkdownRenderer {
+  1059	    parser: StreamingMarkdown,
+  1060	    last_text: String,
+  1061	    html_blocks: Vec<String>,
+  1062	    html_tags: Vec<String>,
+  1063	    pub labels: MarkdownLabels,
+  1064	    pub omit_html: bool,
+  1065	}
+  1066	
+  1067	impl StreamingMarkdownRenderer {
+  1068	    pub fn new(labels: MarkdownLabels, omit_html: bool) -> Self {
+  1069	        Self {
+  1070	            parser: StreamingMarkdown::default(),
+  1071	            last_text: String::new(),
+  1072	            html_blocks: Vec::new(),
+  1073	            html_tags: Vec::new(),
+  1074	            labels,
+  1075	            omit_html,

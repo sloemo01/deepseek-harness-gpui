@@ -1,0 +1,456 @@
+{
+  "analyzed_at": "2026-11-29T07:07:37.194033Z",
+  "session_id": "session-11781805-2a53-4219-90ac-d893808fdd53",
+  "host_pid": 7128,
+  "host_ready_url": "http://127.0.0.1:52067",
+  "commands_list_status": 200,
+  "commands_list_names": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "commands": {
+    "goal_create": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_status": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_pause": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+    },
+    "goal_resume": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    "goal_unknown_edit": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+    },
+    "goal_clear": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Goal cleared."
+    },
+    "plan_on": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Plan mode on. Use /plan off to leave."
+    },
+    "plan_off": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "Plan mode off."
+    },
+    "permission_status": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+    },
+    "permission_read_only": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "success",
+      "text": "preset read-only"
+    },
+    "permission_feff": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    "permission_unknown": {
+      "http_status": 200,
+      "ok": true,
+      "kind": "error",
+      "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    "unknown_command": {
+      "http_status": 200,
+      "ok": true,
+      "kind": null,
+      "text": null
+    },
+    "plain_text": {
+      "http_status": 200,
+      "ok": true,
+      "kind": null,
+      "text": null
+    }
+  },
+  "events": [
+    {
+      "seq": 0,
+      "type": "command/run",
+      "time": 1795936055646,
+      "command": "goal",
+      "args": " runtime probe",
+      "commandId": "cmd-fb7ec163-1"
+    },
+    {
+      "seq": 1,
+      "type": "goal/change",
+      "time": 1795936055647,
+      "operation": "create",
+      "phase": "active"
+    },
+    {
+      "seq": 2,
+      "type": "command/done",
+      "time": 1795936055647,
+      "commandId": "cmd-fb7ec163-1",
+      "kind": "success",
+      "text": "Goal created\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 3,
+      "type": "command/run",
+      "time": 1795936055680,
+      "command": "goal",
+      "args": "",
+      "commandId": "cmd-fb7ec163-2"
+    },
+    {
+      "seq": 4,
+      "type": "command/done",
+      "time": 1795936055680,
+      "commandId": "cmd-fb7ec163-2",
+      "kind": "success",
+      "text": "Goal\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 5,
+      "type": "command/run",
+      "time": 1795936055715,
+      "command": "goal",
+      "args": " pause",
+      "commandId": "cmd-fb7ec163-3"
+    },
+    {
+      "seq": 6,
+      "type": "goal/change",
+      "time": 1795936055715,
+      "operation": "pause",
+      "phase": "paused"
+    },
+    {
+      "seq": 7,
+      "type": "command/done",
+      "time": 1795936055715,
+      "commandId": "cmd-fb7ec163-3",
+      "kind": "success",
+      "text": "Goal paused\nStatus: paused\nObjective: runtime probe\nRounds: 0/256\nActivation: disarmed\n\nCommands: /goal edit <objective>, /goal resume, /goal clear"
+    },
+    {
+      "seq": 8,
+      "type": "command/run",
+      "time": 1795936055751,
+      "command": "goal",
+      "args": " resume",
+      "commandId": "cmd-fb7ec163-4"
+    },
+    {
+      "seq": 9,
+      "type": "goal/change",
+      "time": 1795936055751,
+      "operation": "resume",
+      "phase": "active"
+    },
+    {
+      "seq": 10,
+      "type": "command/done",
+      "time": 1795936055751,
+      "commandId": "cmd-fb7ec163-4",
+      "kind": "success",
+      "text": "Goal resumed\nStatus: active\nObjective: runtime probe\nRounds: 0/256\nActivation: armed\n\nCommands: /goal edit <objective>, /goal pause, /goal clear"
+    },
+    {
+      "seq": 11,
+      "type": "command/run",
+      "time": 1795936055787,
+      "command": "goal",
+      "args": " edit﻿objective",
+      "commandId": "cmd-fb7ec163-5"
+    },
+    {
+      "seq": 12,
+      "type": "command/done",
+      "time": 1795936055787,
+      "commandId": "cmd-fb7ec163-5",
+      "kind": "error",
+      "text": "A goal is already active. Use /goal edit <objective> to change it or /goal clear before replacing it."
+    },
+    {
+      "seq": 13,
+      "type": "command/run",
+      "time": 1795936055823,
+      "command": "goal",
+      "args": " clear",
+      "commandId": "cmd-fb7ec163-6"
+    },
+    {
+      "seq": 14,
+      "type": "goal/change",
+      "time": 1795936055823,
+      "operation": "clear",
+      "phase": null
+    },
+    {
+      "seq": 15,
+      "type": "command/done",
+      "time": 1795936055823,
+      "commandId": "cmd-fb7ec163-6",
+      "kind": "success",
+      "text": "Goal cleared."
+    },
+    {
+      "seq": 16,
+      "type": "command/run",
+      "time": 1795936055862,
+      "command": "plan",
+      "args": "",
+      "commandId": "cmd-fb7ec163-7"
+    },
+    {
+      "seq": 17,
+      "type": "plan/mode",
+      "time": 1795936055862,
+      "data": {
+        "active": true
+      }
+    },
+    {
+      "seq": 18,
+      "type": "agent/inbox/spliced",
+      "time": 1795936055862
+    },
+    {
+      "seq": 19,
+      "type": "command/done",
+      "time": 1795936055862,
+      "commandId": "cmd-fb7ec163-7",
+      "kind": "success",
+      "text": "Plan mode on. Use /plan off to leave."
+    },
+    {
+      "seq": 20,
+      "type": "command/run",
+      "time": 1795936055897,
+      "command": "plan",
+      "args": " off",
+      "commandId": "cmd-fb7ec163-8"
+    },
+    {
+      "seq": 21,
+      "type": "plan/mode",
+      "time": 1795936055897,
+      "data": {
+        "active": false
+      }
+    },
+    {
+      "seq": 22,
+      "type": "agent/inbox/spliced",
+      "time": 1795936055897
+    },
+    {
+      "seq": 23,
+      "type": "command/done",
+      "time": 1795936055898,
+      "commandId": "cmd-fb7ec163-8",
+      "kind": "success",
+      "text": "Plan mode off."
+    },
+    {
+      "seq": 24,
+      "type": "command/run",
+      "time": 1795936055934,
+      "command": "permission",
+      "args": "",
+      "commandId": "cmd-fb7ec163-9"
+    },
+    {
+      "seq": 25,
+      "type": "command/done",
+      "time": 1795936055934,
+      "commandId": "cmd-fb7ec163-9",
+      "kind": "success",
+      "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+    },
+    {
+      "seq": 26,
+      "type": "command/run",
+      "time": 1795936055969,
+      "command": "permission",
+      "args": " read-only",
+      "commandId": "cmd-fb7ec163-10"
+    },
+    {
+      "seq": 27,
+      "type": "permission/preset",
+      "time": 1795936055970,
+      "data": {
+        "preset": "read-only"
+      }
+    },
+    {
+      "seq": 28,
+      "type": "sandbox/mode",
+      "time": 1795936055970,
+      "data": {
+        "mode": "read-only"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "command/done",
+      "time": 1795936055970,
+      "commandId": "cmd-fb7ec163-10",
+      "kind": "success",
+      "text": "preset read-only"
+    },
+    {
+      "seq": 30,
+      "type": "command/run",
+      "time": 1795936056008,
+      "command": "permission",
+      "args": " ﻿",
+      "commandId": "cmd-fb7ec163-11"
+    },
+    {
+      "seq": 31,
+      "type": "command/done",
+      "time": 1795936056008,
+      "commandId": "cmd-fb7ec163-11",
+      "kind": "error",
+      "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+    },
+    {
+      "seq": 32,
+      "type": "command/run",
+      "time": 1795936056042,
+      "command": "permission",
+      "args": " not-a-preset",
+      "commandId": "cmd-fb7ec163-12"
+    },
+    {
+      "seq": 33,
+      "type": "command/done",
+      "time": 1795936056042,
+      "commandId": "cmd-fb7ec163-12",
+      "kind": "error",
+      "text": "unknown preset \"not-a-preset\" (available: read-only, workspace-write, danger-full-access)"
+    }
+  ],
+  "key_sequences": {
+    "goal_create": [
+      [
+        0,
+        "command/run"
+      ],
+      [
+        1,
+        "goal/change"
+      ],
+      [
+        2,
+        "command/done"
+      ]
+    ],
+    "plan_and_permission_state": [
+      [
+        2,
+        "command/done"
+      ],
+      [
+        4,
+        "command/done"
+      ],
+      [
+        7,
+        "command/done"
+      ],
+      [
+        10,
+        "command/done"
+      ],
+      [
+        12,
+        "command/done"
+      ],
+      [
+        15,
+        "command/done"
+      ],
+      [
+        17,
+        "plan/mode"
+      ],
+      [
+        19,
+        "command/done"
+      ],
+      [
+        21,
+        "plan/mode"
+      ],
+      [
+        23,
+        "command/done"
+      ],
+      [
+        25,
+        "command/done"
+      ],
+      [
+        27,
+        "permission/preset"
+      ],
+      [
+        28,
+        "sandbox/mode"
+      ],
+      [
+        29,
+        "command/done"
+      ],
+      [
+        31,
+        "command/done"
+      ],
+      [
+        33,
+        "command/done"
+      ]
+    ]
+  },
+  "oracle_expectation_checks": {
+    "permission_feff_should_be_status_not_unknown_preset": "U+FEFF trims empty in JavaScript, so /permission U+FEFF should display current preset",
+    "goal_edit_feff_should_edit": "/^edit(?=\\s)/iu treats U+FEFF as whitespace, so edit\\uFEFFobjective should parse as edit",
+    "permission_presets_set_should_not_404": "oracle exposes permissionPresets/set as a Remote endpoint"
+  }
+}

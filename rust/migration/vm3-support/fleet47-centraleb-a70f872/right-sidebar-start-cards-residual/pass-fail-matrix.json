@@ -1,0 +1,94 @@
+{
+  "lane": "right-sidebar-start-cards-residual",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "eb495ec3979117df7d370d80f43a2c73436b5b92",
+  "generated_at_static": "2026-11-29T07:01:07Z",
+  "rows": [
+    {
+      "row": "Start guide exact default card order",
+      "oracle": "Workspace files(order 10) -> New terminal(order 20) -> Browser(order 30) -> More tools",
+      "candidate_static": "Workspace files -> New terminal -> More tools; no guide-entry-browser id or browser guide card construction",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412", "packages/client/ui-sidebar-files/src/client/definition.tsx:31-38", "packages/client/ui-sidebar-terminal/src/client/index.ts:72-75", "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25", "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:147-174"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16680", "rust/apps/dsh-gpui/src/main.rs:16739", "rust/apps/dsh-gpui/src/main.rs:16771"]
+    },
+    {
+      "row": "Workspace files visible copy",
+      "oracle": "Workspace files / Browse files in this session's workspace",
+      "candidate_static": "same English copy exists and is rendered through files_copy guide.title/guide.description",
+      "status": "pass",
+      "oracle_refs": ["packages/client/ui-sidebar-files/src/client/locales.ts:85-86"],
+      "candidate_refs": ["rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:91-95", "rust/apps/dsh-gpui/src/main.rs:16718-16732"]
+    },
+    {
+      "row": "New terminal visible copy",
+      "oracle": "New terminal / Run commands in the Session workspace",
+      "candidate_static": "same English copy exists and is rendered through terminal_copy new/description",
+      "status": "pass",
+      "oracle_refs": ["packages/client/ui-sidebar-terminal/src/client/locales.ts:36-37"],
+      "candidate_refs": ["rust/crates/client/ui-sidebar-terminal/src/units/u168c/locales.rs:60-62", "rust/apps/dsh-gpui/src/main.rs:16452-16453"]
+    },
+    {
+      "row": "Browser visible card copy/artwork",
+      "oracle": "Browser / Browse web pages with GuideArtworkBrowser at order 30",
+      "candidate_static": "copy and artwork exist in the repo, but artwork is only used as a browser tab icon at main.rs:15876; no guide card uses either",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "oracle_refs": ["packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25", "packages/client/ui-sidebar-browser/src/client/locales.ts:37-38"],
+      "candidate_refs": ["rust/crates/client/ui-sidebar-browser/src/units/u169b/locales.rs:47-49", "rust/apps/dsh-gpui/src/main.rs:2312", "rust/apps/dsh-gpui/src/main.rs:15876"]
+    },
+    {
+      "row": "Card geometry: 380px width, max full, min-height 56, padding 14/20, gap 14, radius XL, 0.5 border, 26px icon box",
+      "oracle": "GuideBody.module.css:41-80 exact values",
+      "candidate_static": "all exact geometry tokens mechanically present for files/terminal/more cards",
+      "status": "pass",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-80"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16680-16713", "rust/apps/dsh-gpui/src/main.rs:16739-16768", "rust/apps/dsh-gpui/src/main.rs:16771-16806"],
+      "evidence": "mechanical-comparison.json geometry_cards_exact=true"
+    },
+    {
+      "row": "Guide column geometry: 14px gap, 24/14 padding, vertical scrolling, 56px compass with 16px margin, trailing collapsible 10% lift",
+      "oracle": "GuideBody.module.css:9-39 exact values",
+      "candidate_static": "exact values present",
+      "status": "pass",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:9-39"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16458-16482", "rust/apps/dsh-gpui/src/main.rs:16890-16893"]
+    },
+    {
+      "row": "Overflow-safe centering",
+      "oracle": "justify-content: safe center keeps overflowing guide reachable from top",
+      "candidate_static": "plain GPUI .justify_center(); no safe-center equivalent",
+      "status": "fail",
+      "defect": "D3-unsafe-overflow-centering",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-20"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16458-16469"]
+    },
+    {
+      "row": "Workspace files shortcut chip comes from live shortcut catalog",
+      "oracle": "GuideBody passes shortcuts.find(id === entry.commandId); desktop macOS default is primary KeyP (⌘P)",
+      "candidate_static": "hardcoded macOS vec![⌥, ⌘, P] / non-macOS Ctrl Alt P; candidate app binding is secondary-shift-f",
+      "status": "fail",
+      "defect": "D2-shortcut-chip-hardcoded-web-binding",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156", "packages/client/ui-sidebar-files/src/client/index.ts:130-139"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16669-16673", "rust/apps/dsh-gpui/src/main.rs:16734", "rust/apps/dsh-gpui/src/main.rs:21355", "rust/apps/dsh-gpui/src/main.rs:21376"]
+    },
+    {
+      "row": "Picking a card whose page already exists reveals page and closes source guide",
+      "oracle": "open always openTab(kind,{replaceTab:true}) then tab.actions.close()",
+      "candidate_static": "open_dock_page returns early for existing page before guide close block",
+      "status": "fail",
+      "defect": "D4-existing-files-page-leaves-guide-open",
+      "oracle_refs": ["packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"],
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:14178-14211", "rust/apps/dsh-gpui/src/main.rs:14186-14190"]
+    },
+    {
+      "row": "More tools card itself",
+      "oracle": "More tools follows all visible entries and uses same capsule geometry",
+      "candidate_static": "card copy/icon/geometry exists, but it is positioned immediately after New terminal because Browser is absent",
+      "status": "fail",
+      "defect": "D1-browser-card-missing",
+      "candidate_refs": ["rust/apps/dsh-gpui/src/main.rs:16771-16820", "rust/apps/dsh-gpui/src/main.rs:16890"]
+    }
+  ]
+}

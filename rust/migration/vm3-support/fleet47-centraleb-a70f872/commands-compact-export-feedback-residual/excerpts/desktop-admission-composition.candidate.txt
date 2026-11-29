@@ -1,0 +1,20 @@
+    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+    let mut router = RpcRouter::new(Arc::new(admission));
+    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+    let default_model = runtime
+        .booted
+        .runtime
+        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+        .map(|service| service.current_selection());
+    let agent_presets =
+        runtime
+            .booted
+            .runtime
+            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+    let permission_presets = runtime.permission_presets.clone();
+    let plugin_manager = runtime
+        .booted
+        .runtime
+        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+    );

@@ -1,0 +1,19 @@
+dsh-client-ui-plugin-market references outside own crate:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/Cargo.lock:3080:name = "dsh-client-ui-plugin-market"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/lanes.json:7798:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-169-original.json:20748:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-50.json:21214:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-50.json:21236:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-50.json:21262:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest.json:25028:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest.json:25059:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest.json:25094:          "crate": "dsh-client-ui-plugin-market",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-overlaps/vm5-093-group-u100b/rust/Cargo.lock.integration-base:2340:name = "dsh-client-ui-plugin-market"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-overlaps/vm5-093-group-u100b/rust/Cargo.lock.lane:2191:name = "dsh-client-ui-plugin-market"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-remediation-baseline-overlaps/rust/Cargo.lock.baseline:2780:name = "dsh-client-ui-plugin-market"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-remediation-baseline-overlaps/rust/Cargo.lock.gapfill-integration:2434:name = "dsh-client-ui-plugin-market"
+plugin_manager composition market identifiers:
+ledger writes:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:19:        config_ledger::{ConfigLedger, OfficialItem},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:826:        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:1417:        for item in &self.ledger.items {

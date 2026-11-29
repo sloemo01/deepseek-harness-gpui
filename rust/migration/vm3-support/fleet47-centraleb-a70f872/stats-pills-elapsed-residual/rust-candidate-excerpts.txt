@@ -1,0 +1,366 @@
+--- CANDIDATE a70f8725 rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:194-240
+   194	/// Browser-shell fallback over the same settled window rows the shell renders.
+   195	/// Live rows are excluded because the oracle fold reads the settled legacy
+   196	/// node window; durable whole-log values still come from `sessionStats`.
+   197	pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+   198	    fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+   199	        let mut total = 0u64;
+   200	        if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+   201	            total += nonnegative_ms(result_time - call_time);
+   202	        }
+   203	        for child in &call.sub_calls {
+   204	            total += tool_wall_ms(child);
+   205	        }
+   206	        total
+   207	    }
+   208	
+   209	    let mut turns = BTreeSet::new();
+   210	    let mut stats = WindowStats::default();
+   211	    for row in rows {
+   212	        match row {
+   213	            BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+   214	                turns.insert(row.turn);
+   215	                stats.steps += 1;
+   216	                if let Some(timing) = row.timing {
+   217	                    if let Some(start) = timing.step_start_time {
+   218	                        stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+   219	                    }
+   220	                    if let (Some(start), Some(first)) =
+   221	                        (timing.step_start_time, timing.first_token_time)
+   222	                    {
+   223	                        stats.ttft_ms += nonnegative_ms(first - start);
+   224	                        stats.ttft_steps += 1;
+   225	                        if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+   226	                            stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+   227	                            stats.decode_tokens += output_tokens;
+   228	                        }
+   229	                    }
+   230	                }
+   231	            }
+   232	            BrowserTranscriptRow::Tool(row) => {
+   233	                stats.tool_ms += tool_wall_ms(&row.call);
+   234	            }
+   235	            _ => {}
+   236	        }
+   237	    }
+   238	    stats.turns = turns.len() as u64;
+   239	    stats
+   240	}
+--- CANDIDATE a70f8725 rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:548-650
+   548	/// Pointer position captured when an outside pointer-down closes a dialog.
+   549	/// The following click event on the same trigger carries the identical
+   550	/// pointer-down position, allowing the reducer to suppress exactly that
+   551	/// capture/bubble re-open without suppressing the user's next pointer sequence.
+   552	#[derive(Clone, Copy, Debug, PartialEq)]
+   553	pub struct StatsPillToggleSuppression {
+   554	    pub stat: StatId,
+   555	    pub mouse_down_position: (f32, f32),
+   556	}
+   557	
+   558	/// Dialog open state shared by the two dock pills. At most one is open.
+   559	#[derive(Clone, Copy, Debug, Default, PartialEq)]
+   560	pub struct ComposerStatsOpen {
+   561	    pub activity: bool,
+   562	    pub usage: bool,
+   563	    pub suppressed_toggle: Option<StatsPillToggleSuppression>,
+   564	}
+   565	
+   566	impl ComposerStatsOpen {
+   567	    /// Begin a new pointer sequence. The shell invokes this from its backmost
+   568	    /// capture listener before any popover outside-close listener can run.
+   569	    pub fn begin_pointer_sequence(&mut self) {
+   570	        self.suppressed_toggle = None;
+   571	    }
+   572	
+   573	    fn open(&self, stat: StatId) -> bool {
+   574	        match stat {
+   575	            StatId::Activity => self.activity,
+   576	            StatId::Usage => self.usage,
+   577	        }
+   578	    }
+   579	
+   580	    fn close(&mut self, stat: StatId) {
+   581	        match stat {
+   582	            StatId::Activity => self.activity = false,
+   583	            StatId::Usage => self.usage = false,
+   584	        }
+   585	    }
+   586	
+   587	    fn toggle(&mut self, stat: StatId) {
+   588	        let next = !self.open(stat);
+   589	        self.activity = false;
+   590	        self.usage = false;
+   591	        match stat {
+   592	            StatId::Activity => self.activity = next,
+   593	            StatId::Usage => self.usage = next,
+   594	        }
+   595	    }
+   596	}
+   597	
+   598	#[derive(Clone, Copy, Debug, PartialEq)]
+   599	pub enum StatsPillGesture {
+   600	    Toggle(StatId),
+   601	    ToggleAt {
+   602	        stat: StatId,
+   603	        mouse_down_position: Option<(f32, f32)>,
+   604	    },
+   605	    Close(StatId),
+   606	    CloseOutside {
+   607	        stat: StatId,
+   608	        position: (f32, f32),
+   609	    },
+   610	    CloseAll,
+   611	}
+   612	
+   613	/// Shell reducer for click, outside-pointer, Escape, and mode transitions.
+   614	pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+   615	    match gesture {
+   616	        StatsPillGesture::Toggle(stat) => {
+   617	            state.suppressed_toggle = None;
+   618	            state.toggle(stat);
+   619	        }
+   620	        StatsPillGesture::ToggleAt {
+   621	            stat,
+   622	            mouse_down_position,
+   623	        } => {
+   624	            if mouse_down_position.is_some_and(|position| {
+   625	                state.suppressed_toggle
+   626	                    == Some(StatsPillToggleSuppression {
+   627	                        stat,
+   628	                        mouse_down_position: position,
+   629	                    })
+   630	            }) {
+   631	                state.suppressed_toggle = None;
+   632	                return;
+   633	            }
+   634	            state.suppressed_toggle = None;
+   635	            state.toggle(stat);
+   636	        }
+   637	        StatsPillGesture::Close(stat) => {
+   638	            state.close(stat);
+   639	            state.suppressed_toggle = None;
+   640	        }
+   641	        StatsPillGesture::CloseOutside { stat, position } => {
+   642	            let was_open = state.open(stat);
+   643	            state.close(stat);
+   644	            if was_open {
+   645	                state.suppressed_toggle = Some(StatsPillToggleSuppression {
+   646	                    stat,
+   647	                    mouse_down_position: position,
+   648	                });
+   649	            }
+   650	        }
+--- CANDIDATE a70f8725 rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:281-329
+   281	/// Render the compact occupancy trigger and, while open, its trigger-anchored
+   282	/// deferred breakdown panel. Outside-pointer and Escape gestures are routed
+   283	/// through the shell-owned close reducer.
+   284	pub fn render_context_meter(
+   285	    state: &ContextMeterState,
+   286	    language: &str,
+   287	    dispatch: &ContextMeterDispatch,
+   288	    viewport: PopoverViewport,
+   289	    cx: &App,
+   290	) -> Option<AnyElement> {
+   291	    let occupancy = state.occupancy()?;
+   292	    let reading = format!("{}%", occupancy.percent);
+   293	    let aria = translate(language, "context.aria", &[("percent", &reading)]);
+   294	    let palette = &cx.theme().palette;
+   295	    let toggle = dispatch.clone();
+   296	    let close = dispatch.clone();
+   297	    let tooltip_label = SharedString::from(aria.clone());
+   298	    let hover_bg = palette.alias_interactive_bg_hover;
+   299	    let hover_label = palette.alias_label_secondary;
+   300	    let trigger = div()
+   301	        .id("context-meter-trigger")
+   302	        .flex()
+   303	        .items_center()
+   304	        .gap(px(metrics::TRIGGER_GAP))
+   305	        .px(px(metrics::TRIGGER_PADDING_X))
+   306	        .py(px(metrics::TRIGGER_PADDING_Y))
+   307	        .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+   308	        .cursor_pointer()
+   309	        .hover(move |style| style.bg(hover_bg).text_color(hover_label))
+   310	        .focusable()
+   311	        .tab_index(0)
+   312	        .focus_ring(cx)
+   313	        .text_color(if state.open {
+   314	            palette.alias_label_secondary
+   315	        } else {
+   316	            palette.alias_label_tertiary
+   317	        })
+   318	        .when(state.open, |style| {
+   319	            style.bg(palette.alias_interactive_bg_hover)
+   320	        })
+   321	        .text_size(px(metrics::TRIGGER_FONT_SIZE))
+   322	        .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+   323	        .whitespace_nowrap()
+   324	        .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+   325	        .on_key_down(move |event, window, cx| {
+   326	            if event.keystroke.key == "escape" {
+   327	                close(ContextMeterGesture::Close, window, cx);
+   328	            }
+   329	        })
+--- CANDIDATE a70f8725 rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:451-480
+   451	        let close = dispatch.clone();
+   452	        let panel = div()
+   453	            .id("context-meter-panel")
+   454	            .absolute()
+   455	            .bottom(relative(1.0))
+   456	            .left_0()
+   457	            .mb(px(10.0))
+   458	            .w(px(popover::clamped_width(
+   459	                metrics::PANEL_WIDTH,
+   460	                viewport.width,
+   461	            )))
+   462	            .max_w(px(popover::clamped_width(
+   463	                metrics::PANEL_WIDTH,
+   464	                viewport.width,
+   465	            )))
+   466	            .max_h(px(popover::max_height(viewport)))
+   467	            .overflow_x_hidden()
+   468	            .overflow_y_scroll()
+   469	            .p(px(metrics::PANEL_PADDING))
+   470	            .rounded(px(metrics::PANEL_RADIUS))
+   471	            .border(px(0.5))
+   472	            .border_color(palette.alias_border_l2)
+   473	            .bg(palette.specific_menu)
+   474	            .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+   475	            .text_size(px(metrics::PANEL_FONT_SIZE))
+   476	            .line_height(px(metrics::PANEL_LINE_HEIGHT))
+   477	            .text_color(palette.alias_label_secondary)
+   478	            .children(panel_children)
+   479	            .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+   480	        root = root.child(deferred(panel));
+--- CANDIDATE a70f8725 rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1299-1318
+  1299	        if !facts.activity_expanded {
+  1300	            let entity = cx.entity();
+  1301	            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+  1302	                let _ = entity.update(cx, |this, cx| {
+  1303	                    match gesture {
+  1304	                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+  1305	                        ContextMeterGesture::Close => this.context_meter.close(),
+  1306	                    }
+  1307	                    cx.notify();
+  1308	                });
+  1309	            });
+  1310	            if let Some(meter) = render_context_meter(
+  1311	                &self.context_meter,
+  1312	                &language,
+  1313	                &dispatch,
+  1314	                popover_viewport,
+  1315	                cx,
+  1316	            ) {
+  1317	                dock_row = dock_row.child(meter);
+  1318	            }
+--- CANDIDATE a70f8725 rust/apps/dsh-gpui/src/main.rs:7577-7593
+  7577	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7578	        if event.keystroke.key != "escape" {
+  7579	            return;
+  7580	        }
+  7581	        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();
+  7582	        let usage_open = !self.usage_open_turns.is_empty();
+  7583	        if stats_open {
+  7584	            self.composer_stats_open = ComposerStatsOpen::default();
+  7585	        }
+  7586	        if usage_open {
+  7587	            self.usage_open_turns.clear();
+  7588	        }
+  7589	        self.usage_toggle_suppressions.clear();
+  7590	        if stats_open || usage_open {
+  7591	            cx.notify();
+  7592	        }
+  7593	    }
+--- CANDIDATE a70f8725 rust/apps/dsh-gpui/src/main.rs:9556-9586
+  9556	        let filtered = event.is_held
+  9557	            || identity.composition
+  9558	            || modifiers.control
+  9559	            || modifiers.alt
+  9560	            || modifiers.shift
+  9561	            || modifiers.platform
+  9562	            || self.shortcut_modal(cx).is_some();
+  9563	        if filtered {
+  9564	            stop_trace(format!(
+  9565	                "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+  9566	                event.is_held,
+  9567	                identity.composition,
+  9568	                modifiers.control,
+  9569	                modifiers.alt,
+  9570	                modifiers.shift,
+  9571	                modifiers.platform,
+  9572	                self.shortcut_modal(cx).is_some(),
+  9573	                region
+  9574	            ));
+  9575	            self.stop_sequence.reset();
+  9576	            self.close_drawer_surface(window, cx);
+  9577	            cx.stop_propagation();
+  9578	            return;
+  9579	        }
+  9580	        if self.composer_stats_open != ComposerStatsOpen::default()
+  9581	            || !self.usage_open_turns.is_empty()
+  9582	        {
+  9583	            self.close_stats_popover_on_escape(event, cx);
+  9584	            cx.stop_propagation();
+  9585	            return;
+  9586	        }
+--- CANDIDATE a70f8725 rust/apps/dsh-gpui/src/main.rs:19112-19120
+ 19112	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 19113	        let stats: WindowStats = projections
+ 19114	            .session_stats
+ 19115	            .map(Into::into)
+ 19116	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 19117	        let activity = (!hero && session_present)
+ 19118	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 19119	            .flatten();
+ 19120	        let usage = (!hero && session_present)
+--- CANDIDATE a70f8725 rust/apps/dsh-gpui/src/main.rs:20790-20840
+ 20790	            .on_action(cx.listener(Self::toggle_terminal))
+ 20791	            .on_action(cx.listener(Self::new_terminal))
+ 20792	            .on_action(cx.listener(Self::toggle_files))
+ 20793	            .on_action(cx.listener(Self::open_settings))
+ 20794	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20795	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20796	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20797	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20798	                    cx.notify();
+ 20799	                }
+ 20800	                if !this.settings_writable {
+ 20801	                    return;
+ 20802	                }
+ 20803	                let modifiers = event.keystroke.modifiers;
+ 20804	                if modifiers.function {
+ 20805	                    return;
+ 20806	                }
+ 20807	                let code = match event.keystroke.key.as_str() {
+ 20808	                    "=" => "Equal",
+ 20809	                    "-" => "Minus",
+ 20810	                    _ => return,
+ 20811	                };
+ 20812	                let gesture = FontSizeGesture {
+ 20813	                    code,
+ 20814	                    control: modifiers.control,
+ 20815	                    alt: modifiers.alt,
+ 20816	                    shift: modifiers.shift,
+ 20817	                    meta: modifiers.platform,
+ 20818	                    repeat: event.is_held,
+ 20819	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20820	                    ..FontSizeGesture::default()
+ 20821	                };
+ 20822	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20823	                else {
+ 20824	                    return;
+ 20825	                };
+ 20826	                this.theme_runtime.adjust_font_sizes(delta);
+ 20827	                this.theme_rows_changed(cx);
+ 20828	                cx.stop_propagation();
+ 20829	            }))
+ 20830	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20831	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20832	            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+ 20833	                this.composer_stats_open.begin_pointer_sequence();
+ 20834	                this.usage_toggle_suppressions.clear();
+ 20835	                if InputModality::set(cx, InputModality::Pointer) {
+ 20836	                    cx.notify();
+ 20837	                }
+ 20838	            }))
+ 20839	            .on_mouse_down(
+ 20840	                MouseButton::Left,

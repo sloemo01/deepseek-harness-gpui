@@ -1,0 +1,36 @@
+     1	                "terminal.session",
+     2	                &[("sessionId", session_id.clone())],
+     3	            )),
+     4	        },
+     5	    }
+     6	}
+     7	
+     8	/// True when a settled terminal card reports a failing exit.
+     9	pub fn terminal_failed(model: &TerminalCardModel) -> bool {
+    10	    !model.card.running
+    11	        && (model
+    12	            .card
+    13	            .exit_code
+    14	            .flatten()
+    15	            .is_some_and(|exit_code| exit_code != 0)
+    16	            || model.card.signal.is_some())
+    17	}
+    18	
+    19	/// Localize a settled foreground command's exit status without inventing a code.
+    20	pub fn terminal_exit_label(
+    21	    model: Option<&TerminalCardModel>,
+    22	    t: &TranslateFn<'_>,
+    23	) -> Option<String> {
+    24	    let model = model?;
+    25	    if model.card.background == Some(true) || !terminal_failed(model) {
+    26	        return None;
+    27	    }
+    28	    if let Some(signal) = &model.card.signal {
+    29	        return Some(trp(t, "terminal.signal", &[("signal", signal.clone())]));
+    30	    }
+    31	    match model.card.exit_code {
+    32	        Some(Some(code)) => Some(trp(t, "terminal.exitCode", &[("code", code.to_string())])),
+    33	        Some(None) | None => Some(tr(t, "terminal.noExitCode")),
+    34	    }
+    35	}
+    36	

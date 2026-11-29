@@ -1,0 +1,77 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "composer_input_has_editable_or_readonly_gate": false,
+  "composer_input_mutation_lines": {
+    "self.draft.commit_text": [
+      431
+    ],
+    "self.draft.delete": [
+      263,
+      289
+    ],
+    "self.draft.insert": [
+      200,
+      311
+    ],
+    "self.draft.mark_text": [
+      443
+    ],
+    "self.draft.redo": [
+      272,
+      279
+    ],
+    "self.draft.undo": [
+      274
+    ]
+  },
+  "draft_normalization_lines": {
+    "replace(\"\\r\\n\", \"\\n\")": [
+      38,
+      176
+    ]
+  },
+  "exact_equality_clear_lines": {
+    "composer_draft_text(cx) == draft_text": [
+      13753
+    ],
+    "composer_draft_text(cx).trim() == submitted_draft": [
+      12672
+    ]
+  },
+  "facade_session_input_shell_refs_in_main": [],
+  "fleet45_baseline": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_utc": "2026-11-29T06:58:41.808003Z",
+  "inputbar_editable_derivation": {
+    "input.set_can_submit": [
+      626
+    ],
+    "let editable = live && !locked && !machine_busy": [
+      170
+    ]
+  },
+  "integrated_placeholder_regex_present": false,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "paste_insert_lines": {
+    "changed = self.draft.insert(&text)": [
+      311
+    ],
+    "item.text()": [
+      310
+    ]
+  },
+  "relevant_fleet45_to_candidate_name_status": [
+    "M\trust/apps/dsh-gpui/src/main.rs"
+  ],
+  "submitting_flag_lines": {
+    "composer_submitting = false": [
+      13751
+    ],
+    "composer_submitting = true": [
+      13696
+    ],
+    "if self.composer_submitting": [
+      13639,
+      19165
+    ]
+  }
+}

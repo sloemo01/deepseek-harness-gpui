@@ -1,0 +1,194 @@
+   190	            .lock()
+   191	            .expect("pre-execute listeners poisoned")
+   192	            .push(listener);
+   193	    }
+   194	
+   195	    pub fn add_execute_listener(&self, listener: Arc<ExecuteListener>) {
+   196	        self.execute_listeners
+   197	            .lock()
+   198	            .expect("execute listeners poisoned")
+   199	            .push(listener);
+   200	    }
+   201	
+   202	    pub fn add_post_execute_listener(&self, listener: Arc<PostExecuteListener>) {
+   203	        self.post_execute_listeners
+   204	            .lock()
+   205	            .expect("post-execute listeners poisoned")
+   206	            .push(listener);
+   207	    }
+   208	
+   209	    pub fn add_guard(&self, guard: Arc<dyn ToolGuard>) {
+   210	        self.guards
+   211	            .lock()
+   212	            .expect("tool guards poisoned")
+   213	            .push(guard);
+   214	    }
+   215	
+   450	    async fn run_execute_wrappers(&self, exec: &ToolRunContext) -> ExecuteOutput {
+   451	        let listeners = self
+   452	            .execute_listeners
+   453	            .lock()
+   454	            .expect("execute listeners poisoned")
+   455	            .clone();
+   456	        let fallback = move || -> BoxFuture<'_, ExecuteOutput> {
+   457	            Box::pin(async move { self.dispatch_tool_body(exec).await })
+   458	        };
+   459	        dispatch_waterfall(&listeners, exec, Next::new(fallback)).await
+   460	    }
+   461	
+   462	    async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
+   463	        let listeners = self
+   464	            .post_execute_listeners
+   465	            .lock()
+   466	            .expect("post-execute listeners poisoned")
+   467	            .clone();
+   468	        let fallback = move || -> BoxFuture<'_, PostExecuteOutput> {
+   469	            Box::pin(async move { Ok(PostToolDecision::default()) })
+   470	        };
+   471	        dispatch_waterfall(&listeners, input, Next::new(fallback)).await
+   472	    }
+   473	
+   474	    /// Dispatch the registered body with caller cancellation fused into any
+   475	    /// around-wrapper replacement. A started body is awaited to quiescence.
+   590	                .into(),
+   591	                reason: None,
+   592	            }),
+   593	        )
+   594	    }
+   595	
+   596	    /// Run post-execute when required, apply finalization, and publish the
+   597	    /// frozen durable projection of the authoritative result.
+   598	    pub async fn complete(
+   599	        &self,
+   600	        exec: ToolRunContext,
+   601	        outcome: ScheduledToolDispatch,
+   602	    ) -> ToolExecutionResult {
+   603	        let result = match outcome {
+   604	            ScheduledToolDispatch::FinalResult { result } => {
+   605	                return self.finish(&exec, result).await;
+   606	            }
+   607	            ScheduledToolDispatch::PostResult { result } => result,
+   608	        };
+   609	
+   610	        let projected = match self.project_result_content(&exec, result) {
+   611	            Ok(result) => result,
+   612	            Err(error) => return self.finish(&exec, tool_error_result(error, None)).await,
+   613	        };
+   614	        let post_result = match self.post_execute(&exec, projected).await {
+   615	            Ok(result) => result,
+   616	            Err(error) => return self.finish(&exec, tool_error_result(error, None)).await,
+   617	        };
+   618	        self.finish(
+   619	            &exec,
+   620	            if self.caller_cancelled(&exec) && !post_result.is_error {
+   621	                self.cancellation_result(&exec, Some(&post_result))
+   622	            } else {
+   623	                post_result
+   624	            },
+   625	        )
+   626	        .await
+   627	    }
+   628	
+   629	    fn project_result_content(
+   630	        &self,
+   631	        exec: &ToolRunContext,
+   632	        result: ToolExecutionResult,
+   633	    ) -> Result<ToolExecutionResult, HarnessError> {
+   634	        let projector = exec
+   635	            .content_projector
+   636	            .lock()
+   637	            .expect("execution content projector poisoned")
+   638	            .take();
+   639	        let Some(projector) = projector else {
+   640	            return Ok(result);
+   641	        };
+   642	        match projector(exec, &result)? {
+   643	            Some(content) => {
+   644	                let mut projected = result;
+   645	                projected.content = content;
+   646	                Ok(self.mark_canonical(exec, self.materialize_final_result(projected)))
+   647	            }
+   648	            None => Ok(result),
+   649	        }
+   650	    }
+   651	
+   652	    async fn post_execute(
+   653	        &self,
+   654	        exec: &ToolRunContext,
+   655	        result: ToolExecutionResult,
+   656	    ) -> Result<ToolExecutionResult, HarnessError> {
+   657	        let input = PostExecuteInput {
+   658	            exec: exec.clone(),
+   659	            result: result.clone(),
+   660	        };
+   661	        let decision = self.run_post_execute(&input).await?;
+   662	        match decision {
+   663	            PostToolDecision::Block {
+   664	                feedback,
+   665	                info,
+   666	                additional_contexts,
+   667	            } => {
+   668	                let message = failure_message_from_content(&feedback);
+   669	                let mut blocked = ToolExecutionResult {
+   670	                    is_error: true,
+   671	                    value: None,
+   672	                    error: Some(super::contracts::ToolFailure { message, info }),
+   673	                    content: feedback,
+   674	                    meta: None,
+   675	                    additional_contexts,
+   676	                    concludes_turn: None,
+   677	                    canonical_token: None,
+   678	                };
+   679	                blocked = self.materialize_final_result(blocked);
+   680	                Ok(self.mark_canonical(exec, blocked))
+   681	            }
+   682	            PostToolDecision::Accept {
+   683	                content,
+   684	                value,
+   685	                additional_contexts,
+   686	            } => {
+   687	                if content.is_some() && value.is_some() {
+   688	                    return Err(HarnessError::type_error(
+   689	                        "tools/post-execute accept decision cannot replace both value and content",
+   690	                    ));
+   691	                }
+   692	                let mut contexts = result.additional_contexts.clone();
+   693	                contexts.extend(additional_contexts);
+   694	                if let Some(value) = value {
+   695	                    if result.is_error {
+   696	                        return Err(HarnessError::type_error(
+   697	                            "tools/post-execute cannot replace the value of a failed result",
+   698	                        ));
+   699	                    }
+   700	                    let Some(tool) = self.resolve_execution(
+   701	                        &exec.name,
+   702	                        exec.agent.as_deref(),
+   703	                        exec.parent.is_some(),
+   704	                        exec.tool_set.as_ref(),
+   705	                    ) else {
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+   924	    }
+   925	

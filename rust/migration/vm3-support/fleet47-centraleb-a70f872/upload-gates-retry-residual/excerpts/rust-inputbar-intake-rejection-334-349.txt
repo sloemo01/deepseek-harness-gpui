@@ -1,0 +1,16 @@
+334: /// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+335: pub fn intake_rejection(
+336:     language: &str,
+337:     files: &[IntakeFile],
+338:     existing_image_count: usize,
+339:     existing_image_bytes: u64,
+340:     continuable_child: bool,
+341:     limits: Option<ImageAttachmentLimits>,
+342: ) -> Option<String> {
+343:     if continuable_child
+344:         && files
+345:             .iter()
+346:             .any(|file| file.directory || !is_image_media_type(&file.media_type))
+347:     {
+348:         return Some(l10n::t(language, "image.unsupportedType", &[]));
+349:     }

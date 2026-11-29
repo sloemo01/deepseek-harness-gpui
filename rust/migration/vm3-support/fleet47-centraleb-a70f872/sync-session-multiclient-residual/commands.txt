@@ -1,0 +1,13 @@
+# Exact commands used (validation lane sync-session-multiclient-residual)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/sync-session-multiclient-residual
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f "%N size=%z mtime=%Sm" /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+git -C /Users/devin/dsh41-integrated-build rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>  # per relevant file
+cd /Users/devin/repos/deepseek-harness-gpui && git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path> | nl -ba | sed -n <ranges>  # captured in candidate-static-excerpts.txt
+python3 run_runtime_locked.py  # mkdir-lock owner; invokes runtime_validate.py only while /tmp/dsh47-runtime-lock is owned
+python3 interpret_runtime.py
+No product source edited; no cargo build/test/install; no commit/push/PR; no parent branch switch.

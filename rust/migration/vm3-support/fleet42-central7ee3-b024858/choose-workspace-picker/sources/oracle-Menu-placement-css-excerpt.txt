@@ -1,0 +1,56 @@
+    28	/* Primary cards grow with their content between compact and readable bounds. */
+    29	.list {
+    30	  position: absolute;
+    31	  top: calc(100% + 4px);
+    32	  left: 0;
+    33	  z-index: 100;
+    34	  min-width: min(144px, calc(100vw - 24px));
+    35	  max-width: min(360px, calc(100vw - 24px));
+    36	}
+    37	
+    38	/* Legacy slots can render no rows; keep empty context popups out of layout. */
+    39	.list[data-context-menu]:not([data-menu-popup]):not(:has([role='menuitem'])) {
+    40	  display: none;
+    41	}
+    42	
+    43	/* Every candidate reserves layout-window margins while browser zoom moves the page. */
+    44	.portal {
+    45	  --dsh-menu-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    46	  position: fixed;
+    47	  position-area: none;
+    48	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    49	  bottom: 12px;
+    50	  left: max(12px, anchor(left));
+    51	  right: 12px;
+    52	  justify-self: start;
+    53	  align-self: start;
+    54	  margin: 0;
+    55	  position-try-fallbacks: --dsh-menu-wide-below, --dsh-menu-above, --dsh-menu-wide-above, --dsh-menu-window, --dsh-menu-wide-window;
+    56	  width: max-content;
+    57	  height: fit-content;
+    58	  z-index: 1100;
+    59	}
+    60	.portal[data-anchor-side='top'] {
+    61	  top: var(--dsh-menu-window-top);
+    62	  bottom: max(12px, calc(anchor(top) + 4px));
+    63	  align-self: end;
+    64	  position-try-fallbacks: --dsh-menu-wide-above, --dsh-menu-below, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    65	}
+    66	.portal[data-anchor-side='right'] {
+    67	  top: max(var(--dsh-menu-window-top), anchor(top));
+    68	  bottom: 12px;
+    69	  left: max(12px, calc(anchor(right) + 4px));
+    70	  right: 12px;
+    71	  position-try-fallbacks: --dsh-menu-left, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    72	}
+    73	.portal[data-anchor-align='end']:not([data-anchor-side='right']) {
+    74	  left: 12px;
+    75	  right: max(12px, anchor(right));
+    76	  justify-self: end;
+    77	  --dsh-menu-wide-align: start;
+    78	}
+    79	.portal[data-match-anchor-width] { min-width: min(anchor-size(width), calc(100vw - 24px)); }
+    80	.portal[data-context-menu] { --dsh-menu-window-top: 12px; }
+    81	
+    82	@position-try --dsh-menu-below {
+    83	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));

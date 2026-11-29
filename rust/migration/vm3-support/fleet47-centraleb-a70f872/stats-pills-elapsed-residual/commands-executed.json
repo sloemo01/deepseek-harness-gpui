@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-11-29T07:03:34.182552Z",
+  "commands": [
+    {
+      "utc": "2026-11-29T06:56:42Z",
+      "purpose": "mechanical oracle comparison against exact candidate blobs",
+      "command": "cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/stats-pills-elapsed-residual && python3 ./mechanical_compare.py"
+    },
+    {
+      "utc": "2026-11-29T06:56:58Z",
+      "purpose": "binary freshness verification",
+      "command": "python3 <sha256/size/mtime verifier recorded in logs/binary-verification.json>; inputs: /Users/devin/dsh-fleet47-runtime/build-manifest.json /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui"
+    },
+    {
+      "utc": "2026-11-29T06:57:32Z",
+      "purpose": "fleet45-to-fleet47 exact blob comparison",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<lane-file>; git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<lane-file>; compare sha256 and targeted lines"
+    },
+    {
+      "utc": "2026-11-29T06:57:45Z",
+      "purpose": "targeted main.rs comparison",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs; plus exact git-show extraction of close_stats_popover_on_escape/shortcut_key_down/fallback/capture lines"
+    },
+    {
+      "utc": "2026-11-29T06:58:00Z",
+      "purpose": "oracle source excerpts",
+      "command": "nl -ba packages/client/ui-chat/src/client/contract/turn-metrics.ts; nl -ba packages/client/ui-chat/src/client/chat/StatsPills.tsx; nl -ba packages/client/ui-chat/src/client/chat/stat-dialog.ts; nl -ba packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts; nl -ba packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx; nl -ba packages/client/ui-conversation/src/client/context-occupancy.ts"
+    },
+    {
+      "utc": "2026-11-29T06:58:00Z",
+      "purpose": "exact candidate source excerpts",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs; git show a70f8725:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs; git show a70f8725:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs; git show a70f8725:rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "utc": "2026-11-29T07:01:10Z",
+      "purpose": "OCR helper validation on existing fleet47 screenshot",
+      "command": "swift driver/ocr.swift /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/screenshots/05-round2-hydrated-settled.png"
+    },
+    {
+      "utc": "2026-11-29T07:03:00Z",
+      "purpose": "serialized runtime attempt",
+      "command": "cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/stats-pills-elapsed-residual && python3 driver/runtime_validate.py 420 > runtime-driver.stdout.json 2> runtime-driver.stderr.log"
+    }
+  ],
+  "note": "Artifact generation used small Python here-documents for JSON assembly; the exact verifier/driver scripts are preserved under driver/ and artifact root. No product source was modified."
+}

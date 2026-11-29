@@ -1,0 +1,13 @@
+23: export async function handleFileUploadHttp(service: FileUploads, request: Request): Promise<Response> {
+24:   if (request.method !== 'POST') {
+25:     return new Response(null, { status: 405, headers: { allow: 'POST' } })
+26:   }
+27:   const mediaType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+28:   if (mediaType !== 'application/octet-stream') {
+29:     return new Response('content type must be application/octet-stream', { status: 415 })
+30:   }
+31:   const url = new URL(request.url)
+32:   const sessionId = url.searchParams.get('sessionId')
+33:   if (sessionId === null || sessionId === '') {
+34:     return new Response('sessionId is required', { status: 400 })
+35:   }

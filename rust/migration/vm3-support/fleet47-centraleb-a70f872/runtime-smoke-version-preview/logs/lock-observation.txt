@@ -1,0 +1,13 @@
+Runtime serialization lock evidence for this lane.
+
+Owner written by this lane inside /tmp/dsh47-runtime-lock:
+lane=runtime-smoke-version-preview
+pid=40262
+acquired=2026-11-29T07:02:10.203623Z
+
+Independent cross-lane observations:
+- file-rwe-tools-residual/lock-wait.log lines 344-355 repeatedly observed the same owner from 2026-11-29T07:02:11Z through 2026-11-29T07:02:22Z.
+- double-escape-cancel-residual/runtime-actions.jsonl recorded lock_busy with the same owner at 2026-11-29T07:02:10.257309Z.
+- hero-session-list-visual/logs/runtime-actions.jsonl recorded runtime_lock_observed with the same owner at 2026-11-29T07:02:20.132195Z.
+
+This lane's runtime-summary.json records lock_released_at=2026-11-29T07:02:22.683189Z, runtime_state_removed=true. Post-run inspection found GUI pid 25517 absent, /tmp/dsh47-runtime-smoke-version-preview removed, and /tmp/dsh47-rsvp-find-window removed.

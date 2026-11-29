@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/bash-foreground-env-cwd/validate_runtime.py", line 280, in <module>
+    try: sys.exit(main())
+                  ^^^^^^
+  File "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/bash-foreground-env-cwd/validate_runtime.py", line 219, in main
+    'command_exact_match':bool(bash_call and ((bash_call.get('data') or {}).get('arguments') or {}).get('command')==PROBE_COMMAND),
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'str' object has no attribute 'get'

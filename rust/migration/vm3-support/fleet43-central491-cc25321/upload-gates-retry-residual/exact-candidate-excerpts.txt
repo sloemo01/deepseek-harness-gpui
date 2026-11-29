@@ -1,0 +1,1440 @@
+===== rust/apps/dsh-gpui/src/main.rs 11660-11990 =====
+ 11660	            match result {
+ 11661	                Ok(child_id) => {
+ 11662	                    let _ = shell_entity.update(cx, |this, cx| {
+ 11663	                        this.publish_workspace_snapshot(cx);
+ 11664	                        install_session_runtime(
+ 11665	                            runtime_entity.clone(),
+ 11666	                            sessions.clone(),
+ 11667	                            terminals.clone(),
+ 11668	                            child_id,
+ 11669	                            None,
+ 11670	                            cx,
+ 11671	                        );
+ 11672	                    });
+ 11673	                }
+ 11674	                Err(error) => {
+ 11675	                    let _ = runtime_entity.update(cx, |runtime, cx| {
+ 11676	                        runtime.error = Some(error.to_string());
+ 11677	                        cx.notify();
+ 11678	                    });
+ 11679	                }
+ 11680	            }
+ 11681	        })
+ 11682	        .detach();
+ 11683	    }
+ 11684	
+ 11685	    fn release_composer_attachment_ids(&mut self, ids: &[String]) {
+ 11686	        if let Some(controller) = &self.composer_controller {
+ 11687	            for id in ids {
+ 11688	                controller.release_draft_attachment(id);
+ 11689	            }
+ 11690	            self.composer_uploads = controller.file_uploads().snapshot();
+ 11691	        }
+ 11692	        self.composer_attachment_ids
+ 11693	            .retain(|id| !ids.iter().any(|submitted| submitted == id));
+ 11694	    }
+ 11695	
+ 11696	    fn release_composer_attachments(&mut self) {
+ 11697	        if let Some(controller) = &self.composer_controller {
+ 11698	            for id in self.composer_attachment_ids.drain(..) {
+ 11699	                controller.release_draft_attachment(&id);
+ 11700	            }
+ 11701	        } else {
+ 11702	            self.composer_attachment_ids.clear();
+ 11703	        }
+ 11704	        self.composer_uploads.clear();
+ 11705	        self.composer_attachment_session = None;
+ 11706	    }
+ 11707	
+ 11708	    fn ensure_remote_access_follow(&mut self, client: &remote::HostUnaryClient) {
+ 11709	        if self.remote_access_started {
+ 11710	            return;
+ 11711	        }
+ 11712	        self.remote_access_started = true;
+ 11713	        let (uplink_tx, uplink_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+ 11714	        self.remote_access_uplink = Some(uplink_tx);
+ 11715	        let client = client.clone();
+ 11716	        let events = self.host_events.clone();
+ 11717	        self.runtime_handle.spawn(async move {
+ 11718	            let mut frames = remote::open_mux_stream::<
+ 11719	                dsh_api_remote_access::units::u009a::RemoteAccessFrame,
+ 11720	                Value,
+ 11721	            >(
+ 11722	                client,
+ 11723	                "remoteAccess/follow",
+ 11724	                json!({}),
+ 11725	                dsh_api_terminal_controller::units::u004b::signal::CancelToken::new(),
+ 11726	                uplink_rx,
+ 11727	            );
+ 11728	            while let Some(result) = frames.recv().await {
+ 11729	                let result = result.and_then(|frame| {
+ 11730	                    serde_json::to_value(frame).map_err(|error| error.to_string())
+ 11731	                });
+ 11732	                if events
+ 11733	                    .send(HostEvent {
+ 11734	                        method: "remoteAccess/frame",
+ 11735	                        result,
+ 11736	                    })
+ 11737	                    .is_err()
+ 11738	                {
+ 11739	                    return;
+ 11740	                }
+ 11741	            }
+ 11742	            let _ = events.send(HostEvent {
+ 11743	                method: "remoteAccess/closed",
+ 11744	                result: Ok(Value::Null),
+ 11745	            });
+ 11746	        });
+ 11747	    }
+ 11748	
+ 11749	    fn refresh_composer_access(&mut self) {
+ 11750	        let access = self.remote_access_state.global("fileUploads/upload").get();
+ 11751	        self.composer_upload_denied = !access;
+ 11752	    }
+ 11753	
+ 11754	    fn ensure_composer_file_lifecycle(&mut self, cx: &mut Context<Self>) {
+ 11755	        let (client, session_id) = {
+ 11756	            let runtime = self.runtime.read(cx);
+ 11757	            match (&runtime.session_client, &runtime.active_session_id) {
+ 11758	                (Some(client), Some(session_id)) => {
+ 11759	                    (Some(client.clone()), Some(session_id.as_str().to_owned()))
+ 11760	                }
+ 11761	                _ => (None, None),
+ 11762	            }
+ 11763	        };
+ 11764	        let (Some(client), Some(session_id)) = (client, session_id) else {
+ 11765	            self.release_composer_attachments();
+ 11766	            return;
+ 11767	        };
+ 11768	        self.ensure_remote_access_follow(&client);
+ 11769	        self.refresh_composer_access();
+ 11770	        if self.composer_attachment_session.as_deref() != Some(session_id.as_str())
+ 11771	            && !self.composer_attachment_ids.is_empty()
+ 11772	        {
+ 11773	            self.release_composer_attachments();
+ 11774	        }
+ 11775	        if self.composer_controller.is_none() {
+ 11776	            let controller = ConversationController::new(
+ 11777	                dsh_client_ui_conversation::units::u119a::SnapshotStore::new(None),
+ 11778	                Some(Arc::new(GpuiFileUploadProvider::new(client))),
+ 11779	            );
+ 11780	            let tx = self.composer_upload_tx.clone();
+ 11781	            let subscription = controller.file_uploads().subscribe(move || {
+ 11782	                let _ = tx.send(());
+ 11783	            });
+ 11784	            self._composer_upload_subscription = Some(subscription);
+ 11785	            self.composer_controller = Some(controller);
+ 11786	        }
+ 11787	        if let Some(controller) = &self.composer_controller {
+ 11788	            self.composer_uploads = controller.file_uploads().snapshot();
+ 11789	        }
+ 11790	        self.composer_attachment_session = Some(session_id);
+ 11791	    }
+ 11792	
+ 11793	    fn pump_composer_uploads(&mut self) {
+ 11794	        let mut changed = false;
+ 11795	        while self.composer_upload_rx.try_recv().is_ok() {
+ 11796	            changed = true;
+ 11797	        }
+ 11798	        if changed && let Some(controller) = &self.composer_controller {
+ 11799	            self.composer_uploads = controller.file_uploads().snapshot();
+ 11800	        }
+ 11801	    }
+ 11802	
+ 11803	    fn composer_attachments(&self) -> Vec<ComposerAttachment> {
+ 11804	        self.composer_controller
+ 11805	            .as_ref()
+ 11806	            .map(|controller| controller.resolve_draft_attachments(&self.composer_attachment_ids))
+ 11807	            .unwrap_or_default()
+ 11808	    }
+ 11809	
+ 11810	    fn current_composer_image_limits(
+ 11811	        &self,
+ 11812	        cx: &Context<Self>,
+ 11813	    ) -> Option<dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits> {
+ 11814	        self.runtime
+ 11815	            .read(cx)
+ 11816	            .session
+ 11817	            .as_ref()
+ 11818	            .and_then(|session| session.projections.get("imageLimits"))
+ 11819	            .and_then(|value| composer_image_limits(&value))
+ 11820	    }
+ 11821	
+ 11822	    fn composer_is_continuable_subagent(&self, cx: &Context<Self>) -> bool {
+ 11823	        self.runtime
+ 11824	            .read(cx)
+ 11825	            .session
+ 11826	            .as_ref()
+ 11827	            .is_some_and(|session| {
+ 11828	                session
+ 11829	                    .snapshot()
+ 11830	                    .subagent
+ 11831	                    .as_ref()
+ 11832	                    .is_some_and(|address| address.mode == api::SubagentMode::Continuable)
+ 11833	            })
+ 11834	    }
+ 11835	
+ 11836	    fn add_composer_draft_files(&mut self, files: Vec<DraftFile>, cx: &mut Context<Self>) {
+ 11837	        if files.is_empty() || self.composer_upload_denied {
+ 11838	            return;
+ 11839	        }
+ 11840	        self.ensure_composer_file_lifecycle(cx);
+ 11841	        let intake_files = files
+ 11842	            .iter()
+ 11843	            .map(
+ 11844	                |file| dsh_client_ui_conversation::units::u119c::input_bar::IntakeFile {
+ 11845	                    media_type: file.media_type.clone(),
+ 11846	                    bytes: file.bytes.len() as u64,
+ 11847	                    directory: false,
+ 11848	                },
+ 11849	            )
+ 11850	            .collect::<Vec<_>>();
+ 11851	        let existing_images = self.composer_attachments();
+ 11852	        let existing_image_count = existing_images
+ 11853	            .iter()
+ 11854	            .filter(|attachment| attachment.is_image())
+ 11855	            .count();
+ 11856	        let existing_image_bytes = existing_images
+ 11857	            .iter()
+ 11858	            .filter(|attachment| attachment.is_image())
+ 11859	            .map(|attachment| attachment.file().bytes.len() as u64)
+ 11860	            .sum::<u64>();
+ 11861	        let language = cx.global::<Catalog>().locale().code().to_owned();
+ 11862	        if let Some(message) = dsh_client_ui_conversation::units::u119c::input_bar::intake_rejection(
+ 11863	            &language,
+ 11864	            &intake_files,
+ 11865	            existing_image_count,
+ 11866	            existing_image_bytes,
+ 11867	            self.composer_is_continuable_subagent(cx),
+ 11868	            self.current_composer_image_limits(cx),
+ 11869	        ) {
+ 11870	            self.runtime.update(cx, |runtime, cx| {
+ 11871	                runtime.error = Some(message);
+ 11872	                cx.notify();
+ 11873	            });
+ 11874	            return;
+ 11875	        }
+ 11876	        let Some(session_id) = self.composer_attachment_session.clone() else {
+ 11877	            return;
+ 11878	        };
+ 11879	        let Some(controller) = self.composer_controller.clone() else {
+ 11880	            return;
+ 11881	        };
+ 11882	        let created = controller.create_drafts(&session_id, &files, true);
+ 11883	        for attachment in created {
+ 11884	            self.composer_attachment_ids
+ 11885	                .push(attachment.id().to_owned());
+ 11886	        }
+ 11887	        self.composer_uploads = controller.file_uploads().snapshot();
+ 11888	        cx.notify();
+ 11889	    }
+ 11890	
+ 11891	    fn pick_composer_files(&mut self, cx: &mut Context<Self>) {
+ 11892	        self.ensure_composer_file_lifecycle(cx);
+ 11893	        if self.composer_upload_denied || self.composer_controller.is_none() {
+ 11894	            return;
+ 11895	        }
+ 11896	        let reply = cx.prompt_for_paths(PathPromptOptions {
+ 11897	            files: true,
+ 11898	            directories: false,
+ 11899	            multiple: true,
+ 11900	            prompt: None,
+ 11901	        });
+ 11902	        cx.spawn(async move |this, cx| {
+ 11903	            let picked = reply.await.ok().and_then(Result::ok).flatten();
+ 11904	            let Some(paths) = picked else { return };
+ 11905	            let files: Vec<DraftFile> = paths
+ 11906	                .into_iter()
+ 11907	                .filter(|path| path.is_file())
+ 11908	                .filter_map(|path| {
+ 11909	                    let bytes = std::fs::read(&path).ok()?;
+ 11910	                    let name = path
+ 11911	                        .file_name()
+ 11912	                        .map(|name| name.to_string_lossy().into_owned())
+ 11913	                        .unwrap_or_else(|| "file".to_owned());
+ 11914	                    let media_type = match path
+ 11915	                        .extension()
+ 11916	                        .and_then(|extension| extension.to_str())
+ 11917	                        .map(|extension| extension.to_ascii_lowercase())
+ 11918	                        .as_deref()
+ 11919	                    {
+ 11920	                        Some("png") => "image/png",
+ 11921	                        Some("jpg" | "jpeg") => "image/jpeg",
+ 11922	                        Some("webp") => "image/webp",
+ 11923	                        Some("gif") => "image/gif",
+ 11924	                        Some("txt" | "md" | "log" | "json" | "toml" | "yaml" | "yml") => {
+ 11925	                            "text/plain"
+ 11926	                        }
+ 11927	                        Some("pdf") => "application/pdf",
+ 11928	                        _ => "application/octet-stream",
+ 11929	                    };
+ 11930	                    Some(DraftFile::new(name, media_type, bytes))
+ 11931	                })
+ 11932	                .collect();
+ 11933	            let _ = this.update(cx, |this, cx| this.add_composer_draft_files(files, cx));
+ 11934	        })
+ 11935	        .detach();
+ 11936	    }
+ 11937	
+ 11938	    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+ 11939	        if let Some(controller) = &self.composer_controller {
+ 11940	            controller.release_draft_attachment(id);
+ 11941	        }
+ 11942	        self.composer_attachment_ids
+ 11943	            .retain(|candidate| candidate != id);
+ 11944	        self.composer_uploads.remove(id);
+ 11945	        cx.notify();
+ 11946	    }
+ 11947	
+ 11948	    fn retry_composer_upload(&mut self, id: &str, cx: &mut Context<Self>) {
+ 11949	        let (Some(session_id), Some(controller)) = (
+ 11950	            self.composer_attachment_session.clone(),
+ 11951	            self.composer_controller.clone(),
+ 11952	        ) else {
+ 11953	            return;
+ 11954	        };
+ 11955	        controller.retry_file_upload(&session_id, id);
+ 11956	        self.composer_uploads = controller.file_uploads().snapshot();
+ 11957	        cx.notify();
+ 11958	    }
+ 11959	
+ 11960	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 11961	        let (client, session_id) = {
+ 11962	            let runtime = self.runtime.read(cx);
+ 11963	            match (&runtime.session_client, &runtime.active_session_id) {
+ 11964	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 11965	                _ => return,
+ 11966	            }
+ 11967	        };
+ 11968	        let key = session_id.as_str().to_owned();
+ 11969	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 11970	            return;
+ 11971	        }
+ 11972	        self.command_catalog_loading.insert(key.clone());
+ 11973	        cx.spawn(async move |this, cx| {
+ 11974	            let result = client
+ 11975	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 11976	                    "commands/list",
+ 11977	                    json!({ "agentId": session_id }),
+ 11978	                )
+ 11979	                .await;
+ 11980	            let _ = this.update(cx, |this, cx| {
+ 11981	                this.command_catalog_loading.remove(&key);
+ 11982	                match result {
+ 11983	                    Ok(commands) => {
+ 11984	                        this.command_catalog.insert(key, commands);
+ 11985	                    }
+ 11986	                    Err(error) => {
+ 11987	                        this.command_catalog.insert(key, Vec::new());
+ 11988	                        this.runtime.update(cx, |runtime, cx| {
+ 11989	                            runtime.error = Some(error.to_string());
+ 11990	                            cx.notify();
+===== rust/apps/dsh-gpui/src/main.rs 18540-19020 =====
+ 18540	                            id.clone(),
+ 18541	                            name.clone(),
+ 18542	                            source.clone(),
+ 18543	                            source,
+ 18544	                            upload_state,
+ 18545	                        );
+ 18546	                        item.width = image.width;
+ 18547	                        item.height = image.height;
+ 18548	                        item
+ 18549	                    } else {
+ 18550	                        RailAttachment::file(
+ 18551	                            id.clone(),
+ 18552	                            name.clone(),
+ 18553	                            image.file.bytes.len() as f64,
+ 18554	                            upload_state,
+ 18555	                        )
+ 18556	                    }
+ 18557	                }
+ 18558	                ComposerAttachment::File(file) => RailAttachment::file(
+ 18559	                    id.clone(),
+ 18560	                    name.clone(),
+ 18561	                    file.file.bytes.len() as f64,
+ 18562	                    upload_state,
+ 18563	                ),
+ 18564	            };
+ 18565	            item.refusal = refusal;
+ 18566	            items.push(item);
+ 18567	        }
+ 18568	        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+ 18569	        let drop_limits = limits.map(|limits| {
+ 18570	            (
+ 18571	                limits.max_images_per_message,
+ 18572	                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
+ 18573	                    limits.max_image_bytes,
+ 18574	                ),
+ 18575	            )
+ 18576	        });
+ 18577	        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
+ 18578	        if projection_key != self.composer_attachment_projection_key {
+ 18579	            self.composer_attachment_projection_key = projection_key;
+ 18580	            self.composer_attachment_view.update(cx, |view, cx| {
+ 18581	                view.project(items, locale, accepting, drop_limits, window, cx);
+ 18582	            });
+ 18583	        }
+ 18584	
+ 18585	        let mut rail = div()
+ 18586	            .id("composer-attachments")
+ 18587	            .flex()
+ 18588	            .items_center()
+ 18589	            .gap(px(6.0))
+ 18590	            .pb(px(6.0));
+ 18591	        if let Some(claim) = &self.composer_claim {
+ 18592	            rail = rail.child(command_chip(
+ 18593	                &CommandChipProps {
+ 18594	                    token: format!("/{}", claim.name),
+ 18595	                },
+ 18596	                cx,
+ 18597	            ));
+ 18598	        }
+ 18599	        if !attachments.is_empty() {
+ 18600	            rail = rail.child(self.composer_attachment_view.clone());
+ 18601	        }
+ 18602	        Some(rail.into_any_element())
+ 18603	    }
+ 18604	
+ 18605	    fn composer(
+ 18606	        &mut self,
+ 18607	        hero: bool,
+ 18608	        column: f32,
+ 18609	        transcript: &BrowserTranscriptSnapshot,
+ 18610	        window: &mut Window,
+ 18611	        cx: &mut Context<Self>,
+ 18612	    ) -> impl IntoElement {
+ 18613	        let performance_mode = self
+ 18614	            .setting("ui-chat", "performanceUsage")
+ 18615	            .and_then(Value::as_str)
+ 18616	            .and_then(PerformanceUsageMode::parse)
+ 18617	            .unwrap_or_default();
+ 18618	        if self.composer_stats_mode != performance_mode {
+ 18619	            self.composer_stats_mode = performance_mode;
+ 18620	            self.composer_stats_open = ComposerStatsOpen::default();
+ 18621	        }
+ 18622	        let locale = cx.global::<Catalog>().locale();
+ 18623	        let language = locale.code();
+ 18624	        self.ensure_command_catalog(cx);
+ 18625	        self.ensure_composer_file_lifecycle(cx);
+ 18626	        self.pump_composer_uploads();
+ 18627	        self.ensure_skill_catalog(cx);
+ 18628	        let draft = self.composer_draft_text(cx);
+ 18629	        self.sync_composer_claim(&draft, cx);
+ 18630	        let attachments = self.composer_attachments();
+ 18631	        let uploads_pending =
+ 18632	            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+ 18633	                &attachments,
+ 18634	                &self.composer_uploads,
+ 18635	            );
+ 18636	        let uploads_held_text =
+ 18637	            dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+ 18638	                language,
+ 18639	                &attachments,
+ 18640	                &self.composer_uploads,
+ 18641	                self.current_composer_image_limits(cx),
+ 18642	            );
+ 18643	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18644	        let trigger_hit = detect_trigger(
+ 18645	            &draft,
+ 18646	            caret,
+ 18647	            TriggerGuard {
+ 18648	                tier: GuardTier::Plain,
+ 18649	            },
+ 18650	        );
+ 18651	        if let Some(hit) = &trigger_hit {
+ 18652	            self.ensure_reference_menu(hit, cx);
+ 18653	        } else {
+ 18654	            self.reference_menu.replace(None);
+ 18655	            self.reference_menu_highlight = 0;
+ 18656	            self.reference_menu_dismissed = None;
+ 18657	            self.reference_menu_drilled = None;
+ 18658	            self.command_menu_dismissed = None;
+ 18659	        }
+ 18660	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18661	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18662	        }) && self.reference_menu.borrow().is_some();
+ 18663	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18664	            self.command_menu_dismissed
+ 18665	                .as_ref()
+ 18666	                .is_some_and(|(start, query)| {
+ 18667	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18668	                })
+ 18669	        });
+ 18670	        let slash_trigger_open = !command_menu_dismissed
+ 18671	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18672	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18673	            })
+ 18674	            && self
+ 18675	                .runtime
+ 18676	                .read(cx)
+ 18677	                .active_session_id
+ 18678	                .as_ref()
+ 18679	                .is_some_and(|session_id| {
+ 18680	                    let key = session_id.as_str();
+ 18681	                    self.command_catalog_loading.contains(key)
+ 18682	                        || self.skill_catalog_loading.contains(key)
+ 18683	                        || self
+ 18684	                            .command_catalog
+ 18685	                            .get(key)
+ 18686	                            .is_some_and(|commands| !commands.is_empty())
+ 18687	                        || self
+ 18688	                            .skill_catalog
+ 18689	                            .get(key)
+ 18690	                            .is_some_and(|skills| !skills.is_empty())
+ 18691	                });
+ 18692	        let (
+ 18693	            projections,
+ 18694	            session_present,
+ 18695	            running,
+ 18696	            subagent,
+ 18697	            removed,
+ 18698	            open_state,
+ 18699	            pending_submissions,
+ 18700	            queue_len,
+ 18701	            pending_human_input,
+ 18702	            retryable_failure,
+ 18703	            plan_active,
+ 18704	            has_goal,
+ 18705	        ) = {
+ 18706	            let runtime = self.runtime.read(cx);
+ 18707	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18708	                let snapshot = session.snapshot();
+ 18709	                let inbox = session
+ 18710	                    .projections
+ 18711	                    .get("inbox")
+ 18712	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18713	                let plan_active = session
+ 18714	                    .projections
+ 18715	                    .get("plan")
+ 18716	                    .and_then(|plan| {
+ 18717	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18718	                        let pending = plan
+ 18719	                            .get("pending")
+ 18720	                            .and_then(Value::as_bool)
+ 18721	                            .unwrap_or(false);
+ 18722	                        Some(if pending { !active } else { active })
+ 18723	                    })
+ 18724	                    .unwrap_or(false);
+ 18725	                (
+ 18726	                    snapshot.running,
+ 18727	                    snapshot.subagent,
+ 18728	                    snapshot.removed,
+ 18729	                    Some(snapshot.open_state),
+ 18730	                    !snapshot.pending_submissions.is_empty(),
+ 18731	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18732	                    inbox.as_ref().is_some_and(|inbox| {
+ 18733	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18734	                    }),
+ 18735	                    session
+ 18736	                        .projections
+ 18737	                        .get("conversationContinuation")
+ 18738	                        .is_some(),
+ 18739	                    plan_active,
+ 18740	                    session
+ 18741	                        .projections
+ 18742	                        .get("goal")
+ 18743	                        .is_some_and(|goal| !goal.is_null()),
+ 18744	                )
+ 18745	            });
+ 18746	            match session_facts {
+ 18747	                Some((
+ 18748	                    running,
+ 18749	                    subagent,
+ 18750	                    removed,
+ 18751	                    open_state,
+ 18752	                    submission_pending,
+ 18753	                    queue_len,
+ 18754	                    pending_human_input,
+ 18755	                    retryable_failure,
+ 18756	                    plan_active,
+ 18757	                    has_goal,
+ 18758	                )) => (
+ 18759	                    runtime.composer_projections,
+ 18760	                    true,
+ 18761	                    running,
+ 18762	                    subagent,
+ 18763	                    removed,
+ 18764	                    open_state,
+ 18765	                    submission_pending,
+ 18766	                    queue_len,
+ 18767	                    pending_human_input,
+ 18768	                    retryable_failure,
+ 18769	                    plan_active,
+ 18770	                    has_goal,
+ 18771	                ),
+ 18772	                None => (
+ 18773	                    runtime.composer_projections,
+ 18774	                    false,
+ 18775	                    false,
+ 18776	                    None,
+ 18777	                    false,
+ 18778	                    None,
+ 18779	                    false,
+ 18780	                    0,
+ 18781	                    false,
+ 18782	                    false,
+ 18783	                    false,
+ 18784	                    false,
+ 18785	                ),
+ 18786	            }
+ 18787	        };
+ 18788	        let continuable_subagent = subagent
+ 18789	            .as_ref()
+ 18790	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 18791	        let stats: WindowStats = projections
+ 18792	            .session_stats
+ 18793	            .map(Into::into)
+ 18794	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 18795	        let activity = (!hero && session_present)
+ 18796	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 18797	            .flatten();
+ 18798	        let usage = (!hero && session_present)
+ 18799	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 18800	            .flatten();
+ 18801	        let placeholder_key = match self.composer_placeholder_mode {
+ 18802	            ComposerPlaceholderMode::Hero => "placeholder.hero",
+ 18803	            ComposerPlaceholderMode::Session => "placeholder.default",
+ 18804	        };
+ 18805	        let command_claim = if draft.starts_with('/') {
+ 18806	            self.runtime
+ 18807	                .read(cx)
+ 18808	                .active_session_id
+ 18809	                .as_ref()
+ 18810	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+ 18811	                .and_then(|commands| {
+ 18812	                    commands.iter().find_map(|command| {
+ 18813	                        let input = command.input.as_ref()?;
+ 18814	                        let shown = if matches!(
+ 18815	                            command.name.as_str(),
+ 18816	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 18817	                        ) {
+ 18818	                            cx.t("command", &format!("token.{}", command.name))
+ 18819	                                .to_string()
+ 18820	                        } else {
+ 18821	                            command.name.clone()
+ 18822	                        };
+ 18823	                        let token = format!("/{shown} ");
+ 18824	                        draft.starts_with(&token).then(|| CommandClaim {
+ 18825	                            name: command.name.clone(),
+ 18826	                            token,
+ 18827	                            hint: Some(input.hint.clone()),
+ 18828	                            attachments: input.attachments.then_some(true),
+ 18829	                        })
+ 18830	                    })
+ 18831	                })
+ 18832	        } else {
+ 18833	            None
+ 18834	        };
+ 18835	        let facts = InputBarFacts {
+ 18836	            live_input: session_present,
+ 18837	            live_keyboard: session_present,
+ 18838	            live_actions: session_present,
+ 18839	            draft: draft.clone(),
+ 18840	            draft_rev: 0,
+ 18841	            attachment_count: attachments.len(),
+ 18842	            queue_len,
+ 18843	            phase: if self.composer_submitting {
+ 18844	                InputPhase::Sending
+ 18845	            } else if command_claim.is_some() {
+ 18846	                InputPhase::Claimed
+ 18847	            } else {
+ 18848	                InputPhase::Plain
+ 18849	            },
+ 18850	            claim: command_claim,
+ 18851	            inert: !session_present,
+ 18852	            blocked: false,
+ 18853	            removed,
+ 18854	            running,
+ 18855	            retryable_failure,
+ 18856	            retry_available: false,
+ 18857	            pending_human_input,
+ 18858	            history_open: open_state == Some(api::OpenState::Open),
+ 18859	            submission_pending: pending_submissions,
+ 18860	            subagent: subagent.is_some(),
+ 18861	            continuable_subagent,
+ 18862	            plan_active,
+ 18863	            has_goal,
+ 18864	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18865	            enter_claimed: (slash_trigger_open
+ 18866	                && !self.command_menu_candidates.borrow().is_empty()
+ 18867	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 18868	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 18869	                    !menu.loading
+ 18870	                        && !menu.rows.is_empty()
+ 18871	                        && self.reference_menu_highlight < menu.rows.len()
+ 18872	                }),
+ 18873	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18874	            workspace_trigger_available: true,
+ 18875	            workspace_picker_open: self.workspace_picker_open,
+ 18876	            prompt_denied: false,
+ 18877	            cancel_denied: false,
+ 18878	            upload_denied: self.composer_upload_denied,
+ 18879	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 18880	            uploads_pending,
+ 18881	            uploads_held_text: uploads_held_text.into(),
+ 18882	            notice: None,
+ 18883	            toast: None,
+ 18884	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18885	            session_present,
+ 18886	            column_width: column,
+ 18887	            user_width: None,
+ 18888	            activity_expanded: false,
+ 18889	            context_pressure: projections.context_pressure,
+ 18890	            context_breakdown: projections.context_breakdown,
+ 18891	        };
+ 18892	        let composer_decision = derive_input_bar(&facts);
+ 18893	        if composer_decision.editable {
+ 18894	            let key = self
+ 18895	                .runtime
+ 18896	                .read(cx)
+ 18897	                .active_session_id
+ 18898	                .as_ref()
+ 18899	                .map(|session_id| session_id.as_str().to_owned())
+===== rust/apps/dsh-gpui/src/main.rs 1400-1510 =====
+  1400	/// Exact-bytes fallback for hosts whose raw upload route is unavailable.
+  1401	#[derive(Clone)]
+  1402	struct GpuiUploadRemoteFacade {
+  1403	    client: remote::HostUnaryClient,
+  1404	}
+  1405	
+  1406	#[async_trait]
+  1407	impl FileUploadRemoteFacade for GpuiUploadRemoteFacade {
+  1408	    async fn upload(
+  1409	        &self,
+  1410	        session_id: UploadSessionId,
+  1411	        request: EncodedFileUploadRequest,
+  1412	        signal: Option<UploadCancellationToken>,
+  1413	    ) -> UploadRemoteResult<FileUploadValue> {
+  1414	        if signal
+  1415	            .as_ref()
+  1416	            .is_some_and(UploadCancellationToken::is_cancelled)
+  1417	        {
+  1418	            return Err(UploadRemoteError::cancelled());
+  1419	        }
+  1420	        let call = self.client.unary_args::<FileUploadValue>(
+  1421	            "fileUploads/upload",
+  1422	            json!({ "agentId": session_id.as_str(), "request": request }),
+  1423	        );
+  1424	        let result = if let Some(signal) = signal {
+  1425	            tokio::select! {
+  1426	                result = call => result,
+  1427	                () = signal.cancelled() => return Err(UploadRemoteError::cancelled()),
+  1428	            }
+  1429	        } else {
+  1430	            call.await
+  1431	        };
+  1432	        result.map_err(|failure| UploadRemoteError {
+  1433	            code: failure.code,
+  1434	            message: failure.message,
+  1435	            details: dsh_client_file_upload::units::u167a::error::detail_object(failure.details),
+  1436	        })
+  1437	    }
+  1438	}
+  1439	
+  1440	fn upload_failure_text(failure: UploadStoreFailure) -> UploadFailure {
+  1441	    let (code, message, reason) = match failure {
+  1442	        UploadStoreFailure::Remote(error) => {
+  1443	            let reason = error
+  1444	                .details
+  1445	                .get("reason")
+  1446	                .and_then(Value::as_str)
+  1447	                .map(str::to_owned);
+  1448	            (error.code, error.message, reason)
+  1449	        }
+  1450	        UploadStoreFailure::Attachment { code, message } => (code, message, None),
+  1451	        UploadStoreFailure::Internal(message) => ("gateway/internal".to_owned(), message, None),
+  1452	    };
+  1453	    UploadFailure {
+  1454	        code,
+  1455	        message,
+  1456	        reason,
+  1457	    }
+  1458	}
+  1459	
+  1460	/// File upload provider backed by the authenticated raw Host route.
+  1461	struct GpuiFileUploadProvider {
+  1462	    runtime: FileUploadRuntime,
+  1463	}
+  1464	
+  1465	impl GpuiFileUploadProvider {
+  1466	    fn new(client: remote::HostUnaryClient) -> Self {
+  1467	        let mut headers = reqwest::header::HeaderMap::new();
+  1468	        if let Ok(cookie) = reqwest::header::HeaderValue::from_str(client.cookie()) {
+  1469	            headers.insert(reqwest::header::COOKIE, cookie);
+  1470	        }
+  1471	        let http = reqwest::Client::builder()
+  1472	            .default_headers(headers)
+  1473	            .build()
+  1474	            .unwrap_or_else(|_| reqwest::Client::new());
+  1475	        let base = reqwest::Url::parse(client.base_url())
+  1476	            .unwrap_or_else(|_| reqwest::Url::parse("http://127.0.0.1/").expect("valid fallback"));
+  1477	        Self {
+  1478	            runtime: FileUploadRuntime::new(
+  1479	                Arc::new(GpuiUploadRemoteFacade { client }),
+  1480	                Arc::new(ReqwestUploadTransport::from_client(http, base)),
+  1481	            ),
+  1482	        }
+  1483	    }
+  1484	}
+  1485	
+  1486	async fn settle_upload<T, F>(
+  1487	    mut work: std::pin::Pin<Box<F>>,
+  1488	    cancellation: UploadCancellation,
+  1489	) -> Result<T, UploadFailure>
+  1490	where
+  1491	    F: std::future::Future<Output = dsh_client_file_upload::units::u167a::ClientUploadResult<T>>,
+  1492	{
+  1493	    loop {
+  1494	        if cancellation.aborted() {
+  1495	            return Err(UploadFailure {
+  1496	                code: "gateway/cancelled".to_owned(),
+  1497	                message: "The operation was aborted.".to_owned(),
+  1498	                reason: None,
+  1499	            });
+  1500	        }
+  1501	        tokio::select! {
+  1502	            result = &mut work => {
+  1503	                return match result {
+  1504	                    Ok(Ok(value)) => Ok(value),
+  1505	                    Ok(Err(failure)) => Err(upload_failure_text(UploadStoreFailure::Remote(failure))),
+  1506	                    Err(error) => Err(UploadFailure {
+  1507	                        code: "gateway/internal".to_owned(),
+  1508	                        message: error.to_string(),
+  1509	                        reason: None,
+  1510	                    }),
+===== rust/apps/dsh-gpui/src/main.rs 940-1040 =====
+   940	impl Drop for RetainedRecentSession {
+   941	    fn drop(&mut self) {
+   942	        self.0.release();
+   943	    }
+   944	}
+   945	
+   946	/// Composer projections retained in typed scalar form. Copying only these
+   947	/// fixed-size wire views keeps projection residency independent of the rest of
+   948	/// the Session projection store (inbox, catalogs, and other variable-size keys).
+   949	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+   950	struct ComposerProjectionValues {
+   951	    session_stats: Option<SessionStatsWireProjection>,
+   952	    token_usage: Option<TokenUsageWireProjection>,
+   953	    context_pressure: Option<ContextPressureProjection>,
+   954	    context_breakdown: Option<ContextBreakdown>,
+   955	}
+   956	
+   957	fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
+   958	    let projections = &session.projections;
+   959	    ComposerProjectionValues {
+   960	        session_stats: projections
+   961	            .get(SESSION_STATS_KEY)
+   962	            .and_then(|value| decode_session_stats(&value)),
+   963	        token_usage: projections
+   964	            .get(TOKEN_USAGE_KEY)
+   965	            .and_then(|value| decode_token_usage(&value)),
+   966	        context_pressure: projections
+   967	            .get(CONTEXT_PRESSURE_KEY)
+   968	            .and_then(|value| decode_context_pressure(&value)),
+   969	        context_breakdown: projections
+   970	            .get(CONTEXT_BREAKDOWN_KEY)
+   971	            .and_then(|value| decode_context_breakdown(&value)),
+   972	    }
+   973	}
+   974	
+   975	#[derive(Clone, Debug, PartialEq, Eq)]
+   976	struct WorkspaceSessionHint {
+   977	    session_id: api::SessionId,
+   978	    workspace_id: String,
+   979	    path: String,
+   980	}
+   981	
+   982	/// Oracle `displayTitleOf`: durable title, project directory basename, then
+   983	/// raw id. The workspace-selection hint is a local cwd bridge only while the
+   984	/// Host list projection is still converging.
+   985	fn oracle_session_display_title(
+   986	    title: Option<&str>,
+   987	    cwd: Option<&str>,
+   988	    workspace_hint_path: Option<&str>,
+   989	    id: &str,
+   990	) -> String {
+   991	    if let Some(title) = title {
+   992	        return title.to_owned();
+   993	    }
+   994	    for path in [cwd, workspace_hint_path].into_iter().flatten() {
+   995	        if path.is_empty() {
+   996	            continue;
+   997	        }
+   998	        let base = dsh_util_workspace_path::workspace_title_of(path);
+   999	        if !base.is_empty() {
+  1000	            return base;
+  1001	        }
+  1002	    }
+  1003	    id.to_owned()
+  1004	}
+  1005	
+  1006	/// Composer placeholder posture. `Hero` is only the new/blank-session home
+  1007	/// posture; any evidence that the active conversation already exists uses the
+  1008	/// ordinary session prompt even if transcript replay is still catching up.
+  1009	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+  1010	enum ComposerPlaceholderMode {
+  1011	    #[default]
+  1012	    Hero,
+  1013	    Session,
+  1014	}
+  1015	
+  1016	/// Oracle Conversation shell phase. `Hero` is the only state that may show
+  1017	/// home copy; `Settling` keeps the existing-session composer mounted but
+  1018	/// invisible while history replay makes blankness unknowable.
+  1019	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  1020	enum ConversationShellPhase {
+  1021	    Hero,
+  1022	    Settling,
+  1023	    Active,
+  1024	}
+  1025	
+  1026	/// Port of `conversationPhase` plus the hero/settling decision in the
+  1027	/// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+  1028	/// the blank state the oracle's lazily materialized Session object already
+  1029	/// carries before its open round-trip settles.
+  1030	#[allow(clippy::too_many_arguments)]
+  1031	fn conversation_shell_phase(
+  1032	    session_present: bool,
+  1033	    live_session_blank: Option<bool>,
+  1034	    live_awaiting_first_turn: Option<bool>,
+  1035	    live_prompt_attempted: Option<bool>,
+  1036	    live_running: bool,
+  1037	    live_open_state: Option<api::OpenState>,
+  1038	    binding_pending: bool,
+  1039	    selected_session_blank: Option<bool>,
+  1040	    conversation_active: bool,
+===== rust/crates/client/ui-conversation/src/units/u119a/service.rs 180-540 =====
+   180	    aborted: Arc<AtomicBool>,
+   181	}
+   182	
+   183	impl UploadCancellation {
+   184	    pub fn abort(&self) {
+   185	        self.aborted.store(true, AtomicOrdering::Relaxed);
+   186	    }
+   187	
+   188	    pub fn aborted(&self) -> bool {
+   189	        self.aborted.load(AtomicOrdering::Relaxed)
+   190	    }
+   191	
+   192	    fn same_token(&self, other: &Self) -> bool {
+   193	        Arc::ptr_eq(&self.aborted, &other.aborted)
+   194	    }
+   195	}
+   196	
+   197	/// Successful upload admission.
+   198	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   199	pub struct UploadReceipt {
+   200	    #[serde(rename = "receiptId")]
+   201	    pub receipt_id: String,
+   202	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   203	    pub file: Option<FileAttachmentRef>,
+   204	}
+   205	
+   206	/// Structured transport failure returned by the host file-upload service.
+   207	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   208	pub struct UploadFailure {
+   209	    pub code: String,
+   210	    pub message: String,
+   211	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   212	    pub reason: Option<String>,
+   213	}
+   214	
+   215	pub type UploadOutcome = Result<UploadReceipt, UploadFailure>;
+   216	pub type UploadProgress = Arc<dyn Fn(u64, Option<u64>) + Send + Sync>;
+   217	
+   218	/// Host upload transport consumed by the controller.
+   219	#[async_trait]
+   220	pub trait FileUploadProvider: Send + Sync {
+   221	    async fn upload(
+   222	        &self,
+   223	        session_id: &str,
+   224	        file: DraftFile,
+   225	        name: Option<String>,
+   226	        cancellation: UploadCancellation,
+   227	        progress: UploadProgress,
+   228	    ) -> UploadOutcome;
+   229	
+   230	    async fn upload_image(
+   231	        &self,
+   232	        session_id: &str,
+   233	        file: DraftFile,
+   234	        media_type: ImageMediaType,
+   235	        name: Option<String>,
+   236	        cancellation: UploadCancellation,
+   237	        progress: UploadProgress,
+   238	    ) -> UploadOutcome;
+   239	}
+   240	
+   241	/// Prompt wire content admitted by a Session.
+   242	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   243	#[serde(tag = "type", rename_all = "lowercase")]
+   244	pub enum PromptContent {
+   245	    Text {
+   246	        text: String,
+   247	    },
+   248	    File {
+   249	        #[serde(rename = "receiptId")]
+   250	        receipt_id: String,
+   251	    },
+   252	    Image {
+   253	        #[serde(rename = "mediaType")]
+   254	        media_type: ImageMediaType,
+   255	        data: String,
+   256	        #[serde(default, skip_serializing_if = "Option::is_none")]
+   257	        name: Option<String>,
+   258	    },
+   259	}
+   260	
+   261	/// Queue or steer delivery selected by composer policy.
+   262	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   263	#[serde(rename_all = "lowercase")]
+   264	pub enum InputSubmitMode {
+   265	    Queue,
+   266	    Steer,
+   267	}
+   268	
+   269	/// Host admission outcome exposed to composer choreography.
+   270	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   271	#[serde(tag = "kind", rename_all = "lowercase")]
+   272	pub enum SubmitOutcome {
+   273	    Success,
+   274	    Error,
+   275	}
+   276	
+   277	/// Structured remote operation failure.
+   278	#[derive(Clone, Debug, PartialEq, Eq)]
+   279	pub struct RemoteFailure {
+   280	    pub code: String,
+   281	    pub message: String,
+   282	}
+   283	
+   284	impl fmt::Display for RemoteFailure {
+   285	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   286	        write!(f, "{}: {}", self.code, self.message)
+   287	    }
+   288	}
+   289	
+   290	impl std::error::Error for RemoteFailure {}
+   291	
+   292	/// Session operations consumed by the conversation service.
+   293	#[async_trait]
+   294	pub trait ConversationSessionFace: Send + Sync {
+   295	    async fn prompt(
+   296	        &self,
+   297	        content: Vec<PromptContent>,
+   298	        mode: InputSubmitMode,
+   299	        request_id: Option<String>,
+   300	    ) -> Result<(), RemoteFailure>;
+   301	    async fn update_queue(&self, item_id: &str, action: &QueueAction) -> Result<(), RemoteFailure>;
+   302	    async fn cancel(&self) -> Result<(), RemoteFailure>;
+   303	    async fn load_older(&self) -> Result<(), RemoteFailure>;
+   304	}
+   305	
+   306	/// Queue operation applied to one pending inbox occurrence.
+   307	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   308	#[serde(tag = "kind", rename_all = "lowercase")]
+   309	pub enum QueueAction {
+   310	    Remove,
+   311	    Edit { text: String },
+   312	    Steer,
+   313	}
+   314	
+   315	/// Serialized ordered draft attachments without sending or releasing them.
+   316	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   317	pub struct DraftAttachmentSerializationResult {
+   318	    pub attachments: Vec<PromptContent>,
+   319	}
+   320	
+   321	struct UploadTask {
+   322	    session_id: String,
+   323	    attachment: ComposerAttachment,
+   324	    cancellation: UploadCancellation,
+   325	}
+   326	
+   327	struct ControllerInner {
+   328	    draft_attachments: Mutex<HashMap<String, ComposerAttachment>>,
+   329	    file_uploads: SnapshotStore<DraftFileUploads>,
+   330	    operations: Mutex<HashMap<String, UploadCancellation>>,
+   331	    queue: Mutex<VecDeque<UploadTask>>,
+   332	    active_file_uploads: AtomicUsize,
+   333	    max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+   334	    provider: Option<Arc<dyn FileUploadProvider>>,
+   335	    subscriptions: Mutex<Vec<SnapshotSubscription>>,
+   336	}
+   337	
+   338	impl ControllerInner {
+   339	    fn finish_upload(self: &Arc<Self>, id: &str, cancellation: &UploadCancellation) {
+   340	        if let Ok(mut operations) = self.operations.lock() {
+   341	            if operations
+   342	                .get(id)
+   343	                .is_some_and(|current| current.same_token(cancellation))
+   344	            {
+   345	                operations.remove(id);
+   346	            }
+   347	        }
+   348	        self.active_file_uploads
+   349	            .fetch_sub(1, AtomicOrdering::Relaxed);
+   350	        pump_file_uploads(self);
+   351	    }
+   352	}
+   353	
+   354	/// Session-bound adapter produced by the application scope resolver.  It
+   355	/// preserves the oracle's scoped public face while keeping service construction
+   356	/// independent of any dependency-injection runtime.
+   357	pub struct ScopedConversation {
+   358	    pub controller: ConversationController,
+   359	    pub session: Arc<dyn ConversationSessionFace>,
+   360	}
+   361	
+   362	#[async_trait]
+   363	impl IConversation for ScopedConversation {
+   364	    async fn send(&self, text: &str) -> Result<(), String> {
+   365	        self.controller.send(self.session.as_ref(), text).await
+   366	    }
+   367	
+   368	    async fn update_queue(&self, item_id: &str, action: QueueAction) -> Result<(), String> {
+   369	        self.controller
+   370	            .update_queue(self.session.as_ref(), item_id, action)
+   371	            .await
+   372	    }
+   373	
+   374	    async fn cancel(&self) -> Result<(), String> {
+   375	        self.controller.cancel(self.session.as_ref()).await
+   376	    }
+   377	
+   378	    async fn load_older(&self) -> Result<(), String> {
+   379	        self.controller.load_older(self.session.as_ref()).await
+   380	    }
+   381	}
+   382	
+   383	/// Scope-addressed conversation controller.  Scope resolution itself belongs
+   384	/// to the embedding application; methods that operate on a Session accept the
+   385	/// resolved native session face explicitly rather than hiding that boundary.
+   386	#[derive(Clone)]
+   387	pub struct ConversationController {
+   388	    inner: Arc<ControllerInner>,
+   389	}
+   390	
+   391	impl ConversationController {
+   392	    pub fn new(
+   393	        max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+   394	        provider: Option<Arc<dyn FileUploadProvider>>,
+   395	    ) -> Self {
+   396	        let inner = Arc::new(ControllerInner {
+   397	            draft_attachments: Mutex::new(HashMap::new()),
+   398	            file_uploads: SnapshotStore::new(DraftFileUploads::new()),
+   399	            operations: Mutex::new(HashMap::new()),
+   400	            queue: Mutex::new(VecDeque::new()),
+   401	            active_file_uploads: AtomicUsize::new(0),
+   402	            max_concurrent_file_uploads,
+   403	            provider,
+   404	            subscriptions: Mutex::new(Vec::new()),
+   405	        });
+   406	        let controller = Self { inner };
+   407	        let weak = Arc::downgrade(&controller.inner);
+   408	        let subscription = controller
+   409	            .inner
+   410	            .max_concurrent_file_uploads
+   411	            .subscribe(move || {
+   412	                if let Some(inner) = weak.upgrade() {
+   413	                    pump_file_uploads(&inner);
+   414	                }
+   415	            });
+   416	        controller
+   417	            .inner
+   418	            .subscriptions
+   419	            .lock()
+   420	            .expect("upload subscriptions lock")
+   421	            .push(subscription);
+   422	        controller
+   423	    }
+   424	
+   425	    /// Live upload state per draft that uploads when added.
+   426	    pub fn file_uploads(&self) -> SnapshotStore<DraftFileUploads> {
+   427	        self.inner.file_uploads.clone()
+   428	    }
+   429	
+   430	    /// Send prompt text verbatim as one text block.
+   431	    pub async fn send(
+   432	        &self,
+   433	        session: &dyn ConversationSessionFace,
+   434	        text: &str,
+   435	    ) -> Result<(), String> {
+   436	        session
+   437	            .prompt(
+   438	                vec![PromptContent::Text {
+   439	                    text: text.to_owned(),
+   440	                }],
+   441	                InputSubmitMode::Queue,
+   442	                None,
+   443	            )
+   444	            .await
+   445	            .map_err(|error| format!("conversation.send failed: {error}"))
+   446	    }
+   447	
+   448	    /// Submit ordered draft attachments with text through one host admission.
+   449	    ///
+   450	    /// The native port preserves the externally important ordering and failure
+   451	    /// semantics: all attachments must still exist, generic files must already
+   452	    /// have ready receipts, images without receipts are base64 encoded inline,
+   453	    /// and nonempty text follows attachment blocks.  Submission-echo placement
+   454	    /// is supplied by the Session implementation at the integration boundary.
+   455	    pub async fn send_session(
+   456	        &self,
+   457	        session: &dyn ConversationSessionFace,
+   458	        text: &str,
+   459	        attachment_ids: &[String],
+   460	        mode: InputSubmitMode,
+   461	        request_id: Option<String>,
+   462	    ) -> Result<SubmitOutcome, String> {
+   463	        let attachments = self.resolve_draft_attachments(attachment_ids);
+   464	        if attachments.len() != attachment_ids.len() {
+   465	            return Err(
+   466	                "conversation.sendSession: one or more draft attachments are no longer available"
+   467	                    .into(),
+   468	            );
+   469	        }
+   470	        let uploads = self.inner.file_uploads.snapshot();
+   471	        let mut content = Vec::new();
+   472	        for attachment in &attachments {
+   473	            match attachment {
+   474	                ComposerAttachment::File(file) => {
+   475	                    let Some(DraftFileUpload::Ready { receipt_id, .. }) = uploads.get(&file.id)
+   476	                    else {
+   477	                        return Err("conversation.sendSession: one or more files have not finished uploading".into());
+   478	                    };
+   479	                    content.push(PromptContent::File {
+   480	                        receipt_id: receipt_id.clone(),
+   481	                    });
+   482	                }
+   483	                ComposerAttachment::Image(image) => {
+   484	                    if let Some(receipt_id) = uploads
+   485	                        .get(&image.id)
+   486	                        .and_then(DraftFileUpload::ready_receipt)
+   487	                    {
+   488	                        content.push(PromptContent::File {
+   489	                            receipt_id: receipt_id.to_owned(),
+   490	                        });
+   491	                    } else {
+   492	                        let encoded = encode_image(&image.file)?;
+   493	                        content.push(encoded);
+   494	                    }
+   495	                }
+   496	            }
+   497	        }
+   498	        if !text.is_empty() {
+   499	            content.push(PromptContent::Text {
+   500	                text: text.to_owned(),
+   501	            });
+   502	        }
+   503	        match session.prompt(content, mode, request_id).await {
+   504	            Ok(()) => Ok(SubmitOutcome::Success),
+   505	            Err(_) => Ok(SubmitOutcome::Error),
+   506	        }
+   507	    }
+   508	
+   509	    /// Create runtime-only draft attachments. Images use an internal preview
+   510	    /// identity; generic files and accepted images start background upload.
+   511	    pub fn create_drafts(
+   512	        &self,
+   513	        session_id: &str,
+   514	        files: &[DraftFile],
+   515	        upload_images: bool,
+   516	    ) -> Vec<ComposerAttachment> {
+   517	        let mut created = Vec::with_capacity(files.len());
+   518	        for file in files {
+   519	            let attachment = if is_image_media_type(&file.media_type) {
+   520	                let mut image = browser_draft_attachment(file.clone());
+   521	                probe_dimensions(&mut image);
+   522	                ComposerAttachment::Image(image)
+   523	            } else {
+   524	                ComposerAttachment::File(ComposerFileAttachment {
+   525	                    id: Uuid::new_v4().to_string(),
+   526	                    file: file.clone(),
+   527	                })
+   528	            };
+   529	            self.inner
+   530	                .draft_attachments
+   531	                .lock()
+   532	                .expect("draft attachments lock")
+   533	                .insert(attachment.id().to_owned(), attachment.clone());
+   534	            let should_upload = match &attachment {
+   535	                ComposerAttachment::Image(_) => upload_images,
+   536	                ComposerAttachment::File(_) => true,
+   537	            };
+   538	            if should_upload {
+   539	                self.begin_file_upload(session_id, &attachment);
+===== rust/crates/client/ui-conversation/src/units/u119a/service.rs 680-850 =====
+   680	        session
+   681	            .load_older()
+   682	            .await
+   683	            .map_err(|error| error.to_string())
+   684	    }
+   685	
+   686	    /// Abort all active uploads and release every runtime attachment.
+   687	    pub fn dispose(&self) {
+   688	        if let Ok(mut operations) = self.inner.operations.lock() {
+   689	            for (_, cancellation) in operations.drain() {
+   690	                cancellation.abort();
+   691	            }
+   692	        }
+   693	        if let Ok(mut queue) = self.inner.queue.lock() {
+   694	            queue.clear();
+   695	        }
+   696	        self.inner
+   697	            .draft_attachments
+   698	            .lock()
+   699	            .expect("draft attachments lock")
+   700	            .clear();
+   701	        self.inner.file_uploads.set(DraftFileUploads::new());
+   702	    }
+   703	
+   704	    /// Begin or replace one attachment upload and enqueue it behind the
+   705	    /// configured concurrency limit.
+   706	    pub fn begin_file_upload(&self, session_id: &str, attachment: &ComposerAttachment) {
+   707	        if let Some(old) = self
+   708	            .inner
+   709	            .operations
+   710	            .lock()
+   711	            .expect("upload operations lock")
+   712	            .get(attachment.id())
+   713	            .cloned()
+   714	        {
+   715	            old.abort();
+   716	        }
+   717	        let cancellation = UploadCancellation::default();
+   718	        self.inner
+   719	            .operations
+   720	            .lock()
+   721	            .expect("upload operations lock")
+   722	            .insert(attachment.id().to_owned(), cancellation.clone());
+   723	        self.inner.file_uploads.update(|uploads| {
+   724	            uploads.insert(
+   725	                attachment.id().to_owned(),
+   726	                DraftFileUpload::Uploading {
+   727	                    loaded: 0,
+   728	                    total: None,
+   729	                },
+   730	            );
+   731	        });
+   732	        let task = UploadTask {
+   733	            session_id: session_id.to_owned(),
+   734	            attachment: attachment.clone(),
+   735	            cancellation,
+   736	        };
+   737	        self.inner
+   738	            .queue
+   739	            .lock()
+   740	            .expect("upload queue lock")
+   741	            .push_back(task);
+   742	        pump_file_uploads(&self.inner);
+   743	    }
+   744	
+   745	    /// Public pump used when construction happened outside a Tokio runtime.
+   746	    pub fn pump_file_uploads(&self) {
+   747	        pump_file_uploads(&self.inner);
+   748	    }
+   749	
+   750	    fn drop_upload(&self, id: &str) {
+   751	        let operation = self
+   752	            .inner
+   753	            .operations
+   754	            .lock()
+   755	            .expect("upload operations lock")
+   756	            .remove(id);
+   757	        if let Some(operation) = operation {
+   758	            operation.abort();
+   759	        }
+   760	        self.forget_upload(id);
+   761	    }
+   762	
+   763	    fn forget_upload(&self, id: &str) {
+   764	        let mut uploads = self.inner.file_uploads.snapshot();
+   765	        if uploads.remove(id).is_some() {
+   766	            self.inner.file_uploads.set(uploads);
+   767	        }
+   768	    }
+   769	}
+   770	
+   771	fn pump_file_uploads(inner: &Arc<ControllerInner>) {
+   772	    loop {
+   773	        let limit = inner
+   774	            .max_concurrent_file_uploads
+   775	            .snapshot()
+   776	            .unwrap_or(ABSENT_UPLOAD_LIMIT);
+   777	        if inner.active_file_uploads.load(AtomicOrdering::Relaxed) >= limit {
+   778	            return;
+   779	        }
+   780	        let task = inner.queue.lock().expect("upload queue lock").pop_front();
+   781	        let Some(task) = task else { return };
+   782	        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+   783	            inner
+   784	                .queue
+   785	                .lock()
+   786	                .expect("upload queue lock")
+   787	                .push_front(task);
+   788	            return;
+   789	        };
+   790	        inner
+   791	            .active_file_uploads
+   792	            .fetch_add(1, AtomicOrdering::Relaxed);
+   793	        let inner_clone = Arc::clone(inner);
+   794	        handle.spawn(async move {
+   795	            perform_upload(inner_clone.clone(), task).await;
+   796	        });
+   797	    }
+   798	}
+   799	
+   800	async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+   801	    let attachment = task.attachment;
+   802	    let id = attachment.id().to_owned();
+   803	    let current = inner
+   804	        .operations
+   805	        .lock()
+   806	        .expect("upload operations lock")
+   807	        .get(&id)
+   808	        .is_some_and(|current| current.same_token(&task.cancellation));
+   809	    if !current || task.cancellation.aborted() {
+   810	        inner.finish_upload(&id, &task.cancellation);
+   811	        return;
+   812	    }
+   813	    let Some(provider) = inner.provider.clone() else {
+   814	        inner.file_uploads.update(|uploads| {
+   815	            uploads.insert(
+   816	                id.clone(),
+   817	                DraftFileUpload::Error {
+   818	                    message: "conversation file upload provider unavailable".into(),
+   819	                    reason: None,
+   820	                },
+   821	            );
+   822	        });
+   823	        inner.finish_upload(&id, &task.cancellation);
+   824	        return;
+   825	    };
+   826	    let session_id = task.session_id.clone();
+   827	    let progress_id = id.clone();
+   828	    let progress_uploads = inner.file_uploads.clone();
+   829	    let progress: UploadProgress = Arc::new(move |loaded, total| {
+   830	        let progress_id = progress_id.clone();
+   831	        progress_uploads.update(|uploads| {
+   832	            if uploads.contains_key(&progress_id) {
+   833	                uploads.insert(
+   834	                    progress_id.clone(),
+   835	                    DraftFileUpload::Uploading { loaded, total },
+   836	                );
+   837	            }
+   838	        });
+   839	    });
+   840	    let file = attachment.file().clone();
+   841	    let name = (!file.name.is_empty()).then(|| file.name.clone());
+   842	    let outcome = match &attachment {
+   843	        ComposerAttachment::Image(_) => {
+   844	            let media_type = match image_media_type(&file.media_type) {
+   845	                Ok(media_type) => media_type,
+   846	                Err(error) => {
+   847	                    inner.file_uploads.update(|uploads| {
+   848	                        uploads.insert(
+   849	                            id.clone(),
+   850	                            DraftFileUpload::Error {

@@ -1,0 +1,45 @@
+exact-candidate source identity versus fleet45 central028
+candidate=a70f8725f89a66a9ba425bb05e98adaf4003fe28 baseline=94dca89161d346718661593dcac0d0b06be36273
+rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs baseline_sha256=0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4 candidate_sha256=0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4 status=identical
+rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs baseline_sha256=fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57 candidate_sha256=fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57 status=identical
+rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs baseline_sha256=750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada candidate_sha256=750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada status=identical
+rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs baseline_sha256=88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113 candidate_sha256=88058c18afa83640c2a52ea775d163a4c73559d14793b95b9fd234bd7d735113 status=identical
+rust/crates/api/workspace-files/src/units/u008b/mod.rs baseline_sha256=62a976ebf4c26b3bfe633642dfe3f32a1b2f51f76a6bbcf44898c530063ce98e candidate_sha256=62a976ebf4c26b3bfe633642dfe3f32a1b2f51f76a6bbcf44898c530063ce98e status=identical
+workspace_files diff hunks relevant to scan/search:
+@@ -10 +10 @@ use std::{
+@@ -13 +13 @@ use std::{
+@@ -15,0 +16,2 @@ use std::{
+@@ -39,0 +42,10 @@ const MAX_RECURSIVE_DEPTH: usize = 64;
+@@ -42,0 +55,236 @@ pub const BINARY_PREVIEW_BYTES: u64 = 16 * 1024 * 1024;
+@@ -729,0 +978,84 @@ pub async fn open_target_path(path: &str, operation: OpenTargetOperation) -> Ope
+main integration scan/search/watcher diff hunks (headers only):
+@@ -283,0 +284,7 @@ use dsh_client_ui_skill::units::u154c::row::{
+@@ -367,2 +374,2 @@ use workspace_files::{
+@@ -4282,0 +4290,148 @@ struct RightTabDrag {
+@@ -4533,0 +4689 @@ struct HarnessShell {
+@@ -4541,0 +4698,2 @@ struct HarnessShell {
+@@ -6070,0 +6229 @@ impl HarnessShell {
+@@ -6078,0 +6238,2 @@ impl HarnessShell {
+@@ -6176 +6337 @@ impl HarnessShell {
+@@ -6409 +6570 @@ impl HarnessShell {
+@@ -6415,0 +6577,39 @@ impl HarnessShell {
+@@ -9588,0 +9789 @@ impl HarnessShell {
+@@ -9611,0 +9813 @@ impl HarnessShell {
+@@ -9658,0 +9861,96 @@ impl HarnessShell {
+@@ -9764,25 +10061,0 @@ impl HarnessShell {
+@@ -10021,0 +10295 @@ impl HarnessShell {
+@@ -10330,0 +10605 @@ impl HarnessShell {
+@@ -10968,0 +11244 @@ impl HarnessShell {
+@@ -16421,0 +16698 @@ impl HarnessShell {
+@@ -16710,4 +16986,0 @@ impl HarnessShell {
+@@ -16753,6 +17025,0 @@ impl HarnessShell {
+@@ -16813,32 +17079,0 @@ impl HarnessShell {
+@@ -18449 +18683,0 @@ impl HarnessShell {
+@@ -18456,28 +18689,0 @@ impl HarnessShell {
+@@ -18493,44 +18698,0 @@ impl HarnessShell {
+@@ -18580,6 +18741,0 @@ impl HarnessShell {
+@@ -18613,0 +18770 @@ impl HarnessShell {
+@@ -18619 +18775,0 @@ impl HarnessShell {
+@@ -18634 +18790 @@ impl HarnessShell {
+@@ -20412,0 +20569,67 @@ impl HarnessShell {
+@@ -20416,7 +20639 @@ impl HarnessShell {

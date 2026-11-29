@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-11-29T06:59:56Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "matrix": [
+    {
+      "check": "STS-001",
+      "surface": "session event synchronization / stale client",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "critical",
+      "evidence": [
+        "excerpts/rust-remote-session-follow.txt",
+        "excerpts/rust-session-event-open-failure.txt",
+        "excerpts/rust-session-manager-connected.txt"
+      ]
+    },
+    {
+      "check": "STS-002",
+      "surface": "session stream restart fresh stop generation",
+      "result": "pass",
+      "classification": "fixed-remains-fixed",
+      "severity": "high",
+      "evidence": [
+        "excerpts/rust-remote-session-follow.txt:896-926",
+        "diff-fleet45-to-candidate.txt"
+      ]
+    },
+    {
+      "check": "STS-003",
+      "surface": "session journal ordering, repair, assistant stream",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "critical",
+      "evidence": [
+        "excerpts/rust-remote-session-follow.txt",
+        "excerpts/rust-assistant-stream-fold.txt",
+        "excerpts/rust-assistant-wire-revisions.txt"
+      ]
+    },
+    {
+      "check": "STS-004",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "critical",
+      "evidence": [
+        "excerpts/rust-main-shell-events.txt",
+        "excerpts/rust-models-host-events.txt",
+        "excerpts/rust-remote-session-control-events.txt"
+      ]
+    },
+    {
+      "check": "STS-005",
+      "surface": "terminal close/create race",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "high",
+      "evidence": [
+        "excerpts/rust-terminal-create-operation-lock.txt",
+        "excerpts/rust-terminal-close-dispose-detach.txt",
+        "excerpts/oracle-terminal-close-dispose.txt"
+      ]
+    },
+    {
+      "check": "STS-006",
+      "surface": "terminal stale-client cleanup",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "high",
+      "evidence": [
+        "excerpts/rust-terminal-close-dispose-detach.txt",
+        "excerpts/oracle-terminal-close-dispose.txt",
+        "diff-fleet45-to-candidate.txt"
+      ]
+    },
+    {
+      "check": "STS-007",
+      "surface": "terminal input-control broadcast on attachment drop",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "medium",
+      "evidence": [
+        "excerpts/rust-terminal-attachment-detach-drop.txt",
+        "excerpts/oracle-terminal-attachment-finally.txt",
+        "diff-fleet45-to-candidate.txt"
+      ]
+    },
+    {
+      "check": "STS-101",
+      "surface": "model catalog/settings synchronization and reconnect generation",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "medium",
+      "evidence": [
+        "excerpts/rust-main-model-picker-events.txt",
+        "excerpts/rust-main-model-catalog-selection.txt",
+        "excerpts/rust-main-shell-settings-event-consumer.txt"
+      ]
+    },
+    {
+      "check": "STS-102",
+      "surface": "session/selectModel wire shape / model selection synchronization",
+      "result": "fail",
+      "classification": "residual-unchanged",
+      "severity": "high",
+      "evidence": [
+        "excerpts/rust-main-model-catalog-selection.txt",
+        "excerpts/rust-select-model-wire-contract.txt",
+        "excerpts/rust-select-model-contract-test.txt"
+      ]
+    }
+  ],
+  "summary": {
+    "pass": 1,
+    "fail": 8,
+    "blocked": 0
+  }
+}

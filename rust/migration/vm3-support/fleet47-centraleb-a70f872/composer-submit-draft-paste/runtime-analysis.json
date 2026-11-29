@@ -1,0 +1,48 @@
+{
+  "backend_ready": true,
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_sha256_verified": true,
+  "generated_utc": "2026-11-29T07:04:39.425029Z",
+  "inconclusive_runtime_observations": [
+    {
+      "claim": "in-flight-freeze-drift",
+      "reason": "The burst Enter+drift probe produced screenshots with an empty hero composer by 180ms, but there was no pre-submit typed-text screenshot and local admission may have completed or typing may not have landed before Enter; no positive runtime mutability claim is made. Static exact-source evidence remains authoritative."
+    },
+    {
+      "claim": "session-user-text-codepoints",
+      "reason": "The isolated session file captured only the session header before process teardown, so user_texts is empty; visual screenshots are the runtime Unicode evidence."
+    }
+  ],
+  "launch_utc": "2026-11-29T07:02:50.351097Z",
+  "lock_acquire_utc": "2026-11-29T07:02:50.350778Z",
+  "lock_release_utc": "2026-11-29T07:03:04.774600Z",
+  "positive_runtime_observations": [
+    {
+      "claim": "paste-normalizes-crlf-cr-visually",
+      "evidence": "screenshots/02-paste-line-endings.png shows paste_alpha, paste_beta, paste_gamma as three visible lines after clipboard contained CRLF then CR",
+      "status": "pass-runtime-visual"
+    },
+    {
+      "claim": "unicode-placeholder-survives-integrated-paste",
+      "evidence": "screenshots/03-unicode-before-submit.png shows a replacement/missing glyph between A and B after pasting hex 41 ef bf bc ee 84 80 42 (A U+FFFC U+E100 B); screenshots/04-unicode-after-submit.png carries A<glyph>B into the session/sidebar title",
+      "status": "fail-runtime-visual-corroborates-D3"
+    },
+    {
+      "claim": "happy-path-exact-submission-clears-composer",
+      "evidence": "screenshots/04-unicode-after-submit.png shows an empty composer after the exact unicode draft was accepted; this is narrow evidence only and does not contradict D2 drift behavior",
+      "status": "pass-runtime-visual-narrow"
+    }
+  ],
+  "process_exit_after_boot": null,
+  "raw_session_user_texts": [],
+  "runtime_status": "completed",
+  "screenshot_times_utc": {
+    "screenshots/00-boot.png": "2026-11-29T07:02:51.891559Z",
+    "screenshots/01-hero.png": "2026-11-29T07:02:53.707958Z",
+    "screenshots/02-paste-line-endings.png": "2026-11-29T07:02:55.307686Z",
+    "screenshots/03-unicode-before-submit.png": "2026-11-29T07:02:57.541967Z",
+    "screenshots/04-unicode-after-submit.png": "2026-11-29T07:02:59.170237Z",
+    "screenshots/05-freeze-180ms.png": "2026-11-29T07:03:02.209270Z",
+    "screenshots/06-freeze-1580ms.png": "2026-11-29T07:03:03.741198Z"
+  }
+}

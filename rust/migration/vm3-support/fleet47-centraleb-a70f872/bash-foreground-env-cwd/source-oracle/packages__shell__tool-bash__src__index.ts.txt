@@ -1,0 +1,81 @@
+oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22 16:50:28 +0800 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2  packages/shell/tool-bash/src/index.ts
+
+--- lines 30-38 ---
+    30	import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
+    31	import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
+    32	import type { ProcessJobHooks } from './background.ts'
+    33	import { parseExitStatus, renderJobRead, renderPromoted, renderResult } from './render.ts'
+    34	
+    35	export const name = 'tool-bash'
+    36	export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
+    37	
+    38	/** Configuration for the bash tool. */
+
+--- lines 176-183 ---
+   176	/** Resolve a relative per-call override against the Session's current directory. */
+   177	function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+   178	  if (modelWorkdir === undefined) return sessionCwd
+   179	  if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
+   180	    return `${sessionCwd}${sep}${modelWorkdir}`
+   181	  }
+   182	  return modelWorkdir
+   183	}
+
+--- lines 365-381 ---
+   365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+   366	        // The wait expired while preparation still ran: nothing is running
+   367	        // to keep, so this is the deadline's preparation timeout, with the
+   368	        // settled empty result the executor's own deadline would have given.
+   369	        await stop('timed out during preparation')
+   370	        return {
+   371	          kind: 'foreground' as const,
+   372	          cwd: spec.workdir,
+   373	          exitCode: null,
+   374	          signal: null,
+   375	          timedOut: true,
+   376	          aborted: false,
+   377	          timeoutMs,
+   378	          stdout: { text: '', truncated: false },
+   379	          stderr: { text: '', truncated: false },
+   380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+   381	        }
+
+--- lines 426-435 ---
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+
+--- lines 464-479 ---
+   464	                timeoutMs: { type: 'number', required: true },
+   465	                output: { type: 'string', required: true },
+   466	              },
+   467	            },
+   468	            {
+   469	              type: 'object',
+   470	              additionalProperties: false,
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+   476	                timedOut: { type: 'boolean', required: true },
+   477	                aborted: { type: 'boolean', required: true },
+   478	                stopped: { type: 'string' },
+   479	                timeoutMs: { type: 'number', required: true },
+
+--- lines 534-540 ---
+   534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   535	        const workdir = resolveWorkdir(args.workdir, cwd)
+   536	        const dshEnv = ctx.shellEnv.collect(exec)
+   537	        const request: ShellExecRequest = {
+   538	          command: args.command,
+   539	          ...workdir !== undefined ? { workdir } : {},
+   540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+

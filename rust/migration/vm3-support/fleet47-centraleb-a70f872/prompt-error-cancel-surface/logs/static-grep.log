@@ -1,0 +1,108 @@
+--- exact candidate PromptError/prompt_error refs in rust/crates
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/mod.rs:47:    PromptError, PromptOperation, Session, SessionOptions, SessionSnapshot, SubmissionHandle,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:112:pub struct PromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:137:    pub prompt_error: Option<PromptError>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:225:    prompt_error: Option<PromptError>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:253:            prompt_error: None,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:401:            prompt_error: state.prompt_error.clone(),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:455:    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:468:            state.prompt_error = None;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:530:                    state.prompt_error = Some(PromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs:626:            self.lock().prompt_error = Some(PromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:89:pub struct PromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:116:    pub prompt_error: Option<PromptError>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:6:pub mod prompt_error;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:23:    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:24:    prompt_error_text,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:1://! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:22:pub struct PromptErrorSurface {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:30:impl PromptErrorSurface {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:54:/// Exact InputBar promptError toast text. Operation identity deliberately
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:pub fn prompt_error_text(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:59:    error: &PromptErrorSurface,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:81:pub struct PromptErrorToast {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:92:pub struct PromptErrorToastMachine {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:93:    seen: Option<Arc<PromptErrorSurface>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:impl PromptErrorToastMachine {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:107:        error: Option<&Arc<PromptErrorSurface>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:110:    ) -> Option<PromptErrorToast> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:121:        Some(PromptErrorToast {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:123:            text: prompt_error_text(language, error, limits),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:134:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:136:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:143:        let error = PromptErrorSurface::send(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:149:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:156:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:158:            prompt_error_text("en", &error, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:161:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:163:            prompt_error_text("en", &stop, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:170:        let first = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:171:        let same_text = Arc::new(PromptErrorSurface::send("session/internal", "boom", None));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:172:        let mut machine = PromptErrorToastMachine::new();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:182:        let mut remounted = PromptErrorToastMachine::new();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:1012:    fn prompt_error_copy_preserves_writer_attachment_and_diagnostic_branches() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:28:pub enum SystemPromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:41:impl std::fmt::Display for SystemPromptError {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:101:impl std::error::Error for SystemPromptError {}
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:210:pub fn assert_distinct_sections(sections: &[RenderedSection]) -> Result<(), SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:216:            return Err(SystemPromptError::EmptySectionName);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:219:            return Err(SystemPromptError::DuplicateSection(name.to_owned()));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:226:        return Err(SystemPromptError::MultipleCompleteSections(complete_names));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/mod.rs:335:) -> Result<SystemAdmission, SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:31:use super::{SystemPromptError, sort_sections_keyed};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:319:    ) -> Result<RegistrationDisposer, SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:323:            return Err(SystemPromptError::BlankRetirement(section.name.clone()));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:347:        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:358:    ) -> Result<(), SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:364:                return Err(SystemPromptError::DuplicateContextInScope {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:372:                .map_err(|_| SystemPromptError::DuplicateContext(name.clone()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:380:        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:390:    ) -> Result<(), SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:409:        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:421:    ) -> Result<(), SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:423:            return Err(SystemPromptError::InvalidVariableName(name.to_owned()));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:429:                return Err(SystemPromptError::DuplicateVariableInScope {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:437:                .map_err(|_| SystemPromptError::InvalidVariableName(name.to_owned()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:446:        .map_err(|error| SystemPromptError::EffectRegistration(error.to_string()))?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:459:    pub fn assemble(&self, scope: Option<ScopeKey>) -> Result<PromptAssembly, SystemPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:532:            return Err(SystemPromptError::MultipleCompleteSections(complete_names));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:549:            .map_err(SystemPromptError::ProviderFailed)?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:575:            .map_err(SystemPromptError::ProviderFailed)?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:742:            Err(SystemPromptError::MultipleCompleteSections(_))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/system-prompt/src/units/u042a/registry.rs:818:            Err(SystemPromptError::BlankRetirement(_))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u092/data/api-catalog.json:1041:      "name": "PromptError",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u092/data/api-catalog.json:1042:      "declaration": "export interface PromptError {\n    readonly op: 'send' | 'stop';\n    readonly error: RemoteFailure;\n}"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u092/data/api-catalog.json:1214:      "declaration": "export interface SessionSnapshot {\n    readonly sessionId: SessionId;\n    readonly pendingSubmissions: readonly PendingSubmission[];\n    readonly running: boolean;\n    readonly subagent: {\n        readonly address: SubagentAddress;\n    } | null;\n    readonly removed: boolean;\n    readonly openState: OpenState;\n    readonly openError: RemoteFailure | null;\n    readonly hasMore: boolean;\n    readonly historyWasPartial: boolean;\n    readonly loadingOlder: boolean;\n    readonly historyLoadStatus: 'idle' | 'loading' | 'pendingConsumption' | 'error';\n    readonly promptError: PromptError | null;\n    readonly blank: boolean;\n    readonly lastAgentError: string | null;\n    readonly promptAttempted: boolean;\n    readonly awaitingFirstTurn: boolean;\n}"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u096b/data/api-catalog.json:1041:      "name": "PromptError",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u096b/data/api-catalog.json:1042:      "declaration": "export interface PromptError {\n    readonly op: 'send' | 'stop';\n    readonly error: RemoteFailure;\n}"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/extensions/cordis-client-runner/src/units/u096b/data/api-catalog.json:1214:      "declaration": "export interface SessionSnapshot {\n    readonly sessionId: SessionId;\n    readonly pendingSubmissions: readonly PendingSubmission[];\n    readonly running: boolean;\n    readonly subagent: {\n        readonly address: SubagentAddress;\n    } | null;\n    readonly removed: boolean;\n    readonly openState: OpenState;\n    readonly openError: RemoteFailure | null;\n    readonly hasMore: boolean;\n    readonly historyWasPartial: boolean;\n    readonly loadingOlder: boolean;\n    readonly historyLoadStatus: 'idle' | 'loading' | 'pendingConsumption' | 'error';\n    readonly promptError: PromptError | null;\n    readonly blank: boolean;\n    readonly lastAgentError: string | null;\n    readonly promptAttempted: boolean;\n    readonly awaitingFirstTurn: boolean;\n}"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:36:pub struct FirstPromptError(pub String);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:40:pub fn resolve_config(config: &FirstPromptConfig) -> Result<FirstPromptConfig, FirstPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:52:            return Err(FirstPromptError(format!(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:59:            return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:64:            return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:187:) -> Result<String, FirstPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:191:            return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:196:            return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:206:        return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:221:        return Err(FirstPromptError(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:243:    ) -> Result<(String, Vec<u64>), FirstPromptError>;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:250:) -> Result<&FirstPromptUserMessage, FirstPromptError> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs:252:        FirstPromptError("first-prompt title provider requires one human message".to_string())
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/test-support/client-runtime/src/units/u070b/fixtures.rs:78:        prompt_error: None,
+--- exact candidate hits in rust/apps
+ZERO
+--- exact candidate InputBarFacts toast assignments in rust/apps
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:164:    open_toast::OpenInAppToastSource,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:168:        OpenTargetSpec, Report, toast::OpenInAppToast,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:4624:    workspace_notice: Option<String>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:4630:    workspace_toast: Entity<WorkspaceToastView>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:4695:    open_toast: Entity<OpenInAppToast>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6164:            workspace_notice: None,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:11326:    fn show_workspace_notice(&mut self, notice: RowToast, cx: &mut Context<Self>) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19204:            notice: None,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19205:            toast: None,

@@ -1,0 +1,18 @@
+# Exact commands/operations run by lane choose-workspace-picker (times UTC)
+# 2026-11-29T06:56Z artifact directory creation and manifest/hash verification
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/choose-workspace-picker
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N mtime=%Sm' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+# 2026-11-29T06:58Z runtime driver launch; it waits for mkdir /tmp/dsh47-runtime-lock before launching any dsh process
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/choose-workspace-picker/runtime_validate.py
+# Exact-source oracle/Rust inspection used git show only, never mutable checkout content, for example:
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --numstat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/client/ui-core/src/workspace/text_search.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+# Mechanical static validation and excerpt generation
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/choose-workspace-picker/static_validate.py
+# Search probes (no builds/dependency installs)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/choose-workspace-picker/compare-search.py > search-oracle-rust-comparison.json
+cd /Users/devin/repos/deepseek-harness && node --import tsx/esm /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/choose-workspace-picker/check-one-search.ts
+# Commit identity
+ git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%P%n%ci%n%s' a70f8725f89a66a9ba425bb05e98adaf4003fe28

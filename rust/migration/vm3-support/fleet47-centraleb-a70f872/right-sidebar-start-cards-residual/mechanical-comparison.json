@@ -1,0 +1,99 @@
+{
+  "generated_at": "2026-11-29T07:01:24Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_order_mechanical": [
+    "files",
+    "terminal",
+    "browser",
+    "more_tools"
+  ],
+  "candidate_order_mechanical": [
+    "files",
+    "terminal",
+    "more_tools"
+  ],
+  "order_exact_match": false,
+  "oracle_guide_entry_orders": [
+    {
+      "kind": "files",
+      "order": 10,
+      "source": "packages/client/ui-sidebar-files/src/client/definition.tsx",
+      "match": true
+    },
+    {
+      "kind": "terminal",
+      "order": 20,
+      "source": "packages/client/ui-sidebar-terminal/src/client/index.ts",
+      "match": true
+    },
+    {
+      "kind": "browser",
+      "order": 30,
+      "source": "packages/client/ui-sidebar-browser/src/client/definition.tsx",
+      "match": true
+    }
+  ],
+  "oracle_css_props": {
+    "guide_gap_14": true,
+    "guide_safe_center": true,
+    "guide_padding": true,
+    "guide_overflow": true,
+    "hero_56": true,
+    "hero_margin_16": true,
+    "entry_width_380": true,
+    "entry_max_width": true,
+    "entry_min_height_56": true,
+    "entry_padding": true,
+    "entry_border": true,
+    "entry_icon_26": true
+  },
+  "candidate_container_props": {
+    "gap_14": true,
+    "plain_center": true,
+    "safe_center_present": false,
+    "padding": true,
+    "scroll": true,
+    "hero_56": true,
+    "hero_margin_16": true
+  },
+  "candidate_card_geometry_tokens": {
+    "files": {
+      "w(px(380.0))": true,
+      "max_w_full()": true,
+      "min_h(px(56.0))": true,
+      "px(px(20.0))": true,
+      "py(px(14.0))": true,
+      "gap(px(14.0))": true,
+      "rounded(px(radius::XL))": true,
+      "border(px(0.5))": true,
+      "w(px(26.0))": true,
+      "h(px(26.0))": true
+    },
+    "terminal": {
+      "w(px(380.0))": true,
+      "max_w_full()": true,
+      "min_h(px(56.0))": true,
+      "px(px(20.0))": true,
+      "py(px(14.0))": true,
+      "gap(px(14.0))": true,
+      "rounded(px(radius::XL))": true,
+      "border(px(0.5))": true,
+      "w(px(26.0))": true,
+      "h(px(26.0))": true
+    },
+    "more_tools": {
+      "w(px(380.0))": true,
+      "max_w_full()": true,
+      "min_h(px(56.0))": true,
+      "px(px(20.0))": true,
+      "py(px(14.0))": true,
+      "gap(px(14.0))": true,
+      "rounded(px(radius::XL))": true,
+      "border(px(0.5))": true,
+      "w(px(26.0))": true,
+      "h(px(26.0))": true
+    }
+  },
+  "geometry_cards_exact": true,
+  "centering_exact": false
+}

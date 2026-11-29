@@ -1,0 +1,47 @@
+rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:225-270 at b024858aee29f794a675b88dd5b05c44c17287db
+  225	    pub async fn attach(
+  226	        self: &Arc<Self>,
+  227	        input: mpsc::Receiver<TerminalInput>,
+  228	        limits: TerminalInputLimits,
+  229	        cancellation: CancelToken,
+  230	        input_window: Option<RemoteUplinkWindow>,
+  231	    ) -> Result<TerminalAttachment, Cancelled> {
+  232	        cancellation.throw_if_aborted()?;
+  233	        let follower = TerminalFollower::new(self.max_buffered_bytes);
+  234	        let id = self.next_follower.fetch_add(1, Ordering::Relaxed);
+  235	        let baseline = {
+  236	            let _operation = self.operations.lock().await;
+  237	            cancellation.throw_if_aborted()?;
+  238	            let mut state = self.state.lock().expect("browser terminal state poisoned");
+  239	            state.controller = Some(id);
+  240	            let writable = writable_locked(&state, id);
+  241	            let snapshot = TerminalFrame::Snapshot {
+  242	                sequence: self.sequence.load(Ordering::SeqCst),
+  243	                screen: state.screen.serialize(),
+  244	                info: state.info.clone(),
+  245	                writable,
+  246	                encoded_screen: None,
+  247	                styled_screen: None,
+  248	                input_window,
+  249	            };
+  250	            drop(state);
+  251	            self.broadcast_state();
+  252	            self.state
+  253	                .lock()
+  254	                .expect("browser terminal state poisoned")
+  255	                .followers
+  256	                .insert(id, follower.clone());
+  257	            snapshot
+  258	        };
+  259	        let input_task =
+  260	            self.spawn_input(input, id, follower.clone(), limits, cancellation.clone());
+  261	        Ok(TerminalAttachment {
+  262	            terminal: Arc::clone(self),
+  263	            id,
+  264	            follower,
+  265	            baseline: Mutex::new(Some(baseline)),
+  266	            cancellation,
+  267	            input_task: Mutex::new(Some(input_task)),
+  268	            detached: Mutex::new(false),
+  269	        })
+  270	    }

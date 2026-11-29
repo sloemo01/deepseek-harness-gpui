@@ -1,0 +1,42 @@
+ 20112	            let chat_row_count = transcript_rows.len();
+ 20113	            let workflow_row_count = workflow_rows.len();
+ 20114	            // The session-level running indicator is already the final
+ 20115	            // transcript row above, so it participates in tail retention and
+ 20116	            // memory budgeting. Do not add a second copy outside that window.
+ 20117	            let row_count = chat_row_count + workflow_row_count;
+ 20118	            if self.transcript_list.item_count() != row_count {
+ 20119	                self.transcript_list.reset(row_count);
+ 20120	            }
+ 20121	            let detailed_usage = self
+ 20122	                .setting("ui-chat", "performanceUsage")
+ 20123	                .and_then(Value::as_str)
+ 20124	                .and_then(PerformanceUsageMode::parse)
+ 20125	                .unwrap_or_default()
+ 20126	                == PerformanceUsageMode::Detailed;
+ 20127	            let usage_open_turns = self.usage_open_turns.clone();
+ 20128	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 20129	            let shell_entity = cx.entity();
+ 20130	            let transcript_session_key = compaction_session
+ 20131	                .as_ref()
+ 20132	                .map(|session| session.as_str().to_owned())
+ 20133	                .unwrap_or_else(|| "offline".to_owned());
+ 20134	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 20135	            let latest_tail_turn = transcript_rows
+ 20136	                .iter()
+ 20137	                .filter_map(|row| match row {
+ 20138	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20139	                    _ => None,
+ 20140	                })
+ 20141	                .max();
+ 20142	            let transcript_scroll_entity = cx.entity();
+ 20143	            self.transcript_list
+ 20144	                .set_scroll_handler(move |event, _, cx| {
+ 20145	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20146	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20147	                        if this.transcript_scrolled_up != scrolled_up {
+ 20148	                            this.transcript_scrolled_up = scrolled_up;
+ 20149	                            cx.notify();
+ 20150	                        }
+ 20151	                    });
+ 20152	                });
+ 20153	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {

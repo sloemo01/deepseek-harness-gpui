@@ -1,0 +1,185 @@
+{
+  "lane": "composer-icons-geometry-residual",
+  "status": "fail",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "eb495ec39",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_baseline_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T07:05:58.422262Z",
+  "headline": "FAIL: all 11 fleet45 composer icon/geometry/compaction/model/mode-row defects are residual at exact candidate a70f8725; none fixed, none new. Eight of nine composer-relevant files are blob-identical to the fleet45 candidate; the central eb495ec3 visual-parity merge did not touch this surface.",
+  "defect_count": 11,
+  "pass_count": 13,
+  "defect_ids": [
+    "defect-sending-progress-cursor-residual",
+    "defect-spinner-reduced-motion-residual",
+    "defect-compact-row-gap-container-residual",
+    "defect-empty-hero-dock-height",
+    "defect-claim-hint-placement",
+    "defect-plan-seat-unwired",
+    "defect-hero-agent-preset-row-split",
+    "defect-control-row-model-compaction-not-driven",
+    "defect-permission-compact-hardcoded-off",
+    "defect-model-trigger-icon-seat-blank-always-present",
+    "defect-stop-glyph-wrong-asset"
+  ],
+  "fleet45_overlap_counts": {
+    "residual": 11,
+    "fixed": 0,
+    "new": 0,
+    "unchanged_pass": 13
+  },
+  "binary": {
+    "path": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+    "sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+    "sha256_matches": true,
+    "built_at": "2026-11-29T06:54:46.166035+00:00",
+    "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28"
+  },
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "runtime": {
+    "own_probe": "non-stealing mkdir spin on /tmp/dsh47-runtime-lock, max 900s; see runtime-results.json when finished",
+    "corroborating_exact_binary_runtime": "fleet47 lane workspace-relaunch-autoselect, same manifest binary, finished 2026-11-29T06:57:25Z; derivatives in corroborating-crops/ with provenance in corroborating-runtime-provenance.json",
+    "corroboration": "hero screenshot shows workspace chip alone on its row (row-split consistent); after-submit shows Select model seat without visible leading glyph (blank-icon-seat consistent)"
+  },
+  "evidence": {
+    "evidence_md": "evidence.md",
+    "static_matrix": "static-matrix.json",
+    "csv_matrix": "pass-fail-matrix.csv",
+    "commands": "commands.txt",
+    "binary_verification": "binary-verification.json",
+    "corroborating_runtime": "corroborating-runtime-provenance.json"
+  },
+  "artifact_files": [
+    {
+      "path": "binary-verification.json",
+      "bytes": 1262,
+      "sha256": "18855627fab016440bd9a15384db0f9cbd13c52e0610cdaef7607afa391580ff"
+    },
+    {
+      "path": "commands.txt",
+      "bytes": 2101,
+      "sha256": "3f72ac1fda197562b8a9e2aaf7b93a4fa393122a53bfd54aab0cf108c491940c"
+    },
+    {
+      "path": "corroborating-crops/after-submit.png",
+      "bytes": 53258,
+      "sha256": "95959e3140c912c4549e9e737f3ee1ffeeaa872cca7c1811f0cbf6d696886589"
+    },
+    {
+      "path": "corroborating-crops/hero-ready.png",
+      "bytes": 57081,
+      "sha256": "7a2a450316dc4e0b492254501b56a74eb70f1444d078a48051982a26d1807c79"
+    },
+    {
+      "path": "corroborating-crops/oracle-hero-composer-crop.png",
+      "bytes": 14934,
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "path": "corroborating-crops/oracle-hero-control-row-crop.png",
+      "bytes": 18290,
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "path": "corroborating-crops/oracle-hero-workspace-row-crop.png",
+      "bytes": 10975,
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "path": "corroborating-runtime-provenance.json",
+      "bytes": 1765,
+      "sha256": "a9527217b2be75c5a69766c2a1ea27b89ba6b9aed4bd9f49b0ce29c7e500d51a"
+    },
+    {
+      "path": "evidence.md",
+      "bytes": 8554,
+      "sha256": "fbe429cced1573b1c2191a8e7126d2c69bcaf8aeb77744c68878201a7821985b"
+    },
+    {
+      "path": "excerpts/candidate-compact-gap.txt",
+      "bytes": 378,
+      "sha256": "7824136ae4531efdb470b17f432e58a8340d909b05d0f63ef07e5a166d5e8dfe"
+    },
+    {
+      "path": "excerpts/candidate-control-row-observer.txt",
+      "bytes": 1990,
+      "sha256": "41243866e0219c49f7a8e1026335ebe691157ad5824b01e54afacaa5058a4c9f"
+    },
+    {
+      "path": "excerpts/candidate-cursor-opacity.txt",
+      "bytes": 1567,
+      "sha256": "a8b3e3bda7af3251ba00a9f188ccb3197732ce16d01f500fda6d9f12d22d0209"
+    },
+    {
+      "path": "excerpts/candidate-dock-row.txt",
+      "bytes": 1506,
+      "sha256": "6fd549f95a43815605f11fae25fb9c64ba824ef9a0a908537219f3a5a07a9a54"
+    },
+    {
+      "path": "excerpts/candidate-hero-row.txt",
+      "bytes": 1017,
+      "sha256": "cf81f53477670209a337385d6eb3ed3b77c360ac97aa81e476a039573365206f"
+    },
+    {
+      "path": "excerpts/candidate-hint.txt",
+      "bytes": 596,
+      "sha256": "45554d31ebf2a9c1255a9e0eb1849930bc822f6ed809dab8b34da813a7671e0f"
+    },
+    {
+      "path": "excerpts/candidate-icon-resolution.txt",
+      "bytes": 987,
+      "sha256": "d345fff49f808d39a3869b136fe0f1e81f3a3dd883da657fffa0b20c0497fccc"
+    },
+    {
+      "path": "excerpts/candidate-model-icon-keys.txt",
+      "bytes": 1166,
+      "sha256": "778bede4bd2eae3bbac8d674fc1658f3078392e7151fc9228f99453b5161f0d0"
+    },
+    {
+      "path": "excerpts/candidate-model-trigger.txt",
+      "bytes": 963,
+      "sha256": "41c241ffde60d62484d617c96d97acdb308adfbd3b3658e8775e96e50dc989bb"
+    },
+    {
+      "path": "excerpts/candidate-permission-compact.txt",
+      "bytes": 744,
+      "sha256": "c2ee24d2055a24bd87a180d8c17aee5699f1e4d718f58d2439f1d50793164035"
+    },
+    {
+      "path": "excerpts/candidate-render-slot.txt",
+      "bytes": 1416,
+      "sha256": "83c54cf62816e1aa70569e211806b2214500f9dec152a7122850fb4be61c05c4"
+    },
+    {
+      "path": "excerpts/candidate-stop-exact-unused.txt",
+      "bytes": 3855,
+      "sha256": "df3ba42c76551844235c130ac5f4c2d2654229fbc5b1a7e271851c64b0069a49"
+    },
+    {
+      "path": "excerpts/candidate-stop-spinner.txt",
+      "bytes": 2431,
+      "sha256": "f698217c1e9c81f79636dd864d868c65aaefb9ef6315ccbe53970e7cc5e4d758"
+    },
+    {
+      "path": "excerpts/candidate-width-floor.txt",
+      "bytes": 372,
+      "sha256": "35d9ad3ee4b702357d5011997de890eddf157ca6ee33ff8c25704a7001d2947e"
+    },
+    {
+      "path": "oracle-hero-composer-4b399c39.png",
+      "bytes": 91304,
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "path": "pass-fail-matrix.csv",
+      "bytes": 5676,
+      "sha256": "9ccf71b81508292266b27458050bb26e943b3c50368139d8951ed786180bc53a"
+    },
+    {
+      "path": "static-matrix.json",
+      "bytes": 9356,
+      "sha256": "6010c2bc0397e0654eefe922d1875829afd509a86cddd775872ca1315569ba8f"
+    }
+  ],
+  "summary": "FAIL at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. All 11 fleet45 defects revalidated mechanically and remain residual: progress cursor, reduced-motion spinner, compact-gap width basis, empty hero dock strip, claim-hint placement, unwired plan seat, split hero agent-preset row, undriven control-row/model compaction, hardcoded-off permission compaction, always-present blank/invalid model icon seat, wrong generic stop glyph. No fixes and no new defects in scope. 8/9 composer-relevant files are git-blob-identical to the fleet45 candidate; main.rs was revalidated line-by-line (Plan branch still absent at 19304-19321, hero preset still split at 19872, permission compact still hardcoded false at 5905/6732, reduced_motion still hardcoded false at 20620/20651). Exact-binary corroborating screenshots from sibling lane workspace-relaunch-autoselect visually confirm the hero row split and the blank leading model-icon seat."
+}

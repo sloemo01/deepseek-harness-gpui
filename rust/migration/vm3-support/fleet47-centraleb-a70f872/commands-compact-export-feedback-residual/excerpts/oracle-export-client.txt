@@ -1,0 +1,139 @@
+--- oracle packages/session-query/session-log-export/src/client/index.ts:62-84 ---
+    62	  ctx.effect(() => ctx.contextMenus.register({
+    63	    id: 'session-log-download.export', target: 'sessionHeader', order: 100,
+    64	    observe: () => [controller.store, copyController.store, ctx.locale],
+    65	    resolve: ({ sessionId }) => [
+    66	      { id: 'copy', label: t('menu.copyMarkdown'), icon: { key: 'session-log-download.copy' },
+    67	        disabled: copyController.store.getSnapshot().copying, run: () => copyController.copy(sessionId) },
+    68	      { id: 'download', label: t('menu.download'), icon: { key: 'session-log-download.download' },
+    69	        disabled: controller.store.getSnapshot().bySession[sessionId]?.status === 'downloading',
+    70	        run: () => controller.download(sessionId) },
+    71	    ],
+    72	  }), 'session-log-download: Header exports')
+    73	  ctx.effect(() => ctx.contextMenus.register({
+    74	    id: 'session-log-download.feedback', target: 'sessionHeader', order: 600,
+    75	    observe: () => [feedbackAvailable, ctx.locale],
+    76	    resolve: ({ sessionId }) => feedbackAvailable.getSnapshot() ? [{
+    77	      id: 'feedback', label: t('menu.feedback'), icon: { key: 'session-log-download.feedback' }, separatorBefore: true,
+    78	      // The feedback plugin can unload between menu preparation and selection.
+    79	      run: () => { ctx.get('feedbackUi')?.openSession(sessionId) },
+    80	    }] : [],
+    81	  }), 'session-log-download: Header feedback')
+    82	  ctx.on('command/executed', (sessionId, commandName, result) => {
+    83	    if (commandName === 'export' && result.kind === 'success') void controller.download(sessionId)
+    84	  })
+
+--- oracle packages/session-query/session-log-export/src/client/controller.ts:113-131 ---
+   113	  private async run(sessionId: SessionId, signal: AbortSignal, order: number): Promise<void> {
+   114	    this.publish(sessionId, { order, open: true, status: 'downloading', error: null })
+   115	    try {
+   116	      const query = new URLSearchParams({ sessionId, includeDescendants: 'true' })
+   117	      const route = `${SESSION_LOG_EXPORT_ROUTE}?${query.toString()}`
+   118	      const response = await this.fetcher(route, { method: 'HEAD', signal })
+   119	      if (!response.ok) {
+   120	        const detail = await response.text().catch(() => '')
+   121	        throw new Error(`Export failed: HTTP ${response.status}${detail === '' ? '' : ` ${detail}`}`)
+   122	      }
+   123	      if (signal.aborted) return
+   124	      this.save(route, sessionLogZipFilename(sessionId))
+   125	      const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+   126	      this.publish(sessionId, { order, open, status: 'success', error: null })
+   127	    } catch (error: unknown) {
+   128	      if (signal.aborted) return
+   129	      const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+   130	      this.publish(sessionId, { order, open, status: 'error', error: messageOf(error) })
+   131	    }
+
+--- oracle packages/session-query/session-log-export/src/index.ts:85-114 ---
+    85	    handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+    86	      ? REQUESTED
+    87	      : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+    88	  }), 'session-log-download: command')
+    89	  connectionOf(ctx).fetch.register({
+    90	    path: SESSION_LOG_EXPORT_PATH,
+    91	    methods: ['GET', 'HEAD'],
+    92	    requestBody: 'buffered',
+    93	    fetch: async (request) => {
+    94	      const response = await sessionLogExportResponse(
+    95	        ctx,
+    96	        request,
+    97	        config.compressionLevel ?? DEFAULT_SESSION_LOG_COMPRESSION_LEVEL,
+    98	      )
+    99	      if (request.method === 'GET') return response
+   100	      await response.body?.cancel()
+   101	      return new Response(null, { status: response.status, headers: response.headers })
+   102	    },
+   103	  })
+   104	  connectionOf(ctx).fetch.register({
+   105	    path: SESSION_MARKDOWN_EXPORT_PATH,
+   106	    methods: ['GET', 'HEAD'],
+   107	    requestBody: 'buffered',
+   108	    fetch: async (request) => {
+   109	      const response = await sessionMarkdownResponse(ctx, request)
+   110	      if (request.method === 'GET') return response
+   111	      await response.body?.cancel()
+   112	      return new Response(null, { status: response.status, headers: response.headers })
+   113	    },
+   114	  })
+--- oracle packages/session-query/session-log-export/src/index.ts:173-233 ---
+   173	async function sessionLogExportResponse(
+   174	  ctx: Context,
+   175	  request: Request,
+   176	  compressionLevel: SessionLogCompressionLevel,
+   177	): Promise<Response> {
+   178	  const url = new URL(request.url)
+   179	  const query = Object.fromEntries(url.searchParams)
+   180	  const sessionIdValue = query['sessionId']
+   181	  const descendantsValue = query['includeDescendants']
+   182	  if (sessionIdValue === undefined || sessionIdValue.length === 0
+   183	    || (descendantsValue !== undefined && descendantsValue !== 'true' && descendantsValue !== 'false')) {
+   184	    return new Response('missing or invalid sessionId query parameter', { status: 400 })
+   185	  }
+   186	  const sessionId = brandString<SessionId>(sessionIdValue)
+   187	  const deps = sessionLogExportDeps(ctx)
+   188	  if (deps.sessionQuery === undefined
+   189	    || deps.sessionPersistence === undefined
+   190	    || deps.attachments === undefined) {
+   191	    return new Response(
+   192	      'session log export is unavailable: missing session-query, session-persistence, or attachments service',
+   193	      { status: 500 },
+   194	    )
+   195	  }
+   196	  const ready: SessionLogExportReady = {
+   197	    sessionQuery: deps.sessionQuery,
+   198	    sessionPersistence: deps.sessionPersistence,
+   199	    attachments: deps.attachments,
+   200	    sessions: deps.sessions,
+   201	  }
+   202	  let rootContent: string | undefined
+   203	  try {
+   204	    await flushLiveSessionLog(deps, sessionId, request.signal)
+   205	    rootContent = await readSessionLogText(deps.sessionPersistence, sessionId, request.signal)
+   206	    request.signal.throwIfAborted()
+   207	  } catch {
+   208	    request.signal.throwIfAborted()
+   209	    // Root preparation failure (flush, open, or read): answer 500 without
+   210	    // echoing the error, which may carry absolute host paths into the
+   211	    // browser error bar.
+   212	    return new Response('session log export failed to read the stored log', { status: 500 })
+   213	  }
+   214	  if (rootContent === undefined) {
+   215	    return new Response('session not found', { status: 404 })
+   216	  }
+   217	  const response = new Response(
+   218	    streamSessionLogZip(
+   219	      ready,
+   220	      rootContent,
+   221	      sessionId,
+   222	      descendantsValue === 'true',
+   223	      compressionLevel,
+   224	      request.signal,
+   225	    ),
+   226	    {
+   227	      headers: {
+   228	        'content-type': 'application/zip',
+   229	        'content-disposition': `attachment; filename="${sessionLogZipFilename(sessionId)}"`,
+   230	      },
+   231	    },
+   232	  )
+   233	  return response

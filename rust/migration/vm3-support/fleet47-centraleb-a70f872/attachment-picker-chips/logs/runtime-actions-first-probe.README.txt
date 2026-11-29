@@ -1,0 +1,1 @@
+The first probe's original runtime-actions.jsonl was overwritten when the improved second probe started. This reconstructed JSONL preserves the exact first-probe entries observed in the controlling terminal output before overwrite. runtime-summary.json and the screenshot hashes remain the primary first-probe machine-readable evidence.

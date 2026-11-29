@@ -1,0 +1,41 @@
+   150	  preservePosition(landing: ViewportLanding): void {
+   151	    this.cancelPending()
+   152	    this.commit(landing, this.state.followingTail, this.state.activeTurn)
+   153	  }
+   154	
+   155	  /**
+   156	   * Handle pinned layout movement and reader arrivals at the floor immediately.
+   157	   * @param scroll - attributed scroll delivery; other reader movement remains pending until sampled.
+   158	   */
+   159	  readonly onScroll = (scroll: ViewportScroll): void => {
+   160	    // Native follow animation progress is not reader movement; scrollend settles it.
+   161	    if (this.follow.animating) return
+   162	    if ((!scroll.movedByReader && this.state.followingTail)
+   163	      || (scroll.movedByReader && Math.abs(scroll.metrics.top - scroll.metrics.floor) < 1)) {
+   164	      this.followTail()
+   165	      this.sampled?.({ position: null, movedByReader: scroll.movedByReader, followingTail: true })
+   166	      return
+   167	    }
+   168	    this.sampleTimer ??= window.setTimeout(this.flushSample, SCROLL_SAMPLE_INTERVAL_MS)
+   169	  }
+   170	
+   171	  /**
+   172	   * Settle pending reader movement; only the outer scroller can finish its native follow animation.
+   173	   * @param outer - whether the event belongs to the outer scroller rather than a process body.
+   174	   */
+   175	  readonly onScrollEnd = (outer = true): void => {
+   176	    if (this.follow.animating) {
+   177	      if (!outer) return
+   178	      const scroll = this.viewport.readScroll()
+   179	      if (scroll === null) return
+   180	      if (this.follow.settle(scroll.metrics)) {
+   181	        this.followTail()
+   182	        return
+   183	      }
+   184	      this.viewport.acknowledge(scroll.metrics)
+   185	      this.publish({ ...this.state, followingTail: false })
+   186	      this.refreshActiveTurn()
+   187	      return
+   188	    }
+   189	    this.flushSample()
+   190	  }

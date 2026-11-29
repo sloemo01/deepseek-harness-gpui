@@ -1,0 +1,13 @@
+        command: &GoalCommand,
+        followup: &mut dyn FnMut(ObjectiveFollowup),
+    ) -> Result<CommandResult, GoalError> {
+        let current = domain.get()?;
+        match command {
+            GoalCommand::Show => Ok(match current {
+                None => CommandResult::success(format!("No goal is currently set.\n{USAGE}")),
+                Some(goal) => render_goal("Goal", &goal),
+            }),
+            GoalCommand::InvalidEdit => Ok(CommandResult::error(format!(
+                "Goal editing requires a replacement objective.\n{USAGE}"
+            ))),
+            GoalCommand::Create { objective } => {

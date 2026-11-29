@@ -1,0 +1,473 @@
+===== rust/apps/web/src/backend.rs:3248,3338 =====
+  3248	            ),
+  3249	            crate::command_plane::ComposedModelRoute {
+  3250	                provider: default_model.provider.clone(),
+  3251	                model: default_model.model.clone(),
+  3252	            },
+  3253	            cwd.clone(),
+  3254	            Some(titles),
+  3255	        );
+  3256	        runtime.install_projection_runtime(projections.clone());
+  3257	        let composition =
+  3258	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  3259	                services,
+  3260	            );
+  3261	        // The fork-query and upload facades late-bind exactly this one host;
+  3262	        // composition is fully assembled before any command can execute.
+  3263	        let _ = shared.host.set(composition.host.clone());
+  3264	        let agent_host = composition.host.clone();
+  3265	        let command_port = composition.command_port.clone();
+  3266	        let command_runtime = Arc::new(CommandRuntime::new());
+  3267	        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+  3268	            agent_host.clone(),
+  3269	        )?);
+  3270	        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+  3271	            &command_runtime,
+  3272	            command_context,
+  3273	        )?;
+  3274	        let plugin_manager = if options.compose_plugin_manager {
+  3275	            Some(open_web_plugin_manager(state_root)?)
+  3276	        } else {
+  3277	            None
+  3278	        };
+  3279	        let backend = Arc::new(Self {
+  3280	            workspace,
+  3281	            persistence,
+  3282	            runtime,
+  3283	            catalog,
+  3284	            session_cwds,
+  3285	            terminals,
+  3286	            workspace_events,
+  3287	            session_events,
+  3288	            control_events,
+  3289	            workspace_mutations: Mutex::new(()),
+  3290	            directory_picker,
+  3291	            documents_directory: options.documents_directory,
+  3292	            documents_lookup_timeout: options.documents_lookup_timeout,
+  3293	            projections,
+  3294	            projection_tokens: SyncMutex::new(HashMap::new()),
+  3295	            projection_session_ids,
+  3296	            next_projection_token: AtomicU64::new(1),
+  3297	            session_create_lock: AsyncMutex::new(()),
+  3298	            command_serving: SyncMutex::new(None),
+  3299	            plugin_manager: SyncMutex::new(plugin_manager),
+  3300	            agent_host,
+  3301	            command_runtime,
+  3302	            _command_registrations: command_registrations,
+  3303	            host_event_broker: Arc::new(SyncMutex::new(None)),
+  3304	            default_model,
+  3305	            session_event_objects: SyncMutex::new(HashMap::new()),
+  3306	            account,
+  3307	            settings,
+  3308	            shortcuts,
+  3309	            credentials,
+  3310	            home,
+  3311	            cwd,
+  3312	            _builtin_tool_registrations: {
+  3313	                let mut registrations = vec![bash_registration];
+  3314	                registrations.extend(job_tool_registrations);
+  3315	                registrations.extend(file_registrations);
+  3316	                registrations
+  3317	            },
+  3318	            _jobs_service: jobs_service,
+  3319	            _jobs_controller: jobs_controller,
+  3320	            file_uploads: shared.uploads.clone(),
+  3321	            upload_agents: shared.upload_agents.clone(),
+  3322	            session_agents: composition.agents.clone(),
+  3323	            _legacy_runtime: legacy_runtime,
+  3324	            _title_plane: title_plane,
+  3325	        });
+  3326	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  3327	        backend.install_session_status_events();
+  3328	        Ok(backend)
+  3329	    }
+  3330	
+  3331	    /// Install the production Session command-plane serving adapter. When a
+  3332	    /// full command plane is present it owns the oracle command semantics;
+  3333	    /// otherwise this backend still executes prompt and cancel through the
+  3334	    /// directly composed live agent host while fork, attachment, and queued
+  3335	    /// update operations fail loudly rather than fabricating those writes.
+  3336	    pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+  3337	        *self.command_serving.lock().expect("poisoned") = Some(serving);
+  3338	    }
+===== rust/apps/web/src/backend.rs:3591,3693 =====
+  3591	    /// Forward committed events of the exact materialized Session object into
+  3592	    /// the Host follow stream. The object id guard survives cold close/resume:
+  3593	    /// a replacement object receives one fresh observer while the live object
+  3594	    /// never duplicates its forwarding.
+  3595	    fn forward_live_session_events(&self, session_id: &str) {
+  3596	        let id = CoreSessionId::from(session_id);
+  3597	        let Some(session) = self.runtime.materialized_session(&id) else {
+  3598	            return;
+  3599	        };
+  3600	        let object_id = session.object_id();
+  3601	        let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+  3602	        if forwarded.get(session_id) == Some(&object_id) {
+  3603	            return;
+  3604	        }
+  3605	        let sender = self.session_events.clone();
+  3606	        let key = session_id.to_owned();
+  3607	        let _observer = session.observe(Arc::new(move |event| {
+  3608	            let _ = sender.send((key.clone(), wire_event(event)));
+  3609	        }));
+  3610	        forwarded.insert(session_id.to_owned(), object_id);
+  3611	    }
+  3612	
+  3613	    fn remember_stored_header(&self, header: &CoreSessionHeader) {
+  3614	        // The startup stored list comes from durable persistence. Newly created
+  3615	        // handles are live for the rest of this host process, and the next boot
+  3616	        // rediscovers their flushed headers through persistence.
+  3617	        self.catalog.add_live(workspace_header(header));
+  3618	    }
+  3619	
+  3620	    async fn read_session(
+  3621	        &self,
+  3622	        session_id: &str,
+  3623	    ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+  3624	        let id = CoreSessionId::from(session_id);
+  3625	        if let Some(session) = self.runtime.materialized_session(&id) {
+  3626	            return Ok((session.header(), session.events()));
+  3627	        }
+  3628	        let inspection = self
+  3629	            .runtime
+  3630	            .inspect_session(&id)
+  3631	            .await
+  3632	            .map_err(|error| failure("session/not-found", error.to_string()))?;
+  3633	        Ok((inspection.meta, inspection.events))
+  3634	    }
+  3635	
+  3636	    async fn append_events(
+  3637	        &self,
+  3638	        session_id: &str,
+  3639	        events: Vec<EventEnvelope>,
+  3640	    ) -> Result<(), RemoteFailure> {
+  3641	        if events.is_empty() {
+  3642	            return Ok(());
+  3643	        }
+  3644	        let id = CoreSessionId::from(session_id);
+  3645	        let session = match self.runtime.materialized_session(&id) {
+  3646	            Some(session) => session,
+  3647	            None => self
+  3648	                .runtime
+  3649	                .resume_session(&id)
+  3650	                .await
+  3651	                .map_err(|error| failure("session/unavailable", error.to_string()))?,
+  3652	        };
+  3653	        self.forward_live_session_events(session_id);
+  3654	        let inputs = events
+  3655	            .iter()
+  3656	            .map(|event| SessionEventInput {
+  3657	                kind: event.kind.clone(),
+  3658	                data: event.data.clone(),
+  3659	                surface_op: event.surface_op.clone(),
+  3660	                source_event_seqs: event.source_event_seqs.clone(),
+  3661	                ignorable: event.ignorable,
+  3662	                time: Some(event.time),
+  3663	            })
+  3664	            .collect::<Vec<_>>();
+  3665	        let committed = session
+  3666	            .append_many(&inputs)
+  3667	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+  3668	        self.runtime
+  3669	            .flush_session(&session)
+  3670	            .await
+  3671	            .map_err(|error| failure("session/write-failed", error.to_string()))?;
+  3672	        // Drive the projection registry synchronously at the commit point so
+  3673	        // per-event control frames reflect every committed event. The facade
+  3674	        // re-reads the durable log because a cold cell must fold the full
+  3675	        // prefix before the new event; a warm cell advances incrementally and
+  3676	        // the prefix read serves only its watermark catch-up. Appends are
+  3677	        // rare host operations (rename today), so the re-read is bounded by
+  3678	        // the session's own size.
+  3679	        if let Ok((header, full)) = self.read_session(session_id).await {
+  3680	            let facade = self.projection_facade(session_id, &header, Arc::new(full));
+  3681	            for item in &committed {
+  3682	                self.projections
+  3683	                    .registry()
+  3684	                    .drive(&facade, &projection_event(item));
+  3685	            }
+  3686	        }
+  3687	        for item in &events {
+  3688	            let _ = self
+  3689	                .session_events
+  3690	                .send((session_id.to_owned(), wire_event(item)));
+  3691	        }
+  3692	        Ok(())
+  3693	    }
+===== rust/apps/web/src/backend.rs:4517,4771 =====
+  4517	    async fn resolve_session_create(
+  4518	        &self,
+  4519	        requested: Option<&str>,
+  4520	        cwd: &str,
+  4521	        reusable: impl Fn(&str) -> bool,
+  4522	    ) -> Result<SessionCreateResolution, RemoteFailure> {
+  4523	        let Some(named) = requested else {
+  4524	            return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4525	        };
+  4526	        let id = CoreSessionId::from(named);
+  4527	        let (header, events, materialized) =
+  4528	            if let Some(session) = self.runtime.materialized_session(&id) {
+  4529	                (session.header(), session.events(), true)
+  4530	            } else {
+  4531	                match self.runtime.inspect_session(&id).await {
+  4532	                    Ok(inspection) => (inspection.meta, inspection.events, false),
+  4533	                    Err(SessionPersistenceRuntimeError::NotFound(_)) => {
+  4534	                        return Ok(SessionCreateResolution::Create(id));
+  4535	                    }
+  4536	                    Err(error) => {
+  4537	                        return Err(failure("session/create-failed", error.to_string()));
+  4538	                    }
+  4539	                }
+  4540	            };
+  4541	        if header.origin.is_some() {
+  4542	            let mut details = serde_json::Map::new();
+  4543	            details.insert(
+  4544	                "reason".into(),
+  4545	                json!("use subagent delivery for this child session"),
+  4546	            );
+  4547	            return Err(RemoteFailure::with_details(
+  4548	                "session/agent-busy",
+  4549	                format!("session \"{named}\" is owned by subagent routing"),
+  4550	                details,
+  4551	            ));
+  4552	        }
+  4553	        if header.cwd.as_deref() != Some(cwd) {
+  4554	            let message = match &header.cwd {
+  4555	                Some(existing) => {
+  4556	                    format!("session \"{named}\" belongs to \"{existing}\", not \"{cwd}\"")
+  4557	                }
+  4558	                None => format!(
+  4559	                    "session \"{named}\" records no cwd and cannot be adopted for \"{cwd}\""
+  4560	                ),
+  4561	            };
+  4562	            let mut details = serde_json::Map::new();
+  4563	            details.insert("sessionId".into(), json!(named));
+  4564	            details.insert("requestedCwd".into(), json!(cwd));
+  4565	            if let Some(existing) = &header.cwd {
+  4566	                details.insert("existingCwd".into(), json!(existing));
+  4567	            }
+  4568	            return Err(RemoteFailure::with_details(
+  4569	                "session/conflict",
+  4570	                message,
+  4571	                details,
+  4572	            ));
+  4573	        }
+  4574	        if !reusable(named) || events.iter().any(|event| event.kind == "turn/start") {
+  4575	            return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4576	        }
+  4577	        if !materialized {
+  4578	            match self.runtime.resume_session(&id).await {
+  4579	                Ok(session) => {
+  4580	                    if session
+  4581	                        .events()
+  4582	                        .iter()
+  4583	                        .any(|event| event.kind == "turn/start")
+  4584	                    {
+  4585	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4586	                    }
+  4587	                }
+  4588	                Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
+  4589	                    let Some(session) = self.runtime.materialized_session(&id) else {
+  4590	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4591	                    };
+  4592	                    if session
+  4593	                        .events()
+  4594	                        .iter()
+  4595	                        .any(|event| event.kind == "turn/start")
+  4596	                    {
+  4597	                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+  4598	                    }
+  4599	                }
+  4600	                Err(error) => {
+  4601	                    return Err(failure("session/create-failed", error.to_string()));
+  4602	                }
+  4603	            }
+  4604	        }
+  4605	        Ok(SessionCreateResolution::Reuse {
+  4606	            id,
+  4607	            current_agent_preset: recorded_agent_preset(&header, &events),
+  4608	        })
+  4609	    }
+  4610	
+  4611	    async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
+  4612	        if request.workspace_id.is_some() && request.cwd.is_some() {
+  4613	            return Err(bad_request(
+  4614	                "session.create accepts workspaceId or cwd, not both",
+  4615	            ));
+  4616	        }
+  4617	        let workspace = if let Some(workspace_id) = &request.workspace_id {
+  4618	            let id =
+  4619	                dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
+  4620	            Some(
+  4621	                self.workspace
+  4622	                    .get(&id)
+  4623	                    .ok_or_else(|| session_workspace_not_found(workspace_id.as_str()))?,
+  4624	            )
+  4625	        } else {
+  4626	            None
+  4627	        };
+  4628	        let cwd = workspace
+  4629	            .as_ref()
+  4630	            .map(|workspace| workspace.path())
+  4631	            .or_else(|| request.cwd.clone())
+  4632	            .unwrap_or_else(|| self.cwd.clone());
+  4633	        tokio::fs::create_dir_all(&cwd).await.map_err(|error| {
+  4634	            internal(format!(
+  4635	                "failed to ensure project directory \"{cwd}\": {error}"
+  4636	            ))
+  4637	        })?;
+  4638	        let cwd = tokio::fs::canonicalize(&cwd)
+  4639	            .await
+  4640	            .map_err(|error| {
+  4641	                internal(format!(
+  4642	                    "failed to ensure project directory \"{cwd}\": {error}"
+  4643	                ))
+  4644	            })?
+  4645	            .display()
+  4646	            .to_string();
+  4647	        if !tokio::fs::metadata(&cwd)
+  4648	            .await
+  4649	            .map_err(|error| internal(format!("session cwd '{cwd}' is unavailable: {error}")))?
+  4650	            .is_dir()
+  4651	        {
+  4652	            return Err(internal(format!(
+  4653	                "failed to ensure project directory \"{cwd}\": path is not a directory"
+  4654	            )));
+  4655	        }
+  4656	        let _create_guard = self.session_create_lock.lock().await;
+  4657	        let reusable = |session_id: &str| {
+  4658	            !self
+  4659	                .workspace
+  4660	                .archived_session_ids()
+  4661	                .iter()
+  4662	                .any(|id| id.as_str() == session_id)
+  4663	                && workspace.as_ref().is_none_or(|workspace| {
+  4664	                    workspace
+  4665	                        .session_ids()
+  4666	                        .iter()
+  4667	                        .any(|id| id.as_str() == session_id)
+  4668	                })
+  4669	        };
+  4670	        let resolution = self
+  4671	            .resolve_session_create(
+  4672	                request.session_id.as_ref().map(|id| id.as_str()),
+  4673	                &cwd,
+  4674	                reusable,
+  4675	            )
+  4676	            .await?;
+  4677	        let (id, reused, current_agent_preset) = match resolution {
+  4678	            SessionCreateResolution::Create(id) => (id, false, None),
+  4679	            SessionCreateResolution::Reuse {
+  4680	                id,
+  4681	                current_agent_preset,
+  4682	            } => (id, true, current_agent_preset),
+  4683	        };
+  4684	        let mut response_agent_preset = request.agent_preset.clone();
+  4685	        if reused {
+  4686	            if response_agent_preset.is_none() {
+  4687	                response_agent_preset = current_agent_preset.clone();
+  4688	            }
+  4689	            if let Some(target) = request.agent_preset.as_deref()
+  4690	                && current_agent_preset.as_deref() != Some(target)
+  4691	            {
+  4692	                let (_, events) = self.read_session(id.as_str()).await?;
+  4693	                let item = event(
+  4694	                    "agent-preset/selected",
+  4695	                    events.len() as u64,
+  4696	                    json!({"agentPreset": target}),
+  4697	                )?;
+  4698	                self.append_events(id.as_str(), vec![item]).await?;
+  4699	                response_agent_preset = Some(target.to_owned());
+  4700	            }
+  4701	        }
+  4702	        if !reused {
+  4703	            let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+  4704	            header.cwd = Some(cwd);
+  4705	            header.agent_preset = request.agent_preset.clone();
+  4706	            if let Some(cwd) = &header.cwd {
+  4707	                self.session_cwds
+  4708	                    .lock()
+  4709	                    .expect("terminal session cwd map poisoned")
+  4710	                    .insert(id.as_str().to_owned(), cwd.clone());
+  4711	            }
+  4712	            header
+  4713	                .validate(Some(&id))
+  4714	                .map_err(|error| bad_request(error.to_string()))?;
+  4715	            let session = self
+  4716	                .runtime
+  4717	                .create_session(header.clone())
+  4718	                .await
+  4719	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4720	            self.runtime
+  4721	                .flush_session(&session)
+  4722	                .await
+  4723	                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+  4724	            self.forward_live_session_events(id.as_str());
+  4725	            self.remember_stored_header(&header);
+  4726	        }
+  4727	
+  4728	        if let Some(workspace) = &workspace {
+  4729	            workspace
+  4730	                .attach_session(WorkspaceSessionId::from(id.as_str()))
+  4731	                .await
+  4732	                .map_err(|error| {
+  4733	                    let mut details = serde_json::Map::new();
+  4734	                    details.insert("sessionId".into(), json!(id.as_str()));
+  4735	                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+  4736	                    RemoteFailure::with_details(
+  4737	                        "session/workspace-attach-failed",
+  4738	                        format!(
+  4739	                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+  4740	                            id.as_str(),
+  4741	                            workspace.id.as_str()
+  4742	                        ),
+  4743	                        details,
+  4744	                    )
+  4745	                })?;
+  4746	            self.emit_workspace_upsert(workspace);
+  4747	        }
+  4748	        encode(SessionCreateValue {
+  4749	            session_id: id.as_str().into(),
+  4750	            agent_preset: response_agent_preset,
+  4751	        })
+  4752	    }
+  4753	
+  4754	    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+  4755	        if request.title.trim().is_empty() {
+  4756	            return Err(bad_request("session/rename requires a non-empty title"));
+  4757	        }
+  4758	        let (_header, events) = self.read_session(request.session_id.as_str()).await?;
+  4759	        let seq = events.len() as u64;
+  4760	        let item = event(
+  4761	            "session/title",
+  4762	            seq,
+  4763	            json!({"title":request.title,"messageSeqs":[],"source":{"kind":"user"}}),
+  4764	        )?;
+  4765	        self.append_events(request.session_id.as_str(), vec![item])
+  4766	            .await?;
+  4767	        encode(SessionRenameValue {
+  4768	            title: request.title,
+  4769	            seq: seq as i64,
+  4770	        })
+  4771	    }
+===== rust/apps/web/src/backend.rs:5673,5692 =====
+  5673	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+  5674	        let backend = backend.clone();
+  5675	        Arc::new(move |args, _invocation| {
+  5676	            let backend = backend.clone();
+  5677	            Box::pin(async move {
+  5678	                let request = decode(&args, 0, "session/create request")?;
+  5679	                backend.session_create(request).await
+  5680	            })
+  5681	        })
+  5682	    });
+  5683	    register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+  5684	        let backend = backend.clone();
+  5685	        Arc::new(move |args, _invocation| {
+  5686	            let backend = backend.clone();
+  5687	            Box::pin(async move {
+  5688	                let request = decode(&args, 0, "session/rename request")?;
+  5689	                backend.session_rename(request).await
+  5690	            })
+  5691	        })
+  5692	    });

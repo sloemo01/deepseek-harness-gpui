@@ -1,0 +1,49 @@
+{
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "generated_at": "2026-11-29T07:04:57.476491Z",
+  "persisted_round1_session": "session-16d963f5-d542-43c8-9f68-eb95768d7dfd",
+  "persisted_round2_session": "session-16d963f5-d542-43c8-9f68-eb95768d7dfd",
+  "round1_after_submit_sha256": "09cee9c58085826064a3aa1860a6b870460f00857483068b8e433b3118d5be8d",
+  "round1_backend_ready_at": "2026-11-29T07:04:15.198144Z",
+  "round1_launched_at": "2026-11-29T07:04:14.778547Z",
+  "round1_round2_byte_identical": false,
+  "round1_session_file_bytes_after_quit": 2946,
+  "round1_session_log_contains_prompt_text": true,
+  "round1_session_log_event_types": [
+    "session",
+    "agent/inbox/spliced",
+    "turn/start",
+    "agent/inbox/spliced",
+    "step/start",
+    "system/message",
+    "user/message",
+    "request/header",
+    "session/title",
+    "session/title-llm-request"
+  ],
+  "round2_backend_ready_at": "2026-11-29T07:04:24.299724Z",
+  "round2_frame_hashes": [
+    "ae128f301c16a15d6c8d2df9d6d1ef387220c196850aa0999950427658159868",
+    "ae128f301c16a15d6c8d2df9d6d1ef387220c196850aa0999950427658159868",
+    "ae128f301c16a15d6c8d2df9d6d1ef387220c196850aa0999950427658159868"
+  ],
+  "round2_frames_byte_identical": true,
+  "round2_launched_at": "2026-11-29T07:04:24.122732Z",
+  "round2_offsets_after_backend_ready_seconds": {
+    "screenshots/03-round2-at-backend-ready.png": 0.298,
+    "screenshots/04-round2-hydrated-early.png": 1.568,
+    "screenshots/05-round2-hydrated-settled.png": 6.841
+  },
+  "round2_session_file_bytes_before_quit": 3062,
+  "round2_settled_sha256": "ae128f301c16a15d6c8d2df9d6d1ef387220c196850aa0999950427658159868",
+  "screenshot_times": {
+    "screenshots/01-round1-ready.png": "2026-11-29T07:04:15.559938Z",
+    "screenshots/02-round1-after-submit.png": "2026-11-29T07:04:23.607352Z",
+    "screenshots/02a-round1-after-type.png": "2026-11-29T07:04:17.210156Z",
+    "screenshots/03-round2-at-backend-ready.png": "2026-11-29T07:04:24.597284Z",
+    "screenshots/04-round2-hydrated-early.png": "2026-11-29T07:04:25.868073Z",
+    "screenshots/05-round2-hydrated-settled.png": "2026-11-29T07:04:31.140833Z"
+  },
+  "selection_auto_restored_same_session": true,
+  "visual_observation": "Round 2 auto-selected the restored workspace/session (sidebar row and header title are visible) and the bottom status shows 1 turns 1 steps, but the chat viewport contains no user prompt or transcript row in byte-identical frames at +0.298s, +1.568s, and +6.841s after backend ready."
+}

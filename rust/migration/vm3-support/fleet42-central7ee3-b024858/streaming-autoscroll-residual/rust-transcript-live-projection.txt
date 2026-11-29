@@ -1,0 +1,56 @@
+}
+
+fn json_u64(value: Option<&serde_json::Value>) -> Option<u64> {
+    value.and_then(serde_json::Value::as_u64)
+}
+
+fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionProgress> {
+    match value?.get("status").and_then(serde_json::Value::as_str) {
+        Some("running") => Some(CompactionProgress::Running),
+        Some("interrupted") => Some(CompactionProgress::Interrupted),
+        Some("ended") => Some(CompactionProgress::Ended {
+            error: value?
+                .get("error")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+        }),
+        _ => None,
+    }
+}
+
+/// Project the lossless browser transcript into native display rows. Unlike
+/// [`rows`], this path does not collapse tool calls into process summaries.
+/// Assistant request/provider/usage/timing facts stay in typed statistics,
+/// turn-tail, and running-status surfaces rather than transcript text.
+fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+    match row {
+        BrowserTranscriptRow::Assistant(row) => {
+            for block in &row.blocks {
+                match block {
+                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+                        out(Row::Assistant {
+                            seq: browser_seq(row.anchor_seq),
+                            text: text.clone(),
+                            streaming: row.status == "running",
+                        });
+                    }
+                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+                        out(Row::Reasoning {
+                            seq: browser_seq(row.anchor_seq),
+                            text: text.clone(),
+                            language: lang.to_owned(),
+                        });
+                    }
+                    _ => {}
+                }
+            }
+        }
+        BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
+        // Turn chrome is composed by the shell from exact turn evidence so it
+        // can coalesce open/holding/closed states without emitting a second
+        // footer from the lossless row mirror. Browser SSR renders this row
+        // directly through `leptos::turn_component_locale`.
+        BrowserTranscriptRow::Turn(_) => {}
+        BrowserTranscriptRow::Surface(row) => {
+            let seq = browser_seq(row.seq);
+            match row.kind.as_str() {

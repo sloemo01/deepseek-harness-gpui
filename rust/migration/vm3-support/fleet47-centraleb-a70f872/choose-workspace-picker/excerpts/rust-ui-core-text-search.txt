@@ -1,0 +1,173 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/text_search.rs:38-60
+    38	/// Width- and diacritic-insensitive form that preserves case for camel humps.
+    39	pub fn strip(value: &str) -> String {
+    40	    if value.is_ascii() {
+    41	        return value.to_owned();
+    42	    }
+    43	    // NFKD/NFKC compatibility forms are deliberately implemented for the
+    44	    // repertoire product search keys exercise: combining accents are dropped,
+    45	    // compatibility full-width ASCII is folded, and stroked Latin letters map
+    46	    // to their base letters. Non-decomposing scripts remain unchanged, which
+    47	    // preserves case/width-insensitive lookup without inventing meanings.
+    48	    value
+    49	        .chars()
+    50	        .filter(|c| !('\u{0300}'..='\u{036f}').contains(c))
+    51	        .map(|c| match c {
+    52	            '\u{ff01}'..='\u{ff5e}' => char::from_u32(c as u32 - 0xfee0).unwrap_or(c),
+    53	            other => stroked(other),
+    54	        })
+    55	        .collect()
+    56	}
+    57	
+    58	pub fn fold(value: &str) -> String {
+    59	    strip(value).to_lowercase()
+    60	}
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/text_search.rs:71-85
+    71	/// Whether `text[index]` starts a word in the same sense as the Web search:
+    72	/// after a separator, at a lower-to-upper camel hump, or every character in
+    73	/// scripts written without spaces.
+    74	pub fn word_start(text: &str, index: usize) -> bool {
+    75	    if index == 0 {
+    76	        return true;
+    77	    }
+    78	    let Some(char) = text.get(index..).and_then(|s| s.chars().next()) else {
+    79	        return false;
+    80	    };
+    81	    let Some(previous) = text.get(..index).and_then(|s| s.chars().next_back()) else {
+    82	        return false;
+    83	    };
+    84	    !is_word_char(previous) || unspaced(char) || (char.is_uppercase() && previous.is_lowercase())
+    85	}
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/text_search.rs:98-143
+    98	/// Subsequence score in `[0,1)`. It rewards compact aligned spans and word
+    99	/// starts; exact/contiguous hits are classified by higher tiers before this.
+   100	fn subsequence_score(term: &str, name: &str) -> Option<f32> {
+   101	    let folded_term = fold(term);
+   102	    let stripped = strip(name);
+   103	    let folded_name = folded_term.as_str();
+   104	    let folded_target = strip(name).to_lowercase();
+   105	    if folded_term.is_empty() || !in_order(&folded_term, &folded_target) {
+   106	        return None;
+   107	    }
+   108	    let first = folded_term.chars().next()?;
+   109	    let mut best: Option<f32> = None;
+   110	    for (start, ch) in stripped.char_indices() {
+   111	        if ch.to_lowercase().next() != Some(first) || !word_start(&stripped, start) {
+   112	            continue;
+   113	        }
+   114	        let tail = &stripped[start..];
+   115	        let mut positions = Vec::with_capacity(folded_term.chars().count());
+   116	        let mut at = 0;
+   117	        let mut ok = true;
+   118	        for needle in folded_term.chars() {
+   119	            match tail.get(at..).and_then(|rest| rest.find(needle)) {
+   120	                Some(pos) => {
+   121	                    positions.push(at + pos);
+   122	                    at += pos + needle.len_utf8();
+   123	                }
+   124	                None => {
+   125	                    ok = false;
+   126	                    break;
+   127	                }
+   128	            }
+   129	        }
+   130	        if !ok {
+   131	            continue;
+   132	        }
+   133	        let span = positions.last().copied().unwrap_or(0) + first.len_utf8()
+   134	            - positions.first().copied().unwrap_or(0);
+   135	        let len = tail.chars().count().max(1) as f32;
+   136	        let density = folded_term.chars().count() as f32 / span.max(1) as f32;
+   137	        let brevity = folded_term.chars().count() as f32 / len;
+   138	        let score = (0.72 * density + 0.28 * brevity).min(0.99);
+   139	        best = Some(best.map_or(score, |old: f32| old.max(score)));
+   140	    }
+   141	    let _ = folded_name;
+   142	    best
+   143	}
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/text_search.rs:151-232
+   151	#[derive(Clone, Debug)]
+   152	pub struct TextSearchIndex<T> {
+   153	    items: Vec<T>,
+   154	    keys: Vec<PreparedKeys>,
+   155	}
+   156	
+   157	impl<T: Clone> TextSearchIndex<T> {
+   158	    pub fn new(items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   159	        let keys = items
+   160	            .iter()
+   161	            .map(|item| {
+   162	                let keys = keys(item);
+   163	                PreparedKeys {
+   164	                    fuzzy: keys
+   165	                        .fuzzy
+   166	                        .into_iter()
+   167	                        .filter(|v| !v.is_empty())
+   168	                        .map(|v| {
+   169	                            let stripped = strip(&v);
+   170	                            let folded = stripped.to_lowercase();
+   171	                            (stripped, folded)
+   172	                        })
+   173	                        .collect(),
+   174	                    substring: keys
+   175	                        .substring
+   176	                        .into_iter()
+   177	                        .filter(|v| !v.is_empty())
+   178	                        .map(|v| fold(&v))
+   179	                        .collect(),
+   180	                }
+   181	            })
+   182	            .collect();
+   183	        Self { items, keys }
+   184	    }
+   185	
+   186	    pub fn update(&self, items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   187	        Self::new(items, keys)
+   188	    }
+   189	
+   190	    pub fn search(&self, query: &str) -> Vec<T> {
+   191	        let terms: Vec<(String, String)> = query
+   192	            .split_whitespace()
+   193	            .map(|term| (strip(term), fold(term)))
+   194	            .filter(|(_, folded)| !folded.is_empty())
+   195	            .collect();
+   196	        if terms.is_empty() {
+   197	            return self.items.clone();
+   198	        }
+   199	        let mut ranked: Vec<(usize, f32)> = Vec::new();
+   200	        'items: for (index, keys) in self.keys.iter().enumerate() {
+   201	            let mut total = 0.0;
+   202	            for (stripped, folded) in &terms {
+   203	                let mut best: Option<f32> = None;
+   204	                for (_, name_folded) in &keys.fuzzy {
+   205	                    if name_folded.starts_with(folded) {
+   206	                        best = Some(best.map_or(FUZZY_PREFIX, |old| old.max(FUZZY_PREFIX)));
+   207	                    } else if name_folded.contains(folded) {
+   208	                        best = Some(best.map_or(FUZZY_SUBSTRING, |old| old.max(FUZZY_SUBSTRING)));
+   209	                    } else if let Some(score) = subsequence_score(stripped, name_folded) {
+   210	                        best = Some(best.map_or(FUZZY_SUBSEQUENCE + score, |old| {
+   211	                            old.max(FUZZY_SUBSEQUENCE + score)
+   212	                        }));
+   213	                    }
+   214	                }
+   215	                for text in &keys.substring {
+   216	                    if text.contains(folded) {
+   217	                        best = Some(best.map_or(SUBSTRING, |old| old.max(SUBSTRING)));
+   218	                    }
+   219	                }
+   220	                let Some(hit) = best else {
+   221	                    continue 'items;
+   222	                };
+   223	                total += hit;
+   224	            }
+   225	            ranked.push((index, total));
+   226	        }
+   227	        ranked.sort_by(|left, right| right.1.total_cmp(&left.1).then(left.0.cmp(&right.0)));
+   228	        ranked
+   229	            .into_iter()
+   230	            .map(|(index, _)| self.items[index].clone())
+   231	            .collect()
+   232	    }

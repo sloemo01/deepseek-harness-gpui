@@ -1,0 +1,18 @@
+/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/client/model.ts:306-322
+  306	   * @returns after Host process cleanup succeeds; failures remain retryable by the owner.
+  307	   */
+  308	  close(): Promise<void> {
+  309	    if (this.closing !== undefined) return this.closing
+  310	    this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+  311	    this.detach()
+  312	    this.closing = (async () => {
+  313	      // Even a refused or lost creation response may leave an allocation to close.
+  314	      await this.creation
+  315	      valueOf(await this.remote.close(this.sessionId, this.id))
+  316	      this.inventory.remove(this.id)
+  317	      this.detach()
+  318	      this.patch({ phase: 'closed', writable: false })
+  319	    })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+  320	    return this.closing
+  321	  }
+  322	

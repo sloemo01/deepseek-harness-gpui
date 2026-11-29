@@ -1,0 +1,37 @@
+    }
+}
+
+pub fn artwork(glyph: &str) -> Option<&'static IconArtwork> {
+    ICON_ARTWORK.iter().find(|a| a.glyph == glyph)
+}
+
+/// `dsw-icon-${glyph}-${weight}`, the key icon replacements (theme plugins) use.
+pub fn icon_symbol_id(glyph: &str, weight: IconWeight) -> String {
+    format!("dsw-icon-{glyph}-{}", weight.as_str())
+}
+
+/// Asset path served by [`crate::assets::DshAssets`].
+pub fn icon_asset_path(glyph: &str, weight: IconWeight) -> SharedString {
+    format!("icons/{glyph}-{}.svg", weight.as_str()).into()
+}
+
+/// A product icon painted in `currentColor` (the text colour unless overridden).
+#[derive(IntoElement)]
+pub struct Icon {
+    glyph: &'static str,
+    weight: IconWeight,
+    size: Option<f32>,
+    color: Option<Hsla>,
+}
+
+pub fn icon(glyph: &'static str) -> Icon {
+    debug_assert!(artwork(glyph).is_some(), "unknown icon glyph {glyph}");
+    Icon {
+        glyph,
+        weight: IconWeight::Regular,
+        size: None,
+        color: None,
+    }
+}
+
+impl Icon {

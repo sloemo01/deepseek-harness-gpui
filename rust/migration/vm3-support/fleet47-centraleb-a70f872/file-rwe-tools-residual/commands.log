@@ -1,0 +1,3 @@
+mkdir artifact; inspect fleet45 baseline; git diff exact commits; sha256/stat binary verification; exact git show static extraction
+python3 static_validate.py (exact git show + oracle mechanical comparison)
+python3 static_validate.py (exact git show + oracle mechanical comparison)

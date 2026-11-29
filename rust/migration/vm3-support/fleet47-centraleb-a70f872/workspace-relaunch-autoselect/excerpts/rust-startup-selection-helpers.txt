@@ -1,0 +1,57 @@
+  2637	#[derive(Clone, Debug, PartialEq, Eq)]
+  2638	enum StartupSavedSelection {
+  2639	    Session(api::SessionId),
+  2640	    WorkspaceBlank {
+  2641	        workspace_id: String,
+  2642	        session_id: api::SessionId,
+  2643	    },
+  2644	}
+  2645	
+  2646	/// Oracle `restoreSelection` treats a saved nonblank Session, and every saved
+  2647	/// ungrouped blank, as directly selectable. A saved Workspace member blank is
+  2648	/// reusable only while membership, exact cwd, and archive state still agree;
+  2649	/// otherwise startup falls through to the ordinary recent-Workspace blank flow.
+  2650	fn startup_saved_selection(
+  2651	    saved: &MainSelection,
+  2652	    workspaces: &workspace_api::WorkspaceSnapshot,
+  2653	    sessions: &api::SessionListState,
+  2654	) -> Option<StartupSavedSelection> {
+  2655	    let session_id = saved.session_id.as_ref()?;
+  2656	    let summary = sessions.by_id.get(session_id)?;
+  2657	    let workspace = workspaces.items.iter().find(|workspace| {
+  2658	        workspace
+  2659	            .session_ids
+  2660	            .iter()
+  2661	            .any(|member| member == session_id.as_str())
+  2662	    });
+  2663	    if !summary.blank || workspace.is_none() {
+  2664	        return Some(StartupSavedSelection::Session(session_id.clone()));
+  2665	    }
+  2666	    let workspace = workspace.expect("checked above");
+  2667	    if summary.cwd.as_deref() == Some(workspace.path.as_str())
+  2668	        && !workspaces
+  2669	            .archived_session_ids
+  2670	            .iter()
+  2671	            .any(|archived| archived == session_id.as_str())
+  2672	    {
+  2673	        return Some(StartupSavedSelection::WorkspaceBlank {
+  2674	            workspace_id: workspace.workspace_id.clone(),
+  2675	            session_id: session_id.clone(),
+  2676	        });
+  2677	    }
+  2678	    None
+  2679	}
+  2680	
+  2681	fn hint_for_workspace_session(
+  2682	    workspaces: &workspace_api::WorkspaceSnapshot,
+  2683	    sessions: &api::SessionListState,
+  2684	    session_id: &api::SessionId,
+  2685	) -> Option<WorkspaceSessionHint> {
+  2686	    workspace_location_for_session(workspaces, sessions, session_id).map(|(workspace_id, path)| {
+  2687	        WorkspaceSessionHint {
+  2688	            session_id: session_id.clone(),
+  2689	            workspace_id,
+  2690	            path,
+  2691	        }
+  2692	    })
+  2693	}

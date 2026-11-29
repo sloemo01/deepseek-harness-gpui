@@ -1,0 +1,7 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'process_group|pre_exec|CommandExt|setsid|start_kill|kill\(\)\.await|SIGTERM' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs | sed -n '1,120p'
+exit 0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2319:                    let _ = child.start_kill();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2493:                        let _ = child.kill().await;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2501:                        let _ = child.kill().await;
+
+Interpretation: no process_group/pre_exec/CommandExt/setsid/SIGTERM use exists in the direct bash implementation; only immediate tokio kill/start_kill appears.

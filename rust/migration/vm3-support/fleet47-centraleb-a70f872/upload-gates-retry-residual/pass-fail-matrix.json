@@ -1,0 +1,101 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_from": [
+    "static-mechanical-checks.json",
+    "oracle-mechanical-checks.json",
+    "runtime-summary.json"
+  ],
+  "rows": [
+    {
+      "surface": "composer upload rail/retry wiring",
+      "fleet45": "pass-static-still-fixed",
+      "fleet47": "pass-static-still-fixed",
+      "evidence": "main.rs:5244-5255 retry/remove subscriptions; main.rs:12380-12399 remove/retry through controller"
+    },
+    {
+      "surface": "fileUploads/upload access",
+      "fleet45": "pass-static-still-fixed",
+      "fleet47": "pass-static-still-fixed",
+      "evidence": "main.rs:12191-12193 live remote_access_state.global(fileUploads/upload); main.rs:19200 feeds upload_denied"
+    },
+    {
+      "surface": "prompt/cancel owner access",
+      "fleet45": "fail-residual D1",
+      "fleet47": "fail-residual D1",
+      "evidence": "main.rs:19198-19199 hardcodes prompt_denied/cancel_denied false; oracle InputBar.tsx:63-64 uses useAccess"
+    },
+    {
+      "surface": "image non-ready service rejection",
+      "fleet45": "fail-residual D2",
+      "fleet47": "fail-residual D2",
+      "evidence": "service.rs:483-494 and main.rs:2016-2040 inline non-ready image bytes; oracle service.ts:252-264 rejects any existing non-ready row"
+    },
+    {
+      "surface": "stale retry progress isolation",
+      "fleet45": "fail-residual D3",
+      "fleet47": "fail-residual D3",
+      "evidence": "service.rs:827-839 checks row presence only; oracle service.ts:394-396 checks controller identity"
+    },
+    {
+      "surface": "prompt acceptance race",
+      "fleet45": "pass-static-still-fixed",
+      "fleet47": "pass-static-still-fixed",
+      "evidence": "main.rs:13678-13720 creates on_accept channel and tokio::select races completion vs acceptance"
+    },
+    {
+      "surface": "echo retirement ownership",
+      "fleet45": "fail-residual D4",
+      "fleet47": "fail-residual D4",
+      "evidence": "main.rs:1902 on_retire None; main.rs:12679 immediate release; oracle service.ts:285-319 owns retirement settlement"
+    },
+    {
+      "surface": "upload disposal quiescence",
+      "fleet45": "fail-residual D5",
+      "fleet47": "fail-residual D5",
+      "evidence": "service.rs:686-702 aborts/drains/clears synchronously; oracle service.ts:194-205 awaits Promise.allSettled"
+    },
+    {
+      "surface": "continuable subagent image inline semantics",
+      "fleet45": "fail-residual D6",
+      "fleet47": "fail-residual D6",
+      "evidence": "main.rs:12324 hardcodes create_drafts(..., true); oracle apply.ts:526-529 passes ordinary=subagent===null"
+    },
+    {
+      "surface": "non-continuable/locked/busy picker intake gates",
+      "fleet45": "fail-residual D7",
+      "fleet47": "fail-residual D7",
+      "evidence": "main.rs:12333-12337 picker checks only upload denial/controller; oracle InputBar.tsx:248 and 277 include locked/machineBusy/non-continuable"
+    },
+    {
+      "surface": "file-upload host exact-session gates and rollback",
+      "fleet45": "pass-static",
+      "fleet47": "pass-static",
+      "evidence": "upload_host.rs:31-46 SessionKey exact identity facade; :192-225 staged table and rollback; file byte-identical to fleet45"
+    },
+    {
+      "surface": "file-upload host subagent refusal and limits",
+      "fleet45": "pass-static",
+      "fleet47": "pass-static",
+      "evidence": "upload_host.rs:574-586 subagent/attachment-invalid; image byte cap read_at_most visible in rust-upload-host excerpts; file byte-identical to fleet45"
+    },
+    {
+      "surface": "raw upload HTTP gates",
+      "fleet45": "pass-static",
+      "fleet47": "pass-static",
+      "evidence": "upload_http.rs:80-108 POST/allow, octet-stream, sessionId; :167 cache-control no-store; file byte-identical to fleet45"
+    },
+    {
+      "surface": "cross-session draft movement/rebind",
+      "fleet45": "pass-static",
+      "fleet47": "pass-static",
+      "evidence": "apply.rs byte-identical to fleet45; move_draft/rebind logic unchanged"
+    },
+    {
+      "surface": "fresh runtime smoke",
+      "fleet45": "blocked lock contention",
+      "fleet47": "pass-limited-runtime-smoke",
+      "evidence": "runtime-summary.json: exact sha256-verified dsh-gpui launched 2026-11-29T06:57:00Z, backend ready, screenshots captured, no panic; /file text visible in ordinary new-session composer screenshot"
+    }
+  ]
+}

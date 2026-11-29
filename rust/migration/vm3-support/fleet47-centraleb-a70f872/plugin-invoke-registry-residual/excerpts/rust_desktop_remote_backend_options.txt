@@ -1,0 +1,19 @@
+    plugin_manager: Option<Arc<PluginManager>>,
+) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+        state_root,
+        dsh_app_web::backend::BrowserBackendOptions {
+            compose_plugin_manager: false,
+            ..dsh_app_web::backend::BrowserBackendOptions::default()
+        },
+    )
+    .await
+    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+    if let Some(manager) = plugin_manager {
+        backend.install_plugin_manager(manager);
+    }
+    let events = RemoteEventBroker::new(None);
+    backend.install_settings_event_broker(events.clone());
+    backend.install_session_event_broker(events.clone());
+    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+        backend.clone(),

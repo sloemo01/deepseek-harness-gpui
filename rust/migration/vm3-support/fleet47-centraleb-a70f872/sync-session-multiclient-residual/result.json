@@ -1,0 +1,179 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "fail: 5 residual defects at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. Runtime reconfirmed follow duplicate events ([0,0] on both clients), projection ownership aliasing (prompt A produced only session-B labels; rename produced one wrong-B and one correct-A title frame), and raw unnormalized session/rename acceptance. Static exact-source comparison reconfirmed native follow carrier-loss supervision absence and native control reconnect mutex-reentry deadlock. fleet45 SMC-007 is fixed in the measured desktop/web Host plane: title/titleInput are now registered by rust/apps/web/src/title_plane.rs and rename produced title projection frames; practical title synchronization remains broken by SMC-002. SMC-005 and SMC-006 remain fixed. No new independent defects counted.",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "created_at": "2026-11-29T07:05:33Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/sync-session-multiclient-residual",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet47-runtime/build-manifest.json",
+    "binary_sha256": {
+      "dsh": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+      "dsh-gpui": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d"
+    },
+    "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+    "binary_verified_at": "2026-11-29T06:57:45.152159+00:00",
+    "launch_timestamp": "2026-11-29T07:00:12Z",
+    "host_ready_timestamp": "2026-11-29T07:00:15Z",
+    "finished_at": "2026-11-29T07:00:40Z",
+    "screenshot_timestamp": "",
+    "host_url": "http://127.0.0.1:50205",
+    "driver": "runtime_validate.py",
+    "lock": "/tmp/dsh47-runtime-lock acquired by lane pid 37273 at 2026-11-29T07:00:12Z and released at 2026-11-29T07:00:40Z with exit 0; runtime-lock-status.txt. Other lanes owned it before/after and were not touched.",
+    "ui": "No GPUI window driven; authenticated unary /api/<endpoint> plus websocket /api/remote.mux carriers were probed. Native GPUI reconnect behavior is exact-source static validation, so no screenshot applies.",
+    "cleanup": "/tmp/sync-session-multiclient-residual-f47-runtime absent after driver cleanup; no lane runtime process remains; no binaries, payload caches, node_modules, target dirs, or extraction trees copied."
+  },
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "SMC-001",
+      "fleet45_overlap": "residual",
+      "severity": "critical",
+      "status": "confirmed-static-and-runtime",
+      "surface": "events / exactly-once live follow",
+      "title": "Rust Host session/follow still duplicates committed events and cannot detect sequence gaps",
+      "oracle": "packages/api/session-controller/src/history/listener.ts:64-78,106-115; packages/api/session-controller/src/web/controller.ts:47-76",
+      "rust": "rust/apps/web/src/backend.rs:3591-3611,3653-3691,5063-5075,5149-5153,5212-5214; rust/crates/core/session/src/units/u023a/mod.rs:759-763",
+      "reproduction": "Open two session/follow clients for one session and rename it once. Count session/title frames per client.",
+      "runtime_evidence": "At a70f872 both clients received two identical session/title frames with seqs [0,0]; exactly_once_each=false.",
+      "impact": "Desktop/web clients can apply duplicate side effects and silently diverge when a sequence is skipped."
+    },
+    {
+      "id": "SMC-002",
+      "fleet45_overlap": "residual",
+      "severity": "critical",
+      "status": "confirmed-static-and-runtime",
+      "surface": "events / control projection ownership",
+      "title": "Projection cell tokens still alias across independent live/backend allocators; rename also drives the same commit through two facade identities",
+      "oracle": "packages/api/session-controller/src/control.ts:22-29,55-79",
+      "rust": "rust/crates/session/session-projection/src/integration.rs:150-165,240-279; rust/apps/web/src/backend.rs:3142-3168,3294-3296,3478-3494,3672-3685; rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304",
+      "reproduction": "Create sessions A/B, force backend projection read for B, open two control clients, rename/prompt A, and inspect sessionId labels.",
+      "runtime_evidence": "Prompt went to smc-a-1795935615, but both control clients received projection frames labeled smc-b-1795935615 for seqs 2,4,5,6,7,9; correct=0 wrong=6. Rename of A produced two title projection frames per control client: first labeled B, then one labeled A, both seq 0 and same value.",
+      "impact": "Projection/title/list state can be assigned to the wrong session, duplicated across facade identities, or dropped in every multi-client view."
+    },
+    {
+      "id": "SMC-003",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "confirmed-static",
+      "surface": "desktop client event synchronization",
+      "title": "Native GPUI follow still has no carrier-loss supervision or failure callback; restart generation poisoning remains fixed",
+      "oracle": "packages/api/gateway/src/client/remote-stream.ts:37-105; packages/api/gateway/src/client/journal-stream.ts:222-225; packages/api/session-controller/src/client/sessions/session.ts:748-765",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:670-705,835-937; single task open at 866-884, carrier-loss error return at 853-855, fresh restart channel at 896-925, no invocation of stored failed listener after construction at 676,687-695",
+      "reproduction": "Open a native session, drop the Host websocket for session/follow after the opening snapshot, then commit events from web.",
+      "runtime_evidence": "Not runtime-driven in this lane; exact source file is byte-identical to fleet45 and the deterministic path remains.",
+      "impact": "Native desktop silently stops receiving durable events while web clients continue."
+    },
+    {
+      "id": "SMC-004",
+      "fleet45_overlap": "residual",
+      "severity": "critical",
+      "status": "confirmed-static",
+      "surface": "desktop client control reconnect",
+      "title": "Native control reconnect can still deadlock while clearing projection stores",
+      "oracle": "packages/api/session-controller/src/client/sessions/manager.ts:731-751",
+      "rust": "rust/apps/dsh-gpui/src/remote.rs:1780-1793,1897-1900; rust/crates/api/session-controller/src/units/u003/manager.rs:136-147,398-438,898-926; rust/crates/api/session-controller/src/units/u003/projections.rs:235-259",
+      "reproduction": "Populate at least one projection key in native desktop, drop the control websocket, and allow the reconnect generation to call handle_connected.",
+      "runtime_evidence": "Not runtime-driven in this lane; remote.rs, manager.rs, and projections.rs are byte-identical to fleet45 and the mutex reentry chain remains exact.",
+      "impact": "Session list/running/ownership projection state freezes in desktop after reconnect while web clients continue."
+    },
+    {
+      "id": "SMC-008",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "confirmed-static-and-runtime",
+      "surface": "title ownership/normalization",
+      "title": "session/rename still bypasses the session-title service owner and accepts raw control/invisible text",
+      "oracle": "packages/api/session-controller/src/commands.ts:197-221; packages/session/session-title/src/index.ts:409-429; packages/session/session-title/src/normalize.ts:21-31,53-61",
+      "rust": "rust/apps/web/src/backend.rs:4754-4771,5683-5690; oracle-shaped but endpoint-bypassed path rust/crates/api/session-controller/src/units/u002/commands.rs:416-435 and rust/apps/web/src/title_plane.rs:559-595",
+      "reproduction": "Rename a session to text containing ANSI/OSC/control or bidi-invisible characters, embedded whitespace/newlines, or over-budget UTF-8 text.",
+      "runtime_evidence": "Input ESC[31m+\"  evil\\n\\t\"+U+202E+\"title\" returned and committed exactly raw; oracle normalized spelling is \"evil title\". returned_raw_input=true, returned_oracle_normalized=false.",
+      "impact": "Desktop/web clients diverge from oracle title semantics, terminal-deceptive titles are accepted, and automatic generation is not authoritatively superseded by the service owner."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "probe": "binary freshness / exact candidate",
+      "result": "pass",
+      "evidence": "binary-verification.json sha256/size/manifest candidate exact; manifest built_at 2026-11-29T06:54:46.166035+00:00"
+    },
+    {
+      "probe": "runtime lock serialization",
+      "result": "pass",
+      "evidence": "lane acquired /tmp/dsh47-runtime-lock at 07:00:12 and released at 07:00:40; runtime-lock-status.txt"
+    },
+    {
+      "probe": "two simultaneous session/control subscribers opening baseline",
+      "result": "pass",
+      "evidence": "control_baselines.both_baseline=true"
+    },
+    {
+      "probe": "two simultaneous session/follow subscribers opening snapshot",
+      "result": "pass",
+      "evidence": "follow_snapshots.both_snapshot=true"
+    },
+    {
+      "probe": "one rename produces exactly one live title event per follow client",
+      "result": "fail",
+      "evidence": "seqs [0,0] on both; exactly_once_each=false"
+    },
+    {
+      "probe": "projection frames identify prompted session",
+      "result": "fail",
+      "evidence": "correct=0 wrong=6; frames labeled smc-b after prompting smc-a"
+    },
+    {
+      "probe": "concurrent duplicate prompt requestId admits one logical prompt",
+      "result": "pass",
+      "evidence": "one durable user/message id 3d064bca-19f2-4aad-968b-6dc9e8f37ab2; rpcId appears once in agent/inbox/spliced and once in user/message"
+    },
+    {
+      "probe": "unary durable session/events paging",
+      "result": "pass",
+      "evidence": "11 records; no 404"
+    },
+    {
+      "probe": "title projection registration/frame on rename",
+      "result": "pass-with-SMC-002-contamination",
+      "evidence": "title frames now exist on both control clients, but each client receives one wrong-B frame and one correct-A frame for the same commit"
+    },
+    {
+      "probe": "session/rename oracle normalization/ownership",
+      "result": "fail",
+      "evidence": "raw ANSI/newline/bidi input returned unmodified instead of \"evil title\""
+    },
+    {
+      "probe": "native follow reconnect supervision",
+      "result": "fail",
+      "evidence": "static exact candidate: one task, carrier disconnect returns error, failed listener never invoked"
+    },
+    {
+      "probe": "native control reconnect projection clear safety",
+      "result": "fail",
+      "evidence": "static exact candidate: non-reentrant manager mutex reentry chain remains"
+    }
+  ],
+  "fleet45_overlap_verdicts": {
+    "SMC-001": "residual, runtime-confirmed",
+    "SMC-002": "residual, runtime-confirmed; evidence expanded because title registration now exposes dual wrong/correct rename frames",
+    "SMC-003": "residual, static-confirmed; restart-generation poisoning part remains fixed",
+    "SMC-004": "residual, static-confirmed",
+    "SMC-005": "fixed for session synchronization scope; mux/control repair path byte-identical to fleet45 fixed path",
+    "SMC-006": "fixed, runtime-confirmed",
+    "SMC-007": "fixed in measured desktop/web Host plane: rust/apps/web/src/title_plane.rs registers title/titleInput and runtime produced title projection frames; title synchronization remains incorrect only through residual SMC-002 ownership aliasing/dual drive",
+    "SMC-008": "residual, runtime-confirmed with raw control/invisible input"
+  },
+  "new_defects": [],
+  "fixed_revalidated": {
+    "SMC-005": "rust/apps/dsh-gpui/src/remote.rs:1871-1900 opens $events and session/control on one mux and calls handle_connected before baseline; 1938-1951 applies api-session events. File is byte-identical to fleet45.",
+    "SMC-006": "rust/apps/web/src/backend.rs:5703-5711 registers session/events; runtime returned 11 records.",
+    "SMC-007": "rust/apps/web/src/backend.rs:3226-3237 installs title_plane; rust/apps/web/src/title_plane.rs:493-508 registers title and titleInput; runtime control_projection_after_rename contains key title on both clients."
+  },
+  "notes": [
+    "client ui-workspace duplicate title units remain unregistered, but they are not the Host registration authority after title_plane landed; not counted as an independent defect in this lane",
+    "app-boot ready-unit registration still excludes title, but the measured desktop/web Remote Host plane composes BrowserBackend/title_plane directly; no separate app-boot multi-client surface was runtime-driven"
+  ]
+}

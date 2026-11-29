@@ -1,0 +1,10 @@
+extract hashes
+7bd83d866a4511477865c11da8d0a6b1540485f38a9c9dd6f2dc8051a2b6c976  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/rust-u165c-view.rs
+ccf31e4be17ed35a4104b6968865ba08796777dc9ed2e3c19db814b888c2f4f2  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/rust-generated-icons.rs
+byte counts
+  135790 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/rust-u165c-view.rs
+  190403 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/rust-generated-icons.rs
+       0 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/u165c-diff-from-fleet45.txt
+       0 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-rows-icons-visual/icons-diff-from-fleet45.txt
+  326193 total
+hash_checked_at=2026-11-29T06:58:01Z

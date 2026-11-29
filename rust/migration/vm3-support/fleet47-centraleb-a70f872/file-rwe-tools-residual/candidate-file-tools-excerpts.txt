@@ -1,0 +1,958 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28; extracted with git show, line numbers are blob line numbers
+
+==== rust/apps/web/src/backend.rs:1826-2040
+  1826	fn native_observations(
+  1827	    observations: &NativeObservations,
+  1828	    exec: &ToolRunContext,
+  1829	) -> Option<Arc<Observations>> {
+  1830	    let agent = exec.agent.as_ref()?;
+  1831	    let key = agent.id().as_str().to_owned();
+  1832	    Some(
+  1833	        observations
+  1834	            .lock()
+  1835	            .expect("native filesystem observations poisoned")
+  1836	            .entry(key)
+  1837	            .or_insert_with(|| Arc::new(Observations::default()))
+  1838	            .clone(),
+  1839	    )
+  1840	}
+  1841	
+  1842	fn fs_context(exec: &ToolRunContext, fallback: &str) -> FsToolContext {
+  1843	    let cancellation = tokio_util::sync::CancellationToken::new();
+  1844	    if exec.signal().aborted() {
+  1845	        cancellation.cancel();
+  1846	    } else {
+  1847	        let signal = exec.signal();
+  1848	        let forwarded = cancellation.clone();
+  1849	        tokio::spawn(async move {
+  1850	            signal.wait().await;
+  1851	            forwarded.cancel();
+  1852	        });
+  1853	    }
+  1854	    FsToolContext {
+  1855	        cwd: native_tool_cwd(exec, fallback),
+  1856	        cancellation,
+  1857	    }
+  1858	}
+  1859	
+  1860	fn native_fs_tool(
+  1861	    operation: Operation,
+  1862	    context: &FsToolContext,
+  1863	    observations: Option<Arc<Observations>>,
+  1864	) -> Result<FsTool, HarnessError> {
+  1865	    let provider =
+  1866	        Arc::new(LocalFileSystem::new(&context.cwd, 10 * 1024 * 1024).map_err(native_fs_error)?);
+  1867	    Ok(FsTool::new(
+  1868	        operation,
+  1869	        provider,
+  1870	        observations.map_or(ObservationPolicy::Agentless, ObservationPolicy::Session),
+  1871	    ))
+  1872	}
+  1873	
+  1874	fn register_fs_operation(
+  1875	    registry: &ToolRegistry,
+  1876	    operation: Operation,
+  1877	    fallback_cwd: &str,
+  1878	    observations: NativeObservations,
+  1879	) -> Result<ToolRegistration, String> {
+  1880	    let (name, description, parameters, output_schema, render): (
+  1881	        &'static str,
+  1882	        &'static str,
+  1883	        Value,
+  1884	        Value,
+  1885	        Arc<dsh_core_tools::units::u022b::RenderFn>,
+  1886	    ) = match operation {
+  1887	        Operation::Read(caps) => (
+  1888	            "read",
+  1889	            "Read a UTF-8 text file and return line-numbered content.",
+  1890	            json!({
+  1891	                "file_path": {"type":"string","required":true,"description":"Path to read, resolved by the filesystem backend."},
+  1892	                "offset": {"type":"number","description":"1-based first line to return. Defaults to 1."},
+  1893	                "limit": {"type":"number","description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+  1894	            }),
+  1895	            json!({"type":"object","additionalProperties":false,"properties":{
+  1896	                "path":{"type":"string","required":true},
+  1897	                "offset":{"type":"integer","required":true},
+  1898	                "lines":{"type":"array","required":true,"items":{"type":"object","additionalProperties":false,"properties":{"number":{"type":"integer","required":true},"text":{"type":"string","required":true}}}},
+  1899	                "totalLines":{"type":"integer","required":true},
+  1900	                "truncatedByBytes":{"type":"boolean"}
+  1901	            }}),
+  1902	            Arc::new(|_args, value| {
+  1903	                let lines = serde_json::from_value::<Vec<FileTextLine>>(
+  1904	                    value.get("lines").cloned().unwrap_or_else(|| json!([])),
+  1905	                )
+  1906	                .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  1907	                let outcome = FileReadOutcome {
+  1908	                    offset: value.get("offset").and_then(Value::as_u64).unwrap_or(1) as usize,
+  1909	                    lines,
+  1910	                    total_lines: value.get("totalLines").and_then(Value::as_u64).unwrap_or(0)
+  1911	                        as usize,
+  1912	                    truncated_by_bytes: value
+  1913	                        .get("truncatedByBytes")
+  1914	                        .and_then(Value::as_bool)
+  1915	                        .unwrap_or(false),
+  1916	                };
+  1917	                Ok(vec![ContentBlock::Text {
+  1918	                    text: format_read_output(
+  1919	                        value
+  1920	                            .get("path")
+  1921	                            .and_then(Value::as_str)
+  1922	                            .unwrap_or_default(),
+  1923	                        &outcome,
+  1924	                    ),
+  1925	                    extra: Default::default(),
+  1926	                }])
+  1927	            }),
+  1928	        ),
+  1929	        Operation::Write => (
+  1930	            "write",
+  1931	            "Create or fully replace a UTF-8 text file.",
+  1932	            json!({
+  1933	                "file_path": {"type":"string","required":true,"description":"Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."},
+  1934	                "content": {"type":"string","required":true,"description":"Full UTF-8 text content to write."}
+  1935	            }),
+  1936	            json!({"type":"object","additionalProperties":false,"properties":{
+  1937	                "path":{"type":"string","required":true},
+  1938	                "operation":{"type":"string","required":true,"enum":["create","update"]},
+  1939	                "before":{"required":true,"oneOf":[{"type":"string"},{"type":"null"}]},
+  1940	                "after":{"type":"string","required":true}
+  1941	            }}),
+  1942	            Arc::new(|_args, value| {
+  1943	                Ok(vec![ContentBlock::Text {
+  1944	                    text: format_write_output(
+  1945	                        value
+  1946	                            .get("path")
+  1947	                            .and_then(Value::as_str)
+  1948	                            .unwrap_or_default(),
+  1949	                        value.get("operation").and_then(Value::as_str) == Some("create"),
+  1950	                    ),
+  1951	                    extra: Default::default(),
+  1952	                }])
+  1953	            }),
+  1954	        ),
+  1955	        Operation::Edit => (
+  1956	            "edit",
+  1957	            "Edit an existing UTF-8 text file by replacing literal text.",
+  1958	            json!({
+  1959	                "file_path": {"type":"string","required":true,"description":"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."},
+  1960	                "old_string": {"type":"string","required":true,"description":"Literal text to replace."},
+  1961	                "new_string": {"type":"string","required":true,"description":"Literal replacement text. Use an empty string to delete the match."},
+  1962	                "replace_all": {"type":"boolean","description":"Replace all matches. Defaults to false; when false, old_string must appear exactly once."}
+  1963	            }),
+  1964	            json!({"type":"object","additionalProperties":false,"properties":{
+  1965	                "path":{"type":"string","required":true},
+  1966	                "before":{"type":"string","required":true},
+  1967	                "after":{"type":"string","required":true}
+  1968	            }}),
+  1969	            Arc::new(|args, value| {
+  1970	                Ok(vec![ContentBlock::Text {
+  1971	                    text: format_edit_output(
+  1972	                        value
+  1973	                            .get("path")
+  1974	                            .and_then(Value::as_str)
+  1975	                            .unwrap_or_default(),
+  1976	                        args.get("replace_all")
+  1977	                            .and_then(Value::as_bool)
+  1978	                            .unwrap_or(false),
+  1979	                    ),
+  1980	                    extra: Default::default(),
+  1981	                }])
+  1982	            }),
+  1983	        ),
+  1984	    };
+  1985	    let fallback = fallback_cwd.to_owned();
+  1986	    let definition = define_tool(DefineToolOptions {
+  1987	        name: name.into(),
+  1988	        description: description.into(),
+  1989	        parameters,
+  1990	        output_schema,
+  1991	        render,
+  1992	        presentation_meta: Some(Arc::new(|_args, value| {
+  1993	            let mut meta = serde_json::Map::new();
+  1994	            if let Some(path) = value.get("path").cloned() {
+  1995	                meta.insert("path".into(), path);
+  1996	            }
+  1997	            if let Some(operation) = value.get("operation").cloned() {
+  1998	                meta.insert("operation".into(), operation);
+  1999	            }
+  2000	            if let Some(offset) = value.get("offset").cloned() {
+  2001	                meta.insert("offset".into(), offset);
+  2002	            }
+  2003	            if let Some(lines) = value.get("lines").cloned() {
+  2004	                meta.insert("lines".into(), lines);
+  2005	            }
+  2006	            if let Some(total) = value.get("totalLines").cloned() {
+  2007	                meta.insert("totalLines".into(), total);
+  2008	            }
+  2009	            Ok(Value::Object(meta))
+  2010	        })),
+  2011	        defer_loading: None,
+  2012	        timeout_ms: Some(120_000.0),
+  2013	        is_concurrency_safe: Some(Arc::new(move |_| matches!(operation, Operation::Read(_)))),
+  2014	        execute: Arc::new(move |args, exec| {
+  2015	            let fallback = fallback.clone();
+  2016	            let observations = observations.clone();
+  2017	            Box::pin(async move {
+  2018	                let context = fs_context(&exec, &fallback);
+  2019	                let tool = native_fs_tool(
+  2020	                    operation,
+  2021	                    &context,
+  2022	                    native_observations(&observations, &exec),
+  2023	                )?;
+  2024	                let result = FsToolContract::execute(&tool, args, &context)
+  2025	                    .await
+  2026	                    .map_err(native_fs_tool_error);
+  2027	                context.cancellation.cancel();
+  2028	                result
+  2029	            })
+  2030	        }),
+  2031	        project_content: None,
+  2032	        finalize_content: None,
+  2033	        present_call: None,
+  2034	        present_result: None,
+  2035	    })
+  2036	    .map_err(|error| format!("native {name} tool definition failed: {error}"))?;
+  2037	    registry
+  2038	        .register(Arc::new(definition))
+  2039	        .map_err(|error| format!("native {name} tool registration failed: {error}"))
+  2040	}
+
+==== rust/apps/web/src/backend.rs:2147-2169
+  2147	fn register_native_file_tools(
+  2148	    registry: &ToolRegistry,
+  2149	    fallback_cwd: &str,
+  2150	) -> Result<Vec<ToolRegistration>, String> {
+  2151	    let observations: NativeObservations = Arc::new(SyncMutex::new(HashMap::new()));
+  2152	    let caps = FsReadCaps {
+  2153	        limit: 2_000,
+  2154	        max_line_length: 2_000,
+  2155	        max_bytes: 50 * 1024,
+  2156	        max_file_bytes: 10 * 1024 * 1024,
+  2157	    };
+  2158	    let mut registrations = Vec::new();
+  2159	    for operation in [Operation::Read(caps), Operation::Write, Operation::Edit] {
+  2160	        registrations.push(register_fs_operation(
+  2161	            registry,
+  2162	            operation,
+  2163	            fallback_cwd,
+  2164	            observations.clone(),
+  2165	        )?);
+  2166	    }
+  2167	    registrations.extend(register_native_search_tools(registry, fallback_cwd)?);
+  2168	    Ok(registrations)
+  2169	}
+
+==== rust/apps/web/src/backend.rs:3208-3225
+  3208	                .map_err(|error| error.message)?,
+  3209	        );
+  3210	        jobs_service.bind_agents();
+  3211	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+  3212	        let bash_registration =
+  3213	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3214	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3215	            &tool_registry,
+  3216	            jobs_service.clone(),
+  3217	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3218	        )?;
+  3219	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3220	        let legacy_runtime = match &options.legacy_tools {
+  3221	            Some(tooling) => {
+  3222	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3223	            }
+  3224	            None => None,
+  3225	        };
+
+==== rust/apps/dsh/src/desktop_remote.rs:648-728
+   648	fn permission_service(
+   649	    composition: PermissionPresetComposition,
+   650	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   651	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   652	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   653	    let configured_default = file.default_preset.clone();
+   654	    let config =
+   655	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   656	            backend
+   657	                .permission_default_preset()
+   658	                .or_else(|| configured_default.clone())
+   659	        }));
+   660	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   661	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   662	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   663	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   664	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   665	        None => None,
+   666	    };
+   667	    let approval = match composition.approval_default_policy.as_deref() {
+   668	        Some("ask") => Some(ApprovalPolicy::Ask),
+   669	        Some("never") => Some(ApprovalPolicy::Never),
+   670	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   671	        None => None,
+   672	    };
+   673	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   674	        .map(Arc::new)
+   675	        .map_err(|error| anyhow::anyhow!("{error}"))
+   676	}
+   677	
+   678	/// Compose the native browser/desktop command plane and register its unary
+   679	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   680	/// installed as the `/api/remote.mux` stream owner.
+   681	pub async fn install_desktop_remote(
+   682	    router: &mut RpcRouter,
+   683	    state_root: &Path,
+   684	    llm_runtime: Option<Arc<LlmRuntime>>,
+   685	    default_model: Option<ModelSelection>,
+   686	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   687	    permission_presets: Option<PermissionPresetComposition>,
+   688	    plugin_manager: Option<Arc<PluginManager>>,
+   689	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   690	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   691	        state_root,
+   692	        dsh_app_web::backend::BrowserBackendOptions {
+   693	            compose_plugin_manager: false,
+   694	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   695	        },
+   696	    )
+   697	    .await
+   698	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   699	    if let Some(manager) = plugin_manager {
+   700	        backend.install_plugin_manager(manager);
+   701	    }
+   702	    let events = RemoteEventBroker::new(None);
+   703	    backend.install_settings_event_broker(events.clone());
+   704	    backend.install_session_event_broker(events.clone());
+   705	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   706	        backend.clone(),
+   707	        llm_runtime,
+   708	        default_model,
+   709	    );
+   710	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   711	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   712	
+   713	    if let Some(registry) = agent_presets {
+   714	        register(
+   715	            router,
+   716	            "agentPresets/list",
+   717	            Arc::new(AgentPresetListEndpoint { registry }),
+   718	        )?;
+   719	    }
+   720	    if let Some(composition) = permission_presets {
+   721	        register(
+   722	            router,
+   723	            "permissionPresets/catalog",
+   724	            Arc::new(PermissionCatalogEndpoint {
+   725	                service: permission_service(composition, backend)?,
+   726	            }),
+   727	        )?;
+   728	    }
+
+==== rust/crates/fs/tool-fs/src/units/u107a/mod.rs:117-235
+   117	    fn observe(&self, target: &FsTarget, version: Option<FsVersion>) {
+   118	        if let ObservationPolicy::Session(observations) = &self.observations {
+   119	            observations.observe(target, version);
+   120	        }
+   121	    }
+   122	
+   123	    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   124	        context.check_cancelled()?;
+   125	        match self.operation {
+   126	            Operation::Read(caps) => {
+   127	                let args: ReadArgs = parse(input)?;
+   128	                let offset = positive(args.offset, 1, "offset")?;
+   129	                let limit = positive(args.limit, caps.limit, "limit")?;
+   130	                if limit > caps.limit {
+   131	                    return Err(ToolError::invalid_args(format!(
+   132	                        "limit must be less than or equal to {}",
+   133	                        caps.limit
+   134	                    )));
+   135	                }
+   136	                let target = self.target(&context.cwd, &args.file_path)?;
+   137	                let Some(info) = self.provider.stat(&target)? else {
+   138	                    self.observe(&target, None);
+   139	                    return Err(FsError::at(
+   140	                        FsErrorCode::NotFound,
+   141	                        "read",
+   142	                        &target.display_path,
+   143	                        "not found",
+   144	                    )
+   145	                    .into());
+   146	                };
+   147	                if info.kind != EntryKind::File {
+   148	                    return Err(FsError::at(
+   149	                        FsErrorCode::NotRegularFile,
+   150	                        "read",
+   151	                        &target.display_path,
+   152	                        "not a regular file",
+   153	                    )
+   154	                    .into());
+   155	                }
+   156	                let data = self.provider.read_bytes(&target, caps.max_file_bytes)?;
+   157	                let result = window::build(&data, &target, offset, limit, caps, context)?;
+   158	                self.observe(&target, Some(info.version));
+   159	                serde_json::to_value(result).map_err(|error| {
+   160	                    ToolError::new("ToolError", "TOOL_RESULT_INVALID", error.to_string())
+   161	                })
+   162	            }
+   163	            Operation::Write => {
+   164	                let args: WriteArgs = parse(input)?;
+   165	                let target = self.target(&context.cwd, &args.file_path)?;
+   166	                let guard = match &self.observations {
+   167	                    ObservationPolicy::Disabled => None,
+   168	                    ObservationPolicy::Agentless => Some(WriteGuard::CreateIfAbsent),
+   169	                    ObservationPolicy::Session(observations) => {
+   170	                        Some(observations.write_intent(&target))
+   171	                    }
+   172	                };
+   173	                let intent = guard.as_ref().map(|guard| match guard {
+   174	                    WriteGuard::CreateIfAbsent => WriteIntent::CreateIfAbsent,
+   175	                    WriteGuard::ReplaceIfVersion(version) => WriteIntent::ReplaceIfVersion(version),
+   176	                });
+   177	                context.check_cancelled()?;
+   178	                let outcome = self
+   179	                    .provider
+   180	                    .write_text(&target, &args.content, intent)
+   181	                    .map_err(|error| remediated(error, &target.display_path))?;
+   182	                self.observe(&target, Some(outcome.version));
+   183	                Ok(
+   184	                    json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
+   185	                    "before":outcome.before, "after":outcome.after}),
+   186	                )
+   187	            }
+   188	            Operation::Edit => {
+   189	                let args: EditArgs = parse(input)?;
+   190	                if args.old_string.is_empty() {
+   191	                    return Err(ToolError::invalid_args(
+   192	                        "old_string must be a non-empty string",
+   193	                    ));
+   194	                }
+   195	                if args.old_string == args.new_string {
+   196	                    return Err(ToolError::invalid_args(
+   197	                        "old_string and new_string must differ",
+   198	                    ));
+   199	                }
+   200	                let target = self.target(&context.cwd, &args.file_path)?;
+   201	                let guard = match &self.observations {
+   202	                    ObservationPolicy::Disabled => None,
+   203	                    ObservationPolicy::Agentless => {
+   204	                        return Err(remediated(
+   205	                            FsError::new(FsErrorCode::NotObserved, "no session"),
+   206	                            &target.display_path,
+   207	                        ));
+   208	                    }
+   209	                    ObservationPolicy::Session(observations) => Some(
+   210	                        observations
+   211	                            .edit_intent(&target)
+   212	                            .map_err(|error| remediated(error, &target.display_path))?,
+   213	                    ),
+   214	                };
+   215	                context.check_cancelled()?;
+   216	                let outcome = self
+   217	                    .provider
+   218	                    .edit_text(
+   219	                        &target,
+   220	                        EditRequest {
+   221	                            old: &args.old_string,
+   222	                            new: &args.new_string,
+   223	                            replace_all: args.replace_all,
+   224	                        },
+   225	                        guard.as_ref(),
+   226	                    )
+   227	                    .map_err(|error| remediated(error, &target.display_path))?;
+   228	                self.observe(&target, Some(outcome.version));
+   229	                Ok(
+   230	                    json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
+   231	                )
+   232	            }
+   233	        }
+   234	    }
+   235	}
+
+==== rust/crates/fs/tool-fs/src/units/u107a/window.rs:1-130
+     1	use dsh_fs_fs::units::u113a::tool_facade::{ToolContext, ToolError};
+     2	use dsh_fs_fs::{FsError, FsErrorCode, FsTarget};
+     3	use serde::{Deserialize, Serialize};
+     4	
+     5	#[derive(Clone, Copy)]
+     6	pub struct ReadCaps {
+     7	    pub limit: usize,
+     8	    pub max_line_length: usize,
+     9	    pub max_bytes: usize,
+    10	    pub max_file_bytes: u64,
+    11	}
+    12	
+    13	#[derive(Deserialize, Serialize)]
+    14	#[serde(rename_all = "camelCase")]
+    15	pub struct ReadResult {
+    16	    pub path: String,
+    17	    pub offset: usize,
+    18	    pub lines: Vec<Line>,
+    19	    pub total_lines: usize,
+    20	}
+    21	
+    22	#[derive(Deserialize, Serialize)]
+    23	pub struct Line {
+    24	    pub number: usize,
+    25	    pub text: String,
+    26	}
+    27	
+    28	pub fn build(
+    29	    bytes: &[u8],
+    30	    target: &FsTarget,
+    31	    offset: usize,
+    32	    limit: usize,
+    33	    caps: ReadCaps,
+    34	    context: &ToolContext,
+    35	) -> Result<ReadResult, ToolError> {
+    36	    let not_text = |detail| FsError::at(FsErrorCode::NotText, "read", &target.display_path, detail);
+    37	    if bytes[..bytes.len().min(8192)].contains(&0) {
+    38	        return Err(not_text("binary file").into());
+    39	    }
+    40	    let text = std::str::from_utf8(bytes).map_err(|_| not_text("invalid UTF-8 text"))?;
+    41	    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    42	    let mut lines = Vec::new();
+    43	    let mut total_lines = 0;
+    44	    let mut remaining = caps.max_bytes;
+    45	    let mut capped = false;
+    46	    for raw in text.split_terminator('\n') {
+    47	        context.check_cancelled()?;
+    48	        total_lines += 1;
+    49	        if total_lines < offset || lines.len() >= limit || capped {
+    50	            continue;
+    51	        }
+    52	        let raw = raw.strip_suffix('\r').unwrap_or(raw);
+    53	        let mut utf16 = raw.encode_utf16();
+    54	        let kept = utf16
+    55	            .by_ref()
+    56	            .take(caps.max_line_length)
+    57	            .collect::<Vec<_>>();
+    58	        let text = if utf16.next().is_some() {
+    59	            format!(
+    60	                "{}... (line truncated to {} chars)",
+    61	                String::from_utf16_lossy(&kept),
+    62	                caps.max_line_length
+    63	            )
+    64	        } else {
+    65	            raw.to_owned()
+    66	        };
+    67	        let length = text.len().saturating_add(usize::from(!lines.is_empty()));
+    68	        if length > remaining {
+    69	            capped = true;
+    70	            continue;
+    71	        }
+    72	        remaining -= length;
+    73	        lines.push(Line {
+    74	            number: total_lines,
+    75	            text,
+    76	        });
+    77	    }
+    78	    if offset > total_lines && !(offset == 1 && total_lines == 0) {
+    79	        return Err(FsError::new(
+    80	            FsErrorCode::NotFound,
+    81	            format!(
+    82	                "offset {offset} is out of range for \"{}\" ({total_lines} lines)",
+    83	                target.display_path.display()
+    84	            ),
+    85	        )
+    86	        .into());
+    87	    }
+    88	    Ok(ReadResult {
+    89	        path: super::display_path(&target.key),
+    90	        offset,
+    91	        lines,
+    92	        total_lines,
+    93	    })
+    94	}
+    95	
+    96	impl ReadResult {
+    97	    pub fn render(&self, limit: usize) -> String {
+    98	        use std::fmt::Write;
+    99	        let end = self
+   100	            .lines
+   101	            .last()
+   102	            .map_or(self.offset.saturating_sub(1), |line| line.number);
+   103	        let mut body = String::new();
+   104	        for line in &self.lines {
+   105	            writeln!(body, "{}: {}", line.number, line.text).unwrap();
+   106	        }
+   107	        if !body.is_empty() {
+   108	            body.push('\n');
+   109	        }
+   110	        if end < self.total_lines {
+   111	            if self.lines.len() < limit {
+   112	                write!(
+   113	                    body,
+   114	                    "(Output capped. Showing lines {}-{end}. Use offset={} to continue.)",
+   115	                    self.offset,
+   116	                    end + 1
+   117	                )
+   118	                .unwrap();
+   119	            } else {
+   120	                write!(
+   121	                    body,
+   122	                    "(Showing lines {}-{end} of {}. Use offset={} to continue.)",
+   123	                    self.offset,
+   124	                    self.total_lines,
+   125	                    end + 1
+   126	                )
+   127	                .unwrap();
+   128	            }
+   129	        } else {
+   130	            write!(body, "(End of file - total {} lines)", self.total_lines).unwrap();
+
+==== rust/crates/fs/tool-fs/src/units/u107a/text.rs:225-270
+   225	        && request.offset > acc.total_lines
+   226	        && !(acc.total_lines == 0 && request.offset == 1)
+   227	    {
+   228	        return Err(FsError::new(
+   229	            FsErrorCode::NotFound,
+   230	            format!(
+   231	                "offset {} is out of range for \"{}\" ({} lines)",
+   232	                request.offset, display_path, acc.total_lines
+   233	            ),
+   234	        ));
+   235	    }
+   236	    Ok(WindowResult {
+   237	        lines: acc.lines,
+   238	        total_lines: acc.total_lines,
+   239	        truncated_by_bytes: acc.truncated_by_bytes,
+   240	    })
+   241	}
+   242	
+   243	/// Format one OpenCode-style line-numbered read envelope exactly as the model
+   244	/// receives it, including continuation footers.
+   245	pub fn format_read_output(display_path: &str, outcome: &FileReadOutcome) -> String {
+   246	    let end_line = outcome
+   247	        .lines
+   248	        .last()
+   249	        .map_or(outcome.offset.saturating_sub(1), |line| line.number);
+   250	    let footer = if outcome.truncated_by_bytes {
+   251	        format!(
+   252	            "(Output capped. Showing lines {}-{}. Use offset={} to continue.)",
+   253	            outcome.offset,
+   254	            end_line,
+   255	            end_line + 1
+   256	        )
+   257	    } else if end_line < outcome.total_lines {
+   258	        format!(
+   259	            "(Showing lines {}-{} of {}. Use offset={} to continue.)",
+   260	            outcome.offset,
+   261	            end_line,
+   262	            outcome.total_lines,
+   263	            end_line + 1
+   264	        )
+   265	    } else {
+   266	        format!("(End of file - total {} lines)", outcome.total_lines)
+   267	    };
+   268	    let body = if outcome.lines.is_empty() {
+   269	        footer
+   270	    } else {
+
+==== rust/crates/fs/fs-local/src/local.rs:13-30
+    13	/// Unconfined host filesystem access. Mutations through one provider serialize;
+    14	/// version checks do not exclude changes by other processes.
+    15	pub struct LocalFileSystem {
+    16	    cwd: PathBuf,
+    17	    diff_basis_limit: usize,
+    18	    mutations: Mutex<()>,
+    19	}
+    20	
+    21	impl LocalFileSystem {
+    22	    pub fn new(cwd: &Path, diff_basis_limit: usize) -> FsResult<Self> {
+    23	        let cwd =
+    24	            std::path::absolute(cwd).map_err(|error| FsError::from_io("resolve", cwd, error))?;
+    25	        Ok(Self {
+    26	            cwd,
+    27	            diff_basis_limit,
+    28	            mutations: Mutex::new(()),
+    29	        })
+    30	    }
+
+==== rust/crates/fs/fs-local/src/local.rs:87-100
+    87	    fn lock_mutations(&self) -> FsResult<std::sync::MutexGuard<'_, ()>> {
+    88	        self.mutations.lock().map_err(|_| {
+    89	            FsError::new(
+    90	                FsErrorCode::IoError,
+    91	                "local filesystem mutation lock poisoned",
+    92	            )
+    93	        })
+    94	    }
+    95	}
+    96	
+    97	impl FileSystem for LocalFileSystem {
+    98	    fn resolve(&self, path: &Path) -> FsResult<FsTarget> {
+    99	        Self::resolve_display(self.display_path(path)?)
+   100	    }
+
+==== rust/crates/fs/fs-local/src/local.rs:156-245
+   156	    fn read_bytes(&self, target: &FsTarget, max_bytes: u64) -> FsResult<Vec<u8>> {
+   157	        read(target, "read", Some(max_bytes))
+   158	    }
+   159	
+   160	    fn write_text(
+   161	        &self,
+   162	        target: &FsTarget,
+   163	        text: &str,
+   164	        intent: Option<WriteIntent<'_>>,
+   165	    ) -> FsResult<WriteOutcome> {
+   166	        let _guard = self.lock_mutations()?;
+   167	        let metadata = probe(fs::metadata(&target.key), "write", &target.display_path)?;
+   168	        if metadata
+   169	            .as_ref()
+   170	            .is_some_and(|metadata| !metadata.is_file())
+   171	        {
+   172	            return Err(not_regular(target, "write"));
+   173	        }
+   174	        let intent = match intent {
+   175	            Some(WriteIntent::ReplaceIfVersion(expected)) => {
+   176	                let current = metadata
+   177	                    .as_ref()
+   178	                    .ok_or_else(|| stale(target, "write", "file no longer exists"))?;
+   179	                if &version(current) != expected {
+   180	                    return Err(stale(target, "write", "file changed since it was read"));
+   181	                }
+   182	                Some(WriteIntent::ReplaceIfVersion(expected))
+   183	            }
+   184	            Some(WriteIntent::CreateIfAbsent) if metadata.is_some() => {
+   185	                return Err(not_observed(target));
+   186	            }
+   187	            intent => intent,
+   188	        };
+   189	        let before = if metadata.is_some() && text.len() < self.diff_basis_limit {
+   190	            self.read_bytes(target, (self.diff_basis_limit - 1) as u64)
+   191	                .ok()
+   192	                .and_then(|raw| decode(target, "read", raw, usize::MAX).ok())
+   193	                .map(|text| normalize_line_endings(&text))
+   194	        } else {
+   195	            None
+   196	        };
+   197	        let version = publish(target, text, metadata.as_ref(), intent, "write")?;
+   198	        Ok(WriteOutcome {
+   199	            created: metadata.is_none(),
+   200	            version,
+   201	            before,
+   202	            after: normalize_line_endings(text),
+   203	        })
+   204	    }
+   205	
+   206	    fn edit_text(
+   207	        &self,
+   208	        target: &FsTarget,
+   209	        request: EditRequest<'_>,
+   210	        expected: Option<&FsVersion>,
+   211	    ) -> FsResult<EditOutcome> {
+   212	        let _guard = self.lock_mutations()?;
+   213	        let metadata = probe(fs::metadata(&target.key), "edit", &target.display_path)?
+   214	            .ok_or_else(|| stale(target, "edit", "file changed since it was read"))?;
+   215	        if !metadata.is_file() {
+   216	            return Err(not_regular(target, "edit"));
+   217	        }
+   218	        let current = version(&metadata);
+   219	        if expected.is_some_and(|expected| expected != &current) {
+   220	            return Err(stale(target, "edit", "file changed since it was read"));
+   221	        }
+   222	        let original = decode(target, "edit", read(target, "edit", None)?, usize::MAX)?;
+   223	        let before = normalize_line_endings(&original);
+   224	        let after = apply_literal_edit(&before, request, &target.display_path)?;
+   225	        let sample_end = original
+   226	            .char_indices()
+   227	            .nth(4096)
+   228	            .map_or(original.len(), |(index, _)| index);
+   229	        let sample = &original[..sample_end];
+   230	        let crlf = sample.matches("\r\n").count();
+   231	        let storage = if crlf > sample.matches('\n').count() - crlf {
+   232	            std::borrow::Cow::Owned(after.replace('\n', "\r\n"))
+   233	        } else {
+   234	            std::borrow::Cow::Borrowed(after.as_str())
+   235	        };
+   236	        let version = publish(
+   237	            target,
+   238	            &storage,
+   239	            Some(&metadata),
+   240	            Some(WriteIntent::ReplaceIfVersion(&current)),
+   241	            "edit",
+   242	        )?;
+   243	        Ok(EditOutcome {
+   244	            version,
+   245	            before,
+
+==== rust/crates/fs/fs-local/src/local.rs:350-395
+   350	            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+   351	            Mode::empty(),
+   352	        )?))
+   353	    }
+   354	    #[cfg(not(unix))]
+   355	    File::open(path)
+   356	}
+   357	
+   358	fn read(target: &FsTarget, verb: &str, limit: Option<u64>) -> FsResult<Vec<u8>> {
+   359	    let from_io = |error| FsError::from_io(verb, &target.display_path, error);
+   360	    let preflight = fs::metadata(&target.key).map_err(from_io)?;
+   361	    if !preflight.is_file() {
+   362	        return Err(not_regular(target, verb));
+   363	    }
+   364	    let mut file = open_read(&target.key).map_err(from_io)?;
+   365	    let metadata = file.metadata().map_err(from_io)?;
+   366	    if !metadata.is_file() {
+   367	        return Err(not_regular(target, verb));
+   368	    }
+   369	    let mut result = Vec::new();
+   370	    if let Some(max) = limit {
+   371	        if metadata.len() > max {
+   372	            return Err(FsError::at(
+   373	                FsErrorCode::TooLarge,
+   374	                verb,
+   375	                &target.display_path,
+   376	                &format!("{} bytes exceeds the {max}-byte limit", metadata.len()),
+   377	            ));
+   378	        }
+   379	        file.take(max.saturating_add(1))
+   380	            .read_to_end(&mut result)
+   381	            .map_err(from_io)?;
+   382	        if result.len() as u64 > max {
+   383	            return Err(FsError::at(
+   384	                FsErrorCode::TooLarge,
+   385	                verb,
+   386	                &target.display_path,
+   387	                &format!("content exceeds the {max}-byte limit"),
+   388	            ));
+   389	        }
+   390	    } else {
+   391	        file.read_to_end(&mut result).map_err(from_io)?;
+   392	    }
+   393	    Ok(result)
+   394	}
+   395	
+
+==== rust/crates/client/ui-tool/src/units/u127a/cards.rs:148-250
+   148	enum AppliedDiffs {
+   149	    Diffs(Vec<DiffHunk>),
+   150	    Empty,
+   151	}
+   152	
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	/// One numbered line retained by the read primitive.
+   228	#[derive(Clone, Debug, PartialEq, Eq)]
+   229	pub struct ReadBlockLine {
+   230	    pub number: usize,
+   231	    pub text: String,
+   232	}
+   233	
+   234	/// Read-card props owned by this derivation.
+   235	#[derive(Clone, Debug, PartialEq, Eq)]
+   236	pub struct ReadCardModel {
+   237	    pub label: String,
+   238	    pub lines: Vec<ReadBlockLine>,
+   239	    pub total_lines: usize,
+   240	    pub lang: Option<String>,
+   241	}
+   242	
+   243	struct ReadMeta {
+   244	    path: String,
+   245	    offset: usize,
+   246	    lines: Vec<ReadBlockLine>,
+   247	    total_lines: usize,
+   248	    lang: Option<String>,
+   249	}
+   250	
+
+==== rust/crates/api/session-controller/src/units/u002/composer.rs:2068-2095
+  2068	pub struct TurnCompositionServices {
+  2069	    pub model: Arc<dyn ModelAdapter>,
+  2070	    pub tool_registry: Arc<ToolRegistry>,
+  2071	    pub system_prompt: Arc<SystemPrompt>,
+  2072	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2073	}
+  2074	
+  2075	impl TurnCompositionServices {
+  2076	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+  2077	        let default_executor =
+  2078	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+  2079	                .ok()
+  2080	                .map(Arc::new);
+  2081	        Self {
+  2082	            model,
+  2083	            tool_registry,
+  2084	            system_prompt: Arc::new(SystemPrompt::new()),
+  2085	            default_executor,
+  2086	        }
+  2087	    }
+  2088	
+  2089	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+  2090	        self.system_prompt = system_prompt;
+  2091	        self
+  2092	    }
+  2093	
+  2094	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2095	        Self::new(

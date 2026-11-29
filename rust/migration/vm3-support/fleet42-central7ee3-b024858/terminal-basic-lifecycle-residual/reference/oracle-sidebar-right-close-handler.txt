@@ -1,0 +1,12 @@
+   453	  closeIn(sessionId: SessionId, tabId: TabId): void {
+   454	    const actions = this.actionsFor(sessionId)
+   455	    const surface = this.adopted.get(sessionId)?.store.getSnapshot().bySession[sessionId]
+   456	    if (actions === undefined || surface === undefined) return
+   457	    const tab = surface.layout.tabs[tabId]
+   458	    if (tab === undefined || !canCloseTab(surface, tabId)) return
+   459	    this.removeAfterCleanup(sessionId, tab, () => { actions.closeTab(sessionId, tabId) })
+   460	  }
+   461	
+   462	  private removeAfterCleanup(sessionId: SessionId, tab: TabRecord, commit: () => void): void {
+   463	    this.closeHandlers.get(tab.kind)?.(sessionId, tab)
+   464	    commit()

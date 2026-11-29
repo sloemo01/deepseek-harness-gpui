@@ -1,0 +1,251 @@
+   160	/// A sidebar tree or the scrollable choices inside a workspace picker. Row
+   161	/// identities must be unique in each list. Tree rows are laid out in preorder,
+   162	/// with only expanded groups' children included.
+   163	pub struct NavigationList {
+   164	    rows: Vec<NavigationRow>,
+   165	    mode: NavigationMode,
+   166	    handles: HashMap<NavigationId, FocusHandle>,
+   167	    scroll: ScrollHandle,
+   168	}
+   169	
+   170	impl EventEmitter<NavigationEvent> for NavigationList {}
+   171	
+   172	impl NavigationList {
+   173	    pub fn new(mode: NavigationMode, rows: Vec<NavigationRow>, cx: &mut Context<Self>) -> Self {
+   174	        let mut list = Self {
+   175	            rows,
+   176	            mode,
+   177	            handles: HashMap::new(),
+   178	            scroll: ScrollHandle::new(),
+   179	        };
+   180	        list.reconcile_handles(cx);
+   181	        list
+   182	    }
+   183	
+   184	    /// Publish the visible order. Preserve focus by identity and return to the
+   185	    /// nearest visible ancestor when a focused descendant is folded away.
+   186	    pub fn replace_rows(
+   187	        &mut self,
+   188	        rows: Vec<NavigationRow>,
+   189	        window: &mut Window,
+   190	        cx: &mut Context<Self>,
+   191	    ) {
+   192	        let focused_index = self
+   193	            .rows
+   194	            .iter()
+   195	            .position(|row| self.handles[&row.id()].is_focused(window));
+   196	        let restore = focused_index.and_then(|index| replacement_focus(&self.rows, &rows, index));
+   197	        self.rows = rows;
+   198	        self.reconcile_handles(cx);
+   199	        if let Some(index) = restore {
+   200	            self.focus_row(index, window);
+   201	        }
+   202	        cx.notify();
+   203	    }
+   204	
+   205	    /// Focus the selected row or the first available choice when opening a picker.
+   206	    pub fn focus_current(&self, window: &mut Window) -> bool {
+   207	        let index = self
+   208	            .rows
+   209	            .iter()
+   210	            .position(NavigationRow::selected)
+   211	            .unwrap_or(0);
+   212	        self.focus_row(index, window)
+   213	    }
+   214	
+   215	    /// Reveal an already-projected row without moving keyboard focus.
+   216	    pub fn reveal(&self, id: &NavigationId, window: &mut Window) -> bool {
+   217	        let Some(index) = self.index_of(id) else {
+   218	            return false;
+   219	        };
+   220	        self.scroll.scroll_to_item(index);
+   221	        window.refresh();
+   222	        true
+   223	    }
+   224	
+   225	    fn index_of(&self, id: &NavigationId) -> Option<usize> {
+   226	        self.rows.iter().position(|row| &row.id() == id)
+   227	    }
+   228	
+   229	    fn reconcile_handles(&mut self, cx: &mut Context<Self>) {
+   230	        let mut previous = std::mem::take(&mut self.handles);
+   231	        for row in &self.rows {
+   232	            let id = row.id();
+   233	            let focus = previous
+   234	                .remove(&id)
+   235	                .unwrap_or_else(|| cx.focus_handle().tab_stop(true));
+   236	            self.handles.insert(id, focus);
+   237	        }
+   238	    }
+   239	
+   240	    fn focus_row(&self, index: usize, window: &mut Window) -> bool {
+   241	        let Some(row) = self.rows.get(index) else {
+   242	            return false;
+   243	        };
+   244	        self.scroll.scroll_to_item(index);
+   245	        self.handles[&row.id()].focus(window);
+   246	        window.refresh();
+   247	        true
+   248	    }
+   249	
+   250	    fn on_key(
+   251	        &mut self,
+   252	        id: &NavigationId,
+   253	        event: &KeyDownEvent,
+   254	        window: &mut Window,
+   255	        cx: &mut Context<Self>,
+   256	    ) {
+   257	        if event.keystroke.modifiers.modified() {
+   258	            return;
+   259	        }
+   260	        let Some(index) = self.index_of(id) else {
+   261	            return;
+   262	        };
+   263	        match keyboard_command(&self.rows, index, self.mode, &event.keystroke.key) {
+   264	            Some(KeyboardCommand::Focus(index)) => {
+   265	                InputModality::set(cx, InputModality::Keyboard);
+   266	                self.focus_row(index, window);
+   267	            }
+   268	            Some(KeyboardCommand::Emit(action)) => {
+   269	                if !event.is_held {
+   270	                    cx.emit(action);
+   271	                }
+   272	            }
+   273	            None => return,
+   274	        }
+   275	        cx.stop_propagation();
+   276	    }
+   277	}
+   278	
+   279	impl Render for NavigationList {
+   280	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   281	        let rows = self.rows.iter().map(|row| {
+   282	            let id = row.id();
+   283	            let focus = self.handles[&id].clone();
+   284	            let (title, path) = row.tooltip();
+   285	            let element = row_element(row, self.mode, cx).track_focus(&focus);
+   286	            let element = match self.mode {
+   287	                NavigationMode::Tree => element.focus_ring_inset(cx),
+   288	                NavigationMode::WorkspacePicker => {
+   289	                    let hover = cx.theme().palette.alias_interactive_bg_hover;
+   290	                    element.focus(move |style| style.bg(hover))
+   291	                }
+   292	            };
+   293	            let click_id = id.clone();
+   294	            element
+   295	                .tooltip(move |_, cx| {
+   296	                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
+   297	                        .into()
+   298	                })
+   299	                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+   300	                    // GPUI also synthesizes a click on Enter/Space key-up.
+   301	                    if event.is_keyboard() {
+   302	                        return;
+   303	                    }
+   304	                    if let Some(index) = this.index_of(&click_id) {
+   305	                        cx.emit(this.rows[index].activation());
+   306	                    }
+   307	                }))
+   308	                .on_key_down(cx.listener(move |this, event, window, cx| {
+   309	                    if focus.is_focused(window) {
+   310	                        this.on_key(&id, event, window, cx);
+   311	                    }
+   312	                }))
+   313	        });
+   314	        let scroller = div()
+   315	            .id("navigation-scroll")
+   316	            .gap(px(if self.mode == NavigationMode::Tree {
+   317	                ROW_GAP
+   318	            } else {
+   319	                0.0
+   320	            }))
+   321	            .pb(px(if self.mode == NavigationMode::Tree {
+   322	                16.0
+   323	            } else {
+   324	                0.0
+   325	            }))
+   326	            .on_scroll_wheel(|_, window, _| window.refresh())
+   327	            .children(rows);
+   328	        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+   329	        match self.mode {
+   330	            NavigationMode::Tree => area,
+   331	            NavigationMode::WorkspacePicker => {
+   332	                area.flex_auto()
+   333	                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+   334	                        * WORKSPACE_CHOICE_HEIGHT))
+   335	            }
+   336	        }
+   337	    }
+   338	}
+   339	
+   340	#[derive(Debug, PartialEq, Eq)]
+   341	enum KeyboardCommand {
+   342	    Focus(usize),
+   343	    Emit(NavigationEvent),
+   344	}
+   345	
+   346	fn parent_index(rows: &[NavigationRow], index: usize) -> Option<usize> {
+   347	    let depth = rows[index].depth();
+   348	    rows[..index].iter().rposition(|row| row.depth() < depth)
+   349	}
+   350	
+   351	fn replacement_focus(
+   352	    previous: &[NavigationRow],
+   353	    rows: &[NavigationRow],
+   354	    index: usize,
+   355	) -> Option<usize> {
+   356	    let id = previous[index].id();
+   357	    let still_visible = rows.iter().position(|row| row.id() == id);
+   358	    if still_visible.is_some() {
+   359	        return still_visible;
+   360	    }
+   361	    let mut parent = parent_index(previous, index);
+   362	    while let Some(index) = parent {
+   363	        let id = previous[index].id();
+   364	        if let Some(visible) = rows.iter().position(|row| row.id() == id) {
+   365	            return Some(visible);
+   366	        }
+   367	        parent = parent_index(previous, index);
+   368	    }
+   369	    rows.len().checked_sub(1).map(|last| index.min(last))
+   370	}
+   371	
+   372	fn keyboard_command(
+   373	    rows: &[NavigationRow],
+   374	    index: usize,
+   375	    mode: NavigationMode,
+   376	    key: &str,
+   377	) -> Option<KeyboardCommand> {
+   378	    use KeyboardCommand::{Emit, Focus};
+   379	
+   380	    let row = rows.get(index)?;
+   381	    match key {
+   382	        "up" if mode == NavigationMode::WorkspacePicker => {
+   383	            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+   384	        }
+   385	        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+   386	        "up" => index.checked_sub(1).map(Focus),
+   387	        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+   388	        "home" => Some(Focus(0)),
+   389	        "end" => Some(Focus(rows.len() - 1)),
+   390	        "enter" | "space" => Some(Emit(row.activation())),
+   391	        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+   392	        "left" if mode == NavigationMode::Tree => match row {
+   393	            NavigationRow::WorkspaceGroup { expanded: true, .. } => Some(Emit(row.activation())),
+   394	            _ => parent_index(rows, index).map(Focus),
+   395	        },
+   396	        "right" if mode == NavigationMode::Tree => match row {
+   397	            NavigationRow::WorkspaceGroup {
+   398	                expanded: false, ..
+   399	            } => Some(Emit(row.activation())),
+   400	            NavigationRow::WorkspaceGroup { expanded: true, .. } => rows
+   401	                .get(index + 1)
+   402	                .filter(|child| child.depth() > row.depth())
+   403	                .map(|_| Focus(index + 1)),
+   404	            _ => None,
+   405	        },
+   406	        _ => None,
+   407	    }
+   408	}
+   409	
+   410	fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {

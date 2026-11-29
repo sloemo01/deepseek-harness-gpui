@@ -1,0 +1,35 @@
+{
+  "endpoint": "session/create",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "bash47-create-1",
+    "method": "session/create",
+    "payload": {
+      "args": {
+        "request": {
+          "cwd": "/tmp/dsh47-bash-foreground-3gwwewgd/workspace"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T07:02:40.785880Z",
+  "finished_at": "2026-11-29T07:02:40.794678Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "142",
+    "date": "Sun, 29 Nov 2026 07:02:40 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"bash47-create-1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-4059a459-1bcf-4e4e-a3b0-f2a00e4f4c30\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "bash47-create-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-4059a459-1bcf-4e4e-a3b0-f2a00e4f4c30"
+      }
+    }
+  }
+}

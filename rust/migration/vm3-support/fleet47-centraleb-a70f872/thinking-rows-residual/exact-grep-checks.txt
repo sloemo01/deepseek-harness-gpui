@@ -1,0 +1,31 @@
+## render_assistant_markdown refs
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:272:pub fn render_assistant_markdown(
+
+## reasoning_row_model refs
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:20:use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:317:                    let model = reasoning_row_model(text, running, open, settled_reasoning_preview);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:45:use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1629:    let model = reasoning_row_model(text, false, open, true);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:109:pub fn reasoning_row_model(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:267:        let model = reasoning_row_model("**bold**\nrest", false, false, true);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:270:        let hidden = reasoning_row_model("<signature>secret", true, false, true);
+
+## disclosureReset/disclosure_reset in product rust
+
+## presentation preference refs in dsh-gpui main
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5829:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5831:                        ("collapseTiming", timing.as_str())
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5834:                        ("foldedReplies", replies.as_str())
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7481:            self.setting("ui-chat", "transcriptView")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7486:            .setting("ui-chat", "collapseTiming")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7491:            .setting("ui-chat", "foldedReplies")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7610:            self.setting("ui-chat", "transcriptView")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7615:            .setting("ui-chat", "collapseTiming")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7620:            .setting("ui-chat", "foldedReplies")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:8491:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## gpui lock entry
+8034:name = "gpui"
+8035-version = "0.2.2"
+8036-source = "registry+https://github.com/rust-lang/crates.io-index"
+8037-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

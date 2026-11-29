@@ -1,0 +1,42 @@
+=== candidate main.rs InputBarFacts toast None ===
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            workspace_trigger_available: true,
+            workspace_picker_open: self.workspace_picker_open,
+            prompt_denied: false,
+            cancel_denied: false,
+            upload_denied: self.composer_upload_denied,
+            file_intake_available: session_present && self.composer_controller.is_some(),
+            uploads_pending,
+            uploads_held_text: uploads_held_text.into(),
+            notice: None,
+            toast: None,
+            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+            session_present,
+            column_width: column,
+            user_width: None,
+            activity_expanded: false,
+            context_pressure: projections.context_pressure,
+            context_breakdown: projections.context_breakdown,
+        };
+        let composer_decision = derive_input_bar(&facts);
+        if composer_decision.editable {
+=== candidate main.rs cancel failure routing ===
+                    return;
+                }
+                let failure = match outcome {
+                    Ok(Ok(value)) if value.accepted => None,
+                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+                    Ok(Err(error)) => Some(error.to_string()),
+                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+                };
+                if let Some(failure) = failure {
+                    stop_trace(format!("session.cancel failed: {failure}"));
+                    runtime.error = Some(failure);
+                    cx.notify();
+                } else {
+                    stop_trace("session.cancel accepted");
+                }
+            });
+        })
+        .detach();
+    }

@@ -1,0 +1,11 @@
+git rev-parse candidate:
+b024858aee29f794a675b88dd5b05c44c17287db
+oracle head:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+candidate commit time:
+2026-11-28T20:45:08-08:00 b024858aee29f794a675b88dd5b05c44c17287db
+oracle commit time:
+2026-11-22T16:50:28+08:00 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+binary hashes:
+533f4859f22ba7a955ec58e102970d9f13d4808da4fc8f082356d0aad3d70e76  /Users/devin/dsh-fleet42-runtime/dsh
+886330ae2d4dcca74d11f603db4fa8ff2618810a13637ea2a1d52e1f0a255e95  /Users/devin/dsh-fleet42-runtime/dsh-gpui

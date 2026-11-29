@@ -1,0 +1,406 @@
+{
+  "lane": "commands-catalog-residual",
+  "generated_at": "2026-11-29T06:55:56.352208Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "rust_checkout_head_when_inspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "oracle_expected_order": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "oracle_order_rule": "name-sorted descriptors after scoped shadowing",
+  "oracle_registration_checks": [
+    {
+      "command": "compact",
+      "pass": true
+    },
+    {
+      "command": "export",
+      "pass": true
+    },
+    {
+      "command": "feedback",
+      "pass": true
+    },
+    {
+      "command": "goal",
+      "pass": true
+    },
+    {
+      "command": "permission",
+      "pass": true
+    },
+    {
+      "command": "plan",
+      "pass": true
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 8,
+        "name": 122,
+        "description": 123
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 3,
+        "name": 195,
+        "description": 196
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 22,
+        "name": 252,
+        "description": 253
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "descriptor": 218
+      }
+    }
+  },
+  "candidate_backend_test_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "candidate_registration_literal_checks": [
+    {
+      "command": "compact",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_none": true
+      }
+    },
+    {
+      "command": "export",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_none": true
+      }
+    },
+    {
+      "command": "feedback",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_false_normalized": true
+      }
+    },
+    {
+      "command": "goal",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    {
+      "command": "permission",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_false_normalized": true
+      }
+    },
+    {
+      "command": "plan",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    }
+  ],
+  "rust_references": {
+    "dispatcher_registration": {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": {
+        "oracle_anchor": 5659,
+        "register_commands_list": 5662,
+        "live_registry_read": 5669
+      }
+    },
+    "catalog_registration": {
+      "file": "rust/apps/web/src/command_handlers.rs",
+      "lines": {
+        "register_oracle_catalog": 763,
+        "compact_definition_id": 769,
+        "export_definition_id": 777,
+        "feedback_definition_id": 785,
+        "goal_definition_id": 793,
+        "permission_definition_id": 804,
+        "plan_definition_id": 812
+      }
+    },
+    "runtime_sort": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "lines": {
+        "list": 684,
+        "sort_by_name": 691
+      }
+    },
+    "wire_shape": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "lines": {
+        "input_attachments_skip_none": 141,
+        "descriptor_struct": 179,
+        "descriptor_rename_camel_case": 178
+      }
+    },
+    "desktop_router": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": {
+        "inventory_capture": 710,
+        "inventory_loop": 739,
+        "route_register": 744,
+        "missing_route_defect_comment": 734
+      }
+    },
+    "router_404": {
+      "file": "rust/crates/host/src/rpc.rs",
+      "lines": {
+        "lookup": 224,
+        "not_found": 227
+      }
+    },
+    "gpui_caller": {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": {
+        "commands_list_literal": 12418
+      }
+    }
+  },
+  "rust_checks": {
+    "desktop_registers_dispatcher_inventory": true,
+    "commands_list_dispatcher_implemented": true,
+    "backend_test_exact_oracle_catalog": true,
+    "actual_registration_literals_match_oracle": true,
+    "runtime_sorts_by_name": true,
+    "wire_omits_absent_optional_fields": true,
+    "gpui_calls_commands_list": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "unary_client_surfaces_non_success_http": true
+  },
+  "source_blob_sha256": {
+    "rust/apps/web/src/backend.rs": "fac3e0d71cf7b6db0d69a7ef49ed725ad3afe6729792dd1e982670bb42cb28b1",
+    "rust/apps/web/src/command_handlers.rs": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+    "rust/apps/dsh/src/desktop_remote.rs": "42f940282fac4ef6bb6ec43376180e0549ce40b22d0c7c04028583e019a70ad8",
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645"
+  },
+  "static_pass_fail_matrix": [
+    {
+      "check": "oracle catalog exactly six first-party rows statically derived",
+      "status": "pass"
+    },
+    {
+      "check": "oracle ordering compact/export/feedback/goal/permission/plan from name sort",
+      "status": "pass"
+    },
+    {
+      "check": "candidate backend exact catalog regression expectation equals oracle",
+      "status": "pass"
+    },
+    {
+      "check": "candidate registration literals exactly match oracle metadata",
+      "status": "pass"
+    },
+    {
+      "check": "candidate desktop host registers dispatcher inventory including commands/list",
+      "status": "pass"
+    },
+    {
+      "check": "commands/list no-404 static control flow",
+      "status": "pass"
+    }
+  ]
+}

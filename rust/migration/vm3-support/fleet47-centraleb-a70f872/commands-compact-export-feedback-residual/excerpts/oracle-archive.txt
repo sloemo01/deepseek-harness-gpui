@@ -1,0 +1,103 @@
+--- oracle packages/session-query/session-log-export/src/archive.ts:100-102 ---
+   100	/** The current generation's canonical base filename for every exported session log. */
+   101	export const SESSION_LOG_FILENAME = sessionFormatLogFilename(SESSION_FORMAT_VERSION)
+   102	
+--- oracle packages/session-query/session-log-export/src/archive.ts:347-425 ---
+   347	export async function* sessionLogZipEntries(
+   348	  deps: SessionLogExportReady,
+   349	  rootContent: string,
+   350	  sessionId: SessionId,
+   351	  includeDescendants: boolean,
+   352	  signal?: AbortSignal,
+   353	): AsyncGenerator<SessionLogZipEntry> {
+   354	  const media = new Map<string, ImageAttachmentRef>()
+   355	  const files = new Map<string, FileAttachmentRef>()
+   356	  const rememberAttachments = (content: string): void => {
+   357	    const refs = attachmentRefsInArtifact(content)
+   358	    for (const [id, ref] of refs.images) media.set(id, ref)
+   359	    for (const [id, ref] of refs.files) files.set(id, ref)
+   360	  }
+   361	  rememberAttachments(rootContent)
+   362	  yield { path: SESSION_LOG_FILENAME, content: rootContent }
+   363	  if (includeDescendants) {
+   364	    const seen = new Set<SessionId>([sessionId])
+   365	    const collect = async function* (
+   366	      nodes: readonly SessionLineageNode[],
+   367	    ): AsyncGenerator<SessionLogZipEntry> {
+   368	      for (const node of nodes) {
+   369	        signal?.throwIfAborted()
+   370	        const id = node.session.header.id
+   371	        if (seen.has(id)) continue
+   372	        seen.add(id)
+   373	        await flushLiveSessionLog(deps, id, signal)
+   374	        const content = await readSessionLogText(deps.sessionPersistence, id, signal)
+   375	        signal?.throwIfAborted()
+   376	        if (content === undefined) {
+   377	          throw new Error(`subagent "${id}" has no stored log`)
+   378	        }
+   379	        rememberAttachments(content)
+   380	        yield {
+   381	          path: `subagents/${safeSessionIdSegment(id)}/${SESSION_LOG_FILENAME}`,
+   382	          content,
+   383	        }
+   384	        yield* collect(node.descendants)
+   385	      }
+   386	    }
+   387	    const lineage = await deps.sessionQuery.traceSession(sessionId, signal)
+   388	    signal?.throwIfAborted()
+   389	    yield* collect(lineage.descendants)
+   390	  }
+   391	  const missing: string[] = []
+   392	  const openStreams = new Set<() => Promise<void>>()
+   393	  try {
+   394	    for (const ref of media.values()) {
+   395	      signal?.throwIfAborted()
+   396	      try {
+   397	        const stored = await deps.attachments.readImage(ref, signal)
+   398	        signal?.throwIfAborted()
+   399	        yield { path: mediaEntryPath(ref), data: stored.data }
+   400	      } catch (error) {
+   401	        if (!isUnreadableReference(error)) throw error
+   402	        missing.push(`${mediaEntryPath(ref)}\t${error.message}`)
+   403	      }
+   404	    }
+   405	    for (const ref of files.values()) {
+   406	      signal?.throwIfAborted()
+   407	      let chunks: AsyncIterable<Uint8Array>
+   408	      try {
+   409	        chunks = await headOf(deps.attachments.readFileStream(ref, signal), openStreams)
+   410	      } catch (error) {
+   411	        if (!isUnreadableReference(error)) throw error
+   412	        missing.push(`${fileEntryPath(ref)}\t${error.message}`)
+   413	        continue
+   414	      }
+   415	      yield { path: fileEntryPath(ref), chunks }
+   416	    }
+   417	  } finally {
+   418	    // A consumer that stops early leaves its entry's stream open. One close
+   419	    // failing must not keep the others open or replace the failure in flight.
+   420	    await Promise.allSettled([...openStreams].map(close => close()))
+   421	  }
+   422	  if (missing.length > 0) {
+   423	    yield { path: MISSING_ATTACHMENTS_FILENAME, content: `${missing.join('\n')}\n` }
+   424	  }
+   425	}
+--- oracle packages/session-query/session-log-export/src/archive.ts:496-503 ---
+   496	/** How many code units of Session-log text one zip push carries (bounded encode memory). */
+   497	const PUSH_CHUNK_CODE_UNITS = 1 << 16
+   498	
+   499	/** How many bytes of media one zip push carries (bounded memory; images are already size-capped). */
+   500	const PUSH_CHUNK_BYTES = 1 << 16
+   501	
+   502	/** Byte capacity retained by the response stream before ZIP production waits for pull. */
+   503	const RESPONSE_HIGH_WATER_MARK_BYTES = 1 << 16
+--- oracle packages/session-query/session-log-export/src/archive.ts:620-625 ---
+   620	/**
+   621	 * Stream one session-log ZIP as a WHATWG ReadableStream. The root log is read
+   622	 * and serialized by the caller before this is called (a missing root or
+   623	 * missing services answer cleanly before any byte is produced); each entry is
+   624	 * then encoded and deflated in bounded chunks as it is produced, so the
+   625	 * archive bytes arrive incrementally. A descendant that fails to read errors
+
+--- oracle packages/core/session/src/types.ts:90-90 ---
+    90	export const SESSION_FORMAT_VERSION = 4

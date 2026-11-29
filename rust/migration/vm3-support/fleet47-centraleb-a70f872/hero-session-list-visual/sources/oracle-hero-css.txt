@@ -1,0 +1,39 @@
+# TypeScript oracle packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:673-710
+   673	/* Hero phase: the composer stack (hero chrome + workspace row + card) is
+   674	   flex-centered in the column; composer phase docks it at the bottom. Flex,
+   675	   NOT absolute+transform: a transform would make this box the containing
+   676	   block for position:fixed descendants (pickers/modals), shrinking them. */
+   677	.composerHero {
+   678	  align-self: center;
+   679	  /* figma 75:8208 drew 12 between all three rows; the workspace row now sits
+   680	     8 above the card (its margin-top restores 12 under the hero chrome). */
+   681	  gap: 8px;
+   682	  /* Foot inside the centered box floats the stack a bit above true center. */
+   683	  padding-bottom: 32px;
+   684	  /* Card cap + both clearances: the hero input card lands at exactly the same
+   685	     width as the docked composer at every viewport. */
+   686	  width: min(calc(var(--dsh-composer-card-max-width) + 2 * var(--dsh-composer-side-clearance)), 100%);
+   687	  z-index: 1;
+   688	}
+   689	
+   690	.heroWorkspaceRow {
+   691	  display: flex;
+   692	  align-items: center;
+   693	  gap: 2px;
+   694	  min-width: 0;
+   695	  margin-top: 4px;
+   696	  /* figma drew px 8; left nudged +12 so the chip's folder glyph lines up
+   697	     closer to the card's inner controls below; right keeps the trailing
+   698	     preset seat off the card edge. */
+   699	  padding: 0 16px 0 20px;
+   700	}
+   701	
+   702	/* Plugin options share the row, pushed to its right edge. */
+   703	.heroOptions {
+   704	  display: flex;
+   705	  flex: none;
+   706	  align-items: center;
+   707	  gap: 2px;
+   708	  min-width: 0;
+   709	  margin-left: auto;
+   710	}

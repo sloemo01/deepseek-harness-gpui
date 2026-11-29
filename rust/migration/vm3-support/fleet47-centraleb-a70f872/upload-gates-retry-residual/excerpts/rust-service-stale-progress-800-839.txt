@@ -1,0 +1,40 @@
+800: async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+801:     let attachment = task.attachment;
+802:     let id = attachment.id().to_owned();
+803:     let current = inner
+804:         .operations
+805:         .lock()
+806:         .expect("upload operations lock")
+807:         .get(&id)
+808:         .is_some_and(|current| current.same_token(&task.cancellation));
+809:     if !current || task.cancellation.aborted() {
+810:         inner.finish_upload(&id, &task.cancellation);
+811:         return;
+812:     }
+813:     let Some(provider) = inner.provider.clone() else {
+814:         inner.file_uploads.update(|uploads| {
+815:             uploads.insert(
+816:                 id.clone(),
+817:                 DraftFileUpload::Error {
+818:                     message: "conversation file upload provider unavailable".into(),
+819:                     reason: None,
+820:                 },
+821:             );
+822:         });
+823:         inner.finish_upload(&id, &task.cancellation);
+824:         return;
+825:     };
+826:     let session_id = task.session_id.clone();
+827:     let progress_id = id.clone();
+828:     let progress_uploads = inner.file_uploads.clone();
+829:     let progress: UploadProgress = Arc::new(move |loaded, total| {
+830:         let progress_id = progress_id.clone();
+831:         progress_uploads.update(|uploads| {
+832:             if uploads.contains_key(&progress_id) {
+833:                 uploads.insert(
+834:                     progress_id.clone(),
+835:                     DraftFileUpload::Uploading { loaded, total },
+836:                 );
+837:             }
+838:         });
+839:     });

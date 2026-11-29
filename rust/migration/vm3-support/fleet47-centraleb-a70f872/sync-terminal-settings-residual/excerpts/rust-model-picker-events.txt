@@ -1,0 +1,186 @@
+    20	    IntoElement, KeyDownEvent, Render, SharedString, Stateful, Subscription, Window, div,
+    21	    prelude::*, px,
+    22	};
+    23	use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, icon, metrics::radius};
+    24	
+    25	/// Host-facing operations requested by the picker.
+    26	#[derive(Clone, Debug, PartialEq, Eq)]
+    27	pub enum ModelPickerEvent {
+    28	    /// The menu opened and needs the current catalog generation.
+    29	    Open,
+    30	    /// Retry the catalog load after a load failure.
+    31	    RetryLoad,
+    32	    /// Submit one complete selection.
+    33	    Select(ModelSelection),
+    34	}
+    35	
+    36	#[derive(Clone, Debug)]
+    37	enum ModelPickerAction {
+    38	    Toggle,
+    39	    Drill(ModelMenuPane),
+    40	    BackOrClose,
+    41	    PickModel { provider: String, model: String },
+    42	    PickEffort(Option<String>),
+    43	    Retry,
+    44	    ClearSearch,
+    45	}
+    46	
+    47	/// Native composer model selector. Catalog/projection state is projected by the
+    48	/// shell; this entity retains only menu interaction state.
+    49	pub struct ModelPicker {
+    50	    state: ModelDirectoryState,
+    51	    locked: bool,
+    52	    locale: Locale,
+    53	    menu: ModelMenuState,
+    54	    last_action: ModelMenuLastAction,
+    55	    focus: FocusHandle,
+    56	}
+    57	
+    58	impl EventEmitter<ModelPickerEvent> for ModelPicker {}
+    59	
+    60	impl ModelPicker {
+    61	    pub fn new(locale: Locale, cx: &mut Context<Self>) -> Self {
+    62	        Self {
+    63	            state: ModelDirectoryState::default(),
+    64	            locked: true,
+    65	            locale,
+    66	            menu: ModelMenuState::default(),
+    67	            last_action: ModelMenuLastAction::Load,
+    68	            focus: cx.focus_handle(),
+    69	        }
+    70	    }
+    71	
+    72	    pub fn project(
+    73	        &mut self,
+    74	        state: ModelDirectoryState,
+    75	        locked: bool,
+    76	        locale: Locale,
+    77	        cx: &mut Context<Self>,
+    78	    ) {
+    79	        self.state = state;
+    80	        self.locked = locked;
+    81	        self.locale = locale;
+    82	        let choice_count = self
+    83	            .state
+    84	            .groups
+    85	            .iter()
+    86	            .map(|group| group.models.len())
+    87	            .sum();
+    88	        if !show_model_search(choice_count) && !self.menu.query.is_empty() {
+    89	            self.menu.search_mode_changed_to_hidden();
+    90	        }
+    91	        if locked {
+    92	            self.menu.close();
+    93	        }
+    94	        cx.notify();
+    95	    }
+    96	
+    97	    pub fn close(&mut self, cx: &mut Context<Self>) {
+    98	        self.menu.close();
+    99	        cx.notify();
+   100	    }
+   101	
+   102	    pub fn settle_selection(&mut self, error: Option<String>, cx: &mut Context<Self>) {
+   103	        self.last_action = ModelMenuLastAction::Select;
+   104	        self.state.pending = None;
+   105	        if let Some(error) = error {
+   106	            self.state.status = DirectoryStatus::Error;
+   107	            self.state.error = Some(error);
+   108	        } else {
+   109	            self.state.status = DirectoryStatus::Ready;
+   110	            self.state.error = None;
+   111	        }
+   112	        cx.notify();
+   113	    }
+   114	
+   115	    fn dictionary(&self) -> &'static [(&'static str, &'static str)] {
+   116	        model_locale_dictionary(self.locale.code())
+   117	            .or_else(|| model_locale_dictionary("en"))
+   118	            .unwrap_or(&[])
+   119	    }
+   120	
+   121	    fn copy(&self, key: &str) -> String {
+   122	        model_locale_copy(self.dictionary(), key)
+   123	            .unwrap_or(key)
+   124	            .to_owned()
+   125	    }
+   126	
+   127	    fn interpolate(&self, key: &str, pairs: &[(&str, &str)]) -> String {
+   128	        let mut text = self.copy(key);
+   129	        for (name, value) in pairs {
+   130	            text = text.replace(&format!("{{{name}}}"), value);
+   131	        }
+   132	        text
+   133	    }
+   134	
+   135	    fn choices(&self) -> Vec<dsh_client_ui_model_selection::units::u142b::ModelChoice> {
+   136	        model_choices(&self.state.groups, &self.copy("provider.account"))
+   137	    }
+   138	
+   139	    fn perform(&mut self, action: ModelPickerAction, window: &mut Window, cx: &mut Context<Self>) {
+   140	        match action {
+   141	            ModelPickerAction::Toggle => {
+   142	                if self.locked {
+   143	                    return;
+   144	                }
+   145	                if self.menu.open {
+   146	                    self.menu.close();
+   147	                } else {
+   148	                    let has_current =
+   149	                        current_model_choice(&self.choices(), self.state.current.as_ref())
+   150	                            .is_some();
+   151	                    self.menu.show(has_current);
+   152	                    window.focus(&self.focus);
+   153	                    cx.emit(ModelPickerEvent::Open);
+   154	                }
+   155	            }
+   156	            ModelPickerAction::Drill(pane) => {
+   157	                self.menu.drill(pane);
+   158	                window.focus(&self.focus);
+   159	            }
+   160	            ModelPickerAction::BackOrClose => {
+   161	                let has_current =
+   162	                    current_model_choice(&self.choices(), self.state.current.as_ref()).is_some();
+   163	                self.menu.back_or_close_exact(has_current);
+   164	            }
+   165	            ModelPickerAction::PickModel { provider, model } => {
+   166	                match composer_model_decision(self.state.current.as_ref(), &provider, &model) {
+   167	                    ComposerSelectionDecision::CloseOnly => self.menu.close(),
+   168	                    ComposerSelectionDecision::Submit(selection) => {
+   169	                        self.menu.close();
+   170	                        self.state.pending = Some(selection.clone());
+   171	                        self.last_action = ModelMenuLastAction::Select;
+   172	                        cx.emit(ModelPickerEvent::Select(selection));
+   173	                    }
+   174	                    ComposerSelectionDecision::Ignore => {}
+   175	                }
+   176	            }
+   177	            ModelPickerAction::PickEffort(effort) => {
+   178	                let choices = self.choices();
+   179	                let current_choice = current_model_choice(&choices, self.state.current.as_ref());
+   180	                let reasoning = current_choice.and_then(|choice| choice.model.reasoning.as_ref());
+   181	                let effective = effective_effort(self.state.current.as_ref(), reasoning);
+   182	                match composer_effort_decision(
+   183	                    self.state.current.as_ref(),
+   184	                    effective,
+   185	                    effort.as_deref(),
+   186	                ) {
+   187	                    ComposerSelectionDecision::CloseOnly => self.menu.close(),
+   188	                    ComposerSelectionDecision::Submit(selection) => {
+   189	                        self.menu.close();
+   190	                        self.state.pending = Some(selection.clone());
+   191	                        self.last_action = ModelMenuLastAction::Select;
+   192	                        cx.emit(ModelPickerEvent::Select(selection));
+   193	                    }
+   194	                    ComposerSelectionDecision::Ignore => {}
+   195	                }
+   196	            }
+   197	            ModelPickerAction::Retry => {
+   198	                self.last_action = ModelMenuLastAction::Load;
+   199	                cx.emit(ModelPickerEvent::RetryLoad);
+   200	            }
+   201	            ModelPickerAction::ClearSearch => {
+   202	                self.menu.change_query("");
+   203	                self.menu.highlighted_index = None;
+   204	            }
+   205	        }

@@ -1,0 +1,9 @@
+{"utc":"2026-11-29T07:03:27Z","action":"ui_lock_acquired","path":"/tmp/dsh47-runtime-lock","pid":41403,"note":"first measurement run; key events reconstructed after an aborted repeat preflight overwrote verbose GUI log"}
+{"utc":"2026-11-29T07:03:27Z","action":"launch","pid":43125,"binary":"/Users/devin/dsh-fleet47-runtime/dsh-gpui"}
+{"utc":"2026-11-29T07:03:42Z","action":"notice_dismiss_attempted","window":{"x":160,"y":190,"width":1280,"height":820}}
+{"utc":"2026-11-29T07:04:11Z","action":"dock_probe","attempt":1,"changed":true}
+{"utc":"2026-11-29T07:04:11Z","action":"screenshot","file":"11-start-guide.png","sha256":"33669eed8787bfe7d88f0d2bbd49b1db15714d81de40102a7944dbbc70862420","bytes":1501419}
+{"utc":"2026-11-29T07:04:13Z","action":"more_click","x":1290,"y":698,"note":"preview notice remounted after session creation, so click evidence is not used for any pass/fail row"}
+{"utc":"2026-11-29T07:04:13Z","action":"runtime_complete","opened":true}
+{"utc":"2026-11-29T07:04:14Z","action":"ui_lock_released"}
+{"utc":"2026-11-29T07:05:00Z","action":"repeat_run_aborted_before_lock_acquisition","note":"a second unobscured-screenshot attempt waited for the shared lock but was canceled; it never launched a product process and never held the lock"}

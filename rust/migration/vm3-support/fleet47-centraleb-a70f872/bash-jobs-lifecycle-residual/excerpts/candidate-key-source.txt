@@ -1,0 +1,1553 @@
+
+===== rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs =====
+--- lines 460-510 ---
+  460:         tj::validate_config(&config).map_err(|error| anyhow!(error))?;
+  461:         Ok(Arc::new(ToolJobsPlugin(config)))
+  462:     }
+  463: }
+  464: 
+  465: struct ToolJobsPlugin(ResolvedConfig);
+  466: 
+  467: /// Mount the three oracle `tool-jobs` model-facing tools over an already
+  468: /// composed jobs service. Direct native application composition uses the same
+  469: /// definitions and executor logic as the Cordis plugin; lifecycle/notice wiring
+  470: /// remains owned by the composition root.
+  471: pub fn register_tool_jobs_tools(
+  472:     tools: &dsh_core_tools::units::u022a::ToolRegistry,
+  473:     jobs: Arc<JobsService>,
+  474:     config: ResolvedConfig,
+  475: ) -> std::result::Result<
+  476:     (
+  477:         Vec<dsh_core_tools::units::u022a::ToolRegistration>,
+  478:         tj::SharedController,
+  479:     ),
+  480:     String,
+  481: > {
+  482:     let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(config)));
+  483:     let facade = ComposedJobsFacade(jobs);
+  484:     let registrations = vec![
+  485:         tools
+  486:             .register(Arc::new(
+  487:                 job_output_tool(facade.clone(), shared.clone(), config)
+  488:                     .map_err(|error| error.message)?,
+  489:             ))
+  490:             .map_err(|error| error.message)?,
+  491:         tools
+  492:             .register(Arc::new(
+  493:                 job_list_tool(facade.clone()).map_err(|error| error.message)?,
+  494:             ))
+  495:             .map_err(|error| error.message)?,
+  496:         tools
+  497:             .register(Arc::new(
+  498:                 job_kill_tool(facade, shared.clone()).map_err(|error| error.message)?,
+  499:             ))
+  500:             .map_err(|error| error.message)?,
+  501:     ];
+  502:     Ok((registrations, shared))
+  503: }
+  504: 
+  505: #[async_trait]
+  506: impl Plugin for ToolJobsPlugin {
+  507:     fn name(&self) -> &'static str {
+  508:         "@deepseek-ai/dsh-tool-jobs"
+  509:     }
+  510: 
+--- lines 511-630 ---
+  511:     async fn apply(&self, ctx: &Context) -> Result<()> {
+  512:         let tools = ctx
+  513:             .get::<dsh_core_tools::units::u022a::ToolRegistry>("tools")
+  514:             .ok_or_else(|| anyhow!("tools service is unavailable"))?;
+  515:         let jobs = ctx
+  516:             .get::<JobsService>("jobs")
+  517:             .ok_or_else(|| anyhow!("jobs service is unavailable"))?;
+  518:         let prompts = ctx
+  519:             .get::<SystemPrompt>("systemPrompt")
+  520:             .ok_or_else(|| anyhow!("systemPrompt service is unavailable"))?;
+  521: 
+  522:         let routing_scope = ctx
+  523:             .get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
+  524:             .map(|scope| ScopeKey::from_raw(scope.key()));
+  525:         let controller_registration = jobs
+  526:             .registry
+  527:             .attach_controller(routing_scope, tj::CONTROLLER_NAME);
+  528:         ctx.effect(move || async move {
+  529:             controller_registration.dispose();
+  530:         })?;
+  531: 
+  532:         let mut section = PromptSection::static_text(
+  533:             tj::SYSTEM_PROMPT_SECTION,
+  534:             prompts
+  535:                 .get_section_order(tj::SYSTEM_PROMPT_ORDER_KEY)
+  536:                 .ok_or_else(|| anyhow!("TOOL_JOBS section order is unavailable"))?,
+  537:             tj::SYSTEM_PROMPT_TEXT,
+  538:         );
+  539:         section.retirement = Some(tj::SYSTEM_PROMPT_RETIREMENT.into());
+  540:         prompts
+  541:             .section(ctx, None, section)
+  542:             .map_err(|error| anyhow!(error.to_string()))?;
+  543: 
+  544:         let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(self.0)));
+  545:         let inbox_claimed = jobs.observe_inbox_claimed(routing_scope, {
+  546:             let shared = shared.clone();
+  547:             move |agent, source_is_user| {
+  548:                 shared
+  549:                     .lock()
+  550:                     .expect("jobs controller poisoned")
+  551:                     .on_inbox_claimed(agent, source_is_user);
+  552:             }
+  553:         });
+  554:         ctx.effect(move || async move {
+  555:             inbox_claimed.dispose();
+  556:         })?;
+  557:         if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+  558:         {
+  559:             plane
+  560:                 .event::<SessionEventPublication>("session/event")
+  561:                 .on(ctx, false, {
+  562:                     let shared = shared.clone();
+  563:                     move |publication: &SessionEventPublication| {
+  564:                         if publication.event.kind != "user/message"
+  565:                             || publication.event.data["source"]["kind"].as_str()
+  566:                                 != Some("tool-jobs")
+  567:                         {
+  568:                             return Ok(());
+  569:                         }
+  570:                         if let Some(message_id) = publication.event.data["id"].as_str() {
+  571:                             shared
+  572:                                 .lock()
+  573:                                 .expect("jobs controller poisoned")
+  574:                                 .on_user_message_logged(
+  575:                                     publication.session.id().as_str(),
+  576:                                     message_id,
+  577:                                 );
+  578:                         }
+  579:                         Ok(())
+  580:                     }
+  581:                 })?;
+  582:         }
+  583:         let subscription = jobs.registry.subscribe(
+  584:             routing_scope,
+  585:             JobEventFilter::OwnersScope,
+  586:             Arc::new({
+  587:                 let jobs = jobs.clone();
+  588:                 let shared = shared.clone();
+  589:                 move |event| {
+  590:                     let jobs = jobs.clone();
+  591:                     let shared = shared.clone();
+  592:                     tokio::spawn(async move {
+  593:                         let settled = {
+  594:                             shared
+  595:                                 .lock()
+  596:                                 .expect("jobs controller poisoned")
+  597:                                 .handle_event(&convert_event(event))
+  598:                         };
+  599:                         if let Some(settled) = settled {
+  600:                             deliver_settlement(jobs, shared, settled).await;
+  601:                         }
+  602:                     });
+  603:                 }
+  604:             }),
+  605:         );
+  606:         ctx.effect(move || async move {
+  607:             subscription.dispose();
+  608:         })?;
+  609: 
+  610:         let facade = ComposedJobsFacade(jobs.clone());
+  611:         let registrations = [
+  612:             tools
+  613:                 .register(Arc::new(job_output_tool(
+  614:                     facade.clone(),
+  615:                     shared.clone(),
+  616:                     self.0,
+  617:                 )?))
+  618:                 .map_err(|error| anyhow!(error.message))?,
+  619:             tools
+  620:                 .register(Arc::new(job_list_tool(facade.clone())?))
+  621:                 .map_err(|error| anyhow!(error.message))?,
+  622:             tools
+  623:                 .register(Arc::new(job_kill_tool(facade, shared)?))
+  624:                 .map_err(|error| anyhow!(error.message))?,
+  625:         ];
+  626:         ctx.effect(move || async move {
+  627:             drop(registrations);
+  628:         })?;
+  629:         Ok(())
+  630:     }
+--- lines 679-760 ---
+  679: fn job_output_tool(
+  680:     jobs: ComposedJobsFacade,
+  681:     controller: tj::SharedController,
+  682:     config: ResolvedConfig,
+  683: ) -> std::result::Result<ToolDefinition, HarnessError> {
+  684:     let finalize = finalize_with_output_limit(tj::JOB_OUTPUT, jobs.clone());
+  685:     dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  686:         name: tj::JOB_OUTPUT.into(),
+  687:         description: tj::JOB_OUTPUT_DESCRIPTION.into(),
+  688:         parameters: tj::job_output_parameters(),
+  689:         output_schema: tj::job_output_output_schema(),
+  690:         render: Arc::new(|_args, value| {
+  691:             let text = value["text"].as_str().unwrap_or_default();
+  692:             let job: tj::PublicJobSnapshot =
+  693:                 dsh_prelude::serde_json::from_value(value["job"].clone())
+  694:                     .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  695:             blocks(tj::render_job_output_output(text, &job))
+  696:         }),
+  697:         presentation_meta: None,
+  698:         defer_loading: None,
+  699:         timeout_ms: None,
+  700:         is_concurrency_safe: Some(Arc::new(|_| true)),
+  701:         execute: Arc::new(move |args, exec| {
+  702:             let jobs = jobs.clone();
+  703:             let controller = controller.clone();
+  704:             Box::pin(async move {
+  705:                 let parsed = tj::parse_job_output_args(&args).map_err(output_tool_error)?;
+  706:                 let caller = caller(&exec);
+  707:                 let mut release = tj::WaitRelease::Uninterrupted;
+  708:                 if parsed.wait {
+  709:                     let timeout = tj::clamp_timeout(&config, parsed.timeout_ms);
+  710:                     let signal = exec.signal();
+  711:                     let agent = exec.agent.clone();
+  712:                     let wait = tj::run_job_output_wait(
+  713:                         &jobs,
+  714:                         &controller,
+  715:                         &parsed.job_id,
+  716:                         timeout,
+  717:                         caller.as_deref(),
+  718:                         move || {
+  719:                             agent.as_ref().is_some_and(|agent| {
+  720:                                 agent.inbox_state().next_step.iter().any(|message| {
+  721:                                     message.as_value()["source"]["kind"].as_str() == Some("user")
+  722:                                 })
+  723:                             })
+  724:                         },
+  725:                     );
+  726:                     tokio::pin!(wait);
+  727:                     release = tokio::select! {
+  728:                         result = &mut wait => result.map_err(|message| HarnessError::type_error(message))?,
+  729:                         () = signal.wait() => return Err(HarnessError::named("AbortError", "aborted", "ABORTED")),
+  730:                     };
+  731:                 }
+  732:                 let read = jobs
+  733:                     .read(&parsed.job_id, caller.as_deref())
+  734:                     .await
+  735:                     .map_err(HarnessError::type_error)?;
+  736:                 let (value, withdrawal, suppressed) = {
+  737:                     let mut guard = controller.lock().expect("jobs controller poisoned");
+  738:                     tj::finish_job_output(&mut guard, &read, release)
+  739:                 };
+  740:                 if let Some((owner, message_id)) = withdrawal
+  741:                     && let Some(agent) = &exec.agent
+  742:                     && agent.session().id().as_str() == owner
+  743:                 {
+  744:                     let _ = agent.remove_inbox_message(&message_id);
+  745:                 }
+  746:                 if let Some(settled) = suppressed {
+  747:                     tokio::spawn(deliver_settlement(
+  748:                         jobs.0.clone(),
+  749:                         controller.clone(),
+  750:                         settled,
+  751:                     ));
+  752:                 }
+  753:                 dsh_prelude::serde_json::to_value(json!({"text": value.text, "job": value.job}))
+  754:                     .map_err(|error| HarnessError::type_error(error.to_string()))
+  755:             })
+  756:         }),
+  757:         project_content: None,
+  758:         finalize_content: Some(finalize),
+  759:         present_call: None,
+  760:         present_result: None,
+--- lines 761-919 ---
+  761:     })
+  762: }
+  763: 
+  764: impl Clone for ComposedJobsFacade {
+  765:     fn clone(&self) -> Self {
+  766:         Self(self.0.clone())
+  767:     }
+  768: }
+  769: 
+  770: fn job_list_tool(jobs: ComposedJobsFacade) -> std::result::Result<ToolDefinition, HarnessError> {
+  771:     dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  772:         name: tj::JOB_LIST.into(),
+  773:         description: tj::JOB_LIST_DESCRIPTION.into(),
+  774:         parameters: tj::job_list_parameters(),
+  775:         output_schema: tj::job_list_output_schema(),
+  776:         render: Arc::new(|_args, value| {
+  777:             let jobs: Vec<tj::PublicJobSnapshot> =
+  778:                 dsh_prelude::serde_json::from_value(value.clone())
+  779:                     .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  780:             blocks(tj::render_job_list_output(&jobs))
+  781:         }),
+  782:         presentation_meta: None,
+  783:         defer_loading: None,
+  784:         timeout_ms: None,
+  785:         is_concurrency_safe: Some(Arc::new(|_| true)),
+  786:         execute: Arc::new(move |_args, exec| {
+  787:             let jobs = jobs.clone();
+  788:             Box::pin(async move {
+  789:                 let rows = tj::execute_job_list(&jobs, caller(&exec).as_deref()).await;
+  790:                 dsh_prelude::serde_json::to_value(rows)
+  791:                     .map_err(|error| HarnessError::type_error(error.to_string()))
+  792:             })
+  793:         }),
+  794:         project_content: None,
+  795:         finalize_content: None,
+  796:         present_call: None,
+  797:         present_result: None,
+  798:     })
+  799: }
+  800: 
+  801: fn job_kill_tool(
+  802:     jobs: ComposedJobsFacade,
+  803:     controller: tj::SharedController,
+  804: ) -> std::result::Result<ToolDefinition, HarnessError> {
+  805:     let finalize = finalize_with_output_limit(tj::JOB_KILL, jobs.clone());
+  806:     dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  807:         name: tj::JOB_KILL.into(),
+  808:         description: tj::JOB_KILL_DESCRIPTION.into(),
+  809:         parameters: tj::job_kill_parameters(),
+  810:         output_schema: tj::job_kill_output_schema(),
+  811:         render: Arc::new(|_args, value| {
+  812:             let outcome = if value["outcome"].as_str() == Some("already-finished") {
+  813:                 KillOutcome::AlreadyFinished
+  814:             } else {
+  815:                 KillOutcome::CancellationRequested
+  816:             };
+  817:             let job: tj::PublicJobSnapshot =
+  818:                 dsh_prelude::serde_json::from_value(value["job"].clone())
+  819:                     .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  820:             blocks(tj::render_job_kill_output(outcome, &job))
+  821:         }),
+  822:         presentation_meta: None,
+  823:         defer_loading: None,
+  824:         timeout_ms: None,
+  825:         is_concurrency_safe: Some(Arc::new(|_| false)),
+  826:         execute: Arc::new(move |args, exec| {
+  827:             let jobs = jobs.clone();
+  828:             let controller = controller.clone();
+  829:             Box::pin(async move {
+  830:                 let (id, reason) = tj::parse_job_kill_args(&args).map_err(output_tool_error)?;
+  831:                 let caller = caller(&exec);
+  832:                 let requested = jobs.kill(&id, caller.as_deref(), reason.as_deref()).await;
+  833:                 if requested == ToolKillResult::Requested {
+  834:                     controller
+  835:                         .lock()
+  836:                         .expect("jobs controller poisoned")
+  837:                         .record_model_kill(&id);
+  838:                 }
+  839:                 let job = jobs
+  840:                     .get(&id, caller.as_deref())
+  841:                     .await
+  842:                     .map_err(HarnessError::type_error)?;
+  843:                 let value = tj::JobKillValue {
+  844:                     outcome: match requested {
+  845:                         ToolKillResult::AlreadyFinished => KillOutcome::AlreadyFinished,
+  846:                         ToolKillResult::Requested => KillOutcome::CancellationRequested,
+  847:                     },
+  848:                     job: tj::public_job(&job),
+  849:                 };
+  850:                 dsh_prelude::serde_json::to_value(
+  851:                     json!({"outcome": value.outcome.as_str(), "job": value.job}),
+  852:                 )
+  853:                 .map_err(|error| HarnessError::type_error(error.to_string()))
+  854:             })
+  855:         }),
+  856:         project_content: None,
+  857:         finalize_content: Some(finalize),
+  858:         present_call: None,
+  859:         present_result: None,
+  860:     })
+  861: }
+  862: 
+  863: async fn deliver_settlement(
+  864:     jobs: Arc<JobsService>,
+  865:     controller: tj::SharedController,
+  866:     event: SettledEvent,
+  867: ) {
+  868:     if event.cause == JobSettleCause::Teardown {
+  869:         return;
+  870:     }
+  871:     let Some(owner) = event.job.owner.clone() else {
+  872:         return;
+  873:     };
+  874:     let Some(agents) = &jobs.agents else { return };
+  875:     let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str())) else {
+  876:         return;
+  877:     };
+  878:     let held = if controller
+  879:         .lock()
+  880:         .expect("jobs controller poisoned")
+  881:         .should_hold_read(&event)
+  882:     {
+  883:         let facade = ComposedJobsFacade(jobs.clone());
+  884:         facade
+  885:             .read(&event.job.id, Some(owner.as_str()))
+  886:             .await
+  887:             .ok()
+  888:             .map(|read| tj::read_body(&read).0)
+  889:     } else {
+  890:         None
+  891:     };
+  892:     let idle = agent.inbox_state().next_turn.is_empty() && agent.inbox_state().next_step.is_empty();
+  893:     let message_id = Uuid::new_v4().to_string();
+  894:     let plan = controller
+  895:         .lock()
+  896:         .expect("jobs controller poisoned")
+  897:         .plan_delivery(
+  898:             &event,
+  899:             AgentToken(agent.scope_key().id()),
+  900:             Some(idle),
+  901:             held,
+  902:             &message_id,
+  903:         );
+  904:     let tj::SettlementPlan::Deliver(delivery) = plan else {
+  905:         return;
+  906:     };
+  907:     let Ok(message) = UserMessage::from_value(json!({
+  908:         "id": message_id,
+  909:         "role": "user",
+  910:         "content": [{"type":"text","text":delivery.text}],
+  911:         "source": {"kind":"tool-jobs","form":"notice","summary":delivery.summary},
+  912:     })) else {
+  913:         return;
+  914:     };
+  915:     let _ = match delivery.kind {
+  916:         tj::DeliveryKind::Followup => agent.followup(message),
+  917:         tj::DeliveryKind::Inject => agent.inject(message),
+  918:     };
+  919: }
+
+===== rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs =====
+--- lines 184-251 ---
+  184: /// The wait phase of `job_output`, factored from execute: run the bounded
+  185: /// wait, releasing early when `user_steered` becomes true (the integration
+  186: /// layer polls or is notified of `agent/inbox/inserted` and passes the
+  187: /// user-authored-input fact). Returns how the wait ended; a caller-side
+  188: /// abort surfaces as the error string the tool pipeline maps to its
+  189: /// cancellation path.
+  190: ///
+  191: /// The user-steer release mirrors the TypeScript control flow: when input
+  192: /// releases the wait, the plugin claims the read that follows it so a
+  193: /// settlement landing first is delivered by the result, not a notice.
+  194: pub async fn run_job_output_wait(
+  195:     jobs: &dyn JobsFacade,
+  196:     controller: &SharedController,
+  197:     id: &str,
+  198:     timeout_ms: f64,
+  199:     caller: Option<&str>,
+  200:     mut user_steered: impl FnMut() -> bool + Send,
+  201: ) -> Result<WaitRelease, String> {
+  202:     use dsh_prelude::tokio;
+  203:     // Poll the steer fact alongside the wait; the registry's own timeout is
+  204:     // the deadline, matching `jobs.wait` rejecting only for caller abort.
+  205:     let wait = jobs.wait(id, timeout_ms, caller);
+  206:     tokio::pin!(wait);
+  207:     let released = loop {
+  208:         if user_steered() {
+  209:             break true;
+  210:         }
+  211:         match tokio::time::timeout(std::time::Duration::from_millis(25), &mut wait).await {
+  212:             Ok(result) => {
+  213:                 result?;
+  214:                 break false;
+  215:             }
+  216:             Err(_) => continue,
+  217:         }
+  218:     };
+  219:     if released {
+  220:         controller.lock().unwrap().begin_released_read(id);
+  221:         return Ok(WaitRelease::UserSteered);
+  222:     }
+  223:     Ok(WaitRelease::Uninterrupted)
+  224: }
+  225: 
+  226: /// Complete `job_output` execute for the non-async assembly: given the wait
+  227: /// outcome and the read, produce the value. The `end_released_read` claim
+  228: /// close runs in the same call, mirroring the `finally` of the TypeScript
+  229: /// execute; a suppressed settlement surfacing here is returned so
+  230: /// integration delivers it.
+  231: pub fn finish_job_output(
+  232:     controller: &mut ToolJobsController,
+  233:     read: &JobRead,
+  234:     wait_release: WaitRelease,
+  235: ) -> (
+  236:     JobOutputValue,
+  237:     Option<(String, String)>,
+  238:     Option<super::SettledEvent>,
+  239: ) {
+  240:     let released_by = match wait_release {
+  241:         WaitRelease::UserSteered => Some(RELEASED_BY_USER_STEERED),
+  242:         WaitRelease::Uninterrupted => None,
+  243:     };
+  244:     let (value, withdrawal) = assemble_job_output_read(controller, read, released_by);
+  245:     let suppressed = if wait_release == WaitRelease::UserSteered {
+  246:         controller.end_released_read(&read.job.id)
+  247:     } else {
+  248:         None
+  249:     };
+  250:     (value, withdrawal, suppressed)
+  251: }
+
+===== rust/crates/jobs/jobs-local/src/units/u039c/registry.rs =====
+--- lines 514-700 ---
+  514:     /// Preflight, start producer work, atomically register it, and return its id.
+  515:     pub fn start(&self, spec: JobSpec) -> Result<JobId, JobError> {
+  516:         let owner = self.resolve_owner(spec.owner.as_ref())?;
+  517:         if !self.serves_owner(owner.as_ref()) {
+  518:             return Err(JobError::coded(
+  519:                 JobErrorCode::ControllerUnavailable,
+  520:                 "background jobs unavailable: no job controller serves this agent (load @deepseek-ai/dsh-tool-jobs in its composition)",
+  521:             ));
+  522:         }
+  523:         if spec.kind.is_empty() {
+  524:             return Err(JobError::plain(
+  525:                 "invalid job kind: expected a non-empty string",
+  526:             ));
+  527:         }
+  528:         if spec.label.is_empty() {
+  529:             return Err(JobError::plain(
+  530:                 "invalid job label: expected a non-empty string",
+  531:             ));
+  532:         }
+  533:         if let Some(limit) = spec.output_limit_bytes
+  534:             && (limit == 0 || limit > MAX_SAFE_INTEGER)
+  535:         {
+  536:             return Err(JobError::plain(format!(
+  537:                 "invalid outputLimitBytes: expected a positive safe integer, got {limit}"
+  538:             )));
+  539:         }
+  540: 
+  541:         let reservation = owner_bucket_key(owner.as_ref());
+  542:         if !self.reserve_active_slot(reservation, owner.as_ref()) {
+  543:             return Err(JobError::coded(
+  544:                 JobErrorCode::LimitReached,
+  545:                 format!(
+  546:                     "background job limit reached for this owner (limit: {}); use job_kill to stop an unneeded job, wait for it to finish, then retry",
+  547:                     self.config.max_concurrent_jobs_per_owner
+  548:                 ),
+  549:             ));
+  550:         }
+  551: 
+  552:         let id = self.allocate_id(&spec.kind);
+  553:         let shared = Arc::new(Mutex::new(JobShared {
+  554:             id: id.clone(),
+  555:             tool_call: spec.tool_call.clone(),
+  556:             kind: spec.kind.clone(),
+  557:             label: spec.label.clone(),
+  558:             output_limit_bytes: spec.output_limit_bytes,
+  559:             owner: owner.clone(),
+  560:             status: JobStatus::Running,
+  561:             ring: OutputRing::new(),
+  562:             model_cursor: 0,
+  563:             result_delivered: false,
+  564:             progress: None,
+  565:             detail: None,
+  566:             exit_code: None,
+  567:             result: None,
+  568:             started_at: epoch_ms(),
+  569:             finished_at: None,
+  570:             kill_reason: None,
+  571:             settle_cause: None,
+  572:             waiter_ids: HashSet::new(),
+  573:             spill_paths: Vec::new(),
+  574:             registered: false,
+  575:         }));
+  576:         let handle = JobHandle {
+  577:             id: id.clone(),
+  578:             shared: shared.clone(),
+  579:             hub: self.hub.clone(),
+  580:             retain_bytes: self.config.retain_bytes,
+  581:             warn: self.warn.clone(),
+  582:         };
+  583: 
+  584:         let hooks = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+  585:             (spec.run)(handle.clone()).map_err(JobError::plain)
+  586:         }));
+  587:         let hooks = match hooks {
+  588:             Ok(Ok(hooks)) => hooks,
+  589:             Ok(Err(error)) => {
+  590:                 self.release_active_slot(reservation);
+  591:                 return Err(error);
+  592:             }
+  593:             Err(payload) => {
+  594:                 self.release_active_slot(reservation);
+  595:                 std::panic::resume_unwind(payload);
+  596:             }
+  597:         };
+  598:         let (settled_tx, _) = watch::channel(false);
+  599:         let tracked = Arc::new(TrackedJob {
+  600:             shared: shared.clone(),
+  601:             cancel: hooks.cancel.clone(),
+  602:             settled_tx,
+  603:             pump: Mutex::new(None),
+  604:         });
+  605: 
+  606:         // Binding registration is the commit: writes staged inside the starter
+  607:         // are already present and later handle calls emit normally.
+  608:         lock_shared(&shared).registered = true;
+  609:         {
+  610:             let mut state = self.state.lock().expect("job registry lock poisoned");
+  611:             state.insert(tracked.clone());
+  612:             Self::release_active_slot_in(&mut state, reservation);
+  613:         }
+  614:         self.record_session_event(&tracked, None);
+  615:         self.emit(
+  616:             JobEvent::Registered {
+  617:                 job: self.view_tracked(&tracked),
+  618:             },
+  619:             owner.as_ref(),
+  620:         );
+  621: 
+  622:         let done_for_settlement: JobDoneFuture = hooks.done.clone();
+  623:         if !spec.output.is_empty() {
+  624:             let guarded = spec
+  625:                 .output
+  626:                 .into_iter()
+  627:                 .map(|source| self.guard_source(id.clone(), source))
+  628:                 .collect();
+  629:             let spill_shared = shared.clone();
+  630:             let pump_handle_for_sink = handle.clone();
+  631:             let sink = PumpSink::new(
+  632:                 move |text, options| {
+  633:                     pump_handle_for_sink.append_with_writer(text, options, Writer::Pump);
+  634:                 },
+  635:                 move |index, path| {
+  636:                     let mut job = lock_shared(&spill_shared);
+  637:                     if job.spill_paths.len() <= index {
+  638:                         job.spill_paths.resize(index + 1, None);
+  639:                     }
+  640:                     job.spill_paths[index] = path;
+  641:                 },
+  642:             );
+  643:             let done_for_until = hooks.done.clone();
+  644:             let terminal_rx = tracked.settled_tx.subscribe();
+  645:             let until = async move {
+  646:                 tokio::select! {
+  647:                     biased;
+  648:                     _ = done_for_until => {}
+  649:                     _ = wait_for_terminal_signal(terminal_rx) => {}
+  650:                 }
+  651:             };
+  652:             match start_pump(guarded, sink, self.config.pump_poll_ms as f64, until) {
+  653:                 Ok(pump) => {
+  654:                     *tracked.pump.lock().expect("job pump lock poisoned") = Some(pump);
+  655:                 }
+  656:                 Err(error) => {
+  657:                     (self.warn)(format!(
+  658:                         "jobs: failed to start output pump for {id}: {error}"
+  659:                     ));
+  660:                 }
+  661:             }
+  662:         }
+  663: 
+  664:         let registry = self.clone();
+  665:         let tracked_for_settlement = tracked.clone();
+  666:         tokio::spawn(async move {
+  667:             let producer_result = done_for_settlement.await;
+  668:             let pump = tracked_for_settlement
+  669:                 .pump
+  670:                 .lock()
+  671:                 .expect("job pump lock poisoned")
+  672:                 .clone();
+  673:             if let Some(pump) = pump {
+  674:                 let _ = pump.done().await;
+  675:             }
+  676:             let (outcome, producer_reported) = match producer_result {
+  677:                 Ok(outcome) => (outcome, true),
+  678:                 Err(error) => {
+  679:                     let id = lock_shared(&tracked_for_settlement.shared).id.clone();
+  680:                     (registry.warn)(format!(
+  681:                         "jobs: job {id} producer done promise rejected (producer contract violation): {error}"
+  682:                     ));
+  683:                     (
+  684:                         JobOutcome {
+  685:                             status: super::types::JobOutcomeStatus::Failed,
+  686:                             detail: Some(error),
+  687:                             exit_code: None,
+  688:                             result: None,
+  689:                         },
+  690:                         false,
+  691:                     )
+  692:                 }
+  693:             };
+  694:             let cause = lock_shared(&tracked_for_settlement.shared)
+  695:                 .settle_cause
+  696:                 .unwrap_or(JobSettleCause::Producer);
+  697:             registry.settle(&tracked_for_settlement, outcome, cause, producer_reported);
+  698:         });
+  699:         Ok(id)
+  700:     }
+--- lines 729-866 ---
+  729:     /// Consume output from the model cursor and advance it to the current total.
+  730:     pub fn read(&self, id: &JobId, caller: Option<&SessionId>) -> Result<JobRead, JobError> {
+  731:         let tracked = self.expect(id, caller)?;
+  732:         let mut job = lock_shared(&tracked.shared);
+  733:         let read = job.ring.read_from(job.model_cursor);
+  734:         job.model_cursor = job.ring.total;
+  735:         let result = if job.status.is_terminal() && !job.result_delivered {
+  736:             job.result.clone()
+  737:         } else {
+  738:             None
+  739:         };
+  740:         if result.is_some() {
+  741:             job.result_delivered = true;
+  742:         }
+  743:         if job.status.is_terminal() {
+  744:             job.ring.trim(self.config.settled_retain_bytes);
+  745:         }
+  746:         Ok(JobRead {
+  747:             chunks: read.chunks,
+  748:             lossy: read.lossy,
+  749:             result,
+  750:             job: job_view(&job),
+  751:         })
+  752:     }
+  753: 
+  754:     /// Read retained output at an absolute offset without moving the model cursor.
+  755:     pub fn read_at(
+  756:         &self,
+  757:         id: &JobId,
+  758:         from: u64,
+  759:         caller: Option<&SessionId>,
+  760:     ) -> Result<JobOutputRead, JobError> {
+  761:         let tracked = self.expect(id, caller)?;
+  762:         if from > MAX_SAFE_INTEGER {
+  763:             return Err(JobError::plain(format!(
+  764:                 "invalid output read offset: expected a non-negative safe integer, got {from}"
+  765:             )));
+  766:         }
+  767:         Ok(lock_shared(&tracked.shared).ring.read_from(from))
+  768:     }
+  769: 
+  770:     /// Request cancellation and mark the job stopping.
+  771:     pub fn kill(
+  772:         &self,
+  773:         id: &JobId,
+  774:         caller: Option<&SessionId>,
+  775:         reason: Option<String>,
+  776:     ) -> Result<KillResult, JobError> {
+  777:         let tracked = self.expect(id, caller)?;
+  778:         if lock_shared(&tracked.shared).status.is_terminal() {
+  779:             return Ok(KillResult::AlreadyFinished);
+  780:         }
+  781:         // Cancel first so a producer error leaves lifecycle state unchanged.
+  782:         call_cancel(&tracked.cancel, reason.clone()).map_err(JobError::plain)?;
+  783:         let emission = {
+  784:             let mut job = lock_shared(&tracked.shared);
+  785:             if job.status.is_terminal() {
+  786:                 None
+  787:             } else {
+  788:                 job.status = JobStatus::Stopping;
+  789:                 if let Some(reason) = reason {
+  790:                     job.kill_reason = Some(reason);
+  791:                 }
+  792:                 job.settle_cause = Some(JobSettleCause::Kill);
+  793:                 Some((job_view(&job), job.owner.clone()))
+  794:             }
+  795:         };
+  796:         if let Some((view, owner)) = emission {
+  797:             emit_job_event(&self.hub, JobEvent::Stopping { job: view }, owner.as_ref());
+  798:         }
+  799:         Ok(KillResult::Requested)
+  800:     }
+  801: 
+  802:     /// Wait for settlement or timeout without cancelling the job.
+  803:     pub async fn wait(
+  804:         &self,
+  805:         id: &JobId,
+  806:         timeout_ms: f64,
+  807:         caller: Option<&SessionId>,
+  808:     ) -> Result<JobView, JobError> {
+  809:         self.wait_with_cancellation(id, timeout_ms, caller, std::future::pending::<()>())
+  810:             .await
+  811:     }
+  812: 
+  813:     /// Wait with an explicit cancellation future. Cancellation rejects only
+  814:     /// the wait; after settlement the terminal projection wins.
+  815:     pub async fn wait_with_cancellation<F>(
+  816:         &self,
+  817:         id: &JobId,
+  818:         timeout_ms: f64,
+  819:         caller: Option<&SessionId>,
+  820:         cancellation: F,
+  821:     ) -> Result<JobView, JobError>
+  822:     where
+  823:         F: std::future::Future + Send,
+  824:     {
+  825:         let tracked = self.expect(id, caller)?;
+  826:         if !timeout_ms.is_finite() || timeout_ms <= 0.0 {
+  827:             return Err(JobError::plain(format!(
+  828:                 "invalid wait timeout: expected a positive number of milliseconds, got {}",
+  829:                 json_number(timeout_ms)
+  830:             )));
+  831:         }
+  832:         if timeout_ms > MAX_TIMER_DELAY_MS {
+  833:             return Err(JobError::plain(
+  834:                 "deadline timeoutMs must be a positive finite number no greater than 2147483647",
+  835:             ));
+  836:         }
+  837:         let mut settled_rx = tracked.settled_tx.subscribe();
+  838:         let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+  839:         {
+  840:             let mut job = lock_shared(&tracked.shared);
+  841:             if job.status.is_terminal() {
+  842:                 return Ok(job_view(&job));
+  843:             }
+  844:             job.waiter_ids.insert(waiter_id);
+  845:         }
+  846:         let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+  847:         let mut cancellation = cancellation.boxed();
+  848:         enum Wake {
+  849:             Settled,
+  850:             Timeout,
+  851:             Cancelled,
+  852:         }
+  853:         let wake = tokio::select! {
+  854:             biased;
+  855:             _ = &mut cancellation => Wake::Cancelled,
+  856:             result = settled_rx.changed() => {
+  857:                 if result.is_ok() { Wake::Settled } else { Wake::Settled }
+  858:             }
+  859:             _ = tokio::time::sleep(duration) => Wake::Timeout,
+  860:         };
+  861:         lock_shared(&tracked.shared).waiter_ids.remove(&waiter_id);
+  862:         match wake {
+  863:             Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+  864:             Wake::Cancelled => Err(JobError::wait_aborted()),
+  865:         }
+  866:     }
+--- lines 1135-1175 ---
+ 1135:             job.exit_code = outcome.exit_code;
+ 1136:             job.result = outcome.result.clone();
+ 1137:             job.finished_at = Some(epoch_ms());
+ 1138:             let settlement_record = SettlementRecord {
+ 1139:                 finished_at: job.finished_at.expect("settlement assigned"),
+ 1140:                 status: outcome.status,
+ 1141:                 cause,
+ 1142:                 producer_reported,
+ 1143:                 detail: job.detail.clone(),
+ 1144:             };
+ 1145:             (job.owner.clone(), settlement_record)
+ 1146:         };
+ 1147:         // The durable settlement sees the terminal record before the ring is
+ 1148:         // reduced; the ring trim is the next synchronous mutation after the
+ 1149:         // append attempt, matching the TypeScript operation order.
+ 1150:         self.record_session_event(tracked, Some(settlement_record));
+ 1151: 
+ 1152:         let (view, owner, awaited) = {
+ 1153:             let mut job = lock_shared(&tracked.shared);
+ 1154:             let trim_to = self
+ 1155:                 .config
+ 1156:                 .settled_retain_bytes
+ 1157:                 .max(job.ring.total.saturating_sub(job.model_cursor));
+ 1158:             job.ring.trim(trim_to);
+ 1159:             let awaited = !job.waiter_ids.is_empty();
+ 1160:             job.waiter_ids.clear();
+ 1161:             (job_view(&job), job.owner.clone().or(owner), awaited)
+ 1162:         };
+ 1163:         let _ = tracked.settled_tx.send(true);
+ 1164:         let owner_for_event = owner.clone();
+ 1165:         self.emit(
+ 1166:             JobEvent::Settled {
+ 1167:                 job: view.clone(),
+ 1168:                 cause,
+ 1169:                 awaited,
+ 1170:             },
+ 1171:             owner_for_event.as_ref(),
+ 1172:         );
+ 1173:         let (id, total) = {
+ 1174:             let job = lock_shared(&tracked.shared);
+ 1175:             (job.id.clone(), job.ring.total)
+
+===== rust/apps/web/src/backend.rs =====
+--- lines 1697-1808 ---
+ 1697: /// Oracle-faithful foreground `bash` tool surface used by the native browser
+ 1698: /// command plane while the legacy JavaScript compatibility lane is migrated.
+ 1699: /// It executes through the real shell and preserves the oracle's model-visible
+ 1700: /// output markers for foreground completion and timeout.
+ 1701: fn bash_result_text(value: &Value) -> String {
+ 1702:     let stream = |key: &str| {
+ 1703:         value
+ 1704:             .get(key)
+ 1705:             .and_then(|stream| stream.get("text"))
+ 1706:             .and_then(Value::as_str)
+ 1707:             .unwrap_or_default()
+ 1708:             .to_owned()
+ 1709:     };
+ 1710:     let mut body = stream("stdout");
+ 1711:     let stderr = stream("stderr");
+ 1712:     if !stderr.is_empty() {
+ 1713:         if !body.is_empty() && !body.ends_with('\n') {
+ 1714:             body.push('\n');
+ 1715:         }
+ 1716:         body.push_str("[stderr]\n");
+ 1717:         body.push_str(&stderr);
+ 1718:     }
+ 1719:     if body.is_empty() {
+ 1720:         body.push_str("(no output)");
+ 1721:     }
+ 1722:     let mut markers = Vec::new();
+ 1723:     if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+ 1724:         markers.push(format!(
+ 1725:             "[timed out after {}ms]",
+ 1726:             value
+ 1727:                 .get("timeoutMs")
+ 1728:                 .and_then(Value::as_f64)
+ 1729:                 .unwrap_or_default()
+ 1730:         ));
+ 1731:     }
+ 1732:     if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+ 1733:         markers.push(format!("[killed by signal: {signal}]"));
+ 1734:     } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+ 1735:         markers.push(format!(
+ 1736:             "[exit code: {}]",
+ 1737:             value
+ 1738:                 .get("exitCode")
+ 1739:                 .and_then(Value::as_i64)
+ 1740:                 .unwrap_or_default()
+ 1741:         ));
+ 1742:     }
+ 1743:     if markers.is_empty() {
+ 1744:         return body;
+ 1745:     }
+ 1746:     if !body.ends_with('\n') {
+ 1747:         body.push('\n');
+ 1748:     }
+ 1749:     body + &markers.join("\n")
+ 1750: }
+ 1751: 
+ 1752: struct BashTempFiles {
+ 1753:     stdout: PathBuf,
+ 1754:     stderr: PathBuf,
+ 1755: }
+ 1756: 
+ 1757: impl BashTempFiles {
+ 1758:     fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+ 1759:         let id = uuid::Uuid::new_v4();
+ 1760:         let root = std::env::temp_dir();
+ 1761:         let files = Self {
+ 1762:             stdout: root.join(format!("dsh-bash-{id}.stdout")),
+ 1763:             stderr: root.join(format!("dsh-bash-{id}.stderr")),
+ 1764:         };
+ 1765:         let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+ 1766:             HarnessError::type_error(format!("bash output file failed: {error}"))
+ 1767:         })?;
+ 1768:         let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+ 1769:             HarnessError::type_error(format!("bash error file failed: {error}"))
+ 1770:         })?;
+ 1771:         Ok((files, stdout, stderr))
+ 1772:     }
+ 1773: 
+ 1774:     fn read_capped(path: &std::path::Path) -> (String, bool) {
+ 1775:         const CAP: usize = 32 * 1024;
+ 1776:         let bytes = std::fs::read(path).unwrap_or_default();
+ 1777:         let truncated = bytes.len() > CAP;
+ 1778:         let start = bytes.len().saturating_sub(CAP);
+ 1779:         (
+ 1780:             String::from_utf8_lossy(&bytes[start..]).into_owned(),
+ 1781:             truncated,
+ 1782:         )
+ 1783:     }
+ 1784: 
+ 1785:     fn stdout(&self) -> (String, bool) {
+ 1786:         Self::read_capped(&self.stdout)
+ 1787:     }
+ 1788:     fn stderr(&self) -> (String, bool) {
+ 1789:         Self::read_capped(&self.stderr)
+ 1790:     }
+ 1791: }
+ 1792: 
+ 1793: impl Drop for BashTempFiles {
+ 1794:     fn drop(&mut self) {
+ 1795:         let _ = std::fs::remove_file(&self.stdout);
+ 1796:         let _ = std::fs::remove_file(&self.stderr);
+ 1797:     }
+ 1798: }
+ 1799: 
+ 1800: type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+ 1801: 
+ 1802: fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+ 1803:     exec.agent
+ 1804:         .as_ref()
+ 1805:         .and_then(|agent| agent.header().cwd)
+ 1806:         .map(PathBuf::from)
+ 1807:         .unwrap_or_else(|| PathBuf::from(fallback))
+ 1808: }
+--- lines 2171-2325 ---
+ 2171: struct NativeBashJobShared {
+ 2172:     child: tokio::sync::Mutex<tokio::process::Child>,
+ 2173:     files: BashTempFiles,
+ 2174:     killed: AtomicU64,
+ 2175: }
+ 2176: 
+ 2177: fn spawn_native_bash_job_process(
+ 2178:     command: &str,
+ 2179:     cwd: &Path,
+ 2180:     files: &BashTempFiles,
+ 2181:     agent_id: Option<String>,
+ 2182: ) -> Result<tokio::process::Child, HarnessError> {
+ 2183:     let stdout = std::fs::File::create(&files.stdout)
+ 2184:         .map_err(|error| HarnessError::type_error(format!("bash output file failed: {error}")))?;
+ 2185:     let stderr = std::fs::File::create(&files.stderr)
+ 2186:         .map_err(|error| HarnessError::type_error(format!("bash error file failed: {error}")))?;
+ 2187:     let mut process = tokio::process::Command::new("/bin/bash");
+ 2188:     process
+ 2189:         .arg("-c")
+ 2190:         .arg(command)
+ 2191:         .current_dir(cwd)
+ 2192:         .stdin(std::process::Stdio::null())
+ 2193:         .stdout(std::process::Stdio::from(stdout))
+ 2194:         .stderr(std::process::Stdio::from(stderr))
+ 2195:         .kill_on_drop(true);
+ 2196:     let ambient_dsh = std::env::vars()
+ 2197:         .map(|(key, _)| key)
+ 2198:         .filter(|key| key.starts_with("DSH_"))
+ 2199:         .collect::<Vec<_>>();
+ 2200:     for key in ambient_dsh {
+ 2201:         process.env_remove(key);
+ 2202:     }
+ 2203:     process
+ 2204:         .env("NO_COLOR", "1")
+ 2205:         .env("TERM", "dumb")
+ 2206:         .env("PAGER", "cat")
+ 2207:         .env("GIT_PAGER", "cat")
+ 2208:         .env("DSH_SHELL", "1");
+ 2209:     if let Some(agent) = agent_id {
+ 2210:         process.env("DSH_SESSION_ID", agent);
+ 2211:     }
+ 2212:     if let Some(home) = std::env::var_os("HOME") {
+ 2213:         process.env("DSH_HOME", home);
+ 2214:     }
+ 2215:     process.spawn().map_err(|error| {
+ 2216:         HarnessError::named(
+ 2217:             "ShellExecutionError",
+ 2218:             format!("failed to spawn bash: {error}"),
+ 2219:             "SPAWN_FAILED",
+ 2220:         )
+ 2221:     })
+ 2222: }
+ 2223: 
+ 2224: fn native_bash_job_output_source(
+ 2225:     path: PathBuf,
+ 2226:     channel: dsh_jobs_jobs_local::units::u039c::JobChannel,
+ 2227: ) -> dsh_jobs_jobs_local::units::u039c::JobOutputSource {
+ 2228:     dsh_jobs_jobs_local::units::u039c::JobOutputSource::new(Some(channel), move |offset| {
+ 2229:         let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+ 2230:         let start = (offset as usize).min(bytes.len());
+ 2231:         let text = String::from_utf8_lossy(&bytes[start..]).into_owned();
+ 2232:         Ok(dsh_jobs_jobs_local::units::u039c::JobSourceRead {
+ 2233:             text,
+ 2234:             next_offset: bytes.len() as u64,
+ 2235:             lossy: false,
+ 2236:             spill_path: None,
+ 2237:         })
+ 2238:     })
+ 2239: }
+ 2240: 
+ 2241: fn start_native_bash_job(
+ 2242:     jobs: Arc<JobsService>,
+ 2243:     command: String,
+ 2244:     cwd: PathBuf,
+ 2245:     exec: &ToolRunContext,
+ 2246: ) -> Result<String, HarnessError> {
+ 2247:     if exec.signal().aborted() {
+ 2248:         return Err(HarnessError::abort(
+ 2249:             "tool call aborted before dispatch",
+ 2250:             "ABORTED_BEFORE_DISPATCH",
+ 2251:         ));
+ 2252:     }
+ 2253:     let (files, _, _) = BashTempFiles::create()?;
+ 2254:     let agent_id = exec
+ 2255:         .agent
+ 2256:         .as_ref()
+ 2257:         .map(|agent| agent.id().as_str().to_owned());
+ 2258:     let child = spawn_native_bash_job_process(&command, &cwd, &files, agent_id)?;
+ 2259:     let shared = Arc::new(NativeBashJobShared {
+ 2260:         child: tokio::sync::Mutex::new(child),
+ 2261:         files,
+ 2262:         killed: AtomicU64::new(0),
+ 2263:     });
+ 2264:     let owner = exec
+ 2265:         .agent
+ 2266:         .as_ref()
+ 2267:         .map(|agent| JobSessionId::from(agent.session().id().as_str()));
+ 2268:     let call_id = exec.call_id.clone();
+ 2269:     let root_call_id = exec.root_call_id.clone();
+ 2270:     let run_shared = shared.clone();
+ 2271:     let mut spec = LocalJobSpec::new("bash", command, move |_handle| {
+ 2272:         let done_shared = run_shared.clone();
+ 2273:         let cancel_shared = run_shared.clone();
+ 2274:         let done = async move {
+ 2275:             let status = {
+ 2276:                 let mut child = done_shared.child.lock().await;
+ 2277:                 child.wait().await
+ 2278:             };
+ 2279:             match status {
+ 2280:                 Ok(status) => {
+ 2281:                     let killed = done_shared.killed.load(Ordering::SeqCst) != 0;
+ 2282:                     let code = status.code();
+ 2283:                     Ok(JobOutcome {
+ 2284:                         status: if killed {
+ 2285:                             JobOutcomeStatus::Killed
+ 2286:                         } else {
+ 2287:                             JobOutcomeStatus::Completed
+ 2288:                         },
+ 2289:                         detail: if killed {
+ 2290:                             Some("killed".to_owned())
+ 2291:                         } else {
+ 2292:                             code.filter(|code| *code != 0)
+ 2293:                                 .map(|code| format!("exit code: {code}"))
+ 2294:                         },
+ 2295:                         exit_code: if killed {
+ 2296:                             None
+ 2297:                         } else {
+ 2298:                             code.map(|code| code as f64)
+ 2299:                         },
+ 2300:                         result: None,
+ 2301:                     })
+ 2302:                 }
+ 2303:                 Err(error) => Ok(JobOutcome {
+ 2304:                     status: if done_shared.killed.load(Ordering::SeqCst) != 0 {
+ 2305:                         JobOutcomeStatus::Killed
+ 2306:                     } else {
+ 2307:                         JobOutcomeStatus::Failed
+ 2308:                     },
+ 2309:                     detail: Some(format!("bash execution failed: {error}")),
+ 2310:                     exit_code: None,
+ 2311:                     result: None,
+ 2312:                 }),
+ 2313:             }
+ 2314:         };
+ 2315:         Ok(JobHooks::new(
+ 2316:             move |_reason| {
+ 2317:                 cancel_shared.killed.store(1, Ordering::SeqCst);
+ 2318:                 if let Ok(mut child) = cancel_shared.child.try_lock() {
+ 2319:                     let _ = child.start_kill();
+ 2320:                 }
+ 2321:                 Ok(())
+ 2322:             },
+ 2323:             done,
+ 2324:         ))
+ 2325:     });
+--- lines 2355-2538 ---
+ 2355: ) -> Result<ToolRegistration, String> {
+ 2356:     let definition = define_tool(DefineToolOptions {
+ 2357:         name: "bash".into(),
+ 2358:         description: "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.".into(),
+ 2359:         parameters: json!({
+ 2360:             "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+ 2361:             "command": {"type":"string","required":true,"description":"The bash command to execute."},
+ 2362:             "timeoutMs": {"type":"number","description":"Timeout in milliseconds. Defaults to 120000 and is capped at 600000."},
+ 2363:             "workdir": {"type":"string","description":"Working directory for the command. Relative paths resolve against the session workspace."},
+ 2364:             "run_in_background": {"type":"boolean","description":"Run this command as a background job and return its job id."}
+ 2365:         }),
+ 2366:         output_schema: json!({"type":"object","additionalProperties":true}),
+ 2367:         render: Arc::new(|_args, value| {
+ 2368:             Ok(vec![ContentBlock::Text {
+ 2369:                 text: bash_result_text(value),
+ 2370:                 extra: Default::default(),
+ 2371:             }])
+ 2372:         }),
+ 2373:         presentation_meta: None,
+ 2374:         defer_loading: None,
+ 2375:         timeout_ms: Some(120_000.0),
+ 2376:         is_concurrency_safe: Some(Arc::new(|_| true)),
+ 2377:         execute: Arc::new({
+ 2378:             let fallback_cwd = fallback_cwd.to_owned();
+ 2379:             move |args, exec| {
+ 2380:             let fallback_cwd = fallback_cwd.clone();
+ 2381:             let jobs = jobs.clone();
+ 2382:             Box::pin(async move {
+ 2383:                 let command = args
+ 2384:                     .get("command")
+ 2385:                     .and_then(Value::as_str)
+ 2386:                     .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+ 2387:                     .to_owned();
+ 2388:                 if args.get("description").and_then(Value::as_str).is_some_and(str::is_empty) {
+ 2389:                     return Err(HarnessError::type_error("bash description must not be empty"));
+ 2390:                 }
+ 2391:                 let timeout_ms = args
+ 2392:                     .get("timeoutMs")
+ 2393:                     .and_then(Value::as_f64)
+ 2394:                     .unwrap_or(120_000.0)
+ 2395:                     .max(1.0)
+ 2396:                     .min(600_000.0);
+ 2397:                 let run_in_background = args.get("run_in_background").and_then(Value::as_bool) == Some(true);
+ 2398:                 if run_in_background && jobs.is_none() {
+ 2399:                     return Err(HarnessError::named(
+ 2400:                         "ToolContextUnavailableError",
+ 2401:                         "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs",
+ 2402:                         "TOOL_CONTEXT_UNAVAILABLE",
+ 2403:                     ));
+ 2404:                 }
+ 2405:                 if exec.signal().aborted() {
+ 2406:                     return Err(HarnessError::abort(
+ 2407:                         "tool call aborted before dispatch",
+ 2408:                         "ABORTED_BEFORE_DISPATCH",
+ 2409:                     ));
+ 2410:                 }
+ 2411:                 let session_cwd = native_tool_cwd(&exec, &fallback_cwd);
+ 2412:                 let cwd = match args.get("workdir").and_then(Value::as_str) {
+ 2413:                     Some(workdir) if Path::new(workdir).is_absolute() => PathBuf::from(workdir),
+ 2414:                     Some(workdir) => session_cwd.join(workdir),
+ 2415:                     None => session_cwd,
+ 2416:                 };
+ 2417:                 if !cwd.is_dir() {
+ 2418:                     return Err(HarnessError::named(
+ 2419:                         "ShellExecutionError",
+ 2420:                         format!("bash workdir does not exist or is not a directory: {}", cwd.display()),
+ 2421:                         "WORKDIR_INVALID",
+ 2422:                     ));
+ 2423:                 }
+ 2424:                 if run_in_background {
+ 2425:                     let job_id = start_native_bash_job(
+ 2426:                         jobs.expect("background jobs checked before dispatch"),
+ 2427:                         command,
+ 2428:                         cwd.clone(),
+ 2429:                         &exec,
+ 2430:                     )?;
+ 2431:                     return Ok(json!({
+ 2432:                         "kind":"background",
+ 2433:                         "jobId":job_id,
+ 2434:                         "cwd":cwd,
+ 2435:                     }));
+ 2436:                 }
+ 2437:                 let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+ 2438:                 let mut process = tokio::process::Command::new("/bin/bash");
+ 2439:                 process
+ 2440:                     .arg("-c")
+ 2441:                     .arg(&command)
+ 2442:                     .current_dir(&cwd)
+ 2443:                     .stdin(std::process::Stdio::null())
+ 2444:                     .stdout(std::process::Stdio::from(stdout_file))
+ 2445:                     .stderr(std::process::Stdio::from(stderr_file))
+ 2446:                     .kill_on_drop(true);
+ 2447:                 let ambient_dsh = std::env::vars()
+ 2448:                     .map(|(key, _)| key)
+ 2449:                     .filter(|key| key.starts_with("DSH_"))
+ 2450:                     .collect::<Vec<_>>();
+ 2451:                 for key in ambient_dsh {
+ 2452:                     process.env_remove(key);
+ 2453:                 }
+ 2454:                 process
+ 2455:                     .env("NO_COLOR", "1")
+ 2456:                     .env("TERM", "dumb")
+ 2457:                     .env("PAGER", "cat")
+ 2458:                     .env("GIT_PAGER", "cat")
+ 2459:                     .env("DSH_SHELL", "1");
+ 2460:                 if let Some(agent) = &exec.agent {
+ 2461:                     process.env("DSH_SESSION_ID", agent.id().as_str());
+ 2462:                 }
+ 2463:                 if let Some(home) = std::env::var_os("HOME") {
+ 2464:                     process.env("DSH_HOME", home);
+ 2465:                 }
+ 2466:                 let mut child = process.spawn().map_err(|error| {
+ 2467:                     HarnessError::named(
+ 2468:                         "ShellExecutionError",
+ 2469:                         format!("failed to spawn bash: {error}"),
+ 2470:                         "SPAWN_FAILED",
+ 2471:                     )
+ 2472:                 })?;
+ 2473:                 enum BashWait {
+ 2474:                     Status(std::io::Result<std::process::ExitStatus>),
+ 2475:                     Aborted,
+ 2476:                     TimedOut,
+ 2477:                 }
+ 2478:                 let signal = exec.signal();
+ 2479:                 let status = match tokio::select! {
+ 2480:                     status = child.wait() => BashWait::Status(status),
+ 2481:                     _ = signal.wait() => BashWait::Aborted,
+ 2482:                     _ = tokio::time::sleep(Duration::from_millis(timeout_ms as u64)) => BashWait::TimedOut,
+ 2483:                 } {
+ 2484:                     BashWait::Status(Ok(status)) => status,
+ 2485:                     BashWait::Status(Err(error)) => {
+ 2486:                         return Err(HarnessError::named(
+ 2487:                             "ShellExecutionError",
+ 2488:                             format!("bash execution failed: {error}"),
+ 2489:                             "EXECUTION_FAILED",
+ 2490:                         ));
+ 2491:                     }
+ 2492:                     BashWait::Aborted => {
+ 2493:                         let _ = child.kill().await;
+ 2494:                         let _ = child.wait().await;
+ 2495:                         return Err(HarnessError::abort(
+ 2496:                             signal.reason().map(|reason| reason.message).unwrap_or_else(|| "tool call aborted".into()),
+ 2497:                             "ABORTED",
+ 2498:                         ));
+ 2499:                     }
+ 2500:                     BashWait::TimedOut => {
+ 2501:                         let _ = child.kill().await;
+ 2502:                         let _ = child.wait().await;
+ 2503:                         return Ok(json!({
+ 2504:                             "kind":"foreground",
+ 2505:                             "cwd":cwd,
+ 2506:                             "exitCode":null,
+ 2507:                             "signal":null,
+ 2508:                             "timedOut":true,
+ 2509:                             "aborted":false,
+ 2510:                             "timeoutMs":timeout_ms,
+ 2511:                             "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2512:                             "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2513:                         }));
+ 2514:                     }
+ 2515:                 };
+ 2516:                 let code = status.code();
+ 2517:                 #[cfg(unix)]
+ 2518:                 let signal = {
+ 2519:                     use std::os::unix::process::ExitStatusExt;
+ 2520:                     status.signal().map(|signal| signal.to_string())
+ 2521:                 };
+ 2522:                 #[cfg(not(unix))]
+ 2523:                 let signal: Option<String> = None;
+ 2524:                 Ok(json!({
+ 2525:                     "kind":"foreground",
+ 2526:                     "cwd":cwd,
+ 2527:                     "exitCode":code,
+ 2528:                     "signal":signal,
+ 2529:                     "timedOut":false,
+ 2530:                     "aborted":false,
+ 2531:                     "timeoutMs":timeout_ms,
+ 2532:                     "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+ 2533:                     "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+ 2534:                 }))
+ 2535:             })
+ 2536:         }}),
+ 2537:         project_content: None,
+ 2538:         finalize_content: None,
+--- lines 2926-3032 ---
+ 2926: struct BrowserJobsRegistryFacadeInner {
+ 2927:     jobs: Arc<JobsService>,
+ 2928:     events: broadcast::Sender<api_jobs::JobRegistryEvent>,
+ 2929:     subscription: dsh_jobs_jobs_local::units::u039c::EventSubscription,
+ 2930: }
+ 2931: 
+ 2932: impl Drop for BrowserJobsRegistryFacadeInner {
+ 2933:     fn drop(&mut self) {
+ 2934:         self.subscription.dispose();
+ 2935:     }
+ 2936: }
+ 2937: 
+ 2938: struct BrowserJobsRegistryFacade {
+ 2939:     inner: Arc<BrowserJobsRegistryFacadeInner>,
+ 2940: }
+ 2941: 
+ 2942: impl BrowserJobsRegistryFacade {
+ 2943:     fn new(jobs: Arc<JobsService>) -> Self {
+ 2944:         let (events, _) = broadcast::channel(256);
+ 2945:         let sender = events.clone();
+ 2946:         let subscription = jobs.registry().subscribe(
+ 2947:             None,
+ 2948:             dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+ 2949:             Arc::new(move |event| {
+ 2950:                 let event = match event {
+ 2951:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
+ 2952:                         api_jobs::JobRegistryEvent::Output {
+ 2953:                             id: id.as_str().to_owned(),
+ 2954:                         }
+ 2955:                     }
+ 2956:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
+ 2957:                         api_jobs::JobRegistryEvent::Removed {
+ 2958:                             job: api_job_view(job),
+ 2959:                         }
+ 2960:                     }
+ 2961:                     dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
+ 2962:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
+ 2963:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
+ 2964:                     | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
+ 2965:                         api_jobs::JobRegistryEvent::Changed {
+ 2966:                             job: api_job_view(job),
+ 2967:                         }
+ 2968:                     }
+ 2969:                 };
+ 2970:                 let _ = sender.send(event);
+ 2971:             }),
+ 2972:         );
+ 2973:         Self {
+ 2974:             inner: Arc::new(BrowserJobsRegistryFacadeInner {
+ 2975:                 jobs,
+ 2976:                 events,
+ 2977:                 subscription,
+ 2978:             }),
+ 2979:         }
+ 2980:     }
+ 2981: }
+ 2982: 
+ 2983: impl api_jobs::JobRegistryFacade for BrowserJobsRegistryFacade {
+ 2984:     fn list(&self, session_id: &str) -> Vec<api_jobs::JobView> {
+ 2985:         self.inner
+ 2986:             .jobs
+ 2987:             .registry()
+ 2988:             .list(Some(&JobSessionId::from(session_id)))
+ 2989:             .into_iter()
+ 2990:             .map(api_job_view)
+ 2991:             .collect()
+ 2992:     }
+ 2993: 
+ 2994:     fn get(&self, id: &str, session_id: Option<&str>) -> Result<api_jobs::JobView, String> {
+ 2995:         self.inner
+ 2996:             .jobs
+ 2997:             .registry()
+ 2998:             .get(
+ 2999:                 &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+ 3000:                 session_id.map(JobSessionId::from).as_ref(),
+ 3001:             )
+ 3002:             .map(api_job_view)
+ 3003:             .map_err(|error| error.message)
+ 3004:     }
+ 3005: 
+ 3006:     fn read_at(
+ 3007:         &self,
+ 3008:         id: &str,
+ 3009:         offset: u64,
+ 3010:         session_id: Option<&str>,
+ 3011:     ) -> Result<api_jobs::JobRingRead, String> {
+ 3012:         self.inner
+ 3013:             .jobs
+ 3014:             .registry()
+ 3015:             .read_at(
+ 3016:                 &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+ 3017:                 offset,
+ 3018:                 session_id.map(JobSessionId::from).as_ref(),
+ 3019:             )
+ 3020:             .map(|read| api_jobs::JobRingRead {
+ 3021:                 chunks: read.chunks.into_iter().map(api_job_chunk).collect(),
+ 3022:                 next: read.next,
+ 3023:                 lossy: read.lossy,
+ 3024:             })
+ 3025:             .map_err(|error| error.message)
+ 3026:     }
+ 3027: 
+ 3028:     fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+ 3029:         self.inner.events.subscribe()
+ 3030:     }
+ 3031: 
+ 3032:     fn kill(&self, session_id: &str, id: &str) -> Result<api_jobs::JobKillValue, String> {
+--- lines 3198-3325 ---
+ 3198:                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+ 3199:             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+ 3200:         };
+ 3201:         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+ 3202:             credentials.provider.clone(),
+ 3203:         ));
+ 3204:         let attachments = crate::command_plane::open_attachment_store(state_root);
+ 3205:         let tool_registry = Arc::new(ToolRegistry::new());
+ 3206:         let jobs_service = Arc::new(
+ 3207:             JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+ 3208:                 .map_err(|error| error.message)?,
+ 3209:         );
+ 3210:         jobs_service.bind_agents();
+ 3211:         let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+ 3212:         let bash_registration =
+ 3213:             register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+ 3214:         let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+ 3215:             &tool_registry,
+ 3216:             jobs_service.clone(),
+ 3217:             dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+ 3218:         )?;
+ 3219:         let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+ 3220:         let legacy_runtime = match &options.legacy_tools {
+ 3221:             Some(tooling) => {
+ 3222:                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+ 3223:             }
+ 3224:             None => None,
+ 3225:         };
+ 3226:         // The session-title plane composes over the same live-agent registry
+ 3227:         // the persistence runtime hands to the session host, so titles
+ 3228:         // generate and stream for every agent the composition activates.
+ 3229:         let title_plane = crate::title_plane::install_title_plane(
+ 3230:             projections.as_ref(),
+ 3231:             runtime.agents(),
+ 3232:             api_key_resolver.clone(),
+ 3233:         )?;
+ 3234:         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+ 3235:             title_plane.service(),
+ 3236:             runtime.agents(),
+ 3237:         ));
+ 3238:         let (services, shared) = crate::command_plane::command_plane_services(
+ 3239:             workspace.clone(),
+ 3240:             projections.clone(),
+ 3241:             settings.clone(),
+ 3242:             api_key_resolver.clone(),
+ 3243:             attachments,
+ 3244:             runtime.clone(),
+ 3245:             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 3246:                 tool_registry,
+ 3247:                 api_key_resolver,
+ 3248:             ),
+ 3249:             crate::command_plane::ComposedModelRoute {
+ 3250:                 provider: default_model.provider.clone(),
+ 3251:                 model: default_model.model.clone(),
+ 3252:             },
+ 3253:             cwd.clone(),
+ 3254:             Some(titles),
+ 3255:         );
+ 3256:         runtime.install_projection_runtime(projections.clone());
+ 3257:         let composition =
+ 3258:             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+ 3259:                 services,
+ 3260:             );
+ 3261:         // The fork-query and upload facades late-bind exactly this one host;
+ 3262:         // composition is fully assembled before any command can execute.
+ 3263:         let _ = shared.host.set(composition.host.clone());
+ 3264:         let agent_host = composition.host.clone();
+ 3265:         let command_port = composition.command_port.clone();
+ 3266:         let command_runtime = Arc::new(CommandRuntime::new());
+ 3267:         let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+ 3268:             agent_host.clone(),
+ 3269:         )?);
+ 3270:         let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+ 3271:             &command_runtime,
+ 3272:             command_context,
+ 3273:         )?;
+ 3274:         let plugin_manager = if options.compose_plugin_manager {
+ 3275:             Some(open_web_plugin_manager(state_root)?)
+ 3276:         } else {
+ 3277:             None
+ 3278:         };
+ 3279:         let backend = Arc::new(Self {
+ 3280:             workspace,
+ 3281:             persistence,
+ 3282:             runtime,
+ 3283:             catalog,
+ 3284:             session_cwds,
+ 3285:             terminals,
+ 3286:             workspace_events,
+ 3287:             session_events,
+ 3288:             control_events,
+ 3289:             workspace_mutations: Mutex::new(()),
+ 3290:             directory_picker,
+ 3291:             documents_directory: options.documents_directory,
+ 3292:             documents_lookup_timeout: options.documents_lookup_timeout,
+ 3293:             projections,
+ 3294:             projection_tokens: SyncMutex::new(HashMap::new()),
+ 3295:             projection_session_ids,
+ 3296:             next_projection_token: AtomicU64::new(1),
+ 3297:             session_create_lock: AsyncMutex::new(()),
+ 3298:             command_serving: SyncMutex::new(None),
+ 3299:             plugin_manager: SyncMutex::new(plugin_manager),
+ 3300:             agent_host,
+ 3301:             command_runtime,
+ 3302:             _command_registrations: command_registrations,
+ 3303:             host_event_broker: Arc::new(SyncMutex::new(None)),
+ 3304:             default_model,
+ 3305:             session_event_objects: SyncMutex::new(HashMap::new()),
+ 3306:             account,
+ 3307:             settings,
+ 3308:             shortcuts,
+ 3309:             credentials,
+ 3310:             home,
+ 3311:             cwd,
+ 3312:             _builtin_tool_registrations: {
+ 3313:                 let mut registrations = vec![bash_registration];
+ 3314:                 registrations.extend(job_tool_registrations);
+ 3315:                 registrations.extend(file_registrations);
+ 3316:                 registrations
+ 3317:             },
+ 3318:             _jobs_service: jobs_service,
+ 3319:             _jobs_controller: jobs_controller,
+ 3320:             file_uploads: shared.uploads.clone(),
+ 3321:             upload_agents: shared.upload_agents.clone(),
+ 3322:             session_agents: composition.agents.clone(),
+ 3323:             _legacy_runtime: legacy_runtime,
+ 3324:             _title_plane: title_plane,
+ 3325:         });

@@ -1,0 +1,45 @@
+--- rust/crates/boot/app-boot/src/units/u093a/factories.rs:767-778 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   767	    async fn apply(&self, ctx: &Context) -> Result<()> {
+   768	        let connection =
+   769	            dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
+   770	        ctx.provide("connection", connection.clone())?;
+   771	        ctx.provide("connection.authentication", connection.authentication())?;
+   772	        if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+   773	        {
+   774	            let guard = connection.install_webserver_admission(&webserver);
+   775	            ctx.effect(move || async move {
+   776	                guard.dispose();
+   777	            })?;
+   778	        }
+--- rust/crates/boot/app-boot/src/units/u093a/factories.rs:1702-1705 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+  1702	    registry.register_default(
+  1703	        "@deepseek-ai/dsh-host-authentication-token",
+  1704	        Arc::new(authentication_token::AuthenticationTokenFactory::new()),
+  1705	    );
+
+--- rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:184-208 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   184	/// Apply the plugin body against the narrow connection seam.
+   185	///
+   186	/// Ordering matches the TypeScript body: read the in-memory secret once, create the
+   187	/// owner Peer once, then append the authentication provider. If registration fails,
+   188	/// the partially created Peer is torn down before the activation error is returned.
+   189	pub fn apply(
+   190	    connection: &dyn DesktopConnection,
+   191	    config: Config,
+   192	) -> Result<DesktopAuthenticationHandle, DesktopAuthenticationError> {
+   193	    let expected = super::types::node_ascii_buffer(&config.read_secret());
+   194	    let peer = connection.create_peer(CreatePeerOptions::OWNER)?;
+   195	    let provider = Arc::new(DesktopAuthenticationProvider::new(expected, peer.clone()));
+   196	    let unregister = match connection.register_authentication_provider(provider.clone()) {
+   197	        Ok(unregister) => unregister,
+   198	        Err(error) => {
+   199	            peer.dispose();
+   200	            return Err(error);
+   201	        }
+   202	    };
+   203	    Ok(DesktopAuthenticationHandle {
+   204	        provider,
+   205	        peer,
+   206	        unregister: Mutex::new(Some(unregister)),
+   207	    })
+   208	}

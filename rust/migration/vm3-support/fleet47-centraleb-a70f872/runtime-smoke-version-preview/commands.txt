@@ -1,0 +1,25 @@
+# Exact command families used by lane runtime-smoke-version-preview (fleet47)
+# All Rust source inspection used exact commit a70f8725f89a66a9ba425bb05e98adaf4003fe28 via git show.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/runtime-smoke-version-preview
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e a70f8725f89a66a9ba425bb05e98adaf4003fe28^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/config.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/cli/src/units/u019a/args.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/runtime-smoke-version-preview/run_validation.py
+
+# run_validation.py internally performs these serialized runtime operations:
+#   os.mkdir('/tmp/dsh47-runtime-lock') and writes owner/pid inside
+#   /Users/devin/dsh-fleet47-runtime/dsh --version
+#   /Users/devin/dsh-fleet47-runtime/dsh-gpui with lane-private DSH_* state under /tmp/dsh47-runtime-smoke-version-preview
+#   swiftc find-window.swift -o /tmp/dsh47-rsvp-find-window (helper removed afterward)
+#   /usr/sbin/screencapture for the pid-owned dsh-gpui window
+#   System Events/CGEvent Escape, backdrop click, Tab, Enter, estimated Continue click, composer typing probe
+#   kill process group, remove /tmp/dsh47-runtime-smoke-version-preview, remove /tmp/dsh47-runtime-lock

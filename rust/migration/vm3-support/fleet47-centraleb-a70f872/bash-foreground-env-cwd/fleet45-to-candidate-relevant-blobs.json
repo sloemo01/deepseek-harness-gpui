@@ -1,0 +1,56 @@
+[
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "fleet45_blob": "8954b724e4107eb0606ca182ac90b53d05fdd3c1",
+    "candidate_blob": "8954b724e4107eb0606ca182ac90b53d05fdd3c1",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+    "fleet45_blob": "84ce09db5fc945a2b1f76dc2b488202d5a201e1b",
+    "candidate_blob": "84ce09db5fc945a2b1f76dc2b488202d5a201e1b",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+    "fleet45_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+    "candidate_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/crates/shell/bash-local/src/units/u110b/process.rs",
+    "fleet45_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+    "candidate_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+    "fleet45_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+    "candidate_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs",
+    "fleet45_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+    "candidate_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/apps/dsh/src/runtime_boot.rs",
+    "fleet45_blob": "f5565170b968880cb514b41ec9de05bff953453f",
+    "candidate_blob": "979adc75780fd86c70c2fc66302c6e387acc1194",
+    "byte_identical": false
+  },
+  {
+    "path": "rust/crates/boot/app-boot/src/units/u093b/profile_context.rs",
+    "fleet45_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+    "candidate_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+    "byte_identical": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+    "candidate_blob": "abf5b9127f0a0e03b92e81be05c24095d328145a",
+    "byte_identical": false
+  }
+]

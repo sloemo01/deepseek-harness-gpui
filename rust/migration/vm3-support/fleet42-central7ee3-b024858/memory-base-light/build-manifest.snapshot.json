@@ -1,0 +1,18 @@
+{
+  "binaries": {
+    "dsh": {
+      "mtime": "2026-11-29T04:45:21.416554+00:00",
+      "sha256": "533f4859f22ba7a955ec58e102970d9f13d4808da4fc8f082356d0aad3d70e76",
+      "size": 59590240
+    },
+    "dsh-gpui": {
+      "mtime": "2026-11-29T04:45:21.531833+00:00",
+      "sha256": "886330ae2d4dcca74d11f603db4fa8ff2618810a13637ea2a1d52e1f0a255e95",
+      "size": 54903120
+    }
+  },
+  "built_at": "2026-11-29T04:45:21.721096+00:00",
+  "candidate_commit": "b024858aee29f794a675b88dd5b05c44c17287db",
+  "central_commit": "7ee3c571dd016ae932b97397387422c408c6ec9a",
+  "validation_head": "b024858aee29f794a675b88dd5b05c44c17287db"
+}

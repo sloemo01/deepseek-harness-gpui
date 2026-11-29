@@ -1,0 +1,220 @@
+{
+  "activeSessionId": "picker-blank-session",
+  "events": [
+    {
+      "runId": "2d0f7fcd-a5b8-48e3-8bb8-52d540b3572e",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:51127"
+    }
+  ],
+  "rpc": {
+    "session/create-alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "picker-blank-session"
+        }
+      },
+      "rpcId": "seed-session-alpha",
+      "type": "server-response"
+    },
+    "workspace/create-alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.582Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Alpha",
+            "sessionIds": [],
+            "title": "Alpha",
+            "updatedAt": "2026-11-29T04:50:46.582Z",
+            "workspaceId": "0205181b-7419-4031-850e-c50dacfbdc89"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-alpha",
+      "type": "server-response"
+    },
+    "workspace/create-beta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.600Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Beta",
+            "sessionIds": [],
+            "title": "Beta",
+            "updatedAt": "2026-11-29T04:50:46.600Z",
+            "workspaceId": "0270e4ab-8e4f-402a-9cbc-ffb30b56b2a4"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-beta",
+      "type": "server-response"
+    },
+    "workspace/create-delta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.620Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Delta",
+            "sessionIds": [],
+            "title": "Delta",
+            "updatedAt": "2026-11-29T04:50:46.620Z",
+            "workspaceId": "3f8dfb30-5336-43c2-b922-a0de67adb0f5"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-delta",
+      "type": "server-response"
+    },
+    "workspace/create-epsilon": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.630Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Epsilon",
+            "sessionIds": [],
+            "title": "Epsilon",
+            "updatedAt": "2026-11-29T04:50:46.630Z",
+            "workspaceId": "fca8b689-a700-416f-a519-2f9109f650cb"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-epsilon",
+      "type": "server-response"
+    },
+    "workspace/create-gamma": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.610Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Gamma",
+            "sessionIds": [],
+            "title": "Gamma",
+            "updatedAt": "2026-11-29T04:50:46.610Z",
+            "workspaceId": "83253248-2897-4e5b-b622-a2b95e9123c2"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-gamma",
+      "type": "server-response"
+    },
+    "workspace/create-one-shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.662Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/one/a/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T04:50:46.662Z",
+            "workspaceId": "dc384250-b72f-4471-8428-6ff85cfe71df"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-one-shared",
+      "type": "server-response"
+    },
+    "workspace/create-two-shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.673Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/two/a/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T04:50:46.673Z",
+            "workspaceId": "af948d4f-c8b1-4e26-ac61-5c3f3aa8dc8a"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-two-shared",
+      "type": "server-response"
+    },
+    "workspace/create-zeta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T04:50:46.643Z",
+            "path": "/private/tmp/dsh42-picker-seed/workspaces/Zeta",
+            "sessionIds": [],
+            "title": "Zeta",
+            "updatedAt": "2026-11-29T04:50:46.643Z",
+            "workspaceId": "07883628-9640-4e26-950a-626088b48a7b"
+          }
+        }
+      },
+      "rpcId": "seed-workspace-zeta",
+      "type": "server-response"
+    }
+  },
+  "url": "http://127.0.0.1:51127",
+  "workspaces": [
+    {
+      "key": "alpha",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Alpha",
+      "title": "Alpha",
+      "workspaceId": "0205181b-7419-4031-850e-c50dacfbdc89"
+    },
+    {
+      "key": "beta",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Beta",
+      "title": "Beta",
+      "workspaceId": "0270e4ab-8e4f-402a-9cbc-ffb30b56b2a4"
+    },
+    {
+      "key": "gamma",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Gamma",
+      "title": "Gamma",
+      "workspaceId": "83253248-2897-4e5b-b622-a2b95e9123c2"
+    },
+    {
+      "key": "delta",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Delta",
+      "title": "Delta",
+      "workspaceId": "3f8dfb30-5336-43c2-b922-a0de67adb0f5"
+    },
+    {
+      "key": "epsilon",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Epsilon",
+      "title": "Epsilon",
+      "workspaceId": "fca8b689-a700-416f-a519-2f9109f650cb"
+    },
+    {
+      "key": "zeta",
+      "path": "/tmp/dsh42-picker-seed/workspaces/Zeta",
+      "title": "Zeta",
+      "workspaceId": "07883628-9640-4e26-950a-626088b48a7b"
+    },
+    {
+      "key": "one-shared",
+      "path": "/tmp/dsh42-picker-seed/workspaces/one/a/Shared",
+      "title": "Shared",
+      "workspaceId": "dc384250-b72f-4471-8428-6ff85cfe71df"
+    },
+    {
+      "key": "two-shared",
+      "path": "/tmp/dsh42-picker-seed/workspaces/two/a/Shared",
+      "title": "Shared",
+      "workspaceId": "af948d4f-c8b1-4e26-ac61-5c3f3aa8dc8a"
+    }
+  ]
+}

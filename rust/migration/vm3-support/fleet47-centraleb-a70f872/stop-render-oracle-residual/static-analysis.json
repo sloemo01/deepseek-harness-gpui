@@ -1,0 +1,132 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "started_at": "2026-11-29T06:58:51Z",
+  "completed_at": "2026-11-29T06:58:51Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_subject": "a70f8725f89a66a9ba425bb05e98adaf4003fe28 2026-11-28T22:45:02-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation",
+  "fleet45_commit_compared": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet45_subject": "94dca89161d346718661593dcac0d0b06be36273 2026-11-28T21:51:08-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": [
+    {
+      "id": "glyph-oracle-rect",
+      "result": "pass",
+      "detail": "oracle exact rect prefix occurrences=2; expected one in independent stop and one in primary stop"
+    },
+    {
+      "id": "glyph-candidate-consumer",
+      "result": "fail",
+      "detail": "candidate stop-fill consumers=2, composer-stop-exact consumers in input_bar=0; stop-fill SVG=<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path d=\"M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z\" fill=\"currentColor\"></path></svg>"
+    },
+    {
+      "id": "glyph-exact-registered-unused",
+      "result": "info",
+      "detail": "composer-stop-exact registered=True; registration contains exact oracle geometry but input_bar does not consume it"
+    },
+    {
+      "id": "primary-stops-derivation",
+      "result": "pass",
+      "detail": "running && no subagent && !sending && (empty || blocked) mechanically matches modulo Rust fact encoding"
+    },
+    {
+      "id": "interruptible-derivation",
+      "result": "pass",
+      "detail": "running && (continuable || (sending && no subagent)) mechanically matches modulo Rust fact encoding"
+    },
+    {
+      "id": "primary-disabled-stop-action-equivalence",
+      "result": "pass-with-caveat",
+      "detail": "Symbolic expressions differ, but oracle stopAction===undefined is cancelDenied for every visible Session-backed stop state because apply.ts always injects stop when sessionId exists and omits it only without a Session. The real access defect is hardwired denial facts."
+    },
+    {
+      "id": "access-denial-wiring",
+      "result": "fail",
+      "detail": "main.rs hardcodes prompt_denied=false and cancel_denied=false while wiring only fileUploads/upload; exact session/prompt present=False, exact session/cancel present=False, remote_access_state.resource calls=0; resource-scoped access API exists=True"
+    },
+    {
+      "id": "tooltip-stopkeys",
+      "result": "fail",
+      "detail": "oracle passes stopKeys to both stop tooltips and Tooltip renders ShortcutKeys plus joined aria-label; candidate ComposerTooltip is a single label SharedString with no keys parameter"
+    },
+    {
+      "id": "button-keyboard-aria-semantics",
+      "result": "fail",
+      "detail": "candidate circular controls are Stateful Div click targets; focus/key/aria term hits in shared+consumer region={'.track_focus': False, '.on_key_down': False, 'KeyDownEvent': False, 'aria-label': False, 'aria-busy': False, 'focus_handle': False}; hidden label present=True. Oracle uses native button type=button, aria-label, aria-busy, Enter/Space semantics."
+    },
+    {
+      "id": "mouse-down-and-click-stop-wiring",
+      "result": "pass",
+      "detail": "mouse_down_stop=True; click_stop=True"
+    },
+    {
+      "id": "fleet45-blob-identity",
+      "result": "info",
+      "detail": "blob equality fleet45->fleet47: input_bar=True, icons=True, main=False, remote_access=True; relevant main diff hits=[]"
+    }
+  ],
+  "line_refs": {
+    "candidate_primary_stops": 179,
+    "candidate_interruptible": 196,
+    "candidate_show_primary": 241,
+    "candidate_composer_tooltip": 576,
+    "candidate_circular_button": 744,
+    "candidate_independent_stop_icon": 1203,
+    "candidate_primary_stop_icon": 1217,
+    "candidate_hardcoded_prompt": 19198,
+    "candidate_hardcoded_cancel": 19199,
+    "candidate_upload_access": 12192,
+    "candidate_resource_api": 560,
+    "icons_stop_fill": 337,
+    "icons_exact_stop": 785,
+    "oracle_access": 63,
+    "oracle_primary_stops": 376,
+    "oracle_interruptible": 383,
+    "oracle_independent_rect": 559,
+    "oracle_primary_rect": 578
+  },
+  "blob_hashes": {
+    "fleet45": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "candidate": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "rust/crates/ui-prelude/src/generated/icons.rs": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "rust/apps/dsh-gpui/src/main.rs": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "same": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": true,
+      "rust/crates/ui-prelude/src/generated/icons.rs": true,
+      "rust/apps/dsh-gpui/src/main.rs": false,
+      "rust/crates/api/remote-access/src/units/u009a/mod.rs": true
+    }
+  },
+  "raw_facts": {
+    "oracle_rect_count": 2,
+    "candidate_stop_fill_consumers": 2,
+    "candidate_exact_glyph_consumers": 0,
+    "exact_glyph_registered": true,
+    "candidate_tooltip_single_label": true,
+    "candidate_tooltip_has_keys": false,
+    "button_region_term_hits": {
+      ".track_focus": false,
+      ".on_key_down": false,
+      "KeyDownEvent": false,
+      "aria-label": false,
+      "aria-busy": false,
+      "focus_handle": false
+    },
+    "hidden_label": true,
+    "hardcoded_prompt_denied_false": true,
+    "hardcoded_cancel_denied_false": true,
+    "upload_access_wired": true,
+    "session_prompt_access_wired": false,
+    "session_cancel_access_wired": false,
+    "resource_calls_in_main": 0,
+    "remote_access_resource_api": true,
+    "relevant_main_diff_hits_since_fleet45": []
+  }
+}

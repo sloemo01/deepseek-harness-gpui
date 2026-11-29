@@ -1,0 +1,309 @@
+===== oracle attach finally cleanup: packages/api/terminal-controller/src/terminal.ts:93-121 =====
+93:   async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+94:     signal.throwIfAborted()
+95:     const follower = new TerminalFollower(this.maxBufferedBytes)
+96:     const baseline = await this.enqueue(() => {
+97:       signal.throwIfAborted()
+98:       this.controller = follower
+99:       this.broadcastState()
+100:       const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+101:       this.followers.add(follower)
+102:       return snapshot
+103:     })
+104:     const uplink = input[Symbol.asyncIterator]()
+105:     const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+106:       follower.fail(error instanceof Error ? error : new Error(String(error)))
+107:     })
+108:     try {
+109:       yield baseline
+110:       yield* follower.read(signal)
+111:     } finally {
+112:       this.followers.delete(follower)
+113:       follower.close()
+114:       if (this.controller === follower) {
+115:         this.controller = undefined
+116:         this.broadcastState()
+117:       }
+118:       // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+119:       await uplink.return?.()
+120:       await commands
+121:     }
+
+===== oracle list/create/openForAgent: packages/api/terminal-controller/src/index.ts:178-243 =====
+178:   @Remote
+179:   list(sessionId: SessionId): WebTerminalInfo[] {
+180:     const owner = this.owners.get(sessionId)
+181:     if (owner === undefined) return []
+182:     return [...owner.terminals.values(), ...owner.allocations.values()].map(terminal => terminal.info)
+183:   }
+184: 
+185:   /**
+186:    * Allocate a user shell once for a caller-generated identity, without Agent sandbox or approval restrictions.
+187:    * @param agent - Session owner supplied by the Gateway.
+188:    * @param request - initial dimensions and idempotency identity.
+189:    * @param signal - allocation cancellation; committed terminals survive disconnection.
+190:    * @returns the existing or newly committed terminal.
+191:    */
+192:   @Remote
+193:   async create(agent: Agent, request: TerminalCreateRequest, signal: AbortSignal): Promise<WebTerminalInfo> {
+194:     this.lifetime.signal.throwIfAborted()
+195:     if (!/^[\w-]{1,128}$/u.test(request.id)) throw new Error('Invalid terminal identity')
+196:     this.dimensions(request.cols, request.rows)
+197:     const owner = this.owner(agent)
+198:     owner.lifetime.signal.throwIfAborted()
+199:     this.requireOpen(owner, request.id)
+200:     const existing = owner.terminals.get(request.id)
+201:     if (existing !== undefined) return existing.info
+202:     const pending = owner.pending.get(request.id)
+203:     if (pending !== undefined) {
+204:       const terminal = await pending
+205:       this.requireOpen(owner, request.id)
+206:       return terminal.info
+207:     }
+208:     this.requireCapacity(owner)
+209:     return (await this.allocate(agent, owner, request.id, launchSignal => this.userLaunch(agent, request, launchSignal), signal)).info
+210:   }
+211: 
+212:   /**
+213:    * Open a terminal for the Session's Agent under a caller-resolved sandbox policy; it appears in every
+214:    * window that watches the Session and passes to the person on the person's first typed input.
+215:    * @param agent - Session owner whose Agent requests the terminal.
+216:    * @param request - title, directory, dimensions, sandbox policy and shell preference.
+217:    * @param signal - allocation cancellation; a committed terminal outlives it.
+218:    * @returns the Agent's handle for the committed terminal.
+219:    * @throws RemoteError `terminal/limit-reached` when the Session or Agent terminal limit is reached.
+220:    * @throws Error when the title is blank or longer than 120 characters.
+221:    */
+222:   async openForAgent(agent: Agent, request: AgentTerminalRequest, signal: AbortSignal): Promise<AgentTerminal> {
+223:     this.lifetime.signal.throwIfAborted()
+224:     const title = terminalTitle(request.title)
+225:     this.dimensions(request.cols, request.rows)
+226:     const owner = this.owner(agent)
+227:     owner.lifetime.signal.throwIfAborted()
+228:     this.requireCapacity(owner)
+229:     const controlled = new Set(owner.agentPending)
+230:     for (const { info } of [...owner.terminals.values(), ...owner.allocations.values()]) {
+231:       if (info.origin === 'agent' && info.control === 'agent' && info.state === 'running') controlled.add(info.id)
+232:     }
+233:     if (controlled.size >= this.config.maxAgentTerminals) throw new RemoteError('terminal/limit-reached', 'Session Agent terminal limit reached', { limit: this.config.maxAgentTerminals })
+234:     const id = randomUUID() as WebTerminalId
+235:     owner.agentPending.add(id)
+236:     try {
+237:       const launch = { ...request, title }
+238:       const terminal = await this.allocate(agent, owner, id, launchSignal => this.agentLaunch(agent, id, launch, launchSignal), signal)
+239:       return new AgentTerminalHandle(terminal, () => this.close(agent, id))
+240:     } finally {
+241:       owner.agentPending.delete(id)
+242:     }
+243:   }
+
+===== oracle capacity/allocate: packages/api/terminal-controller/src/index.ts:409-432 =====
+409:   private requireCapacity(owner: OwnedSession): void {
+410:     if (new Set([...owner.terminals.keys(), ...owner.pending.keys(), ...owner.allocations.keys()]).size >= this.config.maxTerminals) throw new RemoteError('terminal/limit-reached', 'Session terminal limit reached', { limit: this.config.maxTerminals })
+411:   }
+412: 
+413:   private async allocate(
+414:     agent: Agent, owner: OwnedSession, id: WebTerminalId, prepare: (signal: AbortSignal) => Promise<TerminalLaunch>, signal: AbortSignal,
+415:   ): Promise<BrowserTerminal> {
+416:     const allocation = this.spawn(agent, owner, id, prepare, AbortSignal.any([signal, this.lifetime.signal, owner.lifetime.signal]))
+417:     owner.pending.set(id, allocation)
+418:     try {
+419:       const terminal = await allocation
+420:       owner.terminals.set(id, terminal)
+421:       owner.allocations.delete(id)
+422:       terminal.monitor(this.config, () => { owner.closedIds.add(id) }, () => {
+423:         owner.terminals.delete(id)
+424:         this.changed(agent.id)
+425:       }, (error) => { this.ctx.logger.error('Browser terminal cleanup failed', error) })
+426:       terminal.setStateListener(() => { this.changed(agent.id) })
+427:       this.changed(agent.id)
+428:       this.requireOpen(owner, id)
+429:       return terminal
+430:     } finally {
+431:       owner.pending.delete(id)
+432:     }
+
+===== oracle model mount/refresh/create: packages/api/terminal-controller/src/client/model.ts:108-169 =====
+108:   mount(): () => void {
+109:     this.mounted = true
+110:     const state = this.state.getSnapshot()
+111:     if (state.phase === 'idle') void this.refresh()
+112:     else if (state.info !== undefined && state.phase !== 'failed' && state.phase !== 'closed') this.connect()
+113:     return () => {
+114:       this.mounted = false
+115:       this.detach()
+116:     }
+117:   }
+118: 
+119:   /**
+120:    * Start or explicitly retry this tab, sharing Session discovery with other views.
+121:    * New identities allocate directly; confirmed or restored terminals cannot be replaced.
+122:    * @returns after environment lookup and creation or recovery settle.
+123:    */
+124:   refresh(): Promise<void> {
+125:     if (this.creation !== undefined) return this.creation
+126:     if (this.loading !== undefined) return this.loading
+127:     if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+128:     const retry = this.state.getSnapshot().phase !== 'idle'
+129:     this.patch({ phase: 'loading', error: undefined, issue: undefined })
+130:     this.loading = (async () => {
+131:       const [environment, available] = await Promise.all([
+132:         this.remote.environment(this.sessionId, this.lifetime.signal),
+133:         this.createWhenMissing ? undefined : this.inventory.read(retry),
+134:       ])
+135:       if (this.stopped()) return
+136:       this.patch({ environment: valueOf(environment) })
+137:       const info = available?.get(this.id)
+138:       if (info !== undefined) this.adopt(info)
+139:       else if (this.createWhenMissing) {
+140:         let path = this.shellPath
+141:         if (path === undefined) {
+142:           const shells = valueOf(await this.remote.shells(this.sessionId, this.lifetime.signal))
+143:           const previous = preferredShell()
+144:           path = shells.find(shell => shell.path === previous)?.path ?? shells[0]?.path
+145:         }
+146:         if (this.stopped()) return
+147:         if (path !== undefined) rememberShell(path)
+148:         await this.create(valueOf(environment), path)
+149:       }
+150:       else throw new TerminalViewError('missingTerminal')
+151:     })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.loading = undefined })
+152:     return this.loading
+153:   }
+154: 
+155:   private stopped(): boolean { return this.lifetime.signal.aborted || this.closing !== undefined }
+156: 
+157:   private async create(environment: TerminalEnvironment, shellPath?: string): Promise<void> {
+158:     this.patch({ phase: 'creating', error: undefined, issue: undefined })
+159:     this.creation = (async () => {
+160:       const info = valueOf(await this.remote.create(this.sessionId, {
+161:         id: this.id, ...shellPath === undefined ? {} : { shellPath },
+162:         cols: Math.min(80, environment.maxCols), rows: Math.min(24, environment.maxRows),
+163:       }, this.lifetime.signal))
+164:       if (!this.lifetime.signal.aborted) {
+165:         this.inventory.update(info)
+166:         this.adopt(info)
+167:       }
+168:     })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.creation = undefined })
+169:     await this.creation
+
+===== oracle model close/dispose/detach: packages/api/terminal-controller/src/client/model.ts:308-343 =====
+308:   close(): Promise<void> {
+309:     if (this.closing !== undefined) return this.closing
+310:     this.patch({ phase: 'closing', writable: false, error: undefined, issue: undefined })
+311:     this.detach()
+312:     this.closing = (async () => {
+313:       // Even a refused or lost creation response may leave an allocation to close.
+314:       await this.creation
+315:       valueOf(await this.remote.close(this.sessionId, this.id))
+316:       this.inventory.remove(this.id)
+317:       this.detach()
+318:       this.patch({ phase: 'closed', writable: false })
+319:     })().catch((error: unknown) => { this.closing = undefined; this.fail(error); throw error })
+320:     return this.closing
+321:   }
+322: 
+323:   /**
+324:    * Stop Client work on plugin unload without closing Host terminals.
+325:    * @returns after active and previously detached stream iterators have closed.
+326:    */
+327:   async dispose(): Promise<void> {
+328:     this.mounted = false
+329:     this.lifetime.abort()
+330:     this.detach()
+331:     await Promise.all(this.detaching)
+332:   }
+333: 
+334:   private detach(): void {
+335:     const previous = this.stream
+336:     this.stream = undefined
+337:     this.attachment = undefined
+338:     this.pendingRender?.resolve()
+339:     this.pendingRender = undefined
+340:     if (previous !== undefined) {
+341:       const cleanup = previous.dispose().finally(() => { this.detaching.delete(cleanup) })
+342:       this.detaching.add(cleanup)
+343:     }
+
+===== oracle sidebar body new/missing/status: packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-69 =====
+31:   const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+32:     icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+33:     onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+34:     {t('new')}
+35:   </Button>
+36:   if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+37:     <div className={css.empty}>
+38:       <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+39:         <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+40:         <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+41:       </svg>
+42:       <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+43:       {newTerminal}
+44:     </div>
+45:   </section>
+46:   const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+47:   let status: string | undefined
+48:   if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+49:   else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+50:   else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+51:   else if (state.info?.state === 'failed') status = t('unavailable')
+52:   else if (state.phase === 'closed') status = t('closed')
+53:   const ended = state.info?.state === 'exited' || state.phase === 'closed'
+54:   const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+55:   const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+56:   return (
+57:     <section className={css.root} data-sidebar-terminal>
+58:       {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+59:         {status}
+60:         {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('control')}</Button></>}
+61:         {retry && (state.info === undefined
+62:           ? <Button variant="outline" size="sm" onClick={() => { void model.refresh() }}>{t(state.phase === 'disconnected' ? 'reconnect' : 'retry')}</Button>
+63:           : <Button variant="outline" size="sm" onClick={() => { model.connect() }}>{t('reconnect')}</Button>)}
+64:         {ended && newTerminal}
+65:       </div>}
+66:       {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} />}
+67:       {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+68:     </section>
+69:   )
+
+===== oracle xterm construction/input: packages/client/ui-sidebar-terminal/src/client/terminal.tsx:102-121 =====
+102:     const xterm = new Terminal({
+103:       minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,
+104:       scrollback: current.current.state.environment?.scrollback ?? 0,
+105:     })
+106:     const addon = new FitAddon()
+107:     xterm.loadAddon(addon)
+108:     xterm.open(node)
+109:     const palette = new TerminalTheme(xterm)
+110:     colors.current = palette
+111:     const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)
+112:     xterm.textarea?.setAttribute('aria-label', label)
+113:     terminal.current = xterm
+114:     fit.current = addon
+115:     lastRevision.current = 0
+116:     let gestureAt = Number.NEGATIVE_INFINITY
+117:     const gesture = (): void => { gestureAt = performance.now() }
+118:     for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+119:     const input = xterm.onData((data) => {
+120:       model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+121:     })
+
+===== oracle sidebar close and roster cleanup: packages/client/ui-sidebar-terminal/src/client/index.ts:76-78 =====
+76:   ctx.effect(() => ctx.sidebarRight.registerCloseHandler('terminal', (sessionId, tab) => {
+77:     ctx.webTerminals.close(sessionId, tab.id, tab.contentId, terminalId(sessionId, tab.id))
+78:   }), 'ui-sidebar-terminal.close')
+
+===== oracle agent roster cleanup: packages/client/ui-sidebar-terminal/src/client/index.ts:113-125 =====
+113:   // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent
+114:   // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it.
+115:   const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()
+116:   const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {
+117:     const listed = new Set(terminals.map(info => info.id))
+118:     const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))
+119:     const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')
+120:     agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))
+121:     if (ended.size === 0) return
+122:     for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {
+123:       const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined
+124:       if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)
+125:     }

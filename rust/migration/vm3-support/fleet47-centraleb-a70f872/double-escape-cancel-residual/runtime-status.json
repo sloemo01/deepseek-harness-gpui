@@ -1,0 +1,32 @@
+{
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_verified": true,
+  "binary_verified_at": "2026-11-29T06:57:36.120015Z",
+  "launch_time": null,
+  "lock_acquired": false,
+  "lock_path": "/tmp/dsh47-runtime-lock",
+  "note": "The mandatory mkdir lock remained owned by other lanes. This lane never stole or removed another owner, never acquired the lock, and never launched dsh/dsh-gpui. Static exact-source evidence is independently decisive for all reported defects.",
+  "observed_lock_owners": [
+    "lane=memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z",
+    "lane=sync-session-multiclient-residual pid=37273 acquired=2026-11-29T07:00:12Z",
+    "lane=stop-click-cancel-residual pid=34942 acquired_at=2026-11-29T07:00:40.655651Z",
+    "lane=prompt-error-cancel-surface pid=69105 acquired_at=2026-11-29T07:01:16.849045Z",
+    "owner unreadable",
+    "lane=commands-catalog-residual pid=42787 acquired_at=2026-11-29T07:01:47Z",
+    "lane=settings-chat-effects-popovers pid=7957 acquired=2026-11-29T07:01:49Z",
+    "lane=runtime-smoke-version-preview pid=40262 acquired=2026-11-29T07:02:10.203623Z",
+    "lane=workspace-relaunch-autoselect pid=25534 acquired=2026-11-29T07:02:22.683940Z",
+    "lane=bash-foreground-env-cwd acquired=2026-11-29T07:02:38.760755Z pid=28157",
+    "lane=composer-submit-draft-paste pid=95120 acquired=2026-11-29T07:02:50.350279Z",
+    "lane=attachment-picker-chips pid=35238 acquired=2026-11-29T07:03:04.777333Z",
+    "lane=right-sidebar-start-cards-residual pid=41403 acquired=2026-11-29T07:03:27Z",
+    "lane=workspace-relaunch-autoselect pid=45150 acquired=2026-11-29T07:04:14.774836Z",
+    "lane=memory-payload-node-attribution pid=47790 acquired=2026-11-29T07:04:31Z"
+  ],
+  "process_launched": false,
+  "runtime_driver_started_at": "2026-11-29T06:57:36.063359Z",
+  "runtime_driver_terminated_before_lock_at": "2026-11-29T07:06:20.797502Z",
+  "runtime_status": "blocked_lock_contention",
+  "screenshot_time": null,
+  "temp_state_present": false
+}

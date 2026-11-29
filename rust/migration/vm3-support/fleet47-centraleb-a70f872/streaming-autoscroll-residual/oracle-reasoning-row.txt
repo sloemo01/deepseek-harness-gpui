@@ -1,0 +1,14 @@
+    60	  const { text, hidden } = useMemo(() => {
+    61	    const text = reasoningText(rawText)
+    62	    return { text, hidden: text !== rawText && text.trim() === '' }
+    63	  }, [rawText])
+    64	  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+    65	  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+    66	  const preview = usePresentation(policy => !expanded && summary !== ''
+    67	    && (running || policy.settledReasoningPreview))
+    68	  const collapsedContent = useMemo(() => (
+    69	    <>
+    70	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    71	      <span className={css.summary} data-streaming={running || undefined}>
+    72	        <span className={css.summaryText}>
+    73	          <TextShimmer>{summary}</TextShimmer>

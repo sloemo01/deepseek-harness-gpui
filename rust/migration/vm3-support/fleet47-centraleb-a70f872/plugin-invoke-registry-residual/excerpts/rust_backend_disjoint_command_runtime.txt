@@ -1,0 +1,21 @@
+            );
+        // The fork-query and upload facades late-bind exactly this one host;
+        // composition is fully assembled before any command can execute.
+        let _ = shared.host.set(composition.host.clone());
+        let agent_host = composition.host.clone();
+        let command_port = composition.command_port.clone();
+        let command_runtime = Arc::new(CommandRuntime::new());
+        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+            agent_host.clone(),
+        )?);
+        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+            &command_runtime,
+            command_context,
+        )?;
+        let plugin_manager = if options.compose_plugin_manager {
+            Some(open_web_plugin_manager(state_root)?)
+        } else {
+            None
+        };
+        let backend = Arc::new(Self {
+            workspace,

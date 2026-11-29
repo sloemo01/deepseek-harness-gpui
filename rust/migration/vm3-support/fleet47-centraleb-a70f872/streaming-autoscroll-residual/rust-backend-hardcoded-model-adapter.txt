@@ -1,0 +1,13 @@
+  3238	        let (services, shared) = crate::command_plane::command_plane_services(
+  3239	            workspace.clone(),
+  3240	            projections.clone(),
+  3241	            settings.clone(),
+  3242	            api_key_resolver.clone(),
+  3243	            attachments,
+  3244	            runtime.clone(),
+  3245	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  3246	                tool_registry,
+  3247	                api_key_resolver,
+  3248	            ),
+  3249	            crate::command_plane::ComposedModelRoute {
+  3250	                provider: default_model.provider.clone(),

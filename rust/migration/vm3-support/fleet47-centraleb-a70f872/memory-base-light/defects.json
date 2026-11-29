@@ -1,0 +1,37 @@
+{
+ "defect_count": 2,
+ "defects": [
+  {
+   "id": "MEM-BASE-1",
+   "severity": "P1",
+   "classification": "residual",
+   "title": "Fresh-boot steady/light-use process-tree RSS remains above the 150 MiB budget (quiescent final 324.4 MiB, light-use peak 324.9 MiB)",
+   "evidence": "analysis.json quiescent_last/quiescent_peak/light_use_peak; measure-raw.json exact per-process samples and UTC timestamps",
+   "reproduction": "Run acquire-and-run.sh. It serializes /tmp/dsh47-runtime-lock, launches /Users/devin/dsh-fleet47-runtime/dsh-gpui with isolated HOME/instance and DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh41-integrated-build, then samples external process-tree RSS with memory_gate.py.",
+   "fleet45_overlap": "residual",
+   "fleet45_comparison": "fleet45 quiescent final 313.6 MiB and light peak 314.0 MiB; fleet47 candidate quiescent final 324.4 MiB and light peak 324.9 MiB. fleet47 steady breakdown {'dsh-gpui': 92.2, 'dsh-host': 61.7, 'node-worker': 170.5}."
+  },
+  {
+   "id": "MEM-BASE-2",
+   "severity": "P1",
+   "classification": "residual",
+   "title": "Fresh-profile boot still performs legacy JavaScript payload/runtime Node work (startup peak 943.4 MiB at 2026-11-29T06:57:41Z / 11360ms; legacy payload 737448 KiB; npm/materializer evidence rows 9)",
+   "evidence": "analysis.json npm_or_payload_process_evidence/startup_peak; profile-size.txt; legacy-payload-materializer.config.json and legacy-payload-complete.json when present; exact source excerpts",
+   "reproduction": "Use a completely fresh isolated HOME as in run-validation.sh; inspect startup process rows/commands and payload directory sizes before cleanup.",
+   "fleet45_overlap": "residual",
+   "fleet45_comparison": "fleet45 startup peak 910.5 MiB, npm evidence rows 11, legacy payload 737448 KiB; fleet47 candidate startup peak 943.4 MiB, npm evidence rows 9, legacy payload 737448 KiB. Memory-relevant source files are effectively unchanged between fleet45 and fleet47 candidates except one runtime_boot.rs test-call argument insertion."
+  }
+ ],
+ "fleet45_classification": [
+  {
+   "fleet45_defect": "MEM-BASE-1",
+   "classification": "residual",
+   "reason": "same whole-app base/light-use RSS budget failure is visible at exact fleet47 candidate"
+  },
+  {
+   "fleet45_defect": "MEM-BASE-2",
+   "classification": "residual",
+   "reason": "runtime Node/npm legacy materialization path remains in exact candidate source and fresh-boot runtime evidence persists"
+  }
+ ]
+}

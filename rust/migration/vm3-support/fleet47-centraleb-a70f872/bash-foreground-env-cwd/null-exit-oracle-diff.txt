@@ -1,0 +1,23 @@
+Focused null-exitCode renderer mismatch, exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28
+Oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+Oracle production reachability:
+- packages/shell/tool-bash/src/index.ts:365-381 returns { kind:'foreground', exitCode:null, signal:null, timedOut:true, ... } for a preparation timeout.
+- packages/shell/tool-bash/src/render.ts:53-60 interpolates the actual result.exitCode, so null renders literally as `[exit code: null]`.
+- packages/shell/tool-bash/tests/tools.spec.ts:394 pins that behavior.
+
+Candidate exact source:
+- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1135-1142 checks `as_i64() != Some(0)` and then renders `as_i64().unwrap_or_default()`.
+
+Pure reproduction input:
+{"kind":"foreground","cwd":"/tmp","exitCode":null,"signal":null,"timedOut":true,"aborted":false,"timeoutMs":1000,"stdout":{"text":"","truncated":false},"stderr":{"text":"","truncated":false}}
+
+Oracle rendered text:
+[timed out after 1000ms]
+[exit code: null]
+
+Candidate rendered text:
+[timed out after 1000ms]
+[exit code: 0]
+
+Impact: a process that never exited is falsely reported as success. The relevant candidate file is byte-identical to fleet45 candidate 94dca89161d346718661593dcac0d0b06be36273 (blob 8954b724e4107eb0606ca182ac90b53d05fdd3c1), so this is residual rather than a copied conclusion.

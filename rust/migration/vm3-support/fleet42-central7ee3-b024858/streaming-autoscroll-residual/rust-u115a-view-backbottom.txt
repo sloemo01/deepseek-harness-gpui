@@ -1,0 +1,51 @@
+        .flex_row()
+        .flex_1()
+        .min_h_0()
+        .child(transcript)
+        .child(
+            div()
+                .flex_none()
+                .h_full()
+                .flex()
+                .flex_col()
+                .justify_center()
+                .pr(px(8.0))
+                .child(navigator_impl(
+                    &merge_turn_rail_items(&projection.navigation, &chrome.navigator.outline),
+                    chrome.active_turn,
+                    &chrome.navigator,
+                    dispatch,
+                    cx,
+                )),
+        )
+        .when(!chrome.following_tail, |root| {
+            root.child(
+                div()
+                    .absolute()
+                    .right(px(24.0))
+                    .bottom(px(16.0))
+                    .child(to_bottom(dispatch, cx)),
+            )
+        })
+        .into_any_element()
+}
+
+/// Native settings row for transcript detail preference.
+pub fn render_transcript_mode_row(
+    mode: TranscriptViewMode,
+    dispatch: &ChatDispatch,
+    cx: &App,
+) -> AnyElement {
+    settings_choice_row(
+        "settings.transcript.title",
+        "settings.transcript.description",
+        TranscriptViewMode::ALL
+            .into_iter()
+            .map(|choice| {
+                (
+                    format!("settings.transcript.{}", choice.as_str()),
+                    choice == mode,
+                    ChatGesture::SetTranscriptMode(choice),
+                )
+            })
+            .collect(),

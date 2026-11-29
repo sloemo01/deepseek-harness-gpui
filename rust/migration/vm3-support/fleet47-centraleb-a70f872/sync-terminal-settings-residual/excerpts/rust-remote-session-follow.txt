@@ -1,0 +1,286 @@
+   660	        Err(error) if error.message.contains("more than one opening snapshot") => {
+   661	            WorkspaceFollowOutcome::Terminal(error)
+   662	        }
+   663	        Err(error) if error.code == "gateway/result-invalid" => {
+   664	            WorkspaceFollowOutcome::Terminal(error)
+   665	        }
+   666	        Err(error) => WorkspaceFollowOutcome::Retry(error),
+   667	    }
+   668	}
+   669	
+   670	/// One event-stream generation. It owns exactly one logical Remote stream and
+   671	/// publishes the Session journal changes consumed by the object layer.
+   672	pub struct NativeSessionEventStream {
+   673	    client: HostUnaryClient,
+   674	    address: SessionAddress,
+   675	    publish: JournalListener,
+   676	    failed: StreamFailureListener,
+   677	    options: Mutex<Option<SessionPageOptions>>,
+   678	    stop: Mutex<watch::Sender<bool>>,
+   679	    task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+   680	}
+   681	
+   682	impl NativeSessionEventStream {
+   683	    fn new(
+   684	        client: HostUnaryClient,
+   685	        address: SessionAddress,
+   686	        publish: JournalListener,
+   687	        failed: StreamFailureListener,
+   688	    ) -> Arc<Self> {
+   689	        let (stop, _) = watch::channel(false);
+   690	        Arc::new(Self {
+   691	            client,
+   692	            address,
+   693	            publish,
+   694	            failed,
+   695	            options: Mutex::new(None),
+   696	            stop: Mutex::new(stop),
+   697	            task: Mutex::new(None),
+   698	        })
+   699	    }
+   700	
+   701	    fn stop_receiver(&self) -> watch::Receiver<bool> {
+   702	        self.stop
+   703	            .lock()
+   704	            .expect("session event stop lock poisoned")
+   705	            .subscribe()
+   706	    }
+   707	
+   708	    fn websocket_url(&self) -> String {
+   709	        let mut url = format!(
+   710	            "{}/api/remote.mux",
+   711	            self.client.base_url().trim_end_matches('/')
+   712	        );
+   713	        if let Some(rest) = url.strip_prefix("https://") {
+   714	            url = format!("wss://{rest}");
+   715	        } else if let Some(rest) = url.strip_prefix("http://") {
+   716	            url = format!("ws://{rest}");
+   717	        }
+   718	        url
+   719	    }
+   720	
+   721	    async fn read_page(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   722	        let request = SessionPageRequest {
+   723	            address: self.address.clone(),
+   724	            through_seq: None,
+   725	            before_seq: Some(options.before_seq),
+   726	            max_messages: Some(options.max_messages),
+   727	            turn_window: Some(options.turn_window),
+   728	        };
+   729	        let page: SessionPage = self
+   730	            .client
+   731	            .unary("session/events", "request", &request)
+   732	            .await?;
+   733	        let entries = page
+   734	            .records
+   735	            .into_iter()
+   736	            .map(|record| SessionEventLikeEntry::Event(record.event))
+   737	            .collect();
+   738	        (self.publish)(SessionJournalChange::Prepend {
+   739	            entries,
+   740	            has_more: page.has_more,
+   741	        });
+   742	        Ok(())
+   743	    }
+   744	
+   745	    async fn follow(
+   746	        client: HostUnaryClient,
+   747	        address: SessionAddress,
+   748	        options: SessionPageOptions,
+   749	        publish: JournalListener,
+   750	        mut stop: watch::Receiver<bool>,
+   751	        ready: oneshot::Sender<RemoteResult<()>>,
+   752	    ) {
+   753	        let mut ready = Some(ready);
+   754	        macro_rules! finish_ready {
+   755	            ($value:expr) => {
+   756	                if let Some(ready) = ready.take() {
+   757	                    let _ = ready.send($value);
+   758	                }
+   759	            };
+   760	        }
+   761	        let result: RemoteResult<()> = async {
+   762	            let request =
+   763	                mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+   764	            let (socket, _) = tokio_tungstenite::connect_async(request)
+   765	                .await
+   766	                .map_err(transport_error)?;
+   767	            let (mut writer, mut reader) = socket.split();
+   768	            let stream_id = uuid::Uuid::new_v4().to_string();
+   769	            let follow = SessionFollowRequest {
+   770	                address,
+   771	                activate: Some(true),
+   772	                assistant_stream: Some(true),
+   773	                max_messages: Some(options.max_messages),
+   774	                turn_window: Some(options.turn_window),
+   775	            };
+   776	            let open = json!({
+   777	                "type": "open",
+   778	                "streamId": stream_id,
+   779	                "endpoint": "session/follow",
+   780	                "payload": { "args": { "request": follow } },
+   781	            });
+   782	            writer
+   783	                .send(Message::Text(open.to_string().into()))
+   784	                .await
+   785	                .map_err(transport_error)?;
+   786	            while let Some(message) = reader.next().await {
+   787	                if *stop.borrow() {
+   788	                    break;
+   789	                }
+   790	                let message = message.map_err(transport_error)?;
+   791	                let Message::Text(text) = message else {
+   792	                    if matches!(message, Message::Close(_)) {
+   793	                        break;
+   794	                    }
+   795	                    continue;
+   796	                };
+   797	                let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+   798	                match frame.get("type").and_then(Value::as_str) {
+   799	                    Some("item") => {
+   800	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+   801	                        let follow_frame: SessionFollowFrame = serde_json::from_value(value)
+   802	                            .map_err(|error| {
+   803	                                failure("gateway/result-invalid", error.to_string())
+   804	                            })?;
+   805	                        match follow_frame {
+   806	                            SessionFollowFrame::Snapshot {
+   807	                                records,
+   808	                                has_more,
+   809	                                projections,
+   810	                                assistant_stream,
+   811	                                ..
+   812	                            } => {
+   813	                                let entries = records
+   814	                                    .into_iter()
+   815	                                    .map(|record| SessionEventLikeEntry::Event(record.event))
+   816	                                    .collect();
+   817	                                publish(SessionJournalChange::Replace {
+   818	                                    entries,
+   819	                                    has_more,
+   820	                                    projections: Some(projections),
+   821	                                    assistant_stream,
+   822	                                });
+   823	                                finish_ready!(Ok(()));
+   824	                            }
+   825	                            SessionFollowFrame::Event { event } => {
+   826	                                publish(SessionJournalChange::Append { entry: event });
+   827	                            }
+   828	                            SessionFollowFrame::AssistantStream { frame } => {
+   829	                                publish(SessionJournalChange::AssistantStream { frame });
+   830	                            }
+   831	                        }
+   832	                    }
+   833	                    Some("error") => {
+   834	                        let error = frame.get("error").cloned().unwrap_or(Value::Null);
+   835	                        let remote: RemoteFailure =
+   836	                            serde_json::from_value(error).unwrap_or_else(|_| {
+   837	                                failure("gateway/internal", "Remote stream failed")
+   838	                            });
+   839	                        finish_ready!(Err(remote.clone()));
+   840	                        return Err(remote);
+   841	                    }
+   842	                    Some("end") => {
+   843	                        let error = failure(
+   844	                            "gateway/internal",
+   845	                            "session/follow ended without a terminal result",
+   846	                        );
+   847	                        finish_ready!(Err(error.clone()));
+   848	                        return Err(error);
+   849	                    }
+   850	                    _ => {}
+   851	                }
+   852	            }
+   853	            let error = failure("gateway/internal", "session/follow carrier disconnected");
+   854	            finish_ready!(Err(error.clone()));
+   855	            Err(error)
+   856	        }
+   857	        .await;
+   858	        if let Err(error) = result {
+   859	            finish_ready!(Err(error));
+   860	        }
+   861	    }
+   862	}
+   863	
+   864	#[async_trait]
+   865	impl SessionEventStream for NativeSessionEventStream {
+   866	    async fn open(&self, options: SessionPageOptions) -> RemoteResult<()> {
+   867	        if let Ok(mut slot) = self.options.lock() {
+   868	            *slot = Some(options.clone());
+   869	        }
+   870	        let (ready, wait) = oneshot::channel();
+   871	        let task = tokio::spawn(Self::follow(
+   872	            self.client.clone(),
+   873	            self.address.clone(),
+   874	            options,
+   875	            self.publish.clone(),
+   876	            self.stop_receiver(),
+   877	            ready,
+   878	        ));
+   879	        if let Ok(mut slot) = self.task.lock() {
+   880	            *slot = Some(task);
+   881	        }
+   882	        wait.await
+   883	            .map_err(|_| failure("gateway/internal", "session/follow startup was dropped"))?
+   884	    }
+   885	
+   886	    async fn prepend(&self, options: SessionPrependOptions) -> RemoteResult<()> {
+   887	        self.read_page(options).await
+   888	    }
+   889	
+   890	    fn buffer_older(&self, _entries: Vec<SessionEventLikeEntry>, _first_seq: i64, _has_more: bool) {
+   891	        // The generic object layer can always reread pages through `prepend` in
+   892	        // this first native integration. Keeping no shadow buffer preserves the
+   893	        // wire source of truth rather than risking stale duplicated entries.
+   894	    }
+   895	
+   896	    fn restart(&self) {
+   897	        let options = self.options.lock().ok().and_then(|slot| slot.clone());
+   898	        let Some(options) = options else { return };
+   899	        if let Some(task) = self.task.lock().ok().and_then(|mut slot| slot.take()) {
+   900	            task.abort();
+   901	        }
+   902	        let receiver = {
+   903	            let mut current = self.stop.lock().expect("session event stop lock poisoned");
+   904	            current.send_replace(true);
+   905	            let (next, receiver) = watch::channel(false);
+   906	            *current = next;
+   907	            receiver
+   908	        };
+   909	        let (ready, wait) = oneshot::channel();
+   910	        let task = tokio::spawn(Self::follow(
+   911	            self.client.clone(),
+   912	            self.address.clone(),
+   913	            options,
+   914	            self.publish.clone(),
+   915	            receiver,
+   916	            ready,
+   917	        ));
+   918	        if let Ok(mut slot) = self.task.lock() {
+   919	            *slot = Some(task);
+   920	        }
+   921	        tokio::spawn(async move {
+   922	            if let Ok(Err(error)) = wait.await {
+   923	                let _ = error;
+   924	            }
+   925	        });
+   926	    }
+   927	
+   928	    async fn dispose(&self) {
+   929	        if let Ok(stop) = self.stop.lock() {
+   930	            stop.send_replace(true);
+   931	        }
+   932	        let task = self.task.lock().ok().and_then(|mut slot| slot.take());
+   933	        if let Some(task) = task {
+   934	            task.abort();
+   935	        }
+   936	    }
+   937	}
+   938	
+   939	pub struct NativeSessionEventStreamFactory {
+   940	    client: HostUnaryClient,
+   941	}
+   942	
+   943	impl NativeSessionEventStreamFactory {
+   944	    pub fn new(client: HostUnaryClient) -> Self {
+   945	        Self { client }

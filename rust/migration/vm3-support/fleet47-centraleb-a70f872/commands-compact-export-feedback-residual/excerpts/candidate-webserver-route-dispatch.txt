@@ -1,0 +1,27 @@
+--- rust/crates/host/src/rpc.rs:181-192 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   181	pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request) -> Response {
+   182	    // Oracle `/api` is one webserver prefix route whose exact Fetch routes and
+   183	    // longer plugin prefixes win inside the webserver table. The Rust host keeps
+   184	    // a native unary adapter for endpoints that have no webserver owner, but it
+   185	    // must not shadow an explicitly registered plugin route such as
+   186	    // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
+   187	    if state
+   188	        .webserver()
+   189	        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
+   190	    {
+   191	        return crate::serve_webserver_route(state, request).await;
+   192	    }
+
+--- rust/crates/host/webserver/src/units/u007c/server.rs:992-1003 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   992	    /// Whether an exact or prefix registration explicitly names this path.
+   993	    /// The fallback seat is deliberately excluded: host-native `/api` dispatch
+   994	    /// must be able to distinguish a real plugin/connection route from the
+   995	    /// fallback owner without reimplementing the oracle's longest-prefix match.
+   996	    pub fn has_named_route(&self, pathname: &str) -> bool {
+   997	        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+   998	        tables.exact.contains_key(pathname)
+   999	            || tables
+  1000	                .prefixes
+  1001	                .keys()
+  1002	                .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+  1003	    }

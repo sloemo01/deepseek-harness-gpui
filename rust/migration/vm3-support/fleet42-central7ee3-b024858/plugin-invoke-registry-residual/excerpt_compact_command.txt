@@ -1,0 +1,211 @@
+   280	        },
+   281	        ManualCompactionErrorCode::Persistence => CommandResult::Error {
+   282	            text: "Compaction finished, but the session could not be saved.".to_string(),
+   283	        },
+   284	    }
+   285	}
+   286	
+   287	/// Execute one argument-free manual compaction request.
+   288	///
+   289	/// Exact port of the TypeScript `executeCompact`:
+   290	/// 1. Any non-whitespace `raw_input` settles as the usage error.
+   291	/// 2. A `None` outcome means no compactable history yet.
+   292	/// 3. A compacted outcome reports the shadowed item count and token estimate,
+   293	///    identifying the summary event as the richer presentation source.
+   294	/// 4. On failure, an aborted signal wins over every error class — including
+   295	///    unexpected ones — with `Compaction cancelled.`; expected classified
+   296	///    failures map to their human-only outcomes; anything else propagates.
+   297	pub async fn execute_compact(
+   298	    compaction: &dyn CompactionSeam,
+   299	    invocation: CommandInvocation,
+   300	) -> Result<CommandResult, anyhow::Error> {
+   301	    if !invocation.raw_input.trim().is_empty() {
+   302	        return Ok(CommandResult::Error {
+   303	            text: USAGE.to_string(),
+   304	        });
+   305	    }
+   306	    let result = compaction
+   307	        .compact_now(
+   308	            invocation.agent.clone(),
+   309	            invocation.signal.clone(),
+   310	            invocation.command_id.clone(),
+   311	        )
+   312	        .await;
+   313	    match result {
+   314	        Ok(None) => Ok(CommandResult::Success {
+   315	            text: Some("No compactable history yet.".to_string()),
+   316	            source_event_seq: None,
+   317	        }),
+   318	        Ok(Some(outcome)) => Ok(CommandResult::Success {
+   319	            text: Some(format!(
+   320	                "Compacted {} history items (~{} tokens).",
+   321	                outcome.shadowed_seqs.len(),
+   322	                outcome.shadowed_token_count,
+   323	            )),
+   324	            source_event_seq: Some(outcome.summary_seq),
+   325	        }),
+   326	        Err(error) => {
+   327	            if invocation.signal.is_cancelled() {
+   328	                return Ok(CommandResult::Error {
+   329	                    text: "Compaction cancelled.".to_string(),
+   330	                });
+   331	            }
+   332	            if let Some(manual) = error.downcast_ref::<ManualCompactionError>() {
+   333	                return Ok(expected_failure(manual));
+   334	            }
+   335	            Err(error)
+   336	        }
+   337	    }
+   338	}
+   339	
+   340	// ---------------------------------------------------------------------------
+   341	// Plugin lifecycle — the exact port of `apply`.
+   342	// ---------------------------------------------------------------------------
+   343	
+   344	/// In-flight operation tracker mirroring the TypeScript `active` promise set.
+   345	///
+   346	/// TypeScript promises progress independent of their observer, so the tracker
+   347	/// counts operations rather than borrowing their futures: the handler
+   348	/// increments synchronously at invocation time (matching `active.add`), and
+   349	/// the spawned operation decrements in both success and failure branches
+   350	/// (matching `.then(retire, retire)`), so drain observers can never become an
+   351	/// unhandled mirror of an expected handler rejection.
+   352	struct ActiveOperations {
+   353	    count: AtomicUsize,
+   354	    idle: tokio::sync::Notify,
+   355	    registration: Mutex<Option<Box<dyn RegistrationDisposer>>>,
+   356	}
+   357	
+   358	impl ActiveOperations {
+   359	    fn enter(&self) {
+   360	        self.count.fetch_add(1, Ordering::SeqCst);
+   361	    }
+   362	
+   363	    fn retire(&self) {
+   364	        if self.count.fetch_sub(1, Ordering::SeqCst) == 1 {
+   365	            self.idle.notify_waiters();
+   366	        }
+   367	    }
+   368	
+   369	    /// Drain every already-started operation. Mirrors `Promise.allSettled`:
+   370	    /// failures are contained inside each operation's own result channel, so
+   371	    /// draining never itself fails.
+   372	    async fn drain(&self) {
+   373	        loop {
+   374	            if self.count.load(Ordering::SeqCst) == 0 {
+   375	                return;
+   376	            }
+   377	            self.idle.notified().await;
+   378	        }
+   379	    }
+   380	}
+   381	
+   382	/// Live `/compact` plugin instance returned by [`apply`].
+   383	///
+   384	/// Owns the registration disposer and the in-flight tracker. Drop ordering is
+   385	/// the cordis effect's LIFO teardown: [`CommandCompact::shutdown`] first
+   386	/// unregisters the command so no new invocation can enter, then awaits the
+   387	/// quiescence of already-started operations.
+   388	pub struct CommandCompact {
+   389	    active: Arc<ActiveOperations>,
+   390	}
+   391	
+   392	impl CommandCompact {
+   393	    /// Composite teardown, mirroring the TypeScript effect's LIFO ordering:
+   394	    /// the registration yielded second disposes first, then the drain barrier
+   395	    /// yielded first runs while no new invocation can enter.
+   396	    pub async fn shutdown(self) {
+   397	        let disposer = self
+   398	            .active
+   399	            .registration
+   400	            .lock()
+   401	            .expect("command-compact registration lock poisoned")
+   402	            .take();
+   403	        if let Some(disposer) = disposer {
+   404	            disposer.dispose();
+   405	        }
+   406	        self.active.drain().await;
+   407	    }
+   408	
+   409	    /// Number of operations currently in flight; exposed for tests and for
+   410	    /// lifecycle diagnostics.
+   411	    pub fn in_flight(&self) -> usize {
+   412	        self.active.count.load(Ordering::SeqCst)
+   413	    }
+   414	}
+   415	
+   416	/// Register `/compact` for every composed human-command adapter.
+   417	///
+   418	/// Exact port of the TypeScript `apply`: each invocation is detached onto the
+   419	/// runtime — matching promise semantics, where the operation progresses even
+   420	/// if the dispatching executor drops its interest — tracked in the active set
+   421	/// from synchronous invocation time until settlement in either branch, with
+   422	/// the result relayed through the returned future.
+   423	///
+   424	/// Must be called from within a Tokio runtime context; command dispatch is an
+   425	/// async surface in every embedding.
+   426	pub fn apply(
+   427	    registry: &mut dyn CommandsRegistry,
+   428	    compaction: Arc<dyn CompactionSeam>,
+   429	) -> Result<CommandCompact, anyhow::Error> {
+   430	    let active = Arc::new(ActiveOperations {
+   431	        count: AtomicUsize::new(0),
+   432	        idle: tokio::sync::Notify::new(),
+   433	        registration: Mutex::new(None),
+   434	    });
+   435	
+   436	    let handler_active = active.clone();
+   437	    let handler = move |invocation: CommandInvocation| -> CommandFuture {
+   438	        let compaction = compaction.clone();
+   439	        let active = handler_active.clone();
+   440	        // `active.add(operation)`: counted synchronously at invocation time,
+   441	        // before the operation is driven by anyone.
+   442	        active.enter();
+   443	        let (tx, rx) = tokio::sync::oneshot::channel();
+   444	        tokio::spawn(async move {
+   445	            let result = execute_compact(compaction.as_ref(), invocation).await;
+   446	            // Both branches retire without rethrowing: the outcome — expected
+   447	            // or unexpected — travels the result channel, never a panic.
+   448	            active.retire();
+   449	            // A dropped receiver means the dispatching executor lost interest;
+   450	            // the operation still completed and retired, matching the promise
+   451	            // settlement the TypeScript plugin observes.
+   452	            let _ = tx.send(result);
+   453	        });
+   454	        Box::pin(async move {
+   455	            match rx.await {
+   456	                Ok(result) => result,
+   457	                Err(_) => Err(anyhow::anyhow!(
+   458	                    "command-compact operation terminated before settling"
+   459	                )),
+   460	            }
+   461	        })
+   462	    };
+   463	
+   464	    let disposer = registry.register(CommandRegistration {
+   465	        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+   466	        name: "compact".to_string(),
+   467	        description: "Compact older conversation history".to_string(),
+   468	        handler: Arc::new(handler),
+   469	    })?;
+   470	    *active
+   471	        .registration
+   472	        .lock()
+   473	        .expect("command-compact registration lock poisoned") = Some(disposer);
+   474	
+   475	    Ok(CommandCompact { active })
+   476	}
+   477	
+   478	#[cfg(test)]
+   479	mod tests {
+   480	    use super::*;
+   481	
+   482	    struct TestAgent;
+   483	
+   484	    impl AgentHandle for TestAgent {
+   485	        fn as_any(&self) -> &dyn std::any::Any {
+   486	            self
+   487	        }
+   488	    }
+   489	
+   490	    fn invocation(raw_input: &str, signal: CancellationToken) -> CommandInvocation {

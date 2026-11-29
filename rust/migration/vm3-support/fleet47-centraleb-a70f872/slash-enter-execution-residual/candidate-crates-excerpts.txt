@@ -1,0 +1,382 @@
+===== rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:43-60 — guard tiers =====
+43: 
+44: /// Trigger availability tier derived from the input phase.
+45: #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+46: pub enum GuardTier {
+47:     /// `/` and `@` are live.
+48:     Plain,
+49:     /// `/` is claimed by command mode; `@` remains live.
+50:     Claimed,
+51:     /// No trigger is live.
+52:     Frozen,
+53: }
+54: 
+55: /// Guard input for detection.
+56: #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+57: pub struct TriggerGuard {
+58:     /// Availability tier.
+59:     pub tier: GuardTier,
+60: }
+
+===== rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:472-517 — slash suppression requires Claimed tier =====
+472: pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+473:     if guard.tier == GuardTier::Frozen {
+474:         return None;
+475:     }
+476:     let caret = floor_char_boundary(draft, caret);
+477:     if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+478:         return Some(TriggerHit {
+479:             trigger: TriggerChar::At,
+480:             query,
+481:             quoted,
+482:             position: token_position(draft, start),
+483:             span: TokenSpan {
+484:                 start,
+485:                 end: caret,
+486:                 draft_rev: 0,
+487:             },
+488:         });
+489:     }
+490:     let mut index = caret;
+491:     while let Some((slash_index, ch)) = prev_char(draft, index) {
+492:         if ch.is_whitespace() {
+493:             return None;
+494:         }
+495:         if ch != '/' {
+496:             index = slash_index;
+497:             continue;
+498:         }
+499:         if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+500:             return Some(TriggerHit {
+501:                 trigger: TriggerChar::Slash,
+502:                 query: draft.get(slash_index + 1..caret)?.to_string(),
+503:                 quoted: false,
+504:                 position: token_position(draft, slash_index),
+505:                 span: TokenSpan {
+506:                     start: slash_index,
+507:                     end: caret,
+508:                     draft_rev: 0,
+509:                 },
+510:             });
+511:         }
+512:         index = slash_index;
+513:     }
+514:     None
+515: }
+516: 
+517: /// Replace the group roster with pending groups in menu order.
+
+===== rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:582-655 — oracle-shaped reducer exists =====
+582: fn all_ready_empty(groups: &[MenuGroup]) -> bool {
+583:     groups
+584:         .iter()
+585:         .all(|group| group.status == MenuGroupStatus::Ready && group.items.is_empty())
+586: }
+587: 
+588: /// Pure menu reducer. Stale/no-op events return an equal state; callers can
+589: /// skip republishing by equality. Generation fencing, auto-close, stale rows,
+590: /// and shared pointer/keyboard highlight semantics match the TypeScript reducer.
+591: pub fn menu_reduce(state: &MenuState, event: MenuEvent) -> MenuState {
+592:     match event {
+593:         MenuEvent::Hit(hit) => {
+594:             let Some(hit) = hit else { return closed(state) };
+595:             MenuState {
+596:                 open: true,
+597:                 hit: Some(hit),
+598:                 generation: state.generation + 1,
+599:                 groups: state
+600:                     .groups
+601:                     .iter()
+602:                     .cloned()
+603:                     .map(|mut group| {
+604:                         group.status = MenuGroupStatus::Pending;
+605:                         group
+606:                     })
+607:                     .collect(),
+608:                 highlight: state.highlight.clone(),
+609:             }
+610:         }
+611:         MenuEvent::SourceSettled {
+612:             generation,
+613:             source,
+614:             items,
+615:         } => {
+616:             if !state.open || generation != state.generation {
+617:                 return state.clone();
+618:             }
+619:             let Some(index) = state.groups.iter().position(|group| group.source == source) else {
+620:                 return state.clone();
+621:             };
+622:             let mut groups = state.groups.clone();
+623:             groups[index].status = MenuGroupStatus::Ready;
+624:             groups[index].items = items;
+625:             if all_ready_empty(&groups) {
+626:                 return closed(state);
+627:             }
+628:             let highlight = state
+629:                 .highlight
+630:                 .as_ref()
+631:                 .and_then(|highlight| valid_highlight(highlight, &groups))
+632:                 .or_else(|| first_highlight(&groups));
+633:             MenuState {
+634:                 groups,
+635:                 highlight,
+636:                 ..state.clone()
+637:             }
+638:         }
+639:         MenuEvent::SourceFailed { generation, source } => {
+640:             if !state.open || generation != state.generation {
+641:                 return state.clone();
+642:             }
+643:             if !state.groups.iter().any(|group| group.source == source) {
+644:                 return state.clone();
+645:             }
+646:             let groups: Vec<_> = state
+647:                 .groups
+648:                 .iter()
+649:                 .filter(|group| group.source != source)
+650:                 .cloned()
+651:                 .collect();
+652:             if groups.is_empty() || all_ready_empty(&groups) {
+653:                 return closed(state);
+654:             }
+655:             let highlight = state
+
+===== rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1074-1100 — arbitrate API exists but is not shell-wired =====
+1074: /// Keyboard key routed to an open menu.
+1075: #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+1076: pub enum ArbitrateKey {
+1077:     /// Up arrow.
+1078:     Up,
+1079:     /// Down arrow.
+1080:     Down,
+1081:     /// Enter.
+1082:     Enter,
+1083:     /// Tab.
+1084:     Tab,
+1085:     /// Shift+Tab.
+1086:     TabBack,
+1087:     /// Escape.
+1088:     Escape,
+1089: }
+1090: 
+1091: /// Keyboard arbitration result.
+1092: #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+1093: pub enum ArbitrateOutcome {
+1094:     /// Browser/input machine keeps the key.
+1095:     Pass,
+1096:     /// Menu consumed the key without settling a candidate.
+1097:     Consumed,
+1098:     /// Highlighted candidate settled and the menu closed.
+1099:     PickHighlighted,
+1100: }
+
+===== rust/crates/ui-prelude/src/composer_view.rs:138-206 — menu captures arrows; Enter depends on owner facts =====
+138:     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+139:         let key = event.keystroke.key.as_str();
+140:         let mods = event.keystroke.modifiers;
+141:         // Trigger/completion overlays are rendered by the InputBar owner, outside
+142:         // this editor entity. GPUI key propagation does not cross that entity
+143:         // boundary into the owner, so the focused editor publishes their owned
+144:         // keys explicitly instead of relying on bubble propagation.
+145:         let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+146:         if menu_open {
+147:             let menu_key = match key {
+148:                 "up" | "down" | "escape" => Some(key),
+149:                 "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+150:                     Some(if mods.shift { "tabBack" } else { "tab" })
+151:                 }
+152:                 _ => None,
+153:             };
+154:             if let Some(menu_key) = menu_key {
+155:                 cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+156:                 window.prevent_default();
+157:                 cx.stop_propagation();
+158:                 return;
+159:             }
+160:         }
+161:         if key == "escape" {
+162:             cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+163:                 held: event.is_held,
+164:                 composing: self.draft.is_composing(),
+165:                 control: mods.control,
+166:                 alt: mods.alt,
+167:                 shift: mods.shift,
+168:                 platform: mods.platform,
+169:             }));
+170:             window.prevent_default();
+171:             cx.stop_propagation();
+172:             return;
+173:         }
+174:         let mut overlay_claimed_enter = false;
+175:         if key == "enter" {
+176:             let mut gesture = EnterGesture {
+177:                 shift: mods.shift,
+178:                 control: mods.control,
+179:                 command: mods.platform,
+180:                 alt: mods.alt,
+181:                 composing: self.draft.composition_guard(),
+182:                 repeat: event.is_held,
+183:                 ..EnterGesture::default()
+184:             };
+185:             if gesture.resolve() == EnterAction::Consume {
+186:                 gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+187:                 overlay_claimed_enter = gesture.claimed_by_overlay;
+188:                 if !gesture.claimed_by_overlay && !gesture.repeat {
+189:                     gesture.can_submit = (self.can_submit)(&self.draft);
+190:                 }
+191:             }
+192:             match gesture.resolve() {
+193:                 EnterAction::Pass => return,
+194:                 EnterAction::Consume => {
+195:                     if overlay_claimed_enter {
+196:                         cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+197:                     }
+198:                 }
+199:                 EnterAction::Newline => {
+200:                     let changed = self.draft.insert("\n");
+201:                     self.edited(changed, cx);
+202:                 }
+203:                 EnterAction::Submit { modified } => {
+204:                     cx.emit(ComposerInputEvent::Submit { modified })
+205:                 }
+206:             }
+
+===== rust/crates/ui-prelude/src/composer_view.rs:322-328 — propagation rule =====
+322:         window.prevent_default();
+323:         // A completion menu owns this Enter, but the menu itself is rendered by
+324:         // the InputBar parent. Let that parent see the key instead of consuming
+325:         // it here; ordinary editing/submission keys still stop at the editor.
+326:         if !overlay_claimed_enter {
+327:             cx.stop_propagation();
+328:         }
+
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:617-723 — facts copied into editor cells =====
+617: impl InputBar {
+618:     pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+619:         let decision = derive_input_bar(&props.facts);
+620:         let can_submit = Rc::new(Cell::new(decision.editable));
+621:         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+622:         let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+623:         let editor = cx.new(|cx| {
+624:             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+625:             let submit_gate = Rc::clone(&can_submit);
+626:             input.set_can_submit(move |_| submit_gate.get());
+627:             let enter_gate = Rc::clone(&enter_claimed);
+628:             input.set_enter_arbitration(move |_| enter_gate.get());
+629:             let menu_gate = Rc::clone(&menu_open);
+630:             input.set_menu_open(move |_| menu_gate.get());
+631:             input
+632:         });
+633:         let subscription =
+634:             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+635:                 ComposerInputEvent::DraftChanged => {
+636:                     let text = editor.read(cx).draft().text().to_owned();
+637:                     this.props.facts.draft = text.clone();
+638:                     cx.emit(InputBarEvent::DraftChanged(text));
+639:                     cx.notify();
+640:                 }
+641:                 ComposerInputEvent::Submit { modified } => {
+642:                     let decision = derive_input_bar(&this.props.facts);
+643:                     match enter_submission_effect(&this.props.facts, &decision, *modified) {
+644:                         EnterSubmissionEffect::Ignore => {}
+645:                         EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+646:                         EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+647:                             this.props.facts.uploads_held_text.clone(),
+648:                         )),
+649:                         EnterSubmissionEffect::Submit { mode } => {
+650:                             let draft = editor.read(cx).draft().text().to_owned();
+651:                             cx.emit(InputBarEvent::Submit {
+652:                                 draft,
+653:                                 mode,
+654:                                 source: SubmissionSource::Enter,
+655:                             });
+656:                         }
+657:                     }
+658:                 }
+659:                 ComposerInputEvent::PasteImages(images) => {
+660:                     cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+661:                 }
+662:                 ComposerInputEvent::CommandKey(key) => {
+663:                     cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+664:                 }
+665:                 ComposerInputEvent::Escape(escape) => {
+666:                     cx.emit(InputBarEvent::Escape(*escape));
+667:                 }
+668:             });
+669:         let applied_draft_rev = props.facts.draft_rev;
+670:         let mut context_meter = ContextMeterState::default();
+671:         context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+672:         Self {
+673:             props,
+674:             editor,
+675:             subscription,
+676:             applied_draft_rev,
+677:             context_meter,
+678:             can_submit,
+679:             enter_claimed,
+680:             menu_open,
+681:             workspace_focus: cx.focus_handle(),
+682:             accessory_renderer: None,
+683:         }
+684:     }
+685: 
+686:     pub fn editor(&self) -> EntityInput {
+687:         self.editor.clone()
+688:     }
+689: 
+690:     /// Render the owner-prop accessory row above the draft without changing the
+691:     /// resident composer tree. Native hosts install a renderer because GPUI
+692:     /// elements are single-use values rather than cloneable React nodes.
+693:     pub fn set_accessory_renderer(
+694:         &mut self,
+695:         renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+696:         cx: &mut Context<Self>,
+697:     ) {
+698:         self.accessory_renderer = renderer;
+699:         cx.notify();
+700:     }
+701: 
+702:     /// Publish fresh owner facts. External draft revisions replace the native
+703:     /// document without resetting undo history on every echo of the same text.
+704:     pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+705:         let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+706:             && props.facts.draft != self.editor.read(cx).draft().text();
+707:         let decision = derive_input_bar(&props.facts);
+708:         self.can_submit.set(decision.editable);
+709:         self.enter_claimed.set(props.facts.enter_claimed);
+710:         self.menu_open.set(props.facts.command_menu_open);
+711: 
+712:         self.editor.update(cx, |editor, cx| {
+713:             editor.set_placeholder("", cx);
+714:             if replace_draft {
+715:                 editor.set_draft(Draft::new(&props.facts.draft), cx);
+716:             }
+717:         });
+718:         self.applied_draft_rev = props.facts.draft_rev;
+719:         self.context_meter
+720:             .update(props.facts.context_pressure, props.facts.context_breakdown);
+721:         self.props = props;
+722:         cx.notify();
+723:     }
+
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:843-851 — parent forwards menu keys while raw menu-open fact is true =====
+843:             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+844:                 if !this.props.facts.command_menu_open {
+845:                     return;
+846:                 }
+847:                 let key = event.keystroke.key.as_str();
+848:                 if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
+849:                     cx.stop_propagation();
+850:                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+851:                 }
+
+===== rust/crates/api/session-controller/src/units/u003/session.rs:650-657 — session.command maps missing value to false =====
+650:     /// Execute one slash-command line against this session's agent.
+651:     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+652:         self.remote
+653:             .commands
+654:             .execute(self.session_id.clone(), line.into(), Vec::new())
+655:             .await
+656:             .map(|value| value.is_some())
+657:     }

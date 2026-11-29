@@ -1,0 +1,170 @@
+{
+  "recorded_at": "2026-11-29T06:58:53.586695Z",
+  "hits": [
+    {
+      "line": 241,
+      "text": "     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,"
+    },
+    {
+      "line": 242,
+      "text": "     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,"
+    },
+    {
+      "line": 277,
+      "text": "             compaction_interactions: RefCell::new(BTreeMap::new()),"
+    },
+    {
+      "line": 278,
+      "text": "             compaction_cancellations: RefCell::new(BTreeMap::new()),"
+    },
+    {
+      "line": 1153,
+      "text": " //! Oracle: `apps/desktop-host/src/index.ts` and its `authentication.ts`."
+    },
+    {
+      "line": 1169,
+      "text": "     authentication::DesktopAdmission,"
+    },
+    {
+      "line": 2846,
+      "text": "+            definition_id: Some(BuiltinCommand::Compact.definition_id().to_string()),"
+    },
+    {
+      "line": 2847,
+      "text": "+            name: \"compact\".to_string(),"
+    },
+    {
+      "line": 2848,
+      "text": "+            description: Some(\"Compact older conversation history\".to_string()),"
+    },
+    {
+      "line": 2852,
+      "text": "+            definition_id: Some(BuiltinCommand::Export.definition_id().to_string()),"
+    },
+    {
+      "line": 2853,
+      "text": "+            name: \"export\".to_string(),"
+    },
+    {
+      "line": 2854,
+      "text": "+            description: Some(\"Download this Session log as a ZIP archive\".to_string()),"
+    },
+    {
+      "line": 2858,
+      "text": "+            definition_id: Some(BuiltinCommand::Feedback.definition_id().to_string()),"
+    },
+    {
+      "line": 2859,
+      "text": "+            name: \"feedback\".to_string(),"
+    },
+    {
+      "line": 2860,
+      "text": "+            description: Some(\"Record feedback about this session\".to_string()),"
+    },
+    {
+      "line": 3064,
+      "text": "@@ -417,28 +616,29 @@ pub fn admit_outcome("
+    },
+    {
+      "line": 3131,
+      "text": "             &[host(\"compact\"), host(\"export\"), host(\"other\")],"
+    },
+    {
+      "line": 3142,
+      "text": "             &[host(\"export\")],"
+    },
+    {
+      "line": 3145,
+      "text": "             \"download\","
+    },
+    {
+      "line": 3148,
+      "text": "-                (name == \"export\").then(|| BuiltinFace {"
+    },
+    {
+      "line": 3149,
+      "text": "+                (name.name == \"export\").then(|| BuiltinFace {"
+    },
+    {
+      "line": 3150,
+      "text": "                     label: \"Download logs\".into(),"
+    },
+    {
+      "line": 3152,
+      "text": "+                    icon: SlashCommandIcon::DownloadOutline,"
+    },
+    {
+      "line": 3161,
+      "text": "             &[host(\"export\")],"
+    },
+    {
+      "line": 3171,
+      "text": "         let resolve = resolve_of(vec![host(\"compact\"), host_input(\"goal\", false)]);"
+    },
+    {
+      "line": 3174,
+      "text": "         assert!(match_space(\"/compact\", &registry, &resolve).is_none());"
+    },
+    {
+      "line": 3204,
+      "text": "+                \"compact\","
+    },
+    {
+      "line": 3205,
+      "text": "+                \"export\","
+    },
+    {
+      "line": 3206,
+      "text": "+                \"feedback\","
+    },
+    {
+      "line": 3231,
+      "text": "+                .find(|row| row.name == \"compact\")"
+    },
+    {
+      "line": 3239,
+      "text": "+                .find(|row| row.name == \"export\")"
+    },
+    {
+      "line": 3284,
+      "text": "+                \"feedback\","
+    },
+    {
+      "line": 3285,
+      "text": "+                \"compact\","
+    },
+    {
+      "line": 3288,
+      "text": "+                \"export\","
+    },
+    {
+      "line": 3367,
+      "text": "+        assert_eq!(names(\"ex\"), [\"export\"]);"
+    },
+    {
+      "line": 3453,
+      "text": "+        let compact = match_enter("
+    },
+    {
+      "line": 3462,
+      "text": "+            compact,"
+    },
+    {
+      "line": 3464,
+      "text": "+                line: \"/compact\".into(),"
+    },
+    {
+      "line": 3502,
+      "text": "         assert_eq!(submitted_command_name(\"  /export now \"), \"export\");"
+    },
+    {
+      "line": 3508,
+      "text": "             admit_outcome(\"/missing\", None, 0).0,"
+    },
+    {
+      "line": 3509,
+      "text": "             AdmitOutcome::Error(\"unknown or malformed command: /missing\".into())"
+    }
+  ],
+  "note": "full focused diff in excerpts/fleet45-to-candidate-focused.diff"
+}

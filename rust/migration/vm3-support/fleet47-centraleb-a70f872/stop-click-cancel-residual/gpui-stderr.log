@@ -1,0 +1,5 @@
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+dsh-gpui stop: composer Stop event received generation=1
+dsh-gpui stop: invoking session.cancel generation=1
+dsh-gpui stop: session.cancel accepted

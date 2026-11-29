@@ -1,0 +1,12 @@
+first_attempt_at=2026-11-29T06:59:47Z
+result=busy
+owner:
+lane=memory-base-light
+pid=15727
+acquired=2026-11-29T06:57:29Z
+second_attempt_at=2026-11-29T07:02:44Z
+result=busy
+owner=lane=bash-foreground-env-cwd acquired=2026-11-29T07:02:38.760755Z pid=28157
+third_attempt_at=2026-11-29T07:04:20Z
+result=busy
+owner=lane=workspace-relaunch-autoselect pid=45150 acquired=2026-11-29T07:04:14.774836Z

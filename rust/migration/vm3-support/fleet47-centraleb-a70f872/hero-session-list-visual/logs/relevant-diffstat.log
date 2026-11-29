@@ -1,0 +1,17 @@
+diffstat fleet45..a70f872 relevant files
+ rust/apps/dsh-gpui/src/main.rs | 535 +++++++++++++++++++++++++++++------------
+ 1 file changed, 376 insertions(+), 159 deletions(-)
+
+blob identity
+rust/crates/client/ui-workspace/src/units/u165c/view.rs
+1c6af49da97a1eebf022db066718c9c356fcc1d7
+1c6af49da97a1eebf022db066718c9c356fcc1d7
+rust/crates/client/ui-conversation/src/units/u117c/hero.rs
+6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc
+6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc
+rust/crates/client/ui-core/src/layout/metrics.rs
+8d85331f1dc0623627ca4f1c7a9f1312285569ab
+8d85331f1dc0623627ca4f1c7a9f1312285569ab
+rust/apps/dsh-gpui/src/main.rs
+2029d100da008ff61b9ecdc3b2544d224c0dc71d
+f64275145af0772fd9348afdebafc77001b2c40b

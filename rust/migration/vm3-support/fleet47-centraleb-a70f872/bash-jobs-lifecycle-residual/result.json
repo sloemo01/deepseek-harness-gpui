@@ -1,0 +1,27 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T07:03:57.484676Z",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_central_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "binary_manifest_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "runtime_status": "not-run/static-only: exact behavior-owning production sections are byte-identical to fleet45 and the static oracle mismatch is independently decisive. The fleet47 manifest candidate and sha256/size matched at inspection time, but no dsh/dsh-gpui process was launched and /tmp/dsh47-runtime-lock was never acquired.",
+  "defect_count": 14,
+  "classification_counts": {
+    "residual": 14,
+    "new": 0,
+    "fixed": 0,
+    "stale": 0
+  },
+  "matrix_status_counts": {
+    "fail": 14,
+    "pass-static-with-residuals": 2
+  },
+  "summary": "All 14 fleet45 bash/jobs lifecycle defects remain residual at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. Central eb/wave26 changed rust/apps/web/src/backend.rs overall, but every behavior-owning section for this lane is byte-identical to fleet45; the jobs crates are also byte-identical. Exact-candidate static comparison remains decisive: schema/ack mismatch, no production completion-notice/prompt wiring, no foreground timeout promotion, job_output unsafe concurrency, waiter leaks, error identity loss, kill mutex lockout, no SIGTERM escalation or process-group/tree termination, missing spill paths, wrong terminal outcome detail, cwd projection bypass, and incomplete DSH_* environment. Runtime was not launched; the runtime lock was never acquired.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/bash-jobs-lifecycle-residual",
+  "matrix_file": "matrix.json",
+  "defects_file": "defects.json"
+}

@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-11-29T06:58:09.578518Z",
+  "comparison": "targeted main.rs semantics, not whole-file equality",
+  "items": {
+    "fn close_stats_popover_on_escape": {
+      "identical": true,
+      "fleet45_lines": [
+        7377
+      ],
+      "candidate_lines": [
+        7577
+      ],
+      "candidate_excerpt": "fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n        if event.keystroke.key != \"escape\" {\n            return;\n        }\n        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();\n        let usage_open = !self.usage_open_turns.is_empty();\n        if stats_open {\n            self.composer_stats_open = ComposerStatsOpen::default();\n        }\n        if usage_open {\n            self.usage_open_turns.clear();\n        }\n        self.usage_toggle_suppressions.clear();\n        if stats_open || usage_open {\n            cx.notify();\n        }\n    }"
+    },
+    "fn shortcut_key_down": {
+      "identical": true,
+      "fleet45_lines": [
+        9116
+      ],
+      "candidate_lines": [
+        9316
+      ],
+      "candidate_excerpt": "fn shortcut_key_down(\n        &mut self,\n        event: &KeyDownEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        let identity = gpui_key_identity(&event.keystroke);\n        if self.shortcut_recording_active\n            || identity.code.is_empty()\n            || identity.composition\n            || identity.alt_graph\n        {\n            return;\n        }\n        // Oracle stop-shortcut input is fixed window input, not a bubble-phase\n        // fallback after editable children. Route Escape during capture so an\n        // input/search/edit surface cannot consume the first press before the\n        // double-press sequence sees it.\n        if identity.code == \"Escape\" {\n            self.escape_key_down(event, window, cx);\n            return;\n        }\n        if matches!(\n            identity.code.as_str(),\n            \"ControlLeft\"\n                | \"ControlRight\"\n                | \"AltLeft\"\n                | \"AltRight\""
+    },
+    "derive_stats_from_browser_rows(&transcript.rows)": {
+      "fleet45_lines": [
+        18960
+      ],
+      "candidate_lines": [
+        19116
+      ],
+      "candidate_excerpt": "            .session_stats\n            .map(Into::into)\n            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));\n        let activity = (!hero && session_present)\n            .then(|| activity_pill_model(stats, performance_mode, locale))\n            .flatten();\n        let usage = (!hero && session_present)",
+      "same_exact_line_text": true
+    },
+    "capture_any_mouse_down(cx.listener": {
+      "fleet45_lines": [
+        20615
+      ],
+      "candidate_lines": [
+        20832
+      ],
+      "candidate_excerpt": "            .capture_key_down(cx.listener(Self::shortcut_key_down))\n            .capture_key_up(cx.listener(Self::shortcut_key_up))\n            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();",
+      "same_exact_line_text": true
+    },
+    "this.composer_stats_open.begin_pointer_sequence();": {
+      "fleet45_lines": [
+        20616
+      ],
+      "candidate_lines": [
+        20833
+      ],
+      "candidate_excerpt": "            .capture_key_up(cx.listener(Self::shortcut_key_up))\n            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();\n                }",
+      "same_exact_line_text": true
+    },
+    "let stats_renderer = stats_pills_dock_slot_renderer(": {
+      "fleet45_lines": [
+        19131
+      ],
+      "candidate_lines": [
+        19287
+      ],
+      "same_exact_line_text": true,
+      "candidate_excerpt": "        let command_menu = Rc::new(RefCell::new(command_menu));\n        let attachment_slot = Rc::new(RefCell::new(self.composer_attachment_slot(window, cx)));\n        let stats_renderer = stats_pills_dock_slot_renderer(\n            activity,\n            usage,\n            self.composer_stats_open,\n            self.composer_stats_dispatch.clone(),\n        );"
+    },
+    "stats_renderer(slot, locked, viewport, cx)": {
+      "fleet45_lines": [
+        19164
+      ],
+      "candidate_lines": [
+        19320
+      ],
+      "same_exact_line_text": true,
+      "candidate_excerpt": "                            return Some(model_seat.clone().into_any_element());\n                        }\n                        stats_renderer(slot, locked, viewport, cx)\n                    })),\n                },\n                cx,\n            );\n        });"
+    },
+    "if self.composer_stats_open != ComposerStatsOpen::default()": {
+      "fleet45_lines": [
+        9380
+      ],
+      "candidate_lines": [
+        9580
+      ],
+      "same_exact_line_text": true,
+      "candidate_excerpt": "            return;\n        }\n        if self.composer_stats_open != ComposerStatsOpen::default()\n            || !self.usage_open_turns.is_empty()\n        {\n            self.close_stats_popover_on_escape(event, cx);\n            cx.stop_propagation();\n            return;"
+    }
+  },
+  "updated_at": "2026-11-29T07:07:23.753291Z"
+}

@@ -1,0 +1,16 @@
+rust/apps/dsh-gpui/src/main.rs:15244-15258 at b024858aee29f794a675b88dd5b05c44c17287db
+ 15244	            let issue_error = state
+ 15245	                .issue
+ 15246	                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string());
+ 15247	            if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+ 15248	                body = body.child(
+ 15249	                    div()
+ 15250	                        .flex_none()
+ 15251	                        .px(px(12.0))
+ 15252	                        .py(px(10.0))
+ 15253	                        .bg(p.alias_bg_layer_2)
+ 15254	                        .text_size(px(13.0))
+ 15255	                        .text_color(p.alias_label_primary)
+ 15256	                        .child(terminal_copy(cx, "failed", &[("message", &error)])),
+ 15257	                );
+ 15258	            }

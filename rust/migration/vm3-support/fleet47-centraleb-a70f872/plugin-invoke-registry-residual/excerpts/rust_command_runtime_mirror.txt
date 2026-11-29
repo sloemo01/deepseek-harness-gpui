@@ -1,0 +1,60 @@
+//! Mirror of captured legacy-JS command registrations into the canonical
+//! native [`CommandRuntime`].
+//!
+//! In the TypeScript oracle a command plugin registers its handler against the
+//! live `commands` service inside `apply`. Hybrid execution keeps that handler
+//! closure inside the Node compatibility worker; this module is the native
+//! half of the seam. Registration metadata commits to the one canonical
+//! registry, while execution dispatches back to the exact JavaScript closure.
+//!
+//! Memory/lifetime: one registration handle is retained per captured command
+//! for the composition lifetime. No per-invocation state is retained after the
+//! invocation settles; cancellation only sends the worker the invocation
+//! correlation id. The bounded registration set is therefore the set of
+//! commands the composed profile actually registers.
+
+use std::error::Error;
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use dsh_cordis::js_bridge::{
+    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+};
+use dsh_prelude::async_trait;
+use dsh_prelude::serde_json::{self, Value};
+
+use super::{
+    CommandDefinition, CommandDefinitionId, CommandHandler, CommandInputDescriptor,
+    CommandInvocation, CommandRegistration, CommandResult, CommandRuntime,
+};
+
+/// Native mirror sink bound to one [`CommandRuntime`].
+pub struct CommandRuntimeMirror {
+    runtime: Arc<CommandRuntime>,
+    registrations: Mutex<Vec<CommandRegistration>>,
+}
+
+impl CommandRuntimeMirror {
+    pub fn new(runtime: Arc<CommandRuntime>) -> Arc<Self> {
+        Arc::new(Self {
+            runtime,
+            registrations: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    pub fn mirrored_count(&self) -> usize {
+        self.registrations
+            .lock()
+            .expect("command mirror poisoned")
+            .len()
+    }
+}
+
+#[derive(Debug)]
+struct BridgeCommandError(String);
+
+impl fmt::Display for BridgeCommandError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }

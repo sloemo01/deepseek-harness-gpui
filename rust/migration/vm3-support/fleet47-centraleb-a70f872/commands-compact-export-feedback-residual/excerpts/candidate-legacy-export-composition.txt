@@ -1,0 +1,21 @@
+--- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:342-350 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-session-log-deepseek",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-session-log-export",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+
+--- rust/crates/bundle/web-app/oracle/cordis.patch.yml:61-69 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+    61	    - id: message-feedback
+    62	      name: '@deepseek-ai/dsh-message-feedback'
+    63	      config:
+    64	        maxNoteBytes: 8192
+    65	
+    66	    # Browser Session export: `/export` command plus the shared download dialog.
+    67	    - id: session-log-download
+    68	      name: '@deepseek-ai/dsh-session-log-export'
+    69	

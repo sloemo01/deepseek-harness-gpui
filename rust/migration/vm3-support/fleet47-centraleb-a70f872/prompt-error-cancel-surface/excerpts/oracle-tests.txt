@@ -1,0 +1,138 @@
+### session tests
+   900	      { type: 'text' as const, text: '看这张图' },
+   901	      { type: 'image' as const, mediaType: 'image/png' as const, data: 'aGk=', name: 'shot.png' },
+   902	    ]
+   903	    const prompted = await session.prompt(content, 'queue')
+   904	
+   905	    expect(prompted).toEqual({ ok: true, value: { accepted: true } })
+   906	    expect(mock.log.requests('subagents/prompt')).toEqual([
+   907	      {
+   908	        requestId: expect.any(String) as unknown as string,
+   909	        childSessionId: SID,
+   910	        delivery: 'queue',
+   911	        content,
+   912	        clientTimeZone: TIME_ZONE,
+   913	      },
+   914	    ])
+   915	    expect(session.getSnapshot().promptError).toBeNull()
+   916	  })
+   917	
+   918	  it('lands an interrupt business failure in promptError with op=stop', async ({ mock, start }) => {
+   919	    const session = await sessionBench(mock, start, SID, { address: CHILD })
+   920	    mock.remote.subagents.interruptByUser.mockResolvedValue(err(new RemoteError('remote-access/denied', 'nope', { action: 'subagents/interruptByUser', reason: 'no-allow' })))
+   921	    await session.open()
+   922	    const cancelled = await session.cancel()
+   923	    expect(cancelled).toMatchObject({ ok: false, error: { code: 'remote-access/denied' } })
+   924	    expect(session.getSnapshot().promptError).toMatchObject({
+   925	      op: 'stop', error: { code: 'remote-access/denied' },
+   926	    })
+   927	  })
+   928	
+   929	  it('rejects staged files instead of dropping them from subagent continuations', async ({ mock, start }) => {
+   930	    const session = await sessionBench(mock, start, SID, { address: CHILD })
+   931	    await session.open()
+   932	
+   933	    const prompted = await session.prompt([
+   934	      { type: 'file', receiptId: 'receipt' as never },
+   935	      { type: 'text', text: '继续' },
+  1138	})
+  1139	
+  1140	describe('remaining branches', () => {
+  1141	  it('receives a carrier throw while prompting as the client\'s gateway/internal fold, landing op=send', async ({ mock, start }) => {
+  1142	    const session = await sessionBench(mock, start, SID)
+  1143	    mock.remote.session.prompt.mockImplementation(() => Promise.reject(new Error('prompt wire down')))
+  1144	    const prompted = await session.prompt([{ type: 'text', text: 'x' }], 'queue')
+  1145	    expect(prompted).toMatchObject({
+  1146	      ok: false, error: { code: 'gateway/internal', message: 'client api: session/prompt failed: prompt wire down' },
+  1147	    })
+  1148	    expect(session.getSnapshot().promptError).toMatchObject({ op: 'send', error: { code: 'gateway/internal' } })
+  1149	  })
+  1150	
+  1151	  it('cancel business error also lands op=stop promptError', async ({ mock, start }) => {
+  1152	    const session = await sessionBench(mock, start, SID)
+  1153	    mock.remote.session.cancel.mockResolvedValue(err(new RemoteError('session/agent-busy', 'nope', { reason: 'r' })))
+  1154	    await session.cancel()
+  1155	    expect(session.getSnapshot().promptError).toMatchObject({ op: 'stop', error: { code: 'session/agent-busy' } })
+  1156	  })
+  1157	
+  1158	  it('loadOlder guards: not-open/no-hasMore no-op, err result kept window, empty page updates hasMore, throw fail-soft', async ({ mock, start }) => {
+  1159	    const session = await sessionBench(mock, start, SID)
+  1160	    await session.loadOlder() // cold: no-op, zero traffic
+  1161	    expect(mock.log.requests()).toEqual([])
+  1162	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(6), 1, 'x', 'y'), true)))
+  1163	    await session.open()
+  1164	    // err result: window unchanged
+  1165	    mock.remote.session.page.mockResolvedValue(err(new RemoteError('gateway/internal', 'x', {})))
+  1166	    await session.loadOlder()
+  1167	    expect(eventSeqs(session)).toHaveLength(6)
+  1168	    expect(session.getSnapshot().hasMore).toBe(true)
+  1169	    // empty page: hasMore adopts the response
+  1170	    mock.remote.session.page.mockImplementation(pageRule(history([])))
+  1300	    await session.open()
+  1301	    const repairPull = Promise.withResolvers<RemoteResult<SessionEventsPage>>()
+  1302	    mock.remote.session.page.mockImplementation(pageRule(repairPull.promise))
+  1303	    await pushEvent(mock, ev.user(SessionSeq(9), '洞'))
+  1304	    await vi.waitFor(() => { expect(mock.log.requests(PAGE)).toHaveLength(1) })
+  1305	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(6), 1, 'c', 'd'))))
+  1306	    const resynced = session.resync() // bumps the generation
+  1307	    repairPull.resolve(history(plainTurn(SessionSeq(0), 0, '旧', '页'))) // repair result: stale, dropped
+  1308	    await resynced
+  1309	    expect(eventSeqs(session)).toEqual(plainTurn(SessionSeq(6), 1, 'c', 'd').map(event => event.seq))
+  1310	  })
+  1311	
+  1312	  it('successful cancel leaves no promptError', async ({ mock, start }) => {
+  1313	    const session = await sessionBench(mock, start, SID)
+  1314	    mock.stream(FOLLOW, followScript(history(plainTurn(SessionSeq(0), 0, 'a', 'b'))))
+  1315	    await session.open()
+  1316	    const result = await session.cancel()
+  1317	    expect(result.ok).toBe(true)
+  1318	    expect(session.getSnapshot().promptError).toBeNull()
+  1319	  })
+  1320	
+  1321	  it('carries raw history and follow events through the event feed', async ({ mock, start }) => {
+  1322	    const session = await sessionBench(mock, start, SID)
+  1323	    const historyCall = ev.toolCall(SessionSeq(6), 1, 'h1', 'bash', '{"cmd":"pwd"}')
+  1324	    const historyResult = ev.toolResult(SessionSeq(7), 1, 'h1', 'done')
+  1325	    mock.stream(FOLLOW, followScript(history([...plainTurn(SessionSeq(0), 0, 'a', 'b'), historyCall, historyResult])))
+  1326	    await session.open()
+  1327	    expect(windowEntries(session).slice(-2)).toEqual(entries([historyCall, historyResult]))
+  1328	    const liveCall = ev.toolCall(SessionSeq(8), 2, 'l1', 'write', '{"file_path":"a.ts"}')
+  1329	    await pushEvent(mock, liveCall)
+  1330	    expect(windowEntries(session).at(-1)).toEqual(frame(liveCall))
+### input bar tests
+  2110	
+  2111	describe('strips and variants', () => {
+  2112	  it.each([zh, en])('shows localized guidance when another writer owns the Session', (dictionary) => {
+  2113	    const send = bench({
+  2114	      promptError: {
+  2115	        op: 'send',
+  2116	        error: new RemoteError('session/writer-held', 'internal writer diagnostic', { sessionId: SID }),
+  2117	      },
+  2118	      t: makeTranslate(dictionary, commonZh),
+  2119	    })
+  2120	    expect(send.view.getByRole('alert').textContent).toBe(dictionary['error.sessionInUse'])
+  2121	  })
+  2122	
+  2123	  it('announces promptError as a fading toast (ordinary failure — no transaction UI, no Retry)', () => {
+  2124	    vi.useFakeTimers()
+  2125	    try {
+  2126	      const send = bench({
+  2127	        promptError: { op: 'send', error: new RemoteError('session/agent-busy', 'boom', { reason: 'boom' }) },
+  2128	      })
+  2129	      // The toast body-portals (transformed ancestors must not trap it), so
+  2130	      // queries go through the view's document-bound helpers.
+  2131	      expect(send.view.getByRole('alert').textContent).toContain('boom (session/agent-busy)')
+  2132	      expect(send.view.queryByRole('button', { name: 'Retry' })).toBeNull()
+  2133	      act(() => { vi.advanceTimersByTime(4000) })
+  2134	      expect(send.view.queryByRole('alert')).toBeNull()
+  2135	    } finally {
+  2136	      vi.useRealTimers()
+  2137	    }
+  2138	  })
+  2139	
+  2140	  it('announces an error notice from the machine store as a fading toast', () => {
+  2141	    vi.useFakeTimers()
+  2142	    try {
+  2143	      const { view, shell } = bench()
+  2144	      act(() => { shell.notify('error', '命令失败了') })
+  2145	      expect(view.getByRole('alert').textContent).toContain('命令失败了')

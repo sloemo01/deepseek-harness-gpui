@@ -1,0 +1,106 @@
+     1	fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+     2	    let flattened_result_text = call
+     3	        .result_content
+     4	        .iter()
+     5	        .map(|part| {
+     6	            part.get("text")
+     7	                .and_then(serde_json::Value::as_str)
+     8	                .map(str::to_owned)
+     9	                .unwrap_or_else(|| compact_json(part))
+    10	        })
+    11	        .collect::<Vec<_>>()
+    12	        .join("\n");
+    13	    let result_text = if flattened_result_text.is_empty() {
+    14	        call.error
+    15	            .as_ref()
+    16	            .map(|error| format!("{}: {}", error.name, error.code))
+    17	            .unwrap_or_default()
+    18	    } else {
+    19	        flattened_result_text
+    20	    };
+    21	    let mut metadata = serde_json::Map::new();
+    22	    if let Some(seq) = call.result_seq {
+    23	        metadata.insert("resultSeq".into(), seq.into());
+    24	    }
+    25	    if let Some(time) = call.result_time {
+    26	        metadata.insert("resultTime".into(), time.into());
+    27	    }
+    28	    if let Some(error) = &call.error {
+    29	        metadata.insert(
+    30	            "error".into(),
+    31	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+    32	        );
+    33	    }
+    34	    if let Some(meta) = &call.meta {
+    35	        metadata.insert("meta".into(), meta.clone());
+    36	    }
+    37	    let metadata = if metadata.is_empty() {
+    38	        None
+    39	    } else {
+    40	        Some(compact_json(&serde_json::Value::Object(metadata)))
+    41	    };
+    42	    rows(Row::Tool {
+    43	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+    44	        call_id: call.call_id.clone(),
+    45	        name: call.name.clone(),
+    46	        phase: call.phase.clone(),
+    47	        depth,
+    48	        args_raw: call.args_raw.clone(),
+    49	        result_text,
+    50	        result_content: call.result_content.clone(),
+    51	        is_error: call.is_error,
+    52	        metadata,
+    53	    });
+    54	    for child in &call.sub_calls {
+    55	        push_browser_tool(rows, child, depth + 1);
+    56	    }
+    57	}
+    58	
+    59	fn surface_content_text(row: &BrowserSurfaceRow) -> String {
+    60	    row.content
+    61	        .iter()
+    62	        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+    63	        .collect::<Vec<_>>()
+    64	        .join("\n")
+    65	}
+    66	
+    67	fn surface_display_text(row: &BrowserSurfaceRow) -> String {
+    68	    let content = surface_content_text(row);
+    69	    if !content.is_empty() {
+    70	        content
+    71	    } else if let Some(data) = &row.data {
+    72	        compact_json(data)
+    73	    } else {
+    74	        row.content
+    75	            .iter()
+    76	            .map(compact_json)
+    77	            .collect::<Vec<_>>()
+    78	            .join("\n")
+    79	    }
+    80	}
+    81	
+    82	fn json_u64(value: Option<&serde_json::Value>) -> Option<u64> {
+    83	    value.and_then(serde_json::Value::as_u64)
+    84	}
+    85	
+    86	fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionProgress> {
+    87	    match value?.get("status").and_then(serde_json::Value::as_str) {
+    88	        Some("running") => Some(CompactionProgress::Running),
+    89	        Some("interrupted") => Some(CompactionProgress::Interrupted),
+    90	        Some("ended") => Some(CompactionProgress::Ended {
+    91	            error: value?
+    92	                .get("error")
+    93	                .and_then(serde_json::Value::as_str)
+    94	                .map(str::to_owned),
+    95	        }),
+    96	        _ => None,
+    97	    }
+    98	}
+    99	
+   100	/// Project the lossless browser transcript into native display rows. Unlike
+   101	/// [`rows`], this path does not collapse tool calls into process summaries.
+   102	/// Assistant request/provider/usage/timing facts stay in typed statistics,
+   103	/// turn-tail, and running-status surfaces rather than transcript text.
+   104	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   105	    match row {
+   106	        BrowserTranscriptRow::Assistant(row) => {

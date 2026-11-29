@@ -1,0 +1,54 @@
+{
+  "open_terminal": {
+    "fleet45": {
+      "sha256": "22b6fb6eae2abf540da6e3762b64507391dd1349a55e102220870f564d865800",
+      "bytes": 2020,
+      "lines": 50
+    },
+    "candidate": {
+      "sha256": "22b6fb6eae2abf540da6e3762b64507391dd1349a55e102220870f564d865800",
+      "bytes": 2020,
+      "lines": 50
+    },
+    "identical": true
+  },
+  "close_terminal_tab": {
+    "fleet45": {
+      "sha256": "d684b0b604ea0019ba0e8159dd69a3fb9db32fb6ae9b21f7879c852b9143ba73",
+      "bytes": 1430,
+      "lines": 37
+    },
+    "candidate": {
+      "sha256": "d684b0b604ea0019ba0e8159dd69a3fb9db32fb6ae9b21f7879c852b9143ba73",
+      "bytes": 1430,
+      "lines": 37
+    },
+    "identical": true
+  },
+  "terminal_key": {
+    "fleet45": {
+      "sha256": "94767b2a01fdae9ee63f67060866a207f0f950435c3253f6f7d9cd6433ebf64e",
+      "bytes": 2001,
+      "lines": 48
+    },
+    "candidate": {
+      "sha256": "94767b2a01fdae9ee63f67060866a207f0f950435c3253f6f7d9cd6433ebf64e",
+      "bytes": 2001,
+      "lines": 48
+    },
+    "identical": true
+  },
+  "apply_terminal_roster": {
+    "fleet45": {
+      "sha256": "4766921cc54e0b6c09d2817575687a23904fb30ccc440899321ab7cb836ab8fd",
+      "bytes": 3455,
+      "lines": 86
+    },
+    "candidate": {
+      "sha256": "4766921cc54e0b6c09d2817575687a23904fb30ccc440899321ab7cb836ab8fd",
+      "bytes": 3455,
+      "lines": 86
+    },
+    "identical": true
+  }
+}

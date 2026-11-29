@@ -1,0 +1,394 @@
+   400	                    }),
+   401	                    _ => {}
+   402	                }
+   403	            }
+   404	        }
+   405	    }
+   406	    group.flush(&mut out, lang);
+   407	    if let Some(p) = &snapshot.streaming {
+   408	        push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
+   409	    }
+   410	    out
+   411	}
+   412	
+   413	fn browser_seq(seq: f64) -> u64 {
+   414	    (seq.max(0.0) * 1024.0).round() as u64
+   415	}
+   416	
+   417	fn compact_json(value: &serde_json::Value) -> String {
+   418	    serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
+   419	}
+   420	
+   421	fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+   422	    let flattened_result_text = call
+   423	        .result_content
+   424	        .iter()
+   425	        .map(|part| {
+   426	            part.get("text")
+   427	                .and_then(serde_json::Value::as_str)
+   428	                .map(str::to_owned)
+   429	                .unwrap_or_else(|| compact_json(part))
+   430	        })
+   431	        .collect::<Vec<_>>()
+   432	        .join("\n");
+   433	    let result_text = if flattened_result_text.is_empty() {
+   434	        call.error
+   435	            .as_ref()
+   436	            .map(|error| format!("{}: {}", error.name, error.code))
+   437	            .unwrap_or_default()
+   438	    } else {
+   439	        flattened_result_text
+   440	    };
+   441	    let mut metadata = serde_json::Map::new();
+   442	    if let Some(seq) = call.result_seq {
+   443	        metadata.insert("resultSeq".into(), seq.into());
+   444	    }
+   445	    if let Some(time) = call.result_time {
+   446	        metadata.insert("resultTime".into(), time.into());
+   447	    }
+   448	    if let Some(error) = &call.error {
+   449	        metadata.insert(
+   450	            "error".into(),
+   451	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   452	        );
+   453	    }
+   454	    if let Some(meta) = &call.meta {
+   455	        metadata.insert("meta".into(), meta.clone());
+   456	    }
+   457	    let metadata = if metadata.is_empty() {
+   458	        None
+   459	    } else {
+   460	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   461	    };
+   462	    rows(Row::Tool {
+   463	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   464	        call_id: call.call_id.clone(),
+   465	        name: call.name.clone(),
+   466	        phase: call.phase.clone(),
+   467	        depth,
+   468	        args_raw: call.args_raw.clone(),
+   469	        result_text,
+   470	        result_content: call.result_content.clone(),
+   471	        is_error: call.is_error,
+   472	        metadata,
+   473	    });
+   474	    for child in &call.sub_calls {
+   475	        push_browser_tool(rows, child, depth + 1);
+   476	    }
+   477	}
+   478	
+   479	fn surface_content_text(row: &BrowserSurfaceRow) -> String {
+   480	    row.content
+   481	        .iter()
+   482	        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+   483	        .collect::<Vec<_>>()
+   484	        .join("\n")
+   485	}
+   486	
+   487	fn surface_display_text(row: &BrowserSurfaceRow) -> String {
+   488	    let content = surface_content_text(row);
+   489	    if !content.is_empty() {
+   490	        content
+  1500	    })
+  1501	}
+  1502	
+  1503	fn exact_meta_from_metadata(metadata: Option<&str>) -> Option<serde_json::Value> {
+  1504	    serde_json::from_str::<serde_json::Value>(metadata?)
+  1505	        .ok()?
+  1506	        .get("meta")
+  1507	        .cloned()
+  1508	}
+  1509	
+  1510	#[allow(clippy::too_many_arguments)]
+  1511	fn exact_tool_block(
+  1512	    seq: u64,
+  1513	    call_id: &str,
+  1514	    name: &str,
+  1515	    phase: &str,
+  1516	    args_raw: &str,
+  1517	    result_content: &[serde_json::Value],
+  1518	    is_error: bool,
+  1519	    metadata: Option<&str>,
+  1520	) -> ExactToolCallBlock {
+  1521	    let durable_seq = (seq / 1024) as i64;
+  1522	    if phase == "result" {
+  1523	        ExactToolCallBlock::Result(ToolResultNode {
+  1524	            kind: "tool-result".into(),
+  1525	            seq: durable_seq,
+  1526	            time: durable_seq,
+  1527	            call_id: call_id.into(),
+  1528	            parent_call_id: None,
+  1529	            name: name.into(),
+  1530	            args: ToolArgs::from_text(args_raw),
+  1531	            call: Some(ToolCallHead {
+  1532	                name: name.into(),
+  1533	                args_raw: args_raw.into(),
+  1534	            }),
+  1535	            call_time: Some(durable_seq),
+  1536	            content: result_content
+  1537	                .iter()
+  1538	                .filter_map(ToolContentBlock::from_value)
+  1539	                .collect(),
+  1540	            is_error,
+  1541	            error: exact_error_from_metadata(metadata),
+  1542	            meta: exact_meta_from_metadata(metadata),
+  1543	            sub_calls: Vec::new(),
+  1544	        })
+  1545	    } else {
+  1546	        ExactToolCallBlock::Running(RunningToolCall {
+  1547	            phase: if phase == "preparing" {
+  1548	                RunningPhase::Preparing
+  1549	            } else {
+  1550	                RunningPhase::Start
+  1551	            },
+  1552	            call_id: call_id.into(),
+  1553	            parent_call_id: None,
+  1554	            name: name.into(),
+  1555	            args: ToolArgs::streaming(args_raw),
+  1556	            args_raw: Some(args_raw.into()),
+  1557	            sub_calls: Vec::new(),
+  1558	        })
+  1559	    }
+  1560	}
+  1561	
+  1562	fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+  1563	    let locale = render_locale(cx);
+  1564	    move |key, args| {
+  1565	        let pairs = args
+  1566	            .iter()
+  1567	            .map(|(name, value)| (*name, value.as_str()))
+  1568	            .collect::<Vec<_>>();
+  1569	        MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+  1570	    }
+  1680	        toggle,
+  1681	        body,
+  1682	        cx,
+  1683	    )
+  1684	}
+  1685	
+  1686	#[allow(clippy::too_many_arguments)]
+  1687	fn native_tool_row(
+  1688	    seq: u64,
+  1689	    call_id: &str,
+  1690	    name: &str,
+  1691	    phase: &str,
+  1692	    depth: usize,
+  1693	    args_raw: &str,
+  1694	    result_text: &str,
+  1695	    result_content: &[serde_json::Value],
+  1696	    is_error: bool,
+  1697	    metadata: Option<&str>,
+  1698	    interaction: Option<&ProcessRowInteraction>,
+  1699	    cx: &App,
+  1700	) -> gpui::AnyElement {
+  1701	    if name == "skill" {
+  1702	        return skill_row(
+  1703	            seq,
+  1704	            call_id,
+  1705	            args_raw,
+  1706	            result_text,
+  1707	            is_error,
+  1708	            interaction,
+  1709	            cx,
+  1710	        );
+  1711	    }
+  1712	    let block = exact_tool_block(
+  1713	        seq,
+  1714	        call_id,
+  1715	        name,
+  1716	        phase,
+  1717	        args_raw,
+  1718	        result_content,
+  1719	        is_error,
+  1720	        metadata,
+  1721	    );
+  1722	    let locale = render_locale(cx).code().to_owned();
+  1723	    let translate = translate_conversation(cx);
+  1724	    let actions = ToolRowActions {
+  1725	        toggle: interaction.and_then(|state| {
+  1726	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1727	                Some(state.toggle.clone())
+  1728	            } else {
+  1729	                None
+  1730	            }
+  1731	        }),
+  1732	        open_file: None,
+  1733	        inspect: None,
+  1734	        open_url: None,
+  1735	        panel: None,
+  1736	    };
+  1737	    let row = render_assembled_tool_row(
+  1738	        &block,
+  1739	        name,
+  1740	        None,
+  1741	        None,
+  1742	        &locale,
+  1743	        interaction.is_some_and(|state| state.open),
+  1744	        &actions,
+  1745	        &translate,
+  1746	        cx,
+  1747	    );
+  1748	    div()
+  1749	        .pl(px((depth as f32) * 16.0))
+  1750	        .child(row)
+  1751	        .into_any_element()
+  1752	}
+  1753	
+  1754	/// Render one row with the oracle transcript geometry. Interactive turn tails
+  1755	/// require the shell-owned interaction state.
+  1756	pub fn render_row(
+  1757	    row: &Row,
+  1758	    interaction: Option<&TurnTailInteraction>,
+  1759	    cx: &App,
+  1760	) -> gpui::AnyElement {
+  1761	    render_row_impl(row, interaction, None, None, cx)
+  1762	}
+  1763	
+  1764	fn render_row_impl(
+  1765	    row: &Row,
+  1766	    interaction: Option<&TurnTailInteraction>,
+  1767	    system_prompt: Option<&SystemPromptInteraction>,
+  1768	    process: Option<&ProcessRowInteraction>,
+  1769	    cx: &App,
+  1770	) -> gpui::AnyElement {
+  1870	            .items_center()
+  1871	            .gap(px(6.0))
+  1872	            .h(px(24.0))
+  1873	            .text_size(px(14.0))
+  1874	            .line_height(px(24.0))
+  1875	            .text_color(if running.is_some() {
+  1876	                c.alias_label_deep_diving
+  1877	            } else {
+  1878	                c.alias_label_tertiary
+  1879	            })
+  1880	            .child(icon(process_icon(*process_activity)).size(14.0))
+  1881	            .child(
+  1882	                div()
+  1883	                    .min_w_0()
+  1884	                    .overflow_hidden()
+  1885	                    .whitespace_nowrap()
+  1886	                    .text_ellipsis()
+  1887	                    .child(running.clone().unwrap_or_else(|| title.clone())),
+  1888	            )
+  1889	            .into_any_element(),
+  1890	        Row::Tool {
+  1891	            seq,
+  1892	            call_id,
+  1893	            name,
+  1894	            phase,
+  1895	            depth,
+  1896	            args_raw,
+  1897	            result_text,
+  1898	            result_content,
+  1899	            is_error,
+  1900	            metadata,
+  1901	            ..
+  1902	        } => native_tool_row(
+  1903	            *seq,
+  1904	            call_id,
+  1905	            name,
+  1906	            phase,
+  1907	            *depth,
+  1908	            args_raw,
+  1909	            result_text,
+  1910	            result_content,
+  1911	            *is_error,
+  1912	            metadata.as_deref(),
+  1913	            process,
+  1914	            cx,
+  1915	        ),
+  1916	        Row::Command {
+  1917	            title,
+  1918	            summary,
+  1919	            state,
+  1920	            body,
+  1921	            ..
+  1922	        } => render_command_status_row(title, summary, state, body.as_deref(), cx),
+  1923	        Row::Compaction { .. } => render_compaction_row(row, None, cx),
+  1924	        Row::SystemPrompt { text, update, .. } => {
+  1925	            let interaction = system_prompt.expect(
+  1926	                "rendering a system-prompt row requires shell disclosure interaction state",
+  1927	            );
+  1928	            render_system_prompt_row(
+  1929	                &SystemPromptData {
+  1930	                    text: text.clone(),
+  1931	                    update: Some(*update),
+  1932	                },
+  1933	                interaction.open,
+  1934	                Some(interaction.toggle.clone()),
+  1935	                render_locale(cx),
+  1936	                cx,
+  1937	            )
+  1938	        }
+  1939	        Row::Notice { text, .. } => div()
+  1940	            .py(px(2.0))
+  1941	            .text_size(px(13.0))
+  1942	            .line_height(px(20.0))
+  1943	            .text_color(c.alias_label_tertiary)
+  1944	            .child(text.clone())
+  1945	            .into_any_element(),
+  1946	        Row::RunningStatus {
+  1947	            start_time_ms,
+  1948	            now_ms,
+  1949	            holding,
+  1950	        } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+  1951	        Row::TurnStatus {
+  1952	            label,
+  1953	            duration,
+  1954	            message_count,
+  1955	            tool_call_count,
+  1956	            subagent_count,
+  1957	            ..
+  1958	        } => {
+  1959	            let delta = cx.theme().typography.delta();
+  1960	            let mut content = div()
+  1961	                .flex()
+  1962	                .flex_row()
+  1963	                .items_center()
+  1964	                .min_w_0()
+  1965	                .overflow_hidden()
+  1966	                .whitespace_nowrap()
+  1967	                .text_ellipsis()
+  1968	                .child(duration_label_styled_text(
+  1969	                    label,
+  1970	                    duration,
+  1971	                    c.alias_label_tertiary.into(),
+  1972	                    cx,
+  1973	                ));
+  1974	            if let Some(state) = process {
+  1975	                let chevron = dsh_ui_prelude::gpui::svg()
+  1976	                    .path(dsh_ui_prelude::icons::icon_asset_path(
+  1977	                        "chevron-down-outline",
+  1978	                        dsh_ui_prelude::icons::IconWeight::Regular,
+  1979	                    ))
+  1980	                    .size(px(14.0))
+  1981	                    .text_color(c.alias_label_tertiary)
+  1982	                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+  1983	                        dsh_ui_prelude::gpui::radians(if state.open {
+  1984	                            std::f32::consts::PI
+  1985	                        } else {
+  1986	                            0.0
+  1987	                        }),
+  1988	                    ));
+  1989	                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+  1990	            }
+  1991	            let mut root = div()
+  1992	                .id("turn-process-row")
+  1993	                .w_full()
+  1994	                .h(px(33. + delta))
+  1995	                .pb(px(8.))
+  1996	                .border_b(px(0.5))
+  1997	                .border_color(c.alias_border_l2)
+  1998	                .text_size(px(cx.theme().typography.content_font_size))
+  1999	                .line_height(px(24. + delta))
+  2000	                .text_color(c.alias_label_tertiary)
+  2001	                .child(content);
+  2002	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2003	                (*message_count, *tool_call_count, *subagent_count)
+  2004	            {
+  2005	                root = root.debug_selector(move || {
+  2006	                    format!(
+  2007	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  2008	                    )
+  2009	                    .into()
+  2010	                });

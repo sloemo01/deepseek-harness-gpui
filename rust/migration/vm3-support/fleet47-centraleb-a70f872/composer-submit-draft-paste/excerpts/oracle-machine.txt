@@ -1,0 +1,25 @@
+--- packages/client/ui-conversation/src/client/input/machine.ts:1-10 @ oracle-4b399c39 ---
+1: /**
+2:  * SubmitMachine: the pure per-session submit-plane state machine.
+3:  * Events in, effects out; zero React / DOM / cordis. Package-private; the
+4:  * SessionInput shell owns editor state and executes the returned effects.
+5:  *
+6:  * Claimed commands and ordinary messages occupy the one frozen in-flight
+7:  * slot. A message stays in the read-only editor until the Host accepts it;
+8:  * only then does the editor clear, and a refusal or failure returns it to
+9:  * editing unchanged.
+10:  */
+
+--- packages/client/ui-conversation/src/client/input/machine.ts:205-216 @ oracle-4b399c39 ---
+205:   /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */
+206:   private onSinkSettled(ev: Extract<InputEvent, { type: 'sink-settled' }>): readonly InputEffect[] {
+207:     const flight = this.inflight
+208:     if (this.phase !== 'sending' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+209:     this.inflight = undefined
+210:     this.phase = 'plain'
+211:     const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []
+212:     const text = ev.message ?? ev.outcome?.text
+213:     if (text !== undefined) {
+214:       effects.push({ type: 'notice', level: ev.ok && ev.outcome?.kind !== 'error' ? 'info' : 'error', text })
+215:     }
+216:     return effects

@@ -1,0 +1,463 @@
+     1	
+     2	.root {
+     3	  display: flex;
+     4	  flex-direction: column;
+     5	  align-items: center;
+     6	  /* Side pads ride the shared clearance (figma Input_Bottom drew L32/R32/B8;
+     7	     the sides narrow with the shared width axis); the bottom gradient mask
+     8	     is owned by the chat scroller. No top pad: the composer stack's gap owns
+     9	     the space above; the status strip still carries its own margin. */
+    10	  padding: 0 var(--dsh-composer-side-clearance) 4px;
+    11	}
+    12	
+    13	.dock {
+    14	  display: flex;
+    15	  align-items: center;
+    16	  justify-content: center;
+    17	  gap: 12px;
+    18	  max-width: 100%;
+    19	  padding-top: 4px;
+    20	}
+    21	
+    22	/* The docked composer reserves one statistics row before its readings
+    23	   arrive, so the projections landing never change the composer height. The
+    24	   row height matches the readings: a 20px secondary line plus 1px block
+    25	   padding (ui-chat StatsPills `.pill`, ContextMeter `.trigger`). A minimum,
+    26	   not a fixed height, so taller readings still size the row. */
+    27	.root:not(.hero) > .dock {
+    28	  min-height: calc(22px + var(--dsh-content-font-delta-secondary, 0px));
+    29	}
+    30	
+    31	.hero .dock:empty {
+    32	  display: none;
+    33	}
+    34	
+    35	.hero {
+    36	  /* No bottom pad in the centered hero, but the side clearance must survive:
+    37	     the hero wrapper is full-width on narrow viewports, so this padding is
+    38	     the only thing keeping the card off the edges there. */
+    39	  padding: 0 var(--dsh-composer-side-clearance);
+    40	}
+    41	
+    42	.notice {
+    43	  width: 100%;
+    44	  max-width: var(--dsh-composer-card-max-width);
+    45	  margin-bottom: 6px;
+    46	  padding: 4px 8px;
+    47	  border-radius: var(--dsw-radius-md);
+    48	  background: var(--dsw-alias-interactive-bg-hover);
+    49	  color: var(--dsw-alias-label-secondary);
+    50	  font-size: 12px;
+    51	  line-height: 18px;
+    52	}
+    53	
+    54	.card {
+    55	  box-sizing: border-box;
+    56	  position: relative; /* overlay anchor positioning context */
+    57	  display: flex;
+    58	  flex-direction: column;
+    59	  /* figma Input 75:8208: 12px between the text area and the button row; the
+    60	     card's top pad before .InputText tightened from the drawn 10 to 8. */
+    61	  gap: 12px;
+    62	  width: 100%;
+    63	  max-width: var(--dsh-composer-card-max-width);
+    64	  padding-top: 8px;
+    65	  /* Input stroke: the light neutral (l2, one step above the menus' l1),
+    66	     drawn as the elevation hairline so it costs no layout; the shadow is the
+    67	     soft elevation tier. Fill: the input surface token (elevated in dark). */
+    68	  border: 0;
+    69	  --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
+    70	  border-radius: var(--dsw-radius-panel);
+    71	  background: var(--dsw-specific-input-major);
+    72	  box-shadow: var(--dsw-elevation-soft);
+    73	  /* The draft text follows the Settings font-size preference (the textarea,
+    74	     mirror, and backdrop all inherit from here, so the three layers stay in
+    75	     step); the line height keeps the default 10px leading via the shared px
+    76	     delta. */
+    77	  font-size: var(--dsh-content-font-size, 14px);
+    78	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    79	  /* Elevated surface in dark, same as the menus: the draft scrollport inside
+    80	     scrolls once the composer hits its height cap, so the thumb takes the l2
+    81	     pair. Declared on the card because the elevation belongs to the surface,
+    82	     and the custom properties inherit down to the box that actually scrolls
+    83	     (see ui-theme styles/scrollbar.css for the rebinding contract). */
+    84	  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    85	  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+    86	}
+    87	
+    88	@media (pointer: coarse) {
+    89	  .card {
+    90	    font-size: max(16px, var(--dsh-content-font-size, 14px));
+    91	  }
+    92	}
+    93	
+    94	/* No-workspace trigger state: an inset 1px dashed outline marks the card as a
+    95	   workspace picker rather than a live composer. Keeping the complete stroke
+    96	   inside the rounded box prevents clipped corner pixels from reading heavier. */
+    97	.cardWorkspaceTrigger {
+    98	  --dsw-elevation-stroke-color: transparent;
+    99	  cursor: pointer;
+   100	}
+   101	
+   102	.cardWorkspaceTrigger::after {
+   103	  content: '';
+   104	  position: absolute;
+   105	  inset: 0;
+   106	  box-sizing: border-box;
+   107	  border: 1px dashed currentColor;
+   108	  border-radius: var(--dsw-radius-panel);
+   109	  color: var(--dsw-alias-border-l4);
+   110	  transition: color 100ms ease;
+   111	  pointer-events: none;
+   112	}
+   113	
+   114	/* Disabled toolbar controls neither receive nor swallow clicks in the trigger
+   115	   state: pointer events fall through to the card's own click handler, making
+   116	   the whole card one pick target. */
+   117	.cardWorkspaceTrigger :disabled {
+   118	  pointer-events: none;
+   119	}
+   120	
+   121	@media (hover: hover) {
+   122	  .cardWorkspaceTrigger:hover::after {
+   123	    color: var(--dsw-alias-state-business-primary);
+   124	  }
+   125	}
+   126	
+   127	.accessory {
+   128	  display: flex;
+   129	  align-items: center;
+   130	  gap: 8px;
+   131	  padding: 10px 12px 0;
+   132	}
+   133	
+   134	/* Floating overlay anchor (menu / popupSelect shell): entries position
+   135	   themselves against the card (bottom: 100% + gap); closed entries render null. */
+   136	.overlayAnchor {
+   137	  position: absolute;
+   138	  inset: 0 0 auto;
+   139	  height: 0;
+   140	}
+   141	
+   142	/* The draft's scrollport, and the ONLY scrolling box in the composer. The
+   143	   contenteditable grows with its content inside; the 14-line cap lives here
+   144	   because this is the box the cap describes. */
+   145	.scroll {
+   146	  max-height: var(--dsh-composer-text-max-height);
+   147	  overflow-y: auto;
+   148	  /* Keeps the bar off the card's right border; .input's right pad gives the
+   149	     4px back so the text column is unchanged. */
+   150	  margin-right: 4px;
+   151	}
+   152	
+   153	/* The card's corner arc still overlaps the scrollport's top (8px top
+   154	   pad reaches only y=8): start the thumb's travel below the arc so it never
+   155	   pokes outside the capsule. WebKit-path only; Firefox's thin bar has no
+   156	   track margin, an accepted remainder. */
+   157	.scroll::-webkit-scrollbar-track {
+   158	  margin-top: 8px;
+   159	}
+   160	
+   161	/* Auto-grow anchor: the contenteditable is in normal flow and sets the
+   162	   draft's height; the placeholder rides it absolutely. */
+   163	.grow {
+   164	  position: relative;
+   165	}
+   166	
+   167	/* Machine pending dot (adjudicating / submitting). */
+   168	.pending {
+   169	  width: 8px;
+   170	  height: 8px;
+   171	  border-radius: 50%;
+   172	  corner-shape: round;
+   173	  background: var(--dsw-alias-state-business-primary);
+   174	  animation: input-pending 1s ease-in-out infinite alternate;
+   175	}
+   176	
+   177	@keyframes input-pending {
+   178	  from { opacity: 0.35; }
+   179	  to { opacity: 1; }
+   180	}
+   181	
+   182	/* The contenteditable draft surface (grows with its content; .scroll caps
+   183	   and scrolls it). figma .InputText 34:10434 drew pl 16 / pr 12 / pt 4; the
+   184	   left pad tightened to 14, and the right pad is 8 here plus .scroll's 4px
+   185	   bar inset. */
+   186	.input {
+   187	  box-sizing: border-box;
+   188	  /* Docked floor: one 24px line + 4px top pad = 28 content height; 36 leaves
+   189	     an 8px breath below the line (the hero keeps its own 52px floor below). */
+   190	  min-height: 36px;
+   191	  padding: 4px 8px 0 14px;
+   192	  font-family: var(--dsw-font-family);
+   193	  font-size: inherit;
+   194	  line-height: inherit;
+   195	  white-space: pre-wrap;
+   196	  word-break: break-word;
+   197	  overflow-wrap: anywhere;
+   198	  outline: none;
+   199	  color: var(--dsw-alias-label-primary);
+   200	  /* Business blue, not brand-primary: that token resolves to ink in this sheet. */
+   201	  caret-color: var(--dsw-alias-state-business-primary);
+   202	}
+   203	
+   204	/* Lexical paragraphs are <p> blocks: strip the UA margins so the surface
+   205	   keeps the textarea's line rhythm. */
+   206	.input p {
+   207	  margin: 0;
+   208	}
+   209	
+   210	/* Claim ghost hint as generated content after the last paragraph: the bar
+   211	   sets --dsh-composer-hint (a quoted string) while the claim's args are
+   212	   blank; without the variable the declaration is invalid and nothing shows. */
+   213	.input p:last-child::after {
+   214	  content: var(--dsh-composer-hint);
+   215	  color: var(--dsw-alias-label-caption);
+   216	}
+   217	
+   218	.input[data-composer-composing] p:last-child::after {
+   219	  content: none;
+   220	}
+   221	
+   222	/* A selected command chip stands in for the caret until the next key. */
+   223	.input[data-composer-chip-selected] {
+   224	  caret-color: transparent;
+   225	}
+   226	
+   227	.input[data-composer-composing] + .placeholder {
+   228	  visibility: hidden;
+   229	}
+   230	
+   231	/* figma 34:10434: #ADB2B8 light / #81858C dark — the caption pair exactly.
+   232	   Insets mirror .input's pads (the other right 4px sits on .scroll). One
+   233	   ellipsized line: a wrapped second line would clip against the docked
+   234	   36px floor. */
+   235	.placeholder {
+   236	  position: absolute;
+   237	  inset: 4px 8px auto 14px;
+   238	  color: var(--dsw-alias-label-caption);
+   239	  white-space: nowrap;
+   240	  overflow: hidden;
+   241	  text-overflow: ellipsis;
+   242	  pointer-events: none;
+   243	  user-select: none;
+   244	}
+   245	
+   246	.inputDisabled {
+   247	  color: var(--dsw-alias-label-tertiary);
+   248	  cursor: not-allowed;
+   249	}
+   250	
+   251	.input[aria-haspopup='menu'] {
+   252	  cursor: pointer;
+   253	}
+   254	
+   255	/* Hero (centered empty-state) keeps the 2-line floor (figma min-h 52 = ~2 × 24
+   256	   line + 4pt); the docked composer collapses to the content height. */
+   257	.hero .input {
+   258	  min-height: 52px;
+   259	}
+   260	
+   261	/* The hero's 52px floor fits two lines, so its placeholder clamps at two
+   262	   instead of the docked single line. */
+   263	.hero .placeholder {
+   264	  white-space: normal;
+   265	  display: -webkit-box;
+   266	  -webkit-box-orient: vertical;
+   267	  -webkit-line-clamp: 2;
+   268	  line-clamp: 2;
+   269	}
+   270	
+   271	/* Toolbar: attach + Plan + Read-only on the left; model + send on the right
+   272	   (figma Input_Bottom chrome). */
+   273	.row {
+   274	  display: flex;
+   275	  flex-wrap: wrap;
+   276	  align-items: center;
+   277	  justify-content: space-between;
+   278	  gap: 12px;
+   279	  padding: 4px 8px 8px;
+   280	  min-width: 0;
+   281	  /* Size container so the chips inside can collapse to icon-only when the
+   282	     card runs out of row width (PermissionSelect @container rule). Anonymous
+   283	     on purpose: CSS modules hash container-name per module, so a name declared
+   284	     here can never match a query in another module's sheet. */
+   285	  container-type: inline-size;
+   286	}
+   287	
+   288	.row[data-model-compact] {
+   289	  --dsh-composer-model-text-display: none;
+   290	  --dsh-composer-model-icon-display: block;
+   291	}
+   292	
+   293	.tools,
+   294	.modes,
+   295	.trailing {
+   296	  display: flex;
+   297	  align-items: center;
+   298	  min-width: 0;
+   299	}
+   300	
+   301	/* figma 75:8208 drew 16 between + and the mode chips and 4 between Plan /
+   302	   Read-only; both gaps settled on 12 so the pill chips read as separate
+   303	   controls without drifting from the + control. */
+   304	.tools {
+   305	  gap: 12px;
+   306	}
+   307	
+   308	.modes {
+   309	  gap: 12px;
+   310	}
+   311	
+   312	.trailing {
+   313	  flex: none;
+   314	  /* Wrap keeps the left mode chips and the right controls apart when the card
+   315	     runs out of row width: the trailing group (model + send) moves to its own
+   316	     line instead of the left group shrinking until its chip overlaps the
+   317	     model trigger (external:107). The auto margin re-anchors it right on the
+   318	     wrapped line; on a single line space-between already pins it right. */
+   319	  margin-left: auto;
+   320	  gap: 12px;
+   321	}
+   322	
+   323	/* Compact spacing preserves room for the fixed-width controls in narrow cards. */
+   324	@container (max-width: 560px) {
+   325	  .tools,
+   326	  .modes,
+   327	  .trailing {
+   328	    gap: 8px;
+   329	  }
+   330	}
+   331	
+   332	/* The attachment and send controls share a diameter and vertical center. */
+   333	.add {
+   334	  display: grid;
+   335	  place-items: center;
+   336	  flex: none;
+   337	  width: 32px;
+   338	  height: 32px;
+   339	  border: none;
+   340	  border-radius: 999px;
+   341	  corner-shape: round;
+   342	  background: var(--dsw-specific-selector);
+   343	  color: var(--dsw-alias-label-primary);
+   344	  cursor: pointer;
+   345	}
+   346	
+   347	@media (hover: hover) {
+   348	  .add:hover:not(:disabled) {
+   349	    background: var(--dsw-alias-interactive-bg-hover-solid);
+   350	  }
+   351	}
+   352	
+   353	.add:disabled {
+   354	  opacity: 0.5;
+   355	  cursor: default;
+   356	}
+   357	
+   358	/* Plan / Read-only / model — native <select>, chip-like closed chrome
+   359	   (figma ToggleButton: 13/20 medium secondary, 12px chevron). */
+   360	.select {
+   361	  max-width: 220px;
+   362	  height: 28px;
+   363	  padding: 0 20px 0 8px;
+   364	  border: none;
+   365	  border-radius: var(--dsw-radius-sm);
+   366	  outline: none;
+   367	  background-color: transparent;
+   368	  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+   369	  background-repeat: no-repeat;
+   370	  background-position: right 4px center;
+   371	  background-size: 12px 12px;
+   372	  color: var(--dsw-alias-label-secondary);
+   373	  font-size: 13px;
+   374	  line-height: 20px;
+   375	  font-weight: 500;
+   376	  white-space: nowrap;
+   377	  cursor: pointer;
+   378	  appearance: none;
+   379	}
+   380	
+   381	@media (hover: hover) {
+   382	  .select:hover:not(:disabled) {
+   383	    background-color: var(--dsw-alias-interactive-bg-hover);
+   384	  }
+   385	}
+   386	
+   387	.select:disabled {
+   388	  opacity: 0.5;
+   389	  cursor: default;
+   390	}
+   391	
+   392	/* The send control keeps its semantic primary fill in both palettes. */
+   393	.primary {
+   394	  display: grid;
+   395	  place-items: center;
+   396	  flex: none;
+   397	  width: 32px;
+   398	  height: 32px;
+   399	  border: none;
+   400	  border-radius: 999px;
+   401	  corner-shape: round;
+   402	  background: var(--dsw-alias-button-info-fill);
+   403	  /* On-color ink, not the foreground token: the arrow stays white on the blue
+   404	     fill in both themes (design 34:10465). */
+   405	  color: var(--dsw-alias-label-on-color);
+   406	  cursor: pointer;
+   407	  transition: background-color 100ms ease;
+   408	}
+   409	
+   410	/* Solid artwork uses a smaller footprint than the thin send arrow. */
+   411	.continueIcon {
+   412	  transform: scale(1.5);
+   413	}
+   414	
+   415	@media (hover: hover) {
+   416	  .primary:hover:not(:disabled) {
+   417	    background: var(--dsw-alias-button-info-hover);
+   418	  }
+   419	}
+   420	
+   421	.primary:disabled {
+   422	  opacity: 0.4;
+   423	  cursor: default;
+   424	}
+   425	
+   426	/* Sending: the message waits for the Host to accept it. The circle keeps its
+   427	   full fill rather than the disabled fade, and an arc turns where the arrow was. */
+   428	.primary[data-sending]:disabled {
+   429	  opacity: 1;
+   430	  cursor: progress;
+   431	}
+   432	
+   433	.sendingSpinner {
+   434	  animation: input-sending 800ms linear infinite;
+   435	}
+   436	
+   437	@media (prefers-reduced-motion: reduce) {
+   438	  .sendingSpinner {
+   439	    animation-duration: 2400ms;
+   440	  }
+   441	}
+   442	
+   443	@keyframes input-sending {
+   444	  to { transform: rotate(360deg); }
+   445	}
+   446	
+   447	.retry {
+   448	  margin-left: 8px;
+   449	  padding: 1px 8px;
+   450	  border: 1px solid currentColor;
+   451	  border-radius: var(--dsw-radius-sm);
+   452	  background: transparent;
+   453	  color: inherit;
+   454	  font-size: 12px;
+   455	  cursor: pointer;
+   456	}
+   457	
+   458	.standardControls { display: flex; align-items: center; gap: 12px; min-width: 0; }
+   459	.tools[hidden], .standardControls[hidden] { display: none; }
+   460	.trailingActive { flex: 1; margin-left: 0; }
+   461	.activity { display: flex; align-items: center; flex: none; }
+   462	.activity:empty { display: none; }
+   463	.activityExpanded { flex: 1; min-width: 0; }

@@ -1,0 +1,10 @@
+# Exact validation commands (run from validation lane; no product source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/hero-session-list-visual
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-workspace/src/units/u165c/view.rs a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/hero-session-list-visual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/hero-session-list-visual/runtime_validate.py

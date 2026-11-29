@@ -1,0 +1,28 @@
+  1188	                    } else {
+  1189	                        false
+  1190	                    }
+  1191	                };
+  1192	                if !buffered {
+  1193	                    self.prepend_window(entries, has_more);
+  1194	                }
+  1195	            }
+  1196	            super::remote::SessionJournalChange::Append { entry } => {
+  1197	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1198	                if let Some(result) = result {
+  1199	                    self.publish_assistant_entry(result);
+  1200	                }
+  1201	            }
+  1202	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1203	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1204	                if let Some(result) = result {
+  1205	                    self.publish_assistant_entry(result);
+  1206	                }
+  1207	            }
+  1208	        }
+  1209	    }
+  1210	
+  1211	    /// Replace the complete contiguous window and apply page-owned projection metadata.
+  1212	    fn install_window(
+  1213	        self: &Arc<Self>,
+  1214	        entries: Vec<SessionEventLikeEntry>,
+  1215	        has_more: bool,

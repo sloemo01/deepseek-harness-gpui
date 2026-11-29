@@ -1,0 +1,71 @@
+                                let _ = entity.update(cx, |this, cx| {
+                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+                                });
+                            })
+                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                        };
+                        turn_tail_interaction = Some(TurnTailInteraction {
+                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+                                detailed_usage,
+                                fork_allowed: session_connected,
+                                has_later_chat_node: *has_later_chat_node,
+                                ends_with_response: latest_tail_turn == Some(turn)
+                                    && data.closing.is_some(),
+                                usage_open: usage_open_turns.contains(&turn),
+                                copied: copied_turn == Some(turn),
+                                now_ms,
+                            },
+                            copy_action,
+                            branch_action,
+                            usage_dispatch,
+                            locale: chat_locale,
+                        });
+                    } else {
+                        turn_tail_interaction = None;
+                    }
+                    if let Some((skill_entity, depth)) =
+                        skill_row_entities.get(index).cloned().flatten()
+                    {
+                        div()
+                            .pl(px((depth as f32) * 16.0))
+                            .child(skill_entity)
+                            .into_any_element()
+                    } else {
+                        render_row_with_interactions(
+                            &transcript_rows[index],
+                            compaction_bindings[index].as_ref(),
+                            turn_tail_interaction.as_ref(),
+                            system_prompt_interaction.as_ref(),
+                            process_interaction.as_ref(),
+                            cx,
+                        )
+                    }
+                } else if index - chat_row_count < workflow_row_count {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .child(workflow_rows[index - chat_row_count].clone())
+                        .into_any_element()
+                } else {
+                    div().into_any_element()
+                };
+                div()
+                    .flex()
+                    .justify_center()
+                    .w_full()
+                    .pt(px(if index == 0 { 16.0 } else { 8.0 }))
+                    .pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .w(px(width))
+                            .max_w(relative(1.0))
+                            .child(row),
+                    )
+                    .into_any_element()
+            })
+            .w_full()
+            .h_full();
+            div()

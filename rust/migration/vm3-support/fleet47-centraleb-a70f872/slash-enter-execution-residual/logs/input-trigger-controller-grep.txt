@@ -1,0 +1,11 @@
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:177:pub trait InputTriggerController: Send + Sync {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:264:        Option<Arc<dyn Fn() -> Option<Arc<dyn InputTriggerController>> + Send + Sync>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119b/mod.rs:11:    InputState, InputTriggerController, InsertionSessionFacts, LoadedPrompt, PopupDismissFace,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121a/contract_input.rs:231:pub trait InputTriggerController: Send + Sync {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1144:pub struct InputTriggerController {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1148:impl InputTriggerController {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1679:            let controller = InputTriggerController { inner };
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1689:                    let controller = InputTriggerController { inner };
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:1733:                let controller = InputTriggerController { inner };
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:2123:        controller: InputTriggerController,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:2154:            controller: InputTriggerController::new("s1", registry, mutations, spawner),

@@ -1,0 +1,6 @@
+{
+  "file": "screenshots/corroborating-upload-gates-slash-file.png",
+  "sha256": "c06c4f53f4b17191f1f1a8cfe642f0f98cc902e1e2d4e2694995774e5d58b56e",
+  "bytes": 72523,
+  "provenance": "Copied byte-for-byte from fleet47 upload-gates-retry-residual screenshot 02-slash-file-composer.png. That adjacent lane independently launched the same exact dsh-gpui binary (sha256 4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d) and typed /file. Used only as corroboration; primary runtime evidence in this lane is runtime-summary.json and screenshots 00-06."
+}

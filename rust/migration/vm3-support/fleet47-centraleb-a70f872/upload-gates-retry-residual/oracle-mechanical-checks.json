@@ -1,0 +1,171 @@
+{
+  "InputBar": {
+    "line_count": 606,
+    "needles": {
+      "const canAcceptDrop =": [
+        {
+          "line": 277,
+          "text": "const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined"
+        }
+      ],
+      "const cancelDenied = useAccess('session/cancel') === false": [
+        {
+          "line": 64,
+          "text": "const cancelDenied = useAccess('session/cancel') === false"
+        }
+      ],
+      "const promptDenied = useAccess('session/prompt') === false": [
+        {
+          "line": 63,
+          "text": "const promptDenied = useAccess('session/prompt') === false"
+        }
+      ],
+      "const uploadDenied = useAccess('fileUploads/upload') === false": [
+        {
+          "line": 65,
+          "text": "const uploadDenied = useAccess('fileUploads/upload') === false"
+        }
+      ],
+      "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+        {
+          "line": 248,
+          "text": "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)"
+        }
+      ]
+    },
+    "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+  },
+  "apply": {
+    "line_count": 594,
+    "needles": {
+      "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null": [
+        {
+          "line": 527,
+          "text": "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null"
+        }
+      ],
+      "conversation.createDrafts(sessionId, uploads, ordinary)": [
+        {
+          "line": 528,
+          "text": "const drafts = conversation.createDrafts(sessionId, uploads, ordinary)"
+        }
+      ]
+    },
+    "path": "packages/client/ui-conversation/src/client/apply.ts",
+    "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+  },
+  "checkout_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T07:00:09.951381Z",
+  "http_route": {
+    "line_count": 86,
+    "needles": {
+      "'cache-control': 'no-store'": [
+        {
+          "line": 69,
+          "text": "'cache-control': 'no-store',"
+        }
+      ],
+      "application/octet-stream": [
+        {
+          "line": 28,
+          "text": "if (mediaType !== 'application/octet-stream') {"
+        },
+        {
+          "line": 29,
+          "text": "return new Response('content type must be application/octet-stream', { status: 415 })"
+        }
+      ],
+      "if (request.method !== 'POST')": [
+        {
+          "line": 24,
+          "text": "if (request.method !== 'POST') {"
+        }
+      ],
+      "url.searchParams.get('sessionId')": [
+        {
+          "line": 32,
+          "text": "const sessionId = url.searchParams.get('sessionId')"
+        }
+      ]
+    },
+    "path": "packages/client/file-upload/src/http-route.ts",
+    "sha256": "5388b212f564936918779e7ac67026c720eaf4c8d5d56841535aae6e34da316f"
+  },
+  "service": {
+    "line_count": 653,
+    "needles": {
+      "An image draft without an upload, such as a subagent continuation's, sends its bytes inline": [
+        {
+          "line": 262,
+          "text": "// An image draft without an upload, such as a subagent continuation's, sends its bytes inline."
+        }
+      ],
+      "await Promise.allSettled([...this.pendingFileUploads])": [
+        {
+          "line": 197,
+          "text": "await Promise.allSettled([...this.pendingFileUploads])"
+        }
+      ],
+      "createDrafts(sessionId: SessionId": [
+        {
+          "line": 335,
+          "text": "createDrafts(sessionId: SessionId, files: readonly File[], uploadImages: boolean): readonly ComposerAttachment[] {"
+        }
+      ],
+      "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return": [
+        {
+          "line": 395,
+          "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+        },
+        {
+          "line": 414,
+          "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+        },
+        {
+          "line": 430,
+          "text": "if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return"
+        }
+      ],
+      "onRetire: (settlement) =>": [
+        {
+          "line": 297,
+          "text": "onRetire: (settlement) => {"
+        }
+      ],
+      "throw new Error('conversation.sendSession: one or more files have not finished uploading')": [
+        {
+          "line": 255,
+          "text": "throw new Error('conversation.sendSession: one or more files have not finished uploading')"
+        }
+      ]
+    },
+    "path": "packages/client/ui-conversation/src/client/service.ts",
+    "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+  },
+  "upload_index": {
+    "line_count": 342,
+    "needles": {
+      "private assertOrdinaryAgent": [
+        {
+          "line": 283,
+          "text": "private assertOrdinaryAgent(agent: Agent): void {"
+        }
+      ],
+      "private stage(agent: Agent": [
+        {
+          "line": 255,
+          "text": "private stage(agent: Agent, attachment: StagedAttachment): FileUploadReceiptId {"
+        }
+      ],
+      "subagent/attachment-invalid": [
+        {
+          "line": 286,
+          "text": "'subagent/attachment-invalid' as never,"
+        }
+      ]
+    },
+    "path": "packages/client/file-upload/src/index.ts",
+    "sha256": "11b62acb7be56ac85969c1c35f1f7701a4c4460233ede739fd03fa68ea6d3920"
+  }
+}

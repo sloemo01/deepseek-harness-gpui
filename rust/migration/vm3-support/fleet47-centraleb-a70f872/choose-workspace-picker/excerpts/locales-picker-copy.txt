@@ -1,0 +1,14 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u163a/locales.rs:247-253
+   247	        "search.hasMore",
+   248	        "Showing the first {n} results. Narrow your search.",
+   249	    ),
+   250	    ("menu.addWorkspace", "Add workspace…"),
+   251	    ("picker.loading", "Loading workspaces…"),
+   252	    ("picker.search", "Search workspaces"),
+   253	    ("picker.noResults", "No matching workspaces"),
+
+--- oracle 4b399c39:packages/client/ui-workspace/src/client/locales.ts:190-193
+   190	  'menu.addWorkspace': 'Add workspace…',
+   191	  'picker.loading': 'Loading workspaces…',
+   192	  'picker.search': 'Search workspaces',
+   193	  'picker.noResults': 'No matching workspaces',

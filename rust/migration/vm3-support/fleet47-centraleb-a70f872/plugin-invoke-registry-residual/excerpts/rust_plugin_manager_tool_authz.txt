@@ -1,0 +1,39 @@
+            let manager = manager.clone();
+            let authorization = authorization.clone();
+            Box::pin(async move {
+                if exec.signal().aborted() {
+                    return Err(exec.signal().reason().unwrap_or_else(|| {
+                        HarnessError::abort("tool call was aborted", "ABORTED")
+                    }));
+                }
+                let Some(authorization) = authorization else {
+                    return Err(authorization_unavailable());
+                };
+                authorization.authorize(&args, &exec).await?;
+                if exec.signal().aborted() {
+                    return Err(exec.signal().reason().unwrap_or_else(|| {
+                        HarnessError::abort("tool call was aborted", "ABORTED")
+                    }));
+                }
+                let value = execute_plugin_manager_tool(manager.as_ref(), &args)
+                    .await
+                    .map_err(|error| {
+                        HarnessError::named("ToolArgsError", error.to_string(), "TOOL_ARGS_ERROR")
+                    })?;
+                serde_json::to_string(&value)
+                    .map(Value::String)
+                    .map_err(|error| {
+                        HarnessError::harness(
+                            error.to_string(),
+                            "PLUGIN_MANAGER_RESULT_SERIALIZATION_FAILED",
+                        )
+                    })
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: Some(std::sync::Arc::new(|args| {
+            let action = args.get("action").and_then(Value::as_str).unwrap_or("");
+            Some(ToolCallView::Generic(GenericCallView {
+                title: "Manage profile plugins".into(),
+                kind: Some(if action.starts_with("list_") {

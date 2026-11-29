@@ -1,0 +1,16 @@
+            )
+        } else {
+            None
+        };
+        let control_gap = if axis.composer_card_max_width <= 560.0 {
+            8.0
+        } else {
+            composer_metrics::ROW_GAP
+        };
+
+        let mut add = Self::circular_button(
+            "composer-add",
+            command_label,
+            decision.locked,
+            false,
+            false,

@@ -1,0 +1,13 @@
+   146	export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
+   147	  const first = argv[0]
+   148	  let resolved: DshInvocation | undefined
+   149	  // Annotated, not inferred: the actions below call back into `program`, and an
+   150	  // inferred type would be circular through its own chain.
+   151	  const program: Command = new Command()
+   152	  program
+   153	    .name('dsh')
+   154	    .version(version, '-V, --version', 'output the version number')
+   155	    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
+   156	    .description('dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.')
+   157	    .addHelpText('after', HELP_EXAMPLES)
+   158	    .exitOverride()

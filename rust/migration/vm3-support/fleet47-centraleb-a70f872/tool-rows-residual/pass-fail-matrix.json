@@ -1,0 +1,117 @@
+{
+  "lane": "tool-rows-residual",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T06:56:51.485089+00:00",
+  "fleet45_baseline": "fleet45-central028-94dca89",
+  "defects": [
+    {
+      "id": "TOOLROWS-002",
+      "severity": "major",
+      "status": "residual",
+      "surface": "chat nested tool rows",
+      "finding": "Nested subcalls still flattened to sibling rows with depth*16px padding; no oracle nested bordered container. transcript.rs byte-identical to fleet45-validated file.",
+      "oracle": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; ToolCallTree.module.css:5-11",
+      "candidate": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:440-495 (push_browser_tool, depth padding, no border/container)"
+    },
+    {
+      "id": "TOOLROWS-003",
+      "severity": "major",
+      "status": "residual",
+      "surface": "chat nested tool identity",
+      "finding": "exact_tool_block still hard-codes parent_call_id: None and sub_calls: empty (transcript.rs:1570,1595-1599 re-verified at candidate).",
+      "oracle": "packages/client/ui-tool/src/client/tool/models/tool-call-model.ts:396-405",
+      "candidate": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1564-1600"
+    },
+    {
+      "id": "TOOLROWS-004",
+      "severity": "major",
+      "status": "residual",
+      "surface": "generic tool row disclosure affordance",
+      "finding": "Collapsed rows still lack oracle hover down-chevron preview and hover color transition. grep at exact candidate: no chevron-down-outline, no hover in u127a/render.rs tool_row (only chevron-up-outline at :1226 and chevron-right at :505).",
+      "oracle": "packages/client/ui-primitives/src/DisclosureRow.tsx:43-84; DisclosureRow.module.css:35-50,80-102",
+      "candidate": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1204-1229,1401-1435"
+    },
+    {
+      "id": "TOOLROWS-005",
+      "severity": "major",
+      "status": "residual",
+      "surface": "tool row error/stopped state color",
+      "finding": "row_color red/warning still applied to whole row icon/title; oracle colors only summary segment. render.rs byte-identical to fleet45 file.",
+      "oracle": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:310-318; ToolRow.module.css:165-173",
+      "candidate": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1204-1229,1274,1354"
+    },
+    {
+      "id": "TOOLROWS-008",
+      "severity": "major",
+      "status": "residual",
+      "surface": "tool row expansion persistence",
+      "finding": "Expansion key still tool:{seq}:{call_id} with seq = result_seq when result arrives (transcript.rs:481-483 unwrap_or(call.time)); key changes and manual expansion is lost. main.rs:20189 re-verified at candidate.",
+      "oracle": "packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-35",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:20189-20225; transcript.rs:481-483"
+    },
+    {
+      "id": "TOOLROWS-009",
+      "severity": "major",
+      "status": "residual",
+      "surface": "whole-turn process disclosure",
+      "finding": "No foldable+hasContent+alwaysOpen gate; every non-error completed turn row still gets chevron/interaction; stopped/error rows lose control instead of disabled always-open control.",
+      "oracle": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:14-59; contract/turn-process.ts:48-58",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:20187-20230; transcript.rs:2036-2113"
+    },
+    {
+      "id": "TOOLROWS-010",
+      "severity": "critical",
+      "status": "residual",
+      "surface": "process/activity group rows integration",
+      "finding": "Production GPUI transcript still bypasses oracle process-group composition: exact-commit main.rs has zero render_chat/render_chat_node/process_group invocations; u115a view.rs render_chat exists but has no production caller; transcriptView/collapseTiming/foldedReplies appear only in settings sync/persistence (main.rs:5829-8491). u115c/u116b group composition files byte-identical to fleet45 and still unwired.",
+      "oracle": "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:120-170; process-activity.ts:130-170",
+      "candidate": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:539-543; rust/apps/dsh-gpui/src/main.rs (zero render_chat refs, grep-verified)"
+    },
+    {
+      "id": "TOOLROWS-011",
+      "severity": "major",
+      "status": "residual",
+      "surface": "inner tool disclosure reset on turn fold",
+      "finding": "Turn toggle still only adds/removes turn key; inner tool:{seq}:{call_id} keys persist in process_open_rows, so inner rows reopen expanded.",
+      "oracle": "packages/client/ui-chat/src/client/conversation-nodes/README.md:110; ChatNodeSeat.tsx:115-130",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:20210-20230"
+    },
+    {
+      "id": "TOOLROWS-012",
+      "severity": "major",
+      "status": "residual",
+      "surface": "terminal rows explicit null exit",
+      "finding": "terminal_failed still uses exit_code.flatten(), discarding explicit-null state; [exit code: null] rows stay Ok despite oracle classifying null as failure with noExitCode capsule. cards.rs byte-identical; verified at candidate.",
+      "oracle": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts:88-113,293-299",
+      "candidate": "rust/crates/client/ui-tool/src/units/u127a/cards.rs:938-963"
+    }
+  ],
+  "passes": [
+    {
+      "surface": "trajectory/activity ledger integration",
+      "note": "fixed-remains-fixed; ui-trajectory production wiring unchanged"
+    },
+    {
+      "surface": "single-file tool expansion body suppression",
+      "note": "fixed-remains-fixed; assembly.rs byte-identical"
+    },
+    {
+      "surface": "terminal-backed nonzero-exit/signal failure state",
+      "note": "fixed-remains-fixed"
+    },
+    {
+      "surface": "tool variant icons",
+      "note": "pass-remains-pass; row.rs/render.rs byte-identical"
+    },
+    {
+      "surface": "whole-turn elapsed duration basics",
+      "note": "pass-remains-pass"
+    },
+    {
+      "surface": "terminal failure predicate inside expanded card",
+      "note": "pass-remains-pass (nonzero/signal only; null case is TOOLROWS-012)"
+    }
+  ],
+  "pass_count": 6,
+  "defect_count": 9
+}

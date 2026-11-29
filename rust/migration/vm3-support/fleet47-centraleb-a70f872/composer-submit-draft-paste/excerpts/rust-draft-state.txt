@@ -1,0 +1,159 @@
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:25-40 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+25: /// Selection and caret offsets are UTF-8 bytes; IME methods accept UTF-16 units.
+26: #[derive(Default)]
+27: pub struct Draft {
+28:     current: Snapshot,
+29:     marked: Option<Range<usize>>,
+30:     composition_start: Option<Snapshot>,
+31:     composition_ended_at: Option<Instant>,
+32:     undo: VecDeque<Snapshot>,
+33:     redo: Vec<Snapshot>,
+34: }
+35: 
+36: impl Draft {
+37:     pub fn new(text: &str) -> Self {
+38:         let text = text.replace("\r\n", "\n").replace('\r', "\n");
+39:         let head = text.len();
+40:         Self {
+
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:161-178 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+161:     pub fn delete(&mut self, motion: Motion) -> bool {
+162:         self.finish_composition();
+163:         let range = self.selection();
+164:         let range = if range.is_empty() {
+165:             let other = self.destination(motion);
+166:             range.start.min(other)..range.end.max(other)
+167:         } else {
+168:             range
+169:         };
+170:         self.replace(range, "")
+171:     }
+172: 
+173:     /// Insert typed or pasted text; normalize clipboard line endings.
+174:     pub fn insert(&mut self, text: &str) -> bool {
+175:         self.finish_composition();
+176:         let text = text.replace("\r\n", "\n").replace('\r', "\n");
+177:         self.replace(self.selection(), &text)
+178:     }
+
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:196-294 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+196:     /// Replace an explicit platform range, the marked text, or the selection, in that order.
+197:     pub fn commit_text(&mut self, range: Option<Range<usize>>, text: &str) -> bool {
+198:         let range = self.replacement_range(range);
+199:         if self.is_composing() {
+200:             let changed = self.replace_without_history(range, text);
+201:             self.finish_composition();
+202:             changed
+203:         } else {
+204:             self.replace(range, text)
+205:         }
+206:     }
+207: 
+208:     /// The selection supplied by the platform is relative to the newly marked text.
+209:     pub fn mark_text(
+210:         &mut self,
+211:         range: Option<Range<usize>>,
+212:         text: &str,
+213:         selected: Option<Range<usize>>,
+214:     ) -> bool {
+215:         let range = self.replacement_range(range);
+216:         if self.composition_start.is_none() {
+217:             self.composition_start = Some(self.current.clone());
+218:         }
+219:         let start = range.start;
+220:         let changed = self.replace_without_history(range, text);
+221:         self.marked = (!text.is_empty()).then_some(start..start + text.len());
+222:         if let Some(selected) = selected {
+223:             let selected = byte_range(text, selected);
+224:             self.current.anchor = start + selected.start;
+225:             self.current.head = start + selected.end;
+226:         }
+227:         changed
+228:     }
+229: 
+230:     pub fn finish_composition(&mut self) {
+231:         self.marked = None;
+232:         if let Some(before) = self.composition_start.take() {
+233:             self.composition_ended_at = Some(Instant::now());
+234:             if before.text != self.current.text {
+235:                 self.record(before);
+236:             }
+237:         }
+238:     }
+239: 
+240:     pub fn undo(&mut self) -> bool {
+241:         self.finish_composition();
+242:         let Some(previous) = self.undo.pop_back() else {
+243:             return false;
+244:         };
+245:         self.redo
+246:             .push(std::mem::replace(&mut self.current, previous));
+247:         true
+248:     }
+249: 
+250:     pub fn redo(&mut self) -> bool {
+251:         self.finish_composition();
+252:         let Some(next) = self.redo.pop() else {
+253:             return false;
+254:         };
+255:         self.undo
+256:             .push_back(std::mem::replace(&mut self.current, next));
+257:         true
+258:     }
+259: 
+260:     fn replacement_range(&self, explicit: Option<Range<usize>>) -> Range<usize> {
+261:         explicit
+262:             .map(|range| self.range_from_utf16(range))
+263:             .or_else(|| self.marked.clone())
+264:             .unwrap_or_else(|| self.selection())
+265:     }
+266: 
+267:     fn replace(&mut self, range: Range<usize>, text: &str) -> bool {
+268:         let before = self.current.clone();
+269:         let changed = self.replace_without_history(range, text);
+270:         if changed {
+271:             self.record(before);
+272:         }
+273:         changed
+274:     }
+275: 
+276:     fn replace_without_history(&mut self, range: Range<usize>, text: &str) -> bool {
+277:         let head = range.start + text.len();
+278:         let changed = self.text()[range.clone()] != *text;
+279:         if changed {
+280:             self.current.text.replace_range(range, text);
+281:         }
+282:         self.current.anchor = head;
+283:         self.current.head = head;
+284:         changed
+285:     }
+286: 
+287:     fn record(&mut self, snapshot: Snapshot) {
+288:         const HISTORY_LIMIT: usize = 100;
+289:         if self.undo.len() == HISTORY_LIMIT {
+290:             self.undo.pop_front();
+291:         }
+292:         self.undo.push_back(snapshot);
+293:         self.redo.clear();
+294:     }
+
+--- rust/crates/client/ui-core/src/composer/draft_state.rs:332-350 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+332: impl EnterGesture {
+333:     pub fn resolve(self) -> EnterAction {
+334:         if self.alt
+335:             || (self.control && self.command)
+336:             || (self.shift && (self.control || self.command))
+337:         {
+338:             EnterAction::Pass
+339:         } else if self.shift {
+340:             EnterAction::Newline
+341:         } else if self.composing {
+342:             EnterAction::Pass
+343:         } else if self.claimed_by_overlay || self.repeat || !self.can_submit {
+344:             EnterAction::Consume
+345:         } else {
+346:             EnterAction::Submit {
+347:                 modified: self.control || self.command,
+348:             }
+349:         }
+350:     }

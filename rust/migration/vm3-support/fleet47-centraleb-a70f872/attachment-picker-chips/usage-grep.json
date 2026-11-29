@@ -1,0 +1,36 @@
+{
+  "AttachmentPickerGate": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:33:pub struct AttachmentPickerGate {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:44:impl AttachmentPickerGate {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:253:        let gate = AttachmentPickerGate {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:262:            !AttachmentPickerGate {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:269:            AttachmentPickerGate {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    AttachmentPickerGate, ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent,"
+  ],
+  "classify_file_intake": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();"
+  ],
+  "can_pick_files": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1535:    pub fn can_pick_files(&self) -> bool {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:214:    fn can_pick_files(&self) -> bool;",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:469:    pub fn can_pick_files(&self, session_id: &str) -> bool {",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:477:            .is_some_and(|shell| shell.lock().expect(\"input shell poisoned\").can_pick_files())",
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:643:        fn can_pick_files(&self) -> bool {"
+  ],
+  "on_retire: None": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:1902:            on_retire: None,"
+  ],
+  "prompt_denied: false": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19198:            prompt_denied: false,"
+  ],
+  "cancel_denied: false": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19199:            cancel_denied: false,"
+  ],
+  "remote_access_state.global(\"fileUploads/upload\")": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:12192:        let access = self.remote_access_state.global(\"fileUploads/upload\").get();"
+  ],
+  "create_drafts(&session_id, &files, true)": [
+    "a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:12324:        let created = controller.create_drafts(&session_id, &files, true);"
+  ]
+}

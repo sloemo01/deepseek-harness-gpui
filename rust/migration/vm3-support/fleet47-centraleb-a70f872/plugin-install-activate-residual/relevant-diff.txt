@@ -1,0 +1,207 @@
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index b96c450b7..14ceaa907 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -81,7 +81,9 @@ dsh-client-store = { path = "../../crates/client/store" }
+ dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+ dsh-client-ui-trajectory = { path = "../../crates/client/ui-trajectory" }
+ dsh-client-ui-session-panel = { path = "../../crates/client/ui-session-panel" }
++dsh-client-ui-subagent = { path = "../../crates/client/ui-subagent" }
+ dsh-client-ui-context-menu = { path = "../../crates/client/ui-context-menu" }
++notify = "8"
+ 
+ [target.'cfg(unix)'.dependencies]
+ libc = "0.2"
+@@ -92,3 +94,4 @@ objc = "0.2"
+ 
+ [dev-dependencies]
+ gpui = { workspace = true, features = ["test-support"] }
++tempfile = "3"
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 3e0e49b7d..a507dda31 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -42,6 +42,8 @@ use dsh_core_system_prompt::units::u042a::{
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
+ use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
++use dsh_interaction_commands::units::u007c::CommandRuntime;
++use dsh_interaction_commands::units::u007c::js_mirror::CommandRuntimeMirror;
+ use dsh_interaction_user_approval::units::u009c::{
+     ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
+     ToolPipelineApprovalService,
+@@ -1122,10 +1124,57 @@ impl Plugin for ToolsPlugin {
+ 
+     async fn apply(&self, ctx: &Context) -> Result<()> {
+         ctx.provide("tools", self.registry.clone())?;
++        // Captured legacy-JS tool registrations commit into this exact native
++        // registry, just as the oracle's `ctx.tools.register` commits inside
++        // plugin apply. The mirror owns no per-invocation state after settlement.
++        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
++            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
++                (*self.registry).clone(),
++            );
++        ctx.provide(
++            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
++            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
++        )?;
++        Ok(())
++    }
++}
++
++struct CommandsPlugin {
++    runtime: Arc<CommandRuntime>,
++}
++
++#[async_trait]
++impl Plugin for CommandsPlugin {
++    fn name(&self) -> &'static str {
++        "commands"
++    }
++
++    async fn apply(&self, ctx: &Context) -> Result<()> {
++        ctx.provide("commands", self.runtime.clone())?;
++        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
++            CommandRuntimeMirror::new(self.runtime.clone());
++        ctx.provide(
++            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
++            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
++        )?;
+         Ok(())
+     }
+ }
+ 
++struct CommandsFactory;
++
++impl NativeFactory for CommandsFactory {
++    fn required_services(&self) -> &[String] {
++        &[]
++    }
++
++    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
++        Ok(Arc::new(CommandsPlugin {
++            runtime: Arc::new(CommandRuntime::new()),
++        }))
++    }
++}
++
+ /// Native execution plugin for the mounting scope, ported from
+ /// `packages/core/tool-executor-native`. The oracle `apply` selects the native
+ /// executor on the `tools` service; the Rust `ToolRegistry` owns execution
+@@ -1532,6 +1581,7 @@ pub fn register_core_factories(registry: &mut Registry) {
+         "@deepseek-ai/dsh-system-prompt",
+         Arc::new(SystemPromptFactory(["sessionProjections".into()])),
+     );
++    registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
+     registry.register_default(
+         "@deepseek-ai/dsh-tools",
+         Arc::new(ToolsFactory(["systemPrompt".into()])),
+diff --git a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+index ca9b7a77c..8b0f3c9ab 100644
+--- a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
++++ b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+@@ -351,18 +351,25 @@ impl PluginManager {
+         Ok(leaf_rows(&compose_entries(&[rows])))
+     }
+ 
+-    /// Read current plugins. Without a host inventory snapshot this returns the
+-    /// injected empty inventory rather than inventing live module state.
+-    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
+-        let rows = self.composed_profile_rows()?;
+-        let inventory = if let Some(facade) = &self.inventory_facade {
++    /// Current Loader-projection rows before management patch addressing.
++    /// The inventory facade owns freshness; this read keeps no second cache.
++    /// Without a host inventory snapshot this returns the injected empty
++    /// inventory rather than inventing live module state.
++    pub fn inventory_entries(&self) -> Vec<PluginInfo> {
++        if let Some(facade) = &self.inventory_facade {
+             facade.plugin_inventory()
+         } else {
+             self.inventory
+                 .lock()
+                 .map(|rows| rows.clone())
+                 .unwrap_or_default()
+-        };
++        }
++    }
++
++    /// Read current plugins with oracle management patch addressing.
++    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
++        let rows = self.composed_profile_rows()?;
++        let inventory = self.inventory_entries();
+         Ok(inventory
+             .into_iter()
+             .map(|mut entry| {
+@@ -1847,6 +1854,51 @@ pub trait PluginInventoryFacade: Send + Sync {
+     fn plugin_inventory(&self) -> Vec<PluginInfo>;
+ }
+ 
++/// Loader-backed inventory projection. The Loader service already owns the
++/// bounded entry table; this facade translates it at each read and retains no
++/// snapshot cache of its own.
++struct LoaderPluginInventoryFacade {
++    loader: dsh_vendor_loader::units::u101b::LoaderService,
++    packages: Option<Arc<dsh_boot_app_boot::units::u093d::PluginPackages>>,
++    parent_url: Option<String>,
++}
++
++impl PluginInventoryFacade for LoaderPluginInventoryFacade {
++    fn plugin_inventory(&self) -> Vec<PluginInfo> {
++        let entries = self.loader.entries();
++        let disabled_groups = entries
++            .iter()
++            .filter(|entry| entry.is_tree && entry.disabled)
++            .map(|entry| format!("{}:", entry.id))
++            .collect::<Vec<_>>();
++        entries
++            .into_iter()
++            .filter(|entry| !entry.is_tree)
++            .map(|entry| {
++                let group_disabled = disabled_groups
++                    .iter()
++                    .any(|prefix| entry.id.starts_with(prefix));
++                let meta = self
++                    .packages
++                    .as_ref()
++                    .zip(self.parent_url.as_deref())
++                    .and_then(|(packages, parent)| packages.meta_of(&entry.name, parent))
++                    .and_then(|meta| serde_json::to_value(meta).ok());
++                PluginInfo {
++                    entry_id: entry.id,
++                    module_name: entry.name,
++                    meta,
++                    enabled: !entry.disabled && !group_disabled,
++                    fiber_phase: entry.fiber_live.then_some(PluginFiberPhase::Active),
++                    diagnostic: None,
++                    patch_id: None,
++                    read_only_reason: None,
++                }
++            })
++            .collect()
++    }
++}
++
+ /// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+ /// this narrow interface lets production construction prove presence while test
+ /// or embedding owners supply the exact runtime they own.
+@@ -2131,7 +2183,19 @@ impl Plugin for PluginManagerPlugin {
+         if let Some(hmr) = hmr {
+             manager = manager.with_hmr(hmr);
+         }
+-        if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory") {
++        if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
++            let packages =
++                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
++            let parent_url = url::Url::from_directory_path(&profile.dir)
++                .ok()
++                .map(|url| url.to_string());
++            manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {
++                loader: (*loader).clone(),
++                packages,
++                parent_url,
++            }));
++        } else if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory")
++        {
+             manager = manager.with_inventory_facade(inventory.as_ref().clone());
+         }
+         let manager = Arc::new(manager);

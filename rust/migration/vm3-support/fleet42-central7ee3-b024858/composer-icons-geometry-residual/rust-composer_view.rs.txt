@@ -1,0 +1,753 @@
+     1	use std::ops::Range;
+     2	
+     3	use gpui::prelude::*;
+     4	use gpui::{
+     5	    App, AvailableSpace, Bounds, ClipboardEntry, ClipboardItem, Context, CursorStyle, Element,
+     6	    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+     7	    Focusable, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
+     8	    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style,
+     9	    TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px,
+    10	    relative, size,
+    11	};
+    12	
+    13	use super::{Draft, EnterAction, EnterGesture, Motion};
+    14	use crate::theme::Theme;
+    15	
+    16	#[derive(Clone, Debug, PartialEq, Eq)]
+    17	pub struct ComposerClipboardImage {
+    18	    pub media_type: String,
+    19	    pub bytes: Vec<u8>,
+    20	}
+    21	
+    22	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    23	pub struct ComposerEscapeKey {
+    24	    pub held: bool,
+    25	    pub composing: bool,
+    26	    pub control: bool,
+    27	    pub alt: bool,
+    28	    pub shift: bool,
+    29	    pub platform: bool,
+    30	}
+    31	
+    32	#[derive(Clone, Debug, PartialEq, Eq)]
+    33	pub enum ComposerInputEvent {
+    34	    DraftChanged,
+    35	    Submit {
+    36	        modified: bool,
+    37	    },
+    38	    PasteImages(Vec<ComposerClipboardImage>),
+    39	    /// A trigger/completion menu owns this navigation key.
+    40	    CommandKey(String),
+    41	    /// Escape reached the focused composer without a menu claim.
+    42	    Escape(ComposerEscapeKey),
+    43	}
+    44	
+    45	type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+    46	
+    47	/// Focusable plain-text input. The owner decides if submission is available,
+    48	/// handles submit events, and decides when to clear or replace the draft.
+    49	pub struct ComposerInput {
+    50	    draft: Draft,
+    51	    focus: FocusHandle,
+    52	    placeholder: SharedString,
+    53	    layout: Option<DraftLayout>,
+    54	    mouse_selecting: bool,
+    55	    preferred_x: Option<Pixels>,
+    56	    can_submit: DraftGate,
+    57	    claim_enter: DraftGate,
+    58	    menu_open: DraftGate,
+    59	}
+    60	
+    61	impl ComposerInput {
+    62	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    63	        Self {
+    64	            draft,
+    65	            focus: cx.focus_handle(),
+    66	            placeholder: placeholder.into(),
+    67	            layout: None,
+    68	            mouse_selecting: false,
+    69	            preferred_x: None,
+    70	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    71	            claim_enter: Box::new(|_| false),
+    72	            menu_open: Box::new(|_| false),
+    73	        }
+    74	    }
+    75	
+    76	    pub fn draft(&self) -> &Draft {
+    77	        &self.draft
+    78	    }
+    79	
+    80	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    81	        self.draft = draft;
+    82	        self.edited(true, cx);
+    83	    }
+    84	
+    85	    pub fn set_placeholder(
+    86	        &mut self,
+    87	        placeholder: impl Into<SharedString>,
+    88	        cx: &mut Context<Self>,
+    89	    ) {
+    90	        self.placeholder = placeholder.into();
+    91	        cx.notify();
+    92	    }
+    93	
+    94	    /// Caret vertical metrics in the draft document's own coordinate space.
+    95	    /// `top`/`bottom` are relative to the top of the laid-out text, independent
+    96	    /// of the surrounding scrollport's current offset; the third value is the
+    97	    /// full laid-out document height.
+    98	    pub fn caret_document_metrics(&self) -> Option<(f32, f32, f32)> {
+    99	        let layout = self.layout.as_ref()?;
+   100	        let caret = layout.position(self.draft.caret())?;
+   101	        let top = f32::from(caret.y - layout.bounds.origin.y);
+   102	        let line_height = f32::from(layout.line_height);
+   103	        let content_height = if layout.empty {
+   104	            line_height
+   105	        } else {
+   106	            layout
+   107	                .rows
+   108	                .iter()
+   109	                .map(|row| f32::from(row.size(layout.line_height).height))
+   110	                .sum()
+   111	        };
+   112	        Some((top, top + line_height, content_height))
+   113	    }
+   114	
+   115	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+   116	        self.can_submit = Box::new(gate);
+   117	    }
+   118	
+   119	    /// Return true after handling Enter in an open completion or command menu.
+   120	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+   121	        self.claim_enter = Box::new(claim);
+   122	    }
+   123	
+   124	    /// Return true while a trigger/completion menu owns navigation keys.
+   125	    pub fn set_menu_open(&mut self, open: impl FnMut(&Draft) -> bool + 'static) {
+   126	        self.menu_open = Box::new(open);
+   127	    }
+   128	
+   129	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+   130	        self.preferred_x = None;
+   131	        if changed {
+   132	            self.layout = None;
+   133	            cx.emit(ComposerInputEvent::DraftChanged);
+   134	        }
+   135	        cx.notify();
+   136	    }
+   137	
+   138	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   139	        let key = event.keystroke.key.as_str();
+   140	        let mods = event.keystroke.modifiers;
+   141	        // Trigger/completion overlays are rendered by the InputBar owner, outside
+   142	        // this editor entity. GPUI key propagation does not cross that entity
+   143	        // boundary into the owner, so the focused editor publishes their owned
+   144	        // keys explicitly instead of relying on bubble propagation.
+   145	        let menu_open = (self.menu_open)(&self.draft) && !self.draft.composition_guard();
+   146	        if menu_open {
+   147	            let menu_key = match key {
+   148	                "up" | "down" | "escape" => Some(key),
+   149	                "tab" if mods.shift || (self.claim_enter)(&self.draft) => {
+   150	                    Some(if mods.shift { "tabBack" } else { "tab" })
+   151	                }
+   152	                _ => None,
+   153	            };
+   154	            if let Some(menu_key) = menu_key {
+   155	                cx.emit(ComposerInputEvent::CommandKey(menu_key.to_owned()));
+   156	                window.prevent_default();
+   157	                cx.stop_propagation();
+   158	                return;
+   159	            }
+   160	        }
+   161	        if key == "escape" {
+   162	            cx.emit(ComposerInputEvent::Escape(ComposerEscapeKey {
+   163	                held: event.is_held,
+   164	                composing: self.draft.is_composing(),
+   165	                control: mods.control,
+   166	                alt: mods.alt,
+   167	                shift: mods.shift,
+   168	                platform: mods.platform,
+   169	            }));
+   170	            window.prevent_default();
+   171	            cx.stop_propagation();
+   172	            return;
+   173	        }
+   174	        let mut overlay_claimed_enter = false;
+   175	        if key == "enter" {
+   176	            let mut gesture = EnterGesture {
+   177	                shift: mods.shift,
+   178	                control: mods.control,
+   179	                command: mods.platform,
+   180	                alt: mods.alt,
+   181	                composing: self.draft.composition_guard(),
+   182	                repeat: event.is_held,
+   183	                ..EnterGesture::default()
+   184	            };
+   185	            if gesture.resolve() == EnterAction::Consume {
+   186	                gesture.claimed_by_overlay = !gesture.composing && (self.claim_enter)(&self.draft);
+   187	                overlay_claimed_enter = gesture.claimed_by_overlay;
+   188	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   189	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   190	                }
+   191	            }
+   192	            match gesture.resolve() {
+   193	                EnterAction::Pass => return,
+   194	                EnterAction::Consume => {
+   195	                    if overlay_claimed_enter {
+   196	                        cx.emit(ComposerInputEvent::CommandKey("enter".to_owned()));
+   197	                    }
+   198	                }
+   199	                EnterAction::Newline => {
+   200	                    let changed = self.draft.insert("\n");
+   201	                    self.edited(changed, cx);
+   202	                }
+   203	                EnterAction::Submit { modified } => {
+   204	                    cx.emit(ComposerInputEvent::Submit { modified })
+   205	                }
+   206	            }
+   207	        } else {
+   208	            if self.draft.is_composing() {
+   209	                return;
+   210	            }
+   211	            let mac = cfg!(target_os = "macos");
+   212	            let shortcut = if mac {
+   213	                mods.platform && !mods.control
+   214	            } else {
+   215	                mods.control && !mods.platform
+   216	            };
+   217	            let word = if mac {
+   218	                mods.alt && !mods.control && !mods.platform
+   219	            } else {
+   220	                shortcut && !mods.alt
+   221	            };
+   222	            let plain = !mods.alt && !mods.control && !mods.platform;
+   223	            let horizontal = |left| match (left, word, mac && shortcut) {
+   224	                (true, true, _) => Motion::WordLeft,
+   225	                (false, true, _) => Motion::WordRight,
+   226	                (true, _, true) => Motion::LineStart,
+   227	                (false, _, true) => Motion::LineEnd,
+   228	                (true, _, _) => Motion::Left,
+   229	                (false, _, _) => Motion::Right,
+   230	            };
+   231	            let mut changed = false;
+   232	            let vertical = match key {
+   233	                "up" | "down" if plain => {
+   234	                    let Some(layout) = &self.layout else { return };
+   235	                    let Some(mut caret) = layout.position(self.draft.caret()) else {
+   236	                        return;
+   237	                    };
+   238	                    caret.x = *self.preferred_x.get_or_insert(caret.x);
+   239	                    caret.y += if key == "up" {
+   240	                        -layout.line_height
+   241	                    } else {
+   242	                        layout.line_height
+   243	                    };
+   244	                    self.draft.select_to(layout.index(caret), mods.shift);
+   245	                    cx.notify();
+   246	                    true
+   247	                }
+   248	                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+   249	                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+   250	                    false
+   251	                }
+   252	                "home" | "end" if plain || (shortcut && !mods.alt) => {
+   253	                    let motion = match (key, shortcut) {
+   254	                        ("home", true) => Motion::DocumentStart,
+   255	                        ("home", false) => Motion::LineStart,
+   256	                        (_, true) => Motion::DocumentEnd,
+   257	                        _ => Motion::LineEnd,
+   258	                    };
+   259	                    self.draft.move_caret(motion, mods.shift);
+   260	                    false
+   261	                }
+   262	                "backspace" | "delete" if plain || word => {
+   263	                    changed = self.draft.delete(horizontal(key == "backspace"));
+   264	                    false
+   265	                }
+   266	                "a" if shortcut && !mods.alt && !mods.shift => {
+   267	                    self.draft.select_all();
+   268	                    false
+   269	                }
+   270	                "z" if shortcut && !mods.alt => {
+   271	                    changed = if mods.shift {
+   272	                        self.draft.redo()
+   273	                    } else {
+   274	                        self.draft.undo()
+   275	                    };
+   276	                    false
+   277	                }
+   278	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+   279	                    changed = self.draft.redo();
+   280	                    false
+   281	                }
+   282	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   283	                    let selection = self.draft.selection();
+   284	                    if !selection.is_empty() {
+   285	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   286	                            self.draft.text()[selection].to_owned(),
+   287	                        ));
+   288	                        if key == "x" {
+   289	                            changed = self.draft.delete(Motion::Left);
+   290	                        }
+   291	                    }
+   292	                    false
+   293	                }
+   294	                "v" if shortcut && !mods.alt && !mods.shift => {
+   295	                    if let Some(item) = cx.read_from_clipboard() {
+   296	                        let images = item
+   297	                            .entries()
+   298	                            .iter()
+   299	                            .filter_map(|entry| match entry {
+   300	                                ClipboardEntry::Image(image) => Some(ComposerClipboardImage {
+   301	                                    media_type: image.format.mime_type().to_owned(),
+   302	                                    bytes: image.bytes.clone(),
+   303	                                }),
+   304	                                ClipboardEntry::String(_) => None,
+   305	                            })
+   306	                            .collect::<Vec<_>>();
+   307	                        if !images.is_empty() {
+   308	                            cx.emit(ComposerInputEvent::PasteImages(images));
+   309	                        }
+   310	                        if let Some(text) = item.text() {
+   311	                            changed = self.draft.insert(&text);
+   312	                        }
+   313	                    }
+   314	                    false
+   315	                }
+   316	                _ => return,
+   317	            };
+   318	            if !vertical {
+   319	                self.edited(changed, cx);
+   320	            }
+   321	        }
+   322	        window.prevent_default();
+   323	        // A completion menu owns this Enter, but the menu itself is rendered by
+   324	        // the InputBar parent. Let that parent see the key instead of consuming
+   325	        // it here; ordinary editing/submission keys still stop at the editor.
+   326	        if !overlay_claimed_enter {
+   327	            cx.stop_propagation();
+   328	        }
+   329	    }
+   330	
+   331	    fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   332	        self.focus.focus(window);
+   333	        self.mouse_selecting = true;
+   334	        if let Some(layout) = &self.layout {
+   335	            self.draft
+   336	                .select_to(layout.index(event.position), event.modifiers.shift);
+   337	            self.edited(false, cx);
+   338	        }
+   339	    }
+   340	
+   341	    fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+   342	        if self.mouse_selecting
+   343	            && event.pressed_button == Some(MouseButton::Left)
+   344	            && let Some(layout) = &self.layout
+   345	        {
+   346	            self.draft.select_to(layout.index(event.position), true);
+   347	            self.edited(false, cx);
+   348	        }
+   349	    }
+   350	}
+   351	
+   352	impl EventEmitter<ComposerInputEvent> for ComposerInput {}
+   353	
+   354	impl Focusable for ComposerInput {
+   355	    fn focus_handle(&self, _: &App) -> FocusHandle {
+   356	        self.focus.clone()
+   357	    }
+   358	}
+   359	
+   360	impl Render for ComposerInput {
+   361	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   362	        let mut input = div()
+   363	            .w_full()
+   364	            .track_focus(&self.focus)
+   365	            .cursor(CursorStyle::IBeam)
+   366	            .on_key_down(cx.listener(Self::key_down))
+   367	            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+   368	            .on_mouse_move(cx.listener(Self::mouse_move))
+   369	            .on_mouse_up(
+   370	                MouseButton::Left,
+   371	                cx.listener(|view, _, _, _| view.mouse_selecting = false),
+   372	            )
+   373	            .on_mouse_up_out(
+   374	                MouseButton::Left,
+   375	                cx.listener(|view, _, _, _| view.mouse_selecting = false),
+   376	            )
+   377	            .child(DraftElement(cx.entity()));
+   378	        if let Some(theme) = cx.try_global::<Theme>() {
+   379	            let text = theme.typography.composer();
+   380	            input = input
+   381	                .text_size(px(text.size))
+   382	                .line_height(px(text.line_height));
+   383	        }
+   384	        input
+   385	    }
+   386	}
+   387	
+   388	impl EntityInputHandler for ComposerInput {
+   389	    fn text_for_range(
+   390	        &mut self,
+   391	        range: Range<usize>,
+   392	        adjusted: &mut Option<Range<usize>>,
+   393	        _: &mut Window,
+   394	        _: &mut Context<Self>,
+   395	    ) -> Option<String> {
+   396	        let range = self.draft.range_from_utf16(range);
+   397	        *adjusted = Some(self.draft.range_to_utf16(range.clone()));
+   398	        Some(self.draft.text()[range].to_owned())
+   399	    }
+   400	
+   401	    fn selected_text_range(
+   402	        &mut self,
+   403	        _: bool,
+   404	        _: &mut Window,
+   405	        _: &mut Context<Self>,
+   406	    ) -> Option<UTF16Selection> {
+   407	        Some(UTF16Selection {
+   408	            range: self.draft.range_to_utf16(self.draft.selection()),
+   409	            reversed: self.draft.selection_reversed(),
+   410	        })
+   411	    }
+   412	
+   413	    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
+   414	        self.draft
+   415	            .marked()
+   416	            .map(|range| self.draft.range_to_utf16(range))
+   417	    }
+   418	
+   419	    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+   420	        self.draft.finish_composition();
+   421	        cx.notify();
+   422	    }
+   423	
+   424	    fn replace_text_in_range(
+   425	        &mut self,
+   426	        range: Option<Range<usize>>,
+   427	        text: &str,
+   428	        _: &mut Window,
+   429	        cx: &mut Context<Self>,
+   430	    ) {
+   431	        let changed = self.draft.commit_text(range, text);
+   432	        self.edited(changed, cx);
+   433	    }
+   434	
+   435	    fn replace_and_mark_text_in_range(
+   436	        &mut self,
+   437	        range: Option<Range<usize>>,
+   438	        text: &str,
+   439	        selection: Option<Range<usize>>,
+   440	        _: &mut Window,
+   441	        cx: &mut Context<Self>,
+   442	    ) {
+   443	        let changed = self.draft.mark_text(range, text, selection);
+   444	        self.edited(changed, cx);
+   445	    }
+   446	
+   447	    fn bounds_for_range(
+   448	        &mut self,
+   449	        range: Range<usize>,
+   450	        _: Bounds<Pixels>,
+   451	        _: &mut Window,
+   452	        _: &mut Context<Self>,
+   453	    ) -> Option<Bounds<Pixels>> {
+   454	        let layout = self.layout.as_ref()?;
+   455	        let range = self.draft.range_from_utf16(range);
+   456	        let start = layout.position(range.start)?;
+   457	        let end = layout.position(range.end)?;
+   458	        let right = if start.y == end.y {
+   459	            start.x.max(end.x) + px(1.)
+   460	        } else {
+   461	            layout.bounds.right()
+   462	        };
+   463	        Some(Bounds::from_corners(
+   464	            point(start.x.min(right), start.y),
+   465	            point(right, start.y + layout.line_height),
+   466	        ))
+   467	    }
+   468	
+   469	    fn character_index_for_point(
+   470	        &mut self,
+   471	        position: Point<Pixels>,
+   472	        _: &mut Window,
+   473	        _: &mut Context<Self>,
+   474	    ) -> Option<usize> {
+   475	        let layout = self.layout.as_ref()?;
+   476	        layout.bounds.localize(&position)?;
+   477	        Some(self.draft.utf16_offset(layout.index(position)))
+   478	    }
+   479	}
+   480	
+   481	struct DraftLayout {
+   482	    bounds: Bounds<Pixels>,
+   483	    line_height: Pixels,
+   484	    rows: Vec<WrappedLine>,
+   485	    empty: bool,
+   486	}
+   487	
+   488	impl DraftLayout {
+   489	    fn position(&self, index: usize) -> Option<Point<Pixels>> {
+   490	        if self.empty {
+   491	            return Some(self.bounds.origin);
+   492	        }
+   493	        let mut origin = self.bounds.origin;
+   494	        let mut offset = 0;
+   495	        for line in &self.rows {
+   496	            if index <= offset + line.len() {
+   497	                return line
+   498	                    .position_for_index(index - offset, self.line_height)
+   499	                    .map(|p| p + origin);
+   500	            }
+   501	            origin.y += line.size(self.line_height).height;
+   502	            offset += line.len() + 1;
+   503	        }
+   504	        None
+   505	    }
+   506	
+   507	    fn index(&self, mut position: Point<Pixels>) -> usize {
+   508	        if self.empty || position.y < self.bounds.top() {
+   509	            return 0;
+   510	        }
+   511	        position = position - self.bounds.origin;
+   512	        let mut offset = 0;
+   513	        for line in &self.rows {
+   514	            let height = line.size(self.line_height).height;
+   515	            if position.y < height {
+   516	                return offset
+   517	                    + line
+   518	                        .closest_index_for_position(position, self.line_height)
+   519	                        .unwrap_or_else(|index| index);
+   520	            }
+   521	            position.y -= height;
+   522	            offset += line.len() + 1;
+   523	        }
+   524	        offset.saturating_sub(1)
+   525	    }
+   526	
+   527	    fn paint_selection(&self, range: Range<usize>, color: Hsla, window: &mut Window) {
+   528	        let Some(start) = self.position(range.start) else {
+   529	            return;
+   530	        };
+   531	        let Some(end) = self.position(range.end) else {
+   532	            return;
+   533	        };
+   534	        let mut y = start.y;
+   535	        while y <= end.y {
+   536	            let left = if y == start.y {
+   537	                start.x
+   538	            } else {
+   539	                self.bounds.left()
+   540	            };
+   541	            let right = if y == end.y {
+   542	                end.x
+   543	            } else {
+   544	                self.bounds.right()
+   545	            };
+   546	            window.paint_quad(fill(
+   547	                Bounds::from_corners(
+   548	                    point(left.min(right), y),
+   549	                    point(left.max(right), y + self.line_height),
+   550	                ),
+   551	                color,
+   552	            ));
+   553	            y += self.line_height;
+   554	        }
+   555	    }
+   556	}
+   557	
+   558	struct DraftElement(Entity<ComposerInput>);
+   559	
+   560	impl IntoElement for DraftElement {
+   561	    type Element = Self;
+   562	
+   563	    fn into_element(self) -> Self {
+   564	        self
+   565	    }
+   566	}
+   567	
+   568	impl Element for DraftElement {
+   569	    type RequestLayoutState = ();
+   570	    type PrepaintState = Option<DraftLayout>;
+   571	
+   572	    fn id(&self) -> Option<ElementId> {
+   573	        None
+   574	    }
+   575	
+   576	    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+   577	        None
+   578	    }
+   579	
+   580	    fn request_layout(
+   581	        &mut self,
+   582	        _: Option<&GlobalElementId>,
+   583	        _: Option<&InspectorElementId>,
+   584	        window: &mut Window,
+   585	        cx: &mut App,
+   586	    ) -> (LayoutId, Self::RequestLayoutState) {
+   587	        let input = self.0.read(cx);
+   588	        let text: SharedString = if input.draft.text().is_empty() {
+   589	            input.placeholder.clone()
+   590	        } else {
+   591	            input.draft.text().to_owned().into()
+   592	        };
+   593	        let style = Style {
+   594	            size: size(relative(1.).into(), gpui::auto()),
+   595	            ..Style::default()
+   596	        };
+   597	        let text_style = window.text_style();
+   598	        let line_height = window.line_height();
+   599	        let run = text_run(&text, &text_style, text_style.color);
+   600	        let font_size = text_style.font_size.to_pixels(window.rem_size());
+   601	        let layout = window.request_measured_layout(style, move |known, available, window, _| {
+   602	            let width = known.width.or(match available.width {
+   603	                AvailableSpace::Definite(width) => Some(width),
+   604	                _ => None,
+   605	            });
+   606	            let rows = window
+   607	                .text_system()
+   608	                .shape_text(
+   609	                    text.clone(),
+   610	                    font_size,
+   611	                    std::slice::from_ref(&run),
+   612	                    width,
+   613	                    None,
+   614	                )
+   615	                .unwrap_or_default();
+   616	            let (max_width, height) = rows.iter().fold((px(0.), px(0.)), |(w, h), row| {
+   617	                let row = row.size(line_height);
+   618	                (w.max(row.width), h + row.height)
+   619	            });
+   620	            size(
+   621	                width.unwrap_or(max_width),
+   622	                known.height.unwrap_or(height.max(line_height)),
+   623	            )
+   624	        });
+   625	        (layout, ())
+   626	    }
+   627	
+   628	    fn prepaint(
+   629	        &mut self,
+   630	        _: Option<&GlobalElementId>,
+   631	        _: Option<&InspectorElementId>,
+   632	        bounds: Bounds<Pixels>,
+   633	        _: &mut (),
+   634	        window: &mut Window,
+   635	        cx: &mut App,
+   636	    ) -> Self::PrepaintState {
+   637	        let input = self.0.read(cx);
+   638	        let empty = input.draft.text().is_empty();
+   639	        let (text, color) = if empty {
+   640	            let mut muted = window.text_style().color;
+   641	            muted.a *= 0.5;
+   642	            (input.placeholder.clone(), muted)
+   643	        } else {
+   644	            (
+   645	                SharedString::from(input.draft.text().to_owned()),
+   646	                window.text_style().color,
+   647	            )
+   648	        };
+   649	        let text_style = window.text_style();
+   650	        let run = text_run(&text, &text_style, color);
+   651	        let runs = if let Some(marked) = input.draft.marked() {
+   652	            vec![
+   653	                TextRun {
+   654	                    len: marked.start,
+   655	                    ..run.clone()
+   656	                },
+   657	                TextRun {
+   658	                    len: marked.len(),
+   659	                    underline: Some(UnderlineStyle {
+   660	                        color: Some(color),
+   661	                        thickness: px(1.),
+   662	                        wavy: false,
+   663	                    }),
+   664	                    ..run.clone()
+   665	                },
+   666	                TextRun {
+   667	                    len: text.len() - marked.end,
+   668	                    ..run
+   669	                },
+   670	            ]
+   671	        } else {
+   672	            vec![run]
+   673	        };
+   674	        let rows = window
+   675	            .text_system()
+   676	            .shape_text(
+   677	                text,
+   678	                text_style.font_size.to_pixels(window.rem_size()),
+   679	                &runs,
+   680	                Some(bounds.size.width),
+   681	                None,
+   682	            )
+   683	            .ok()?
+   684	            .into_iter()
+   685	            .collect();
+   686	        Some(DraftLayout {
+   687	            bounds,
+   688	            line_height: window.line_height(),
+   689	            rows,
+   690	            empty,
+   691	        })
+   692	    }
+   693	
+   694	    fn paint(
+   695	        &mut self,
+   696	        _: Option<&GlobalElementId>,
+   697	        _: Option<&InspectorElementId>,
+   698	        bounds: Bounds<Pixels>,
+   699	        _: &mut (),
+   700	        layout: &mut Self::PrepaintState,
+   701	        window: &mut Window,
+   702	        cx: &mut App,
+   703	    ) {
+   704	        let input = self.0.read(cx);
+   705	        let focus = input.focus.clone();
+   706	        let selection = input.draft.selection();
+   707	        let focused = focus.is_focused(window);
+   708	        window.handle_input(&focus, ElementInputHandler::new(bounds, self.0.clone()), cx);
+   709	        let Some(layout) = layout.take() else { return };
+   710	        let style = window.text_style();
+   711	        let mut selection_color = style.color;
+   712	        selection_color.a *= 0.25;
+   713	        if let Some(theme) = cx.try_global::<Theme>() {
+   714	            selection_color = theme.palette.alias_bg_document_selection.into();
+   715	        }
+   716	        if !selection.is_empty() {
+   717	            layout.paint_selection(selection.clone(), selection_color, window);
+   718	        }
+   719	        let mut origin = bounds.origin;
+   720	        for row in &layout.rows {
+   721	            let _ = row.paint(
+   722	                origin,
+   723	                layout.line_height,
+   724	                TextAlign::Left,
+   725	                None,
+   726	                window,
+   727	                cx,
+   728	            );
+   729	            origin.y += row.size(layout.line_height).height;
+   730	        }
+   731	        if focused
+   732	            && selection.is_empty()
+   733	            && let Some(caret) = layout.position(selection.start)
+   734	        {
+   735	            window.paint_quad(fill(
+   736	                Bounds::new(caret, size(px(1.), layout.line_height)),
+   737	                style.color,
+   738	            ));
+   739	        }
+   740	        self.0.update(cx, |input, _| input.layout = Some(layout));
+   741	    }
+   742	}
+   743	
+   744	fn text_run(text: &str, style: &gpui::TextStyle, color: Hsla) -> TextRun {
+   745	    TextRun {
+   746	        len: text.len(),
+   747	        font: style.font(),
+   748	        color,
+   749	        background_color: None,
+   750	        underline: None,
+   751	        strikethrough: None,
+   752	    }
+   753	}

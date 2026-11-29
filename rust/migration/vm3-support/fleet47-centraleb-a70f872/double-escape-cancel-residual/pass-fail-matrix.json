@@ -1,0 +1,312 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "defect_count": 6,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "id": "R1",
+      "reproduction": "During live streaming with composer focus: press Escape once; within 500 ms click in the composer or type an ordinary non-Escape key; press Escape again inside the original interval. Oracle resets the first press on pointerdown or non-Escape input, so the second Escape only re-arms; GPUI keeps the armed tuple and cancels. Lifecycle variant: approval/pending interaction appears and disappears between presses; oracle watchers reset, GPUI does not. A shell-surface variant is: arm once, open the composer stats/usage popover, use Escape to close that popover, then press Escape again; the popover-close branch in GPUI returns without stop_sequence.reset(), whereas oracle defaultPrevented/local handling invalidates the first press.",
+      "status": "fail",
+      "title": "Missing invalidation/reset semantics for non-Escape input, pointer, focus/blur, composition, modal, and lifecycle watchers"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "R2",
+      "reproduction": "During live streaming, focus a sidebar/session-list or other shell control outside the Conversation and press Escape twice quickly. Oracle requires the DOM target inside the same Conversation occurrence/region and rejects shell focus; GPUI resolves the active runtime session regardless of target and uses scalar region 2 for all non-composer focus, so cancellation can occur.",
+      "status": "fail",
+      "title": "Escape target/region eligibility is overbroad outside Conversation and non-composer region identity collapses to scalar 2"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "R3",
+      "reproduction": "During live streaming, open the composer slash/reference menu and press Escape twice quickly. Oracle local editor/menu handlers arbitrate first and preventDefault when consumed; GPUI root capture handles both Escape keys before the child input menu handler, so it can arm/cancel and bypass menu ownership.",
+      "status": "fail",
+      "title": "Root capture routing preempts local composer menu/defaultPrevented arbitration"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "R6",
+      "reproduction": "Two directions reproduce the mismatch: (1) during live streaming, queue a user follow-up, then press Escape twice; oracle still permits cancellation because a queued user row is not a pending interaction, while GPUI treats source.kind=user inbox rows as pending and returns no target; (2) press Escape once, cause an approval/question to appear and then answer it within the interval, then press Escape again while the same turn continues. Oracle pendingInteractions watchers invalidate the first press and reject while pending; GPUI does not model that approval/question in this check and can combine stale presses.",
+      "status": "fail",
+      "title": "Pending-interaction eligibility uses inbox user queue rows rather than uiSession approval/question state"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "R4",
+      "reproduction": "Open shortcut reference/conflict metadata or inspect stop-control shortcut metadata while streaming. Oracle exposes response.stop with keys Esc Esc; GPUI production registry registers only fixed.move/fixed.select/fixed.dismiss while fixed_stop_shortcut is dead code.",
+      "status": "fail",
+      "title": "Fixed response.stop registration and Esc Esc shortcut-reference metadata remain absent from production registry"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "R5",
+      "reproduction": "Force session cancellation/subagent interruption failure while streaming, then use Stop or double-Escape. Oracle writes promptError op stop and InputBar announces message/code in the composer toast; GPUI lower layer records prompt_error but main shell hardcodes InputBarFacts.toast=None and instead writes runtime.error.",
+      "status": "fail",
+      "title": "Cancellation failure is not surfaced in the oracle composer toast slot"
+    }
+  ],
+  "generated_at": "2026-11-29T07:04:44.523642Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "requirements": [
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "main_lines": [
+          1831,
+          1834,
+          1835
+        ]
+      },
+      "requirement": "default interval validation mirrors oracle schema",
+      "status": "pass"
+    },
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          97,
+          100
+        ]
+      },
+      "requirement": "press identity compares session turn generation region",
+      "status": "pass"
+    },
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          101
+        ]
+      },
+      "requirement": "inclusive endpoint now <= deadline",
+      "status": "pass"
+    },
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "stop_lines": [
+          124,
+          69
+        ]
+      },
+      "requirement": "timer expiry at interval+1 and generation invalidation",
+      "status": "pass"
+    },
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "main_lines": [
+          7570
+        ],
+        "stop_lines": [
+          84
+        ]
+      },
+      "requirement": "volatile configured interval synchronized and reread",
+      "status": "pass"
+    },
+    {
+      "classification": "residual_defect_R1",
+      "evidence": {
+        "constructor_block": "stop_sequence: stop_sequence::StopSequence::new(\n                Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),\n                Arc::new(|| {}),"
+      },
+      "requirement": "release closure owns invalidation observations",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R1",
+      "evidence": {
+        "capture_any_mouse_down_block": ".capture_any_mouse_down(cx.listener(|this, _, _, cx| {\n                this.composer_stats_open.begin_pointer_sequence();\n                this.usage_toggle_suppressions.clear();\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();\n                }\n            }))",
+        "reset_call_lines": [
+          9545,
+          9553,
+          9575,
+          9628
+        ]
+      },
+      "requirement": "pointer capture resets armed sequence",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R1",
+      "evidence": {
+        "reset_call_lines": [
+          9545,
+          9553,
+          9575,
+          9628
+        ],
+        "searched_terms": [
+          "focusin",
+          "compositionstart",
+          "compositionend",
+          "MutationObserver",
+          "window blur",
+          "on_window_blur"
+        ]
+      },
+      "requirement": "focus/blur/composition/modal observer invalidation equivalent exists",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R1",
+      "evidence": {
+        "oracle_requirement": "stop-shortcut.ts:34 gesture.code !== Escape resets",
+        "shortcut_key_down_lines": [
+          9316,
+          9334
+        ]
+      },
+      "requirement": "non-Escape keydown resets an armed sequence as oracle fixed input requires",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R1",
+      "evidence": {
+        "main_lines": [
+          9583
+        ],
+        "stats_escape_block": "if self.composer_stats_open != ComposerStatsOpen::default()\n            || !self.usage_open_turns.is_empty()\n        {\n            self.close_stats_popover_on_escape(event, cx);\n            cx.stop_propagation();\n            return;\n        }"
+      },
+      "requirement": "stats/usage popover Escape close resets the armed sequence",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R2",
+      "evidence": {
+        "region_scalar_lines": [
+          9652
+        ],
+        "target_runtime_lines": [
+          9589
+        ]
+      },
+      "requirement": "Conversation DOM occurrence/region containment equivalent exists",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R2",
+      "evidence": {
+        "main_lines": [
+          9652
+        ]
+      },
+      "requirement": "non-composer region uses unique target identity rather than scalar 2",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R3",
+      "evidence": {
+        "capture_registration_lines": [
+          20830
+        ],
+        "escape_stop_propagation_lines": [
+          9376,
+          9547,
+          9577,
+          9584,
+          9630,
+          9663,
+          10648,
+          13148,
+          13202,
+          13267,
+          13487,
+          14323,
+          14342,
+          14380,
+          14836,
+          15067,
+          15076,
+          15095,
+          15461,
+          15572,
+          15593,
+          15619,
+          15639,
+          15840,
+          15858,
+          15929,
+          15954,
+          16348,
+          16374,
+          16494,
+          16551,
+          16605,
+          16793,
+          18174,
+          18235,
+          20416,
+          20828,
+          21008,
+          21022
+        ],
+        "input_bar_child_escape_lines": [
+          848
+        ]
+      },
+      "requirement": "root capture routing permits local/defaultPrevented arbitration first",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R6",
+      "evidence": {
+        "candidate_inbox_lines": [
+          9596,
+          19055
+        ],
+        "oracle_requirement": "stop-shortcut.ts:50 uiSession.pendingInteractions.get(sessionId) !== undefined"
+      },
+      "requirement": "pending interaction eligibility uses uiSession-style approval/question state rather than inbox user queue rows",
+      "status": "fail"
+    },
+    {
+      "classification": "residual_defect_R4",
+      "evidence": {
+        "dead_helper_lines": [
+          395
+        ],
+        "fixed_menu_ids": [
+          43,
+          63
+        ],
+        "shortcuts_registration_lines": [
+          249
+        ]
+      },
+      "requirement": "fixed response.stop is registered in production registry",
+      "status": "fail"
+    },
+    {
+      "classification": "pass_static",
+      "evidence": {
+        "session_lines": [
+          530,
+          626,
+          627
+        ]
+      },
+      "requirement": "lower layer records promptError op stop on cancellation error",
+      "status": "pass"
+    },
+    {
+      "classification": "residual_defect_R5",
+      "evidence": {
+        "main_prompt_error_lines": [],
+        "runtime_error_line": [
+          13805
+        ],
+        "toast_none_lines": [
+          19205
+        ]
+      },
+      "requirement": "composer toast projects cancellation promptError",
+      "status": "fail"
+    }
+  ],
+  "summary": {
+    "defect_count": 6,
+    "fail_checks": 11,
+    "pass_checks": 6
+  }
+}

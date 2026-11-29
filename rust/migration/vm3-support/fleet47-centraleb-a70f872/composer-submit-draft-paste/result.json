@@ -1,0 +1,10 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/composer-submit-draft-paste",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "defect_count": 3,
+  "lane": "composer-submit-draft-paste",
+  "status": "fail",
+  "summary": "Exact-candidate validation finds three residual fleet45 defects. D1: the integrated GPUI composer remains mutable during ordinary submission and argued command execution because editable/machine-busy is only an Enter can_submit gate, not a mutation/read-only gate; paste is also not refused while busy. D2: accepted ordinary/command submissions clear only when the live draft exactly matches the submitted draft, so any in-flight drift leaves already-sent content behind; the oracle commit-draft shell exists but is not integrated in main.rs. D3: the integrated paste path normalizes line endings but does not strip U+FFFC/U+E100..U+E11D reference placeholders, corroborated at runtime by a visible replacement/missing glyph in the composer and sent session title. Runtime also confirmed CRLF/CR paste normalization and narrow happy-path exact-clear. Failure preservation, one ordinary in-flight Enter lock, local echo ordering, selection insertion, mixed image+text paste handling, and single-paste undo structure remain static passes. The in-flight drift runtime probe was inconclusive; D1/D2 rest on byte-exact source evidence. Post-fleet45 integration did not change lane-critical files/functions.",
+  "updated_utc": "2026-11-29T07:05:31.313782Z"
+}

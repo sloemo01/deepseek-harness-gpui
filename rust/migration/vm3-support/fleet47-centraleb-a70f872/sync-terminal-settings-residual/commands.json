@@ -1,0 +1,291 @@
+{
+  "generated_at": "2026-11-29T07:02:14Z",
+  "note": "Exact validation command ledger. No runtime process was launched and no runtime lock command was run. Python artifact-generation scripts assembled JSON from these measured values; they edited no product source.",
+  "commands": [
+    {
+      "group": "artifact-setup",
+      "command": "mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/sync-terminal-settings-residual/excerpts /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/sync-terminal-settings-residual/logs",
+      "output": null
+    },
+    {
+      "group": "freshness",
+      "command": "cat /Users/devin/dsh-fleet47-runtime/build-manifest.json",
+      "output": "build-manifest-copy.json"
+    },
+    {
+      "group": "freshness",
+      "command": "shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui",
+      "output": "freshness.json"
+    },
+    {
+      "group": "freshness",
+      "command": "stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui",
+      "output": "freshness.json"
+    },
+    {
+      "group": "commit-verification",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify a70f8725f89a66a9ba425bb05e98adaf4003fe28^{commit}",
+      "output": null
+    },
+    {
+      "group": "commit-verification",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='commit=%H%nparents=%P%nsubject=%s%nci=%cI' a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+      "output": null
+    },
+    {
+      "group": "commit-verification",
+      "command": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+      "output": null
+    },
+    {
+      "group": "fleet45-diff",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004b rust/crates/api/terminal-controller/src/units/u004c rust/crates/client/ui-model-selection/src/units/u142b",
+      "output": "diff-fleet45-to-candidate.txt"
+    },
+    {
+      "group": "fleet45-diff",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs",
+      "output": "logs/diff-main-fleet45-to-candidate.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '660,945p'",
+      "output": "excerpts/rust-remote-session-follow.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '1868,1995p'",
+      "output": "excerpts/rust-remote-session-control-events.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '3210,3595p'",
+      "output": "excerpts/rust-main-shell-events.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '5908,5930p'",
+      "output": "excerpts/rust-main-model-picker-events.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '6790,6888p'",
+      "output": "excerpts/rust-main-model-catalog-selection.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '7040,7100p'",
+      "output": "excerpts/rust-main-shell-settings-event-consumer.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/model_picker.rs | nl -ba | sed -n '20,205p'",
+      "output": "excerpts/rust-model-picker-events.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs | nl -ba | sed -n '235,350p'",
+      "output": "excerpts/rust-models-host-events.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba | sed -n '180,305p'",
+      "output": "excerpts/rust-terminal-create-operation-lock.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba | sed -n '685,765p'",
+      "output": "excerpts/rust-terminal-close-dispose-detach.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs | nl -ba | sed -n '780,850p'",
+      "output": "excerpts/rust-terminal-attachment-detach-drop.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs | nl -ba | sed -n '115,260p'",
+      "output": "excerpts/rust-assistant-stream-fold.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '1188,1215p'",
+      "output": "excerpts/rust-session-append-live.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '1350,1375p'",
+      "output": "excerpts/rust-session-append-assistant.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/wire.rs | nl -ba | sed -n '815,882p'",
+      "output": "excerpts/rust-assistant-wire-revisions.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | nl -ba | sed -n '675,700p'",
+      "output": "excerpts/rust-select-model-wire-contract.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | nl -ba | sed -n '2088,2135p'",
+      "output": "excerpts/rust-select-model-contract-test.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '665,700p;1658,1692p'",
+      "output": "excerpts/rust-session-event-open-failure.txt"
+    },
+    {
+      "group": "exact-candidate-rust-excerpt",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/manager.rs | nl -ba | sed -n '888,935p'",
+      "output": "excerpts/rust-session-manager-connected.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/remote-stream.ts | sed -n '30,165p'",
+      "output": "excerpts/oracle-remote-stream-reconnect.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/journal-stream.ts | sed -n '215,330p'",
+      "output": "excerpts/oracle-journal-stream-restart-dispose-repair.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/transport.ts | sed -n '190,260p'",
+      "output": "excerpts/oracle-session-transport-revision-buffer.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/gateway/src/client/remote-events.ts | sed -n '140,230p'",
+      "output": "excerpts/oracle-remote-events-waterfall-result.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts | sed -n '468,495p'",
+      "output": "excerpts/oracle-gateway-events-result-owner.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/client/model.ts | sed -n '300,350p'",
+      "output": "excerpts/oracle-terminal-close-dispose.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/terminal.ts | sed -n '100,125p'",
+      "output": "excerpts/oracle-terminal-attachment-finally.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/service.ts | sed -n '35,70p'",
+      "output": "excerpts/oracle-model-service-invalidation-reset.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/catalog.ts | sed -n '40,110p'",
+      "output": "excerpts/oracle-model-catalog-generation.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/directory.ts | sed -n '88,148p'",
+      "output": "excerpts/oracle-model-directory-select-reset.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/ModelSelect.tsx | sed -n '420,442p'",
+      "output": "excerpts/oracle-model-select-effort-omit.txt"
+    },
+    {
+      "group": "oracle-excerpt",
+      "command": "nl -ba /Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts | sed -n '895,925p'",
+      "output": "excerpts/oracle-llm-reasoning-null-validation.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n '\\$events/result' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'waterfall' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'RemoteEventDownlink' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'parse_remote_event' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'interaction::' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'llm/models-updated' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'resetConnected' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'resetGeneration' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'connection/reset' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'bufferOlder' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'repair' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'model_catalog_generation|request_model_catalog\\(|model_selection_generation|reasoningEffort' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs",
+      "output": "negative-grep-evidence.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n '\"\\$events\"' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src",
+      "output": "logs/events-stream-grep.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'Some\\(\"emit\"\\)|== Some\\(\"emit\"\\)|!= Some\\(\"emit\"\\)|Some\\(\"ready\"\\)' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/apps/dsh-gpui/src/remote.rs",
+      "output": "logs/events-stream-grep.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'waterfall|\\$events/result|RemoteEventDownlink|parse_remote_event' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src",
+      "output": "logs/events-stream-grep.txt"
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n '\\.restart()' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/api/session-controller/src/units/u003 rust/apps/dsh-gpui/src",
+      "output": null
+    },
+    {
+      "group": "exact-candidate-grep",
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'self.failed\\|(self.failed)\\|failed(' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/remote.rs",
+      "output": null
+    }
+  ]
+}

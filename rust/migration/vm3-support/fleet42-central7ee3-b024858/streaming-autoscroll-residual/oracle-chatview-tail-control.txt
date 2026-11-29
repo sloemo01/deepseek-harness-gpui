@@ -1,0 +1,51 @@
+              getTriggerProps={getMarkdownTriggerProps}
+              openFile={requestOpenFile}
+              openExternalLink={openExternalLink}
+              fileImages={fileImages}
+              renderCode={renderCode}
+            >
+              {renderSlot('conversation.chat.flow', {
+                entries, pendingInputs, lastInputTurn, deferCollapse,
+                cwd, openFile: requestOpenFile, inspectCall, forkAt, loadImage,
+              }, { hookContext: flowContext })}
+            </MarkdownDelegateProvider>
+            <div ref={interactionSurfaceRef} className={css.textInteraction} data-text-interaction-surface=""
+              aria-hidden={textInteraction.active === null}>
+              {textInteraction.active !== null && renderSlot('conversation.chat.text-interaction', {
+                trigger: textInteraction.active.trigger, readText: textInteraction.readText,
+                dismiss: textInteraction.dismiss, clearSelection: textInteraction.clearSelection,
+              }, { entryKey: textInteraction.active.id })}
+            </div>
+            {/* No pending placeholders: questions (ui-user-questions) and approvals
+                (ApprovalPanel) both take over the composer, so a flow card would
+                double-render the same wait. */}
+          </div>
+          {/* Fold room is reclaimed by viewport scroll, content-growth, and display-mode policies. */}
+          <div className={css.turnSpacer} data-chat-turn-spacer aria-hidden="true" />
+        </div>
+      </div>
+      {!scroll.followingTail && (
+        <div className={css.toBottomSlot}>
+          <button
+            type="button"
+            className={css.toBottom}
+            aria-label={t('chat.toBottom')}
+            onClick={scroll.returnToBottom}
+          >
+            <IconChevronDownOutlineRegular size={16} />
+          </button>
+        </div>
+      )}
+      {fileOpenError !== null && (
+        <FileOpenErrorDialog
+          message={fileOpenError.message}
+          busy={fileOpenBusy}
+          onClose={closeFileOpenError}
+          onRetry={() => { requestOpenFile(fileOpenError.path) }}
+          t={t}
+        />
+      )}
+    </div>
+  )
+}
+

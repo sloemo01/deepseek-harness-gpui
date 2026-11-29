@@ -1,0 +1,5 @@
+path=/Users/devin/dsh-fleet47-runtime/dsh
+size=61322320
+mtime_epoch=1795935285.9397147
+mtime_local=2026-11-28T22:54:45.939715
+verified_at=2026-11-29T06:58:54.601101Z

@@ -1,0 +1,8 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/apps/dsh/src/runtime_boot.rs
+
+--- lines 447-450 ---
+   447	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   448	        .filter(|value| !value.is_empty())
+   449	        .map(PathBuf::from)
+   450	        .unwrap_or_else(|| PathBuf::from("node"));
+

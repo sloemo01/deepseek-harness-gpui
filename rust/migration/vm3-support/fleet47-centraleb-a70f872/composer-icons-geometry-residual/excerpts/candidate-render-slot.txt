@@ -1,0 +1,31 @@
+                InputBarProps {
+                    facts,
+                    variant: if hero {
+                        InputBarVariant::Hero
+                    } else {
+                        InputBarVariant::Docked
+                    },
+                    language: language.into(),
+                    render_slot: Some(Box::new(move |slot, locked, viewport, cx| {
+                        if slot == InputBarSlot::Overlay && !locked {
+                            if let Some(menu) = command_menu.borrow_mut().take() {
+                                return Some(menu);
+                            }
+                        }
+                        if slot == InputBarSlot::Attachments {
+                            if let Some(rail) = attachment_slot.borrow_mut().take() {
+                                return Some(rail);
+                            }
+                        }
+                        if slot == InputBarSlot::Permission && permission_current.is_some() {
+                            return Some(permission_seat.clone().into_any_element());
+                        }
+                        if slot == InputBarSlot::Model {
+                            return Some(model_seat.clone().into_any_element());
+                        }
+                        stats_renderer(slot, locked, viewport, cx)
+                    })),
+                },
+                cx,
+            );
+        });

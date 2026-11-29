@@ -1,0 +1,41 @@
+Exact candidate/oracle source references, lane memory-payload-node-attribution
+
+Candidate commit: a70f8725f89a66a9ba425bb05e98adaf4003fe28
+Oracle checkout: /Users/devin/repos/deepseek-harness at clean HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+Oracle:
+- apps/desktop/README.md:125 — Desktop must run without system Node.js or pnpm; Electron-as-Node plus bundled pnpm.
+- apps/desktop/README.md:126 — core installation at startup is rejected; app.asar/dsh carries complete production dependency tree.
+- apps/desktop/README.md:127 — CLI/Desktop never share executable packages, activation, lockfiles, or node_modules.
+- apps/cli/README.md:46 — bundles resolve from dsh installation first; only out-of-tree plugins come from profile node_modules.
+- packages/boot/plugin-manager/src/official-install-target.ts:48-50 — missing built runtime in source installation is a preparation error.
+
+Exact Rust candidate (git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:path):
+- rust/apps/dsh/src/runtime_boot.rs:410-455 — writes materializer/config and spawns DSH_NODE_EXECUTABLE or bare node.
+- rust/apps/dsh/src/runtime_boot.rs:492-516 — collects explicit legacy admissions without regard to desktop replacement.
+- rust/apps/dsh/src/runtime_boot.rs:1018-1027 — Node bridge config, optional loader.
+- rust/apps/dsh/src/runtime_boot.rs:1065-1088 — registers desktop replacement rows but still materializes legacy admissions.
+- rust/apps/dsh/src/runtime_boot.rs:1237-1245 — retires metadata worker and logs retained activations.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:25-58 — scans packages/vendor/apps/native workspace sources.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:136-147 — npm-installs TypeScript into .build-tools when absent.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:261-285 — scans entire installation dependency closure.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:386-392 — npm-installs every external dependency into temp payload.
+- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:420-449 — TypeScript transpile and payload writes.
+- rust/crates/cordis/src/js_bridge/node_worker.rs:76-83 — default node_bin is bare "node"; idle timeout 15s.
+- rust/crates/cordis/src/js_bridge/node_worker.rs:246-275 — metadata retire and idle reaper conditions.
+- rust/crates/cordis/src/js_bridge/node_worker.rs:278-290 — spawn node worker with embedded script.
+- rust/crates/cordis/src/js_bridge/node_worker.rs:556-575 — metadata and activation worker separation due permanent module cache.
+- rust/crates/cordis/src/js_bridge/node_worker.rs:890-921 — activation reservation prevents idle reaping during activation.
+- rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs:17-42 — GPUI native command plane replaces API rows.
+- rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs:93-107 — dsh-client rows are dead web-plane rows on GPUI.
+- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:21 — EXPLICIT_LEGACY_ADMISSIONS starts; exact count 137.
+- rust/crates/boot/app-boot/src/units/u093a/inventory.rs:46-49,202-205,270-273 — replaced API rows remain explicit admissions.
+- rust/crates/host/src/desktop_runtime.rs:44-75 and rust/apps/dsh/src/runtime_boot.rs:163-198 — source/packaged install-root discovery with compile-time fallback.
+
+fleet45 -> candidate mechanical delta:
+- legacy-payload-materializer.mjs byte-identical.
+- inventory.rs byte-identical; 137 admissions in both.
+- desktop_plane.rs byte-identical.
+- runtime_boot.rs production memory/payload code unchanged (one test-only argument added).
+- node_worker.rs changed for command capture/mirroring and raw-request stream fidelity; embedded worker script +8,431 bytes, but no lifecycle/executable/heap-bound change.
+- packages/vendor/apps/cli/pnpm-lock input diff is only committed symlink packages/packages; materializer's Dirent.isDirectory scan at materializer.mjs:48-50 does not follow that symlink as a directory.

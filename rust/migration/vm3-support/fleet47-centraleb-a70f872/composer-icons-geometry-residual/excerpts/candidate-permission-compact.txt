@@ -1,0 +1,21 @@
+            )
+        });
+        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+            this.select_permission_preset(mutation.clone(), cx);
+        });
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: String::new(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events =
+            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+                this.select_session_permission_preset(mutation.clone(), cx);
+            });
+

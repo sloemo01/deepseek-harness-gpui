@@ -1,0 +1,59 @@
+=== candidate input_bar.rs primary_stops derivation (lines 170-200) ===
+    let editable = live && !locked && !machine_busy;
+    let steering_available = !facts.subagent || facts.continuable_subagent;
+    let can_steer_queue = !locked
+        && !machine_busy
+        && !facts.command_menu_open
+        && empty
+        && facts.running
+        && steering_available
+        && facts.queue_len > 0;
+    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+    let primary_retries = !facts.running
+        && !facts.subagent
+        && empty
+        && facts.retryable_failure
+        && facts.retry_available
+        && !facts.pending_human_input
+        && facts.history_open
+        && !facts.submission_pending
+        && !disabled
+        && facts.queue_len == 0
+        && facts.phase == InputPhase::Plain;
+    let primary_disabled = if primary_stops {
+        facts.cancel_denied
+    } else {
+        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+    };
+    let interruptible =
+        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+    let primary_submit_mode =
+        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+    let plain_message_draft =
+
+=== candidate input_bar.rs stop emit (grep) ===
+728-            return;
+729-        }
+730-        if decision.primary_stops {
+731:            cx.emit(InputBarEvent::Stop);
+732-        } else if decision.primary_retries {
+733-            cx.emit(InputBarEvent::RetryContinuation);
+734-        } else {
+735-            let draft = self.editor.read(cx).draft().text().to_owned();
+736-            cx.emit(InputBarEvent::Submit {
+737-                draft,
+738-                mode: decision.primary_submit_mode,
+739-                source: SubmissionSource::Click,
+--
+1208-                    dsh_ui_prelude::gpui::MouseButton::Left,
+1209-                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+1210-                )
+1211:                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+1212-            trailing = trailing.child(stop);
+1213-        }
+1214-
+1215-        if decision.show_primary {
+1216-            let icon_element: AnyElement = if decision.primary_stops {
+1217-                icon("stop-fill").size(16.0).into_any_element()
+1218-            } else if decision.sending {
+1219-                svg()

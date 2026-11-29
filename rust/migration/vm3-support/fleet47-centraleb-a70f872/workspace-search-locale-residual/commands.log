@@ -1,0 +1,23 @@
+# Exact validation command narrative (all read-only against product repos; timestamps UTC)
+2026-11-29T06:55:30Z cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+2026-11-29T06:55:30Z ls -la /tmp/dsh47-runtime-lock
+2026-11-29T06:56:00Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+2026-11-29T06:56:00Z git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+2026-11-29T06:56:00Z git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+2026-11-29T06:56:10Z rm -rf /tmp/dsh47-wsl-src && mkdir -p /tmp/dsh47-wsl-src && for f in <seven exact candidate files>; do git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:$f > /tmp/dsh47-wsl-src/$f; done
+2026-11-29T06:56:40Z mkdir -p /tmp/dsh47-wsl-oracle && for f in <thirteen oracle files>; do git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:$f > /tmp/dsh47-wsl-oracle/$f; done
+2026-11-29T06:57:47Z python3 binary hash/mtime verification against /Users/devin/dsh-fleet47-runtime/{dsh,dsh-gpui} > binary-verification.txt
+2026-11-29T06:58:20Z python3 compare_sidebar_files_locales.py /tmp/dsh47-wsl-oracle/.../locales.ts /tmp/dsh47-wsl-src/.../locales.rs > sidebar-files-locale-diff.json
+2026-11-29T06:58:40Z python3 scan_rendered_keys.py > rendered-key-scan.json
+2026-11-29T06:59:00Z python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+2026-11-29T06:59:47Z mkdir /tmp/dsh47-runtime-lock (atomic attempt) => busy, owner memory-base-light pid 15727; no lock stolen
+2026-11-29T07:00:20Z python3 integration wiring scanner over exact extracted files > integration-wiring-scan.json
+2026-11-29T07:00:45Z rm -rf /tmp/dsh47-rgprobe && mkdir /tmp/dsh47-rgprobe && printf 'x\n' > real.txt && ln -s real.txt link.txt && rg --files --sort=path --null --path-separator=/ > ripgrep-symlink-probe.json; removed /tmp/dsh47-rgprobe
+2026-11-29T07:01:10Z shasum/git diff identity comparison for exact fleet45/candidate files > source-identity.txt
+2026-11-29T07:01:35Z git diff --unified=8 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/workspace_files.rs > fleet45-to-candidate-focused.diff
+2026-11-29T07:02:10Z python3 exact line-range extraction from candidate/oracle temp sources > source-excerpts.txt
+2026-11-29T07:02:44Z mkdir/owner inspection for /tmp/dsh47-runtime-lock => busy, owner bash-foreground-env-cwd pid 28157; no lock stolen
+2026-11-29T07:03:37Z python3 machine-readable defects/pass-fail matrix generation
+2026-11-29T07:04:20Z mkdir /tmp/dsh47-runtime-lock (atomic attempt) => busy, owner workspace-relaunch-autoselect pid 45150; no lock stolen
+2026-11-29T07:04:50Z python3 result.json generation
+2026-11-29T07:05:32Z rm -rf /tmp/dsh47-wsl-src /tmp/dsh47-wsl-oracle /tmp/dsh47-rgprobe

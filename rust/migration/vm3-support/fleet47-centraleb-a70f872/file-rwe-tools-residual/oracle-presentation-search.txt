@@ -1,0 +1,129 @@
+==== packages/client/ui-tool? oracle search refs
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:15:export interface DiffCardModel {
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102:export function diffCardModel(block: ToolCallBlock): DiffCardModel | null {
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:12:import { CHAT_DIFF_MAX_LINES, type DiffCardModel } from '../models/diff-card-model.ts'
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:63:  diff?: DiffCardModel | null | undefined
+==== exact oracle diff-card-model
+==== packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:1-150
+     1	/** Pure diff-card derivation from raw file-mutation calls and result metadata. @module */
+     2	import type { DiffBlockProps, DiffHunk } from '@deepseek-ai/dsh-client-ui-primitives'
+     3	import type { ToolCallBlock } from './tool-call-model.ts'
+     4	import { parsedToolCall } from './raw-tool-call.ts'
+     5	import { recordedAbsolutePath } from './recorded-path.ts'
+     6	
+     7	/** Room for a path, one removed/added pair, and three context lines on each side. */
+     8	export const CHAT_DIFF_MAX_LINES = 9
+     9	
+    10	/**
+    11	 * The {@link DiffBlock} props this derivation owns. Picked off the primitive's
+    12	 * props so the two stay in step; `maxLines`/`className` belong to each render
+    13	 * site.
+    14	 */
+    15	export interface DiffCardModel {
+    16	  /**
+    17	   * The props {@link DiffBlock} draws. Held as a nested object so a render site
+    18	   * spreads exactly the primitive's own surface and can never leak a
+    19	   * neighbouring field into it.
+    20	   */
+    21	  card: Pick<DiffBlockProps, 'diffs'>
+    22	}
+    23	
+    24	/**
+    25	 * Narrow opaque result metadata's `diffs` to well-formed hunks.
+    26	 * @param diffs - the metadata field to validate.
+    27	 * @returns the validated hunks, or null when the payload is not usable.
+    28	 */
+    29	function narrowDiffs(diffs: unknown): DiffHunk[] | null {
+    30	  if (!Array.isArray(diffs) || diffs.length === 0) return null
+    31	  const out: DiffHunk[] = []
+    32	  for (const hunk of diffs) {
+    33	    if (typeof hunk !== 'object' || hunk === null) return null
+    34	    const { path, oldText, newText } = hunk as Record<string, unknown>
+    35	    if (typeof path !== 'string') return null
+    36	    if (oldText !== null && typeof oldText !== 'string') return null
+    37	    if (typeof newText !== 'string') return null
+    38	    out.push({ path, oldText, newText })
+    39	  }
+    40	  return out
+    41	}
+    42	
+    43	type IntendedDiff = { tool: 'write' | 'edit' | 'str_replace_editor'; diff: DiffHunk }
+    44	
+    45	function intendedDiff(block: ToolCallBlock): IntendedDiff | null {
+    46	  const parsed = parsedToolCall(block)
+    47	  if (parsed === null) return null
+    48	  if (parsed.name === 'str_replace_editor') {
+    49	    const { command, path, file_text: fileText, old_str: oldText, new_str: newText } = parsed.args
+    50	    if (typeof path !== 'string' || path.trim() === '') return null
+    51	    if (command === 'create') {
+    52	      if (fileText !== undefined && typeof fileText !== 'string') return null
+    53	      return {
+    54	        tool: 'str_replace_editor',
+    55	        diff: { path, oldText: null, newText: fileText ?? '' },
+    56	      }
+    57	    }
+    58	    if (command === 'str_replace') {
+    59	      if (oldText !== undefined && typeof oldText !== 'string') return null
+    60	      if (newText !== undefined && typeof newText !== 'string') return null
+    61	      return {
+    62	        tool: 'str_replace_editor',
+    63	        diff: { path, oldText: oldText ?? null, newText: newText ?? '' },
+    64	      }
+    65	    }
+    66	    return null
+    67	  }
+    68	  const { file_path: path } = parsed.args
+    69	  if (typeof path !== 'string' || path.trim() === '') return null
+    70	  if (parsed.name === 'write') {
+    71	    const { content } = parsed.args
+    72	    return typeof content === 'string'
+    73	      ? { tool: 'write', diff: { path, oldText: null, newText: content } }
+    74	      : null
+    75	  }
+    76	  if (parsed.name !== 'edit') return null
+    77	  const { old_string: oldText, new_string: newText, replace_all: replaceAll } = parsed.args
+    78	  if (typeof oldText !== 'string' || typeof newText !== 'string') return null
+    79	  if (replaceAll !== undefined && typeof replaceAll !== 'boolean') return null
+    80	  return { tool: 'edit', diff: { path, oldText: oldText || null, newText } }
+    81	}
+    82	
+    83	function appliedDiffs(meta: unknown): DiffHunk[] | 'empty' | null {
+    84	  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return null
+    85	  const diffs = (meta as Record<string, unknown>).diffs
+    86	  if (!Array.isArray(diffs)) return null
+    87	  if (diffs.length === 0) return 'empty'
+    88	  return narrowDiffs(diffs)
+    89	}
+    90	
+    91	/**
+    92	 * Derive running diffs for root write/edit and `str_replace_editor`
+    93	 * create/replace calls, plus applied settled diffs for root write/edit calls.
+    94	 * A successful write with valid empty metadata uses its argument-derived
+    95	 * whole-file diff, matching create and identical-overwrite presentation;
+    96	 * `str_replace_editor` settles through Generic because it has no result view.
+    97	 * A settled call whose arguments carry no single intended diff, such as a
+    98	 * multi-file patch, shows only the applied diffs its result metadata records.
+    99	 * @param block - running or settled Tool block.
+   100	 * @returns the diff-card props, or null for the generic path.
+   101	 */
+   102	export function diffCardModel(block: ToolCallBlock): DiffCardModel | null {
+   103	  if (block.parentCallId !== undefined) return null
+   104	  const intended = intendedDiff(block)
+   105	  if (intended === null) {
+   106	    if (!('kind' in block) || block.isError) return null
+   107	    const applied = appliedDiffs(block.meta)
+   108	    return applied === null || applied === 'empty' ? null : { card: { diffs: applied } }
+   109	  }
+   110	  if (!('kind' in block)) return { card: { diffs: [intended.diff] } }
+   111	  if (intended.tool === 'str_replace_editor') return null
+   112	  if (block.isError) return null
+   113	  const applied = appliedDiffs(block.meta)
+   114	  if (applied === null || applied === 'empty') {
+   115	    return intended.tool === 'write' ? { card: { diffs: [intended.diff] } } : null
+   116	  }
+   117	  const path = recordedAbsolutePath(block.meta, 'path')
+   118	  return { card: { diffs: applied.map(diff => diff.path === path ? { ...diff, path: intended.diff.path } : diff) } }
+   119	}
+==== packages/client/ui-tool/src/client/tool/models/read-card-model.ts search
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/read-card-model.ts:24:export type ReadCardModel = Pick<ReadBlockProps, 'label' | 'lines' | 'totalLines' | 'lang'>
+/Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/read-card-model.ts:104:): ReadCardModel | null {

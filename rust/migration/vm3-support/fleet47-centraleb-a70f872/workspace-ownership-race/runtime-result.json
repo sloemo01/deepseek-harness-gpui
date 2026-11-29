@@ -1,0 +1,498 @@
+{
+  "artifacts": {},
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T06:54:46.166035+00:00",
+    "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet47-runtime/build-manifest.json",
+    "manifest_sha256": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+    "manifest_size": 61322320,
+    "mtime_epoch": 1795935285.9397147,
+    "sha256": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+    "sha256_matches": true,
+    "size": 61322320,
+    "size_matches": true,
+    "verified_at": "2026-11-29T06:56:56Z"
+  },
+  "calls": [
+    {
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-a425f4bfaa1cb181\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-5bf50881c18d0891\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-127f357211e059a1\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-adeda71db430e7d0\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-f6f012ca646e0c05\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-1754594b6c1bf435\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b59487c06210c895\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-dec889ff3a228416\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "concurrent": true,
+      "endpoint": "session/create",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-2e03ecdebbab1a27\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:27Z"
+    },
+    {
+      "endpoint": "session/create",
+      "host": "host-b",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-80818da0e5417130\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:28Z"
+    },
+    {
+      "endpoint": "session/rename",
+      "host": "host-b",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-0b59bb697bf028d3\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/unavailable\",\"message\":\"session \\\"wo-held-1795935445\\\" is already owned by an active write handle\",\"details\":{}}}}",
+      "result": {
+        "error": {
+          "code": "session/unavailable",
+          "details": {},
+          "message": "session \"wo-held-1795935445\" is already owned by an active write handle"
+        },
+        "ok": false
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:28Z"
+    },
+    {
+      "endpoint": "session/rename",
+      "host": "host-a",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-015ca6869c082038\",\"result\":{\"ok\":true,\"value\":{\"title\":\"owner rename\",\"seq\":0}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 0,
+          "title": "owner rename"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:28Z"
+    },
+    {
+      "endpoint": "session/create",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-76977e27af0095d7\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"wo-held-1795935445\"}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "wo-held-1795935445"
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:29Z"
+    },
+    {
+      "endpoint": "session/events",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b67f8b7849899a44\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"session/title\",\"seq\":0,\"time\":1795935448223,\"data\":{\"title\":\"owner rename\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}}]}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": [
+            {
+              "event": {
+                "data": {
+                  "messageSeqs": [],
+                  "source": {
+                    "kind": "user"
+                  },
+                  "title": "owner rename"
+                },
+                "seq": 0,
+                "time": 1795935448223,
+                "type": "session/title"
+              }
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:29Z"
+    },
+    {
+      "endpoint": "session/list",
+      "host": "host-c",
+      "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-176e50717e30163a\",\"result\":{\"ok\":true,\"value\":{\"items\":[{\"agentAvailable\":true,\"sessionId\":\"wo-held-1795935445\",\"updatedAt\":1795935448223,\"running\":false,\"blank\":true,\"cwd\":\"/private/tmp/dsh47-workspace-ownership-race-runtime/work\",\"projections\":{\"kind\":\"sequenced\",\"asOfSeq\":0,\"values\":{\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"title\":\"owner rename\",\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"workingDirectory\":\"/private/tmp/dsh47-workspace-ownership-race-runtime/work\"}}},{\"agentAvailable\":false,\"sessionId\":\"session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc\",\"updatedAt\":1795935448211,\"running\":false,\"blank\":true,\"cwd\":\"/private/tmp/dsh47-workspace-ownership-race-runtime/work\",\"projections\":{\"kind\":\"sequenced\",\"asOfSeq\":-1,\"values\":{\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"title\":null,\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"workingDirectory\":\"/private/tmp/dsh47-workspace-ownership-race-runtime/work\"}}}]}}}",
+      "result": {
+        "ok": true,
+        "value": {
+          "items": [
+            {
+              "agentAvailable": true,
+              "blank": true,
+              "cwd": "/private/tmp/dsh47-workspace-ownership-race-runtime/work",
+              "projections": {
+                "asOfSeq": 0,
+                "kind": "sequenced",
+                "values": {
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "title": "owner rename",
+                  "tokenUsage": {
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0,
+                    "outputTokens": 0,
+                    "uncachedInputTokens": 0
+                  },
+                  "workingDirectory": "/private/tmp/dsh47-workspace-ownership-race-runtime/work"
+                }
+              },
+              "running": false,
+              "sessionId": "wo-held-1795935445",
+              "updatedAt": 1795935448223
+            },
+            {
+              "agentAvailable": false,
+              "blank": true,
+              "cwd": "/private/tmp/dsh47-workspace-ownership-race-runtime/work",
+              "projections": {
+                "asOfSeq": -1,
+                "kind": "sequenced",
+                "values": {
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "title": null,
+                  "tokenUsage": {
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0,
+                    "outputTokens": 0,
+                    "uncachedInputTokens": 0
+                  },
+                  "workingDirectory": "/private/tmp/dsh47-workspace-ownership-race-runtime/work"
+                }
+              },
+              "running": false,
+              "sessionId": "session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc",
+              "updatedAt": 1795935448211
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "time": "2026-11-29T06:57:29Z"
+    }
+  ],
+  "checks": {
+    "cross_process_create_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "minted_replacement_expected": true,
+      "returned_session_id": "session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc",
+      "reused_held_session": false
+    },
+    "cross_process_create_while_writer_held": {
+      "sessionId": "session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc"
+    },
+    "cross_process_rename_assessment": {
+      "error_code": "session/unavailable",
+      "oracle_expected_error_code": "session/writer-held",
+      "succeeded": false
+    },
+    "cross_process_rename_while_writer_held": {
+      "__remote_error__": {
+        "code": "session/unavailable",
+        "details": {},
+        "message": "session \"wo-held-1795935445\" is already owned by an active write handle"
+      }
+    },
+    "events_after_relaunch": {
+      "records": [
+        {
+          "event": {
+            "data": {
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              },
+              "title": "owner rename"
+            },
+            "seq": 0,
+            "time": 1795935448223,
+            "type": "session/title"
+          }
+        }
+      ]
+    },
+    "events_assessment": {
+      "cross_process_rename_occurrences": 0,
+      "owner_rename_occurrences": 1,
+      "turn_start_occurrences": 0
+    },
+    "host_a_killed_at": "2026-11-29T06:57:28Z",
+    "initial_create": {
+      "sessionId": "wo-held-1795935445"
+    },
+    "launch_a": {
+      "launched_at": "2026-11-29T06:57:25Z",
+      "ready_at": "2026-11-29T06:57:27Z",
+      "url": "http://127.0.0.1:49573"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T06:57:27Z",
+      "ready_at": "2026-11-29T06:57:28Z",
+      "url": "http://127.0.0.1:49583"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T06:57:28Z",
+      "ready_at": "2026-11-29T06:57:29Z",
+      "url": "http://127.0.0.1:49587"
+    },
+    "owner_rename": {
+      "seq": 0,
+      "title": "owner rename"
+    },
+    "relaunch_create_prior_blank": {
+      "sessionId": "wo-held-1795935445"
+    },
+    "relaunch_reclaim_assessment": {
+      "error_code": null,
+      "is_error": false,
+      "returned_session_id": "wo-held-1795935445",
+      "reused_prior_blank": true
+    },
+    "same_process_concurrent_create": {
+      "all_initial_id": true,
+      "distinct_ids": [
+        "wo-held-1795935445"
+      ],
+      "errors": [],
+      "ids": [
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445",
+        "wo-held-1795935445"
+      ],
+      "response_count": 8
+    },
+    "session_files_while_owned": [
+      {
+        "path": "--private-tmp-dsh47-workspace-ownership-race-runtime-work--/session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc/session.v4.jsonl.zstd",
+        "size": 180
+      },
+      {
+        "path": "--private-tmp-dsh47-workspace-ownership-race-runtime-work--/session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc/session.lock",
+        "size": 0
+      },
+      {
+        "path": "--private-tmp-dsh47-workspace-ownership-race-runtime-work--/wo-held-1795935445/session.v4.jsonl.zstd",
+        "size": 284
+      },
+      {
+        "path": "--private-tmp-dsh47-workspace-ownership-race-runtime-work--/wo-held-1795935445/session.lock",
+        "size": 0
+      }
+    ],
+    "session_list_after_relaunch": {
+      "items": [
+        {
+          "agentAvailable": true,
+          "blank": true,
+          "cwd": "/private/tmp/dsh47-workspace-ownership-race-runtime/work",
+          "projections": {
+            "asOfSeq": 0,
+            "kind": "sequenced",
+            "values": {
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "title": "owner rename",
+              "tokenUsage": {
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+                "outputTokens": 0,
+                "uncachedInputTokens": 0
+              },
+              "workingDirectory": "/private/tmp/dsh47-workspace-ownership-race-runtime/work"
+            }
+          },
+          "running": false,
+          "sessionId": "wo-held-1795935445",
+          "updatedAt": 1795935448223
+        },
+        {
+          "agentAvailable": false,
+          "blank": true,
+          "cwd": "/private/tmp/dsh47-workspace-ownership-race-runtime/work",
+          "projections": {
+            "asOfSeq": -1,
+            "kind": "sequenced",
+            "values": {
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "title": null,
+              "tokenUsage": {
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0,
+                "outputTokens": 0,
+                "uncachedInputTokens": 0
+              },
+              "workingDirectory": "/private/tmp/dsh47-workspace-ownership-race-runtime/work"
+            }
+          },
+          "running": false,
+          "sessionId": "session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc",
+          "updatedAt": 1795935448211
+        }
+      ]
+    },
+    "session_list_assessment": {
+      "held_occurrences": 1,
+      "ids_containing_suffix": [
+        "wo-held-1795935445"
+      ]
+    }
+  },
+  "errors": [],
+  "finished_at": "2026-11-29T06:57:29Z",
+  "runtime_lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T06:57:25Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=22522\nacquired=2026-11-29T06:57:25Z\n",
+    "path": "/tmp/dsh47-runtime-lock",
+    "waited_seconds": 28.691805124282837
+  },
+  "started_at": "2026-11-29T06:56:56Z",
+  "status": "completed"
+}

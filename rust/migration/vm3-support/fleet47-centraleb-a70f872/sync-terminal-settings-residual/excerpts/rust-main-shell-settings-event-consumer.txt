@@ -1,0 +1,61 @@
+  7040	                    "rowSeq": row_seq,
+  7041	                    "epoch": epoch,
+  7042	                    "failure": failure,
+  7043	                })),
+  7044	            });
+  7045	        });
+  7046	        cx.notify();
+  7047	    }
+  7048	
+  7049	    fn wire_json_measure(value: &Value) -> Option<(usize, usize)> {
+  7050	        let mut nodes = 0usize;
+  7051	        let mut text = 0usize;
+  7052	        Self::wire_json_within_budget(value, &mut nodes, &mut text).then_some((nodes, text))
+  7053	    }
+  7054	
+  7055	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7056	        if event.method == "$events" {
+  7057	            if let Ok(value) = event.result {
+  7058	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7059	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7060	                if name.starts_with("plugin-manager/") {
+  7061	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7062	                        surface.host_event(name, &args, cx);
+  7063	                    });
+  7064	                } else if name == "web/providers-changed" {
+  7065	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7066	                        surface.web_providers_changed(cx);
+  7067	                    });
+  7068	                } else if name == "credentials/reference-updated" {
+  7069	                    let reference = args
+  7070	                        .as_array()
+  7071	                        .and_then(|args| args.first())
+  7072	                        .and_then(Value::as_str)
+  7073	                        .or_else(|| args.as_str())
+  7074	                        .unwrap_or("")
+  7075	                        .to_owned();
+  7076	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7077	                        surface.web_credential_changed(&reference, cx);
+  7078	                    });
+  7079	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7080	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7081	                        surface.subagent_catalog_changed(cx);
+  7082	                    });
+  7083	                }
+  7084	            }
+  7085	            return;
+  7086	        }
+  7087	        if event.method == "session/cancel-request" {
+  7088	            if let Ok(value) = event.result {
+  7089	                if let Some(generation) = value.get("generation").and_then(Value::as_u64) {
+  7090	                    stop_trace(format!(
+  7091	                        "host cancel request delivered generation={generation}"
+  7092	                    ));
+  7093	                    self.cancel_active_session(generation, cx);
+  7094	                } else {
+  7095	                    stop_trace("host cancel request missing generation");
+  7096	                }
+  7097	            } else {
+  7098	                stop_trace("host cancel request carried an error result");
+  7099	            }
+  7100	            return;

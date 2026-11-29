@@ -1,0 +1,5 @@
+{
+  "status": "error",
+  "error": "AttributeError(\"'str' object has no attribute 'get'\")",
+  "at": "2026-11-29T07:02:50.346467Z"
+}

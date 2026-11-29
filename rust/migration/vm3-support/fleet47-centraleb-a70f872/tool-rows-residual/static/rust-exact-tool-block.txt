@@ -1,0 +1,106 @@
+     1	                    .flex_1()
+     2	                    .min_w_0()
+     3	                    .overflow_hidden()
+     4	                    .whitespace_nowrap()
+     5	                    .text_ellipsis()
+     6	                    .text_color(ink)
+     7	                    .child(summary),
+     8	            );
+     9	    }
+    10	    if expandable {
+    11	        header = header
+    12	            .cursor_pointer()
+    13	            .focusable()
+    14	            .tab_index(0)
+    15	            .focus_ring(cx)
+    16	            .hover(|style| style.text_color(p.alias_label_secondary))
+    17	            .on_click({
+    18	                let toggle = toggle.clone();
+    19	                move |_, window, cx| toggle(window, cx)
+    20	            })
+    21	            .on_key_down(process_toggle_key(toggle));
+    22	    }
+    23	    let mut root = div().flex().flex_col().min_w_0().w_full().child(header);
+    24	    if open {
+    25	        if let Some(body) = body {
+    26	            root = root.child(body);
+    27	        }
+    28	    }
+    29	    root.into_any_element()
+    30	}
+    31	
+    32	fn exact_error_from_metadata(metadata: Option<&str>) -> Option<ExactToolError> {
+    33	    let value = serde_json::from_str::<serde_json::Value>(metadata?).ok()?;
+    34	    let error = value.get("error")?.as_object()?;
+    35	    let mut extra = std::collections::BTreeMap::new();
+    36	    if let Some(reason) = error.get("reason").and_then(serde_json::Value::as_str) {
+    37	        extra.insert("reason".into(), serde_json::Value::String(reason.into()));
+    38	    }
+    39	    Some(ExactToolError {
+    40	        name: error.get("name")?.as_str()?.into(),
+    41	        code: error.get("code")?.as_str()?.into(),
+    42	        extra,
+    43	    })
+    44	}
+    45	
+    46	fn exact_meta_from_metadata(metadata: Option<&str>) -> Option<serde_json::Value> {
+    47	    serde_json::from_str::<serde_json::Value>(metadata?)
+    48	        .ok()?
+    49	        .get("meta")
+    50	        .cloned()
+    51	}
+    52	
+    53	#[allow(clippy::too_many_arguments)]
+    54	fn exact_tool_block(
+    55	    seq: u64,
+    56	    call_id: &str,
+    57	    name: &str,
+    58	    phase: &str,
+    59	    args_raw: &str,
+    60	    result_content: &[serde_json::Value],
+    61	    is_error: bool,
+    62	    metadata: Option<&str>,
+    63	) -> ExactToolCallBlock {
+    64	    let durable_seq = (seq / 1024) as i64;
+    65	    if phase == "result" {
+    66	        ExactToolCallBlock::Result(ToolResultNode {
+    67	            kind: "tool-result".into(),
+    68	            seq: durable_seq,
+    69	            time: durable_seq,
+    70	            call_id: call_id.into(),
+    71	            parent_call_id: None,
+    72	            name: name.into(),
+    73	            args: ToolArgs::from_text(args_raw),
+    74	            call: Some(ToolCallHead {
+    75	                name: name.into(),
+    76	                args_raw: args_raw.into(),
+    77	            }),
+    78	            call_time: Some(durable_seq),
+    79	            content: result_content
+    80	                .iter()
+    81	                .filter_map(ToolContentBlock::from_value)
+    82	                .collect(),
+    83	            is_error,
+    84	            error: exact_error_from_metadata(metadata),
+    85	            meta: exact_meta_from_metadata(metadata),
+    86	            sub_calls: Vec::new(),
+    87	        })
+    88	    } else {
+    89	        ExactToolCallBlock::Running(RunningToolCall {
+    90	            phase: if phase == "preparing" {
+    91	                RunningPhase::Preparing
+    92	            } else {
+    93	                RunningPhase::Start
+    94	            },
+    95	            call_id: call_id.into(),
+    96	            parent_call_id: None,
+    97	            name: name.into(),
+    98	            args: ToolArgs::streaming(args_raw),
+    99	            args_raw: Some(args_raw.into()),
+   100	            sub_calls: Vec::new(),
+   101	        })
+   102	    }
+   103	}
+   104	
+   105	fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+   106	    let locale = render_locale(cx);

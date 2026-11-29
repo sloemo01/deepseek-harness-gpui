@@ -1,0 +1,72 @@
+{
+  "lane": "prompt-error-cancel-surface",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T07:01:18.802904Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": [
+    {
+      "id": "static.object.cancel_failure_prompt_error",
+      "status": "pass",
+      "oracle_ref": "packages/api/session-controller/src/client/sessions/session.ts:371-388; tests session.client.spec.ts:918-927,1151-1156",
+      "candidate_ref": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632",
+      "finding": "Rust object layer routes session.cancel vs subagent interrupt and stores snapshot.prompt_error op=Stop with mark_dirty on Err, matching the oracle object contract."
+    },
+    {
+      "id": "static.apps.consume_prompt_error",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71,123-141",
+      "candidate_ref": "zero prompt_error/PromptError/promptError hits under rust/apps at exact candidate",
+      "finding": "The GPUI application never reads Session.snapshot().prompt_error and never invokes PromptErrorToastMachine/prompt_error_text; the only references are the unused ui-conversation module exports."
+    },
+    {
+      "id": "static.composer_toast_wiring",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:19204-19205",
+      "finding": "Production InputBarFacts hardcodes notice: None and toast: None, so the composer surface can never render a promptError toast."
+    },
+    {
+      "id": "static.transient_toast_lifecycle",
+      "status": "fail-latent",
+      "oracle_ref": "packages/client/ui-primitives/src/Toast.tsx:7-20,46-60,75-100; input-bar.client.spec.tsx:2123-2134",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:874-891",
+      "finding": "Even if facts.toast were supplied, the renderer is only a static row; exact-candidate grep finds no hold/fade/dismiss timer logic in input_bar.rs. This is latent behind the primary unwiring."
+    },
+    {
+      "id": "static.cancel_failure_transcript_routing",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:13797-13805 and 20101-20106",
+      "finding": "Cancel failure is written to runtime.error and runtime_error is appended as transcript Row::Error rather than being swallowed after Session promptError publication."
+    },
+    {
+      "id": "static.failure_copy",
+      "status": "fail",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:138-140 expects message (code)",
+      "candidate_ref": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129 plus rust/apps/dsh-gpui/src/main.rs:13800",
+      "finding": "The actual transcript path uses RemoteFailure Display formatting 'code: message'; the correct 'message (code)' helper exists only in dead ui-conversation prompt_error.rs code."
+    },
+    {
+      "id": "static.fleet45_relevant_routing_diff",
+      "status": "unchanged",
+      "oracle_ref": "n/a",
+      "candidate_ref": "logs/fleet45-to-candidate-focused-diff.log",
+      "finding": "94dca891...a70f872 changed main.rs substantially overall (376 insertions/159 deletions), but focused diff for notice/toast None, cancel failure runtime.error assignment, and Row::Error routing has no hits; session.rs, wire.rs, prompt_error.rs, and input_bar.rs have zero diff. Fleet45 defect is therefore residual, not fixed or merely stale."
+    },
+    {
+      "id": "runtime.binary_manifest_freshness",
+      "status": "pass",
+      "oracle_ref": "n/a",
+      "candidate_ref": "/Users/devin/dsh-fleet47-runtime/build-manifest.json",
+      "finding": "Manifest candidate_commit exactly matches a70f8725f89a66a9ba425bb05e98adaf4003fe28; dsh and dsh-gpui sha256/size match the manifest. built_at=2026-11-29T06:54:46.166035+00:00."
+    },
+    {
+      "id": "runtime.cancel_failure_surface",
+      "status": "fail-confirmed-no-composer-toast",
+      "oracle_ref": "n/a",
+      "candidate_ref": "runtime-summary.json; runtime-actions.jsonl; 03-immediately-after-failed-stop.png; 04-after-toast-window.png; gpui-stderr.log:8",
+      "finding": "Fresh exact-candidate binary launched under the serialized lock. After starting a turn, the lane SIGKILLed only its supervised desktop-host child and clicked Stop. The app executed the failure path: gpui stderr records \"session.cancel failed: gateway/internal: Host transport failed.../api/session/cancel\". Screenshots immediately after failure and after the oracle 3s+1s toast window show no composer toast. No transcript error text is visible either, but visual confirmation of Row::Error is confounded because the transcript viewport was blank even before injection; the Row::Error misrouting remains direct exact-source evidence."
+    }
+  ],
+  "updated_at": "2026-11-29T07:03:41.686603Z"
+}

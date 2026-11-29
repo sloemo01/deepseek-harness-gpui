@@ -1,0 +1,59 @@
+    60	        let positional = &args[1..];
+    61	        anyhow::ensure!(
+    62	            positional.len() == 0 || positional.len() == 2,
+    63	            "desktop-host takes either no arguments or <runtime-dir> <project-dir>"
+    64	        );
+    65	        return Ok(Command::DesktopHost {
+    66	            runtime_dir: positional.first().map(PathBuf::from),
+    67	            project_dir: positional.get(1).map(PathBuf::from),
+    68	        });
+    69	    }
+    70	
+    71	    let mut profile = None;
+    72	    let mut overlays = Vec::new();
+    73	    let mut index = 0;
+    74	    while index < args.len() {
+    75	        match args[index].as_str() {
+    76	            "--profile" if profile.is_none() => {
+    77	                index += 1;
+    78	                let name = args
+    79	                    .get(index)
+    80	                    .ok_or_else(|| anyhow::anyhow!("--profile needs a name"))?;
+    81	                anyhow::ensure!(!name.is_empty(), "--profile needs a name");
+    82	                profile = Some(name.clone());
+    83	            }
+    84	            "--patch" => {
+    85	                index += 1;
+    86	                let path = args
+    87	                    .get(index)
+    88	                    .ok_or_else(|| anyhow::anyhow!("--patch needs a path"))?;
+    89	                anyhow::ensure!(!path.is_empty(), "--patch needs a path");
+    90	                overlays.push(PathBuf::from(path));
+    91	            }
+    92	            "-h" | "--help" if profile.is_none() && args.len() == 1 => {
+    93	                return Ok(Command::Help);
+    94	            }
+    95	            token if profile.is_none() && !token.starts_with('-') => {
+    96	                profile = Some(token.to_owned());
+    97	            }
+    98	            _ => break,
+    99	        }
+   100	        index += 1;
+   101	    }
+   102	    let profile =
+   103	        profile.ok_or_else(|| anyhow::anyhow!("--profile <name> is required\n{USAGE}"))?;
+   104	    anyhow::ensure!(
+   105	        !profile.eq_ignore_ascii_case("desktop"),
+   106	        "profile \"desktop\" is managed exclusively by the native desktop application"
+   107	    );
+   108	    anyhow::ensure!(
+   109	        matches!(profile.as_str(), "web" | "headless"),
+   110	        "profile {profile:?} is not supported by the Rust Host yet"
+   111	    );
+   112	    Ok(Command::Serve {
+   113	        profile,
+   114	        args: args[index..].to_vec(),
+   115	        overlays,
+   116	    })
+   117	}
+   118	

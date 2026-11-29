@@ -1,0 +1,36 @@
+    }
+}
+
+fn translate_skill(cx: &App, key: &str) -> String {
+    MessageCatalog::new(render_locale(cx)).text("skill", key)
+}
+
+fn reasoning_row(
+    seq: u64,
+    text: &str,
+    language: &str,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let open = interaction.is_some_and(|state| state.open);
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let model = reasoning_row_model(text, false, open, true);
+    let locale = Locale::from_tag(language).unwrap_or_default();
+    render_reasoning_row(
+        &format!("flat-{seq}"),
+        &model,
+        false,
+        None,
+        toggle,
+        locale,
+        cx,
+    )
+}
+
+fn skill_row(
+    seq: u64,
+    name: &str,
+    args_raw: &str,
+    result_text: &str,
+    is_error: bool,

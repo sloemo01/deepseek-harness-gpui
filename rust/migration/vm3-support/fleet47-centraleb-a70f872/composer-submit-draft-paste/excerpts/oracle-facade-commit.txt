@@ -1,0 +1,26 @@
+--- packages/client/ui-conversation/src/client/input/facade.ts:790-814 @ oracle-4b399c39 ---
+790:       case 'default-sink': {
+791:         this.sinkSerialized(fx.attempt, fx.draft, fx.mode)
+792:         return
+793:       }
+794:       case 'commit-draft': {
+795:         this.commitDraft(fx.retainSuffixOf)
+796:         return
+797:       }
+798:     }
+799:   }
+800: 
+801:   /**
+802:    * Execute the commit-draft effect: clear the committed content (retaining
+803:    * a pure typed-during-flight suffix when the snapshot allows) and cut the
+804:    * undo history so sent content cannot resurrect.
+805:    */
+806:   private commitDraft(retainSuffixOf: string | null): void {
+807:     this.draftEditor.clearCommittedDraft((clip) => {
+808:       if (retainSuffixOf !== null && clip !== retainSuffixOf && clip.startsWith(retainSuffixOf)) {
+809:         return retainSuffixOf.length
+810:       }
+811:       return null
+812:     })
+813:     this.draftEditor.clearHistory()
+814:   }

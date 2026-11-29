@@ -1,0 +1,324 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5090-5100
+  5090	                            },
+  5091	                        },
+  5092	                        is_held: escape.held,
+  5093	                    };
+  5094	                    this.escape_key_down(&key_event, window, cx);
+  5095	                }
+  5096	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  5097	            },
+  5098	        );
+  5099	        let workspace_view_store = WorkspaceViewStore::new();
+  5100	        let workspace_snapshot = BrowserSnapshot {
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5278-5287
+  5278	            });
+  5279	        });
+  5280	        let hero_entity = entity.clone();
+  5281	        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+  5282	            Rc::new(move |gesture, window, cx| {
+  5283	                let _ = hero_entity.update(cx, |this, cx| match gesture {
+  5284	                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+  5285	                });
+  5286	            });
+  5287	        let settings_entity = entity;
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:9511-9518
+  9511	    fn escape_close_surface_open(&self, window: &Window) -> bool {
+  9512	        self.terminal_shell_menu_open
+  9513	            || self.settings_state.open
+  9514	            || self.sidebar_state.more_open
+  9515	            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+  9516	                == SidebarPresentation::Drawer
+  9517	                && self.sidebar_open)
+  9518	    }
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:10985-11163
+ 10985	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+ 10986	        self.workspace_picker_open = false;
+ 10987	        self.workspace_picker = None;
+ 10988	        self.workspace_picker_subscription = None;
+ 10989	        cx.notify();
+ 10990	    }
+ 10991	
+ 10992	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+ 10993	        let runtime = self.runtime.read(cx);
+ 10994	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+ 10995	        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+ 10996	        let active = runtime.active_session_id.clone();
+ 10997	        let active_hint = runtime.active_workspace_hint.clone();
+ 10998	        let located = workspaces.as_ref().and_then(|snapshot| {
+ 10999	            sessions.as_ref().and_then(|list| {
+ 11000	                active.as_ref().and_then(|session| {
+ 11001	                    workspace_location_for_session(snapshot, list, session)
+ 11002	                        .map(|(workspace_id, _)| workspace_id)
+ 11003	                })
+ 11004	            })
+ 11005	        });
+ 11006	        let selected = workspace_picker_selection(
+ 11007	            self.pending_workspace_id.as_deref(),
+ 11008	            located,
+ 11009	            active_hint.as_ref().map(|hint| hint.workspace_id.as_str()),
+ 11010	        );
+ 11011	        let choices = workspaces
+ 11012	            .map(|snapshot| {
+ 11013	                snapshot
+ 11014	                    .items
+ 11015	                    .iter()
+ 11016	                    .map(|workspace| WorkspaceChoice {
+ 11017	                        id: workspace.workspace_id.clone(),
+ 11018	                        title: workspace.title.clone(),
+ 11019	                        path: workspace.path.clone(),
+ 11020	                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+ 11021	                    })
+ 11022	                    .collect()
+ 11023	            })
+ 11024	            .unwrap_or_default();
+ 11025	        (choices, selected)
+ 11026	    }
+ 11027	
+ 11028	    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 11029	        if self.workspace_picker_open {
+ 11030	            self.close_workspace_picker(cx);
+ 11031	            return;
+ 11032	        }
+ 11033	        let (choices, selected) = self.workspace_choice_projection(cx);
+ 11034	        let picker = cx
+ 11035	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+ 11036	        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+ 11037	            match event {
+ 11038	                WorkspacePickerEvent::Pick(workspace_id) => {
+ 11039	                    let workspace_id = workspace_id.clone();
+ 11040	                    this.pending_workspace_id = Some(workspace_id.clone());
+ 11041	                    this.close_workspace_picker(cx);
+ 11042	                    this.start_workspace_session(workspace_id, cx);
+ 11043	                }
+ 11044	                WorkspacePickerEvent::AddWorkspace => {
+ 11045	                    this.close_workspace_picker(cx);
+ 11046	                    this.add_workspace(cx);
+ 11047	                }
+ 11048	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+ 11049	            }
+ 11050	            cx.notify();
+ 11051	        });
+ 11052	        self.workspace_picker = Some(picker);
+ 11053	        self.workspace_picker_subscription = Some(subscription);
+ 11054	        self.workspace_picker_open = true;
+ 11055	        cx.notify();
+ 11056	    }
+ 11057	
+ 11058	    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+ 11059	        if self.workspace_action_busy {
+ 11060	            return;
+ 11061	        }
+ 11062	        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+ 11063	            return;
+ 11064	        };
+ 11065	        self.workspace_action_busy = true;
+ 11066	        let picker = self.directory_picker.clone();
+ 11067	        cx.spawn(async move |this, cx| {
+ 11068	            let picked = picker.pick(cx.clone()).await;
+ 11069	            let outcome = match picked {
+ 11070	                Ok(Some(path)) => {
+ 11071	                    match workspaces
+ 11072	                        .create(workspace_api::WorkspaceCreateRequest { path })
+ 11073	                        .await
+ 11074	                    {
+ 11075	                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+ 11076	                        workspace_api::RemoteResult::Err(error) => {
+ 11077	                            Err(format!("{}: {}", error.code, error.message))
+ 11078	                        }
+ 11079	                    }
+ 11080	                }
+ 11081	                Ok(None) => Ok(String::new()),
+ 11082	                Err(error) => Err(error),
+ 11083	            };
+ 11084	            let _ = this.update(cx, |this, cx| {
+ 11085	                this.workspace_action_busy = false;
+ 11086	                match outcome {
+ 11087	                    Ok(workspace_id) if !workspace_id.is_empty() => {
+ 11088	                        this.start_workspace_session(workspace_id, cx);
+ 11089	                    }
+ 11090	                    Ok(_) => {}
+ 11091	                    Err(error) => {
+ 11092	                        this.show_workspace_message(error, cx);
+ 11093	                    }
+ 11094	                }
+ 11095	                cx.notify();
+ 11096	            });
+ 11097	        })
+ 11098	        .detach();
+ 11099	    }
+ 11100	
+ 11101	    fn sync_workspace_sessions(&mut self, cx: &mut Context<Self>) {
+ 11102	        let (active_session_id, active_workspace_hint, sessions, workspaces_model) = {
+ 11103	            let runtime = self.runtime.read(cx);
+ 11104	            (
+ 11105	                runtime.active_session_id.clone(),
+ 11106	                runtime.active_workspace_hint.clone(),
+ 11107	                runtime.sessions.clone(),
+ 11108	                runtime.workspaces.clone(),
+ 11109	            )
+ 11110	        };
+ 11111	        let Some(sessions) = sessions else {
+ 11112	            return;
+ 11113	        };
+ 11114	        if let Some(workspaces) = workspaces_model.as_ref() {
+ 11115	            self.ensure_workspace_invalidation_pump(&sessions, workspaces, cx);
+ 11116	        }
+ 11117	        let api_list = sessions.list_snapshot();
+ 11118	        let workspace_snapshot = workspaces_model.as_ref().map(|model| model.snapshot());
+ 11119	        let mut snapshot = project_browser_snapshot(
+ 11120	            &api_list,
+ 11121	            workspace_snapshot.as_ref(),
+ 11122	            &self.workspace_view_store,
+ 11123	            sessions.search_result_limit,
+ 11124	            self.workspace_search_request,
+ 11125	        );
+ 11126	        snapshot.wide = self.sidebar_open && !self.sidebar_state.collapsed;
+ 11127	        snapshot.panel_active = self.sidebar_state.active_panel_id.is_some();
+ 11128	        snapshot.list = ui_session_list(&api_list, active_session_id.as_ref());
+ 11129	        snapshot.statuses = snapshot
+ 11130	            .list
+ 11131	            .by_id
+ 11132	            .iter()
+ 11133	            .map(|(id, summary)| {
+ 11134	                (
+ 11135	                    id.clone(),
+ 11136	                    ui_workspace_model::SessionStatus {
+ 11137	                        running: summary.running,
+ 11138	                        ..ui_workspace_model::SessionStatus::default()
+ 11139	                    },
+ 11140	                )
+ 11141	            })
+ 11142	            .collect();
+ 11143	        if snapshot != self.workspace_snapshot {
+ 11144	            let workspaces = snapshot.workspaces.clone();
+ 11145	            self.workspace_snapshot = snapshot;
+ 11146	            self.workspace_dialogs
+ 11147	                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
+ 11148	            self.publish_workspace_snapshot(cx);
+ 11149	        }
+ 11150	        self.rebind_file_workspace(
+ 11151	            workspace_snapshot.as_ref(),
+ 11152	            &api_list,
+ 11153	            active_session_id.as_ref(),
+ 11154	            active_workspace_hint.as_ref(),
+ 11155	            cx,
+ 11156	        );
+ 11157	        if self.workspace_picker_open
+ 11158	            && let Some(picker) = self.workspace_picker.clone()
+ 11159	        {
+ 11160	            let (choices, _) = self.workspace_choice_projection(cx);
+ 11161	            picker.update(cx, |picker, cx| picker.replace_choices(choices, cx));
+ 11162	        }
+ 11163	    }
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:11256-11272
+ 11256	    /// Show one bounded Workspace notice. A newer gesture replaces the older
+ 11257	    /// string rather than accumulating toast history in the shell.
+ 11258	    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+ 11259	        self.workspace_notice = Some(message);
+ 11260	        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+ 11261	        let generation = self.workspace_notice_generation;
+ 11262	        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+ 11263	            Timer::after(Duration::from_secs(4)).await;
+ 11264	            let _ = this.update(cx, |this, cx| {
+ 11265	                if this.workspace_notice_generation == generation {
+ 11266	                    this.workspace_notice = None;
+ 11267	                    cx.notify();
+ 11268	                }
+ 11269	            });
+ 11270	        }));
+ 11271	        cx.notify();
+ 11272	    }
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:19788-19875
+ 19788	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+ 19789	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+ 19790	            workspace_choices
+ 19791	                .iter()
+ 19792	                .find(|choice| choice.id == selected)
+ 19793	                .map(|choice| choice.title.clone())
+ 19794	        });
+ 19795	        let workspace_chip = render_workspace_chip(
+ 19796	            workspace_chip_label.as_deref(),
+ 19797	            self.workspace_picker_open,
+ 19798	            chat_language,
+ 19799	            &self.hero_dispatch,
+ 19800	            cx,
+ 19801	        );
+ 19802	        let body = if blank {
+ 19803	            div()
+ 19804	                .flex()
+ 19805	                .flex_1()
+ 19806	                .items_center()
+ 19807	                .justify_center()
+ 19808	                .min_w_0()
+ 19809	                .child(
+ 19810	                    div()
+ 19811	                        .flex()
+ 19812	                        .flex_col()
+ 19813	                        .items_center()
+ 19814	                        .gap(px(8.0))
+ 19815	                        .pb(px(32.0))
+ 19816	                        .w_full()
+ 19817	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 19818	                        .child(
+ 19819	                            div()
+ 19820	                                .flex()
+ 19821	                                .flex_wrap()
+ 19822	                                .items_center()
+ 19823	                                .justify_center()
+ 19824	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 19825	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 19826	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 19827	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 19828	                                .text_color(p.alias_label_primary)
+ 19829	                                .child(FishLogo::new(34.0))
+ 19830	                                .child(
+ 19831	                                    div()
+ 19832	                                        .flex()
+ 19833	                                        .items_center()
+ 19834	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19835	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19836	                                        .child(
+ 19837	                                            div()
+ 19838	                                                .mt(px(2.0))
+ 19839	                                                .pt(px(1.0))
+ 19840	                                                .px(px(7.0))
+ 19841	                                                .border(px(0.5))
+ 19842	                                                .border_color(p.alias_interactive_bg_hover)
+ 19843	                                                .rounded(px(radius::PILL))
+ 19844	                                                .bg(p.alias_state_business_tertiary)
+ 19845	                                                .text_color(p.alias_label_primary_bluish)
+ 19846	                                                .font_family(typography.code_family.clone())
+ 19847	                                                .text_size(px(12.0))
+ 19848	                                                .line_height(px(18.0))
+ 19849	                                                .font_weight(FontWeight::MEDIUM)
+ 19850	                                                .whitespace_nowrap()
+ 19851	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19852	                                        ),
+ 19853	                                ),
+ 19854	                        )
+ 19855	                        .child(
+ 19856	                            div()
+ 19857	                                .relative()
+ 19858	                                .flex()
+ 19859	                                .items_center()
+ 19860	                                .gap(px(2.0))
+ 19861	                                .w_full()
+ 19862	                                .mt(px(4.0))
+ 19863	                                .pl(px(20.0))
+ 19864	                                .pr(px(16.0))
+ 19865	                                .child(workspace_chip)
+ 19866	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19867	                                    row.child(
+ 19868	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19869	                                    )
+ 19870	                                }),
+ 19871	                        )
+ 19872	                        .child(self.agent_preset_seat.clone())
+ 19873	                        .child(self.composer(true, column, &snapshot, window, cx)),
+ 19874	                )
+ 19875	                .into_any_element()

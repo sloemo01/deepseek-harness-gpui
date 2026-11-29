@@ -1,0 +1,108 @@
+--- rust/crates/compaction/command-compact/src/units/u037a/mod.rs:290-338 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   290	/// 1. Any non-whitespace `raw_input` settles as the usage error.
+   291	/// 2. A `None` outcome means no compactable history yet.
+   292	/// 3. A compacted outcome reports the shadowed item count and token estimate,
+   293	///    identifying the summary event as the richer presentation source.
+   294	/// 4. On failure, an aborted signal wins over every error class — including
+   295	///    unexpected ones — with `Compaction cancelled.`; expected classified
+   296	///    failures map to their human-only outcomes; anything else propagates.
+   297	pub async fn execute_compact(
+   298	    compaction: &dyn CompactionSeam,
+   299	    invocation: CommandInvocation,
+   300	) -> Result<CommandResult, anyhow::Error> {
+   301	    if !invocation.raw_input.trim().is_empty() {
+   302	        return Ok(CommandResult::Error {
+   303	            text: USAGE.to_string(),
+   304	        });
+   305	    }
+   306	    let result = compaction
+   307	        .compact_now(
+   308	            invocation.agent.clone(),
+   309	            invocation.signal.clone(),
+   310	            invocation.command_id.clone(),
+   311	        )
+   312	        .await;
+   313	    match result {
+   314	        Ok(None) => Ok(CommandResult::Success {
+   315	            text: Some("No compactable history yet.".to_string()),
+   316	            source_event_seq: None,
+   317	        }),
+   318	        Ok(Some(outcome)) => Ok(CommandResult::Success {
+   319	            text: Some(format!(
+   320	                "Compacted {} history items (~{} tokens).",
+   321	                outcome.shadowed_seqs.len(),
+   322	                outcome.shadowed_token_count,
+   323	            )),
+   324	            source_event_seq: Some(outcome.summary_seq),
+   325	        }),
+   326	        Err(error) => {
+   327	            if invocation.signal.is_cancelled() {
+   328	                return Ok(CommandResult::Error {
+   329	                    text: "Compaction cancelled.".to_string(),
+   330	                });
+   331	            }
+   332	            if let Some(manual) = error.downcast_ref::<ManualCompactionError>() {
+   333	                return Ok(expected_failure(manual));
+   334	            }
+   335	            Err(error)
+   336	        }
+   337	    }
+   338	}
+--- rust/crates/compaction/command-compact/src/units/u037a/mod.rs:420-476 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   420	/// if the dispatching executor drops its interest — tracked in the active set
+   421	/// from synchronous invocation time until settlement in either branch, with
+   422	/// the result relayed through the returned future.
+   423	///
+   424	/// Must be called from within a Tokio runtime context; command dispatch is an
+   425	/// async surface in every embedding.
+   426	pub fn apply(
+   427	    registry: &mut dyn CommandsRegistry,
+   428	    compaction: Arc<dyn CompactionSeam>,
+   429	) -> Result<CommandCompact, anyhow::Error> {
+   430	    let active = Arc::new(ActiveOperations {
+   431	        count: AtomicUsize::new(0),
+   432	        idle: tokio::sync::Notify::new(),
+   433	        registration: Mutex::new(None),
+   434	    });
+   435	
+   436	    let handler_active = active.clone();
+   437	    let handler = move |invocation: CommandInvocation| -> CommandFuture {
+   438	        let compaction = compaction.clone();
+   439	        let active = handler_active.clone();
+   440	        // `active.add(operation)`: counted synchronously at invocation time,
+   441	        // before the operation is driven by anyone.
+   442	        active.enter();
+   443	        let (tx, rx) = tokio::sync::oneshot::channel();
+   444	        tokio::spawn(async move {
+   445	            let result = execute_compact(compaction.as_ref(), invocation).await;
+   446	            // Both branches retire without rethrowing: the outcome — expected
+   447	            // or unexpected — travels the result channel, never a panic.
+   448	            active.retire();
+   449	            // A dropped receiver means the dispatching executor lost interest;
+   450	            // the operation still completed and retired, matching the promise
+   451	            // settlement the TypeScript plugin observes.
+   452	            let _ = tx.send(result);
+   453	        });
+   454	        Box::pin(async move {
+   455	            match rx.await {
+   456	                Ok(result) => result,
+   457	                Err(_) => Err(anyhow::anyhow!(
+   458	                    "command-compact operation terminated before settling"
+   459	                )),
+   460	            }
+   461	        })
+   462	    };
+   463	
+   464	    let disposer = registry.register(CommandRegistration {
+   465	        definition_id: Some(CommandDefinitionId(COMPACT_DEFINITION_ID.to_string())),
+   466	        name: "compact".to_string(),
+   467	        description: "Compact older conversation history".to_string(),
+   468	        handler: Arc::new(handler),
+   469	    })?;
+   470	    *active
+   471	        .registration
+   472	        .lock()
+   473	        .expect("command-compact registration lock poisoned") = Some(disposer);
+   474	
+   475	    Ok(CommandCompact { active })
+   476	}

@@ -1,0 +1,112 @@
+=== rust/apps/web/src/backend.rs 600,710 ===
+   600	}
+   601	
+   602	fn register_unary(
+   603	    dispatcher: &mut TypertGatewayDispatcher,
+   604	    namespace: &str,
+   605	    method: &str,
+   606	    parameters: Vec<&str>,
+   607	    function: UnitHandlerFn,
+   608	) {
+   609	    dispatcher.register(RegisteredRemoteMethod {
+   610	        descriptor: descriptor(namespace, method, parameters, false),
+   611	        resources: Vec::new(),
+   612	        handler: Arc::new(UnaryHandler { function }),
+   613	    });
+   614	}
+   615	
+   616	fn register_commands_list(dispatcher: &mut TypertGatewayDispatcher, backend: Arc<BrowserBackend>) {
+   617	    dispatcher
+   618	        .providers
+   619	        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+   620	            backend: backend.clone(),
+   621	        }));
+   622	    let mut descriptor = descriptor("commands", "list", vec![], false);
+   623	    descriptor.parameters = vec![InvocationParameterDescriptor {
+   624	        name: "agent".to_owned(),
+   625	        wire: "agentId".to_owned(),
+   626	        source: InvocationParameterSource::Lookup,
+   627	        lookup: Some("agent".to_owned()),
+   628	        codec: TypertCodec::SrcJson,
+   629	        accepts_undefined: false,
+   630	    }];
+   631	    dispatcher.register(RegisteredRemoteMethod {
+   632	        descriptor,
+   633	        resources: Vec::new(),
+   634	        handler: Arc::new(UnaryHandler {
+   635	            function: Arc::new(move |args, _invocation| {
+   636	                let backend = backend.clone();
+   637	                Box::pin(async move {
+   638	                    let agent_id = decode(&args, 0, "commands/list agentId")?;
+   639	                    backend.commands_list(agent_id).await
+   640	                })
+   641	            }),
+   642	        }),
+   643	    });
+   644	}
+   645	
+   646	fn register_commands_execute(
+   647	    dispatcher: &mut TypertGatewayDispatcher,
+   648	    backend: Arc<BrowserBackend>,
+   649	) {
+   650	    dispatcher
+   651	        .providers
+   652	        .register_lookup(Arc::new(CommandsAgentLookupProvider {
+   653	            backend: backend.clone(),
+   654	        }));
+   655	    let mut descriptor = descriptor("commands", "execute", vec![], false);
+   656	    descriptor.cancellation = true;
+   657	    descriptor.parameters = vec![
+   658	        InvocationParameterDescriptor {
+   659	            name: "agent".to_owned(),
+   660	            wire: "agentId".to_owned(),
+   661	            source: InvocationParameterSource::Lookup,
+   662	            lookup: Some("agent".to_owned()),
+   663	            codec: TypertCodec::SrcJson,
+   664	            accepts_undefined: false,
+   665	        },
+   666	        parameter("line"),
+   667	        parameter("submittedAttachments"),
+   668	    ];
+   669	    dispatcher.register(RegisteredRemoteMethod {
+   670	        descriptor,
+   671	        resources: Vec::new(),
+   672	        handler: Arc::new(UnaryHandler {
+   673	            function: Arc::new(move |args, invocation| {
+   674	                let backend = backend.clone();
+   675	                Box::pin(async move {
+   676	                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+   677	                    let line = decode(&args, 1, "commands/execute line")?;
+   678	                    let submitted_attachments =
+   679	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+   680	                    backend
+   681	                        .commands_execute(
+   682	                            agent_id,
+   683	                            line,
+   684	                            submitted_attachments,
+   685	                            invocation.signal.clone(),
+   686	                        )
+   687	                        .await
+   688	                })
+   689	            }),
+   690	        }),
+   691	    });
+   692	}
+   693	
+   694	fn register_unary_cancellable(
+   695	    dispatcher: &mut TypertGatewayDispatcher,
+   696	    namespace: &str,
+   697	    method: &str,
+   698	    parameters: Vec<&str>,
+   699	    function: UnitHandlerFn,
+   700	) {
+   701	    let mut descriptor = descriptor(namespace, method, parameters, false);
+   702	    descriptor.cancellation = true;
+   703	    dispatcher.register(RegisteredRemoteMethod {
+   704	        descriptor,
+   705	        resources: Vec::new(),
+   706	        handler: Arc::new(UnaryHandler { function }),
+   707	    });
+   708	}
+   709	
+   710	fn register_stream(

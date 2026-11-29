@@ -1,0 +1,5 @@
+br ["fooBar"] ["fooBar"]
+wsp ["Workspace"] ["Workspace"]
+cpr ["compactRelease","compactBar"] ["compactRelease","compactBar"]
+csp ["compactWorkspace"] ["compactWorkspace"]
+ars ["alphaWorkspace","alphaRelease"] ["alphaWorkspace","alphaRelease"]

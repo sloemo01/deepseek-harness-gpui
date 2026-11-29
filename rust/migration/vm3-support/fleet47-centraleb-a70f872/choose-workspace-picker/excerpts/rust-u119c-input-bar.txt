@@ -1,0 +1,31 @@
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:953-963
+   953	        if decision.workspace_trigger {
+   954	            input = input
+   955	                .track_focus(&self.workspace_focus)
+   956	                .cursor_pointer()
+   957	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   958	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   959	                        window.prevent_default();
+   960	                        cx.stop_propagation();
+   961	                        cx.emit(InputBarEvent::RequestWorkspace);
+   962	                    }
+   963	                }));
+
+--- a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1015-1031
+  1015	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+  1016	            .when(!decision.workspace_trigger, |card| {
+  1017	                card.on_mouse_down(
+  1018	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  1019	                    cx.listener(|this, _, window, _cx| {
+  1020	                        if derive_input_bar(&this.props.facts).editable {
+  1021	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  1022	                        }
+  1023	                    }),
+  1024	                )
+  1025	            })
+  1026	            .when(decision.workspace_trigger, |card| {
+  1027	                card.on_click(cx.listener(|this, _, window, cx| {
+  1028	                    window.focus(&this.workspace_focus);
+  1029	                    cx.emit(InputBarEvent::RequestWorkspace);
+  1030	                }))
+  1031	            })

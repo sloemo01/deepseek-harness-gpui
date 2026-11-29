@@ -1,0 +1,87 @@
+ 18678	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+ 18679	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+ 18680	            workspace_choices
+ 18681	                .iter()
+ 18682	                .find(|choice| choice.id == selected)
+ 18683	                .map(|choice| choice.title.clone())
+ 18684	        });
+ 18685	        let workspace_chip = render_workspace_chip(
+ 18686	            workspace_chip_label.as_deref(),
+ 18687	            self.workspace_picker_open,
+ 18688	            chat_language,
+ 18689	            &self.hero_dispatch,
+ 18690	            cx,
+ 18691	        );
+ 18692	        let body = if blank {
+ 18693	            div()
+ 18694	                .flex()
+ 18695	                .flex_1()
+ 18696	                .items_center()
+ 18697	                .justify_center()
+ 18698	                .min_w_0()
+ 18699	                .child(
+ 18700	                    div()
+ 18701	                        .flex()
+ 18702	                        .flex_col()
+ 18703	                        .items_center()
+ 18704	                        .gap(px(8.0))
+ 18705	                        .pb(px(32.0))
+ 18706	                        .w_full()
+ 18707	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 18708	                        .child(
+ 18709	                            div()
+ 18710	                                .flex()
+ 18711	                                .flex_wrap()
+ 18712	                                .items_center()
+ 18713	                                .justify_center()
+ 18714	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 18715	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 18716	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 18717	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 18718	                                .text_color(p.alias_label_primary)
+ 18719	                                .child(FishLogo::new(34.0))
+ 18720	                                .child(
+ 18721	                                    div()
+ 18722	                                        .flex()
+ 18723	                                        .items_center()
+ 18724	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 18725	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 18726	                                        .child(
+ 18727	                                            div()
+ 18728	                                                .mt(px(2.0))
+ 18729	                                                .pt(px(1.0))
+ 18730	                                                .px(px(7.0))
+ 18731	                                                .border(px(0.5))
+ 18732	                                                .border_color(p.alias_interactive_bg_hover)
+ 18733	                                                .rounded(px(radius::PILL))
+ 18734	                                                .bg(p.alias_state_business_tertiary)
+ 18735	                                                .text_color(p.alias_label_primary_bluish)
+ 18736	                                                .font_family(typography.code_family.clone())
+ 18737	                                                .text_size(px(12.0))
+ 18738	                                                .line_height(px(18.0))
+ 18739	                                                .font_weight(FontWeight::MEDIUM)
+ 18740	                                                .whitespace_nowrap()
+ 18741	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 18742	                                        ),
+ 18743	                                ),
+ 18744	                        )
+ 18745	                        .child(
+ 18746	                            div()
+ 18747	                                .relative()
+ 18748	                                .flex()
+ 18749	                                .items_center()
+ 18750	                                .gap(px(2.0))
+ 18751	                                .w_full()
+ 18752	                                .mt(px(4.0))
+ 18753	                                .pl(px(20.0))
+ 18754	                                .pr(px(16.0))
+ 18755	                                .child(workspace_chip)
+ 18756	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 18757	                                    row.child(
+ 18758	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 18759	                                    )
+ 18760	                                }),
+ 18761	                        )
+ 18762	                        .child(self.agent_preset_seat.clone())
+ 18763	                        .child(self.composer(true, column, &snapshot, window, cx)),
+ 18764	                )

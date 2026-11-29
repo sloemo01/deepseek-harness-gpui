@@ -1,0 +1,618 @@
+### node_worker capture
+  1500	                        pending.push(capture);
+  1501	                        Ok(())
+  1502	                    }
+  1503	                }
+  1504	            };
+  1505	            match outcome {
+  1506	                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+  1507	                Err(message) => {
+  1508	                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+  1509	                }
+  1510	            }
+  1511	        }
+  1512	        Some("web/disposeRoute") => {
+  1513	            let callback_id = frame
+  1514	                .get("params")
+  1515	                .and_then(|params| params.get("callbackId"))
+  1516	                .and_then(Value::as_str)
+  1517	                .map(str::to_owned);
+  1518	            let outcome = match (web_mirror.as_ref(), callback_id) {
+  1519	                (Some((mirror, _)), Some(callback_id)) => mirror.dispose_capture(&callback_id),
+  1520	                (_, None) => Err("invalid web route disposal projection".to_owned()),
+  1521	                (None, Some(callback_id)) => {
+  1522	                    pending_web_routes
+  1523	                        .lock()
+  1524	                        .expect("pending web route topology poisoned")
+  1525	                        .retain(|capture| capture.callback_id != callback_id);
+  1526	                    let mut pending = pending_web_disposals
+  1527	                        .lock()
+  1528	                        .expect("pending web route topology poisoned");
+  1529	                    if pending.len() >= MAX_PENDING_WEB_TOPOLOGY_EVENTS {
+  1530	                        Err("pending web route topology budget exhausted".to_owned())
+  1531	                    } else {
+  1532	                        pending.push(callback_id);
+  1533	                        Ok(())
+  1534	                    }
+  1535	                }
+  1536	            };
+  1537	            match outcome {
+  1538	                Ok(()) => json!({"serviceCall": call_id, "ok": true, "result": Value::Null}),
+  1539	                Err(message) => {
+  1540	                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+  1541	                }
+  1542	            }
+  1543	        }
+  1544	        other => {
+  1545	            let service = other.unwrap_or("").to_owned();
+  1546	            let params = frame.get("params").cloned().unwrap_or(Value::Null);
+  1547	            let outcome = match &host_handler {
+  1548	                Some(host) => host.call(&service, params).await,
+  1549	                None => Ok(None),
+  1550	            };
+  1551	            match outcome {
+  1552	                Ok(Some(result)) => {
+  1553	                    json!({"serviceCall": call_id, "ok": true, "result": result})
+  1554	                }
+  1555	                Ok(None) => {
+  1556	                    json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+  1557	                }
+  1558	                Err(message) => {
+  1559	                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+  1560	                }
+  1561	            }
+  1562	        }
+  1563	    };
+  1564	    let Ok(mut line) = serde_json::to_string(&response) else {
+  1565	        return;
+  1566	    };
+  1567	    line.push('\n');
+  1568	    let mut stdin = stdin.lock().await;
+  1569	    if stdin.write_all(line.as_bytes()).await.is_ok() {
+  1570	        let _ = stdin.flush().await;
+  1571	    }
+  1572	}
+  1573	
+  1574	fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeError {
+  1575	    let err = error.unwrap_or(WorkerError {
+  1576	        kind: "import".to_owned(),
+  1577	        message: "unknown import failure".to_owned(),
+  1578	        stack: None,
+  1579	        specifier: Some(specifier.to_owned()),
+  1580	    });
+  1581	    if err.kind == "module_not_found" {
+  1582	        JsBridgeError::ModuleNotFound {
+  1583	            specifier: err.specifier.unwrap_or_else(|| specifier.to_owned()),
+  1584	            message: err.message,
+  1585	            location: None,
+  1586	        }
+  1587	    } else {
+  1588	        JsBridgeError::PluginImport {
+  1589	            specifier: err.specifier.unwrap_or_else(|| specifier.to_owned()),
+  1590	            message: err.message,
+  1591	            stack: err.stack,
+  1592	        }
+  1593	    }
+  1594	}
+  1595	
+  1596	/// Embedded ESM worker script executed by `NodeJsBridge`.
+  1597	///
+  1598	/// Mirrors:
+  1599	/// - `vendor/loader/src/config/utils.ts` (`evaluate`)
+  1600	/// - `vendor/loader/src/index.ts` (`unwrapExports`)
+  1601	/// - `vendor/loader/src/config/tree.ts` (`ModuleNotFoundError` classification)
+  1602	/// - `packages/util/home-paths/src/index.ts` (`dshHomePath`, `dshPath`)
+  1603	/// - `vendor/cordis/src/fiber.ts` (LIFO `ctx.effect` disposal & rollback)
+  1604	/// - `vendor/cordis/src/context.ts` service sharing: one worker-global
+  1605	///   service registry with per-activation ownership, `ctx.inject` deferred
+  1606	///   activation, and `ctx.on`/`emit` lifecycle delivery
+  1607	/// - `packages/core/tools/src/index.ts` registration capture: the worker
+  1608	///   materializes bridge projections of the native `tools`/`systemPrompt`
+  1609	///   services whose registrations mirror back into the native runtime while
+  1610	///   the oracle callback closures stay live in this process.
+  1611	const WORKER_SCRIPT: &str = r#"
+  1612	import { createInterface } from 'node:readline';
+  1613	import { EventEmitter } from 'node:events';
+  1614	import { createRequire, isBuiltin } from 'node:module';
+  1615	import { AsyncLocalStorage } from 'node:async_hooks';
+  1616	import os from 'node:os';
+  1617	import path from 'node:path';
+  1618	import { fileURLToPath, pathToFileURL } from 'node:url';
+  1619	import { format as formatNode } from 'node:util';
+  1620	
+  1621	const writeRaw = process.stdout.write.bind(process.stdout);
+  1622	const writeErr = (...args) => {
+  1623	  try {
+  1624	    process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\n');
+  1625	  } catch {
+  1626	    // ignore stderr failures
+  1627	  }
+  1628	};
+  1629	console.log = writeErr;
+  1630	console.info = writeErr;
+  1631	console.warn = writeErr;
+  1632	console.error = writeErr;
+  1633	console.debug = writeErr;
+  1634	
+  1635	function expandTilde(input) {
+  1636	  if (input === '~') return os.homedir();
+  1637	  if (input.startsWith('~/') || input.startsWith('~\\')) {
+  1638	    return path.join(os.homedir(), input.slice(2));
+  1639	  }
+  1640	  return input;
+  1641	}
+  1642	
+  1643	function resolveDshHome(configured, env) {
+  1644	  const raw = typeof configured === 'string' && configured.trim() !== ''
+  1645	    ? configured
+  1646	    : (typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== '' ? env.DSH_HOME : undefined);
+  1647	  if (raw !== undefined) {
+  1648	    return path.resolve(expandTilde(raw.trim()));
+  1649	  }
+  1650	  return path.resolve(path.join(os.homedir(), '.dsh'));
+  1651	}
+  1652	
+  1653	function makePathHelpers(scope, effectiveEnv) {
+  1654	  const defaultHome = scope?.dshHome ?? undefined;
+  1655	  const dshHomePath = (...segments) => path.join(resolveDshHome(defaultHome, effectiveEnv), ...segments);
+  1656	  const dshPath = (location, ...segments) => {
+  1657	    if (typeof location === 'string') {
+  1658	      return path.join(resolveDshHome(defaultHome, effectiveEnv), location, ...segments);
+  1659	    }
+  1660	    return path.join(resolveDshHome(location?.dshHome ?? defaultHome, effectiveEnv), location.category, ...segments);
+  1661	  };
+  1662	  return { dshHomePath, dshPath };
+  1663	}
+  1664	
+  1665	function makeScopedProcess(scope, effectiveEnv) {
+### push/capture
+  1860	    writeRaw(JSON.stringify({ serviceCall, service, params: sanitizeJson(params) }) + '\n');
+  1861	  });
+  1862	}
+  1863	
+  1864	function resolveServiceCall(frame) {
+  1865	  const pending = pendingServiceCalls.get(frame.serviceCall);
+  1866	  if (!pending) return true;
+  1867	  pendingServiceCalls.delete(frame.serviceCall);
+  1868	  if (frame.ok) {
+  1869	    pending.resolve(frame.result);
+  1870	  } else {
+  1871	    pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
+  1872	  }
+  1873	  return true;
+  1874	}
+  1875	
+  1876	// ---------------------------------------------------------------------------
+  1877	// Agent-plane and subagent-plane mirror projections.
+  1878	//
+  1879	// In the oracle both services are live in-process objects: `ctx.agents` is the
+  1880	// canonical live-Agent registry and `ctx.subagents` the activation-owned tree
+  1881	// runtime. Object identity and oracle-synchronous reads (`rootOf`,
+  1882	// `manager.resident`, `agents.list`) cannot cross the JSON transport, so the
+  1883	// native host pushes roster/tree snapshots (`pushEvent` frames) whenever the
+  1884	// canonical registries change and these projections maintain a local mirror.
+  1885	// Operations forward to the native service, which re-resolves exact live
+  1886	// identity facts against the canonical registry — preserving the oracle's
+  1887	// authority rule that stale or forged Agent references are rejected.
+  1888	// ---------------------------------------------------------------------------
+  1889	
+  1890	const agentMirror = new Map();
+  1891	const agentFactsById = new Map();
+  1892	const subagentMirror = {
+  1893	  links: new Map(),
+  1894	  providers: new Map(),
+  1895	  maxActive: 0,
+  1896	};
+  1897	const residentMirror = new Map();
+  1898	
+  1899	function agentIdOf(value) {
+  1900	  if (typeof value === 'string') return value;
+  1901	  if (value && typeof value.id === 'string') return value.id;
+  1902	  return undefined;
+  1903	}
+  1904	
+  1905	function mirrorAgent(id) {
+  1906	  const existing = agentMirror.get(id);
+  1907	  if (existing !== undefined) return existing;
+  1908	  const facts = agentFactsById.get(id) ?? {};
+  1909	  const disposers = new Set();
+  1910	  const listeners = new Map();
+  1911	  const agent = {
+  1912	    id,
+  1913	    session: {
+  1914	      header: {
+  1915	        parentSession: facts.parentSessionId,
+  1916	        cwd: facts.cwd,
+  1917	      },
+  1918	      seq: 0,
+  1919	      events: [],
+  1920	    },
+  1921	    followup(message) {
+  1922	      return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
+  1923	    },
+  1924	    steer(message) {
+  1925	      return hostServiceCall('agents/message', { agentId: id, kind: 'steer', message });
+  1926	    },
+  1927	    inject(message) {
+  1928	      return hostServiceCall('agents/message', { agentId: id, kind: 'inject', message });
+  1929	    },
+  1930	    whenIdle() {
+  1931	      return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
+  1932	    },
+  1933	  };
+  1934	  agent.ctx = {
+  1935	    effect(disposer) {
+  1936	      if (typeof disposer === 'function') disposers.add(disposer);
+  1937	    },
+  1938	    on(event, listener) {
+  1939	      if (!listeners.has(event)) listeners.set(event, new Set());
+  1940	      listeners.get(event).add(listener);
+  1941	      return () => listeners.get(event)?.delete(listener);
+  1942	    },
+  1943	    tools: {
+  1944	      restrict(filter) {
+  1945	        const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
+  1946	        let revoked = false;
+  1947	        return () => {
+  1948	          if (revoked) return;
+  1949	          revoked = true;
+  1950	          void ask.then((revocationId) => {
+  1951	            if (typeof revocationId === 'string') {
+  1952	              return hostServiceCall('agents/revokeToolsRestriction', { agentId: id, revocationId }).catch(() => undefined);
+  1953	            }
+  1954	            return undefined;
+  1955	          });
+  1956	        };
+  1957	      },
+  1958	    },
+  1959	    __dispose() {
+  1960	      for (const dispose of [...disposers]) {
+  1961	        try { dispose(); } catch { /* disposal containment */ }
+  1962	      }
+  1963	      disposers.clear();
+  1964	      listeners.clear();
+  1965	    },
+  1966	  };
+  1967	  agentMirror.set(id, agent);
+  1968	  return agent;
+  1969	}
+  1970	
+  1971	function applyAgentFacts(facts) {
+  1972	  agentFactsById.set(facts.id, facts);
+  1973	  const agent = agentMirror.get(facts.id);
+  1974	  if (agent !== undefined) {
+  1975	    agent.session.header.parentSession = facts.parentSessionId;
+  1976	    agent.session.header.cwd = facts.cwd;
+  1977	  }
+  1978	}
+  1979	
+  1980	function applyAgentSnapshot(roster) {
+  1981	  if (!Array.isArray(roster)) return;
+  1982	  const seen = new Set();
+  1983	  for (const facts of roster) {
+  1984	    if (!facts || typeof facts.id !== 'string') continue;
+  1985	    seen.add(facts.id);
+  1986	    applyAgentFacts(facts);
+  1987	    mirrorAgent(facts.id);
+  1988	  }
+  1989	  for (const [id, agent] of [...agentMirror]) {
+  1990	    if (seen.has(id)) continue;
+  1991	    agent.ctx.__dispose();
+  1992	    agentMirror.delete(id);
+  1993	    agentFactsById.delete(id);
+  1994	  }
+  1995	}
+  1996	
+  1997	function applySubagentSnapshot(snapshot) {
+  1998	  if (!snapshot || typeof snapshot !== 'object') return;
+  1999	  subagentMirror.links.clear();
+  2000	  for (const child of snapshot.children ?? []) {
+  2001	    if (!child || typeof child.childId !== 'string') continue;
+  2002	    subagentMirror.links.set(child.childId, {
+  2003	      parentId: child.parentId,
+  2004	      rootId: child.rootId,
+  2005	      ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+  2006	    });
+  2007	  }
+  2008	  subagentMirror.providers.clear();
+  2009	  for (const provider of snapshot.providers ?? []) {
+  2010	    if (!provider || typeof provider.name !== 'string') continue;
+  2011	    subagentMirror.providers.set(provider.name, provider);
+  2012	  }
+  2013	  subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
+  2014	  residentMirror.clear();
+  2015	  for (const [childId, link] of subagentMirror.links) {
+  2016	    const root = agentMirror.get(link.rootId);
+  2017	    if (root === undefined) continue;
+  2018	    residentMirror.set(childId, {
+  2019	      root,
+  2020	      childId,
+  2021	      ancestors: [...link.ancestors],
+  2022	      path: childId,
+  2023	    });
+  2024	  }
+  2025	}
+  2026	
+  2027	function applyPushEvent(event) {
+  2028	  if (!event || typeof event.name !== 'string') return;
+  2029	  if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
+  2030	  else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+  2031	  else if (event.name === 'webUpgradeSocket') deliverUpgradeSocketEvent(event.args);
+  2032	}
+  2033	
+  2034	function makeAgentsProjection() {
+  2035	  return {
+  2036	    __bridgeProjection: 'agents',
+  2037	    list() {
+  2038	      return [...agentMirror.values()];
+  2039	    },
+  2040	    get(id) {
+  2041	      return agentMirror.get(agentIdOf(id) ?? '');
+  2042	    },
+  2043	  };
+  2044	}
+  2045	
+  2046	function makeSubagentsProjection() {
+  2047	  const manager = {
+  2048	    resident: residentMirror,
+  2049	    deliverToMember(root, childId, content, options) {
+  2050	      return hostServiceCall('subagents/deliverToMember', {
+  2051	        rootId: agentIdOf(root),
+  2052	        childId: agentIdOf(childId),
+  2053	        content,
+  2054	        source: options?.source,
+  2055	        delivery: options?.delivery,
+  2056	      });
+  2057	    },
+  2058	    dispose(activation) {
+  2059	      const childId = typeof activation === 'string'
+  2060	        ? activation
+  2061	        : activation?.childId ?? activation?.id;
+  2062	      return hostServiceCall('subagents/disposeMember', { childId: agentIdOf(childId) });
+  2063	    },
+  2064	  };
+  2065	  return {
+  2066	    __bridgeProjection: 'subagents',
+  2067	    manager,
+  2068	    rootOf(caller) {
+  2069	      const callerId = agentIdOf(caller);
+  2070	      if (callerId === undefined || !agentMirror.has(callerId)) {
+  2071	        throw new Error('subagent tree access requires the exact live caller');
+  2072	      }
+  2073	      let current = callerId;
+  2074	      const seen = new Set();
+  2075	      while (!seen.has(current)) {
+  2076	        seen.add(current);
+  2077	        const link = subagentMirror.links.get(current);
+  2078	        if (link === undefined) {
+  2079	          const agent = agentMirror.get(current);
+  2080	          if (agent === undefined) {
+  2081	            throw new Error('subagent tree access requires the exact live caller');
+  2082	          }
+  2083	          return agent;
+  2084	        }
+  2085	        current = link.parentId;
+  2086	      }
+  2087	      throw new Error('subagent parent cycle detected');
+  2088	    },
+  2089	    capacityOf(caller) {
+  2090	      const root = this.rootOf(caller);
+  2091	      let active = 0;
+  2092	      for (const link of subagentMirror.links.values()) {
+  2093	        if (link.rootId === root.id) active += 1;
+  2094	      }
+  2095	      return { active, max: subagentMirror.maxActive };
+  2096	    },
+  2097	    prompt(request) {
+  2098	      return hostServiceCall('subagents/prompt', { request });
+  2099	    },
+  2100	    startActivation(spec) {
+  2101	      return hostServiceCall('subagents/startActivation', { spec }).then((facts) => {
+  2102	        const childId = typeof facts?.id === 'string' ? facts.id : undefined;
+  2103	        const activation = Object.assign({}, facts, {
+  2104	          result: childId === undefined
+  2105	            ? Promise.reject(new Error('subagent activation receipt lacks a child id'))
+  2106	            : hostServiceCall('subagents/activationResult', { childId }),
+  2107	          dispose: () => hostServiceCall('subagents/disposeMember', { childId }),
+  2108	        });
+  2109	        void activation.result.catch(() => undefined);
+  2110	        return activation;
+  2111	      });
+  2112	    },
+  2113	    sendMessage(sender, targetId, content, options) {
+  2114	      return hostServiceCall('subagents/sendMessage', {
+  2115	        senderId: agentIdOf(sender),
+  2116	        targetId: agentIdOf(targetId),
+  2117	        content,
+  2118	        options,
+  2119	      });
+  2120	    },
+  2121	    interrupt(targetSessionId, authority) {
+  2122	      void hostServiceCall('subagents/interrupt', {
+  2123	        targetId: agentIdOf(targetSessionId),
+  2124	        authority: authority?.kind,
+  2125	        agentId: agentIdOf(authority?.agent),
+  2126	      }).catch(() => undefined);
+  2127	    },
+  2128	    drainDescendants(parents) {
+  2129	      return hostServiceCall('subagents/drainDescendants', {
+  2130	        parentIds: (Array.isArray(parents) ? parents : [parents]).map(agentIdOf),
+  2131	      });
+  2132	    },
+  2133	    drainChildren(parent, ids) {
+  2134	      return hostServiceCall('subagents/drainChildren', {
+  2135	        parentId: agentIdOf(parent),
+### mod structs
+   380	    Error,
+   381	}
+   382	
+   383	/// Structured log entry captured during JS plugin activation or disposal.
+   384	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   385	pub struct JsLogRecord {
+   386	    pub level: JsLogLevel,
+   387	    pub message: String,
+   388	}
+   389	
+   390	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   391	///
+   392	/// Function-valued facets (execute, render, presenters) stay live inside the
+   393	/// bridge backend under `callback_id`; every serialized facet is the exact
+   394	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   395	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   396	#[serde(rename_all = "camelCase")]
+   397	pub struct JsToolCapture {
+   398	    pub callback_id: String,
+   399	    pub name: String,
+   400	    pub description: String,
+   401	    pub parameters: Map<String, Value>,
+   402	    pub output_schema: Value,
+   403	    #[serde(default)]
+   404	    pub timeout_ms: Option<f64>,
+   405	    #[serde(default)]
+   406	    pub defer_loading: Option<bool>,
+   407	    #[serde(default)]
+   408	    pub has_render: bool,
+   409	}
+   410	
+   411	/// One system-prompt section captured from a JS plugin's
+   412	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+   413	/// bridge backend under `callback_id` when the section text is dynamic.
+   414	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   415	#[serde(rename_all = "camelCase")]
+   416	pub struct JsPromptSectionCapture {
+   417	    pub callback_id: String,
+   418	    pub name: String,
+   419	    #[serde(default)]
+   420	    pub order: Option<f64>,
+   421	    #[serde(default)]
+   422	    pub static_text: Option<String>,
+   423	    #[serde(default)]
+   424	    pub retirement: Option<String>,
+   425	}
+   426	
+   427	/// Facts about one tool invocation as seen by the oracle `ToolRunContext`.
+   428	/// Serializable identity and cancellation facts cross the bridge; the worker
+   429	/// reconstructs the operative `exec` surface (signal, deferContext,
+   430	/// concludeTurn) around them.
+   431	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+   432	#[serde(rename_all = "camelCase")]
+   433	pub struct JsToolExecFacts {
+   434	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   435	    pub call_id: Option<String>,
+   436	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   437	    pub root_call_id: Option<String>,
+   438	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   439	    pub name: Option<String>,
+   440	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   441	    pub schema: Option<Value>,
+   442	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   443	    pub arguments: Option<Value>,
+   444	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   445	    pub parent: Option<u64>,
+   446	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   447	    pub token: Option<u64>,
+   448	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   449	    pub agent: Option<Value>,
+   450	    #[serde(default, skip_serializing_if = "Option::is_none")]
+### js mirror
+   240	                let callback_id = render_callback.clone();
+   241	                async move {
+   242	                    bridge
+   243	                        .render_tool(&callback_id, args, value)
+   244	                        .await
+   245	                        .map_err(|error| execute_error(error.to_string()))
+   246	                }
+   247	            };
+   248	            let content = match tokio::runtime::Handle::try_current() {
+   249	                Ok(handle)
+   250	                    if matches!(
+   251	                        handle.runtime_flavor(),
+   252	                        tokio::runtime::RuntimeFlavor::MultiThread
+   253	                    ) =>
+   254	                {
+   255	                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+   256	                }
+   257	                _ => std::thread::spawn(move || {
+   258	                    let runtime = tokio::runtime::Builder::new_current_thread()
+   259	                        .enable_all()
+   260	                        .build()
+   261	                        .map_err(|error| {
+   262	                            execute_error(format!("render runtime failed: {error}"))
+   263	                        })?;
+   264	                    runtime.block_on(invoke)
+   265	                })
+   266	                .join()
+   267	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+   268	            };
+   269	            serde_json::from_value(content)
+   270	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   271	        };
+   272	
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+   291	        let registration = self
+   292	            .registry
+   293	            .register(Arc::new(definition))
+   294	            .map_err(|error| error.message)?;
+   295	        self.registrations
+   296	            .lock()
+   297	            .expect("mirror poisoned")
+   298	            .push(registration);
+   299	        Ok(())
+   300	    }
+   301	}
+   302	
+   303	#[cfg(test)]
+   304	mod tests {
+   305	    use super::*;
+   306	    use crate::units::u022a::ToolRegistry;
+   307	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+   308	    use dsh_cordis::{Context, Plugin, Runtime};
+   309	    use dsh_prelude::async_trait;
+   310	    use dsh_prelude::serde_json::json;
+   311	    use std::path::PathBuf;
+   312	    use std::sync::atomic::{AtomicUsize, Ordering};
+   313	
+   314	    fn temp_dir(label: &str) -> PathBuf {
+   315	        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+   316	        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+   317	        let ts = std::time::SystemTime::now()
+   318	            .duration_since(std::time::UNIX_EPOCH)
+   319	            .unwrap()
+   320	            .as_nanos();
+   321	        let dir = std::env::temp_dir().join(format!("dsh-js-mirror-{label}-{ts}-{nonce}"));
+   322	        std::fs::create_dir_all(&dir).unwrap();
+   323	        dir
+   324	    }
+   325	
+   326	    struct MirrorProvider {
+   327	        mirror: Arc<ToolRegistryMirror>,
+   328	    }
+   329	
+   330	    #[async_trait]
+   331	    impl Plugin for MirrorProvider {
+   332	        fn name(&self) -> &'static str {
+   333	            "mirror-provider"
+   334	        }
+   335	
+   336	        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+   337	            let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+   338	            ctx.provide(
+   339	                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+   340	                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),

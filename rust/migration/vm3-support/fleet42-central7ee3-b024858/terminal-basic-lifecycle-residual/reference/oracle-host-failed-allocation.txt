@@ -1,0 +1,34 @@
+/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:536-568
+  536	  private async spawn(
+  537	    agent: Agent, owner: OwnedSession, id: WebTerminalId, prepare: (signal: AbortSignal) => Promise<TerminalLaunch>, signal: AbortSignal,
+  538	  ): Promise<BrowserTerminal> {
+  539	    const { info, argv, env, release } = await prepare(signal)
+  540	    const handle = await this.execution(agent).subprocess.spawnTerminal({
+  541	      argv, cwd: info.cwd, cols: info.cols, rows: info.rows,
+  542	      terminalType: 'xterm-256color', env,
+  543	      shellActivity: true,
+  544	      graceMs: this.config.disposeGraceMs, signal,
+  545	    })
+  546	    try {
+  547	      signal.throwIfAborted()
+  548	      return new BrowserTerminal(handle, info, this.config.scrollback, this.config.maxBufferedBytes, release)
+  549	    } catch (error) {
+  550	      const cleanup = new TerminalRetention(this.config, handle.inspectActivity.bind(handle), async () => {
+  551	        owner.closedIds.add(id)
+  552	        await handle.terminate()
+  553	        await release?.()
+  554	        owner.allocations.delete(id)
+  555	        this.changed(agent.id)
+  556	      }, (cleanupError) => { this.ctx.logger.error('Browser terminal allocation cleanup failed', cleanupError) })
+  557	      owner.allocations.set(id, {
+  558	        info: { ...info, state: 'failed', error: error instanceof Error ? error.message : String(error) }, cleanup,
+  559	      })
+  560	      this.changed(agent.id)
+  561	      try {
+  562	        await cleanup.close()
+  563	      } catch (cleanupError) {
+  564	        throw new AggregateError([error, cleanupError], 'Terminal allocation cleanup failed')
+  565	      }
+  566	      throw error
+  567	    }
+  568	  }

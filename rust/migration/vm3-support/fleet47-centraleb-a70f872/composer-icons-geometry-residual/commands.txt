@@ -1,0 +1,12 @@
+# exact commands used by lane composer-icons-geometry-residual (fleet47, candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28)
+# all timestamps UTC; no product source edited, no commits, no branch switches
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-conversation rust/apps/dsh-gpui rust/crates/ui-prelude/src/generated/icons.rs rust/crates/client/ui-permission-presets rust/crates/client/ui-model-selection rust/crates/client/ui-core
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>   # for each of: ui-conversation/u119c/input_bar.rs, apps/dsh-gpui/main.rs, apps/dsh-gpui/model_picker.rs, ui-prelude/generated/icons.rs, ui-conversation/u117c/width.rs, ui-conversation/u125b/skeleton_model.rs, ui-permission-presets/u147b/view.rs, ui-model-selection/u142b/mod.rs, ui-prelude/icons.rs  (extracted read-only to /tmp/f47-cig, deleted after use)
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 94dca89...:<path> vs a70f8725...:<path>   # blob-identity comparison for the 9 composer-relevant files: all identical except main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89... a70f8725... -- rust/apps/dsh-gpui/src/main.rs   # hunk scan: only composer-relevant delta is an added set_reduced_motion(false)
+# oracle (exact commit 4b399c39, unchanged since fleet45):
+sed -n '421,445p;13,33p;323,330p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+# binary verification: shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh-gpui -> 4bf12c2c... matches build-manifest.json (candidate a70f8725, built 2026-11-29T06:54:46Z)
+# runtime probe: python3 runtime_probe.py (non-stealing mkdir spin on /tmp/dsh47-runtime-lock, max 900s)

@@ -1,0 +1,24 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/apps/web/src/backend.rs
+
+--- lines 2575-2585 ---
+  2575	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2576	        // Native presence facts consumed by the worker's inject gate and
+  2577	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2578	        // by the real native services through the mirror. `workingDirectory`
+  2579	        // is a composition presence fact only; agent-less tool executions
+  2580	        // never consult it, and agent-ful working-directory resolution is a
+  2581	        // documented interop gap (see crate docs).
+  2582	        ctx.provide("tools", Arc::new(0_u8))?;
+  2583	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2584	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2585	        Ok(())
+
+--- lines 6843-6849 ---
+  6843	        // The prompt carries the absolute target path because per-session
+  6844	        // working-directory resolution is a documented JS-interop gap: mirrored
+  6845	        // executions cross the bridge without an agent projection, so the
+  6846	        // oracle fs-local backend can only fall back to its activation cwd
+  6847	        // (the process cwd) for relative paths. The mirror unit test
+  6848	        // (`oracle_tool_fs_activates_and_executes_through_mirror`) pins the
+  6849	        // same absolute-path contract for exactly this reason.
+

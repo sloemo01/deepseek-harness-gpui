@@ -1,0 +1,168 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_pattern_checks": {
+    "browser_branch_integrated": true,
+    "files_binding_secondary_shift_f": true,
+    "integrated_terminal_missing_view_absent": true,
+    "mac_guide_chip_alt_cmd_p": true,
+    "no_browser_new_command": true,
+    "no_guide_entry_browser": true,
+    "open_dock_existing_early_return": true,
+    "plain_guide_justify_center": true,
+    "secondary_t_is_terminal": true,
+    "zero_more_menu_entries": true
+  },
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T07:02:48.746340Z",
+  "main_line_markers": {
+    "KeyBinding::new(\"secondary-t\", NewTerminal, None)": 21375,
+    "active_tab_kind.as_deref() == Some(\"browser\")": 16443,
+    "fn ensure_browser_view": 14221,
+    "fn open_browser_page": 14217,
+    "fn open_dock_page": 14178,
+    "let menu_entries: [SidebarMenuEntry<'_>; 0] = [];": 16823,
+    "sidebar_copy(cx, \"tab.unavailable\", &[])": 16440,
+    "vec![\"\u2325\", \"\u2318\", \"P\"]": 16670
+  },
+  "oracle_marker_checks": {
+    "browser_definition": {
+      "browser_new_order30": true,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-browser/src/client/definition.tsx",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "browser_index": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-browser/src/client/index.ts",
+      "primary_p": false,
+      "primary_t": true,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "columns": {
+      "browser_new_order30": false,
+      "default_ratio_045": true,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-layout/src/client/columns.ts",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "files_index": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-files/src/client/index.ts",
+      "primary_p": true,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "guide_body": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": true,
+      "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "guide_css": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": true
+    },
+    "sidebar_right": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    },
+    "terminal_model_ts": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": false,
+      "open_then_close": false,
+      "path": "packages/api/terminal-controller/src/client/model.ts",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": true,
+      "safe_center": false
+    },
+    "terminal_tsx": {
+      "browser_new_order30": false,
+      "default_ratio_045": false,
+      "missing_terminal": true,
+      "open_then_close": false,
+      "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "primary_p": false,
+      "primary_t": false,
+      "refresh_joins_creation": false,
+      "safe_center": false
+    }
+  },
+  "regions": {
+    "guide_access": {
+      "new_lines": 408,
+      "new_sha256": "cbdd017e7465e925095b257b8285eeb0db5125b8782224c15545b82a110f8deb",
+      "old_sha256": "23ba5e0a600ba47c02004bd1befc9b77d8fb3aa862790867e571e3e53fcf5751",
+      "same_as_fleet45": false
+    },
+    "keybindings": {
+      "new_lines": 24,
+      "new_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "old_sha256": "33e9d30ac5033003fc7f44f59460ada22cc1f80979bf70eeb455fa480f837e59",
+      "same_as_fleet45": true
+    },
+    "open_dock_page": {
+      "new_lines": 35,
+      "new_sha256": "d02904d41a1de0ac64af03e8992b560a167bb02e58f95b09151bdf5324b0f336",
+      "old_sha256": "d02904d41a1de0ac64af03e8992b560a167bb02e58f95b09151bdf5324b0f336",
+      "same_as_fleet45": true
+    },
+    "terminal_integrated_body": {
+      "new_lines": 246,
+      "new_sha256": "d15a5dc569879e7eb2a038fca84618d6818cfb9a29b4af5b38669a04c38dbc6d",
+      "old_sha256": "d15a5dc569879e7eb2a038fca84618d6818cfb9a29b4af5b38669a04c38dbc6d",
+      "same_as_fleet45": true
+    },
+    "unknown_content_fallback": {
+      "new_lines": 455,
+      "new_sha256": "512e0e353d6c35475360b14c166bcd0bc94be3a8c514f1a7dfce49e6d62dbf2e",
+      "old_sha256": "2598a0e6d498d18925c8ae564d7f6672086a83289e91c2296b95b9645c9547c1",
+      "same_as_fleet45": false
+    }
+  },
+  "unchanged_files_since_fleet45": {
+    "browser_frame": true,
+    "browser_view": true,
+    "layout": true,
+    "terminal_client": true,
+    "terminal_model": true,
+    "terminal_view": true
+  }
+}

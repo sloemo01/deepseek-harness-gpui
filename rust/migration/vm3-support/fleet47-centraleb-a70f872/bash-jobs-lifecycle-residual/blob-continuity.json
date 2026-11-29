@@ -1,0 +1,113 @@
+{
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T07:01:13.525192Z",
+  "files": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "candidate_sha256": "fac3e0d71cf7b6db0d69a7ef49ed725ad3afe6729792dd1e982670bb42cb28b1",
+      "identical": false,
+      "fleet45_bytes": 335153,
+      "candidate_bytes": 367733
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs",
+      "fleet45_sha256": "9b5e843bde3a85a7f691337d6607f12795a55f7b726d813e34626eea6ba73d20",
+      "candidate_sha256": "9b5e843bde3a85a7f691337d6607f12795a55f7b726d813e34626eea6ba73d20",
+      "identical": true,
+      "fleet45_bytes": 38488,
+      "candidate_bytes": 38488
+    },
+    {
+      "path": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs",
+      "fleet45_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+      "candidate_sha256": "fb70fc3fd3b2a664dcf759e62d67556351e73abe53584c245ec85f0f6afad4e6",
+      "identical": true,
+      "fleet45_bytes": 9358,
+      "candidate_bytes": 9358
+    },
+    {
+      "path": "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs",
+      "fleet45_sha256": "80fc6db89b7e486701fc03e12ec6dcab445bebc18b6c03c8497a47423de04a9d",
+      "candidate_sha256": "80fc6db89b7e486701fc03e12ec6dcab445bebc18b6c03c8497a47423de04a9d",
+      "identical": true,
+      "fleet45_bytes": 63286,
+      "candidate_bytes": 63286
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet45_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "candidate_sha256": "42f940282fac4ef6bb6ec43376180e0549ce40b22d0c7c04028583e019a70ad8",
+      "identical": false,
+      "fleet45_bytes": 80981,
+      "candidate_bytes": 82468
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_sha256": "b11df95275f9c5c3a1934f458ba5c68f64c88436061351df56ef6fc618c84684",
+      "candidate_sha256": "720d5913c7e1f93ee366cd2e9240ddcdcdf4291fa32d540400a2527778bdc622",
+      "identical": false,
+      "fleet45_bytes": 15689,
+      "candidate_bytes": 15731
+    }
+  ],
+  "behavior_sections": [
+    {
+      "section": "bash_result_text",
+      "identical": true,
+      "fleet45_sha256": "cd591a0e04ed9689a32a184621ca7445bdf691f01e67df1e18e25a817d8f024c",
+      "candidate_sha256": "cd591a0e04ed9689a32a184621ca7445bdf691f01e67df1e18e25a817d8f024c",
+      "bytes": 1491
+    },
+    {
+      "section": "bash_temp_files",
+      "identical": true,
+      "fleet45_sha256": "f7f3be4b404a9220f879879f44d04947e99291679588866ebfb7ce5a3a38b1bf",
+      "candidate_sha256": "f7f3be4b404a9220f879879f44d04947e99291679588866ebfb7ce5a3a38b1bf",
+      "bytes": 1519
+    },
+    {
+      "section": "native_tool_cwd",
+      "identical": true,
+      "fleet45_sha256": "fda5674e2833ed9ed790ef7f1808dc237914e45fca1551900c68fd42f83e6323",
+      "candidate_sha256": "fda5674e2833ed9ed790ef7f1808dc237914e45fca1551900c68fd42f83e6323",
+      "bytes": 233
+    },
+    {
+      "section": "native_job_shared_spawn",
+      "identical": true,
+      "fleet45_sha256": "5452a305fa3bce915f30366b480c5ec1f52d68f436aa645590d407850b359f87",
+      "candidate_sha256": "5452a305fa3bce915f30366b480c5ec1f52d68f436aa645590d407850b359f87",
+      "bytes": 2372
+    },
+    {
+      "section": "native_start_job",
+      "identical": true,
+      "fleet45_sha256": "ae045dc3077ce612c74b97bc651b5346284c4c3168f5fc81658e9986eabbf5a2",
+      "candidate_sha256": "ae045dc3077ce612c74b97bc651b5346284c4c3168f5fc81658e9986eabbf5a2",
+      "bytes": 3878
+    },
+    {
+      "section": "register_native_bash_tool",
+      "identical": true,
+      "fleet45_sha256": "64cab56ce0d5df07db55b94dbfe838ce4ccef33dc538c0767467678614005a0e",
+      "candidate_sha256": "64cab56ce0d5df07db55b94dbfe838ce4ccef33dc538c0767467678614005a0e",
+      "bytes": 9734
+    },
+    {
+      "section": "jobs_composition",
+      "identical": true,
+      "fleet45_sha256": "133a881d9b5b3653a5181c81780664f1b7e57db3996c587afe99b8d4d6a7ea98",
+      "candidate_sha256": "133a881d9b5b3653a5181c81780664f1b7e57db3996c587afe99b8d4d6a7ea98",
+      "bytes": 674
+    },
+    {
+      "section": "browser_jobs_registry_facade",
+      "identical": true,
+      "fleet45_sha256": "98063a32becd91ac006b8882c7e086c0bbaf18e44fb224719094d166f53d158a",
+      "candidate_sha256": "98063a32becd91ac006b8882c7e086c0bbaf18e44fb224719094d166f53d158a",
+      "bytes": 2080
+    }
+  ]
+}

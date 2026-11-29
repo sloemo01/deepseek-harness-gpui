@@ -1,0 +1,48 @@
+oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22 16:50:28 +0800 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2  packages/subprocess/subprocess/src/types.ts
+
+--- lines 21-52 ---
+    21	/** One captured stream: the (possibly truncated) text plus recovery info. */
+    22	export interface CollectedOutput {
+    23	  /** Collected text — the TAIL of the stream when truncated. */
+    24	  text: string
+    25	  /** True when bytes were dropped from `text`. */
+    26	  truncated: boolean
+    27	  /** Path to a file holding the COMPLETE stream, when truncated and available. */
+    28	  spillPath?: string
+    29	}
+    30	
+    31	/**
+    32	 * stdin disposition. `'ignore'` leaves fd 0 on `/dev/null`; `'pipe'` exposes
+    33	 * {@link SubprocessHandle.stdin} for the caller's ongoing protocol writes;
+    34	 * `{ data }` writes the bytes and closes (the batch shape).
+    35	 */
+    36	export type SubprocessStdinMode = 'ignore' | 'pipe' | { readonly data: string }
+    37	
+    38	/**
+    39	 * Bounded in-memory collection for one output stream, with an optional
+    40	 * full-stream spill file. Omitting `spill` keeps only the in-memory tail —
+    41	 * the diagnostic-tail shape (a language server's stderr); including it makes
+    42	 * the complete stream recoverable up to its cap (the bash tool shape).
+    43	 */
+    44	export interface SubprocessCollect {
+    45	  /** In-memory cap in bytes; overflow keeps the TAIL. */
+    46	  maxBytes: number
+    47	  /** Full-stream spill file; absent disables spilling entirely. */
+    48	  spill?: {
+    49	    /** Whole-stream byte cap; a larger stream discards its now-incomplete spill. */
+    50	    maxBytes: number
+    51	  }
+    52	}
+
+--- lines 123-132 ---
+   123	/** One incremental {@link SubprocessOutputReader.readFrom} read. */
+   124	export interface SubprocessOutputRead {
+   125	  /** Stream text from the requested offset (the whole retained tail when lossy). */
+   126	  text: string
+   127	  /** Whole-stream offset to resume from on the next read. */
+   128	  nextOffset: number
+   129	  /** True when the requested offset slid out of the in-memory tail window. */
+   130	  lossy: boolean
+   131	  /** Path to the full-stream spill file, when one was created and remains intact. */
+   132	  spillPath?: string
+

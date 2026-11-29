@@ -1,0 +1,15 @@
+{"utc": "2026-11-29T07:04:25.861206Z", "owner": "lane=workspace-relaunch-autoselect; pid=45150; acquired=2026-11-29T07:04:14.774836Z"}
+{"utc": "2026-11-29T07:04:31.897701Z", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z"}
+{"utc": "2026-11-29T07:06:35.500560Z", "owner": "lane=stop-click-cancel-residual; pid=67160; acquired_at=2026-11-29T07:06:35.290908Z"}
+{"utc": "2026-11-29T07:07:06.619615Z", "owner": "lane=settings-chat-effects-popovers; pid=68343; acquired=2026-11-29T07:07:06Z"}
+{"utc": "2026-11-29T07:07:27.758164Z", "owner": "lane=stats-pills-elapsed-residual; pid=97213; acquired=2026-11-29T07:07:27.157721Z"}
+{"utc": "2026-11-29T07:07:34.797608Z", "owner": "lane=commands-goal-plan-permission-residual pid=97574 acquired=2026-11-29T07:07:34Z"}
+{"utc": "2026-11-29T07:07:40.830384Z", "owner": "lane=plugin-install-activate-residual; pid=61816; acquired=2026-11-29T07:07:40.749942Z"}
+{"utc": "2026-11-29T07:08:10.976901Z", "owner": "lane=file-glob-grep-tools-residual fleet47 acquired=2026-11-29T07:08:10.556444Z"}
+{"utc": "2026-11-29T07:08:28.043412Z", "owner": "lane=stats-pills-elapsed-residual; pid=21631; acquired=2026-11-29T07:08:27.820059Z"}
+{"utc": "2026-11-29T07:08:36.080031Z", "owner": "lane=file-rwe-tools-residual; pid=14310; acquired_at=2026-11-29T07:08:35Z"}
+{"utc": "2026-11-29T07:08:43.102756Z", "owner": "lane=right-sidebar-panels-residual; pid=75565; acquired_at=2026-11-29T07:08:42Z"}
+{"utc": "2026-11-29T07:08:48.128248Z", "owner": "lane=attachment-picker-chips; pid=65258; acquired=2026-11-29T07:08:47.535275Z"}
+{"utc": "2026-11-29T07:09:15.334341Z", "owner": "lane=terminal-basic-lifecycle-residual; pid=5920; acquired=2026-11-29T07:09:14Z"}
+{"utc": "2026-11-29T07:09:35.477388Z", "owner": "<free-or-unreadable>"}
+{"utc": "2026-11-29T07:09:38.496037Z", "owner": "lane=composer-icons-geometry-residual; pid=60935; acquired=2026-11-29T07:09:38.078680Z"}

@@ -1,0 +1,17 @@
+{
+  "backend_commands_list_dispatcher_registration": {
+    "file": "rust/apps/web/src/backend.rs",
+    "needle": "register_unary(&mut dispatcher, \"commands\", \"list\"",
+    "byte_identical_to_fleet45": true,
+    "current_sha256": "0636e70a4aff38e881c6848436d802f993fb243c97f8954f099e85e33a923ec9",
+    "fleet45_sha256": "0636e70a4aff38e881c6848436d802f993fb243c97f8954f099e85e33a923ec9"
+  },
+  "desktop_dispatcher_inventory_registration": {
+    "file": "rust/apps/dsh/src/desktop_remote.rs",
+    "needle": "let dispatcher_unary_endpoints = dispatcher.unary_endpoints();",
+    "byte_identical_to_fleet45": false,
+    "current_sha256": "001b87b276e3ab19da79eb26ddbe8aa470f018eeb39b164cc8c556e8c6cb549a",
+    "fleet45_sha256": "05052abf8f2599ad5eb6c4f656253a0bb375545ce75da368efb2d5bf18ab3279",
+    "unified_diff": "--- fleet45\n\n+++ fleet47\n\n@@ -1,10 +1,10 @@\n\n-    default_model: Option<ModelSelection>,\n-    agent_presets: Option<Arc<AgentPresetRegistry>>,\n-    permission_presets: Option<PermissionPresetComposition>,\n-) -> anyhow::Result<Arc<TypertGatewayRuntime>> {\n-    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)\n-        .await\n-        .map_err(|error| anyhow::anyhow!(\"desktop host backend failed to open: {error}\"))?;\n+        },\n+    )\n+    .await\n+    .map_err(|error| anyhow::anyhow!(\"desktop host backend failed to open: {error}\"))?;\n+    if let Some(manager) = plugin_manager {\n+        backend.install_plugin_manager(manager);\n+    }\n     let events = RemoteEventBroker::new(None);\n     backend.install_settings_event_broker(events.clone());\n     backend.install_session_event_broker(events.clone());"
+  }
+}

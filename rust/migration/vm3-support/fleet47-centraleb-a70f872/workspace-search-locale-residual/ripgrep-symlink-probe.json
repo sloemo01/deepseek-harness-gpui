@@ -1,0 +1,12 @@
+{
+  "probe_at": "2026-11-29T07:00:45.309159+00:00",
+  "fixture": {
+    "real.txt": "regular file containing x",
+    "link.txt": "symlink to real.txt"
+  },
+  "command": "cd /tmp/dsh47-rgprobe && rg --files --sort=path --null --path-separator=/",
+  "output": [
+    "real.txt"
+  ],
+  "interpretation": "oracle-style ripgrep file discovery omits the symlink as a searchable file; exact candidate workspace_files.rs:437-440 still presents FsEntryKind::Symlink as NavigatorEntryKind::File"
+}

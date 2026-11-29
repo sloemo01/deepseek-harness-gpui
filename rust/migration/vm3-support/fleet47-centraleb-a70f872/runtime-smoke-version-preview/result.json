@@ -1,0 +1,61 @@
+{
+  "lane": "runtime-smoke-version-preview",
+  "status": "fail",
+  "summary": "FAIL: fresh exact-candidate runtime boot/paint, modal compositing, and implicit dismissal passed, but all four fleet45 findings remain residual at a70f8725f89a66a9ba425bb05e98adaf4003fe28: clipped preview content/Continue, broken keyboard isolation and positive acknowledgement, ignored reduced-motion preference, and dsh --version exit 1. No new lane defect found.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/runtime-smoke-version-preview",
+  "defect_count": 4,
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "integration_central_commit_short": "eb495ec39",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "defects_file": "defects.json",
+  "defects": [
+    {
+      "id": "RSVP-001",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "Preview notice still clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+    },
+    {
+      "id": "RSVP-002",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Tab reaches sidebar chrome and Enter activates it instead of Continue"
+    },
+    {
+      "id": "RSVP-003",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    },
+    {
+      "id": "RSVP-004",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "title": "dsh --version exits 1 with empty stdout instead of printing the oracle runtime version"
+    }
+  ],
+  "fleet45_disposition": {
+    "RSVP-001": "residual",
+    "RSVP-002": "residual",
+    "RSVP-003": "residual",
+    "RSVP-004": "residual",
+    "fixed_defects": "none",
+    "new_defects": "none"
+  },
+  "runtime": {
+    "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+    "lock_acquired_at": "2026-11-29T07:02:10.203623Z",
+    "cli_probe_at": "2026-11-29T07:02:10.257963Z",
+    "gui_launched_at": "2026-11-29T07:02:10.266808Z",
+    "first_pid_window_screenshot_at": "2026-11-29T07:02:10.816299Z",
+    "backend_ready_detected_at": "2026-11-29T07:02:12.227145Z",
+    "settled_modal_screenshot_at": "2026-11-29T07:02:13.291510Z",
+    "final_screenshot_at": "2026-11-29T07:02:21.657616Z",
+    "finished_at": "2026-11-29T07:02:22.683174Z",
+    "lock_released_at": "2026-11-29T07:02:22.683189Z",
+    "runtime_state_removed": true
+  }
+}

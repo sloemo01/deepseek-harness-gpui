@@ -1,0 +1,147 @@
+{
+  "created_at": "2026-11-29T07:03:10.470774+00:00",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "static_source_rule": "All Rust facts below were read with git show/git grep at exact commit a70f8725f89a66a9ba425bb05e98adaf4003fe28, not the mutable parent checkout.",
+  "mechanical_diff": {
+    "relevant_file_blobs": {
+      "rust/apps/web/src/backend.rs": {
+        "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+        "candidate_blob": "abf5b9127f0a0e03b92e81be05c24095d328145a",
+        "unchanged_since_fleet45": false
+      },
+      "rust/apps/dsh-gpui/src/remote.rs": {
+        "fleet45_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+        "candidate_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+        "fleet45_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+        "candidate_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+        "fleet45_blob": "967b396876b11776f4b28af6c727dae551068299",
+        "candidate_blob": "967b396876b11776f4b28af6c727dae551068299",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/session/session-projection/src/integration.rs": {
+        "fleet45_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+        "candidate_blob": "ae2f38d3b31dd06a65ee67382e8e5749a278500e",
+        "unchanged_since_fleet45": false
+      },
+      "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+        "fleet45_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+        "candidate_blob": "fdb14ef9112ef6064c42b0c7f4c06d9026f41c18",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/core/session/src/units/u023a/mod.rs": {
+        "fleet45_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+        "candidate_blob": "a9f20185e0aa80011dd367f27ec63adca8614cd8",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs": {
+        "fleet45_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+        "candidate_blob": "6862ac95fa6d79b16eb569764aad935185e60f12",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/client/ui-workspace/src/units/u163a/controller.rs": {
+        "fleet45_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+        "candidate_blob": "505941d98a29d6ace35b58c49e4cf95e6651399a",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+        "fleet45_blob": "3e0e49b7dc27067adf277d7fbec08036a7b00e07",
+        "candidate_blob": "a507dda310bad8eba1cd02d70136b534df15d2b9",
+        "unchanged_since_fleet45": false
+      },
+      "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+        "fleet45_blob": "e11f9b2bfdd14150c9cb2d774ca7cc8ec5b2c71e",
+        "candidate_blob": "bbb04a4b760882311a7f44b279f713030d49a702",
+        "unchanged_since_fleet45": false
+      },
+      "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+        "fleet45_blob": "aff7fea80337892916823c65cc80e6581698d761",
+        "candidate_blob": "aff7fea80337892916823c65cc80e6581698d761",
+        "unchanged_since_fleet45": true
+      },
+      "rust/crates/api/session-controller/src/units/u002/composition.rs": {
+        "fleet45_blob": "ce1791cae264309decf938a41d6da3bb97141100",
+        "candidate_blob": "ce1791cae264309decf938a41d6da3bb97141100",
+        "unchanged_since_fleet45": true
+      },
+      "rust/apps/web/src/title_plane.rs": {
+        "fleet45_blob": "absent",
+        "candidate_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+        "unchanged_since_fleet45": false
+      }
+    },
+    "backend_changed_since_fleet45": true,
+    "native_remote_manager_projection_files_unchanged_since_fleet45": true,
+    "client_workspace_title_projection_definitions_non_test_use_count": 0,
+    "client_workspace_title_projection_definitions_non_test_uses": []
+  },
+  "pattern_checks": {
+    "backend_manual_rebroadcast_after_observer_append": true,
+    "backend_follow_cursor_never_advanced": true,
+    "backend_title_plane_installed": true,
+    "title_projection_registered": true,
+    "title_input_projection_registered": true,
+    "native_follow_single_task_error": true,
+    "native_restart_channel_rotation": true,
+    "manager_plain_mutex": true,
+    "manager_clear_under_lock": true,
+    "integration_live_allocator_starts_at_one": true,
+    "integration_attach_allocates_independent_token": true
+  },
+  "facts": {
+    "follow_duplicate_and_gap_blindness": {
+      "observer_forwarding": "rust/apps/web/src/backend.rs:3591-3611 installs a live Session observer broadcasting every committed event; rust/crates/core/session/src/units/u023a/mod.rs:759-763 invokes observers once per committed event.",
+      "manual_rebroadcast_after_append": "rust/apps/web/src/backend.rs:3653-3691 calls append_many then manually sends the input events again at 3687-3690.",
+      "immutable_cursor_no_gap_detection": "rust/apps/web/src/backend.rs:5063-5075 captures cursor once; 5149-5153 drops only event.seq <= cursor and never advances it or errors on a skipped sequence. Broadcast lag itself errors at 5212-5214, but seq gaps that arrive through the broadcast are not detected.",
+      "oracle": "packages/api/session-controller/src/history/listener.ts:64-78,106-115 advances nextExpectedSeq, suppresses covered events, and throws on skipped seqs; web/controller.ts:47-76 consumes one queue."
+    },
+    "projection_token_aliasing_and_dual_drive": {
+      "live_allocator_starts_at_one": "rust/crates/session/session-projection/src/integration.rs:150-165,240-264.",
+      "backend_allocator_starts_at_one": "rust/apps/web/src/backend.rs:3294-3296 initializes the independent backend counter; 3478-3494 allocates per-session backend tokens.",
+      "registry_key_is_decimal_token": "rust/crates/session/session-projection/src/units/u038a/mod.rs:1278-1304.",
+      "control_publication_uses_only_backend_token_map": "rust/apps/web/src/backend.rs:3142-3168 resolves publication ownership solely through projection_session_ids populated for backend facades.",
+      "production_live_attachment": "rust/crates/session/session-projection/src/integration.rs:266-279 attach_retained retains live facades driven directly by committed-event observers.",
+      "rename_dual_drive": "Committed rename events are driven once through the retained live attachment and once through append_events' backend facade at rust/apps/web/src/backend.rs:3672-3685."
+    },
+    "native_follow_reconnect": {
+      "single_follow_task": "rust/apps/dsh-gpui/src/remote.rs:866-884.",
+      "carrier_disconnect_returns_error": "rust/apps/dsh-gpui/src/remote.rs:853-855.",
+      "fresh_restart_channel_fixed": "rust/apps/dsh-gpui/src/remote.rs:896-925 aborts the old task and rotates a fresh watch channel.",
+      "stored_failed_listener_never_invoked": "field stored at rust/apps/dsh-gpui/src/remote.rs:676,687-695; no invocation appears in the exact file.",
+      "oracle": "packages/api/gateway/src/client/remote-stream.ts:37-105, journal-stream.ts:222-225, client/sessions/session.ts:748-765."
+    },
+    "native_control_reconnect_deadlock": {
+      "outer_reconnect_generation": "rust/apps/dsh-gpui/src/remote.rs:1780-1793.",
+      "handle_connected_before_baseline": "rust/apps/dsh-gpui/src/remote.rs:1897-1900.",
+      "manager_plain_mutex": "rust/crates/api/session-controller/src/units/u003/manager.rs:136-147.",
+      "listener_reenters_manager_lock": "manager.rs:398-438, especially 406-428.",
+      "handle_connected_holds_lock_while_store_clear": "manager.rs:898-926, especially 900-904.",
+      "clear_invokes_listeners_synchronously": "rust/crates/api/session-controller/src/units/u003/projections.rs:235-259.",
+      "oracle": "packages/api/session-controller/src/client/sessions/manager.ts:731-751."
+    },
+    "title_projection_registration": {
+      "browser_backend_registers_title_plane": "rust/apps/web/src/backend.rs:3226-3237 calls install_title_plane.",
+      "title_and_titleinput_registered": "rust/apps/web/src/title_plane.rs:493-508 registers both definitions; definitions at 102-154.",
+      "client_workspace_duplicate_units_still_unregistered": "rust/crates/client/ui-workspace/src/units/u163a/title_projection.rs remains unregistered in production grep, but this no longer means the Host registry omits title because title_plane registers Host-side units.",
+      "app_boot_ready_units_still_exclude_title": "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1009-1018 calls only register_ready_units; integration.rs:207-230 ready list has no title keys.",
+      "oracle": "packages/session/session-title/src/index.ts:369-385 registers title and titleInput in the service init."
+    },
+    "rename_owner_bypass": {
+      "dispatcher_binds_direct_backend_method": "rust/apps/web/src/backend.rs:5683-5690.",
+      "backend_direct_raw_append": "rust/apps/web/src/backend.rs:4754-4771 trims only blank input, uses the unmodified request.title, and calls append_events directly.",
+      "oracle_shaped_command_exists_but_not_host_endpoint": "rust/crates/api/session-controller/src/units/u002/commands.rs:416-435 delegates to titles.rename; rust/apps/web/src/title_plane.rs:559-595 implements that facade, but the shipped session/rename dispatcher does not call it.",
+      "oracle": "packages/api/session-controller/src/commands.ts:197-221; packages/session/session-title/src/index.ts:409-429; normalize.ts:21-31,53-61."
+    },
+    "fixed_paths": {
+      "control_events_multiplexed_and_handle_connected": "rust/apps/dsh-gpui/src/remote.rs:1871-1900,1938-1951; file byte-identical to fleet45.",
+      "session_events_unary_registered": "rust/apps/web/src/backend.rs:5703-5711; desktop dynamic dispatcher route registration remains rust/apps/dsh/src/desktop_remote.rs:730-740."
+    }
+  }
+}

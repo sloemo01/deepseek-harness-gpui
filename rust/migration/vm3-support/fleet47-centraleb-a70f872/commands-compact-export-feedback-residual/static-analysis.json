@@ -1,0 +1,39 @@
+{
+  "recorded_at": "2026-11-29T06:58:54.656192Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "exact candidate blobs read through git show; oracle files read at committed oracle checkout; no mutable Rust parent source used",
+  "key_findings": [
+    {
+      "surface": "compact execution",
+      "fact": "command_handlers.rs byte-identical to fleet45; compact is catalog-registered but match self.name has no compact arm and falls to unsupported; ported execute_compact/apply only appears in its own crate/tests"
+    },
+    {
+      "surface": "feedback execution",
+      "fact": "command_handlers.rs and feedback unit byte-identical; appends kind feedback, literal anonymous identity, and source_event_seq unlike oracle feedback/record"
+    },
+    {
+      "surface": "unmatched admission",
+      "fact": "typed input-command path maps commands/execute null to unknown/malformed at main.rs:12647-12649 exactly as in fleet45, but detached execute_command_line at main.rs:12709-12714 still handles only Err and discards Ok(false); surface admit_outcome remains byte-identical and unused in GPUI"
+    },
+    {
+      "surface": "export command download",
+      "fact": "no production command/executed listener or SessionLogExportController use; client port copies markdown only"
+    },
+    {
+      "surface": "session menu download",
+      "fact": "still writes $HOME/Downloads/dsh-session-log.json as pretty JSON at main.rs:20491-20502"
+    },
+    {
+      "surface": "archive implementation",
+      "fact": "archive/routes blobs byte-identical; Rust archive remains v2 uncompressed in-memory root+descendant-only and no production calls exist"
+    },
+    {
+      "surface": "desktop export auth",
+      "fact": "desktop.rs still composes DesktopAdmission only for unary RPC and no use of host authentication-desktop provider exists; webhost unauthorized shape unchanged"
+    }
+  ],
+  "blob_comparison_file": "fleet45-relevant-blob-comparison.json",
+  "production_use_grep_file": "candidate-production-use-grep.json"
+}

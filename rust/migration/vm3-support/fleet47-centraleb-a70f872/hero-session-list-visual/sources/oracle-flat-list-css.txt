@@ -1,0 +1,12 @@
+# TypeScript oracle packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:390-400
+   390	  min-height: 0;
+   391	  overflow: visible;
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}

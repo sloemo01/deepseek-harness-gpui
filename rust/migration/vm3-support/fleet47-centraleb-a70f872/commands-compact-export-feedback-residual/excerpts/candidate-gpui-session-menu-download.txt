@@ -1,0 +1,57 @@
+--- rust/apps/dsh-gpui/src/main.rs:20480-20535 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+ 20480	                let copy_close = close.clone();
+ 20481	                rows = rows.child(native_header_menu_row(
+ 20482	                    "session-copy-markdown",
+ 20483	                    "copy-outline",
+ 20484	                    "Copy Session as Markdown",
+ 20485	                    move |_, _, cx| {
+ 20486	                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+ 20487	                        copy_close(cx);
+ 20488	                    },
+ 20489	                    cx,
+ 20490	                ));
+ 20491	                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+ 20492	                let download_close = close.clone();
+ 20493	                rows = rows.child(native_header_menu_row(
+ 20494	                    "session-download-log",
+ 20495	                    "download-outline",
+ 20496	                    "Download session log",
+ 20497	                    move |_, _, cx| {
+ 20498	                        let path = std::env::var("HOME")
+ 20499	                            .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+ 20500	                            .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+ 20501	                        let _ = std::fs::write(path, log.clone());
+ 20502	                        download_close(cx);
+ 20503	                    },
+ 20504	                    cx,
+ 20505	                ));
+ 20506	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20507	                let open_path = self.session_open_path_cell.borrow().clone();
+ 20508	                let open_close = close.clone();
+ 20509	                rows = rows.child(native_header_menu_row(
+ 20510	                    "session-open-in",
+ 20511	                    "folder-open-outline",
+ 20512	                    "Open in",
+ 20513	                    move |_, _, cx| {
+ 20514	                        if let Some(path) = &open_path {
+ 20515	                            let _ = std::process::Command::new("open").arg(path).spawn();
+ 20516	                        }
+ 20517	                        open_close(cx);
+ 20518	                    },
+ 20519	                    cx,
+ 20520	                ));
+ 20521	                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+ 20522	                let feedback_close = close.clone();
+ 20523	                rows = rows.child(native_header_menu_row(
+ 20524	                    "session-feedback",
+ 20525	                    "share-outline",
+ 20526	                    "Feedback",
+ 20527	                    move |_, _, cx| {
+ 20528	                        let _ = std::process::Command::new("open")
+ 20529	                            .arg("https://github.com/deepseek-ai/deepseek-harness/issues")
+ 20530	                            .spawn();
+ 20531	                        feedback_close(cx);
+ 20532	                    },
+ 20533	                    cx,
+ 20534	                ));
+ 20535	            }

@@ -1,0 +1,38 @@
+{
+ "generated_at": "2026-11-29T07:00:45.531596+00:00",
+ "method": "exact-candidate static inspection via git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs; no checkout mutation",
+ "candidate_order": [
+  "Permission",
+  "Language",
+  "Appearance",
+  "Font",
+  "Transcript / work details rows",
+  "Developer tools",
+  "Keyboard shortcut",
+  "Link opening",
+  "Enter behavior",
+  "Performance usage",
+  "Action cards",
+  "Session log",
+  "Desktop channel",
+  "Current version"
+ ],
+ "evidence": {
+  "permission": "main.rs:18113-18151",
+  "language": "main.rs:18154-18255",
+  "appearance": "main.rs:18257",
+  "font": "main.rs:18258",
+  "transcript": "main.rs:18259",
+  "developerTools": "main.rs:18262-18288",
+  "shortcut": "main.rs:18291-18317",
+  "linkOpening": "main.rs:18319-18353",
+  "enterBehavior": "main.rs:18355",
+  "performanceUsage": "main.rs:18357-18391",
+  "actionCards": "main.rs:18396-18421",
+  "sessionLog": "main.rs:18423-18447",
+  "desktopChannel": "main.rs:18449-18456",
+  "currentVersion": "main.rs:18458-18462"
+ },
+ "oracle_expected": "permission -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, composer-enter 20, performance-usage 30, action-cards 40, session-log-deepseek 90, desktop-update-channel 95, current-version 100",
+ "status": "pass"
+}

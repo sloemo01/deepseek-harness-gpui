@@ -1,0 +1,34 @@
+/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:178-210
+  178	  @Remote
+  179	  list(sessionId: SessionId): WebTerminalInfo[] {
+  180	    const owner = this.owners.get(sessionId)
+  181	    if (owner === undefined) return []
+  182	    return [...owner.terminals.values(), ...owner.allocations.values()].map(terminal => terminal.info)
+  183	  }
+  184	
+  185	  /**
+  186	   * Allocate a user shell once for a caller-generated identity, without Agent sandbox or approval restrictions.
+  187	   * @param agent - Session owner supplied by the Gateway.
+  188	   * @param request - initial dimensions and idempotency identity.
+  189	   * @param signal - allocation cancellation; committed terminals survive disconnection.
+  190	   * @returns the existing or newly committed terminal.
+  191	   */
+  192	  @Remote
+  193	  async create(agent: Agent, request: TerminalCreateRequest, signal: AbortSignal): Promise<WebTerminalInfo> {
+  194	    this.lifetime.signal.throwIfAborted()
+  195	    if (!/^[\w-]{1,128}$/u.test(request.id)) throw new Error('Invalid terminal identity')
+  196	    this.dimensions(request.cols, request.rows)
+  197	    const owner = this.owner(agent)
+  198	    owner.lifetime.signal.throwIfAborted()
+  199	    this.requireOpen(owner, request.id)
+  200	    const existing = owner.terminals.get(request.id)
+  201	    if (existing !== undefined) return existing.info
+  202	    const pending = owner.pending.get(request.id)
+  203	    if (pending !== undefined) {
+  204	      const terminal = await pending
+  205	      this.requireOpen(owner, request.id)
+  206	      return terminal.info
+  207	    }
+  208	    this.requireCapacity(owner)
+  209	    return (await this.allocate(agent, owner, request.id, launchSignal => this.userLaunch(agent, request, launchSignal), signal)).info
+  210	  }

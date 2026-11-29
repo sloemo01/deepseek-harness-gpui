@@ -1,0 +1,154 @@
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/WorkspacePicker.tsx:80-155
+    80	  // Without an owner-provided anchor, the menu remains hidden.
+    81	  const absentAnchor = useRef<HTMLElement>(null)
+    82	  const workspaceSnapshot = useWorkspaces(state => state)
+    83	  const workspaces = workspaceSnapshot.items
+    84	  const showSearch = !addOnly && workspaces.length > 1
+    85	  const [query, setQuery] = useState('')
+    86	  if ((!open || !showSearch) && query !== '') setQuery('')
+    87	  const [errorOpen, setErrorOpen] = useState(false)
+    88	  const [modalError, setModalError] = useState<string | null>(null)
+    89	  const [flowOpen, setFlowOpen] = useState(false)
+    90	  const [pickingFolder, setPickingFolder] = useState(false)
+    91	  // One picking interaction at a time: while the flow is open (native chooser
+    92	  // pending, browse dialog up) or its pick is being adopted, every other
+    93	  // menu action stays disabled — a late outcome must not race a concurrent
+    94	  // selection or adoption.
+    95	  const flowBusy = flowOpen || pickingFolder
+    96	  useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])
+    97	
+    98	  // The occupied hole gates the picking affordance: with no composed flow the
+    99	  // entry simply is not there (the seam's documented no-flow default). The
+   100	  // framework-bound hook keeps occupancy live: flow plugins activate (and
+   101	  // HMR-reload) independently of this menu's renders.
+   102	  const flowAvailable = useDirectoryFlow(occupied => occupied)
+   103	  // An occupant that unloads mid-interaction leaves nobody to cancel: an
+   104	  // open flow over an empty hole withdraws so the menu actions come back.
+   105	  // flowOpen is a dependency because the flow can also OPEN over an already
+   106	  // empty hole (Choose again after the occupant unloaded with the error
+   107	  // dialog up) — that transition must snap back too, not just occupancy loss.
+   108	  useEffect(() => {
+   109	    if (flowOpen && !flowAvailable) setFlowOpen(false)
+   110	  }, [flowOpen, flowAvailable])
+   111	  const addEntries: MenuEntry[] = flowAvailable
+   112	    ? [{ id: ADD_WORKSPACE, label: t('menu.addWorkspace'), icon: <IconPlusOutlineRegular size={16} />, disabled: flowBusy }]
+   113	    : []
+   114	  // With workspaces listed, the add action pins below the scroll region
+   115	  // (divider + always visible); otherwise it IS the menu.
+   116	  const pinAdd = !addOnly && workspaces.length > 0
+   117	  // The resolved name, not `t`, is the memo dependency: the bound seat keeps
+   118	  // its identity across a language switch.
+   119	  const defaultWorkspaceName = t('workspace.defaultName')
+   120	  const listed = useMemo(() => {
+   121	    if (!pinAdd) return []
+   122	    const rows = workspaces.map(workspace => ({
+   123	      id: workspace.workspaceId,
+   124	      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
+   125	      path: workspace.path,
+   126	    }))
+   127	    const suffixes = distinguishingPathSuffixes(rows)
+   128	    return rows.map(row => ({ ...row, suffix: suffixes.get(row.id) }))
+   129	  }, [pinAdd, workspaces, defaultWorkspaceName])
+   130	  const searchIndex = useMemo(() => open && showSearch
+   131	    ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] }))
+   132	    : undefined, [open, showSearch, listed])
+   133	  const matching = searchIndex?.search(query) ?? listed
+   134	  const items: MenuEntry[] = pinAdd
+   135	    ? matching.map(({ id, title, path, suffix }) => ({
+   136	      id,
+   137	      // The title gives way first, so the suffix that tells the rows apart
+   138	      // stays visible; the native tooltip carries the full path.
+   139	      label: suffix === undefined
+   140	        ? title
+   141	        : (
+   142	          <span className={css.disambiguated} title={path}>
+   143	            <span className={css.title}>{title}</span>
+   144	            {' '}
+   145	            <span className={css.pathSuffix}>{suffix}</span>
+   146	          </span>
+   147	        ),
+   148	      icon: <IconFolderCloseRegular size={16} />,
+   149	      disabled: flowBusy,
+   150	    }))
+   151	    : addEntries
+   152	  // Nothing listed and nothing to add with (a composition that mounts this
+   153	  // package without any directory-picker): an empty popover would claim a
+   154	  // choice that does not exist, so the anchor gesture shows nothing at all.
+   155	  const menuIsEmpty = !pinAdd && addEntries.length === 0
+
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/WorkspacePicker.tsx:162-194
+   162	  /** Adopt a picked directory; failures land in the folder-error dialog (Choose again reopens the flow). */
+   163	  const adoptDirectory = (path: string): Promise<void> =>
+   164	    createWorkspace({ path }).then((workspace) => {
+   165	      setFlowOpen(false)
+   166	      onPick(workspace.workspaceId)
+   167	    }).catch((reason: unknown) => {
+   168	      setModalError(reason instanceof Error ? reason.message : String(reason))
+   169	      setFlowOpen(false)
+   170	      setErrorOpen(true)
+   171	    })
+   172	
+   173	  const openDirectoryFlow = useCallback((): void => {
+   174	    onClose()
+   175	    setErrorOpen(false)
+   176	    setModalError(null)
+   177	    setFlowOpen(true)
+   178	  }, [onClose])
+   179	
+   180	  // A menu exists to disambiguate between targets. With no workspaces listed
+   181	  // and the add action the only entry left, the anchor gesture IS that action:
+   182	  // a one-row popover would cost a click and offer nothing to choose between.
+   183	  // The owner's open request is consumed the same way selecting the entry
+   184	  // would consume it (close the popover, raise the flow). An empty list is
+   185	  // only final once the baseline lands — until then the menu stays up with its
+   186	  // loading status instead of jumping into a flow the arriving list would have
+   187	  // made unnecessary; the add-only surface lists nothing and never waits.
+   188	  const listSettled = addOnly || workspaceSnapshot.phase === 'ready'
+   189	  const addIsTheOnlyEntry = !pinAdd && listSettled && addEntries.length === 1
+   190	  // `flowBusy` gates this exactly as it disables the equivalent menu entry: a
+   191	  // pick still being adopted owns the surface until it settles.
+   192	  useEffect(() => {
+   193	    if (open && addIsTheOnlyEntry && !flowBusy) openDirectoryFlow()
+   194	  }, [open, addIsTheOnlyEntry, flowBusy, openDirectoryFlow])
+
+--- 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/WorkspacePicker.tsx:220-259
+   220	  return (
+   221	    <>
+   222	      <Menu
+   223	        open={open && !addIsTheOnlyEntry && !menuIsEmpty}
+   224	        anchor={null}
+   225	        items={items}
+   226	        {...pinAdd ? { footer: addEntries } : {}}
+   227	        search={showSearch ? {
+   228	          label: t('picker.search'),
+   229	          value: query,
+   230	          onChange: setQuery,
+   231	          emptyMessage: t('picker.noResults'),
+   232	          skipAutoFocusOnTouch: true,
+   233	        } : undefined}
+   234	        maxVisibleRows={pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}
+   235	        selectedId={selectedId}
+   236	        onSelect={handleSelect}
+   237	        onClose={onClose}
+   238	        side={side}
+   239	        portal
+   240	        anchorRef={anchorRef ?? absentAnchor}
+   241	      />
+   242	      {open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === 'pending' && <div className={css.menuStatus} role="status">{t('picker.loading')}</div>}
+   243	      {renderDirectoryFlow(flowOwner)}
+   244	      <Modal
+   245	        open={errorOpen}
+   246	        onClose={closeModal}
+   247	        closeLabel={t('close')}
+   248	        title={t('folderError.title')}
+   249	        footer={(
+   250	          <>
+   251	            <Button variant="outline" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>
+   252	            {/* Retrying needs an occupant to serve the flow; without one the
+   253	              * button would open a flow nobody can answer or cancel. */}
+   254	            <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+   255	          </>
+   256	        )}
+   257	      >
+   258	        <div className={css.modalError} role="alert">{modalError}</div>
+   259	      </Modal>

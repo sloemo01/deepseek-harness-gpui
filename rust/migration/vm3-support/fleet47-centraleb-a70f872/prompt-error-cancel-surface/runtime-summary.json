@@ -1,0 +1,93 @@
+{
+  "backend_ready": {
+    "action": "backend_ready_wait",
+    "ready": true,
+    "returncode": null,
+    "utc": "2026-11-29T07:01:34.482570Z"
+  },
+  "binary_verified_at": "2026-11-29T06:59:15.469783Z",
+  "cancel_trace_lines": [
+    "dsh-gpui stop: session.cancel failed: gateway/internal: Host transport failed: error sending request for url (http://127.0.0.1:50495/api/session/cancel)"
+  ],
+  "cleanup": {
+    "driver_exitcode": "0",
+    "kill_tree": {
+      "action": "kill_tree",
+      "pids": [
+        9732
+      ],
+      "utc": "2026-11-29T07:01:45.817662Z"
+    },
+    "lock_release": {
+      "action": "lock_release",
+      "pid": 69105,
+      "utc": "2026-11-29T07:01:47.032100Z"
+    },
+    "tmp_exists_after_run": false
+  },
+  "failure_injection": {
+    "host_child_candidates": [
+      {
+        "command": "/Users/devin/dsh-fleet47-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh47-prompt-error-cancel-surface/project",
+        "pid": 9755
+      }
+    ],
+    "killed": [
+      {
+        "action": "host_child_killed",
+        "pid": 9755,
+        "utc": "2026-11-29T07:01:40.454989Z"
+      }
+    ],
+    "stop_click": {
+      "action": "click",
+      "label": "stop-after-host-kill",
+      "source": "detected-blue-stop",
+      "utc": "2026-11-29T07:01:40.610714Z",
+      "x": 1260,
+      "y": 960
+    }
+  },
+  "generated_at": "2026-11-29T07:03:36.398576Z",
+  "launch": {
+    "action": "launch",
+    "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T07:01:16.850986Z",
+    "utc": "2026-11-29T07:01:16.851029Z"
+  },
+  "launched_pid": 9732,
+  "lock_acquired": "2026-11-29T07:01:16.849276Z",
+  "manifest_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "screenshots": {
+    "01-initial.png": {
+      "bytes": 72692,
+      "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+      "utc": "2026-11-29T07:01:38.934989Z",
+      "window_id": "622"
+    },
+    "02-streaming-before-host-kill.png": {
+      "bytes": 65755,
+      "sha256": "38126ca799f3a2e3fe5f3548d2854727cfe5251b61f9b5848ada539b0feff6ff",
+      "utc": "2026-11-29T07:01:40.000320Z",
+      "window_id": "622"
+    },
+    "03-immediately-after-failed-stop.png": {
+      "bytes": 69201,
+      "sha256": "cc70afcaaedaaff52527fd334b194d39b7f3302367bca73f992d4d79be6583d6",
+      "utc": "2026-11-29T07:01:41.722531Z",
+      "window_id": "622"
+    },
+    "04-after-toast-window.png": {
+      "bytes": 69211,
+      "sha256": "1d66167a1edfc2c2b758fbf3d949d68233d278362dfbb9aa9c76b399da97859a",
+      "utc": "2026-11-29T07:01:45.793509Z",
+      "window_id": "622"
+    }
+  },
+  "visual_observation": {
+    "02-streaming-before-host-kill.png": "Stop control visible; transcript viewport already blank in this run.",
+    "03-immediately-after-failed-stop.png": "No composer toast/banner visible; no transcript error text visible; only stop tooltip/control state is visible.",
+    "04-after-toast-window.png": "After the oracle 3s hold + 1s fade window, still no composer toast or error copy visible.",
+    "interpretation": "Runtime confirms the cancel RPC failure path executed and that no oracle composer toast appeared. The exact Row::Error routing is proven statically; visual confirmation of that row is confounded because the transcript viewport was blank even before failure injection (a broader transcript-rendering concern outside this lane)."
+  }
+}

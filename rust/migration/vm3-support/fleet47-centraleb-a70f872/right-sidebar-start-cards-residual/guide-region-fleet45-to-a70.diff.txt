@@ -1,0 +1,10 @@
+--- fleet45-guide-region
++++ a70-guide-region
+@@ -238,6 +238,7 @@
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(

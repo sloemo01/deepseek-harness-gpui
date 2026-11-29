@@ -1,0 +1,36 @@
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Row {
+    User {
+        seq: u64,
+        text: String,
+        attachments: Vec<String>,
+    },
+    Assistant {
+        seq: u64,
+        text: String,
+        streaming: bool,
+    },
+    Reasoning {
+        seq: u64,
+        text: String,
+        language: String,
+    },
+    Process {
+        seq: u64,
+        title: String,
+        running: Option<String>,
+        calls: usize,
+        activity: ProcessActivity,
+    },
+    Tool {
+        seq: u64,
+        call_id: String,
+        name: String,
+        phase: String,
+        depth: usize,
+        args_raw: String,
+        result_text: String,
+        result_content: Vec<serde_json::Value>,
+        is_error: bool,
+        metadata: Option<String>,

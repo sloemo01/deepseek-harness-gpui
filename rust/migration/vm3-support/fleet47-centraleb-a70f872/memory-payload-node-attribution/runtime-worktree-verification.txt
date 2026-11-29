@@ -1,0 +1,14 @@
+Integrated runtime source spot verification for /Users/devin/dsh41-integrated-build
+Candidate: a70f8725f89a66a9ba425bb05e98adaf4003fe28
+Method: SHA256 of worktree file vs `git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>`; all rows match exactly.
+
+rust/apps/dsh/src/runtime_boot.rs 2607ddd5d57494221ff78751d9460b949f3e8c3dd1230f6be0b28accaabb2019
+rust/apps/dsh/src/assets/legacy-payload-materializer.mjs aeae031ee37787a840a80cd7827c039ae73fa24fc3e04baca6162b197cdad5f7
+rust/crates/cordis/src/js_bridge/node_worker.rs be8a74e81c51c5d962737e9d2e0233995009aa67491fbd5e216e11b61c263d8c
+packages/core/tools/package.json c8957b65f74400fcd648c3772fbc88b8538c6a2f3cd4ecdf417eef2c4a53ca3c
+vendor/cordis/package.json d4858e7b4c2bbb8950ca62ca5f2dea93cdb71ba6279b4be279fb9ec94013df6c
+apps/cli/package.json a4d1e3f042f637959db6ffbf954e6440d375ce38d61f1b915f037b8ddfcfa8a2
+package.json 56a33c6e5708aa446f8a97cadcd058387318a51c1c8df6ad25188320eb8f8872
+pnpm-lock.yaml dbe5dc43a686cad2e2c6d20c94a7d56abbfad8dd62213a7a8a7c91662b3537d1
+
+fleet47 memory-base-light independently recorded this integrated runtime worktree at exact commit a70f8725f89a66a9ba425bb05e98adaf4003fe28 in its runtime-worktree-verification.txt; this lane uses it only as the runtime install root evidence and still performs its own measurement.

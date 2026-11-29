@@ -1,0 +1,38 @@
+{
+  "assistant_interrupted": true,
+  "collected_at": "2026-11-29T07:07:06.153123Z",
+  "collected_files": [
+    {
+      "chars": 12778,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-450739ed-c3fa-47a2-a0eb-59ed76184d93/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 12778,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-450739ed-c3fa-47a2-a0eb-59ed76184d93/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": 13,
+  "primary_inserted": true,
+  "queue_insert_seq": 10,
+  "queue_insert_time": 1795936016431,
+  "queue_remove_seq": null,
+  "queued_inserted": true,
+  "queued_removed": true,
+  "queued_user_message": true,
+  "turn1_end_before_queue_insert": false,
+  "turn2_start": true,
+  "turn_end_reasons": [
+    {
+      "kind": "aborted",
+      "reason": {
+        "kind": "user"
+      }
+    },
+    {
+      "kind": "completed"
+    }
+  ],
+  "turn_start": 2
+}

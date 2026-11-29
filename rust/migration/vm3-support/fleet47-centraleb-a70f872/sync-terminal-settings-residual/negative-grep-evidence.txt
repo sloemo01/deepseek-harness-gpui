@@ -1,0 +1,41 @@
+# exact-candidate negative/positive grep evidence
+commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+## git grep -n '\$events/result' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'waterfall' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'RemoteEventDownlink' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'parse_remote_event' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'interaction::' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'llm/models-updated' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'resetConnected' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'resetGeneration' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'connection/reset' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:294:                        // A ready event is the native connection/reset boundary: the Host
+
+## git grep -n 'bufferOlder' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+
+## git grep -n 'repair' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004c
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/README.md:31:  replay, projection refresh, list events, control frames, reconnect repair,
+
+## references to model catalog generation/request
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:4500:    model_catalog_generation: u64,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:4501:    model_selection_generation: u64,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:5918:            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6040:            model_catalog_generation: 0,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6041:            model_selection_generation: 0,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6798:    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6802:        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6803:        let generation = self.model_catalog_generation;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6817:                if generation != this.model_catalog_generation {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6842:        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6843:        let generation = self.model_selection_generation;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6855:                        "reasoningEffort": selection.reasoning_effort,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:6861:                if generation != this.model_selection_generation {

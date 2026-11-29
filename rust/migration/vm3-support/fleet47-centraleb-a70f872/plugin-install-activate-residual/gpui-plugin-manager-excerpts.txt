@@ -1,0 +1,288 @@
+     1	//! GPUI composition of the migrated plugin-manager store and exact native page.
+     2	//!
+     3	//! This entity is intentionally thin: user gestures enter the reducer `Manager`,
+     4	//! the reducer emits transport-neutral effects, and this adapter performs those
+     5	//! effects against the Host remote namespace using object-shaped Typert args.
+     6	
+     7	use std::collections::{BTreeSet, HashMap};
+     8	use std::rc::Rc;
+     9	use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+    10	use std::sync::mpsc;
+    11	use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    12	
+    13	use dsh_client_ui_plugin_manager::units::{
+    14	    u151a::{
+    15	        Dispatch, PageGesture, PageInput, SlotContent, page_model::toast_hold_ms,
+    16	        render_plugin_manager_page,
+    17	    },
+    18	    u153a::{
+    19	        config_ledger::{ConfigLedger, OfficialItem},
+    20	        view::RefreshToast,
+    21	    },
+    22	    u153b::{
+    23	        effects::{Action, Analytics, Effect, Event},
+    24	        manager::Manager,
+    25	        navigation::Navigation,
+    26	        presentation::{notice_text, translate},
+    27	        protocol::{RequestId, TransportError},
+    28	        state::{Notice, NoticeKind, RegistryChoice},
+    29	        wire,
+    30	    },
+    31	    u153c::{slots::Tab, versions::Disclosure},
+    32	};
+    33	use dsh_client_ui_settings_agent_loop::units::u153c as agent_loop_card;
+    34	use dsh_client_ui_settings_shell::units::u159b as shell_card;
+    35	use dsh_client_ui_settings_subagent::units::u159b as subagent_card;
+    36	use dsh_client_ui_settings_web_search::units::u160c as web_search_card;
+    37	use dsh_ui_prelude::{
+    38	    ActiveTheme, Locale,
+    39	    composer::{ComposerInput, ComposerInputEvent, Draft},
+    40	    gpui::{
+    41	        AnyElement, App, Context, Entity, Render, Rgba, Subscription, Timer, Window, prelude::*,
+    42	    },
+    43	    icon,
+    44	    metrics::radius,
+    45	    px,
+   470	                let sequence = REQUESTS.fetch_add(1, AtomicOrdering::Relaxed);
+   471	                RequestId(format!("gpui-{sequence}-{}", uuid::Uuid::new_v4()))
+   472	            },
+   473	            |left, right| left.cmp(right),
+   474	        );
+   475	
+   476	        let entity = cx.entity();
+   477	        let dispatch: Dispatch = Rc::new(move |gesture, _window, cx| {
+   478	            let _ = entity.update(cx, |surface, cx| surface.gesture(gesture, cx));
+   479	        });
+   480	        let mut this = Self {
+   481	            host_bridge,
+   482	            host_events,
+   483	            manager,
+   484	            navigation: Navigation::default(),
+   485	            ledger: ConfigLedger::default(),
+   486	            tabs: Vec::new(),
+   487	            locale,
+   488	            dispatch,
+   489	            settings_writable: false,
+   490	            settings_served: BTreeSet::new(),
+   491	            agent_loop: agent_loop_card::Controller::default(),
+   492	            shell: shell_card::ShellCardController::default(),
+   493	            subagent_limits: subagent_card::SubagentLimitsController::default(),
+   494	            subagent_models: subagent_card::SubagentModelSelectionController::default(),
+   495	            web_search: web_search_card::WebSearchCardController::default(),
+   496	            settings_inputs: HashMap::new(),
+   497	            settings_input_subscriptions: HashMap::new(),
+   498	            web_provider_read: 0,
+   499	            web_providers_loading: false,
+   500	            web_credential_read: 0,
+   501	            web_credential_loading: false,
+   502	            web_credential_ref: web_search_card::DEFAULT_API_KEY_REF.into(),
+   503	            subagent_catalog_read: 0,
+   504	            subagent_catalog_loading: false,
+   505	            install_spec_editor: None,
+   506	            install_spec_subscription: None,
+   507	            install_registry_editor: None,
+   508	            install_registry_subscription: None,
+   509	            row_filter_editors: HashMap::new(),
+   510	            row_filter_subscriptions: HashMap::new(),
+   760	                    .api_key_env
+   761	                    .as_deref()
+   762	                    .filter(|text| !text.trim().is_empty())
+   763	                    .unwrap_or(web_search_card::DEFAULT_API_KEY_REF)
+   764	                    .to_owned();
+   765	                self.web_search.publish_legacy(snapshot);
+   766	                if ref_name != self.web_credential_ref {
+   767	                    self.web_credential_ref = ref_name;
+   768	                    self.web_credential_read = self.web_credential_read.saturating_add(1);
+   769	                    self.web_search
+   770	                        .publish_credential(web_search_card::CredentialStatus::default());
+   771	                }
+   772	            }
+   773	            _ => {}
+   774	        }
+   775	    }
+   776	
+   777	    fn rebuild_official_items(&mut self) {
+   778	        let locale = self.locale;
+   779	        let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+   780	            lookup(locale, key).unwrap_or(key).to_owned()
+   781	        };
+   782	        let mut items = Vec::new();
+   783	        if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+   784	            || self
+   785	                .settings_served
+   786	                .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+   787	        {
+   788	            items.push((
+   789	                10,
+   790	                OfficialItem {
+   791	                    id: subagent_card::ENTRY_ID.into(),
+   792	                    label: label(subagent_card::locales::lookup, "subagentTitle"),
+   793	                },
+   794	            ));
+   795	        }
+   796	        if self.settings_served.contains(web_search_card::WEB_NS) {
+   797	            items.push((
+   798	                20,
+   799	                OfficialItem {
+   800	                    id: web_search_card::ENTRY_ID.into(),
+   801	                    label: label(web_search_card::locales::lookup, "title"),
+   802	                },
+   803	            ));
+   804	        }
+   805	        if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+   806	            items.push((
+   807	                30,
+   808	                OfficialItem {
+   809	                    id: agent_loop_card::NAMESPACE.into(),
+   810	                    label: label(agent_loop_card::locales::lookup, "title"),
+   811	                },
+   812	            ));
+   813	        }
+   814	        if self.settings_served.contains(shell_card::BASH_NS)
+   815	            || self.settings_served.contains(shell_card::PWSH_NS)
+   816	        {
+   817	            items.push((
+   818	                40,
+   819	                OfficialItem {
+   820	                    id: shell_card::ENTRY_ID.into(),
+   821	                    label: label(shell_card::locales::lookup, "title"),
+   822	                },
+   823	            ));
+   824	        }
+   825	        items.sort_by_key(|(order, _)| *order);
+   826	        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+   827	    }
+   828	
+   829	    fn parse_provider_entries(
+   830	        value: &Value,
+   831	        key: &str,
+   832	    ) -> Option<Vec<web_search_card::WebProviderInfo>> {
+   833	        let entries = value.get(key)?.as_array()?;
+   834	        if entries.len() > 128 {
+   835	            return None;
+  1395	                    }
+  1396	                }
+  1397	            }
+  1398	            let _ = entity.update(cx, |surface, cx| {
+  1399	                surface.web_search.finish_save(accepted);
+  1400	                cx.notify();
+  1401	            });
+  1402	        })
+  1403	        .detach();
+  1404	    }
+  1405	
+  1406	    /// Render the four official plugin configuration cards through the same
+  1407	    /// slot content boundary the native page consumes. The page remains
+  1408	    /// feature-isolated: it receives elements, never the cards' controllers.
+  1409	    fn render_config_slots(&self, window: &mut Window, cx: &mut Context<Self>) -> SlotContent {
+  1410	        let mut slots = SlotContent::default();
+  1411	        let input = self.settings_input_seat();
+  1412	        let locale = self.locale;
+  1413	        let summary =
+  1414	            |text: &'static str| vec![dsh_ui_prelude::div().child(text).into_any_element()];
+  1415	        let entity = cx.entity();
+  1416	
+  1417	        for item in &self.ledger.items {
+  1418	            match item.id.as_str() {
+  1419	                subagent_card::ENTRY_ID => {
+  1420	                    slots.item_summaries.insert(
+  1421	                        item.id.clone(),
+  1422	                        summary(subagent_card::render_summary(locale)),
+  1423	                    );
+  1424	                    let limits = self.subagent_limits.state();
+  1425	                    let models = self.subagent_models.state();
+  1426	                    let surface = entity.clone();
+  1427	                    let dispatch: subagent_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+  1428	                        let _ = surface.update(cx, |surface, cx| {
+  1429	                            surface.subagent_gesture(gesture, cx);
+  1430	                        });
+  1431	                    });
+  1432	                    slots.item_pages.insert(
+  1433	                        item.id.clone(),
+  1434	                        vec![
+  1435	                            subagent_card::render_page(
+  1436	                                &limits, &models, locale, &input, &dispatch, window, cx,
+  1437	                            )
+  1438	                            .into_any_element(),
+  1439	                        ],
+  1440	                    );
+  1441	                }
+  1442	                web_search_card::ENTRY_ID => {
+  1443	                    slots.item_summaries.insert(
+  1444	                        item.id.clone(),
+  1445	                        summary(web_search_card::render_summary(locale)),
+  1446	                    );
+  1447	                    let state = self.web_search.state();
+  1448	                    let surface = entity.clone();
+  1449	                    let dispatch: web_search_card::Dispatch =
+  1450	                        Rc::new(move |gesture, _window, cx| {
+  1451	                            let _ = surface.update(cx, |surface, cx| {
+  1452	                                surface.web_search_gesture(gesture, cx);
+  1453	                            });
+  1454	                        });
+  1455	                    slots.item_pages.insert(
+  1456	                        item.id.clone(),
+  1457	                        vec![
+  1458	                            web_search_card::render_page(
+  1459	                                &state, locale, &input, &dispatch, window, cx,
+  1460	                            )
+  1461	                            .into_any_element(),
+  1462	                        ],
+  1463	                    );
+  1464	                }
+  1465	                agent_loop_card::NAMESPACE => {
+  1466	                    slots.item_summaries.insert(
+  1467	                        item.id.clone(),
+  1468	                        summary(agent_loop_card::render_summary(locale)),
+  1469	                    );
+  1470	                    let state = self.agent_loop.state();
+  1471	                    let surface = entity.clone();
+  1472	                    let dispatch: agent_loop_card::Dispatch =
+  1473	                        Rc::new(move |gesture, _window, cx| {
+  1474	                            let _ = surface.update(cx, |surface, cx| {
+  1475	                                surface.agent_loop_gesture(gesture, cx);
+  1476	                            });
+  1477	                        });
+  1478	                    slots.item_pages.insert(
+  1479	                        item.id.clone(),
+  1480	                        vec![
+  1481	                            agent_loop_card::render_page(
+  1482	                                &state, locale, &input, &dispatch, window, cx,
+  1483	                            )
+  1484	                            .into_any_element(),
+  1485	                        ],
+  1486	                    );
+  1487	                }
+  1488	                shell_card::ENTRY_ID => {
+  1489	                    slots
+  1490	                        .item_summaries
+  1491	                        .insert(item.id.clone(), summary(shell_card::render_summary(locale)));
+  1492	                    let state = self.shell.state();
+  1493	                    let surface = entity.clone();
+  1494	                    let dispatch: shell_card::Dispatch = Rc::new(move |gesture, _window, cx| {
+  1495	                        let _ = surface.update(cx, |surface, cx| {
+  1496	                            surface.shell_gesture(gesture, cx);
+  1497	                        });
+  1498	                    });
+  1499	                    slots.item_pages.insert(
+  1500	                        item.id.clone(),
+  1501	                        vec![
+  1502	                            shell_card::render_page(&state, locale, &input, &dispatch, window, cx)
+  1503	                                .into_any_element(),
+  1504	                        ],
+  1505	                    );
+  1506	                }
+  1507	                _ => {}
+  1508	            }
+  1509	        }
+  1510	        slots
+  1511	    }
+  1512	
+  1513	    fn ensure_settings_inputs(&mut self, cx: &mut Context<Self>) {
+  1514	        for id in SETTINGS_INPUT_IDS {
+  1515	            if self.settings_inputs.contains_key(id) {
+  1516	                continue;
+  1517	            }
+  1518	            let editor = cx.new(|cx| ComposerInput::new(Draft::new(""), "", cx));
+  1519	            let Some(target) = settings_input_target(id) else {
+  1520	                continue;

@@ -1,0 +1,27 @@
+        let jobs_service = Arc::new(
+            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+                .map_err(|error| error.message)?,
+        );
+        jobs_service.bind_agents();
+        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+        let bash_registration =
+            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+            &tool_registry,
+            jobs_service.clone(),
+            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+        )?;
+        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+        let legacy_runtime = match &options.legacy_tools {
+            Some(tooling) => {
+                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+            }
+            None => None,
+        };
+        // The session-title plane composes over the same live-agent registry
+        // the persistence runtime hands to the session host, so titles
+        // generate and stream for every agent the composition activates.
+        let title_plane = crate::title_plane::install_title_plane(
+            projections.as_ref(),
+            runtime.agents(),
+            api_key_resolver.clone(),

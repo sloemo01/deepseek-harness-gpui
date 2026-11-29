@@ -1,0 +1,63 @@
+rust/crates/api/terminal-controller/src/units/u004b/controller.rs:570-631 at b024858aee29f794a675b88dd5b05c44c17287db
+  570	    /// Close an identity to future creation and kill its process range; repeated closes succeed.
+  571	    pub async fn close(
+  572	        self: &Arc<Self>,
+  573	        session: &SessionId,
+  574	        id: &WebTerminalId,
+  575	    ) -> ControllerResult<()> {
+  576	        let owner = self.owner(session);
+  577	        owner
+  578	            .closed_ids
+  579	            .lock()
+  580	            .expect("terminal closed ids poisoned")
+  581	            .insert(id.clone());
+  582	        let pending = owner
+  583	            .pending
+  584	            .lock()
+  585	            .expect("terminal pending poisoned")
+  586	            .get(id)
+  587	            .cloned();
+  588	        if let Some(pending) = pending {
+  589	            // Creation reports its failure; close still owns any process it
+  590	            // committed before that failure.
+  591	            let _ = pending.wait().await;
+  592	        }
+  593	        let terminal = owner
+  594	            .terminals
+  595	            .lock()
+  596	            .expect("terminal session terminals poisoned")
+  597	            .get(id)
+  598	            .cloned();
+  599	        if let Some(terminal) = terminal {
+  600	            terminal
+  601	                .close()
+  602	                .await
+  603	                .map_err(TerminalControllerError::Execution)?;
+  604	            owner
+  605	                .terminals
+  606	                .lock()
+  607	                .expect("terminal session terminals poisoned")
+  608	                .remove(id);
+  609	        } else {
+  610	            let allocation = owner
+  611	                .allocations
+  612	                .lock()
+  613	                .expect("terminal allocations poisoned")
+  614	                .get(id)
+  615	                .map(|allocation| Arc::clone(&allocation.cleanup));
+  616	            let Some(cleanup) = allocation else {
+  617	                return Ok(());
+  618	            };
+  619	            cleanup
+  620	                .close()
+  621	                .await
+  622	                .map_err(TerminalControllerError::Execution)?;
+  623	            owner
+  624	                .allocations
+  625	                .lock()
+  626	                .expect("terminal allocations poisoned")
+  627	                .remove(id);
+  628	        }
+  629	        self.changed(session);
+  630	        Ok(())
+  631	    }

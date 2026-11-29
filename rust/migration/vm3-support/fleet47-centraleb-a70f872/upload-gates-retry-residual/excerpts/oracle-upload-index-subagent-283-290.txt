@@ -1,0 +1,8 @@
+283:   private assertOrdinaryAgent(agent: Agent): void {
+284:     if (agent.session.header.origin === 'subagent') {
+285:       throw new RemoteError(
+286:         'subagent/attachment-invalid' as never,
+287:         'subagent conversations do not accept file uploads',
+288:         { reason: 'SUBAGENT_FILE_UNSUPPORTED' } as never,
+289:       )
+290:     }

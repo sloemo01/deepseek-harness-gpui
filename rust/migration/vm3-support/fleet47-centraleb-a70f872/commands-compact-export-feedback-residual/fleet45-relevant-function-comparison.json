@@ -1,0 +1,75 @@
+{
+  "recorded_at": "2026-11-29T06:59:12.664058Z",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "cases": [
+    {
+      "name": "gpui-execute-command-line",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {",
+      "end_marker": "    fn handle_command_menu_key(",
+      "fleet45": {
+        "found": true,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+        "chars": 815
+      },
+      "candidate": {
+        "found": true,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+        "chars": 815
+      },
+      "byte_identical": true
+    },
+    {
+      "name": "gpui-session-download-menu-row",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "                let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();",
+      "end_marker": "                rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));",
+      "fleet45": {
+        "found": true,
+        "sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22",
+        "chars": 772
+      },
+      "candidate": {
+        "found": true,
+        "sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22",
+        "chars": 772
+      },
+      "byte_identical": true
+    },
+    {
+      "name": "surface-admit-outcome",
+      "file": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "start_marker": "pub fn admit_outcome(",
+      "end_marker": "#[cfg(test)]",
+      "fleet45": {
+        "found": true,
+        "sha256": "2208b00f2278df0f0fed734044358835e1caa72462cb8e347736821f199f7393",
+        "chars": 521
+      },
+      "candidate": {
+        "found": true,
+        "sha256": "2208b00f2278df0f0fed734044358835e1caa72462cb8e347736821f199f7393",
+        "chars": 521
+      },
+      "byte_identical": true
+    },
+    {
+      "name": "desktop-admission-composition",
+      "file": "rust/apps/dsh/src/desktop.rs",
+      "start_marker": "    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());",
+      "end_marker": "    let gateway = match install_desktop_remote(",
+      "fleet45": {
+        "found": true,
+        "sha256": "0616582f3c48efe6881fcd2f3d5e498fb94d1d44f5b35120d15ef63d57ccb4eb",
+        "chars": 620
+      },
+      "candidate": {
+        "found": true,
+        "sha256": "d989c79e0b69e810a4afb73a2825f8bf102889a2ce70fb73a6fb1939845fc28a",
+        "chars": 856
+      },
+      "byte_identical": false
+    }
+  ]
+}

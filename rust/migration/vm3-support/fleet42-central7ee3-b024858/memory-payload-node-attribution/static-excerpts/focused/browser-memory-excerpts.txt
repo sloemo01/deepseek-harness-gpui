@@ -1,0 +1,208 @@
+    35	
+    36	pub(crate) const SEQ_SCALE: f64 = 1024.0;
+    37	
+    38	fn scaled_seq(seq: f64) -> u64 {
+    39	    (seq * SEQ_SCALE).round().max(0.0) as u64
+    40	}
+    41	
+    42	const MAX_PREPARING_ARGUMENT_BYTES: usize = 256 * 1024;
+    43	const MAX_PREPARING_TOTAL_BYTES: usize = 1024 * 1024;
+    44	const MAX_REQUEST_CONFIGS: usize = 64;
+    45	const MAX_PROVIDER_METADATA: usize = 1024;
+    46	const MAX_DIAGNOSTICS: usize = 64;
+    47	const MAX_MATCHES_PER_CONTEXT: usize = 128;
+    48	/// Bounded fixed-size turn timeline retained for elapsed/running chrome. The
+    49	/// browser window is paged; this cap only prevents a malformed huge window from
+    50	/// growing a parallel index without bound. Oldest turns are evicted first.
+    51	const MAX_TURN_FACTS: usize = 1024;
+    52	
+    53	/// Durable or transient Session event consumed by the browser transcript.
+    54	///
+    55	/// `seq` intentionally remains a float: live assistant chunks occupy positions
+    56	/// between durable integer Session sequence numbers.
+    57	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+    58	#[serde(rename_all = "camelCase")]
+    59	pub struct BrowserEvent {
+    60	    #[serde(rename = "type")]
+
+   500	    pub running: bool,
+   501	    pub revision: u64,
+   502	    #[serde(default)]
+   503	    pub diagnostics: Vec<String>,
+   504	    /// Fixed-size facts keyed by durable turn, used for elapsed/running chrome.
+   505	    /// This is not a parallel event log; it is bounded by `MAX_TURN_FACTS`.
+   506	    #[serde(default)]
+   507	    pub turn_facts: Vec<BrowserTurnFacts>,
+   508	}
+   509	
+   510	struct ExactContext<State> {
+   511	    context: ConversationNodeContext<State>,
+   512	}
+   513	
+   514	impl<State> ExactContext<State> {
+   515	    fn new(kind: &str, id: &str) -> Self {
+   516	        Self {
+   517	            context: ConversationNodeContext::new(kind, id),
+   518	        }
+   519	    }
+   520	}
+   521	
+   522	/// Incremental browser assembler. It is window-oriented like the oracle: use
+   523	/// [`replace`](Self::replace) for a loaded contiguous window and
+   524	/// [`apply`](Self::apply) for contiguous tail events.
+   525	pub struct BrowserTranscriptAssembler {
+   526	    base: ConversationAssembler,
+   527	    location_index: ConversationLocationIndex,
+   528	    append_surface_positions: BTreeSet<(u64, String)>,
+   529	    request_configs: Vec<(f64, Value)>,
+   530	    provider_metadata: BTreeMap<(u32, u32), ProviderMetadata>,
+   531	    assistant_contexts: BTreeMap<String, ExactContext<assistant::AssistantState>>,
+   532	    tool_contexts: BTreeMap<String, ExactContext<tool::ToolState>>,
+   533	    turn_contexts: BTreeMap<String, ExactContext<turn_process::TurnProcessState>>,
+   534	    preparing_args: HashMap<String, String>,
+   535	    preparing_total_bytes: usize,
+   536	    turn_facts: BTreeMap<u32, BrowserTurnFacts>,
+   537	    last_event_time: f64,
+   538	    revision: u64,
+   539	    diagnostics: Vec<String>,
+   540	}
+   541	
+   542	impl Default for BrowserTranscriptAssembler {
+   543	    fn default() -> Self {
+   544	        Self {
+   545	            base: ConversationAssembler::default(),
+   546	            location_index: ConversationLocationIndex::default(),
+   547	            append_surface_positions: BTreeSet::new(),
+   548	            request_configs: Vec::new(),
+   549	            provider_metadata: BTreeMap::new(),
+   550	            assistant_contexts: BTreeMap::new(),
+   551	            tool_contexts: BTreeMap::new(),
+   552	            turn_contexts: BTreeMap::new(),
+   553	            preparing_args: HashMap::new(),
+   554	            preparing_total_bytes: 0,
+   555	            turn_facts: BTreeMap::new(),
+   556	            last_event_time: 0.0,
+   557	            revision: 0,
+   558	            diagnostics: Vec::new(),
+   559	        }
+   560	    }
+   561	}
+   562	
+   563	fn push_context_match(matches: &mut Vec<ConversationMatch>, conversation_match: ConversationMatch) {
+   564	    if matches.len() >= MAX_MATCHES_PER_CONTEXT {
+   565	        // Preserve the start evidence at index zero and the newest tail. Long
+   566	        // streams therefore stay bounded without changing first/last anchors.
+   567	        matches.remove(1);
+   568	    }
+   569	    matches.push(conversation_match);
+   570	}
+   571	
+   572	fn exact_index_event(event: &IndexedSessionEvent) -> ConversationEvent {
+   573	    ConversationEvent::new(
+   574	        event.event_type.clone(),
+   575	        event.seq,
+   576	        event.time,
+   577	        event.data.clone(),
+   578	    )
+   579	}
+   580	
+   581	fn exact_index_status(status: IndexedLocationStatus) -> ExactLocationStatus {
+   582	    match status {
+   583	        IndexedLocationStatus::Open => ExactLocationStatus::Open,
+   584	        IndexedLocationStatus::Closed => ExactLocationStatus::Closed,
+   585	        IndexedLocationStatus::Unknown => ExactLocationStatus::Unknown,
+   586	    }
+   587	}
+   588	
+   589	fn exact_index_step(step: &IndexedStepLocation) -> ExactStepLocation {
+   590	    ExactStepLocation {
+
+   840	                    fact.tool_call_count = fact.tool_call_count.saturating_add(1);
+   841	                }
+   842	            }
+   843	            _ => {}
+   844	        }
+   845	        self.bound_turn_facts();
+   846	    }
+   847	
+   848	    /// Index only the metadata needed by published rows. Raw envelopes are
+   849	    /// deliberately not retained in a parallel event vector; the exact state
+   850	    /// machines own the fold state, which avoids doubling transcript memory in
+   851	    /// long-running browser Sessions.
+   852	    fn index_metadata(&mut self, event: &BrowserEvent) {
+   853	        if event.kind == "request/header"
+   854	            && let Some(config) = event
+   855	                .data
+
+   920	            .and_then(Value::as_str)
+   921	            .is_some_and(|name| !name.is_empty());
+   922	        if !named && !self.preparing_args.contains_key(&id) {
+   923	            return;
+   924	        }
+   925	        if self.preparing_total_bytes + delta.len() > MAX_PREPARING_TOTAL_BYTES {
+   926	            self.push_diagnostic(format!(
+   927	                "preparing tool argument budget exhausted after {MAX_PREPARING_TOTAL_BYTES} bytes"
+   928	            ));
+   929	            return;
+   930	        }
+   931	        let args = self.preparing_args.entry(id).or_default();
+   932	        let remaining = MAX_PREPARING_ARGUMENT_BYTES.saturating_sub(args.len());
+   933	        let mut accepted = delta.len().min(remaining);
+   934	        while !delta.is_char_boundary(accepted) {
+   935	            accepted -= 1;
+   936	        }
+   937	        args.push_str(&delta[..accepted]);
+   938	        self.preparing_total_bytes += accepted;
+   939	        if accepted < delta.len() {
+   940	            self.push_diagnostic(format!(
+   941	                "preparing tool arguments truncated at {MAX_PREPARING_ARGUMENT_BYTES} bytes"
+   942	            ));
+   943	        }
+   944	    }
+   945	
+   946	    fn fold_assistant(&mut self, event: &BrowserEvent) {
+   947	        let exact = event.exact_event();
+   948	        let Some(result) = assistant::match_event(&exact) else {
+   949	            return;
+   950	        };
+   951	        let id = result.id.clone();
+   952	        let role = result.role;
+   953	        let conversation_match = self.exact_match(&exact, role);
+   954	        if !self.assistant_contexts.contains_key(&id) {
+   955	            let mut context = ExactContext::new("assistant-step", &id);
+   956	            if role == ConversationMatchRole::Start {
+   957	                match assistant::start(&context.context, &conversation_match) {
+   958	                    Ok(state) => {
+   959	                        context.context.state = Some(state);
+   960	                        context.context.start = Some(conversation_match.clone());
+   961	                    }
+   962	                    Err(error) => self.diagnostics.push(error),
+   963	                }
+   964	            }
+   965	            // The oracle assembler retains update-before-start matches in a
+   966	            // stateless Context; partial windows use fallback_state from those
+   967	            // matches instead of dropping the row.
+   968	            push_context_match(&mut context.context.matches, conversation_match);
+   969	            self.assistant_contexts.insert(id, context);
+   970	            return;
+   971	        }
+   972	        let context = self
+   973	            .assistant_contexts
+   974	            .get_mut(&id)
+   975	            .expect("existence checked");
+   976	        if context.context.state.is_none() {
+   977	            // Stateless partial-window contexts accumulate evidence only;
+   978	            // fallback_state projects them. The oracle never synthesizes a
+   979	            // start state from an update event.
+   980	            push_context_match(&mut context.context.matches, conversation_match);
+   981	            return;
+   982	        }
+   983	        let state = context.context.state.clone();
+   984	        if let Some(state) = state {
+   985	            let mut update_context = context.context.clone();
+   986	            update_context.state = Some(state);
+   987	            context.context.state = Some(assistant::update(&update_context, &conversation_match));
+   988	        }
+   989	        push_context_match(&mut context.context.matches, conversation_match);
+   990	    }
+

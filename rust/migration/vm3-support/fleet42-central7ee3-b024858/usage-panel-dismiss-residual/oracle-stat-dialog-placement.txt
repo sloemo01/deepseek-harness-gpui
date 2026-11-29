@@ -1,0 +1,44 @@
+   106	@position-try --dsh-stat-window {
+   107	  position-area: none;
+   108	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   109	  bottom: max(12px, calc(anchor(top) + 8px));
+   110	  left: 12px;
+   111	  right: 12px;
+   112	  margin: 0;
+   113	  align-self: safe end;
+   114	  justify-self: safe end;
+   115	}
+   116	
+   117	@position-try --dsh-stat-opposite {
+   118	  top: max(12px, calc(anchor(bottom) + 8px));
+   119	  bottom: 12px;
+   120	  align-self: start;
+   121	}
+   122	
+   123	@position-try --dsh-stat-wide-opposite {
+   124	  top: max(12px, calc(anchor(bottom) + 8px));
+   125	  bottom: 12px;
+   126	  left: 12px;
+   127	  right: 12px;
+   128	  align-self: start;
+   129	  justify-self: safe end;
+   130	}
+   131	
+   132	@position-try --dsh-stat-tall {
+   133	  position-area: none;
+   134	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   135	  bottom: 12px;
+   136	  left: max(12px, anchor(left));
+   137	  right: 12px;
+   138	  margin: 0;
+   139	  align-self: safe start;
+   140	  justify-self: start;
+   141	}
+   142	
+   143	@position-try --dsh-stat-viewport {
+   144	  position-area: none;
+   145	  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+   146	  margin: 0;
+   147	  align-self: safe start;
+   148	  justify-self: safe end;
+   149	}

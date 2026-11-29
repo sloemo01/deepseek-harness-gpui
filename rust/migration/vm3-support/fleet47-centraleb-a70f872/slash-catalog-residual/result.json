@@ -1,0 +1,297 @@
+{
+  "lane": "slash-catalog-residual",
+  "status": "fail",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "integrated_central_commit_from_manifest": "eb495ec39",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/slash-catalog-residual",
+  "defect_count": 10,
+  "binary_built_at": "",
+  "generated_at": "2026-11-29T07:06:20.512545Z",
+  "summary": "Fail: all 10 fleet45 slash-catalog defects remain residual at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28; no new slash-catalog defect identified. Wave26/centraleb added substantial unused support cores (u141b menu groups/frozen support, u144b canonical/contributions/popup controller/directory invalidation, u142b model popup behavior), but exact production GPUI wiring is unchanged: five relevant main.rs functions are byte-identical to fleet45; /model is absent, /file is hard-coded, popupSelect is unwired, catalogs permanently cache empty failures, skills merge/deduplicate into commands, u078a fuzzy ranking still mismatches fuzzysort, icons/canonical presentation remain exact-name based, blocked/frozen handling remains wrong, plus mutates drafts, and loading is aggregate. SLASH-CATALOG-011 remains fixed structurally but unreachable. Runtime visual interaction was not performed because the mandatory runtime lock was owned by other active lanes; fresh exact-candidate binary hashes were verified and no stale binary evidence was used.",
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet47-runtime/build-manifest.json",
+    "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "manifest_built_at": "2026-11-29T06:54:46.166035+00:00",
+    "binary_sha256_verified": true,
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "runtime_status": "not-run: /tmp/dsh47-runtime-lock was held by other active lanes at acquisition attempts; lock never stolen. See runtime-lock-check.txt. Static evidence decisive."
+  },
+  "defects": [
+    {
+      "id": "SLASH-CATALOG-001",
+      "fleet45": "SLASH-CATALOG-001",
+      "classification": "residual",
+      "severity": "high",
+      "surface": "catalog contributions and coverage",
+      "title": "Client contribution semantics remain absent in the product slash catalog: /model is missing and /file is only a hard-coded partial row",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:238-248 appends available registered contributions with label/description/icon; packages/client/ui-conversation/src/client/apply.ts:302-310 registers /file with paperclip artwork and inputHub.canPickFiles availability; packages/client/ui-model-selection/src/client/index.ts:124-164 registers /model as popupSelect with data artwork.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:13331-13335 inserts only file with definition_id None, empty description, input None and no availability check; exact grep finds no `name: \"model\"` synthesis in main, only ordering at main.rs:13393. Wave26 added u142b ModelPopupBehavior (rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:1773) and u144b contribution support, but exact-source-grep.txt shows no production app reference to either.",
+      "impact": "/model cannot appear or be picked from slash. /file lacks oracle label/description/icon/availability semantics and remains hard-coded even when file intake is unavailable.",
+      "reproduction": "Open a normal session composer and type `/` with an empty query. Oracle includes file plus model when available. Rust production has no path that synthesizes model; file is hard-coded."
+    },
+    {
+      "id": "SLASH-CATALOG-002",
+      "fleet45": "SLASH-CATALOG-002",
+      "classification": "residual",
+      "severity": "high",
+      "surface": "popupSelect integration",
+      "title": "popupSelect commands remain unintegrated in the GPUI slash composer",
+      "oracle": "packages/client/ui-model-selection/src/client/index.ts:129-164 registers /model popupSelect; packages/client/ui-permission-presets/src/client/index.ts:186-201 decorates /permission with popupSelect; packages/client/ui-commands/src/client/popup.ts:149-180 implements open/pending/ready/failed/retry semantics.",
+      "rust": "PopupSelectController exists only in rust/crates/client/ui-commands/src/units/u144b/mod.rs:269 plus tests; exact grep finds zero u144b/PopupSelectController references under rust/apps. Production menu pick remains main.rs:12787-12812: file action, input claim, or immediate execute. There is no permission popup implementation reference at all.",
+      "impact": "Bare /permission cannot open its picker from slash; /model is absent. Loading, empty, no-results, error/retry, grouped options, submission failure, and confirmation states remain unreachable through the slash product path even though core support now exists.",
+      "reproduction": "Type `/`, pick `permission` (or attempt absent `model`). Oracle opens a searchable popup; Rust inserts a textual claim or executes the command text with no popupSelect surface."
+    },
+    {
+      "id": "SLASH-CATALOG-003",
+      "fleet45": "SLASH-CATALOG-003",
+      "classification": "residual",
+      "severity": "medium",
+      "surface": "canonical built-in identity and presentation",
+      "title": "definitionId typed resolution exists, but canonical menu presentation, ordering, claims, and icons still key off exact names",
+      "oracle": "packages/interaction/commands/src/types.ts:57-65 carries definitionId; packages/interaction/commands/src/builtin.ts:27-49 resolves canonical identity/aliases; packages/client/ui-commands/src/client/presentation.ts:57-63 derives canonical label/description/icon through builtinCommandName(descriptor).",
+      "rust": "main.rs:1322-1411 deserializes and resolves definitionId. However production rows localize exact command.name values at main.rs:13344-13359, order exact names at 13384-13400, pick exact-name claim tokens at 12787-12812, choose exact-name icons at 13455-13463, and command chips repeat the same exact-name mapping at 19127-19153. u144b surface implements canonical faces at rust/crates/client/ui-commands/src/units/u144b/surface.rs:242, but production does not call it.",
+      "impact": "A scoped/renamed first-party command resolves typed aliases but loses canonical localization, ordering, artwork, and menu-pick claim spelling.",
+      "reproduction": "Serve a goal command with definitionId @deepseek-ai/dsh-command-goal and name renamed-goal. Oracle renders canonical goal face/icon. Rust resolves /\u76ee\u6807 but displays/orders it as an unscoped custom row."
+    },
+    {
+      "id": "SLASH-CATALOG-004",
+      "fleet45": "SLASH-CATALOG-004",
+      "classification": "residual",
+      "severity": "high",
+      "surface": "catalog freshness and stale failure semantics",
+      "title": "Command and skill catalogs remain fetch-once-per-session caches; failures permanently become empty catalogs",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:127-132 invalidates on commands/change, agent-preset/selected, connection/reset; directory.ts:61-88 repulls after invalidation and 107-147 retries failed/cold entries; packages/client/ui-skill/src/client/index.ts:143-146 evicts failed fetches and 247-255 invalidates on preset/plugin/connection changes.",
+      "rust": "main.rs:12402-12440 returns whenever a command entry exists and inserts Vec::new() on commands/list error at 12429; main.rs:12442-12469 does the same for skills and stores unwrap_or_default at 12463. exact-source-grep.txt finds no commands/change, agent-preset/selected, connection/reset invalidation and no cache remove/clear in production main. u144b directory invalidation exists at directory.rs:103 but is unused by the app.",
+      "impact": "Newly installed/removed commands or skills never update within a session. One transient first RPC failure makes that catalog permanently empty after backend recovery.",
+      "reproduction": "Open `/` once, install/remove a command or switch preset, then reopen `/`: the cached roster is reused. Or fail the first commands/list or skills/list RPC, restore the backend, and reopen `/`: the empty cached vector/catalog is still returned."
+    },
+    {
+      "id": "SLASH-CATALOG-005",
+      "fleet45": "SLASH-CATALOG-005",
+      "classification": "residual",
+      "severity": "medium",
+      "surface": "skill grouping and duplicate semantics",
+      "title": "Skills remain merged into the command vector and same-name skills are dropped instead of forming an independent source group",
+      "oracle": "packages/client/ui-skill/src/client/index.ts:167-183 registers a separate slash source named skill with order 2; packages/client/ui-input-trigger/src/client/MenuView.tsx:137-154 renders independent source groups.",
+      "rust": "main.rs:19252-19276 appends skills into the same command vector and explicitly continues when any command has the same name. The new u141b menu reducer/view supports source groups and generation fences, but exact grep finds no production use of project/render_trigger_menu.",
+      "impact": "Commands/Skills grouping, group titles, keyboard highlight coordinates, and duplicate visibility diverge. A user-invocable skill sharing a command name is invisible.",
+      "reproduction": "Define a user-invocable skill whose name equals a host command and type `/`. Oracle can render both rows in separate source groups; Rust keeps only the command."
+    },
+    {
+      "id": "SLASH-CATALOG-006",
+      "fleet45": "SLASH-CATALOG-006",
+      "classification": "residual",
+      "severity": "high",
+      "surface": "typed-query fuzzy filtering/ranking",
+      "title": "Typed-query fuzzy ranking still differs mechanically from oracle fuzzysort",
+      "oracle": "packages/client/ui-commands/src/client/service.ts:250-251 uses TextSearchIndex over fuzzy [name,label]; packages/util/text-search/src/index.ts:183-230 delegates subsequence scoring to fuzzysort.",
+      "rust": "Production main.rs:13375-13382 uses rust/crates/util/text-search u078a; u078a/mod.rs:144-188 remains a dynamic-programming approximation and is byte-identical to fleet45 (unit-hashes.txt). The mechanical comparison at exact candidate has mismatchCount=1: query `mdl` oracle [model,big-model,model-list,mxoxdxexl] vs Rust [model-list,model,big-model,mxoxdxexl]. The new u144b surface also uses this same u078a index, so it does not close the algorithm gap.",
+      "impact": "The first highlighted row and subsequent ordering can differ, so Enter/Tab may select a different command than the oracle for the same typed query.",
+      "reproduction": "For names [model,big-model,model-list,mxoxdxexl], query `mdl`: oracle order is [model,big-model,model-list,mxoxdxexl], Rust order is [model-list,model,big-model,mxoxdxexl]."
+    },
+    {
+      "id": "SLASH-CATALOG-007",
+      "fleet45": "SLASH-CATALOG-007",
+      "classification": "residual",
+      "severity": "medium",
+      "surface": "icons/artwork",
+      "title": "Slash-row icons remain incomplete and permission still uses generic shield artwork; file/model have no production slash glyph branch",
+      "oracle": "packages/client/ui-commands/src/client/presentation.ts:41-47 maps goal/plan/feedback/compact/permission/export, with permission PermissionIconFullAccessRegular; ui-conversation apply.ts:304-309 gives file IconPaperclipOutlineRegular; ui-model-selection client/index.ts:129-134 gives model IconDataOutlineRegular.",
+      "rust": "Production main.rs:13455-13463 hard-codes only exact goal/plan/feedback/compact/permission/export names; permission is shield-outline; file/model have no branch and renamed built-ins receive none. u144b catalog now models PermissionFullAccess/PaperclipOutline/DataOutline at catalog.rs:132-149, but production does not use that catalog.",
+      "impact": "Slash rows are visually distinguishable from oracle even when the row exists; permission communicates the wrong glyph and file lacks the paperclip.",
+      "reproduction": "Open `/` and inspect permission/file rows. Compare Rust shield-only/no-file-icon presentation with oracle full-access permission artwork and paperclip file artwork."
+    },
+    {
+      "id": "SLASH-CATALOG-008",
+      "fleet45": "SLASH-CATALOG-008",
+      "classification": "residual",
+      "severity": "high",
+      "surface": "blocked/frozen composer state handling",
+      "title": "Slash-trigger tracking still always runs as Plain and composer blocked is hard-coded false",
+      "oracle": "packages/client/ui-conversation/src/client/input/facade.ts:96-102 maps adjudicating/submitting/sending to frozen; 258-260 tracks with that tier; 498-500 force-tracks frozen on submit.",
+      "rust": "main.rs:18966-18972 always passes GuardTier::Plain; the plus toggle also uses Plain at main.rs:13829-13859. main.rs:19174 hard-codes blocked:false. u119c input_bar.rs:163-166 treats machine_busy as separate from locked, and overlay rendering at input_bar.rs:896 plus main.rs:19303-19308 is suppressed only for locked, not machine_busy. u141b supports Frozen at u141b/mod.rs:472-475 but production never selects it.",
+      "impact": "A slash menu can remain or reopen during submission/sending states that freeze oracle trigger tracking. Owner-blocked composers are never represented as blocked.",
+      "reproduction": "Type `/` to open the menu, then submit the draft or place the composer in adjudicating/submitting/sending. Oracle force-tracks frozen and dismisses trigger UI; Rust continues evaluating the same draft with GuardTier::Plain and does not mark blocked."
+    },
+    {
+      "id": "SLASH-CATALOG-009",
+      "fleet45": "SLASH-CATALOG-009",
+      "classification": "residual",
+      "severity": "medium",
+      "surface": "plus/command-menu launcher behavior",
+      "title": "The plus/command-menu launcher still mutates the draft instead of opening a synthetic menu over the current selection",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:546-558 calls inputTriggers.toggleSource with a synthetic hit whose span is the existing selection, without inserting text.",
+      "rust": "main.rs:13829-13859 toggles an existing trigger or appends whitespace plus `/` into the draft when none is active; function continuity shows this function byte-identical to fleet45.",
+      "impact": "Clicking plus dirties user text, changes caret/draft content, and can affect later submission, unlike the oracle.",
+      "reproduction": "With a nonempty draft not ending in whitespace, click the composer plus button. Oracle opens the command menu without editing. Rust inserts ` /` into the draft."
+    },
+    {
+      "id": "SLASH-CATALOG-010",
+      "fleet45": "SLASH-CATALOG-010",
+      "classification": "residual",
+      "severity": "medium",
+      "surface": "independent loading/empty generations",
+      "title": "Loading and empty behavior remain collapsed into one aggregate state instead of independent source generations",
+      "oracle": "packages/client/ui-input-trigger/src/core/menu.ts:94-129 settles/fails source groups independently with generation fences; MenuView.tsx:137-154 hides empty ready groups and shows pending-group skeletons independently.",
+      "rust": "Production combines command/skill loading with OR at main.rs:19249-19250, pre-merges skills into commands at 19252-19276, and command_menu_overlay shows skeletons only when the combined row vector is empty at main.rs:13417-13429. The new u141b core implements generation fencing at u141b/mod.rs:591 and independent skeleton projection, but production never uses it.",
+      "impact": "When commands are ready but skills are pending (or vice versa), Rust exposes a partial roster with no independent pending-source affordance; users cannot tell more rows are loading.",
+      "reproduction": "Delay only skills/list while commands/list has returned, then type `/`. Oracle shows ready command rows plus a pending Skills group skeleton. Rust renders the combined partial command roster with no separate skill pending group."
+    }
+  ],
+  "fixed_or_closed": [
+    {
+      "id": "SLASH-CATALOG-011",
+      "fleet45": "SLASH-CATALOG-011",
+      "classification": "fixed",
+      "severity": "medium",
+      "surface": "popupSelect filtering core",
+      "title": "The popupSelect filtering core uses the shared text-search contract",
+      "evidence": "u144b/mod.rs:237-249 groups options then uses TextSearchIndex with fuzzy label and substring detail, matching oracle popup.ts:99-101 structurally. It remains unreachable in product because SLASH-CATALOG-002 is residual, and shared u078a ranking remains defective under SLASH-CATALOG-006."
+    }
+  ],
+  "new_defects": [],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "status": "pass",
+      "evidence": "fleet47 manifest candidate/validation_head exactly a70f8725f89a66a9ba425bb05e98adaf4003fe28; dsh and dsh-gpui sha256/size match manifest; built_at 2026-11-29T06:54:46.166035+00:00"
+    },
+    {
+      "surface": "exact-source static authority",
+      "status": "pass",
+      "evidence": "all candidate evidence read through git show/git grep at exact commit; mutable parent checkout not used"
+    },
+    {
+      "surface": "fleet45 continuity",
+      "status": "pass",
+      "evidence": "five production slash functions are byte-identical to fleet45; see function-continuity.json"
+    },
+    {
+      "surface": "trigger token detection core",
+      "status": "pass",
+      "evidence": "u141b detect_trigger mirrors slash boundary/URL/whitespace grammar and now explicitly implements Frozen at lines 471-515"
+    },
+    {
+      "surface": "inline position hides input/claim commands",
+      "status": "pass",
+      "evidence": "main.rs:13339-13342 filters input-bearing rows outside leading position; oracle service.ts:250"
+    },
+    {
+      "surface": "catalog contents host + skill + client contributions",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-001 and SLASH-CATALOG-005"
+    },
+    {
+      "surface": "popupSelect product integration/states",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-002; controller/core exists but no rust/apps production wiring"
+    },
+    {
+      "surface": "canonical built-in presentation",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-003"
+    },
+    {
+      "surface": "stale/failure cache semantics",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-004"
+    },
+    {
+      "surface": "typed query key selection",
+      "status": "pass-with-residual",
+      "evidence": "name/label keys match oracle structurally, but ranking fails SLASH-CATALOG-006"
+    },
+    {
+      "surface": "fuzzy ranking",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-006"
+    },
+    {
+      "surface": "icons",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-007"
+    },
+    {
+      "surface": "blocked/frozen state handling",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-008"
+    },
+    {
+      "surface": "plus launcher draft preservation",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-009"
+    },
+    {
+      "surface": "independent source loading/empty generations",
+      "status": "fail",
+      "evidence": "SLASH-CATALOG-010"
+    },
+    {
+      "surface": "popupSelect filtering core algorithm shape",
+      "status": "pass-unused",
+      "evidence": "SLASH-CATALOG-011 fixed structurally but unreachable in product; shared ranking mismatch remains"
+    },
+    {
+      "surface": "runtime visual comparison",
+      "status": "not-run",
+      "evidence": "/tmp/dsh47-runtime-lock was held by another lane at acquisition attempts; no lock stolen, no process launched, no screenshot captured. Static exact-source evidence is decisive."
+    }
+  ],
+  "oracle_references": {
+    "contributions_filtering": "packages/client/ui-commands/src/client/service.ts:238-251",
+    "file_contribution": "packages/client/ui-conversation/src/client/apply.ts:302-310",
+    "model_contribution": "packages/client/ui-model-selection/src/client/index.ts:124-164",
+    "permission_popup": "packages/client/ui-permission-presets/src/client/index.ts:186-201",
+    "popup_states": "packages/client/ui-commands/src/client/popup.ts:149-180",
+    "invalidation": "packages/client/ui-commands/src/client/service.ts:127-132; directory.ts:61-88,107-147; ui-skill index.ts:143-146,247-255",
+    "canonical": "packages/interaction/commands/src/types.ts:57-65; builtin.ts:27-49; presentation.ts:41-63",
+    "skill_source": "packages/client/ui-skill/src/client/index.ts:167-183; ui-input-trigger MenuView.tsx:137-154",
+    "textsearch": "packages/util/text-search/src/index.ts:183-230",
+    "frozen": "packages/client/ui-conversation/src/client/input/facade.ts:96-102,258-260,498-500",
+    "plus": "packages/client/ui-conversation/src/client/apply.ts:546-558",
+    "menu_generations": "packages/client/ui-input-trigger/src/core/menu.ts:94-129"
+  },
+  "candidate_references": {
+    "main_cache_commands": 12402,
+    "main_cache_commands_error_insert": 12429,
+    "main_cache_skills": 12442,
+    "main_cache_skills_default": 12463,
+    "main_menu_pick": 12787,
+    "main_menu_overlay": 13314,
+    "main_file_row": 13331,
+    "main_exact_face_match": 13344,
+    "main_textsearch": 13375,
+    "main_ordering": 13384,
+    "main_icons": 13455,
+    "main_plus": 13829,
+    "main_trigger_plain": 18966,
+    "main_slash_open_cache_gate": 18992,
+    "main_blocked_false": 19174,
+    "main_skill_merge": 19252,
+    "main_render_slot": 19303,
+    "u141_guardtier": 46,
+    "u141_detect": 472,
+    "u141_menu_reduce": 591,
+    "u144_surface_canonical": 66,
+    "u144_surface_candidates": 242,
+    "u144_catalog_icons": 132,
+    "u144_directory_invalidate": 103,
+    "u144_popup_filter": 237,
+    "u144_popup_controller": 269,
+    "u142_model_popup": 1773,
+    "u119c_busy": 163,
+    "u119c_overlay": 896,
+    "u078a_alignment": 144
+  },
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commit_push_pr": false,
+    "parent_branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "runtime_lock_stolen": false,
+    "large_runtime_state_copied": false
+  }
+}

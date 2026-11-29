@@ -1,0 +1,11 @@
+exact candidate git grep permissionPresets in rust/apps/dsh/src/desktop_remote.rs
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop_remote.rs:632:        empty_arguments("permissionPresets/catalog", &payload)?;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop_remote.rs:723:            "permissionPresets/catalog",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop_remote.rs:1295:        let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/desktop_remote.rs:1298:            "permissionPresets/catalog failed: {catalog}"
+
+exact candidate grep permissionPresets/set in desktop_remote (empty means absent)
+
+whole-scope diff stat
+ rust/apps/dsh/src/desktop_remote.rs | 87 ++++++++++++++++++++++++++-----------
+ 1 file changed, 61 insertions(+), 26 deletions(-)

@@ -1,0 +1,134 @@
+  2695	/// Reopen a saved Workspace blank under the preset its projections recorded,
+  2696	/// falling back to the Host default only when that preset no longer resolves.
+  2697	/// This is the oracle's `restoreBlank`; ordinary New Session flows use
+  2698	/// `connect_workspace_session` instead.
+  2699	async fn restore_workspace_blank_session(
+  2700	    sessions: Arc<ClientSessions>,
+  2701	    workspaces: Arc<ClientWorkspaceModel>,
+  2702	    workspace_id: String,
+  2703	    session_id: api::SessionId,
+  2704	) -> Result<WorkspaceSessionHint, String> {
+  2705	    let workspace = workspaces
+  2706	        .snapshot()
+  2707	        .items
+  2708	        .iter()
+  2709	        .find(|workspace| workspace.workspace_id == workspace_id)
+  2710	        .cloned()
+  2711	        .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+  2712	    sessions.refresh_projections(session_id.clone()).await;
+  2713	    let recorded = sessions
+  2714	        .list_snapshot()
+  2715	        .by_id
+  2716	        .get(&session_id)
+  2717	        .and_then(|summary| summary.projection_values.as_ref())
+  2718	        .and_then(|values| values.get("agentPreset"))
+  2719	        .and_then(Value::as_str)
+  2720	        .map(str::to_owned);
+  2721	    let request = |agent_preset: Option<String>| api::SessionCreateRequest {
+  2722	        workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+  2723	        cwd: None,
+  2724	        session_id: Some(session_id.clone()),
+  2725	        agent_preset,
+  2726	    };
+  2727	    let created = match recorded {
+  2728	        Some(preset) => match sessions.create(request(Some(preset))).await {
+  2729	            Ok(session_id) => Ok(session_id),
+  2730	            Err(error)
+  2731	                if matches!(
+  2732	                    error.rpc_error.code.as_str(),
+  2733	                    "agent-preset/not-found" | "agent-preset/invalid"
+  2734	                ) =>
+  2735	            {
+  2736	                sessions.create(request(None)).await
+  2737	            }
+  2738	            Err(error) => Err(error),
+  2739	        },
+  2740	        None => sessions.create(request(None)).await,
+  2741	    }
+  2742	    .map_err(|error| error.to_string())?;
+  2743	    Ok(WorkspaceSessionHint {
+  2744	        session_id: created,
+  2745	        workspace_id: workspace.workspace_id,
+  2746	        path: workspace.path,
+  2747	    })
+  2748	}
+  2749	
+  2750	async fn connect_workspace_session(
+  2751	    sessions: Arc<ClientSessions>,
+  2752	    workspaces: Arc<ClientWorkspaceModel>,
+  2753	    workspace_id: String,
+  2754	    agent_preset: Option<String>,
+  2755	) -> Result<WorkspaceSessionHint, String> {
+  2756	    let workspace_snapshot = workspaces.snapshot();
+  2757	    let workspace = workspace_snapshot
+  2758	        .items
+  2759	        .iter()
+  2760	        .find(|workspace| workspace.workspace_id == workspace_id)
+  2761	        .cloned()
+  2762	        .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+  2763	    let session_list = sessions.list_snapshot();
+  2764	    let blank = session_list.ids.iter().find(|id| {
+  2765	        let Some(summary) = session_list.by_id.get(*id) else {
+  2766	            return false;
+  2767	        };
+  2768	        let listed = summary
+  2769	            .projection_values
+  2770	            .as_ref()
+  2771	            .and_then(|values| values.get("agentPreset"))
+  2772	            .and_then(Value::as_str);
+  2773	        let preset_compatible = agent_preset
+  2774	            .as_deref()
+  2775	            .is_none_or(|wanted| listed.is_none_or(|listed| listed == wanted));
+  2776	        summary.blank
+  2777	            && preset_compatible
+  2778	            && summary.cwd.as_deref() == Some(workspace.path.as_str())
+  2779	            && workspace
+  2780	                .session_ids
+  2781	                .iter()
+  2782	                .any(|member| member == id.as_str())
+  2783	            && !workspace_snapshot
+  2784	                .archived_session_ids
+  2785	                .iter()
+  2786	                .any(|archived| archived == id.as_str())
+  2787	    });
+  2788	    let session_id = sessions
+  2789	        .create(api::SessionCreateRequest {
+  2790	            workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+  2791	            cwd: None,
+  2792	            session_id: blank.cloned(),
+  2793	            agent_preset,
+  2794	        })
+  2795	        .await
+  2796	        .map_err(|error| error.to_string())?;
+  2797	    Ok(WorkspaceSessionHint {
+  2798	        session_id,
+  2799	        workspace_id: workspace.workspace_id,
+  2800	        path: workspace.path,
+  2801	    })
+  2802	}
+  2803	
+  2804	fn workspace_location_for_session(
+  2805	    workspace_snapshot: &workspace_api::WorkspaceSnapshot,
+  2806	    sessions: &api::SessionListState,
+  2807	    session_id: &api::SessionId,
+  2808	) -> Option<(String, String)> {
+  2809	    if let Some(workspace) = workspace_snapshot.items.iter().find(|workspace| {
+  2810	        workspace
+  2811	            .session_ids
+  2812	            .iter()
+  2813	            .any(|id| id == session_id.as_str())
+  2814	    }) {
+  2815	        return Some((workspace.workspace_id.clone(), workspace.path.clone()));
+  2816	    }
+  2817	    let cwd = select_session_directory(sessions, session_id)?;
+  2818	    workspace_snapshot
+  2819	        .items
+  2820	        .iter()
+  2821	        .find(|workspace| workspace.path == cwd)
+  2822	        .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
+  2823	}
+  2824	
+  2825	fn workspace_picker_selection(
+  2826	    pending: Option<&str>,
+  2827	    located: Option<String>,
+  2828	    active_hint: Option<&str>,

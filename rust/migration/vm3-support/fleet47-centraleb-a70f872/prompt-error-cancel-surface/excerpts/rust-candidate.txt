@@ -1,0 +1,545 @@
+### rust/crates/api/session-controller/src/units/u003/session.rs exact a70f872
+   100	    pub attachments: Vec<PendingSubmissionAttachment>,
+   101	}
+   102	
+   103	#[derive(Clone, Debug, PartialEq)]
+   104	pub enum PendingSubmissionRetirement {
+   105	    Observed {
+   106	        attachments: Vec<ObservedAttachmentRef>,
+   107	    },
+   108	    Failed,
+   109	}
+   110	
+   111	#[derive(Clone, Debug, PartialEq)]
+   112	pub struct PromptError {
+   113	    pub op: PromptOperation,
+   114	    pub error: RemoteFailure,
+   115	}
+   116	
+   117	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   118	pub enum PromptOperation {
+   119	    Send,
+   120	    Stop,
+   121	}
+   122	
+   123	/// Immutable Session lifecycle and control snapshot.
+   124	#[derive(Clone, Debug, PartialEq)]
+   125	pub struct SessionSnapshot {
+   126	    pub session_id: SessionId,
+   127	    pub pending_submissions: Vec<PendingSubmission>,
+   128	    pub running: bool,
+   129	    pub subagent: Option<SubagentAddress>,
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+   141	    pub awaiting_first_turn: bool,
+   142	}
+   143	
+   144	pub type AcceptCallback = Arc<dyn Fn() + Send + Sync + 'static>;
+   145	pub type RetireCallback = Arc<dyn Fn(PendingSubmissionRetirement) + Send + Sync + 'static>;
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+   407	    }
+   408	
+   409	    /// Register one local submission echo before serializing its prompt.
+   410	    pub fn begin_submission(self: &Arc<Self>, input: BeginSubmissionInput) -> SubmissionHandle {
+   450	            request_id,
+   451	            abandon: Box::new(move || session.retire_failed_submission(&abandon_id)),
+   452	        }
+   453	    }
+   454	
+   455	    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+   456	    pub async fn prompt(
+   457	        self: &Arc<Self>,
+   458	        content: Vec<PromptContentPart>,
+   459	        mode: PromptMode,
+   460	        signal: Option<CancelToken>,
+   461	        request_id: Option<SessionRequestId>,
+   462	    ) -> RemoteResult<SessionPromptValue> {
+   463	        if let Some(signal) = &signal {
+   464	            signal.throw_if_cancelled()?;
+   465	        }
+   466	        let (first_prompt, address) = {
+   467	            let mut state = self.lock();
+   468	            state.prompt_error = None;
+   469	            state.last_agent_error = None;
+   470	            let first_prompt = state.blank && !state.first_prompt_pending_turn;
+   471	            if first_prompt {
+   472	                state.first_prompt_pending_turn = true;
+   473	            }
+   474	            (first_prompt, state.address.clone())
+   475	        };
+   476	        let request_id =
+   477	            request_id.unwrap_or_else(|| SessionRequestId::new(Uuid::new_v4().to_string()));
+   478	        let result = if address.is_none() {
+   479	            self.remote
+   480	                .session
+   481	                .prompt(
+   482	                    SessionPromptRequest {
+   483	                        request_id: request_id.clone(),
+   484	                        session_id: self.session_id.clone(),
+   485	                        mode,
+   486	                        content,
+   487	                        client_time_zone: Some(resolved_client_time_zone()),
+   488	                    },
+   489	                    signal,
+   490	                )
+   491	                .await
+   492	        } else if content
+   493	            .iter()
+   494	            .any(|part| matches!(part, PromptContentPart::File { .. }))
+   495	        {
+   496	            Err(RemoteFailure::new(
+   497	                "subagent/attachment-invalid",
+   498	                "subagent continuation does not accept files",
+   499	                serde_json::json!({ "reason": "SUBAGENT_FILE_UNSUPPORTED" }),
+   500	            ))
+   501	        } else {
+   502	            let address = address.expect("address checked");
+   503	            self.remote
+   504	                .subagents
+   505	                .prompt(
+   506	                    SubagentPromptRequest {
+   507	                        request_id: request_id.clone(),
+   508	                        child_session_id: address.child_session_id,
+   509	                        delivery: mode,
+   510	                        content,
+   511	                        client_time_zone: Some(resolved_client_time_zone()),
+   512	                    },
+   513	                    signal,
+   514	                )
+   515	                .await
+   516	                .map(|_| SessionPromptValue { accepted: true })
+   517	        };
+   518	
+   519	        match result {
+   520	            Ok(value) => {
+   521	                self.accept_prompt(Some(&request_id));
+   522	                Ok(value)
+   523	            }
+   524	            Err(error) => {
+   525	                {
+   526	                    let mut state = self.lock();
+   527	                    if first_prompt {
+   528	                        state.first_prompt_pending_turn = false;
+   529	                    }
+   530	                    state.prompt_error = Some(PromptError {
+   531	                        op: PromptOperation::Send,
+   532	                        error: error.clone(),
+   533	                    });
+   534	                }
+   535	                self.retire_failed_submission(&request_id);
+   536	                self.mark_dirty();
+   537	                Err(error)
+   538	            }
+   539	        }
+   540	    }
+   541	
+   542	    /// Apply Host acceptance of one prompt receipt or inbox row.
+   543	    fn accept_prompt(&self, request_id: Option<&SessionRequestId>) {
+   544	        let mut accept_callback = None;
+   545	        {
+   600	            .update_queue(SessionUpdateQueueRequest {
+   601	                session_id: self.session_id.clone(),
+   602	                item_id,
+   603	                action,
+   604	            })
+   605	            .await
+   606	    }
+   607	
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+   634	
+   635	    /// Rename and settle the title projection under higher-seq-wins.
+   636	    pub async fn rename(&self, title: impl Into<String>) -> RemoteResult<SessionRenameValue> {
+   637	        let value = self
+   638	            .remote
+### rust/crates/api/session-controller/src/units/u003/wire.rs exact a70f872
+   110	        Self::new(
+   111	            "gateway/bad-request",
+   112	            message,
+   113	            Value::Object(Default::default()),
+   114	        )
+   115	    }
+   116	
+   117	    pub fn cancelled(message: impl Into<String>) -> Self {
+   118	        Self::new(
+   119	            "gateway/cancelled",
+   120	            message,
+   121	            Value::Object(Default::default()),
+   122	        )
+   123	    }
+   124	}
+   125	
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+   131	
+   132	impl std::error::Error for RemoteFailure {}
+   133	
+   134	/// Rust-native form of TypeScript's `RemoteResult<T>` union.
+   135	pub type RemoteResult<T> = Result<T, RemoteFailure>;
+   136	
+   137	/// Image media types accepted by the prompt endpoint.  Additional values are
+   138	/// preserved because attachment providers own the exact closed set.
+   139	pub type ImageMediaType = String;
+   140	
+### rust/apps/dsh-gpui/src/main.rs exact a70f872: cancel failure
+ 13765	                    this.composer_claim = None;
+ 13766	                }
+ 13767	                cx.notify();
+ 13768	            });
+ 13769	        })
+ 13770	        .detach();
+ 13771	    }
+ 13772	
+ 13773	    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+ 13774	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13775	            stop_trace("cancel dropped: no installed session");
+ 13776	            return;
+ 13777	        };
+ 13778	        if !self.runtime.read(cx).owns_session_generation(generation) {
+ 13779	            stop_trace(format!(
+ 13780	                "cancel dropped: stale generation={generation} current={}",
+ 13781	                self.runtime.read(cx).session_generation
+ 13782	            ));
+ 13783	            return;
+ 13784	        }
+ 13785	        stop_trace(format!("invoking session.cancel generation={generation}"));
+ 13786	        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+ 13787	        self.runtime_handle.spawn(async move {
+ 13788	            let _ = done_tx.send(session.cancel().await);
+ 13789	        });
+ 13790	        let runtime_entity = self.runtime.clone();
+ 13791	        cx.spawn(async move |_, cx| {
+ 13792	            let outcome = done_rx.await;
+ 13793	            let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13794	                if !runtime.owns_session_generation(generation) {
+ 13795	                    return;
+ 13796	                }
+ 13797	                let failure = match outcome {
+ 13798	                    Ok(Ok(value)) if value.accepted => None,
+ 13799	                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+ 13800	                    Ok(Err(error)) => Some(error.to_string()),
+ 13801	                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+ 13802	                };
+ 13803	                if let Some(failure) = failure {
+ 13804	                    stop_trace(format!("session.cancel failed: {failure}"));
+ 13805	                    runtime.error = Some(failure);
+ 13806	                    cx.notify();
+ 13807	                } else {
+ 13808	                    stop_trace("session.cancel accepted");
+ 13809	                }
+ 13810	            });
+ 13811	        })
+ 13812	        .detach();
+ 13813	    }
+ 13814	
+ 13815	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+### rust/apps/dsh-gpui/src/main.rs exact a70f872: composer facts
+ 19180	            history_open: open_state == Some(api::OpenState::Open),
+ 19181	            submission_pending: pending_submissions,
+ 19182	            subagent: subagent.is_some(),
+ 19183	            continuable_subagent,
+ 19184	            plan_active,
+ 19185	            has_goal,
+ 19186	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19187	            enter_claimed: (slash_trigger_open
+ 19188	                && !self.command_menu_candidates.borrow().is_empty()
+ 19189	                && self.command_menu_highlight < self.command_menu_candidates.borrow().len())
+ 19190	                || self.reference_menu.borrow().as_ref().is_some_and(|menu| {
+ 19191	                    !menu.loading
+ 19192	                        && !menu.rows.is_empty()
+ 19193	                        && self.reference_menu_highlight < menu.rows.len()
+ 19194	                }),
+ 19195	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19196	            workspace_trigger_available: true,
+ 19197	            workspace_picker_open: self.workspace_picker_open,
+ 19198	            prompt_denied: false,
+ 19199	            cancel_denied: false,
+ 19200	            upload_denied: self.composer_upload_denied,
+ 19201	            file_intake_available: session_present && self.composer_controller.is_some(),
+ 19202	            uploads_pending,
+ 19203	            uploads_held_text: uploads_held_text.into(),
+ 19204	            notice: None,
+ 19205	            toast: None,
+ 19206	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19207	            session_present,
+ 19208	            column_width: column,
+ 19209	            user_width: None,
+ 19210	            activity_expanded: false,
+ 19211	            context_pressure: projections.context_pressure,
+ 19212	            context_breakdown: projections.context_breakdown,
+ 19213	        };
+ 19214	        let composer_decision = derive_input_bar(&facts);
+ 19215	        if composer_decision.editable {
+### rust/apps/dsh-gpui/src/main.rs exact a70f872: transcript error routing
+ 20090	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20091	                } else {
+ 20092	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 20093	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20094	                };
+ 20095	                compaction_bindings.push(Some(CompactionRowBinding {
+ 20096	                    available,
+ 20097	                    interaction,
+ 20098	                    open,
+ 20099	                }));
+ 20100	            }
+ 20101	            if let Some(error) = runtime_error {
+ 20102	                transcript_rows.push(Row::Error {
+ 20103	                    seq: 0,
+ 20104	                    text: error,
+ 20105	                });
+ 20106	                compaction_bindings.push(None);
+ 20107	            }
+ 20108	            let workflow_rows: Vec<_> = workflow_nodes
+ 20109	                .iter()
+ 20110	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 20111	                .collect();
+ 20112	            let chat_row_count = transcript_rows.len();
+ 20113	            let workflow_row_count = workflow_rows.len();
+ 20114	            // The session-level running indicator is already the final
+ 20115	            // transcript row above, so it participates in tail retention and
+### rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs exact a70f872
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use std::sync::Arc;
+     9	
+    10	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+    11	use crate::units::u117a::l10n;
+    12	
+    13	/// Operation whose failure the Session retained.
+    14	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    15	pub enum PromptOperation {
+    16	    Send,
+    17	    Stop,
+    18	}
+    19	
+    20	/// Neutral shape of the wire failure facts consumed by the composer.
+    21	#[derive(Clone, Debug, PartialEq, Eq)]
+    22	pub struct PromptErrorSurface {
+    23	    pub operation: PromptOperation,
+    24	    pub code: String,
+    25	    pub message: String,
+    26	    /// `details.reason` for session/subagent attachment-invalid failures.
+    27	    pub attachment_reason: Option<String>,
+    28	}
+    29	
+    30	impl PromptErrorSurface {
+    31	    pub fn send(
+    32	        code: impl Into<String>,
+    33	        message: impl Into<String>,
+    34	        attachment_reason: Option<String>,
+    35	    ) -> Self {
+    36	        Self {
+    37	            operation: PromptOperation::Send,
+    38	            code: code.into(),
+    39	            message: message.into(),
+    40	            attachment_reason,
+    41	        }
+    42	    }
+    43	
+    44	    pub fn stop(code: impl Into<String>, message: impl Into<String>) -> Self {
+    45	        Self {
+    46	            operation: PromptOperation::Stop,
+    47	            code: code.into(),
+    48	            message: message.into(),
+    49	            attachment_reason: None,
+    50	        }
+    51	    }
+    52	}
+    53	
+    54	/// Exact InputBar promptError toast text. Operation identity deliberately
+    55	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    56	/// for the caller.
+    57	pub fn prompt_error_text(
+    58	    language: &str,
+    59	    error: &PromptErrorSurface,
+    60	    limits: Option<ImageAttachmentLimits>,
+    61	) -> String {
+    62	    if error.code == "session/writer-held" {
+    63	        return l10n::t(language, "error.sessionInUse", &[]);
+    64	    }
+    65	    if matches!(
+    66	        error.code.as_str(),
+    67	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    68	    ) {
+    69	        return attachment_error_text(
+    70	            language,
+    71	            error.attachment_reason.as_deref().unwrap_or(""),
+    72	            limits,
+    73	        );
+    74	    }
+    75	    format!("{} ({})", error.message, error.code)
+    76	}
+    77	
+    78	/// One keyed toast publication. The sequence is part of component identity:
+    79	/// identical text published again must restart the toast's hold/fade lifecycle.
+    80	#[derive(Clone, Debug, PartialEq, Eq)]
+    81	pub struct PromptErrorToast {
+    82	    pub seq: u64,
+    83	    pub text: String,
+    84	}
+    85	
+    86	/// Prompt-error announcement machine mirroring the oracle's object-identity
+    87	/// effect. A retained `Arc` is the Rust object identity: observing the same
+    88	/// publication again is a no-op, while a new `Arc` with byte-identical failure
+    89	/// fields announces again. Dropping and recreating this machine is a composer
+    90	/// remount, so the still-unresolved failure intentionally announces once more.
+    91	#[derive(Default)]
+    92	pub struct PromptErrorToastMachine {
+    93	    seen: Option<Arc<PromptErrorSurface>>,
+    94	    next_seq: u64,
+    95	}
+    96	
+    97	impl PromptErrorToastMachine {
+    98	    pub fn new() -> Self {
+    99	        Self::default()
+   100	    }
+   101	
+   102	    /// Observe the session's current prompt-error object. `None` only clears
+   103	    /// future input; banners already published remain owned by the view until
+   104	    /// their ordinary dismissal, as in the React effect.
+   105	    pub fn observe(
+   106	        &mut self,
+   107	        error: Option<&Arc<PromptErrorSurface>>,
+   108	        language: &str,
+   109	        limits: Option<ImageAttachmentLimits>,
+   110	    ) -> Option<PromptErrorToast> {
+   111	        let error = error?;
+   112	        if self
+   113	            .seen
+   114	            .as_ref()
+   115	            .is_some_and(|seen| Arc::ptr_eq(seen, error))
+   116	        {
+   117	            return None;
+   118	        }
+   119	        self.seen = Some(error.clone());
+   120	        self.next_seq += 1;
+   121	        Some(PromptErrorToast {
+   122	            seq: self.next_seq,
+   123	            text: prompt_error_text(language, error, limits),
+   124	        })
+   125	    }
+   126	}
+   127	
+   128	#[cfg(test)]
+   129	mod tests {
+   130	    use super::*;
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs exact a70f872
+    75	    pub prompt_denied: bool,
+    76	    pub cancel_denied: bool,
+    77	    pub upload_denied: bool,
+    78	    /// Whether the owner has an add-files operation. The oracle includes
+    79	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    80	    /// not enough to accept files.
+    81	    pub file_intake_available: bool,
+    82	    pub uploads_pending: bool,
+    83	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    84	    pub uploads_held_text: SharedString,
+    85	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    86	    pub toast: Option<(SharedString, u64)>,
+    87	    pub owner_placeholder: Option<SharedString>,
+    88	    pub session_present: bool,
+    89	    pub column_width: f32,
+    90	    pub user_width: Option<f32>,
+    91	    pub activity_expanded: bool,
+    92	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    93	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    94	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    95	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+   860	                    .w_full()
+   861	                    .max_w(px(axis.composer_card_max_width))
+   862	                    .mb(px(6.0))
+   863	                    .px(px(8.0))
+   864	                    .py(px(4.0))
+   865	                    .rounded(px(radius::MD))
+   866	                    .bg(palette.alias_interactive_bg_hover)
+   867	                    .text_size(px(12.0))
+   868	                    .line_height(px(18.0))
+   869	                    .text_color(palette.alias_label_secondary)
+   870	                    .child(text.clone()),
+   871	            );
+   872	        }
+   873	
+   874	        if let Some((text, seq)) = &facts.toast {
+   875	            root = root.child(
+   876	                div()
+   877	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   878	                    .mb(px(6.0))
+   879	                    .flex()
+   880	                    .items_center()
+   881	                    .gap(px(6.0))
+   882	                    .px(px(10.0))
+   883	                    .py(px(5.0))
+   884	                    .rounded(px(radius::MD))
+   885	                    .bg(palette.alias_state_error_secondary)
+   886	                    .text_size(px(12.0))
+   887	                    .line_height(px(18.0))
+   888	                    .text_color(palette.alias_state_error_primary)
+   889	                    .child(icon("warning-outline").size(14.0))
+   890	                    .child(text.clone()),
+   891	            );
+   892	        }
+   893	
+   894	        let input_present = facts.live_input && facts.session_present;
+   895	        let overlay = if facts.session_present {
+   896	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   897	        } else {
+   898	            None
+   899	        };
+   900	        let accessory = self

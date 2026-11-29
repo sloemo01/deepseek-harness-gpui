@@ -1,0 +1,22 @@
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index f5565170b..979adc757 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -1868,16 +1868,17 @@ mod tests {
+         let mut router = dsh_host::rpc::RpcRouter::new(Arc::new(Admit));
+         let gateway = crate::desktop_remote::install_desktop_remote(
+             &mut router,
+             &root.join("backend"),
+             None,
+             None,
+             Some(registry),
+             Some(test_permission_facts(&composition, &project, &home).await),
++            None,
+         )
+         .await
+         .expect("desktop remote composition installs");
+         let state = Arc::new(dsh_host::HostState::new(router.with_gateway(gateway)));
+         for (endpoint, pointer, expected) in [
+             (
+                 "agentPresets/list",
+                 "presets",

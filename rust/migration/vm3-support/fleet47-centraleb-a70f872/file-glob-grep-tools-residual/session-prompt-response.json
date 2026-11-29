@@ -1,0 +1,44 @@
+{
+  "endpoint": "session/prompt",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "fleet47-globgrep-prompt-1",
+    "method": "session/prompt",
+    "payload": {
+      "args": {
+        "request": {
+          "requestId": "fleet47-globgrep-prompt-1",
+          "sessionId": "session-1f4ca7bc-b2af-4839-bf62-c1fa19c36c94",
+          "mode": "queue",
+          "content": [
+            {
+              "type": "text",
+              "text": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace, then use the grep tool exactly once now with pattern \"needle\" and include \"*.txt\" in the current workspace. Do not use any other tool. After those tool results, reply with only DONE."
+            }
+          ],
+          "clientTimeZone": "UTC"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T07:08:23.858494Z",
+  "finished_at": "2026-11-29T07:08:23.859068Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "109",
+    "date": "Sun, 29 Nov 2026 07:08:23 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"fleet47-globgrep-prompt-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "fleet47-globgrep-prompt-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

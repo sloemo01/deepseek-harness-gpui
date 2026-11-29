@@ -1,0 +1,91 @@
+    35	///
+    36	/// Registrations are retained for exactly the registry composition lifetime:
+    37	/// the oracle disposes tool registrations with the owning plugin fiber, but
+    38	/// the native runtime's shutdown already disposes every fiber before the
+    39	/// registry is dropped, so mirrored registrations never outlive the runtime
+    40	/// that serves them. Per-capture removal on plugin disposal remains a
+    41	/// documented interop gap; a disposed callback fails loud on invocation
+    42	/// instead of serving stale behavior.
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+    77	
+    78	struct MirrorToolInvocationHost {
+    79	    working_directory: Arc<WorkingDirectoryService>,
+    80	    agent: Arc<dyn AgentFacade>,
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    85	    async fn invoke_service(
+    86	        &self,
+    87	        service: &str,
+    88	        method: &str,
+    89	        args: Value,
+    90	    ) -> Result<Value, String> {
+    91	        if service != "workingDirectory" {
+    92	            return Err(format!("unsupported native service projection {service}"));
+    93	        }
+    94	        match method {
+    95	            "ensure" => self
+    96	                .working_directory
+    97	                .ensure(self.agent.clone(), None)
+    98	                .await
+    99	                .map(Value::String)
+   100	                .map_err(|error| error.message),
+   101	            "set" => {
+   102	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+   103	                    return Err("workingDirectory.set requires a string path".to_owned());
+   104	                };
+   105	                self.working_directory
+   106	                    .set(self.agent.clone(), path, None)
+   107	                    .await
+   108	                    .map(Value::String)
+   109	                    .map_err(|error| error.message)
+   110	            }
+   111	            _ => Err(format!(
+   112	                "unsupported workingDirectory method projection {method}"
+   113	            )),
+   114	        }
+   115	    }
+   116	}
+   117	
+   118	fn execute_error(message: String) -> HarnessError {
+   119	    HarnessError::named("HarnessError", message, "JS_TOOL_INVOCATION_FAILED")
+   120	}
+   121	
+   122	impl JsToolMirror for ToolRegistryMirror {
+   123	    fn mirror_tool(
+   124	        &self,
+   125	        capture: &JsToolCapture,

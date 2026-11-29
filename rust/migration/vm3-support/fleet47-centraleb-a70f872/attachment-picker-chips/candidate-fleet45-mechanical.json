@@ -1,0 +1,109 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_lines": 23210,
+      "identical_to_fleet45": false,
+      "sha256_candidate": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "sha256_fleet45": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f"
+    },
+    "rust/crates/client/ui-attachment/src/units/u146a/view.rs": {
+      "candidate_lines": 1449,
+      "identical_to_fleet45": true,
+      "sha256_candidate": "bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b",
+      "sha256_fleet45": "bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b"
+    },
+    "rust/crates/client/ui-conversation/src/units/u119a/service.rs": {
+      "candidate_lines": 1085,
+      "identical_to_fleet45": true,
+      "sha256_candidate": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b",
+      "sha256_fleet45": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b"
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "candidate_lines": 1672,
+      "identical_to_fleet45": true,
+      "sha256_candidate": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "sha256_fleet45": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1"
+    },
+    "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+      "candidate_lines": 726,
+      "identical_to_fleet45": true,
+      "sha256_candidate": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "sha256_fleet45": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+    }
+  },
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "focused_main_functions": {
+    "add_composer_draft_files": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "74b34e709d0d858ea68bea4fece66dc98629b8f380672148d13f255abc0d5a45",
+      "sha256_fleet45": "74b34e709d0d858ea68bea4fece66dc98629b8f380672148d13f255abc0d5a45"
+    },
+    "begin_text_submission": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "b118bfc9150ec74e6c3bcede49df5e81b31dd9fe123417bacf7b366febeca791",
+      "sha256_fleet45": "b118bfc9150ec74e6c3bcede49df5e81b31dd9fe123417bacf7b366febeca791"
+    },
+    "command_menu_overlay": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d",
+      "sha256_fleet45": "d1297f6902e3326522296ec78d11a4833fb4360c79cc59d409effd28316e183d"
+    },
+    "composer_prompt_parts": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "8c41165da66e57c6e9c9a31f602a602e9348b11172b5fffd1a7abd93e178580d",
+      "sha256_fleet45": "8c41165da66e57c6e9c9a31f602a602e9348b11172b5fffd1a7abd93e178580d"
+    },
+    "pick_composer_files": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "ad7a70d90ea0c1634b39641d88dbdb20d0c1ffc76d505aefa6a55f376d12fef7",
+      "sha256_fleet45": "ad7a70d90ea0c1634b39641d88dbdb20d0c1ffc76d505aefa6a55f376d12fef7"
+    },
+    "pump_composer_uploads": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "eed6c5e888e550b7b48a055fb2dcae463471216044f4edad6f8542e8f8abd91b",
+      "sha256_fleet45": "eed6c5e888e550b7b48a055fb2dcae463471216044f4edad6f8542e8f8abd91b"
+    },
+    "refresh_composer_access": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "18d1106bc71425acc61b84909bad5750f0c2f54b319b703b5ad3bc442dceb00d",
+      "sha256_fleet45": "18d1106bc71425acc61b84909bad5750f0c2f54b319b703b5ad3bc442dceb00d"
+    },
+    "remove_composer_attachment": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "bea6278a37ed617c2b6a4930eb3918f3eb2e5cdc06402a439eb467a7c9237779",
+      "sha256_fleet45": "bea6278a37ed617c2b6a4930eb3918f3eb2e5cdc06402a439eb467a7c9237779"
+    },
+    "retry_composer_upload": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "80391eb9baf14cfcc562236960959b82dfcee0e17c011a0795146635d5fc224c",
+      "sha256_fleet45": "80391eb9baf14cfcc562236960959b82dfcee0e17c011a0795146635d5fc224c"
+    },
+    "submit_composer_admission": {
+      "identical": true,
+      "present_candidate": true,
+      "present_fleet45": true,
+      "sha256_candidate": "88d8519a0c1168e810dfc927351f42c42e4daf993e365da3d7a86bb517bee919",
+      "sha256_fleet45": "88d8519a0c1168e810dfc927351f42c42e4daf993e365da3d7a86bb517bee919"
+    }
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

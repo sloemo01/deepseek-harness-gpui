@@ -1,0 +1,8 @@
+basic_probe_start=2026-11-29T04:49:39Z
+basic_probe_end=2026-11-29T04:49:42Z exit=0
+lifecycle_probe_start=2026-11-29T04:49:45Z
+lifecycle_probe_end=2026-11-29T04:49:49Z exit=0
+postrestart_probe_start=2026-11-29T04:50:02Z
+postrestart_probe_end=2026-11-29T04:50:02Z exit=0
+cleanup_start=2026-11-29T04:50:07Z
+cleanup_end_lock_released=2026-11-29T04:50:08Z

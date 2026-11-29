@@ -1,0 +1,991 @@
+{
+  "artifacts": [
+    {
+      "description": "machine-readable result",
+      "kind": "json",
+      "missing": true,
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/result.json"
+    },
+    {
+      "bytes": 15801,
+      "description": "human-readable defect evidence",
+      "kind": "markdown",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/evidence.md",
+      "sha256": "71887df65446cd189fb79956fd618f070029482d2ebefa8c12aee4f4cb2fc32b"
+    },
+    {
+      "bytes": 3359,
+      "description": "principal exact commands",
+      "kind": "log",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/commands.log",
+      "sha256": "f603fa9b8665b21283ed57b55083e4a462a0f8c75a930e25ad7640d3eaa01fbf"
+    },
+    {
+      "bytes": 1174,
+      "description": "manifest/binary verification",
+      "kind": "json",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/binary-verification.json",
+      "sha256": "034b395a58211c01e6ea24c677d65b561289e63d7347ba874526bc72950097f3"
+    },
+    {
+      "bytes": 9049,
+      "description": "fleet45 to fleet47 exact diff of key plugin files",
+      "kind": "diff",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/relevant-diff.txt",
+      "sha256": "05b43672f50b753b99d74020498d18818fb0884adb7968eee6795fa395e055f3"
+    },
+    {
+      "bytes": 1602,
+      "description": "sha256 drift by key file",
+      "kind": "text",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/file-drift.txt",
+      "sha256": "eb49489dac140e664067865a9e2569e84a52f9ec8b1e11b33b776476e998f5a4"
+    },
+    {
+      "bytes": 76999,
+      "description": "exact candidate numbered excerpts",
+      "kind": "source-excerpt",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/candidate-key-excerpts.txt",
+      "sha256": "5d53e853eaa5d62c6b224fe04f7701a7262caf32aec87c482daa4782e459e52c"
+    },
+    {
+      "bytes": 58167,
+      "description": "oracle numbered excerpts",
+      "kind": "source-excerpt",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/oracle-key-excerpts.txt",
+      "sha256": "623a2de71d2e3aee654c9bdc688585563ef1dd2e1f5201cbbe8d2f827183f5c8"
+    },
+    {
+      "bytes": 6534,
+      "description": "exact candidate key grep",
+      "kind": "grep",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/key-grep.txt",
+      "sha256": "76458a1b1c110766df27a0637c632dcb8963d003fe46a45d886b7966423bd2d1"
+    },
+    {
+      "bytes": 2317,
+      "description": "exact candidate composition/ledger grep",
+      "kind": "grep",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/composition-ledger-grep.txt",
+      "sha256": "b77f8be43eb83dd67991281f14f18d2b71e3f1d8d085ab13611b54bf2f8db9a6"
+    },
+    {
+      "bytes": 32350,
+      "description": "exact candidate market/dependency grep",
+      "kind": "grep",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/market-ledger-grep.txt",
+      "sha256": "2d1427e4e79d9ab073f4386c1ddb418c861ef0f0e50ddbe34c24a4a5529b8210"
+    },
+    {
+      "bytes": 3198,
+      "description": "exact candidate HMR grep",
+      "kind": "grep",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/hmr-grep.txt",
+      "sha256": "7e7662e5238c41f958a03c56a8a66c165a4c049ad1cc6a8cebc3b076564b8323"
+    },
+    {
+      "bytes": 13900,
+      "description": "GPUI composition excerpts",
+      "kind": "source-excerpt",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/gpui-plugin-manager-excerpts.txt",
+      "sha256": "6cbcfcafce5a4d029e20efe7e39ac8ee741d9bd71a1942586f8d686f03fe47a1"
+    },
+    {
+      "bytes": 2901,
+      "description": "runtime action timestamps",
+      "kind": "jsonl",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/runtime-actions.jsonl",
+      "sha256": "f8b9441dbe1de1b4906082aecbdfb5dc00d4f9e3d0b1da109d26828f593edac4"
+    },
+    {
+      "bytes": 0,
+      "description": "runtime probe stdout",
+      "kind": "log",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/runtime-probe.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "description": "runtime probe stderr",
+      "kind": "log",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/runtime-probe.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 72692,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/01-initial.png",
+      "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2"
+    },
+    {
+      "bytes": 64756,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/02-plugins-panel.png",
+      "sha256": "9c75585f2f6c28f5143532cd99eb1db60e60216bd03499c403c29e4020e51f88"
+    },
+    {
+      "bytes": 61,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/accessibility-window-elements.txt",
+      "sha256": "95965be9a774fa4de6744149b7fa78a5bd3dad11f8aac6a35086dc3728c9be6c"
+    },
+    {
+      "bytes": 211,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/before-package.json",
+      "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+    },
+    {
+      "bytes": 22,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/before-cordis.patch.yml",
+      "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+    },
+    {
+      "bytes": 211,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/after-open-package.json",
+      "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+    },
+    {
+      "bytes": 22,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/after-open-cordis.patch.yml",
+      "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+    },
+    {
+      "bytes": 211,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/final-package.json",
+      "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+    },
+    {
+      "bytes": 22,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/final-cordis.patch.yml",
+      "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+    },
+    {
+      "bytes": 0,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/gpui-stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 51,
+      "description": "runtime probe artifact",
+      "kind": "runtime-evidence",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/gpui-stderr.log",
+      "sha256": "8683cce8aa2cc782d455a76290eb2d0fb32bbdd712f52b76773bcbba911a69a1"
+    }
+  ],
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "changed_since_fleet45": {
+    "evidence": "relevant-diff.txt; file-drift.txt",
+    "summary": "manager.rs gained live Loader-backed inventory projection; other relevant implementation files are byte-identical or contain unrelated dependency additions. None of the 16 defects is closed."
+  },
+  "cleanup": {
+    "commits_or_prs_created": false,
+    "git_branch_switched": false,
+    "product_source_edited": false,
+    "temp_profile": "/tmp/dsh47-plugin-install-activate-residual removed by runtime probe when it completes"
+  },
+  "counts": {
+    "fixed": 0,
+    "new": 0,
+    "residual": 16,
+    "stale": 0
+  },
+  "defect_count": 16,
+  "defects": [
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-001",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "12-86",
+          "path": "rust/apps/dsh-gpui/Cargo.toml",
+          "ref": "no dsh-client-ui-plugin-market dependency",
+          "repo": "candidate"
+        },
+        {
+          "lines": "13-36;777-826",
+          "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+          "ref": "plugin-manager imports and hard-coded official cards only",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "31-60",
+          "path": "packages/client/ui-plugin-market/src/client/index.ts",
+          "ref": "ctx.slots.inject/plugins.tab discover registration and pluginMarket/pluginRegistryProbe remotes",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "grep -n dsh-client-ui-plugin-market exact-candidate -- rust/apps/dsh-gpui/Cargo.toml; grep -n PluginMarket exact-candidate -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/src/main.rs",
+      "severity": "critical",
+      "status": "open",
+      "summary": "Market crate exists in workspace but is not depended on or composed into the GPUI app, so plugins.tab cannot receive the oracle discover tab.",
+      "title": "Discover tab composition absent"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-002",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "207-216;1047-1050;1790",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "on_output left None; only installing phase; install-log constant only declaration",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1039-1046;1223-1258",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "progress and log forwarding",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "exact-candidate grep PLUGIN_MANAGER_INSTALL_LOG_EVENT; inspect operation_options and install_bundle",
+      "severity": "high",
+      "status": "open",
+      "summary": "Package operations support callbacks but production manager never wires one; UI/backend receive no stream or terminal oracle log payload.",
+      "title": "Install progress/log events absent"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-003",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1056;1276-1293",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "applying false and no assignment true; immediate cancellation return",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1104-1105;1135-1148",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "applying flag, post-exit cancellation settlement",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "exact-candidate grep applying and inspect cancel_install",
+      "severity": "high",
+      "status": "open",
+      "summary": "Cancellation state machine remains a flag flip; applying can never become true, so post-pnpm cancellation incorrectly remains cancelable.",
+      "title": "Cancellation cannot distinguish post-pnpm TooLate"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-004",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1136-1159",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "fallback dependencies.keys().last()",
+          "repo": "candidate"
+        },
+        {
+          "lines": "927-1034",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+          "ref": "exact target validation only conditional on caller expected",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1081-1090",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "infer target as sole before/after package delta",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "seed dependencies aaa-plugin and zzz-existing; install aaa-plugin by git/tarball without expected name and inspect resulting target",
+      "severity": "critical",
+      "status": "open",
+      "summary": "For registry/path specs without parsed names, install falls back to the last dependency key instead of the changed dependency, misrecording/misenabling targets.",
+      "title": "Git/tarball install target resolution wrong"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-005",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "771;805-870",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "continue drops transport errors; nonzero/malformed collapsed to NotFound; bundle key presence test",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "663-674;897-925",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "accurate attempts and network/not-found classification",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "probe a malformed/network-failing registry and compare listed attempts/classification",
+      "severity": "high",
+      "status": "open",
+      "summary": "Per-registry failures are not accurately retained/classified and missing bundle metadata detection is weaker than oracle.",
+      "title": "Registry inspection collapses transport outcomes"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-006",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1308-1355",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "presence/removable check then disable/pnpm remove only",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1156-1187",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "stop-profile/bundle-in-use guards and remove publication/reload",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "remove an in-use bundle through remote removal and compare operation outcome",
+      "severity": "critical",
+      "status": "open",
+      "summary": "Removal does not implement active-profile/bundle-in-use protections or oracle post-remove reload/publication semantics.",
+      "title": "Removal lifecycle misses guards and post-remove publication"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-007",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1407-1415;1487-1490;1516-1522",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "configured plan only; break then still Listed",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "679-724",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "registryFor(name, registry) and detail-refusal propagation",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "install from mirror then list versions; inject detail refusal and inspect result",
+      "severity": "high",
+      "status": "open",
+      "summary": "Updates can interrogate the wrong registry and a transport/detail failure becomes a truncated successful version list.",
+      "title": "listVersions ignores installed registry and truncates after detail failure"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-008",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1570-1639;1672-1695",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "shape validation then HMR remove before install",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "727-766;853-875",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "checkRegistryUpdate preflight",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "point update at registry/version satisfying ordering but failing bundle existence/compatibility",
+      "severity": "critical",
+      "status": "open",
+      "summary": "A newer but nonexistent/non-bundle/incompatible registry version can remove the working installed bundle before failure.",
+      "title": "Registry update mutates before existence/bundle/compatibility precheck"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-009",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "1534-1745;1792",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "no update-state emissions; constant declaration only",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "746-807",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "checking/installing/removing/enabling states and recovery",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "exact-candidate grep PLUGIN_MANAGER_UPDATE_STATE_EVENT and exercise a registry/git update failure",
+      "severity": "critical",
+      "status": "open",
+      "summary": "No oracle update-state stream, Git reachability precheck, enable-failure cleanup, or previous-registry restore behavior exists.",
+      "title": "Update progress/recovery semantics absent"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PIM-010",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "52-75",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs",
+          "ref": "helper exists",
+          "repo": "candidate"
+        },
+        {
+          "lines": "1093-1100",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "install proceeds directly to pnpm; no helper use",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1000-1046",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "transport check before pnpm and failedAt spec-host",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "exact-candidate grep choose_git_transport_with",
+      "severity": "high",
+      "status": "open",
+      "summary": "The helper implementation is dead in production; unreachable spec hosts are not classified before pnpm.",
+      "title": "Git spec-host preflight unreachable"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D1",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "262-265",
+          "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+          "ref": "legacy HMR admission pending native factory",
+          "repo": "candidate"
+        },
+        {
+          "lines": "248-270;2169-2184",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "requires concrete native Hmr service or validates startup-only rows",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "27-30",
+          "path": "packages/bundle/base/cordis.patch.yml",
+          "ref": "HMR composition",
+          "repo": "oracle"
+        },
+        {
+          "lines": "1357-1366",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "hmr.reconcileProfile",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "toggle an HMR-eligible plugin in a product profile and observe restart-needed/no live activation",
+      "severity": "high",
+      "status": "open",
+      "summary": "No native HMR factory is composed; legacy JS HMR cannot satisfy the Rust concrete service even if admitted.",
+      "title": "Live HMR activation not composed/usable"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D2",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "997-1015",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "write/reload then success return without reread",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "937-946",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "post-write reread and overridden result",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "layer an enabled override above profile patch, toggle row under HMR, inspect result/effective state",
+      "severity": "high",
+      "status": "open",
+      "summary": "Higher-priority composition can mask a patch write while the API reports success rather than overridden.",
+      "title": "Row enable result never reports overridden"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D3",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "876-963",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "no read-only/management gate in set_bundle_enabled",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1291-1293;1308-1317",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "management plugin/owner protection",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "call set_bundle_enabled(false) for a management bundle",
+      "severity": "high",
+      "status": "open",
+      "summary": "Remote enablement writes can remove the bundle containing plugin-manager/HMR despite UI display-only read-only metadata.",
+      "title": "Management bundle protection can be bypassed"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D4",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "895-947",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "manifest/patch presence only, then write_profile_bundles",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1278-1289",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "platform/compatibility/composed-row validation before write",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "attempt to enable a bundle with incompatible metadata or missing composed row",
+      "severity": "high",
+      "status": "open",
+      "summary": "An incompatible or row-invalid bundle can be durably selected before discovery of invalid composition.",
+      "title": "Bundle enable writes persist before semantic validation"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D5",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "485;777-826;1406-1510",
+          "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+          "ref": "default ledger then hard-coded items and render matches",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "52-88",
+          "path": "packages/client/ui-plugin-manager/src/client/config-ledger.ts",
+          "ref": "generic bundle/row/settings ledger population",
+          "repo": "oracle"
+        },
+        {
+          "lines": "725-731;848-854",
+          "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+          "ref": "rendered ledger entries",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "enable a plugin with contributed config and inspect Plugins configuration section",
+      "severity": "high",
+      "status": "open",
+      "summary": "Contributed plugin configuration surfaces are not populated into or rendered by the GPUI ledger.",
+      "title": "Plugin-contributed settings/config ledger not visible"
+    },
+    {
+      "classificationReason": "implementation evidence at exact fleet47 commit still exhibits the same semantic gap; no product-source repair landed",
+      "defectId": "PAM-D6",
+      "fleet45_overlap": "residual",
+      "implementation": [
+        {
+          "lines": "248-270",
+          "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+          "ref": "no-HMR branch validates composition only; no package refresh",
+          "repo": "candidate"
+        }
+      ],
+      "oracle": [
+        {
+          "lines": "1326-1349",
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "ref": "refreshPackages/publishAndReload in no-HMR flow",
+          "repo": "oracle"
+        }
+      ],
+      "reproduction": "install or enable in a no-HMR profile and inspect loader/package resolution before restart",
+      "severity": "medium",
+      "status": "open",
+      "summary": "After install/enable in startup-only mode, package resolution is not republished before restart-required reporting.",
+      "title": "Startup-only package resolution is not republished"
+    }
+  ],
+  "fleet45_baseline_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/plugin-install-activate-residual",
+  "lane": "plugin-install-activate-residual",
+  "manifest": {
+    "binary_sha256": {
+      "dsh": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+      "dsh-gpui": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d"
+    },
+    "built_at": "2026-11-29T06:54:46.166035+00:00",
+    "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "path": "/Users/devin/dsh-fleet47-runtime/build-manifest.json"
+  },
+  "notes": [
+    "Static row/bundle write paths are present, but truthful activation and runtime relaunch persistence are not proven.",
+    "Fleet45 conclusions were mechanically revalidated against exact candidate source, not copied blindly."
+  ],
+  "oracle": {
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "same_as_fleet45": true
+  },
+  "pass_fail_matrix": [
+    {
+      "classification": "residual",
+      "defect": "PIM-001",
+      "result": "fail",
+      "surface": "Discover tab composition absent"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-002",
+      "result": "fail",
+      "surface": "Install progress/log events absent"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-003",
+      "result": "fail",
+      "surface": "Cancellation cannot distinguish post-pnpm TooLate"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-004",
+      "result": "fail",
+      "surface": "Git/tarball install target resolution wrong"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-005",
+      "result": "fail",
+      "surface": "Registry inspection collapses transport outcomes"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-006",
+      "result": "fail",
+      "surface": "Removal lifecycle misses guards and post-remove publication"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-007",
+      "result": "fail",
+      "surface": "listVersions ignores installed registry and truncates after detail failure"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-008",
+      "result": "fail",
+      "surface": "Registry update mutates before existence/bundle/compatibility precheck"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-009",
+      "result": "fail",
+      "surface": "Update progress/recovery semantics absent"
+    },
+    {
+      "classification": "residual",
+      "defect": "PIM-010",
+      "result": "fail",
+      "surface": "Git spec-host preflight unreachable"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D1",
+      "result": "fail",
+      "surface": "Live HMR activation not composed/usable"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D2",
+      "result": "fail",
+      "surface": "Row enable result never reports overridden"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D3",
+      "result": "fail",
+      "surface": "Management bundle protection can be bypassed"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D4",
+      "result": "fail",
+      "surface": "Bundle enable writes persist before semantic validation"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D5",
+      "result": "fail",
+      "surface": "Plugin-contributed settings/config ledger not visible"
+    },
+    {
+      "classification": "residual",
+      "defect": "PAM-D6",
+      "result": "fail",
+      "surface": "Startup-only package resolution is not republished"
+    },
+    {
+      "evidence": "binary-verification.json",
+      "result": "pass",
+      "surface": "runtime manifest candidate and sha256 freshness"
+    },
+    {
+      "evidence": "relevant-diff.txt and file-drift.txt",
+      "result": "pass",
+      "surface": "fleet45 mechanical drift comparison"
+    },
+    {
+      "note": "manager.rs 943-947 writes selection; runtime relaunch persistence not established",
+      "result": "static-pass",
+      "surface": "bundle selection durable write path"
+    },
+    {
+      "note": "manager.rs 997-1015 and patch.rs 347-439 write atomically; runtime relaunch persistence not established",
+      "result": "static-pass",
+      "surface": "row enablement durable patch write path"
+    }
+  ],
+  "runtime": {
+    "actions_tail": [
+      {
+        "action": "binary_verified",
+        "built_at": "2026-11-29T06:54:46.166035+00:00",
+        "utc": "2026-11-29T07:04:43.570835Z"
+      },
+      {
+        "action": "lock_acquired",
+        "pid": 61816,
+        "utc": "2026-11-29T07:07:40.750233Z"
+      },
+      {
+        "action": "profile_evidence",
+        "files": {
+          "cordis.patch.yml": {
+            "bytes": 22,
+            "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+          },
+          "desktop-backend/settings.json": {
+            "bytes": 214,
+            "sha256": "3ebfb254f83e496c6eba021071389e9d9916f31ddc98a8e21f1d469882de149a"
+          },
+          "package.json": {
+            "bytes": 211,
+            "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+          }
+        },
+        "tag": "before",
+        "utc": "2026-11-29T07:07:40.751418Z"
+      },
+      {
+        "action": "launch",
+        "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+        "cwd": "/Users/devin/dsh41-integrated-build",
+        "launch_utc": "2026-11-29T07:07:40.751506Z",
+        "utc": "2026-11-29T07:07:40.751530Z"
+      },
+      {
+        "action": "launched",
+        "pid": 8899,
+        "utc": "2026-11-29T07:07:40.753509Z"
+      },
+      {
+        "action": "backend_ready_wait",
+        "ready": true,
+        "returncode": null,
+        "utc": "2026-11-29T07:07:55.870072Z"
+      },
+      {
+        "action": "screenshot",
+        "bytes": 72692,
+        "file": "01-initial.png",
+        "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+        "utc": "2026-11-29T07:08:03.390805Z",
+        "window": [
+          160,
+          190,
+          1280,
+          820
+        ],
+        "window_id": "741"
+      },
+      {
+        "action": "click",
+        "label": "sidebar-plugins",
+        "relative": [
+          60,
+          157
+        ],
+        "utc": "2026-11-29T07:08:03.985563Z",
+        "x": 220,
+        "y": 347
+      },
+      {
+        "action": "screenshot",
+        "bytes": 64756,
+        "file": "02-plugins-panel.png",
+        "sha256": "9c75585f2f6c28f5143532cd99eb1db60e60216bd03499c403c29e4020e51f88",
+        "utc": "2026-11-29T07:08:09.021165Z",
+        "window": [
+          160,
+          190,
+          1280,
+          820
+        ],
+        "window_id": "741"
+      },
+      {
+        "action": "profile_evidence",
+        "files": {
+          "cordis.patch.yml": {
+            "bytes": 22,
+            "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+          },
+          "desktop-backend/settings.json": {
+            "bytes": 1405,
+            "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"
+          },
+          "package.json": {
+            "bytes": 211,
+            "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+          }
+        },
+        "tag": "after-open",
+        "utc": "2026-11-29T07:08:09.022561Z"
+      },
+      {
+        "action": "accessibility_dump",
+        "returncode": 0,
+        "stderr": "",
+        "stdout_bytes": 44,
+        "utc": "2026-11-29T07:08:09.529252Z"
+      },
+      {
+        "action": "runtime_probe_complete",
+        "utc": "2026-11-29T07:08:09.529342Z"
+      },
+      {
+        "action": "kill_tree",
+        "pids": [
+          8917,
+          12890,
+          8899
+        ],
+        "utc": "2026-11-29T07:08:09.541742Z"
+      },
+      {
+        "action": "profile_evidence",
+        "files": {
+          "cordis.patch.yml": {
+            "bytes": 22,
+            "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+          },
+          "desktop-backend/settings.json": {
+            "bytes": 1405,
+            "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"
+          },
+          "package.json": {
+            "bytes": 211,
+            "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+          }
+        },
+        "tag": "final",
+        "utc": "2026-11-29T07:08:10.548312Z"
+      },
+      {
+        "action": "lock_release",
+        "pid": 61816,
+        "utc": "2026-11-29T07:08:10.548414Z"
+      }
+    ],
+    "launched": true,
+    "lock_policy": "atomic mkdir /tmp/dsh47-runtime-lock; owner file contains lane and pid; never removed another lane owner",
+    "screenshots": [
+      {
+        "action": "screenshot",
+        "bytes": 72692,
+        "file": "01-initial.png",
+        "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+        "utc": "2026-11-29T07:08:03.390805Z",
+        "window": [
+          160,
+          190,
+          1280,
+          820
+        ],
+        "window_id": "741"
+      },
+      {
+        "action": "screenshot",
+        "bytes": 64756,
+        "file": "02-plugins-panel.png",
+        "sha256": "9c75585f2f6c28f5143532cd99eb1db60e60216bd03499c403c29e4020e51f88",
+        "utc": "2026-11-29T07:08:09.021165Z",
+        "window": [
+          160,
+          190,
+          1280,
+          820
+        ],
+        "window_id": "741"
+      }
+    ],
+    "status": "runtime-probe-launched"
+  },
+  "status": "fail",
+  "verdict": "fail_static_oracle_contract"
+}

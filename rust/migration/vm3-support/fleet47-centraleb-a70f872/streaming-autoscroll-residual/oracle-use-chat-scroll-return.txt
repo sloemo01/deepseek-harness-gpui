@@ -1,0 +1,10 @@
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])
+   198	
+   199	  return {
+   200	    listRef, columnRef, ...state, busyTurn, motion: viewport.motion,
+   201	    navigateToTurn: navigation.navigateToTurn,
+   202	    loadEarlier: navigation.loadEarlier,

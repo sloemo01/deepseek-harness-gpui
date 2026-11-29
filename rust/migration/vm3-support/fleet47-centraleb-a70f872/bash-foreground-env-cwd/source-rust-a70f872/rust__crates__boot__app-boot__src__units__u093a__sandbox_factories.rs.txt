@@ -1,0 +1,348 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+
+--- lines 90-98 ---
+    90	#[derive(Debug, Default, Deserialize)]
+    91	#[serde(rename_all = "camelCase")]
+    92	struct ShellRowConfig {
+    93	    cwd: Option<String>,
+    94	    timeout_ms: Option<f64>,
+    95	    max_timeout_ms: Option<f64>,
+    96	    max_output_bytes: Option<usize>,
+    97	    grace_ms: Option<f64>,
+    98	}
+
+--- lines 590-605 ---
+   590	            .ok_or_else(|| anyhow!("bash-sandbox: missing required service sandbox"))?;
+   591	        let policy_service = ctx
+   592	            .get::<SandboxPolicyService>("sandboxPolicy")
+   593	            .ok_or_else(|| anyhow!("bash-sandbox: missing required service sandboxPolicy"))?;
+   594	        let default_policy = bash_execution_policy(
+   595	            &policy_service
+   596	                .resolve(None, None)
+   597	                .map_err(dsh_prelude::anyhow::Error::msg)?,
+   598	        );
+   599	        let executor = SandboxBashExecutor::with_async_provider(
+   600	            config.clone(),
+   601	            default_policy,
+   602	            Arc::new(BashLocalSandboxAdapter { provider: sandbox }),
+   603	            subprocess,
+   604	        );
+   605	        ctx.provide("shell", Arc::new(ComposedShell::Bash(Arc::new(executor))))?;
+
+--- lines 692-703 ---
+   692	    registry.register_default(
+   693	        "@deepseek-ai/dsh-tool-bash",
+   694	        Arc::new(ShellToolFactory {
+   695	            kind: ShellToolKind::Bash,
+   696	            required: [
+   697	                "tools".into(),
+   698	                "shell".into(),
+   699	                "systemPrompt".into(),
+   700	                "shellEnv".into(),
+   701	                "sandboxPolicy".into(),
+   702	            ],
+   703	        }),
+
+--- lines 755-825 ---
+   755	        "type": "object",
+   756	        "additionalProperties": false,
+   757	        "required": ["description", "command"],
+   758	        "properties": {
+   759	            "description": {
+   760	                "type": "string",
+   761	                "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+   762	            },
+   763	            "command": {
+   764	                "type": "string",
+   765	                "description": format!("The {command_name} command to execute.")
+   766	            },
+   767	            "timeoutMs": {
+   768	                "type": "number",
+   769	                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+   770	            },
+   771	            "workdir": {
+   772	                "type": "string",
+   773	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+   774	            },
+   775	            "run_in_background": {
+   776	                "type": "boolean",
+   777	                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+   778	            },
+   779	            "sandbox_permissions": {
+   780	                "type": "string",
+   781	                "enum": ["workspace-write", "danger-full-access"],
+   782	                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+   783	            },
+   784	            "justification": {
+   785	                "type": "string",
+   786	                "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+   787	            }
+   788	        }
+   789	    })
+   790	    .as_object()
+   791	    .expect("shell parameters object")
+   792	    .clone()
+   793	}
+   794	
+   795	fn stream_schema() -> Value {
+   796	    json!({
+   797	        "type": "object",
+   798	        "additionalProperties": false,
+   799	        "required": ["text", "truncated"],
+   800	        "properties": {
+   801	            "text": { "type": "string" },
+   802	            "truncated": { "type": "boolean" },
+   803	            "spillPath": { "type": "string" }
+   804	        }
+   805	    })
+   806	}
+   807	
+   808	fn shell_output_schema() -> Value {
+   809	    let foreground = json!({
+   810	        "type": "object",
+   811	        "additionalProperties": false,
+   812	        "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+   813	        "properties": {
+   814	            "kind": { "type": "string", "const": "foreground" },
+   815	            "cwd": { "type": "string" },
+   816	            "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+   817	            "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+   818	            "timedOut": { "type": "boolean" },
+   819	            "aborted": { "type": "boolean" },
+   820	            "stopped": { "type": "string" },
+   821	            "timeoutMs": { "type": "number" },
+   822	            "stdout": stream_schema(),
+   823	            "stderr": stream_schema(),
+   824	            "sandbox": {
+   825	                "type": "object",
+
+--- lines 892-940 ---
+   892	#[derive(Debug)]
+   893	struct NormalizedShellResult {
+   894	    cwd: PathBuf,
+   895	    exit_code: Option<i32>,
+   896	    signal: Option<String>,
+   897	    timed_out: bool,
+   898	    aborted: bool,
+   899	    timeout_ms: u64,
+   900	    stdout_text: String,
+   901	    stdout_truncated: bool,
+   902	    stdout_spill: Option<PathBuf>,
+   903	    stderr_text: String,
+   904	    stderr_truncated: bool,
+   905	    stderr_spill: Option<PathBuf>,
+   906	    sandbox_mode: Option<SandboxMode>,
+   907	    sandbox_denied: bool,
+   908	    sandbox_enforcement: Option<dsh_sandbox_sandbox::units::u110b::Enforcement>,
+   909	    sandbox_runner_failed: bool,
+   910	}
+   911	
+   912	impl NormalizedShellResult {
+   913	    fn from_bash(cwd: PathBuf, result: BashRunResult) -> Self {
+   914	        Self {
+   915	            cwd,
+   916	            exit_code: result.exit_code,
+   917	            signal: result.signal.map(signal_name),
+   918	            timed_out: result.timed_out,
+   919	            aborted: result.aborted,
+   920	            timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
+   921	            stdout_text: result.stdout.text,
+   922	            stdout_truncated: result.stdout.truncated,
+   923	            stdout_spill: None,
+   924	            stderr_text: result.stderr.text,
+   925	            stderr_truncated: result.stderr.truncated,
+   926	            stderr_spill: None,
+   927	            sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
+   928	            sandbox_denied: result
+   929	                .sandbox
+   930	                .as_ref()
+   931	                .is_some_and(|sandbox| sandbox.denied),
+   932	            sandbox_enforcement: result
+   933	                .sandbox
+   934	                .as_ref()
+   935	                .and_then(|sandbox| sandbox.enforcement),
+   936	            sandbox_runner_failed: result
+   937	                .sandbox
+   938	                .as_ref()
+   939	                .is_some_and(|sandbox| sandbox.runner_failed),
+   940	        }
+
+--- lines 994-1040 ---
+   994	    fn to_value(&self) -> Value {
+   995	        let mut value = json!({
+   996	            "kind": "foreground",
+   997	            "cwd": self.cwd.to_string_lossy(),
+   998	            "exitCode": self.exit_code,
+   999	            "signal": self.signal,
+  1000	            "timedOut": self.timed_out,
+  1001	            "aborted": self.aborted,
+  1002	            "timeoutMs": self.timeout_ms,
+  1003	            "stdout": Self::stream(&self.stdout_text, self.stdout_truncated, self.stdout_spill.as_ref()),
+  1004	            "stderr": Self::stream(&self.stderr_text, self.stderr_truncated, self.stderr_spill.as_ref()),
+  1005	        });
+  1006	        if let Some(mode) = self.sandbox_mode {
+  1007	            let mut sandbox = json!({ "mode": mode.as_str(), "denied": self.sandbox_denied });
+  1008	            if let Some(enforcement) = self.sandbox_enforcement {
+  1009	                sandbox["enforcement"] = json!(match enforcement {
+  1010	                    dsh_sandbox_sandbox::units::u110b::Enforcement::Full => "full",
+  1011	                    dsh_sandbox_sandbox::units::u110b::Enforcement::Partial => "partial",
+  1012	                });
+  1013	            }
+  1014	            if self.sandbox_runner_failed {
+  1015	                sandbox["runnerFailed"] = json!(true);
+  1016	            }
+  1017	            value["sandbox"] = sandbox;
+  1018	        }
+  1019	        value
+  1020	    }
+  1021	}
+  1022	
+  1023	fn rendered_stream(stream: Option<&Value>) -> String {
+  1024	    let Some(stream) = stream else {
+  1025	        return String::new();
+  1026	    };
+  1027	    let text = stream
+  1028	        .get("text")
+  1029	        .and_then(Value::as_str)
+  1030	        .unwrap_or_default();
+  1031	    if stream.get("truncated").and_then(Value::as_bool) != Some(true) {
+  1032	        return text.to_owned();
+  1033	    }
+  1034	    let spill = stream
+  1035	        .get("spillPath")
+  1036	        .and_then(Value::as_str)
+  1037	        .unwrap_or("(unavailable)");
+  1038	    format!("{text}\n[output truncated; full output: {spill}]")
+  1039	}
+  1040	
+
+--- lines 1123-1145 ---
+  1123	            "[timed out after {}ms]",
+  1124	            value
+  1125	                .get("timeoutMs")
+  1126	                .and_then(Value::as_f64)
+  1127	                .unwrap_or_default()
+  1128	        ));
+  1129	    }
+  1130	    if let Some(stopped) = value.get("stopped").and_then(Value::as_str) {
+  1131	        markers.push(format!("[stopped: {stopped}]"));
+  1132	    }
+  1133	    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+  1134	        markers.push(format!("[killed by signal: {signal}]"));
+  1135	    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+  1136	        markers.push(format!(
+  1137	            "[exit code: {}]",
+  1138	            value
+  1139	                .get("exitCode")
+  1140	                .and_then(Value::as_i64)
+  1141	                .unwrap_or_default()
+  1142	        ));
+  1143	    }
+  1144	    if markers.is_empty() {
+  1145	        return body;
+
+--- lines 1322-1335 ---
+  1322	fn resolve_tool_workdir(args: &Value, fallback: &Path) -> Result<PathBuf, HarnessError> {
+  1323	    let workdir = args.get("workdir").and_then(Value::as_str);
+  1324	    match workdir {
+  1325	        None => Ok(fallback.to_path_buf()),
+  1326	        Some(path) => {
+  1327	            let path = PathBuf::from(path);
+  1328	            if path.is_absolute() {
+  1329	                Ok(path)
+  1330	            } else {
+  1331	                Ok(fallback.join(path))
+  1332	            }
+  1333	        }
+  1334	    }
+  1335	}
+
+--- lines 1337-1368 ---
+  1337	#[derive(Debug, Clone, Copy)]
+  1338	struct ShellToolConfig {
+  1339	    enable_run_in_background: bool,
+  1340	    promote_on_timeout: bool,
+  1341	}
+  1342	
+  1343	impl Default for ShellToolConfig {
+  1344	    fn default() -> Self {
+  1345	        Self {
+  1346	            enable_run_in_background: true,
+  1347	            promote_on_timeout: true,
+  1348	        }
+  1349	    }
+  1350	}
+  1351	
+  1352	#[derive(Debug, serde::Deserialize)]
+  1353	#[serde(rename_all = "camelCase")]
+  1354	struct ShellToolConfigRow {
+  1355	    enable_run_in_background: Option<bool>,
+  1356	    promote_on_timeout: Option<bool>,
+  1357	}
+  1358	
+  1359	fn parse_shell_tool_config(value: Value) -> Result<ShellToolConfig> {
+  1360	    if value.is_null() {
+  1361	        return Ok(ShellToolConfig::default());
+  1362	    }
+  1363	    let row: ShellToolConfigRow = serde_json::from_value(value)?;
+  1364	    let enable = row.enable_run_in_background.unwrap_or(true);
+  1365	    Ok(ShellToolConfig {
+  1366	        enable_run_in_background: enable,
+  1367	        promote_on_timeout: row.promote_on_timeout.unwrap_or(true) && enable,
+  1368	    })
+
+--- lines 1932-1946 ---
+  1932	    let session_cwd = exec
+  1933	        .agent
+  1934	        .as_ref()
+  1935	        .and_then(|agent| agent.header().cwd.clone())
+  1936	        .map(PathBuf::from)
+  1937	        .unwrap_or_else(|| policy.workspace_root.clone());
+  1938	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+  1939	    let facts = shell_env::ExecutionFacts {
+  1940	        session_id: policy.session_id.as_deref(),
+  1941	        profile: None,
+  1942	        node_executable: None,
+  1943	    };
+  1944	    let managed_env = shell_env
+  1945	        .collect(&facts)
+  1946	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+
+--- lines 1999-2034 ---
+  1999	            let promote = tool_config.promote_on_timeout && jobs.is_some();
+  2000	            if promote {
+  2001	                let request = BashExecRequest {
+  2002	                    command: command.clone(),
+  2003	                    workdir: Some(cwd.clone()),
+  2004	                    timeout,
+  2005	                    on_expiry: ExpiryPolicy::None,
+  2006	                    cancellation: cancellation.clone(),
+  2007	                    dsh_env: managed_env.clone(),
+  2008	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+  2009	                    ..Default::default()
+  2010	                };
+  2011	                let spec = executor
+  2012	                    .resolve(request)
+  2013	                    .map_err(|error| bash_execution_error(&error))?;
+  2014	                let timeout = spec.timeout;
+  2015	                let sandbox_mode = spec.sandbox_policy.mode;
+  2016	                if let Ok(attached) = start_bash_job(
+  2017	                    jobs.clone()
+  2018	                        .expect("promotion jobs checked before dispatch"),
+  2019	                    executor.clone(),
+  2020	                    spec,
+  2021	                    &exec,
+  2022	                ) {
+  2023	                    forward.abort();
+  2024	                    return wait_on_bash_job(
+  2025	                        jobs.clone()
+  2026	                            .expect("promotion jobs checked before dispatch"),
+  2027	                        attached,
+  2028	                        &exec,
+  2029	                        cwd,
+  2030	                        timeout,
+  2031	                        sandbox_mode,
+  2032	                    )
+  2033	                    .await;
+  2034	                }
+

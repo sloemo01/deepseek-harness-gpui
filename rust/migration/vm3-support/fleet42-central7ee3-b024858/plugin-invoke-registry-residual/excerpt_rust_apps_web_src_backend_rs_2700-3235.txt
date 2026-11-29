@@ -1,0 +1,537 @@
+=== rust/apps/web/src/backend.rs 2700,3235 ===
+  2700	    workspace: WorkspaceRegistry,
+  2701	    persistence: JsonlSessionPersistence,
+  2702	    runtime: SessionPersistenceRuntime,
+  2703	    catalog: Arc<MemorySessionCatalog>,
+  2704	    session_cwds: TerminalSessionCwdMap,
+  2705	    terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+  2706	    workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+  2707	    session_events: broadcast::Sender<(String, SessionWireEvent)>,
+  2708	    control_events: broadcast::Sender<SessionControlFrame>,
+  2709	    workspace_mutations: Mutex<()>,
+  2710	    directory_picker: ComposedDirectoryPicker,
+  2711	    documents_directory: Option<String>,
+  2712	    documents_lookup_timeout: Duration,
+  2713	    projections: Arc<SessionProjectionRuntime>,
+  2714	    projection_tokens: SyncMutex<HashMap<String, u64>>,
+  2715	    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+  2716	    next_projection_token: AtomicU64,
+  2717	    session_create_lock: AsyncMutex<()>,
+  2718	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2719	    agent_host: LiveAgentHost,
+  2720	    command_runtime: Arc<CommandRuntime>,
+  2721	    _command_registrations: Vec<InteractionCommandRegistration>,
+  2722	    host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+  2723	    default_model: AgentModelSelection,
+  2724	    session_event_objects: SyncMutex<HashMap<String, u64>>,
+  2725	    account: AccountBackend,
+  2726	    settings: SettingsBackend,
+  2727	    credentials: CredentialsBackend,
+  2728	    home: String,
+  2729	    cwd: String,
+  2730	    _builtin_tool_registrations: Vec<ToolRegistration>,
+  2731	    _jobs_service: Arc<JobsService>,
+  2732	    _jobs_controller: JobControllerRegistration,
+  2733	    file_uploads: Arc<dsh_client_file_upload::units::u167a::host::FileUploads>,
+  2734	    upload_agents: Arc<UploadLiveAgents>,
+  2735	    session_agents: Arc<ApiSessionAgentController>,
+  2736	    _legacy_runtime: Option<LegacyToolingRuntime>,
+  2737	}
+  2738	
+  2739	fn truncate_code_points(text: &str, limit: usize) -> String {
+  2740	    text.chars().take(limit).collect()
+  2741	}
+  2742	
+  2743	fn event_content_text(data: &Value) -> String {
+  2744	    data.get("content")
+  2745	        .or_else(|| {
+  2746	            data.get("message")
+  2747	                .and_then(|message| message.get("content"))
+  2748	        })
+  2749	        .and_then(Value::as_array)
+  2750	        .into_iter()
+  2751	        .flatten()
+  2752	        .filter_map(|part| {
+  2753	            (part.get("type").and_then(Value::as_str) == Some("text"))
+  2754	                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+  2755	        })
+  2756	        .collect::<Vec<_>>()
+  2757	        .join("\n")
+  2758	}
+  2759	
+  2760	fn search_snippet(text: &str, needle: &str) -> Option<String> {
+  2761	    let folded = text.to_lowercase();
+  2762	    let index = folded.find(needle)?;
+  2763	    let byte_index = folded[..index].chars().count();
+  2764	    let before = byte_index.saturating_sub(80);
+  2765	    let snippet = text
+  2766	        .chars()
+  2767	        .skip(before)
+  2768	        .take(SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS)
+  2769	        .collect::<String>()
+  2770	        .split_whitespace()
+  2771	        .collect::<Vec<_>>()
+  2772	        .join(" ");
+  2773	    Some(if before == 0 {
+  2774	        snippet
+  2775	    } else {
+  2776	        format!("…{snippet}")
+  2777	    })
+  2778	}
+  2779	
+  2780	fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
+  2781	    match event.kind.as_str() {
+  2782	        "session/title" => event
+  2783	            .data
+  2784	            .get("title")
+  2785	            .and_then(Value::as_str)
+  2786	            .map(str::to_owned),
+  2787	        "user/message" | "assistant/message" => {
+  2788	            let text = event_content_text(&event.data);
+  2789	            (!text.trim().is_empty()).then_some(text)
+  2790	        }
+  2791	        _ => None,
+  2792	    }
+  2793	}
+  2794	
+  2795	impl Drop for BrowserBackend {
+  2796	    fn drop(&mut self) {
+  2797	        let runtime = self.runtime.clone();
+  2798	        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+  2799	            handle.spawn(async move {
+  2800	                let _ = runtime.close_all().await;
+  2801	            });
+  2802	        }
+  2803	    }
+  2804	}
+  2805	
+  2806	fn api_job_channel(channel: dsh_jobs_jobs_local::units::u039c::JobChannel) -> api_jobs::JobChannel {
+  2807	    match channel {
+  2808	        dsh_jobs_jobs_local::units::u039c::JobChannel::Stdout => api_jobs::JobChannel::Stdout,
+  2809	        dsh_jobs_jobs_local::units::u039c::JobChannel::Stderr => api_jobs::JobChannel::Stderr,
+  2810	        dsh_jobs_jobs_local::units::u039c::JobChannel::Log => api_jobs::JobChannel::Log,
+  2811	    }
+  2812	}
+  2813	
+  2814	fn api_job_chunk(chunk: dsh_jobs_jobs_local::units::u039c::JobChunk) -> api_jobs::JobChunk {
+  2815	    api_jobs::JobChunk {
+  2816	        at: chunk.at,
+  2817	        text: chunk.text,
+  2818	        channel: chunk.channel.map(api_job_channel),
+  2819	        gap_before: chunk.gap_before.then_some(true),
+  2820	    }
+  2821	}
+  2822	
+  2823	fn api_job_view(job: dsh_jobs_jobs_local::units::u039c::JobView) -> api_jobs::JobView {
+  2824	    api_jobs::JobView {
+  2825	        id: job.id.as_str().to_owned(),
+  2826	        kind: job.kind,
+  2827	        label: job.label,
+  2828	        owner: job.owner.map(|owner| owner.as_str().to_owned()),
+  2829	        output_limit_bytes: job.output_limit_bytes,
+  2830	        status: match job.status {
+  2831	            dsh_jobs_jobs_local::units::u039c::JobStatus::Running => api_jobs::JobStatus::Running,
+  2832	            dsh_jobs_jobs_local::units::u039c::JobStatus::Stopping => api_jobs::JobStatus::Stopping,
+  2833	            dsh_jobs_jobs_local::units::u039c::JobStatus::Completed => {
+  2834	                api_jobs::JobStatus::Completed
+  2835	            }
+  2836	            dsh_jobs_jobs_local::units::u039c::JobStatus::Killed => api_jobs::JobStatus::Killed,
+  2837	            dsh_jobs_jobs_local::units::u039c::JobStatus::Failed => api_jobs::JobStatus::Failed,
+  2838	        },
+  2839	        progress: job.progress,
+  2840	        detail: job.detail,
+  2841	        exit_code: job.exit_code.map(|code| code as i32),
+  2842	        started_at: job.started_at,
+  2843	        finished_at: job.finished_at,
+  2844	        output: api_jobs::JobOutputCoordinates {
+  2845	            total: job.output.total,
+  2846	            earliest: job.output.earliest,
+  2847	            spill_paths: job.output.spill_paths,
+  2848	        },
+  2849	    }
+  2850	}
+  2851	
+  2852	struct BrowserJobsRegistryFacadeInner {
+  2853	    jobs: Arc<JobsService>,
+  2854	    events: broadcast::Sender<api_jobs::JobRegistryEvent>,
+  2855	    subscription: dsh_jobs_jobs_local::units::u039c::EventSubscription,
+  2856	}
+  2857	
+  2858	impl Drop for BrowserJobsRegistryFacadeInner {
+  2859	    fn drop(&mut self) {
+  2860	        self.subscription.dispose();
+  2861	    }
+  2862	}
+  2863	
+  2864	struct BrowserJobsRegistryFacade {
+  2865	    inner: Arc<BrowserJobsRegistryFacadeInner>,
+  2866	}
+  2867	
+  2868	impl BrowserJobsRegistryFacade {
+  2869	    fn new(jobs: Arc<JobsService>) -> Self {
+  2870	        let (events, _) = broadcast::channel(256);
+  2871	        let sender = events.clone();
+  2872	        let subscription = jobs.registry().subscribe(
+  2873	            None,
+  2874	            dsh_jobs_jobs_local::units::u039c::JobEventFilter::OwnersAll,
+  2875	            Arc::new(move |event| {
+  2876	                let event = match event {
+  2877	                    dsh_jobs_jobs_local::units::u039c::JobEvent::Output { id, .. } => {
+  2878	                        api_jobs::JobRegistryEvent::Output {
+  2879	                            id: id.as_str().to_owned(),
+  2880	                        }
+  2881	                    }
+  2882	                    dsh_jobs_jobs_local::units::u039c::JobEvent::Removed { job } => {
+  2883	                        api_jobs::JobRegistryEvent::Removed {
+  2884	                            job: api_job_view(job),
+  2885	                        }
+  2886	                    }
+  2887	                    dsh_jobs_jobs_local::units::u039c::JobEvent::Registered { job }
+  2888	                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Progress { job }
+  2889	                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Stopping { job }
+  2890	                    | dsh_jobs_jobs_local::units::u039c::JobEvent::Settled { job, .. } => {
+  2891	                        api_jobs::JobRegistryEvent::Changed {
+  2892	                            job: api_job_view(job),
+  2893	                        }
+  2894	                    }
+  2895	                };
+  2896	                let _ = sender.send(event);
+  2897	            }),
+  2898	        );
+  2899	        Self {
+  2900	            inner: Arc::new(BrowserJobsRegistryFacadeInner {
+  2901	                jobs,
+  2902	                events,
+  2903	                subscription,
+  2904	            }),
+  2905	        }
+  2906	    }
+  2907	}
+  2908	
+  2909	impl api_jobs::JobRegistryFacade for BrowserJobsRegistryFacade {
+  2910	    fn list(&self, session_id: &str) -> Vec<api_jobs::JobView> {
+  2911	        self.inner
+  2912	            .jobs
+  2913	            .registry()
+  2914	            .list(Some(&JobSessionId::from(session_id)))
+  2915	            .into_iter()
+  2916	            .map(api_job_view)
+  2917	            .collect()
+  2918	    }
+  2919	
+  2920	    fn get(&self, id: &str, session_id: Option<&str>) -> Result<api_jobs::JobView, String> {
+  2921	        self.inner
+  2922	            .jobs
+  2923	            .registry()
+  2924	            .get(
+  2925	                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+  2926	                session_id.map(JobSessionId::from).as_ref(),
+  2927	            )
+  2928	            .map(api_job_view)
+  2929	            .map_err(|error| error.message)
+  2930	    }
+  2931	
+  2932	    fn read_at(
+  2933	        &self,
+  2934	        id: &str,
+  2935	        offset: u64,
+  2936	        session_id: Option<&str>,
+  2937	    ) -> Result<api_jobs::JobRingRead, String> {
+  2938	        self.inner
+  2939	            .jobs
+  2940	            .registry()
+  2941	            .read_at(
+  2942	                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+  2943	                offset,
+  2944	                session_id.map(JobSessionId::from).as_ref(),
+  2945	            )
+  2946	            .map(|read| api_jobs::JobRingRead {
+  2947	                chunks: read.chunks.into_iter().map(api_job_chunk).collect(),
+  2948	                next: read.next,
+  2949	                lossy: read.lossy,
+  2950	            })
+  2951	            .map_err(|error| error.message)
+  2952	    }
+  2953	
+  2954	    fn subscribe(&self) -> broadcast::Receiver<api_jobs::JobRegistryEvent> {
+  2955	        self.inner.events.subscribe()
+  2956	    }
+  2957	
+  2958	    fn kill(&self, session_id: &str, id: &str) -> Result<api_jobs::JobKillValue, String> {
+  2959	        self.inner
+  2960	            .jobs
+  2961	            .registry()
+  2962	            .kill(
+  2963	                &dsh_jobs_jobs_local::units::u039c::JobId::from(id),
+  2964	                Some(&JobSessionId::from(session_id)),
+  2965	                Some("killed through the jobs API".to_owned()),
+  2966	            )
+  2967	            .map(|result| match result {
+  2968	                dsh_jobs_jobs_local::units::u039c::KillResult::Requested => {
+  2969	                    api_jobs::JobKillValue::Requested
+  2970	                }
+  2971	                dsh_jobs_jobs_local::units::u039c::KillResult::AlreadyFinished => {
+  2972	                    api_jobs::JobKillValue::AlreadyFinished
+  2973	                }
+  2974	            })
+  2975	            .map_err(|error| error.message)
+  2976	    }
+  2977	}
+  2978	
+  2979	fn job_stream_signal(
+  2980	    signal: dsh_api_gateway::units::u001::types::CancelToken,
+  2981	) -> TokioCancellationToken {
+  2982	    let token = TokioCancellationToken::new();
+  2983	    let downstream = token.clone();
+  2984	    tokio::spawn(async move {
+  2985	        signal.wait().await;
+  2986	        downstream.cancel();
+  2987	    });
+  2988	    token
+  2989	}
+  2990	
+  2991	impl BrowserBackend {
+  2992	    /// Live `permission.defaultPreset` settings value backing the permission catalog's volatile read.
+  2993	    pub fn permission_default_preset(&self) -> Option<String> {
+  2994	        self.settings
+  2995	            .state
+  2996	            .lock()
+  2997	            .expect("settings state poisoned")
+  2998	            .pointer("/permission/value/defaultPreset")
+  2999	            .and_then(Value::as_str)
+  3000	            .filter(|value| !value.is_empty())
+  3001	            .map(str::to_owned)
+  3002	    }
+  3003	
+  3004	    pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
+  3005	        Self::open_with_options(state_root, BrowserBackendOptions::default()).await
+  3006	    }
+  3007	
+  3008	    pub async fn open_with_options(
+  3009	        state_root: &Path,
+  3010	        options: BrowserBackendOptions,
+  3011	    ) -> Result<Arc<Self>, String> {
+  3012	        if let Some(directory) = &options.documents_directory {
+  3013	            dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
+  3014	        }
+  3015	        if options.documents_lookup_timeout.is_zero() {
+  3016	            return Err("documentsLookupTimeoutMs must be at least 1".into());
+  3017	        }
+  3018	        let workspace_root = state_root.join("workspace");
+  3019	        let session_root = state_root.join("sessions");
+  3020	        std::fs::create_dir_all(&workspace_root).map_err(|error| error.to_string())?;
+  3021	        std::fs::create_dir_all(&session_root).map_err(|error| error.to_string())?;
+  3022	        let persistence = JsonlSessionPersistence::open_root(&session_root, JsonlCompression::Zstd)
+  3023	            .map_err(|error| error.to_string())?;
+  3024	        let stored = persistence
+  3025	            .list()
+  3026	            .await
+  3027	            .map_err(|error| error.to_string())?
+  3028	            .into_iter()
+  3029	            .map(|snapshot| workspace_header(&snapshot.header))
+  3030	            .collect::<Vec<_>>();
+  3031	        let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
+  3032	        {
+  3033	            let mut cwds = session_cwds
+  3034	                .lock()
+  3035	                .expect("terminal session cwd map poisoned");
+  3036	            for header in &stored {
+  3037	                if let Some(cwd) = &header.cwd {
+  3038	                    cwds.insert(header.id.as_str().to_owned(), cwd.clone());
+  3039	                }
+  3040	            }
+  3041	        }
+  3042	        let catalog = Arc::new(MemorySessionCatalog::new(stored));
+  3043	        let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+  3044	            .map_err(|error| error.to_string())?;
+  3045	        let workspace_persistence = Arc::new(FileWorkspacePersistence {
+  3046	            root: workspace_root,
+  3047	        });
+  3048	        let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+  3049	            catalog.clone() as Arc<dyn SessionCatalog>,
+  3050	            snapshot,
+  3051	            workspace_persistence,
+  3052	        );
+  3053	        workspace.start().await.map_err(|error| error.to_string())?;
+  3054	        let (workspace_events, _) = broadcast::channel(256);
+  3055	        let (session_events, _) = broadcast::channel(1024);
+  3056	        let (control_events, _) = broadcast::channel(256);
+  3057	        let account = AccountBackend::open(state_root).await?;
+  3058	        let projections = SessionProjectionRuntime::new();
+  3059	        projections
+  3060	            .register_ready_units()
+  3061	            .map_err(|error| format!("projection unit registration failed: {error}"))?;
+  3062	        projections
+  3063	            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+  3064	            .map_err(|error| format!("continuation projection registration failed: {error}"))?;
+  3065	        let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
+  3066	            Arc::new(SyncMutex::new(HashMap::new()));
+  3067	        {
+  3068	            let control_sender = control_events.clone();
+  3069	            let ids = Arc::clone(&projection_session_ids);
+  3070	            projections
+  3071	                .registry()
+  3072	                .on_event_change(Box::new(move |token, changes, seq| {
+  3073	                    let session_id = ids.lock().expect("poisoned").get(&token).cloned();
+  3074	                    let Some(session_id) = session_id else {
+  3075	                        return;
+  3076	                    };
+  3077	                    // A lagging or absent receiver drops the frame here; the
+  3078	                    // control stream's next baseline realigns it, matching the
+  3079	                    // follow streams' lagged-frame policy.
+  3080	                    let _ = control_sender.send(SessionControlFrame::Projection {
+  3081	                        session_id: session_id.into(),
+  3082	                        seq,
+  3083	                        changes: changes
+  3084	                            .iter()
+  3085	                            .map(|(key, value)| SessionProjectionChangeValue {
+  3086	                                key: key.clone(),
+  3087	                                val: value.clone(),
+  3088	                            })
+  3089	                            .collect(),
+  3090	                    });
+  3091	                }));
+  3092	        }
+  3093	        let home = std::env::var_os("HOME")
+  3094	            .map(PathBuf::from)
+  3095	            .unwrap_or_else(std::env::temp_dir)
+  3096	            .display()
+  3097	            .to_string();
+  3098	        let cwd = std::env::current_dir()
+  3099	            .map(|path| path.display().to_string())
+  3100	            .unwrap_or_else(|_| "/".to_owned());
+  3101	        let settings = SettingsBackend::open(state_root).await?;
+  3102	        let credentials = CredentialsBackend::open(state_root).await?;
+  3103	        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+  3104	        let terminals = TerminalController::new(
+  3105	            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+  3106	            TerminalControllerConfig::default(),
+  3107	        );
+  3108	        let directory_picker = match options.directory_picker {
+  3109	            DirectoryPickerBackendKind::Native => {
+  3110	                ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+  3111	            }
+  3112	            DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+  3113	                BrowseDirectoryPicker::default().browse_capability(),
+  3114	            ),
+  3115	        };
+  3116	        let default_model = AgentModelSelection {
+  3117	            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+  3118	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  3119	            model: std::env::var("DSH_BROWSER_MODEL")
+  3120	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  3121	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  3122	        };
+  3123	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  3124	            credentials.provider.clone(),
+  3125	        ));
+  3126	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  3127	        let tool_registry = Arc::new(ToolRegistry::new());
+  3128	        let jobs_service = Arc::new(
+  3129	            JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+  3130	                .map_err(|error| error.message)?,
+  3131	        );
+  3132	        jobs_service.bind_agents();
+  3133	        let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+  3134	        let bash_registration =
+  3135	            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+  3136	        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+  3137	            &tool_registry,
+  3138	            jobs_service.clone(),
+  3139	            dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+  3140	        )?;
+  3141	        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+  3142	        let legacy_runtime = match &options.legacy_tools {
+  3143	            Some(tooling) => {
+  3144	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  3145	            }
+  3146	            None => None,
+  3147	        };
+  3148	        let (services, shared) = crate::command_plane::command_plane_services(
+  3149	            workspace.clone(),
+  3150	            projections.clone(),
+  3151	            settings.clone(),
+  3152	            api_key_resolver.clone(),
+  3153	            attachments,
+  3154	            runtime.clone(),
+  3155	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  3156	                tool_registry,
+  3157	                api_key_resolver,
+  3158	            ),
+  3159	            crate::command_plane::ComposedModelRoute {
+  3160	                provider: default_model.provider.clone(),
+  3161	                model: default_model.model.clone(),
+  3162	            },
+  3163	            cwd.clone(),
+  3164	        );
+  3165	        runtime.install_projection_runtime(projections.clone());
+  3166	        let composition =
+  3167	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  3168	                services,
+  3169	            );
+  3170	        // The fork-query and upload facades late-bind exactly this one host;
+  3171	        // composition is fully assembled before any command can execute.
+  3172	        let _ = shared.host.set(composition.host.clone());
+  3173	        let agent_host = composition.host.clone();
+  3174	        let command_port = composition.command_port.clone();
+  3175	        let command_runtime = Arc::new(CommandRuntime::new());
+  3176	        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+  3177	            agent_host.clone(),
+  3178	        )?);
+  3179	        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+  3180	            &command_runtime,
+  3181	            command_context,
+  3182	        )?;
+  3183	        let backend = Arc::new(Self {
+  3184	            workspace,
+  3185	            persistence,
+  3186	            runtime,
+  3187	            catalog,
+  3188	            session_cwds,
+  3189	            terminals,
+  3190	            workspace_events,
+  3191	            session_events,
+  3192	            control_events,
+  3193	            workspace_mutations: Mutex::new(()),
+  3194	            directory_picker,
+  3195	            documents_directory: options.documents_directory,
+  3196	            documents_lookup_timeout: options.documents_lookup_timeout,
+  3197	            projections,
+  3198	            projection_tokens: SyncMutex::new(HashMap::new()),
+  3199	            projection_session_ids,
+  3200	            next_projection_token: AtomicU64::new(1),
+  3201	            session_create_lock: AsyncMutex::new(()),
+  3202	            command_serving: SyncMutex::new(None),
+  3203	            agent_host,
+  3204	            command_runtime,
+  3205	            _command_registrations: command_registrations,
+  3206	            host_event_broker: Arc::new(SyncMutex::new(None)),
+  3207	            default_model,
+  3208	            session_event_objects: SyncMutex::new(HashMap::new()),
+  3209	            account,
+  3210	            settings,
+  3211	            credentials,
+  3212	            home,
+  3213	            cwd,
+  3214	            _builtin_tool_registrations: {
+  3215	                let mut registrations = vec![bash_registration];
+  3216	                registrations.extend(job_tool_registrations);
+  3217	                registrations.extend(file_registrations);
+  3218	                registrations
+  3219	            },
+  3220	            _jobs_service: jobs_service,
+  3221	            _jobs_controller: jobs_controller,
+  3222	            file_uploads: shared.uploads.clone(),
+  3223	            upload_agents: shared.upload_agents.clone(),
+  3224	            session_agents: composition.agents.clone(),
+  3225	            _legacy_runtime: legacy_runtime,
+  3226	        });
+  3227	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  3228	        backend.install_session_status_events();
+  3229	        Ok(backend)
+  3230	    }
+  3231	
+  3232	    /// Install the production Session command-plane serving adapter. When a
+  3233	    /// full command plane is present it owns the oracle command semantics;
+  3234	    /// otherwise this backend still executes prompt and cancel through the
+  3235	    /// directly composed live agent host while fork, attachment, and queued

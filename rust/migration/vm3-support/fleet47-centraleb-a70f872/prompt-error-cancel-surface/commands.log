@@ -1,0 +1,46 @@
+# Exact command/evidence log for lane prompt-error-cancel-surface
+# All candidate source inspection used exact commit a70f8725f89a66a9ba425bb05e98adaf4003fe28 through git show/git grep in /Users/devin/repos/deepseek-harness-gpui.
+
+2026-11-29T06:54Z-ish — inspected fleet45 baseline artifact directory:
+  find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/prompt-error-cancel-surface -maxdepth 2 -type f -print
+
+2026-11-29T06:55Z-ish — read runtime manifest and verified exact candidate:
+  cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+  shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+  stat -f '%N %Sm %z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+  Result: both sha256 and sizes exactly match build-manifest.json; manifest candidate_commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28; built_at=2026-11-29T06:54:46.166035+00:00. Snapshot copied to logs/build-manifest.snapshot.json and full verification to binary-verification.json.
+
+2026-11-29T06:56Z-ish — exact-candidate static greps in /Users/devin/repos/deepseek-harness-gpui:
+  git grep -n -i -E 'prompt_error|promptError|PromptError' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+  git grep -n -E 'toast: None|notice: None|runtime\.error|Row::Error|cancel' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+  git grep -n -E 'prompt_error|PromptError|op.*Stop|Stop' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/api/session-controller/src/units/u003/session.rs
+  git grep -n -E 'prompt_error|PromptError|toast|Toast' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-conversation/src/units/u119c
+  Output normalized into logs/static-grep.log and logs/component-wiring-grep.log.
+
+2026-11-29T06:56Z-ish — exact source excerpts generated using git show at a70f8725f89a66a9ba425bb05e98adaf4003fe28, numbered with nl -ba:
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/session.rs
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/session-controller/src/units/u003/wire.rs
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+  Excerpt file: excerpts/rust-candidate.txt.
+
+2026-11-29T06:56Z-ish — TypeScript/React oracle inspection in /Users/devin/repos/deepseek-harness at oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+  git rev-parse HEAD
+  nl -ba packages/api/session-controller/src/client/sessions/session.ts
+  nl -ba packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+  nl -ba packages/client/ui-conversation/src/client/apply.ts
+  nl -ba packages/client/ui-primitives/src/Toast.tsx
+  nl -ba packages/api/session-controller/tests/session.client.spec.ts
+  nl -ba packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+  Excerpt files: excerpts/oracle.txt and excerpts/oracle-tests.txt.
+
+2026-11-29T06:56Z-ish — fleet45-to-candidate focused mechanical diff:
+  git diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+  git diff -U3 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs | grep -C8 -E 'toast: None|notice: None|session\.cancel failed|runtime\.error = Some\(failure\)|transcript_rows\.push\(Row::Error'
+  git diff -U3 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+  Output: logs/fleet45-to-candidate-focused-diff.log. Relevant controller/component files have zero diff; focused main.rs routing diff has no hits despite unrelated main.rs churn.
+
+2026-11-29T06:59:15Z — launched lane runtime driver in background with NVIDIA_NIM_API_KEY bound solely in the process environment:
+  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/prompt-error-cancel-surface/run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log; echo $? > runtime-driver.exitcode
+  The driver verifies hashes first, then uses non-stealing atomic mkdir acquisition of /tmp/dsh47-runtime-lock before launching /Users/devin/dsh-fleet47-runtime/dsh-gpui. It injects a cancel transport failure by SIGKILLing only the supervised desktop-host child in its own process tree immediately before pressing Stop, then captures immediate/post-toast-window screenshots and stop traces. Lock ownership and cleanup are in runtime-actions.jsonl when run.

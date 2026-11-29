@@ -1,0 +1,8 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+
+--- lines 546-549 ---
+   546	    LegacyAdmission {
+   547	        name: "@deepseek-ai/dsh-working-directory",
+   548	        reason: "first-party product compatibility admission pending native factory implementation",
+   549	    },
+

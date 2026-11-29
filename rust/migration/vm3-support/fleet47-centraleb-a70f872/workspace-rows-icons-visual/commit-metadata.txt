@@ -1,0 +1,11 @@
+candidate:
+commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28
+parents=aa92bf5028de3426c46ee8e3627481b2dd7637b5 eb495ec3979117df7d370d80f43a2c73436b5b92
+date=Sat Nov 28 22:45:02 2026 -0800
+subject=Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+oracle:
+commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+date=Sun Nov 22 16:50:28 2026 +0800
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+diff u165c fleet45_candidate..candidate:
+diff name-status:

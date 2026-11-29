@@ -1,0 +1,112 @@
+  9282	    fn shortcut_modal(&self, cx: &App) -> Option<String> {
+  9283	        if self.account_ui.read(cx).overlay_blocks_shell() {
+  9284	            return Some("other".to_owned());
+  9285	        }
+  9286	        self.settings_state.open.then(|| "settings".to_owned())
+  9287	    }
+  9288	
+  9289	    fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+  9290	        if self.terminal_focus.contains_focused(window, cx) {
+  9291	            return ShortcutRegion::Terminal;
+  9292	        }
+  9293	        let composer_focus = self.composer.read(cx).editor().read(cx).focus_handle(cx);
+  9294	        if composer_focus.contains_focused(window, cx)
+  9295	            || self.operation_focus.contains_focused(window, cx)
+  9296	        {
+  9297	            return ShortcutRegion::Editable;
+  9298	        }
+  9299	        ShortcutRegion::Page
+  9300	    }
+  9301	
+  9302	    fn shortcut_context(
+  9303	        &self,
+  9304	        source: ShortcutSource,
+  9305	        window: &Window,
+  9306	        cx: &App,
+  9307	    ) -> ShortcutContext {
+  9308	        ShortcutContext {
+  9309	            source: Some(source),
+  9310	            region: self.shortcut_region(window, cx),
+  9311	            modal: self.shortcut_modal(cx),
+  9312	            target: None,
+  9313	        }
+  9314	    }
+  9315	
+  9316	    fn shortcut_key_down(
+  9317	        &mut self,
+  9318	        event: &KeyDownEvent,
+  9319	        window: &mut Window,
+  9320	        cx: &mut Context<Self>,
+  9321	    ) {
+  9322	        let identity = gpui_key_identity(&event.keystroke);
+  9323	        if self.shortcut_recording_active
+  9324	            || identity.code.is_empty()
+  9325	            || identity.composition
+  9326	            || identity.alt_graph
+  9327	        {
+  9328	            return;
+  9329	        }
+  9330	        // Oracle stop-shortcut input is fixed window input, not a bubble-phase
+  9331	        // fallback after editable children. Route Escape during capture so an
+  9332	        // input/search/edit surface cannot consume the first press before the
+  9333	        // double-press sequence sees it.
+  9334	        if identity.code == "Escape" {
+  9335	            self.escape_key_down(event, window, cx);
+  9336	            return;
+  9337	        }
+  9338	        if matches!(
+  9339	            identity.code.as_str(),
+  9340	            "ControlLeft"
+  9341	                | "ControlRight"
+  9342	                | "AltLeft"
+  9343	                | "AltRight"
+  9344	                | "ShiftLeft"
+  9345	                | "ShiftRight"
+  9346	                | "MetaLeft"
+  9347	                | "MetaRight"
+  9348	        ) {
+  9349	            return;
+  9350	        }
+  9351	        if !event.is_held {
+  9352	            self.shortcut_held.insert(identity.code.clone());
+  9353	        }
+  9354	        let second_code = self
+  9355	            .shortcut_held
+  9356	            .iter()
+  9357	            .find(|code| code.as_str() != identity.code)
+  9358	            .cloned();
+  9359	        let modifiers = event.keystroke.modifiers;
+  9360	        let gesture = gesture_from_native_input(
+  9361	            identity.code,
+  9362	            second_code,
+  9363	            modifiers.control,
+  9364	            modifiers.alt,
+  9365	            modifiers.shift,
+  9366	            modifiers.platform,
+  9367	            event.is_held,
+  9368	        );
+  9369	        let context = self.shortcut_context(ShortcutSource::Keyboard, window, cx);
+  9370	        let mut consumed = false;
+  9371	        let dispatch = self
+  9372	            .shortcut_system
+  9373	            .registry
+  9374	            .dispatch(&gesture, &context, || consumed = true);
+  9375	        if consumed || !matches!(dispatch, ShortcutDispatch::Pass) {
+  9376	            cx.stop_propagation();
+  9377	        }
+  9378	    }
+ 20824	                    return;
+ 20825	                };
+ 20826	                this.theme_runtime.adjust_font_sizes(delta);
+ 20827	                this.theme_rows_changed(cx);
+ 20828	                cx.stop_propagation();
+ 20829	            }))
+ 20830	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20831	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20832	            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+ 20833	                this.composer_stats_open.begin_pointer_sequence();
+ 20834	                this.usage_toggle_suppressions.clear();
+ 20835	                if InputModality::set(cx, InputModality::Pointer) {
+ 20836	                    cx.notify();
+ 20837	                }
+ 20838	            }))

@@ -1,0 +1,175 @@
+--- rust/apps/dsh-gpui/src/main.rs:12634-12717 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+ 12634	            let outcome = match serialized {
+ 12635	                Ok(attachments) => client
+ 12636	                    .unary_args::<Option<Value>>(
+ 12637	                        "commands/execute",
+ 12638	                        json!({
+ 12639	                            "agentId": session_id,
+ 12640	                            "line": line.clone(),
+ 12641	                            "submittedAttachments": attachments,
+ 12642	                        }),
+ 12643	                    )
+ 12644	                    .await
+ 12645	                    .map_err(|error| error.to_string())
+ 12646	                    .and_then(|value| {
+ 12647	                        let Some(value) = value else {
+ 12648	                            return Err(format!("unknown or malformed command: {line}"));
+ 12649	                        };
+ 12650	                        if value
+ 12651	                            .get("result")
+ 12652	                            .and_then(|result| result.get("kind"))
+ 12653	                            .and_then(Value::as_str)
+ 12654	                            == Some("error")
+ 12655	                            && !submitted_attachment_ids.is_empty()
+ 12656	                        {
+ 12657	                            Err(value
+ 12658	                                .get("result")
+ 12659	                                .and_then(|result| result.get("text"))
+ 12660	                                .and_then(Value::as_str)
+ 12661	                                .unwrap_or("Command failed")
+ 12662	                                .to_owned())
+ 12663	                        } else {
+ 12664	                            Ok(())
+ 12665	                        }
+ 12666	                    }),
+ 12667	                Err(error) => Err(error),
+ 12668	            };
+ 12669	            let _ = this.update(cx, |this, cx| {
+ 12670	                match outcome {
+ 12671	                    Ok(()) => {
+ 12672	                        if this.composer_draft_text(cx).trim() == submitted_draft {
+ 12673	                            this.composer.update(cx, |bar, cx| {
+ 12674	                                bar.editor().update(cx, |input, cx| {
+ 12675	                                    input.set_draft(Draft::new(""), cx);
+ 12676	                                });
+ 12677	                            });
+ 12678	                        }
+ 12679	                        this.release_composer_attachment_ids(&submitted_attachment_ids);
+ 12680	                        this.composer_claim = None;
+ 12681	                    }
+ 12682	                    Err(error) => {
+ 12683	                        this.runtime.update(cx, |runtime, cx| {
+ 12684	                            runtime.error = Some(error);
+ 12685	                            cx.notify();
+ 12686	                        });
+ 12687	                    }
+ 12688	                }
+ 12689	                cx.notify();
+ 12690	            });
+ 12691	        })
+ 12692	        .detach();
+ 12693	        true
+ 12694	    }
+ 12695	
+ 12696	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12697	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12698	            return;
+ 12699	        };
+ 12700	        if clear_draft {
+ 12701	            self.composer.update(cx, |bar, cx| {
+ 12702	                bar.editor().update(cx, |input, cx| {
+ 12703	                    input.set_draft(Draft::new(""), cx);
+ 12704	                });
+ 12705	            });
+ 12706	        }
+ 12707	        let runtime_entity = self.runtime.clone();
+ 12708	        cx.spawn(async move |_, cx| {
+ 12709	            if let Err(error) = session.command(line).await {
+ 12710	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12711	                    runtime.error = Some(error.to_string());
+ 12712	                    cx.notify();
+ 12713	                });
+ 12714	            }
+ 12715	        })
+ 12716	        .detach();
+ 12717	    }
+--- rust/apps/dsh-gpui/src/main.rs:12787-12812 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+ 12787	    fn pick_command_candidate(
+ 12788	        &mut self,
+ 12789	        command: NativeCommandDescriptor,
+ 12790	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12791	        cx: &mut Context<Self>,
+ 12792	    ) {
+ 12793	        if command.name == "file" {
+ 12794	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12795	            self.pick_composer_files(cx);
+ 12796	        } else if command.input.is_some() {
+ 12797	            let shown = if matches!(
+ 12798	                command.name.as_str(),
+ 12799	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12800	            ) {
+ 12801	                cx.t("command", &format!("token.{}", command.name))
+ 12802	                    .to_string()
+ 12803	            } else {
+ 12804	                command.name.clone()
+ 12805	            };
+ 12806	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12807	        } else {
+ 12808	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12809	            self.composer_claim = None;
+ 12810	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12811	        }
+ 12812	    }
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:650-657 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   650	    /// Execute one slash-command line against this session's agent.
+   651	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   652	        self.remote
+   653	            .commands
+   654	            .execute(self.session_id.clone(), line.into(), Vec::new())
+   655	            .await
+   656	            .map(|value| value.is_some())
+   657	    }
+
+--- rust/crates/client/ui-commands/src/units/u144b/surface.rs:573-623 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   573	/// Recover the command name from a line the Host confirmed as executed.
+   574	pub fn submitted_command_name(line: &str) -> String {
+   575	    let trimmed = line.trim();
+   576	    let token = match trimmed.find(char::is_whitespace) {
+   577	        Some(at) => &trimmed[..at],
+   578	        None => trimmed,
+   579	    };
+   580	    token.strip_prefix('/').unwrap_or(token).to_string()
+   581	}
+   582	
+   583	/// The command-execute admission outcome visible to the composer.
+   584	#[derive(Clone, Debug, Eq, PartialEq)]
+   585	pub enum AdmitOutcome {
+   586	    /// Admitted; the host lifecycle renders as a flow node.
+   587	    Success,
+   588	    /// Admission feedback text the composer surfaces, keeping draft and attachments.
+   589	    Error(String),
+   590	}
+   591	
+   592	/// The host command result projection admission mapping reads.
+   593	#[derive(Clone, Debug, Eq, PartialEq)]
+   594	pub struct HostCommandResult {
+   595	    /// Whether the handler result kind is `error`.
+   596	    pub is_error: bool,
+   597	    /// Handler result text.
+   598	    pub text: String,
+   599	}
+   600	
+   601	/// Map one completed `command.execute` admission. An unmatched line reports an
+   602	/// error outcome; an admitted command reports plain success because the host
+   603	/// executor durably logged the lifecycle. A handler error result reports an
+   604	/// error outcome only when the submission carried attachments, so the composer
+   605	/// keeps draft and attachments for correction. The returned name is the
+   606	/// `command/executed` acknowledgment payload when the outcome was admitted.
+   607	pub fn admit_outcome(
+   608	    line: &str,
+   609	    result: Option<&HostCommandResult>,
+   610	    attachments: usize,
+   611	) -> (AdmitOutcome, Option<String>) {
+   612	    let Some(result) = result else {
+   613	        return (
+   614	            AdmitOutcome::Error(format!("unknown or malformed command: {line}")),
+   615	            None,
+   616	        );
+   617	    };
+   618	    let name = submitted_command_name(line);
+   619	    if attachments > 0 && result.is_error {
+   620	        return (AdmitOutcome::Error(result.text.clone()), Some(name));
+   621	    }
+   622	    (AdmitOutcome::Success, Some(name))
+   623	}

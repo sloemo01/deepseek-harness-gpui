@@ -1,0 +1,12 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "input_cancel_chain_files_diff_vs_fleet45_bytes": 0,
+  "input_cancel_chain_unchanged_since_fleet45": true,
+  "rust_apps_prompt_error_consumers": null,
+  "rust_apps_consumes_prompt_error": false,
+  "main_rs_cancel_failure_routes_to_runtime_error": true,
+  "main_rs_inputbar_facts_toast_none": true,
+  "scc1_static_classification": "residual",
+  "notes": "Cancellation failure still routes to runtime.error (transcript Row::Error); InputBarFacts still hardcodes notice:None,toast:None; prompt_error module exists only in crates, never consumed by rust/apps. Cancellation-chain files byte-identical to fleet45 candidate."
+}

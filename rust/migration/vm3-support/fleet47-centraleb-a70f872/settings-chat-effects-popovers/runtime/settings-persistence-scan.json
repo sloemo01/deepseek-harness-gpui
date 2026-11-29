@@ -1,0 +1,29 @@
+{
+ "utc": "2026-11-29T07:07:27Z",
+ "hits": [
+  {
+   "path": "project/desktop-backend/settings.json",
+   "size": 1405,
+   "excerpt": [
+    "    \"revision\": 1",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "      \"transcriptView\": null,",
+    "      \"collapseTiming\": \"completion\",",
+    "      \"foldedReplies\": \"all\",",
+    "      \"performanceUsage\": \"detailed\",",
+    "      \"linkOpening\": \"sidebar\"",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "      \"defaultPreset\": null",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0",
+    "    \"revision\": 0"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+65:   return new Response(JSON.stringify(result), {
+66:     status: 200,
+67:     headers: {
+68:       'content-type': 'application/json; charset=utf-8',
+69:       'cache-control': 'no-store',
+70:     },

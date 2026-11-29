@@ -1,0 +1,181 @@
+=== rust/crates/cordis/src/js_bridge/mod.rs 1,180 ===
+     1	//! Versioned hybrid JavaScript compatibility bridge facade.
+     2	//!
+     3	//! Keeps the Rust core (`Runtime`, `Context`, `EffectBag`, `Waterfall`) native
+     4	//! while isolating legacy `cordis.yml` `!!js` evaluation and existing JS plugin
+     5	//! execution behind the replaceable [`JsBridge`] trait.
+     6	
+     7	mod native_eval;
+     8	mod node_worker;
+     9	mod yaml_dialect;
+    10	
+    11	pub use node_worker::{NodeJsBridge, NodeJsBridgeConfig};
+    12	pub use yaml_dialect::{
+    13	    JS_EXPR_KEY, contains_js_expr, is_js_expr, js_expr_node, parse_entry_yaml,
+    14	    stringify_entry_yaml, validate_entry_options,
+    15	};
+    16	
+    17	use crate::{Context, ContextError, Plugin};
+    18	use dsh_prelude::{
+    19	    async_trait,
+    20	    serde::{Deserialize, Serialize},
+    21	    serde_json::{Map, Value},
+    22	    thiserror,
+    23	};
+    24	
+    25	/// Host operations exposed to one in-flight JavaScript tool execution.
+    26	///
+    27	/// Implementations live on the native side of the mirror and own the live
+    28	/// Agent/Session objects that cannot cross the JSON transport. Method names
+    29	/// are oracle service methods (`workingDirectory.ensure`, for example); the
+    30	/// worker invokes them only while the owning tool execution is active.
+    31	#[async_trait]
+    32	pub trait JsToolInvocationHost: Send + Sync {
+    33	    /// Invoke one oracle service method. Arguments and results are lossless
+    34	    /// JSON values; object identity facts needed by the implementation are
+    35	    /// resolved from the invocation captured on the native side.
+    36	    async fn invoke_service(
+    37	        &self,
+    38	        service: &str,
+    39	        method: &str,
+    40	        args: Value,
+    41	    ) -> Result<Value, String>;
+    42	}
+    43	use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
+    44	
+    45	/// Current protocol version of the JS compatibility bridge facade.
+    46	pub const JS_BRIDGE_PROTOCOL_VERSION: u32 = 1;
+    47	
+    48	/// Canonical Cordis service key under which a [`JsBridge`] handle is registered.
+    49	pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
+    50	
+    51	/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+    52	/// is mounted by the owning native tools composition. When present,
+    53	/// [`JsBridgePlugin`] mirrors captured tool registrations into it during
+    54	/// activation, exactly where the oracle's `ctx.tools.register` commits.
+    55	pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+    56	
+    57	/// Native mirror sink for captured JS tool registrations.
+    58	///
+    59	/// Implemented by the canonical tool-registry owner (see
+    60	/// `dsh-core-tools::units::u022a::js_mirror`); the cordis crate deliberately
+    61	/// depends on none of the tool wire types, so the registry side implements
+    62	/// this object-safe seam.
+    63	pub trait JsToolMirror: Send + Sync {
+    64	    /// Mirror one captured registration into the native registry. The
+    65	    /// implementation retains the registration ownership for exactly the
+    66	    /// native runtime lifetime and dispatches execution back through `bridge`.
+    67	    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+    68	    -> Result<(), String>;
+    69	}
+    70	
+    71	/// One approval question projected back out of the isolated JavaScript worker.
+    72	///
+    73	/// `agent_id` is the live native Agent/Session identity. `cancellation` is
+    74	/// carried as a worker correlation id rather than as a JavaScript object; the
+    75	/// worker sends a separate cancellation notification when the original tool
+    76	/// signal aborts.
+    77	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    78	#[serde(rename_all = "camelCase")]
+    79	pub struct JsApprovalRequest {
+    80	    pub request_id: String,
+    81	    pub agent_id: String,
+    82	    pub tool_name: String,
+    83	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    84	    pub call_id: Option<String>,
+    85	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    86	    pub reason: Option<String>,
+    87	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    88	    pub display_reason: Option<Value>,
+    89	}
+    90	
+    91	/// Native owner answering worker-projected approval requests.
+    92	pub trait JsApprovalHandler: Send + Sync {
+    93	    fn request(
+    94	        &self,
+    95	        request: JsApprovalRequest,
+    96	    ) -> futures::future::BoxFuture<'static, Result<String, String>>;
+    97	
+    98	    fn cancel(&self, _request_id: &str) {}
+    99	}
+   100	
+   101	/// Native owner answering worker-originated oracle service operations outside
+   102	/// mirrored tool executions.
+   103	///
+   104	/// Oracle service surfaces such as `ctx.subagents` and `ctx.agents` are live
+   105	/// in-process objects in the TypeScript runtime; inside the isolated worker
+   106	/// they appear as projections whose operations cross the transport here.
+   107	/// `service` names the projection operation (`subagents/startActivation`, for
+   108	/// example). Implementations resolve live Agent/Session identity facts —
+   109	/// which cannot cross the JSON transport as objects — against the canonical
+   110	/// native registries, preserving the oracle's exact-live authority rule.
+   111	#[async_trait]
+   112	pub trait JsHostServiceHandler: Send + Sync {
+   113	    /// Invoke one projection operation, or return `Ok(None)` when this handler
+   114	    /// does not own the named operation.
+   115	    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
+   116	}
+   117	
+   118	/// Sized service wrapper publishing one [`JsToolMirror`] on a native
+   119	/// [`crate::Context`] (trait objects cannot be provided directly).
+   120	pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
+   121	
+   122	/// Version tag exposed by every [`JsBridge`] implementation.
+   123	#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+   124	pub enum JsBridgeVersion {
+   125	    V1,
+   126	}
+   127	
+   128	impl JsBridgeVersion {
+   129	    pub const fn as_u32(self) -> u32 {
+   130	        match self {
+   131	            Self::V1 => JS_BRIDGE_PROTOCOL_VERSION,
+   132	        }
+   133	    }
+   134	}
+   135	
+   136	/// 1-based source position inside a `cordis.yml` or patch document.
+   137	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   138	pub struct SourceLocation {
+   139	    pub filename: Option<String>,
+   140	    pub line: usize,
+   141	    pub column: usize,
+   142	}
+   143	
+   144	impl std::fmt::Display for SourceLocation {
+   145	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   146	        match &self.filename {
+   147	            Some(file) => write!(f, "{file}:{}:{}", self.line, self.column),
+   148	            None => write!(f, "{}:{}", self.line, self.column),
+   149	        }
+   150	    }
+   151	}
+   152	
+   153	/// One rejected entry option from [`validate_entry_options`].
+   154	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   155	pub struct ValidationIssue {
+   156	    pub message: String,
+   157	    pub path: Vec<String>,
+   158	}
+   159	
+   160	/// Typed, structured failures produced by the JS compatibility bridge.
+   161	#[derive(Debug, thiserror::Error)]
+   162	pub enum JsBridgeError {
+   163	    #[error("JS compatibility bridge unavailable for {operation}: {reason}")]
+   164	    BridgeUnavailable {
+   165	        operation: &'static str,
+   166	        reason: String,
+   167	    },
+   168	
+   169	    #[error("invalid cordis YAML: {message}")]
+   170	    YamlParse {
+   171	        message: String,
+   172	        location: Option<SourceLocation>,
+   173	    },
+   174	
+   175	    #[error("invalid entry options ({} issue(s))", issues.len())]
+   176	    EntryValidation { issues: Vec<ValidationIssue> },
+   177	
+   178	    #[error("failed to evaluate !!js expression `{expr}`: {message}")]
+   179	    ExpressionEval {
+   180	        expr: String,

@@ -1,0 +1,45 @@
+--- rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:764-790 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+764: pub struct SessionInputShell {
+765:     inner: Arc<Mutex<ShellInner>>,
+766:     deps: Arc<SessionInputDeps>,
+767: }
+768: 
+769: impl Clone for SessionInputShell {
+770:     fn clone(&self) -> Self {
+771:         Self {
+772:             inner: Arc::clone(&self.inner),
+773:             deps: Arc::clone(&self.deps),
+774:         }
+775:     }
+776: }
+777: 
+778: impl SessionInputShell {
+779:     pub fn new(deps: SessionInputDeps) -> Self {
+780:         let inner = Arc::new(Mutex::new(ShellInner {
+781:             core: SubmitMachine::default(),
+782:             document: NativeDraftDocument::default(),
+783:             projection: EditorProjection::default(),
+784:             rev: 0,
+785:             notice_seq: 0,
+786:             state: SnapshotStore::new(InputState::default()),
+787:             notices: SnapshotStore::new(None),
+788:             last_published_draft: None,
+789:             draft_snapshot_cache: None,
+790:             attachment_ids: Vec::new(),
+
+--- rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1552-1566 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+1552:     fn commit_draft(&self, retain_suffix_of: Option<String>) {
+1553:         {
+1554:             let mut inner = self.lock();
+1555:             let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {
+1556:                 let clip = inner.projection.clipboard_text.clone();
+1557:                 (clip != snapshot && clip.starts_with(&snapshot)).then(|| utf16_len(&snapshot))
+1558:             });
+1559:             inner.document.clear_committed(retain_prefix_len);
+1560:         }
+1561:         self.editor_updated();
+1562:     }
+1563: 
+1564:     fn notify_submission(&self, submission: Option<MessageSubmission>) {
+1565:         if let (Some(submission), Some(notify)) = (submission, &self.deps.message_submitted)
+1566:             && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| notify(submission)))

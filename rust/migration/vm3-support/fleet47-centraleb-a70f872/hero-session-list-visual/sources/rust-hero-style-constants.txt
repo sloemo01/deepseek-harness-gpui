@@ -1,0 +1,19 @@
+# rust candidate rust/crates/client/ui-conversation/src/units/u117c/styles.rs:112-129
+   112	pub mod hero {
+   113	    pub const PAGE_PADDING_X: f32 = 24.0;
+   114	    pub const STACK_GAP: f32 = 12.0;
+   115	    pub const HEADLINE_GAP: f32 = 10.0;
+   116	    pub const FISH_WIDTH: f32 = 34.0;
+   117	    pub const TITLE_FONT_SIZE: f32 = 26.0;
+   118	    pub const TITLE_LINE_HEIGHT: f32 = 32.0;
+   119	    pub const TITLE_WEIGHT: f32 = 500.0;
+   120	    pub const BADGE_FONT_SIZE: f32 = 12.0;
+   121	    pub const BADGE_LINE_HEIGHT: f32 = 18.0;
+   122	    pub const BADGE_PADDING_X: f32 = 7.0;
+   123	    pub const BADGE_RADIUS: f32 = 999.0;
+   124	    pub const WORKSPACE_ROW_GAP: f32 = 0.0;
+   125	    pub const WORKSPACE_ROW_MARGIN_TOP: f32 = 0.0;
+   126	    pub const WORKSPACE_ROW_PADDING_LEFT: f32 = 8.0;
+   127	    pub const WORKSPACE_ROW_PADDING_RIGHT: f32 = 0.0;
+   128	    pub const COMPOSER_HERO_GAP: f32 = 8.0;
+   129	    pub const COMPOSER_HERO_PADDING_BOTTOM: f32 = 32.0;

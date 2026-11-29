@@ -1,0 +1,50 @@
+{
+ "schema": "fleet47-memory-base-light-static-v1",
+ "generated_at_utc": "2026-11-29T06:57:43Z",
+ "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+ "exact_source_method": "git show <candidate>:<path> in /Users/devin/repos/deepseek-harness-gpui; no checkout mutation",
+ "memory_budget": {
+  "total_rss_budget_mib": 150.0,
+  "quiescent_growth_budget_mib": 16.0,
+  "candidate_refs": [
+   "rust/migration/validation/memory-rss-harness/src/lib.rs:17-18",
+   "rust/migration/validation/README.md:32-35"
+  ]
+ },
+ "candidate_runtime_findings": [
+  {
+   "ref": "rust/apps/dsh/src/runtime_boot.rs:447-455",
+   "finding": "legacy payload materialization spawns DSH_NODE_EXECUTABLE or literal PATH node"
+  },
+  {
+   "ref": "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:138-145",
+   "finding": "materializer installs TypeScript through DSH_NPM_EXECUTABLE or literal PATH npm when missing"
+  },
+  {
+   "ref": "rust/apps/dsh/src/assets/legacy-payload-materializer.mjs:388-392",
+   "finding": "materializer installs external dependency closure through PATH npm"
+  },
+  {
+   "ref": "rust/apps/dsh/src/runtime_boot.rs:1018-1027,1085-1123",
+   "finding": "profile boot materializes legacy payload then constructs a Node compatibility bridge"
+  },
+  {
+   "ref": "rust/apps/dsh/src/runtime_boot.rs:1240-1244",
+   "finding": "metadata worker retirement still leaves retained activation reporting/residency settle logic"
+  }
+ ],
+ "oracle_comparison": {
+  "oracle_refs": [
+   "/Users/devin/repos/deepseek-harness/apps/desktop/README.md:110",
+   "/Users/devin/repos/deepseek-harness/apps/desktop/README.md:116",
+   "/Users/devin/repos/deepseek-harness/apps/desktop/README.md:125",
+   "/Users/devin/repos/deepseek-harness/apps/desktop/README.md:127"
+  ],
+  "finding": "TypeScript oracle contract requires independent bundled Node.js/pnpm distributions and says the application must run without a system Node.js or pnpm installation. Exact candidate instead defaults materialization/bridge execution to PATH node/npm. No TypeScript-oracle fresh-boot whole-process-tree RSS benchmark was found; this is a mechanical packaging/runtime-contract comparison, not an oracle performance baseline."
+ },
+ "fleet45_to_candidate_memory_source_diff": {
+  "stat": "rust/apps/dsh/src/runtime_boot.rs | 1 +\n 1 file changed, 1 insertion(+)",
+  "numstat": "1\t0\trust/apps/dsh/src/runtime_boot.rs",
+  "finding": "Only one test-call argument insertion in runtime_boot.rs; legacy materializer, memory harness constants, and validation README are textually unchanged."
+ }
+}

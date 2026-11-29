@@ -1,0 +1,252 @@
+ 14040	        {
+ 14041	            secondary.active = Some(key.into());
+ 14042	        } else {
+ 14043	            for pane in self.terminal_sidebar.layout.floating.values_mut() {
+ 14044	                if pane.tabs.iter().any(|tab| occurrence_key(tab) == key) {
+ 14045	                    pane.active = Some(key.into());
+ 14046	                    break;
+ 14047	                }
+ 14048	            }
+ 14049	        }
+ 14050	        if self
+ 14051	            .right_tab(key)
+ 14052	            .is_some_and(|tab| tab.id == "terminal" || tab.page == "terminal")
+ 14053	        {
+ 14054	            let _ = self.ensure_terminal_view(key);
+ 14055	        }
+ 14056	    }
+ 14057	
+ 14058	    fn close_terminal_tab(&mut self, key: &str) {
+ 14059	        let session = self.terminal_sidebar.session_id.clone();
+ 14060	        let kind = self.right_tab(key).map(|tab| tab.id);
+ 14061	        let content_id = self.terminal_content_for_key(key);
+ 14062	        if kind.as_deref() == Some("terminal")
+ 14063	            && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+ 14064	        {
+ 14065	            service.close(&session, key, &content_id, None);
+ 14066	        }
+ 14067	        if kind.as_deref() == Some("browser") {
+ 14068	            self.browser_store.borrow_mut().forget(key);
+ 14069	        }
+ 14070	        self.browser_views.remove(key);
+ 14071	        if self.right_tab_menu.as_deref() == Some(key) {
+ 14072	            self.right_tab_menu = None;
+ 14073	        }
+ 14074	        if self
+ 14075	            .terminal_rename
+ 14076	            .as_ref()
+ 14077	            .is_some_and(|(rename_key, _, _)| rename_key == key)
+ 14078	        {
+ 14079	            self.terminal_rename = None;
+ 14080	        }
+ 14081	        if let Some(presentation) = self
+ 14082	            .terminal_presentations
+ 14083	            .get_mut(&(session.clone(), key.to_owned()))
+ 14084	        {
+ 14085	            presentation.unmount();
+ 14086	        }
+ 14087	        self.terminal_presentations
+ 14088	            .remove(&(session.clone(), key.to_owned()));
+ 14089	        self.terminal_views
+ 14090	            .remove(&(session.clone(), key.to_owned()));
+ 14091	        self.terminal_scrolls.remove(&(session, key.to_owned()));
+ 14092	        self.terminal_sidebar.close(key);
+ 14093	        self.sync_terminal_retention();
+ 14094	    }
+ 14095	
+ 14096	    fn right_tab_closeable(&self, key: &str) -> bool {
+ 14097	        let Some(tab) = self.right_tab(key) else {
+ 14098	            return false;
+ 14099	        };
+ 14100	        if !(tab.guide || tab.id == "guide") {
+ 14101	            return true;
+ 14102	        }
+ 14103	        let docked_count = [&self.terminal_sidebar.layout.primary]
+ 14104	            .into_iter()
+ 14105	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14106	            .map(|pane| pane.tabs.len())
+ 14107	            .sum::<usize>();
+ 14108	        docked_count != 1
+ 14109	    }
+ 14110	
+ 14111	    fn right_tab(&self, key: &str) -> Option<SidebarTabState> {
+ 14112	        [&self.terminal_sidebar.layout.primary]
+ 14113	            .into_iter()
+ 14114	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14115	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14116	            .flat_map(|pane| pane.tabs.iter())
+ 14117	            .find(|tab| occurrence_key(tab) == key)
+ 14118	            .cloned()
+ 14119	    }
+ 14120	
+ 14121	    fn active_right_tab(&self) -> Option<SidebarTabState> {
+ 14122	        let layout = &self.terminal_sidebar.layout;
+ 14123	        layout
+ 14124	            .primary
+ 14125	            .active
+ 14126	            .as_deref()
+ 14127	            .and_then(|key| self.right_tab(key))
+ 14128	            .or_else(|| {
+ 14129	                layout
+ 14130	                    .secondary
+ 14131	                    .as_ref()
+ 14132	                    .and_then(|pane| pane.active.as_deref())
+ 14133	                    .and_then(|key| self.right_tab(key))
+ 14134	            })
+ 14135	            .or_else(|| {
+ 14136	                layout
+ 14137	                    .floating
+ 14138	                    .values()
+ 14139	                    .filter_map(|pane| pane.active.as_deref())
+ 14140	                    .find_map(|key| self.right_tab(key))
+ 14141	            })
+ 14142	    }
+ 14143	
+ 14144	    fn right_pane(&self, pane_id: &str) -> Option<SidebarPaneState> {
+ 14145	        if self.terminal_sidebar.layout.primary.id == pane_id {
+ 14146	            return Some(self.terminal_sidebar.layout.primary.clone());
+ 14147	        }
+ 14148	        if let Some(secondary) = &self.terminal_sidebar.layout.secondary
+ 14149	            && secondary.id == pane_id
+ 14150	        {
+ 14151	            return Some(secondary.clone());
+ 14152	        }
+ 14153	        self.terminal_sidebar.layout.floating.get(pane_id).cloned()
+ 14154	    }
+ 14155	
+ 14156	    fn right_tab_in_pane(&self, pane: &SidebarPaneState) -> Option<SidebarTabState> {
+ 14157	        pane.active
+ 14158	            .as_deref()
+ 14159	            .and_then(|key| pane.tabs.iter().find(|tab| occurrence_key(tab) == key))
+ 14160	            .cloned()
+ 14161	    }
+ 14162	
+ 14163	    fn terminal_for_key(&mut self, key: &str) -> Option<(String, Arc<TerminalView>)> {
+ 14164	        let tab = self.right_tab(key)?;
+ 14165	        if tab.id != "terminal" && tab.page != "terminal" {
+ 14166	            return None;
+ 14167	        }
+ 14168	        let view = self.ensure_terminal_view(key)?;
+ 14169	        Some((key.to_owned(), view))
+ 14170	    }
+ 14171	
+ 14172	    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+ 14173	        let tab = self.active_right_tab()?;
+ 14174	        let key = occurrence_key(&tab);
+ 14175	        self.terminal_for_key(&key)
+ 14176	    }
+ 14177	
+ 14178	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 14179	        let existing = [&self.terminal_sidebar.layout.primary]
+ 14180	            .into_iter()
+ 14181	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 14182	            .chain(self.terminal_sidebar.layout.floating.values())
+ 14183	            .flat_map(|pane| pane.tabs.iter())
+ 14184	            .find(|tab| tab.id == kind)
+ 14185	            .map(occurrence_key);
+ 14186	        if let Some(key) = existing {
+ 14187	            self.select_terminal_tab(&key);
+ 14188	            self.terminal_sidebar.layout.expanded = true;
+ 14189	            self.terminal_sidebar.hidden = false;
+ 14190	            return key;
+ 14191	        }
+ 14192	        let guide_key = self
+ 14193	            .active_right_tab()
+ 14194	            .filter(|tab| tab.guide)
+ 14195	            .map(|tab| occurrence_key(&tab));
+ 14196	        let content = uuid::Uuid::new_v4().to_string();
+ 14197	        let key = self.terminal_sidebar.open_content(
+ 14198	            kind,
+ 14199	            Some(format!("sidebar://{kind}/{content}")),
+ 14200	            Some(content),
+ 14201	            Some(title),
+ 14202	        );
+ 14203	        if let Some(guide_key) = guide_key {
+ 14204	            self.terminal_sidebar.close(&guide_key);
+ 14205	            self.terminal_sidebar.layout.expanded = true;
+ 14206	            self.terminal_sidebar.hidden = false;
+ 14207	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 14208	        }
+ 14209	        key
+ 14210	    }
+ 14211	
+ 14212	    fn open_files_page(&mut self) -> String {
+ 14213	        self.files_open = true;
+ 14214	        self.open_dock_page("files", "Files".into())
+ 14215	    }
+ 14216	
+ 14217	    fn open_browser_page(&mut self) -> String {
+ 14218	        self.open_dock_page("browser", "Browser".into())
+ 14219	    }
+ 14220	
+ 14221	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 14222	        if let Some(view) = self.browser_views.get(key) {
+ 14223	            return view.clone();
+ 14224	        }
+ 14225	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 14226	        let controller = BrowserController::new(
+ 14227	            key,
+ 14228	            "https://app.deepseek.local",
+ 14229	            initial,
+ 14230	            self.browser_store.clone(),
+ 14231	        );
+ 14232	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 14233	        self.browser_views.insert(key.to_owned(), view.clone());
+ 14234	        view
+ 14235	    }
+ 14236	
+ 14237	    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+ 14238	    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+ 14239	    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+ 14240	        let Some((key, view)) = self.terminal_for_key(key) else {
+ 14241	            return;
+ 14242	        };
+ 14243	        let state = view.state.get_snapshot();
+ 14244	        let title = state
+ 14245	            .title
+ 14246	            .clone()
+ 14247	            .or_else(|| state.info.as_ref().map(|info| info.title.clone()))
+ 14248	            .or_else(|| self.right_tab(&key).and_then(|tab| tab.title))
+ 14249	            .unwrap_or_else(|| terminal_copy(cx, "title", &[]).to_string());
+ 14250	        self.terminal_rename = Some((key, title.clone(), title));
+ 14251	        self.right_tab_menu = None;
+ 14252	        window.focus(&self.terminal_rename_focus);
+ 14253	        cx.notify();
+ 14254	    }
+ 14255	
+ 17295	            && self.settings_state.active_id.as_deref() == Some("remote-connection")
+ 17296	        {
+ 17297	            self.activate_remote_connection_settings(cx);
+ 17298	        }
+ 17299	        cx.notify();
+ 17300	    }
+ 17301	
+ 17302	    fn create_remote_connection_composition(&mut self) {
+ 17303	        if self.remote_connection.is_some() {
+ 17304	            return;
+ 17305	        }
+ 17306	        let remote = NativeRemoteConnectionRemote::new(self.host_bridge.clone());
+ 17307	        let remotes = remote_connection::RemoteConnectionRemotes {
+ 17308	            connection: remote.clone(),
+ 17309	            login_link: remote.clone(),
+ 17310	            pairing_decisions: remote.clone(),
+ 17311	            pairing_requests: remote,
+ 17312	        };
+ 17313	        let clipboard = NativeClipboardWriter::new(self.remote_connection_clipboard_sender.clone());
+ 17314	        // Native GPUI owns the browser-feature face here; true enables the oracle's
+ 17315	        // login-address invalidation wiring while browser-only slot registration remains absent.
+ 17316	        let composition = RemoteConnectionComposition::new(remotes, clipboard, true);
+ 17317	        composition.activate_pairing_approval();
+ 17318	        let mut unsubscribe: Vec<Box<dyn Fn() + Send + Sync>> = Vec::new();
+ 17319	        macro_rules! observe_remote_store {
+ 17320	            ($store:expr) => {{
+ 17321	                let store = ($store).clone();
+ 17322	                let events = Arc::new(std::sync::Mutex::new(self.host_events.clone()));
+ 17323	                unsubscribe.push(store.subscribe(Box::new(move || {
+ 17324	                    if let Ok(events) = events.lock() {
+ 17325	                        let _ = events.send(HostEvent {
+ 17326	                            method: "remoteConnection/changed",
+ 17327	                            result: Ok(json!(true)),
+ 17328	                        });
+ 17329	                    }
+ 17330	                })));

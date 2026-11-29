@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-11-29T06:57:32.499080Z",
+  "baseline_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "files": {
+    "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs": {
+      "fleet45_sha256": "7eb98ff7c467b3ca49ce60eba5ac03a04395020a34e9d8de8ce520e0428acbb5",
+      "candidate_sha256": "7eb98ff7c467b3ca49ce60eba5ac03a04395020a34e9d8de8ce520e0428acbb5",
+      "identical_to_fleet45_blob": true,
+      "candidate_bytes": 42349
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs": {
+      "fleet45_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+      "candidate_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+      "identical_to_fleet45_blob": true,
+      "candidate_bytes": 20640
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "fleet45_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "candidate_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+      "identical_to_fleet45_blob": true,
+      "candidate_bytes": 59306
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "candidate_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "identical_to_fleet45_blob": false,
+      "candidate_bytes": 955351
+    },
+    "rust/crates/client/ui-core/src/locale/generated.rs": {
+      "fleet45_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+      "candidate_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+      "identical_to_fleet45_blob": true,
+      "candidate_bytes": 2843070
+    },
+    "rust/crates/client/ui-core/src/chat/format.rs": {
+      "fleet45_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "identical_to_fleet45_blob": true,
+      "candidate_bytes": 10165
+    }
+  },
+  "targeted_lines": {
+    "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs": {
+      "derive_stats_from_browser_rows": [
+        197
+      ],
+      "decode_tuple_condition": [
+        220
+      ],
+      "recursive_child_tool_walk": [
+        203
+      ],
+      "tool_ms_accumulation": [
+        233
+      ],
+      "context_toggle_click": [],
+      "context_trigger_escape": [
+        888
+      ],
+      "context_panel_mouse_down_out": [
+        776,
+        816
+      ],
+      "production_fallback": [],
+      "close_stats_popover_on_escape": [],
+      "usage_toggle_suppressions_clear": []
+    },
+    "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs": {
+      "derive_stats_from_browser_rows": [],
+      "decode_tuple_condition": [],
+      "recursive_child_tool_walk": [],
+      "tool_ms_accumulation": [],
+      "context_toggle_click": [
+        324
+      ],
+      "context_trigger_escape": [
+        326
+      ],
+      "context_panel_mouse_down_out": [
+        479
+      ],
+      "production_fallback": [],
+      "close_stats_popover_on_escape": [],
+      "usage_toggle_suppressions_clear": []
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "derive_stats_from_browser_rows": [],
+      "decode_tuple_condition": [],
+      "recursive_child_tool_walk": [],
+      "tool_ms_accumulation": [],
+      "context_toggle_click": [],
+      "context_trigger_escape": [],
+      "context_panel_mouse_down_out": [],
+      "production_fallback": [],
+      "close_stats_popover_on_escape": [],
+      "usage_toggle_suppressions_clear": []
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "derive_stats_from_browser_rows": [],
+      "decode_tuple_condition": [],
+      "recursive_child_tool_walk": [],
+      "tool_ms_accumulation": [],
+      "context_toggle_click": [],
+      "context_trigger_escape": [],
+      "context_panel_mouse_down_out": [
+        15061,
+        15931,
+        16625,
+        16884
+      ],
+      "production_fallback": [
+        19116
+      ],
+      "close_stats_popover_on_escape": [
+        7577
+      ],
+      "usage_toggle_suppressions_clear": [
+        7589,
+        10853,
+        12035,
+        20702,
+        20834
+      ]
+    },
+    "rust/crates/client/ui-core/src/locale/generated.rs": {
+      "derive_stats_from_browser_rows": [],
+      "decode_tuple_condition": [],
+      "recursive_child_tool_walk": [],
+      "tool_ms_accumulation": [],
+      "context_toggle_click": [],
+      "context_trigger_escape": [],
+      "context_panel_mouse_down_out": [],
+      "production_fallback": [],
+      "close_stats_popover_on_escape": [],
+      "usage_toggle_suppressions_clear": []
+    },
+    "rust/crates/client/ui-core/src/chat/format.rs": {
+      "derive_stats_from_browser_rows": [],
+      "decode_tuple_condition": [],
+      "recursive_child_tool_walk": [],
+      "tool_ms_accumulation": [],
+      "context_toggle_click": [],
+      "context_trigger_escape": [],
+      "context_panel_mouse_down_out": [],
+      "production_fallback": [],
+      "close_stats_popover_on_escape": [],
+      "usage_toggle_suppressions_clear": []
+    }
+  }
+}

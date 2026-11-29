@@ -1,0 +1,30 @@
+@@ -283,0 +284,7 @@ use dsh_client_ui_skill::units::u154c::row::{
+@@ -367,2 +374,2 @@ use workspace_files::{
+@@ -4282,0 +4290,148 @@ struct RightTabDrag {
+@@ -4533,0 +4689 @@ struct HarnessShell {
+@@ -4541,0 +4698,2 @@ struct HarnessShell {
+@@ -6070,0 +6229 @@ impl HarnessShell {
+@@ -6078,0 +6238,2 @@ impl HarnessShell {
+@@ -6176 +6337 @@ impl HarnessShell {
+@@ -6409 +6570 @@ impl HarnessShell {
+@@ -6415,0 +6577,39 @@ impl HarnessShell {
+@@ -9588,0 +9789 @@ impl HarnessShell {
+@@ -9611,0 +9813 @@ impl HarnessShell {
+@@ -9658,0 +9861,96 @@ impl HarnessShell {
+@@ -9764,25 +10061,0 @@ impl HarnessShell {
+@@ -10021,0 +10295 @@ impl HarnessShell {
+@@ -10330,0 +10605 @@ impl HarnessShell {
+@@ -10968,0 +11244 @@ impl HarnessShell {
+@@ -16421,0 +16698 @@ impl HarnessShell {
+@@ -16710,4 +16986,0 @@ impl HarnessShell {
+@@ -16753,6 +17025,0 @@ impl HarnessShell {
+@@ -16813,32 +17079,0 @@ impl HarnessShell {
+@@ -18449 +18683,0 @@ impl HarnessShell {
+@@ -18456,28 +18689,0 @@ impl HarnessShell {
+@@ -18493,44 +18698,0 @@ impl HarnessShell {
+@@ -18580,6 +18741,0 @@ impl HarnessShell {
+@@ -18613,0 +18770 @@ impl HarnessShell {
+@@ -18619 +18775,0 @@ impl HarnessShell {
+@@ -18634 +18790 @@ impl HarnessShell {
+@@ -20412,0 +20569,67 @@ impl HarnessShell {
+@@ -20416,7 +20639 @@ impl HarnessShell {

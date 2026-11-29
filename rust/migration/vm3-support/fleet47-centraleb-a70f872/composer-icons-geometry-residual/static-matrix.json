@@ -1,0 +1,201 @@
+{
+  "lane": "composer-icons-geometry-residual",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "blob_identity_note": "input_bar.rs, model_picker.rs, generated/icons.rs, width.rs, skeleton_model.rs, u147b/view.rs, u142b/mod.rs, ui-prelude/icons.rs, ui-core/layout/metrics.rs are blob-identical (same git object id) between the fleet45 candidate and a70f8725; only main.rs changed among composer-relevant files, and its composer-relevant hunks were revalidated line-by-line",
+  "rows": [
+    {
+      "check": "pass-round-button-diameter",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:332-340,392-408",
+      "rust_ref": "input_bar.rs:755-768; ui-core/layout/metrics.rs",
+      "finding": "w/h composer_metrics::ROUND_BUTTON (32), half-radius, centered flex remain exact; input_bar.rs blob-identical to fleet45 candidate"
+    },
+    {
+      "check": "pass-plus-artwork",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:508-520; artwork.ts plus-outline medium",
+      "rust_ref": "input_bar.rs; generated/icons.rs:99-103",
+      "finding": "same glyph/weight/size and exact path data; file blob-identical"
+    },
+    {
+      "check": "pass-send-and-spinner-artwork",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:580-590",
+      "rust_ref": "input_bar.rs:1222-1248; generated/icons.rs:771-782",
+      "finding": "composer-send-exact and composer-sending-exact assets exact and used"
+    },
+    {
+      "check": "pass-primary-fill-token",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:392-408,415-419",
+      "rust_ref": "input_bar.rs:764-787",
+      "finding": "palette.alias_button_info_fill / alias_button_info_hover"
+    },
+    {
+      "check": "pass-disabled-opacity",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:353-356,421-430",
+      "rust_ref": "input_bar.rs:774-780",
+      "finding": "three opacity branches exact"
+    },
+    {
+      "check": "pass-continue-icon-scale",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:585-587; InputBar.module.css:410-413",
+      "rust_ref": "input_bar.rs:1238-1245",
+      "finding": "Transformation::scale(size(1.5,1.5))"
+    },
+    {
+      "check": "pass-toolbar-layout-algorithm",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:273-321,458-463; InputBar.tsx:506-547",
+      "rust_ref": "input_bar.rs",
+      "finding": "flex_wrap, justify_between, standard_controls, hidden groups, trailing flex_1"
+    },
+    {
+      "check": "pass-input-scrollport-cap",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:142-151,182-202",
+      "rust_ref": "input_bar.rs",
+      "finding": "input_surface owns max_h, overflow_y_scroll, margin-right"
+    },
+    {
+      "check": "pass-accessory-row-renderer",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:470; InputBar.module.css:127-132",
+      "rust_ref": "input_bar.rs",
+      "finding": "accessory renderer present"
+    },
+    {
+      "check": "pass-activity-expanded-layout",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:506-547; InputBar.module.css:458-463",
+      "rust_ref": "input_bar.rs",
+      "finding": "expanded layout matches"
+    },
+    {
+      "check": "pass-notice-width-alignment",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:2-11,42-52",
+      "rust_ref": "input_bar.rs",
+      "finding": "centering/width/margin/padding match"
+    },
+    {
+      "check": "pass-placeholder-clamp-and-color",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.module.css:231-244,255-269",
+      "rust_ref": "input_bar.rs",
+      "finding": "absolute caption-colored overlay present"
+    },
+    {
+      "check": "pass-model-seat-wiring",
+      "result": "PASS",
+      "fleet45_overlap": "unchanged-pass",
+      "oracle_ref": "InputBar.tsx:538-544",
+      "rust_ref": "main.rs:19317-19319; input_bar.rs",
+      "finding": "production returns model_seat for InputBarSlot::Model"
+    },
+    {
+      "check": "defect-sending-progress-cursor-residual",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:421-431",
+      "rust_ref": "input_bar.rs:773-791",
+      "finding": "opacity branches present but no cursor-progress anywhere in input_bar.rs; enabled controls only get cursor_pointer (line 781)"
+    },
+    {
+      "check": "defect-spinner-reduced-motion-residual",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "rust_ref": "input_bar.rs:1227; main.rs:20620,20651",
+      "finding": "spinner still 800ms; no reduced-motion branch in InputBar; shell still hardcodes reduced_motion false (the a70f872 diff even adds another set_reduced_motion(false))"
+    },
+    {
+      "check": "defect-compact-row-gap-container-residual",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "rust_ref": "input_bar.rs:1124; u117c/width.rs:51-57",
+      "finding": "still tests axis.composer_card_max_width <= 560.0 while content width floor is 680px, so card max stays ~712px even for narrow rows"
+    },
+    {
+      "check": "defect-empty-hero-dock-height",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.module.css:13-33",
+      "rust_ref": "input_bar.rs:1286-1320",
+      "finding": "dock_row unconditional, always min_h(22), no hero-empty suppression, no font-delta term, uses axis.content_width instead of max-width:100%"
+    },
+    {
+      "check": "defect-claim-hint-placement",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:489-505; InputBar.module.css:210-220",
+      "rust_ref": "input_bar.rs:827,967-968",
+      "finding": "hint still appended as separate sibling div after the editor instead of inline after last paragraph"
+    },
+    {
+      "check": "defect-plan-seat-unwired",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:530-533",
+      "rust_ref": "main.rs:19304-19321; input_bar.rs:515,1090",
+      "finding": "InputBar still requests InputBarSlot::Plan; production render_slot closure still has no Plan branch (Overlay/Attachments/Permission/Model only)"
+    },
+    {
+      "check": "defect-hero-agent-preset-row-split",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700",
+      "rust_ref": "main.rs:19856-19873",
+      "finding": "workspace chip row then .child(self.agent_preset_seat.clone()) as the next vertical sibling before the composer; oracle puts them in one .heroWorkspaceRow"
+    },
+    {
+      "check": "defect-control-row-model-compaction-not-driven",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:145-149; control-row-layout.ts:10-29; InputBar.module.css:288-291; ModelSelect.module.css:69-80",
+      "rust_ref": "u125b/skeleton_model.rs:339-397; input_bar.rs:1267-1278; model_picker.rs:641-691",
+      "finding": "ControlRowObserver still has zero production callers (grep in main.rs/input_bar.rs/model_picker.rs empty); InputBar exposes no compact fact; ModelPicker has no compact branch"
+    },
+    {
+      "check": "defect-permission-compact-hardcoded-off",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "PermissionSelect.module.css:87-97",
+      "rust_ref": "main.rs:5902-5905,6729-6732; u147b/view.rs:396,430",
+      "finding": "both PermissionSurface::Session constructions still pass compact: false unconditionally; view implements the branch but it is never driven"
+    },
+    {
+      "check": "defect-model-trigger-icon-seat-blank-always-present",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "ModelSelect.tsx:521-528; ModelSelect.module.css:69-80",
+      "rust_ref": "model_picker.rs:641,659; u142b/mod.rs:1639,2214; ui-prelude/icons.rs:67-83",
+      "finding": "trigger_icon still unconditionally inserted before the always-visible label; key is data-outline/regular but no ICON_ARTWORK glyph carries a slash suffix, so artwork() returns None and the path icons/data-outline/regular-regular.svg resolves nothing: blank 16px layout box"
+    },
+    {
+      "check": "defect-stop-glyph-wrong-asset",
+      "result": "FAIL",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "InputBar.tsx:558-560,577-579",
+      "rust_ref": "input_bar.rs:1204,1220; generated/icons.rs:337,785",
+      "finding": "still uses generic stop-fill (11x11 radius-1 rounded square); exact composer-stop-exact asset exists but remains unused anywhere in the app"
+    }
+  ]
+}

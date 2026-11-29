@@ -1,0 +1,20 @@
+2026-11-29T06:56:42Z copied fleet45 mechanical harness and retargeted exact candidate/central constants
+2026-11-29T06:56:58Z verified fleet47 manifest binary sha256/size/mtime without launching
+2026-11-29T06:57:15Z copied and retargeted runtime driver scripts; no process launched
+2026-11-29T06:57:32Z compared exact git blobs for fleet45 candidate vs fleet47 candidate restricted to lane files
+2026-11-29T06:57:42Z captured oracle and exact-candidate source excerpts
+2026-11-29T06:57:51Z started runtime driver with 300s mkdir-lock wait; it does not launch dsh-gpui unless lock is acquired
+2026-11-29T06:58:09Z compared targeted main.rs functions/lines across fleet45 and fleet47 exact commits
+2026-11-29T07:00:02Z wrote initial defects.json and pass-fail-matrix.json from exact-candidate mechanical evidence
+2026-11-29T07:00:33Z copied small build manifest JSON into logs (no binary payload)
+2026-11-29T07:02:23Z stopped own pre-launch lock-waiting driver before acquisition to upgrade it to OCR-calibrated pill coordinates; no dsh process had been launched
+2026-11-29T07:03:03Z upgraded artifact-local runtime driver with Vision OCR coordinate detection; python py_compile passed
+2026-11-29T07:03:07Z restarted OCR-calibrated runtime driver with 420s mkdir-lock wait; no dsh launch before lock acquisition
+2026-11-29T07:03:34Z wrote commands-executed.json
+2026-11-29T07:04:37Z stopped own second pre-launch waiter before acquisition; reduced mkdir retry interval to 0.01s for parity with other fleet lanes (still atomic/non-stealing)
+2026-11-29T07:04:48Z normalized mechanical JSON classification labels to fleet45 overlap terminology
+2026-11-29T07:05:48Z corrected seeded-row click ratio and removed unverified context fallback coordinate before any lock acquisition
+2026-11-29T07:05:51Z started corrected OCR-calibrated runtime driver with 420s mkdir-lock wait
+2026-11-29T07:07:07Z stopped own pre-acquisition waiter; aligned mkdir retry interval with existing fleet lanes at 0.001s (atomic mkdir only, no lock removal)
+2026-11-29T07:07:23Z extended targeted main.rs comparison to stats renderer wiring and Escape branch
+2026-11-29T07:08:26Z archived runtime attempt 1 (driver click missed seeded row; not a product defect), restored .46 row ratio, and preseeded selected session id in isolated client local storage

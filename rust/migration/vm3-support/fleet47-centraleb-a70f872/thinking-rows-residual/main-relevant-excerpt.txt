@@ -1,0 +1,219 @@
+===== rust/apps/dsh-gpui/src/main.rs:6380-6395
+  6380	    fn start_running_clock(&mut self, cx: &mut Context<Self>) {
+  6381	        cx.spawn(async move |entity, cx| {
+  6382	            loop {
+  6383	                Timer::after(Duration::from_millis(
+  6384	                    dsh_client_ui_chat::units::u126a::running::LIVE_RUN_CLOCK_INTERVAL_MS,
+  6385	                ))
+  6386	                .await;
+  6387	                let _ = entity.update(cx, |this, cx| {
+  6388	                    if this.runtime.read(cx).running_turn_start_ms.is_some() {
+  6389	                        cx.notify();
+  6390	                    }
+  6391	                });
+  6392	            }
+  6393	        })
+  6394	        .detach();
+  6395	    }
+===== rust/apps/dsh-gpui/src/main.rs:5824-5842
+  5824	        let transcript_bridge = host_bridge.clone();
+  5825	        let transcript_events = host_events.clone();
+  5826	        let transcript_settings = cx.new(|_| {
+  5827	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5828	                let (key, value) = match selection {
+  5829	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5830	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5831	                        ("collapseTiming", timing.as_str())
+  5832	                    }
+  5833	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5834	                        ("foldedReplies", replies.as_str())
+  5835	                    }
+  5836	                };
+  5837	                transcript_bridge.spawn_rpc(
+  5838	                    "settings/mutate",
+  5839	                    vec![
+  5840	                        json!("ui-chat"),
+  5841	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5842	                    ],
+===== rust/apps/dsh-gpui/src/main.rs:7480-7501
+  7480	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7481	            self.setting("ui-chat", "transcriptView")
+  7482	                .and_then(Value::as_str),
+  7483	            TranscriptViewMode::Standard,
+  7484	        );
+  7485	        let collapse_timing = self
+  7486	            .setting("ui-chat", "collapseTiming")
+  7487	            .and_then(Value::as_str)
+  7488	            .and_then(CollapseTiming::parse)
+  7489	            .unwrap_or_default();
+  7490	        let folded_replies = self
+  7491	            .setting("ui-chat", "foldedReplies")
+  7492	            .and_then(Value::as_str)
+  7493	            .and_then(FoldedReplies::parse)
+  7494	            .unwrap_or_default();
+  7495	        self.transcript_settings.update(cx, |view, cx| {
+  7496	            view.mode = transcript_mode;
+  7497	            view.collapse_timing = collapse_timing;
+  7498	            view.folded_replies = folded_replies;
+  7499	            view.width = self.last_viewport;
+  7500	            cx.notify();
+  7501	        });
+===== rust/apps/dsh-gpui/src/main.rs:7605-7630
+  7605	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7606	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7607	    /// preference uses Standard rather than the Web client's Detailed default.
+  7608	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7609	        let mode = TranscriptViewMode::parse_saved(
+  7610	            self.setting("ui-chat", "transcriptView")
+  7611	                .and_then(Value::as_str),
+  7612	            TranscriptViewMode::Standard,
+  7613	        );
+  7614	        let timing = self
+  7615	            .setting("ui-chat", "collapseTiming")
+  7616	            .and_then(Value::as_str)
+  7617	            .and_then(CollapseTiming::parse)
+  7618	            .unwrap_or_default();
+  7619	        let replies = self
+  7620	            .setting("ui-chat", "foldedReplies")
+  7621	            .and_then(Value::as_str)
+  7622	            .and_then(FoldedReplies::parse)
+  7623	            .unwrap_or_default();
+  7624	        let width = self.last_viewport;
+  7625	        self.transcript_settings.update(cx, |row, cx| {
+  7626	            row.mode = mode;
+  7627	            row.collapse_timing = timing;
+  7628	            row.folded_replies = replies;
+  7629	            row.width = width;
+  7630	            cx.notify();
+===== rust/apps/dsh-gpui/src/main.rs:19885-19970
+ 19885	            let width = conv::chat_content_width(column);
+ 19886	            let mut terminal_rows =
+ 19887	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19888	            let mut turn_ranges = Vec::new();
+ 19889	            for row in &mut terminal_rows {
+ 19890	                if let Row::TurnStatus { seq, .. } = row {
+ 19891	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19892	                }
+ 19893	            }
+ 19894	            let latest_completed_turn_start = turn_statuses
+ 19895	                .iter()
+ 19896	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 19897	                .max()
+ 19898	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 19899	            for turn in &turn_statuses {
+ 19900	                if let Some(start) = turn.start_seq {
+ 19901	                    let control = turn.process_seq.unwrap_or(start);
+ 19902	                    turn_ranges.push((
+ 19903	                        start.saturating_mul(1024),
+ 19904	                        turn.seq.saturating_mul(1024),
+ 19905	                        control.saturating_mul(1024).saturating_sub(1),
+ 19906	                    ));
+ 19907	                }
+ 19908	            }
+ 19909	            let browser_rows = browser_rows_tail_within(
+ 19910	                &snapshot,
+ 19911	                chat_language,
+ 19912	                self.transcript_limits.max_item_bytes,
+ 19913	                self.transcript_limits.max_items,
+ 19914	                self.transcript_limits.max_bytes,
+ 19915	            );
+ 19916	            let mut base_rows = browser_rows;
+ 19917	            base_rows.extend(terminal_rows);
+ 19918	            base_rows.sort_by_key(Row::seq);
+ 19919	            if !turn_ranges.is_empty() {
+ 19920	                let session_prefix = compaction_session
+ 19921	                    .as_ref()
+ 19922	                    .map(|session| session.as_str().to_owned())
+ 19923	                    .unwrap_or_else(|| "offline".to_owned());
+ 19924	                let open_rows = self.process_open_rows.borrow();
+ 19925	                base_rows.retain(|row| {
+ 19926	                    let process = matches!(
+ 19927	                        row,
+ 19928	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19929	                    );
+ 19930	                    if !process {
+ 19931	                        return true;
+ 19932	                    }
+ 19933	                    let seq = row.seq();
+ 19934	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19935	                        if seq < *start || seq >= *end {
+ 19936	                            return true;
+ 19937	                        }
+ 19938	                        {
+ 19939	                            let key = format!("{session_prefix}:turn:{control}");
+ 19940	                            let manually_toggled = open_rows.contains(&key);
+ 19941	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19942	                            if manually_toggled {
+ 19943	                                !default_open
+ 19944	                            } else {
+ 19945	                                default_open
+ 19946	                            }
+ 19947	                        }
+ 19948	                    })
+ 19949	                });
+ 19950	            }
+ 19951	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19952	            if live_open_state == Some(api::OpenState::Loading)
+ 19953	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19954	            {
+ 19955	                transcript_rows.insert(
+ 19956	                    0,
+ 19957	                    Row::Notice {
+ 19958	                        seq: 0,
+ 19959	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19960	                    },
+ 19961	                );
+ 19962	            }
+ 19963	            if session_running || running_turn_start_ms.is_some() {
+ 19964	                transcript_rows.push(Row::RunningStatus {
+ 19965	                    start_time_ms: running_turn_start_ms,
+ 19966	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19967	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19968	                });
+ 19969	            }
+ 19970	            retain_rows_tail_within(
+===== rust/apps/dsh-gpui/src/main.rs:20187-20230
+ 20187	                    let process_key = match &transcript_rows[index] {
+ 20188	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20189	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20190	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20191	                        _ => None,
+ 20192	                    };
+ 20193	                    if let Some(identity) = process_key {
+ 20194	                        let key = format!("{transcript_session_key}:{identity}");
+ 20195	                        let manually_toggled = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .process_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 20201	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 20202	                            if manually_toggled {
+ 20203	                                !default_open
+ 20204	                            } else {
+ 20205	                                default_open
+ 20206	                            }
+ 20207	                        } else {
+ 20208	                            manually_toggled
+ 20209	                        };
+ 20210	                        let entity = shell_entity.clone();
+ 20211	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20212	                            let _ = entity.update(cx, |this, cx| {
+ 20213	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20214	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20215	                                    rows.remove(index);
+ 20216	                                } else {
+ 20217	                                    rows.push_back(key.clone());
+ 20218	                                }
+ 20219	                                while rows.len() > 128 {
+ 20220	                                    rows.pop_front();
+ 20221	                                }
+ 20222	                                drop(rows);
+ 20223	                                cx.notify();
+ 20224	                            });
+ 20225	                        })
+ 20226	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20227	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 20228	                    } else {
+ 20229	                        process_interaction = None;
+ 20230	                    }

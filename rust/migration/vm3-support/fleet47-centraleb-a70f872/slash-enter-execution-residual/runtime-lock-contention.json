@@ -1,0 +1,67 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "driver_stdout": "logs/runtime-driver.stdout.json",
+      "finished_utc": "2026-11-29T07:05:00.595183Z",
+      "outcome": "timeout",
+      "started_utc": "2026-11-29T07:03:45.517349Z",
+      "wait_seconds": 75
+    },
+    {
+      "attempt": 2,
+      "driver_stdout": "logs/runtime-driver-attempt2.stdout.json",
+      "finished_utc": "2026-11-29T07:06:57.961094Z",
+      "outcome": "timeout",
+      "started_utc": "2026-11-29T07:05:42.872994Z",
+      "wait_seconds": 75
+    }
+  ],
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "manifest_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+    "manifest_size": 59187744,
+    "mtime_epoch": 1795935286.0460305,
+    "sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+    "sha256_matches": true,
+    "size": 59187744,
+    "size_matches": true,
+    "verified_at": "2026-11-29T07:05:42.931875Z"
+  },
+  "conclusion": "Runtime GUI validation blocked by serialized lock contention. Two independent 75 second acquisition attempts timed out; this lane never created the lock, never stole another owner, and never launched dsh/dsh-gpui.",
+  "generated_at": "2026-11-29T07:07:25.852111Z",
+  "launch_attempted": false,
+  "launch_time": "",
+  "lock": "/tmp/dsh47-runtime-lock",
+  "observed_owners": [
+    {
+      "at": "2026-11-29T07:01:15Z",
+      "lane": "stop-click-cancel-residual",
+      "pid": 34942
+    },
+    {
+      "at": "2026-11-29T07:01:17Z",
+      "lane": "prompt-error-cancel-surface",
+      "pid": 69105
+    },
+    {
+      "at": "2026-11-29T07:03:27Z",
+      "lane": "right-sidebar-start-cards-residual",
+      "pid": 41403
+    },
+    {
+      "at": "2026-11-29T07:04:31Z",
+      "lane": "memory-payload-node-attribution",
+      "pid": 47790
+    },
+    {
+      "at": "2026-11-29T07:06:35Z",
+      "lane": "stop-click-cancel-residual",
+      "pid": 67160
+    }
+  ],
+  "screenshot_time": "",
+  "temp_cleanup": "/tmp/dsh47-slash-enter-runtime removed after attempts; no process tree was launched by this lane"
+}

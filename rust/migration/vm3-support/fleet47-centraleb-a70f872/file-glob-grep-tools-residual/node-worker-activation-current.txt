@@ -1,0 +1,166 @@
+  4840	        await runDisposers(childActivation);
+  4841	        const index = activation.children.indexOf(disposeChild);
+  4842	        if (index >= 0) activation.children.splice(index, 1);
+  4843	      };
+  4844	      if (!Array.isArray(activation.children)) activation.children = [];
+  4845	      activation.children.push(disposeChild);
+  4846	
+  4847	      const childReady = (async () => {
+  4848	        const previous = currentActivation;
+  4849	        currentActivation = childActivation;
+  4850	        try {
+  4851	          childFiber.state = FIBER_STATE.LOADING;
+  4852	          const resolvedConfig = await validateConfig(config);
+  4853	          childFiber.effectiveConfig = resolvedConfig;
+  4854	          const applyResult = callback.length >= 2
+  4855	            ? callback(childProxy, resolvedConfig)
+  4856	            : callback(childProxy);
+  4857	          if (applyResult && typeof applyResult.then === 'function') await applyResult;
+  4858	          if (typeof applyResult === 'function') childDisposerRegister(applyResult);
+  4859	          if (childPendingEffects.length > 0) await Promise.all(childPendingEffects);
+  4860	          childFiber.state = FIBER_STATE.ACTIVE;
+  4861	          return childFiber;
+  4862	        } catch (error) {
+  4863	          childFiber.state = FIBER_STATE.FAILED;
+  4864	          await disposeChild();
+  4865	          throw error;
+  4866	        } finally {
+  4867	          currentActivation = previous;
+  4868	        }
+  4869	      })();
+  4870	      // cordis reports abandoned fiber failures through the runtime instead of
+  4871	      // crashing the process. Keep the returned thenable rejecting for callers
+  4872	      // that observe it, but mark one copy handled and retain diagnostics.
+  4873	      childReady.catch((error) => {
+  4874	        activation.logs.push({ level: 'error', message: `nested plugin failed: ${error?.message ?? String(error)}` });
+  4875	      });
+  4876	      childFiber.await = async () => childReady;
+  4877	      const wrapped = Object.create(childFiber);
+  4878	      wrapped.then = (onFulfilled, onRejected) => childReady.then(onFulfilled, onRejected);
+  4879	      wrapped.catch = (onRejected) => childReady.catch(onRejected);
+  4880	      wrapped.finally = (onFinally) => childReady.finally(onFinally);
+  4881	      return wrapped;
+  4882	    },
+  4883	    on(event, listener, options) {
+  4884	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4885	      if (event === 'dispose' && typeof listener === 'function') {
+  4886	        registerDisposer(listener);
+  4887	        return () => false;
+  4888	      }
+  4889	      const unsubscribe = registerEventListener(event, listener, options, serviceHostCtx ?? pluginCtx);
+  4890	      registerDisposer(unsubscribe);
+  4891	      return unsubscribe;
+  4892	    },
+  4893	    once(event, listener, options) {
+  4894	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4895	      let dispose = () => false;
+  4896	      dispose = pluginCtx.on(event, function (...args) {
+  4897	        dispose();
+  4898	        return listener.apply(this, args);
+  4899	      }, options);
+  4900	      return dispose;
+  4901	    },
+  4902	    emit(...args) {
+  4903	      workerEvents.emit(...args);
+  4904	      const name = typeof args[0] === 'object' || typeof args[0] === 'function' ? args[1] : args[0];
+  4905	      notifyHost(name, args.slice(typeof args[0] === 'object' || typeof args[0] === 'function' ? 2 : 1));
+  4906	    },
+  4907	    waterfall(...args) {
+  4908	      return workerEvents.waterfall(...args);
+  4909	    },
+  4910	    async parallel(...args) {
+  4911	      return workerEvents.parallel(...args);
+  4912	    },
+  4913	    async serial(...args) {
+  4914	      return workerEvents.serial(...args);
+  4915	    },
+  4916	    bail(...args) {
+  4917	      return workerEvents.bail(...args);
+  4918	    },
+  4919	    reflect: {
+  4920	      // cordis Service-class constructors register through ctx.reflect.provide;
+  4921	      // the live instance (with methods) enters the shared worker registry
+  4922	      // exactly like a plain ctx.provide.
+  4923	      provide(key, instance) {
+  4924	        return pluginCtx.provide(key, instance);
+  4925	      },
+  4926	    },
+  4927	    root: undefined,
+  4928	    logger: loggerService,
+  4929	    [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
+  4930	    [CORDIS_ISOLATE_SYMBOL]: Object.create(null),
+  4931	    [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
+  4932	  });
+  4933	
+  4934	  // Service property access (ctx.tools, ctx.fs, ...) follows the oracle proxy
+  4935	  // order: own context properties (including a scoped service boundary's
+  4936	  // deliberate shadow) win first, then the live worker registry, then the
+  4937	  // serializable service facts supplied in the activation scope.
+  4938	  const ctxMethodNames = new Set([
+  4939	    'provide', 'effect', 'inject', 'on', 'once', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
+  4940	    'get', 'ctx', 'dshHomePath', 'dshPath',
+  4941	  ]);
+  4942	  const proxiedCtx = new Proxy(pluginCtx, {
+  4943	    get(target, prop) {
+  4944	      if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
+  4945	        if (prop in target) return target[prop];
+  4946	        const resolved = target.get(prop);
+  4947	        if (resolved !== undefined) return resolved;
+  4948	      }
+  4949	      const value = target[prop];
+  4950	      return value;
+  4951	    },
+  4952	    has(target, prop) {
+  4953	      if (prop in target) return true;
+  4954	      return typeof prop === 'string' && target.get(prop) !== undefined;
+  4955	    },
+  4956	  });
+  4957	  serviceHostCtx = proxiedCtx;
+  4958	
+  4959	  // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
+  4960	  // plugin's declared schemastery `Config` schema validates and defaults the
+  4961	  // row config before apply/construct.
+  4962	  let resolvedConfig = config;
+  4963	  const configSchema = (typeof plugin === 'function' ? plugin.Config : undefined)
+  4964	    ?? plugin?.Config ?? ns?.Config;
+  4965	  if (configSchema && configSchema['~standard'] && typeof configSchema['~standard'].validate === 'function') {
+  4966	    // Mirrors vendor/cordis/src/fiber.ts resolveConfig: standard-schema
+  4967	    // validation fills schemastery defaults and rejects invalid rows.
+  4968	    const validation = configSchema['~standard'].validate(config ?? {});
+  4969	    if (validation && typeof validation.then === 'function') {
+  4970	      throw new TypeError('Async config validation is not supported');
+  4971	    }
+  4972	    if (validation?.issues) {
+  4973	      const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+  4974	      throw new TypeError(`invalid config for ${specifier}: ${issues}`);
+  4975	    }
+  4976	    if (validation && 'value' in validation) {
+  4977	      resolvedConfig = validation.value;
+  4978	    }
+  4979	  }
+  4980	
+  4981	  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+  4982	  activation.loaderEntry = loaderEntry;
+  4983	  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+  4984	
+  4985	  try {
+  4986	    let applyResult;
+  4987	    const previous = currentActivation;
+  4988	    currentActivation = activation;
+  4989	    try {
+  4990	      if (typeof plugin === 'function') {
+  4991	        if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
+  4992	          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+  4993	        } else if (isClassConstructor(plugin)) {
+  4994	          const instance = new plugin(proxiedCtx, resolvedConfig);
+  4995	          applyResult = instance?.[Symbol.for('cordis.init')]?.();
+  4996	        } else {
+  4997	          applyResult = plugin(proxiedCtx, resolvedConfig);
+  4998	        }
+  4999	      } else if (plugin && typeof plugin.apply === 'function') {
+  5000	        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+  5001	      } else {
+  5002	        throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
+  5003	      }
+  5004	    } finally {
+  5005	      currentActivation = previous;

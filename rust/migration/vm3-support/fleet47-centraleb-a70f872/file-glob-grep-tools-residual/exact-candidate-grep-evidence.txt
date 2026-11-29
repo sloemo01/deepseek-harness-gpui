@@ -1,0 +1,43 @@
+$ git grep tools/post-execute a70f872 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022b/pipeline.rs
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+
+$ git grep subprocess node_worker/js_bridge
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/cordis/src/js_bridge/node_worker.rs:718:        "node-subprocess-v1"
+
+$ git grep spillStore/saveText node_worker
+
+$ git grep on_access production rust
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2516:    let session_access = session_list
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2564:        session_access,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1454:                &self.snapshot.session_access,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1507:                    &self.snapshot.session_access,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1562:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2496:            .session_access
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+
+$ git grep execute_glob/execute_grep rust
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:107:    SearchCaps, execute_glob, execute_grep, format_retained_grep, parse_glob_args, parse_grep_args,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2078:                let value = tokio::task::spawn_blocking(move || execute_glob(&input, &cwd, SearchCaps::default()))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:2125:                let value = tokio::task::spawn_blocking(move || execute_grep(&input, &cwd, SearchCaps::default()))
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+$ git grep literal .on_access production rust (method-call form; service definition/tests excluded manually)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+exit=0

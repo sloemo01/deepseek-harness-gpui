@@ -1,0 +1,217 @@
+  1178	
+  1179	#[derive(Default)]
+  1180	struct ChatRuntime {
+  1181	    assembler: BrowserTranscriptAssembler,
+  1182	    /// Latest central-event window awaiting one observer-time engine replacement.
+  1183	    /// Superseded windows are dropped unread instead of retaining every raw event.
+  1184	    pending_central_events: Option<Vec<CentralEvent>>,
+  1185	    composer_projections: ComposerProjectionValues,
+  1186	    /// Scalar completed-turn evidence refolded with the transcript window.
+  1187	    /// Payloads are dropped after assembly; each row keeps only ordering,
+  1188	    /// timestamps, and terminal reason needed for exact elapsed copy.
+  1189	    turn_statuses: Vec<CompletedTurnEvidence>,
+  1190	    /// Completed-turn footer rows projected while the owned event window is
+  1191	    /// in hand, then bounded and retained without duplicating the raw events.
+  1192	    turn_tail_rows: Vec<Row>,
+  1193	    session: Option<std::sync::Arc<api::Session>>,
+  1194	    sessions: Option<std::sync::Arc<ClientSessions>>,
+  1195	    session_client: Option<remote::HostUnaryClient>,
+  1196	    host_runtime: Option<tokio::runtime::Handle>,
+  1197	    workspaces: Option<Arc<ClientWorkspaceModel>>,
+  1198	    workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
+  1199	    session_control: Option<remote::NativeSessionControl>,
+  1200	    workspace_subscription: Option<workspace_api::WorkspaceSubscription>,
+  1201	    active_session_id: Option<api::SessionId>,
+  1202	    /// Catalog/creation evidence for whether the selected Session is blank.
+  1203	    /// Live Session state takes precedence once installed; this bridges the
+  1204	    /// selection before its binding finishes opening.
+  1205	    active_session_blank: Option<bool>,
+  1206	    /// The latest nonblank Session left by the main view. Retaining it before
+  1207	    /// the old main reference drops closes the zero-reference reopen race;
+  1208	    /// keeping only the latest left Session bounds native resident history.
+  1209	    recent_session_view: Option<(api::SessionId, RetainedRecentSession)>,
+  1210	    running_turn_start_ms: Option<i64>,
+  1211	    running_turn_id: Option<u64>,
+  1212	    session_runtime: Option<SessionRuntimeOwner>,
+  1213	    session_generation: u64,
+  1214	    active_workspace_hint: Option<WorkspaceSessionHint>,
+  1215	    reference: Option<SessionReference>,
+  1216	    terminals: Option<Arc<ClientTerminals>>,
+  1217	    session_list_subscription: Option<Box<dyn Fn() + Send + Sync + 'static>>,
+  1218	    error: Option<String>,
+  1219	    backend_state: Option<launch::BackendState>,
+  1220	    backend_revision: u64,
+
+  1358	                .filter(|turn| !ended_turns.contains(turn))
+  1359	        });
+  1360	        self.turn_statuses = completed_turn_evidence(&entries);
+  1361	        self.turn_tail_rows = project_turn_tail_rows(&entries);
+  1362	        let central_events = entries.iter().map(runtime_central_event).collect();
+  1363	        self.assembler.replace(entries.iter().map(runtime_event));
+  1364	        self.pending_central_events = Some(central_events);
+  1365	        self.composer_projections = composer_projections;
+  1366	        self.revision = self.revision.saturating_add(1);
+  1367	    }
+  1368	
+  1369	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+  1370	        self.pending_central_events.take()
+  1371	    }
+  1372	
+  1373	    fn begin_text_submission(
+  1374	        &mut self,
+  1375	        text: String,
+
+  1558	            None,
+  1559	            Some(submission.request_id.clone()),
+  1560	        )
+  1561	        .await
+  1562	}
+  1563	
+  1564	fn retain_recent_session_view(
+  1565	    sessions: &Arc<ClientSessions>,
+  1566	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+  1567	    session_id: &api::SessionId,
+  1568	) -> Option<RetainedRecentSession> {
+  1569	    let listed_nonblank = sessions
+  1570	        .list_snapshot()
+  1571	        .by_id
+  1572	        .get(session_id)
+  1573	        .is_some_and(|summary| !summary.blank);
+  1574	    let archived = workspaces.is_some_and(|workspaces| {
+  1575	        workspaces
+  1576	            .snapshot()
+  1577	            .archived_session_ids
+  1578	            .iter()
+  1579	            .any(|archived| archived == session_id.as_str())
+  1580	    });
+  1581	    if !listed_nonblank || archived {
+  1582	        return None;
+  1583	    }
+  1584	    let target = sessions
+  1585	        .subagent_address(session_id)
+  1586	        .map(SessionTarget::Subagent)
+  1587	        .unwrap_or_else(|| SessionTarget::Session(session_id.clone()));
+  1588	    sessions
+  1589	        .retain(target, "recentViews", vec![], None, None)
+  1590	        .ok()
+  1591	        .map(RetainedRecentSession)
+  1592	}
+  1593	
+  1594	fn install_session_runtime(
+  1595	    runtime_entity: Entity<ChatRuntime>,
+  1596	    sessions: std::sync::Arc<ClientSessions>,
+  1597	    terminals: Arc<ClientTerminals>,
+  1598	    session_id: api::SessionId,
+  1599	    workspace_hint: Option<WorkspaceSessionHint>,
+  1600	    cx: &mut App,
+  1601	) {
+  1602	    let Ok(reference) = sessions.retain(
+  1603	        SessionTarget::Session(session_id.clone()),
+  1604	        "mainView",
+  1605	        vec!["conversation".into()],
+  1606	        Some(true),
+  1607	        None,
+  1608	    ) else {
+  1609	        let _ = runtime_entity.update(cx, |runtime, cx| {
+  1610	            runtime.error = Some("Unable to retain session".into());
+  1611	            cx.notify();
+  1612	        });
+  1613	        return;
+  1614	    };
+  1615	    let reference = Arc::new(reference);
+  1616	    let entity = runtime_entity.clone();
+  1617	    let generation = entity.update(cx, |runtime, cx| {
+  1618	        let generation = runtime.session_generation.wrapping_add(1);
+  1619	        runtime.session_generation = generation;
+  1620	        let previous_session = runtime.active_session_id.clone();
+  1621	        if previous_session.as_ref() != Some(&session_id) {
+  1622	            // One bounded native recent view: evict the prior holder (or drop
+  1623	            // the current target's helper reference because mainView owns it now).
+  1624	            runtime.recent_session_view = None;
+  1625	            runtime.recent_session_view = previous_session.and_then(|previous| {
+  1626	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+  1627	                    .map(|reference| (previous, reference))
+  1628	            });
+  1629	        }
+  1630	        if let Some(previous) = runtime.session_runtime.take() {
+  1631	            drop(previous);
+  1632	        }
+  1633	        runtime.session_runtime =
+  1634	            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+  1635	        runtime.active_session_id = Some(session_id.clone());
+
+ 19030	                            this.transcript_scrolled_up = scrolled_up;
+ 19031	                            cx.notify();
+ 19032	                        }
+ 19033	                    });
+ 19034	                });
+ 19035	            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+ 19036	                let turn_tail_interaction;
+ 19037	                let system_prompt_interaction;
+ 19038	                let process_interaction;
+ 19039	                let row = if index < chat_row_count {
+ 19040	                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+ 19041	                        let key = format!("{transcript_session_key}:{seq}");
+ 19042	                        let open = shell_entity
+ 19043	                            .read(cx)
+ 19044	                            .system_prompt_open_rows
+ 19045	                            .borrow()
+ 19046	                            .contains(&key);
+ 19047	                        let entity = shell_entity.clone();
+ 19048	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19049	                            let _ = entity.update(cx, |this, cx| {
+ 19050	                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+ 19051	                                if !rows.insert(key.clone()) {
+ 19052	                                    rows.remove(&key);
+ 19053	                                }
+ 19054	                                while rows.len() > 128 {
+ 19055	                                    let Some(oldest) = rows.iter().next().cloned() else {
+ 19056	                                        break;
+ 19057	                                    };
+ 19058	                                    rows.remove(&oldest);
+ 19059	                                }
+ 19060	                                drop(rows);
+ 19061	                                cx.notify();
+ 19062	                            });
+
+ 11110	    }
+ 11111	
+ 11112	    fn ensure_remote_access_follow(&mut self, client: &remote::HostUnaryClient) {
+ 11113	        if self.remote_access_started {
+ 11114	            return;
+ 11115	        }
+ 11116	        self.remote_access_started = true;
+ 11117	        let (uplink_tx, uplink_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+ 11118	        self.remote_access_uplink = Some(uplink_tx);
+ 11119	        let client = client.clone();
+ 11120	        let events = self.host_events.clone();
+ 11121	        self.runtime_handle.spawn(async move {
+ 11122	            let mut frames = remote::open_mux_stream::<
+
+ 12636	                });
+ 12637	                return;
+ 12638	            }
+ 12639	        };
+ 12640	        let prompt_mode = composer_prompt_mode(input_mode);
+ 12641	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+ 12642	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+ 12643	            let _ = accept_tx.send(());
+ 12644	        });
+ 12645	        let submission = self.runtime.update(cx, |runtime, _| {
+ 12646	            runtime.begin_text_submission(
+ 12647	                body,
+ 12648	                content,
+
+ 20125	        }
+ 20126	        if let Some(mut states) = backend_states {
+ 20127	            let backend = launch.backend();
+ 20128	            let handle = launch.runtime_handle();
+ 20129	            let runtime = runtime.clone();
+ 20130	            let (created_tx, mut created_rx) = tokio::sync::mpsc::unbounded_channel();
+ 20131	            // Capacity-one coalescing channel: the select arm only triggers
+ 20132	            // one `cx.notify()` per receipt, so a queued notification makes
+ 20133	            // further sends redundant and the queue stays count-bounded.
+ 20134	            let (workspace_changed_tx, mut workspace_changed_rx) =
+ 20135	                tokio::sync::mpsc::channel::<()>(1);
+ 20136	            cx.spawn(async move |cx| {
+

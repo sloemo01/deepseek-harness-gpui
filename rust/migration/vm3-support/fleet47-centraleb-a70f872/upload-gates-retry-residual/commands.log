@@ -1,0 +1,33 @@
+2026-11-29T06:56:56Z runtime scripts copied/adapted
+2026-11-29T06:57:58Z verified both fleet47 binary sha256/size/mtime against build-manifest.json
+2026-11-29T06:59:52Z python3 static_check.py (exact candidate git-show mechanical comparison)
+2026-11-29T07:01:02Z wrote defects.json
+2026-11-29T07:01:18Z wrote pass-fail-matrix.json
+
+Exact evidence commands (all paths absolute; repo checkout was never mutated):
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/upload-gates-retry-residual
+2. mkdir /tmp/dsh47-runtime-lock  (acquired at approximately 2026-11-29T06:56Z; owner written as lane=upload-gates-retry-residual; released by runtime_smoke.py after kill/cleanup)
+3. python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/upload-gates-retry-residual/driver/runtime_smoke.py
+   - internally launched: /Users/devin/dsh-fleet47-runtime/dsh-gpui
+   - cwd: /tmp/dsh47-upload-gates-runtime/workspace
+   - env isolation keys: DSH_RUNTIME_DIR, DSH_HOME, DSH_DESKTOP_INSTANCE_DIR, DSH_DESKTOP_PROJECT_DIR, DSH_DESKTOP_USER_DATA_DIR under /tmp/dsh47-upload-gates-runtime
+4. python3 static hash/mtime verifier embedded in runtime-verify.txt generation:
+   - read /Users/devin/dsh-fleet47-runtime/build-manifest.json
+   - sha256(/Users/devin/dsh-fleet47-runtime/dsh)
+   - sha256(/Users/devin/dsh-fleet47-runtime/dsh-gpui)
+5. python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/upload-gates-retry-residual/static_check.py
+   - internally executes exact-commit reads:
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119a/service.rs
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/file-upload/src/units/u167a/host.rs
+     git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/file-upload/src/units/u167a/http.rs
+   - equivalent fleet45 baseline reads use commit 94dca89161d346718661593dcac0d0b06be36273
+   - diff command: git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+   - oracle files were read directly from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+6. python3 -m json.tool defects.json, pass-fail-matrix.json (syntax validation)
+2026-11-29T07:01:49Z finalized exact command log
+2026-11-29T07:02:50Z wrote evidence.md
+2026-11-29T07:03:08Z wrote result.json
+2026-11-29T07:03:43Z cleaned /tmp/fleet47-upload-main.diff and /tmp/lockerr; runtime temp already absent

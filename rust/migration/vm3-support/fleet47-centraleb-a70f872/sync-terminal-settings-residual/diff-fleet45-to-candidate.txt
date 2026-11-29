@@ -1,0 +1,21 @@
+# exact candidate diff summary vs fleet45 baseline 94dca89161d346718661593dcac0d0b06be36273
+generated_at_utc=2026-11-29T06:56:57Z
+
+## changed files in lane-relevant paths
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh-gpui/src/workspace_files.rs
+
+## per-file equality
+unchanged rust/apps/dsh-gpui/src/remote.rs
+unchanged rust/apps/dsh-gpui/src/models_host.rs
+unchanged rust/apps/dsh-gpui/src/model_picker.rs
+unchanged rust/crates/api/session-controller/src/units/u003/session.rs
+unchanged rust/crates/api/session-controller/src/units/u003/manager.rs
+unchanged rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+unchanged rust/crates/api/session-controller/src/units/u003/wire.rs
+unchanged rust/crates/api/terminal-controller/src/units/u004c/model.rs
+unchanged rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+unchanged rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+
+## main.rs diff relevant-token scan
+no lane-relevant tokens in main.rs diff

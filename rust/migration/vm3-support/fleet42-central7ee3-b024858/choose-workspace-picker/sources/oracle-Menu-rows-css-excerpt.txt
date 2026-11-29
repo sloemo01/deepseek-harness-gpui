@@ -1,0 +1,96 @@
+   140	/* Tall lists scroll within the layout viewport, independently of pinch zoom.
+   141	 * Child cards use their own body portal, so a scrolling parent never clips them. */
+   142	.scrollable {
+   143	  max-height: calc(100vh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+   144	  max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+   145	}
+   146	
+   147	.viewport {
+   148	  display: flex;
+   149	  flex-direction: column;
+   150	  min-height: 0;
+   151	  max-height: calc(var(--dsh-menu-visible-rows) * var(--dsh-menu-row-height));
+   152	}
+   153	
+   154	.scrollable .viewport {
+   155	  overflow-y: auto;
+   156	}
+   157	
+   158	/* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+   159	 * the menu surface) mirrors the .separator spacing. */
+   160	.footer {
+   161	  flex: none;
+   162	  display: flex;
+   163	  flex-direction: column;
+   164	  margin-top: 3px;
+   165	  padding-top: 3px;
+   166	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+   167	}
+   168	
+   169	.list[data-context-menu] .footer:has(> .separator:first-child) {
+   170	  margin-top: 0;
+   171	  padding-top: 0;
+   172	  border-top: none;
+   173	}
+   174	
+   175	.searchRows {
+   176	  display: flex;
+   177	  flex-direction: column;
+   178	  min-height: 0;
+   179	}
+   180	
+   181	.list:has(> .search) {
+   182	  min-width: min(216px, calc(100vw - 24px));
+   183	}
+   184	
+   185	.search {
+   186	  --dsh-search-field-height: var(--dsh-menu-row-height);
+   187	}
+   188	
+   189	.searchStatus {
+   190	  box-sizing: border-box;
+   191	  min-block-size: var(--dsh-menu-row-height);
+   192	  display: flex;
+   193	  align-items: center;
+   194	  padding: 6px 8px;
+   195	  font-size: 13px;
+   196	  line-height: 20px;
+   197	  color: var(--dsw-alias-label-secondary);
+   198	}
+   199	
+   200	.itemWrap {
+   201	  position: relative;
+   202	}
+   203	
+   204	/* Menu cell: compact text, icon, and selection spacing. */
+   205	.item {
+   206	  display: flex;
+   207	  align-items: center;
+   208	  gap: 6px;
+   209	  width: 100%;
+   210	  min-height: var(--dsh-menu-row-height);
+   211	  padding: 6px 8px;
+   212	  border: none;
+   213	  border-radius: var(--dsw-radius-md);
+   214	  background: transparent;
+   215	  cursor: pointer;
+   216	  font-size: 13px;
+   217	  line-height: 20px;
+   218	  color: var(--dsw-alias-label-primary);
+   219	  text-align: left;
+   220	}
+   221	
+   222	@media (hover: hover) {
+   223	  .item:hover:not(:disabled):not([aria-disabled='true']) {
+   224	    background: var(--dsw-alias-interactive-bg-hover);
+   225	  }
+   226	}
+   227	
+   228	/* Arrow navigation moves real focus, so the row the keyboard is on carries the
+   229	   same fill the pointer gets: the fill is the row's focus indication, and the
+   230	   browser's default ring would double it. */
+   231	.item:focus-visible:not(:disabled) {
+   232	  background: var(--dsw-alias-interactive-bg-hover);
+   233	  outline: none;
+   234	}
+   235	

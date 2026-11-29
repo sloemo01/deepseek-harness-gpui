@@ -1,0 +1,14 @@
+# fleet47 attachment-paste-drop-residual command/evidence trail
+# All timestamps UTC. Product source was never edited; Rust candidate evidence used git show/git grep at exact commit.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-paste-drop-residual
+ls -la /Users/devin/dsh-fleet47-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+python3 <hash verification script recorded in binary-verification.json>  # sha256/size/mtime check of /Users/devin/dsh-fleet47-runtime/dsh and dsh-gpui against build-manifest.json
+cd /Users/devin/repos/deepseek-harness-gpui && python3 <blob comparison script recorded in revision-facts.json>  # git rev-parse <old>:<path> vs <candidate>:<path> for relevant files
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <relevant files>
+cd /Users/devin/repos/deepseek-harness-gpui && git diff 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/apps/web/src/command_plane.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-paste-drop-residual/extract-evidence.py
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n <terms> a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates rust/apps  # executed inside extract-evidence.py; output in usage-grep.txt
+if [ -d /tmp/dsh47-runtime-lock ]; then ls -la /tmp/dsh47-runtime-lock && cat /tmp/dsh47-runtime-lock/owner; fi
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse a70f8725f89a66a9ba425bb05e98adaf4003fe28 && git show -s --format='%h %ci %s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD && git show -s --format='%h %ci %s' HEAD

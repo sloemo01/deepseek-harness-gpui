@@ -1,0 +1,282 @@
+=== rust/apps/dsh/src/desktop_remote.rs 640,920 ===
+   640	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   641	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   642	    let configured_default = file.default_preset.clone();
+   643	    let config =
+   644	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   645	            backend
+   646	                .permission_default_preset()
+   647	                .or_else(|| configured_default.clone())
+   648	        }));
+   649	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   650	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   651	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   652	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   653	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   654	        None => None,
+   655	    };
+   656	    let approval = match composition.approval_default_policy.as_deref() {
+   657	        Some("ask") => Some(ApprovalPolicy::Ask),
+   658	        Some("never") => Some(ApprovalPolicy::Never),
+   659	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   660	        None => None,
+   661	    };
+   662	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   663	        .map(Arc::new)
+   664	        .map_err(|error| anyhow::anyhow!("{error}"))
+   665	}
+   666	
+   667	/// Compose the native browser/desktop command plane and register its unary
+   668	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   669	/// installed as the `/api/remote.mux` stream owner.
+   670	pub async fn install_desktop_remote(
+   671	    router: &mut RpcRouter,
+   672	    state_root: &Path,
+   673	    llm_runtime: Option<Arc<LlmRuntime>>,
+   674	    default_model: Option<ModelSelection>,
+   675	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   676	    permission_presets: Option<PermissionPresetComposition>,
+   677	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   678	    let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
+   679	        .await
+   680	        .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   681	    let events = RemoteEventBroker::new(None);
+   682	    backend.install_settings_event_broker(events.clone());
+   683	    backend.install_session_event_broker(events.clone());
+   684	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   685	        backend.clone(),
+   686	        llm_runtime,
+   687	        default_model,
+   688	    );
+   689	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   690	
+   691	    if let Some(registry) = agent_presets {
+   692	        register(
+   693	            router,
+   694	            "agentPresets/list",
+   695	            Arc::new(AgentPresetListEndpoint { registry }),
+   696	        )?;
+   697	    }
+   698	    if let Some(composition) = permission_presets {
+   699	        register(
+   700	            router,
+   701	            "permissionPresets/catalog",
+   702	            Arc::new(PermissionCatalogEndpoint {
+   703	                service: permission_service(composition, backend)?,
+   704	            }),
+   705	        )?;
+   706	    }
+   707	
+   708	    const ENDPOINTS: &[&str] = &[
+   709	        "commands/list",
+   710	        "commands/execute",
+   711	        "workspace/initializeDefault",
+   712	        "workspace/create",
+   713	        "workspace/rename",
+   714	        "workspace/archiveSession",
+   715	        "workspace/unarchiveSession",
+   716	        "workspace/pinSession",
+   717	        "workspace/unpinSession",
+   718	        "session/list",
+   719	        "session/create",
+   720	        "session/rename",
+   721	        "session/prompt",
+   722	        "session/cancel",
+   723	        "session/fork",
+   724	        "session/attachment",
+   725	        "session/updateQueue",
+   726	        "session/projections",
+   727	        "session/modelCatalog",
+   728	        "settings/describe",
+   729	        "settings/update",
+   730	        "settings/replace",
+   731	        "settings/mutate",
+   732	        "settings/openSettingsDocument",
+   733	        "credentials/describe",
+   734	        "credentials/set",
+   735	        "credentials/unset",
+   736	        "terminal/shells",
+   737	        "terminal/environment",
+   738	        "terminal/list",
+   739	        "terminal/create",
+   740	        "terminal/rename",
+   741	        "terminal/close",
+   742	        "llm/listProviders",
+   743	        "llm/listConfigurableProviders",
+   744	        "llm/discoverModels",
+   745	        "account/getState",
+   746	        "account/startSignIn",
+   747	        "account/cancelSignIn",
+   748	        "account/signOut",
+   749	        "account/getProfile",
+   750	        "account/getBalance",
+   751	        "account/hasRunningAccountTasks",
+   752	    ];
+   753	    for endpoint in ENDPOINTS {
+   754	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   755	            endpoint,
+   756	            gateway: gateway.clone(),
+   757	        });
+   758	        register(router, endpoint, target)?;
+   759	    }
+   760	
+   761	    Ok(gateway)
+   762	}
+   763	
+   764	#[cfg(test)]
+   765	mod tests {
+   766	    use super::*;
+   767	    use axum::body::{Body, to_bytes};
+   768	    use axum::http::{Method, Request, StatusCode, header};
+   769	    use dsh_core::PeerId;
+   770	    use dsh_host::HostState;
+   771	    use dsh_host::rpc::{Admission, Rejection};
+   772	    use dsh_prelude::serde_json::{from_slice, json};
+   773	    use tower::Service;
+   774	
+   775	    struct Admit;
+   776	
+   777	    impl Admission for Admit {
+   778	        fn admit(
+   779	            &self,
+   780	            _: &axum::http::HeaderMap,
+   781	            _: &Method,
+   782	            _: &axum::http::Uri,
+   783	        ) -> std::result::Result<PeerId, Rejection> {
+   784	            Ok(PeerId::from("desktop-owner"))
+   785	        }
+   786	    }
+   787	
+   788	    #[tokio::test]
+   789	    async fn plugin_manager_remote_serves_the_oracle_namespace() {
+   790	        use dsh_boot_plugin_manager::units::u094b::manager::{PluginManager, PluginManagerConfig};
+   791	        let root = tempfile::tempdir().unwrap();
+   792	        let profile = root.path().join("profile");
+   793	        std::fs::create_dir_all(&profile).unwrap();
+   794	        let manager = Arc::new(PluginManager::new(PluginManagerConfig::new(
+   795	            "desktop",
+   796	            profile,
+   797	            root.path().join("install"),
+   798	        )));
+   799	        let mut router = RpcRouter::new(Arc::new(Admit));
+   800	        install_plugin_manager_remote(
+   801	            &mut router,
+   802	            Arc::new(PluginManagerRemoteNamespace::new(manager)),
+   803	        )
+   804	        .expect("pluginManager endpoints register");
+   805	        let state = Arc::new(HostState::new(router));
+   806	
+   807	        let exemptions = unary(
+   808	            state.clone(),
+   809	            "pluginManager/listVersionExemptions",
+   810	            json!({}),
+   811	        )
+   812	        .await;
+   813	        assert_eq!(exemptions["rpcId"], "test-rpc");
+   814	        assert_eq!(
+   815	            exemptions["result"]["ok"], true,
+   816	            "listVersionExemptions failed: {exemptions}"
+   817	        );
+   818	        assert!(exemptions["result"]["value"]["exemptions"].is_object());
+   819	        assert!(exemptions["result"]["value"]["runtimeVersion"].is_string());
+   820	
+   821	        let invalid = unary(state, "pluginManager/setBundleEnabled", json!({})).await;
+   822	        assert_eq!(invalid["result"]["ok"], false);
+   823	        assert!(
+   824	            invalid["result"]["error"]["code"]
+   825	                .as_str()
+   826	                .is_some_and(|code| code.contains("arguments-invalid")),
+   827	            "missing arguments fail as invalid: {invalid}"
+   828	        );
+   829	    }
+   830	
+   831	    async fn unary(state: Arc<HostState>, endpoint: &str, args: Value) -> Value {
+   832	        let body = json!({
+   833	            "type": "client-request",
+   834	            "rpcId": "test-rpc",
+   835	            "method": endpoint,
+   836	            "payload": { "args": args }
+   837	        });
+   838	        let response = dsh_host::router(state)
+   839	            .call(
+   840	                Request::builder()
+   841	                    .method("POST")
+   842	                    .uri(format!("/api/{endpoint}"))
+   843	                    .header(header::HOST, "127.0.0.1")
+   844	                    .header(header::CONTENT_TYPE, "application/json")
+   845	                    .body(Body::from(body.to_string()))
+   846	                    .unwrap(),
+   847	            )
+   848	            .await
+   849	            .unwrap();
+   850	        assert_eq!(response.status(), StatusCode::OK);
+   851	        from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap()
+   852	    }
+   853	
+   854	    #[tokio::test]
+   855	    async fn desktop_remote_commands_list_resolves_through_host_unary() {
+   856	        let root = tempfile::tempdir().unwrap();
+   857	        let mut router = RpcRouter::new(Arc::new(Admit));
+   858	        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+   859	            .await
+   860	            .expect("desktop remote composition installs");
+   861	        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+   862	
+   863	        let created = unary(
+   864	            state.clone(),
+   865	            "session/create",
+   866	            json!({
+   867	                "request": {
+   868	                    "cwd": root.path().display().to_string()
+   869	                }
+   870	            }),
+   871	        )
+   872	        .await;
+   873	        assert_eq!(
+   874	            created["result"]["ok"], true,
+   875	            "session/create failed: {created}"
+   876	        );
+   877	        let session_id = created["result"]["value"]["sessionId"]
+   878	            .as_str()
+   879	            .expect("session id")
+   880	            .to_owned();
+   881	
+   882	        let listed = unary(state, "commands/list", json!({ "agentId": session_id })).await;
+   883	        assert_eq!(
+   884	            listed["result"]["ok"], true,
+   885	            "commands/list failed through the Host unary carrier: {listed}"
+   886	        );
+   887	        let names = listed["result"]["value"]
+   888	            .as_array()
+   889	            .expect("commands/list value is an array")
+   890	            .iter()
+   891	            .map(|command| command["name"].as_str().expect("command name"))
+   892	            .collect::<Vec<_>>();
+   893	        assert_eq!(
+   894	            names,
+   895	            vec![
+   896	                "compact",
+   897	                "export",
+   898	                "feedback",
+   899	                "goal",
+   900	                "permission",
+   901	                "plan"
+   902	            ]
+   903	        );
+   904	    }
+   905	
+   906	    #[tokio::test]
+   907	    async fn desktop_remote_observes_real_credential_lifecycle_through_controller() {
+   908	        let root = tempfile::tempdir().unwrap();
+   909	        let mut router = RpcRouter::new(Arc::new(Admit));
+   910	        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+   911	            .await
+   912	            .expect("desktop remote composition installs");
+   913	        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+   914	        let reference = "DSH_VM4REM_HOST_CONTROLLER_LANE_KEY";
+   915	        let secret = "sk-host-controller-lifecycle-proof";
+   916	
+   917	        let initial = unary(
+   918	            state.clone(),
+   919	            "credentials/describe",
+   920	            json!({"refs":[reference]}),

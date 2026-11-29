@@ -1,0 +1,39 @@
+rust/apps/dsh-gpui/src/terminal.rs:230-267 at b024858aee29f794a675b88dd5b05c44c17287db
+  230	/// Per-occurrence emulator and mount ownership for one controller view.
+  231	pub struct TerminalPresentation {
+  232	    parser: EmulatorParser,
+  233	    acknowledged_revision: u64,
+  234	    resize_pending: Option<(usize, usize)>,
+  235	    scroll_follow: TerminalScrollFollow,
+  236	    detach: Option<Box<dyn FnOnce()>>,
+  237	}
+  238	
+  239	impl Default for TerminalPresentation {
+  240	    fn default() -> Self {
+  241	        Self {
+  242	            parser: parser(80, 24, 0),
+  243	            acknowledged_revision: 0,
+  244	            resize_pending: None,
+  245	            scroll_follow: TerminalScrollFollow::default(),
+  246	            detach: None,
+  247	        }
+  248	    }
+  249	}
+  250	
+  251	impl TerminalPresentation {
+  252	    /// Mount the controller view once for this sidebar occurrence. The returned
+  253	    /// detach ownership stays with the presentation, so hiding a tab never
+  254	    /// accidentally terminates its Host process.
+  255	    pub fn mount(&mut self, view: &Arc<TerminalView>) {
+  256	        if self.detach.is_none() {
+  257	            self.detach = Some(view.mount());
+  258	        }
+  259	    }
+  260	
+  261	    /// Detach the UI attachment while leaving the Host process retained.
+  262	    pub fn unmount(&mut self) {
+  263	        if let Some(detach) = self.detach.take() {
+  264	            detach();
+  265	        }
+  266	    }
+  267	

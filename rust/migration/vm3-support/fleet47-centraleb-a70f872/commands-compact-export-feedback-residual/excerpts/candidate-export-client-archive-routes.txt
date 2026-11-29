@@ -1,0 +1,213 @@
+--- rust/crates/session-query/session-log-export/src/units/u030b/client.rs:73-122 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+    73	pub struct SessionLogExportController {
+    74	    clipboard: Arc<dyn Clipboard>,
+    75	    pub include_descendants: bool,
+    76	    pub copy_state: CopyState,
+    77	    last_events: Option<Vec<serde_json::Value>>,
+    78	    last_source_path: Option<String>,
+    79	}
+    80	impl SessionLogExportController {
+    81	    pub fn new(clipboard: Arc<dyn Clipboard>) -> Self {
+    82	        Self {
+    83	            clipboard,
+    84	            include_descendants: false,
+    85	            copy_state: CopyState::Idle,
+    86	            last_events: None,
+    87	            last_source_path: None,
+    88	        }
+    89	    }
+    90	    pub fn open(&mut self, events: Vec<serde_json::Value>, source_path: Option<String>) {
+    91	        self.last_events = Some(events);
+    92	        self.last_source_path = source_path;
+    93	        self.copy_state = CopyState::Idle;
+    94	    }
+    95	    pub fn close(&mut self) {
+    96	        self.copy_state = CopyState::Idle;
+    97	    }
+    98	    pub fn toggle_include_descendants(&mut self) {
+    99	        self.include_descendants = !self.include_descendants;
+   100	    }
+   101	    pub async fn copy_markdown(&mut self) -> Result<(), String> {
+   102	        if self.copy_state == CopyState::Working {
+   103	            return Ok(());
+   104	        }
+   105	        let events = self
+   106	            .last_events
+   107	            .clone()
+   108	            .ok_or_else(|| "no session log is open".to_owned())?;
+   109	        self.copy_state = CopyState::Working;
+   110	        let markdown = format_session_markdown(&events, self.last_source_path.as_deref());
+   111	        match self.clipboard.write_text(markdown).await {
+   112	            Ok(()) => {
+   113	                self.copy_state = CopyState::Copied;
+   114	                Ok(())
+   115	            }
+   116	            Err(error) => {
+   117	                self.copy_state = CopyState::Failed(error.clone());
+   118	                Err(error)
+   119	            }
+   120	        }
+   121	    }
+   122	}
+
+--- rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:1-15 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+     1	//! Host-side Session-log export entries and deterministic ZIP serialization.
+     2	
+     3	use serde_json::{Value, json};
+     4	
+     5	pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+     6	pub const SESSION_FORMAT_VERSION: u64 = 2;
+     7	pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+     8	pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+     9	
+    10	/// One exported file: a serialized log or a referenced attachment object.
+    11	#[derive(Clone, Debug, PartialEq, Eq)]
+    12	pub struct SessionLogZipEntry {
+    13	    pub path: String,
+    14	    pub data: Vec<u8>,
+    15	}
+--- rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:246-324 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+   246	/// Write a valid seekable ZIP archive incrementally in memory order. Entries
+   247	/// are stored uncompressed because correctness and stream boundaries are the
+   248	/// export contract; integration lanes can layer DEFLATE while preserving this
+   249	/// entry ordering and names.
+   250	pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
+   251	    let mut out = Vec::new();
+   252	    let mut central = Vec::new();
+   253	    for entry in entries {
+   254	        if entry.path.len() > u16::MAX as usize || entry.data.len() > u32::MAX as usize {
+   255	            return Err(format!("zip entry \"{}\" is too large", entry.path));
+   256	        }
+   257	        let offset = out.len() as u32;
+   258	        let crc = crc32(&entry.data);
+   259	        let size = entry.data.len() as u32;
+   260	        let name = entry.path.as_bytes();
+   261	        le32(&mut out, 0x04034b50);
+   262	        le16(&mut out, 20);
+   263	        le16(&mut out, 0x0800);
+   264	        le16(&mut out, 0);
+   265	        le16(&mut out, 0);
+   266	        le16(&mut out, 0);
+   267	        le32(&mut out, crc);
+   268	        le32(&mut out, size);
+   269	        le32(&mut out, size);
+   270	        le16(&mut out, name.len() as u16);
+   271	        le16(&mut out, 0);
+   272	        out.extend(name);
+   273	        out.extend(&entry.data);
+   274	
+   275	        le32(&mut central, 0x02014b50);
+   276	        le16(&mut central, 20);
+   277	        le16(&mut central, 20);
+   278	        le16(&mut central, 0x0800);
+   279	        le16(&mut central, 0);
+   280	        le16(&mut central, 0);
+   281	        le16(&mut central, 0);
+   282	        le32(&mut central, crc);
+   283	        le32(&mut central, size);
+   284	        le32(&mut central, size);
+   285	        le16(&mut central, name.len() as u16);
+   286	        le16(&mut central, 0);
+   287	        le16(&mut central, 0);
+   288	        le16(&mut central, 0);
+   289	        le16(&mut central, 0);
+   290	        le32(&mut central, 0);
+   291	        le32(&mut central, offset);
+   292	        central.extend(name);
+   293	    }
+   294	    let central_offset = out.len() as u32;
+   295	    let central_size = central.len() as u32;
+   296	    out.extend(central);
+   297	    le32(&mut out, 0x06054b50);
+   298	    le16(&mut out, 0);
+   299	    le16(&mut out, 0);
+   300	    le16(&mut out, entries.len() as u16);
+   301	    le16(&mut out, entries.len() as u16);
+   302	    le32(&mut out, central_size);
+   303	    le32(&mut out, central_offset);
+   304	    le16(&mut out, 0);
+   305	    Ok(out)
+   306	}
+   307	
+   308	/// Build entries in zip order for a root log plus optional already-read descendant logs.
+   309	pub fn session_log_zip_entries(
+   310	    root_content: String,
+   311	    descendants: Vec<(String, String)>,
+   312	) -> Vec<SessionLogZipEntry> {
+   313	    let mut out = vec![SessionLogZipEntry {
+   314	        path: SESSION_LOG_FILENAME.into(),
+   315	        data: root_content.into_bytes(),
+   316	    }];
+   317	    for (id, content) in descendants {
+   318	        out.push(SessionLogZipEntry {
+   319	            path: descendant_log_path(&id),
+   320	            data: content.into_bytes(),
+   321	        });
+   322	    }
+   323	    out
+   324	}
+
+--- rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:1-63 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+     1	//! Host route decisions for session-log export.
+     2	use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};
+     3	#[derive(Clone, Debug, PartialEq, Eq)]
+     4	pub struct ExportHttpResponse {
+     5	    pub status: u16,
+     6	    pub content_type: &'static str,
+     7	    pub content_disposition: Option<String>,
+     8	    pub body: Vec<u8>,
+     9	}
+    10	pub fn markdown_route_response(markdown: Option<String>) -> ExportHttpResponse {
+    11	    match markdown {
+    12	        Some(markdown) => ExportHttpResponse {
+    13	            status: 200,
+    14	            content_type: "text/markdown; charset=utf-8",
+    15	            content_disposition: None,
+    16	            body: markdown.into_bytes(),
+    17	        },
+    18	        None => ExportHttpResponse {
+    19	            status: 404,
+    20	            content_type: "application/json; charset=utf-8",
+    21	            content_disposition: None,
+    22	            body: br#"{"error":"session not found"}"#.to_vec(),
+    23	        },
+    24	    }
+    25	}
+    26	pub fn zip_route_response(
+    27	    session_id: &str,
+    28	    entries: Option<Vec<SessionLogZipEntry>>,
+    29	) -> ExportHttpResponse {
+    30	    let Some(entries) = entries else {
+    31	        return ExportHttpResponse {
+    32	            status: 404,
+    33	            content_type: "application/json; charset=utf-8",
+    34	            content_disposition: None,
+    35	            body: br#"{"error":"session not found"}"#.to_vec(),
+    36	        };
+    37	    };
+    38	    match write_zip(&entries) {
+    39	        Ok(body) => ExportHttpResponse {
+    40	            status: 200,
+    41	            content_type: "application/zip",
+    42	            content_disposition: Some(format!(
+    43	                "attachment; filename=\"{}\"",
+    44	                session_log_zip_filename(session_id)
+    45	            )),
+    46	            body,
+    47	        },
+    48	        Err(error) => ExportHttpResponse {
+    49	            status: 500,
+    50	            content_type: "application/json; charset=utf-8",
+    51	            content_disposition: None,
+    52	            body: format!("{{\"error\":{}}}", serde_json::to_string(&error).unwrap()).into_bytes(),
+    53	        },
+    54	    }
+    55	}
+    56	pub fn dependencies_unavailable_response() -> ExportHttpResponse {
+    57	    ExportHttpResponse {
+    58	        status: 500,
+    59	        content_type: "application/json; charset=utf-8",
+    60	        content_disposition: None,
+    61	        body: br#"{"error":"session log export is unavailable"}"#.to_vec(),
+    62	    }
+    63	}

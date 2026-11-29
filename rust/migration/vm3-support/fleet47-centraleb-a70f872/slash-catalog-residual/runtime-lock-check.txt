@@ -1,0 +1,9 @@
+attempt_at=2026-11-29T07:02:14Z
+result=held
+ls: total 8
+ls: drwxr-xr-x    3 devin  wheel    96 Nov 28 23:02 .
+ls: drwxrwxrwt  163 root   wheel  5216 Nov 28 23:02 ..
+ls: -rw-r--r--    1 devin  wheel    82 Nov 28 23:02 owner
+owner: lane=runtime-smoke-version-preview
+owner: pid=40262
+owner: acquired=2026-11-29T07:02:10.203623Z

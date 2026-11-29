@@ -1,0 +1,955 @@
+--- rust/apps/dsh-gpui/src/main.rs transcript callbacks/settings/persistence/font/link/performance/filter/order ---
+  5824	        let transcript_bridge = host_bridge.clone();
+  5825	        let transcript_events = host_events.clone();
+  5826	        let transcript_settings = cx.new(|_| {
+  5827	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5828	                let (key, value) = match selection {
+  5829	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5830	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5831	                        ("collapseTiming", timing.as_str())
+  5832	                    }
+  5833	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5834	                        ("foldedReplies", replies.as_str())
+  5835	                    }
+  5836	                };
+  5837	                transcript_bridge.spawn_rpc(
+  5838	                    "settings/mutate",
+  5839	                    vec![
+  5840	                        json!("ui-chat"),
+  5841	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5842	                    ],
+  5843	                    transcript_events.clone(),
+  5844	                );
+  5845	            }))
+  5846	        });
+  5847	        let enter_bridge = host_bridge.clone();
+  5848	        let enter_events = host_events.clone();
+  5849	        let enter_behavior_row = cx.new(|cx| {
+  5850	            EnterBehaviorRow::new(
+  5851	                InputSubmitMode::Queue,
+  5852	                move |behavior| {
+  5853	                    let value = match behavior {
+  5854	                        InputSubmitMode::Queue => "queue",
+  5855	                        InputSubmitMode::Steer => "steer",
+  5856	                    };
+  5857	                    enter_bridge.spawn_rpc(
+  5858	                        "settings/mutate",
+  5859	                        vec![
+  5860	                            json!("ui-conversation"),
+  5861	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  5862	                        ],
+  5863	                        enter_events.clone(),
+  5864	                    );
+  5865	                },
+  5866	                cx,
+  5867	            )
+  5868	        });
+  7478	            row.sync(cx);
+  7479	        });
+  7480	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7481	            self.setting("ui-chat", "transcriptView")
+  7482	                .and_then(Value::as_str),
+  7483	            TranscriptViewMode::Standard,
+  7484	        );
+  7485	        let collapse_timing = self
+  7486	            .setting("ui-chat", "collapseTiming")
+  7487	            .and_then(Value::as_str)
+  7488	            .and_then(CollapseTiming::parse)
+  7489	            .unwrap_or_default();
+  7490	        let folded_replies = self
+  7491	            .setting("ui-chat", "foldedReplies")
+  7492	            .and_then(Value::as_str)
+  7493	            .and_then(FoldedReplies::parse)
+  7494	            .unwrap_or_default();
+  7495	        self.transcript_settings.update(cx, |view, cx| {
+  7496	            view.mode = transcript_mode;
+  7497	            view.collapse_timing = collapse_timing;
+  7498	            view.folded_replies = folded_replies;
+  7499	            view.width = self.last_viewport;
+  7500	            cx.notify();
+  7501	        });
+  7502	        if let Some(behavior) = self
+  7595	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7596	        match self
+  7597	            .setting("ui-chat", "performanceUsage")
+  7598	            .and_then(Value::as_str)
+  7599	        {
+  7600	            Some("compact") => PerformanceUsageMode::Compact,
+  7601	            _ => PerformanceUsageMode::Detailed,
+  7602	        }
+  7603	    }
+  7604	
+  7605	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7606	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7607	    /// preference uses Standard rather than the Web client's Detailed default.
+  7608	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7609	        let mode = TranscriptViewMode::parse_saved(
+  7610	            self.setting("ui-chat", "transcriptView")
+  7611	                .and_then(Value::as_str),
+  7612	            TranscriptViewMode::Standard,
+  7613	        );
+  7614	        let timing = self
+  7615	            .setting("ui-chat", "collapseTiming")
+  7616	            .and_then(Value::as_str)
+  7617	            .and_then(CollapseTiming::parse)
+  7618	            .unwrap_or_default();
+  7619	        let replies = self
+  7620	            .setting("ui-chat", "foldedReplies")
+  7621	            .and_then(Value::as_str)
+  7622	            .and_then(FoldedReplies::parse)
+  7623	            .unwrap_or_default();
+  7624	        let width = self.last_viewport;
+  7625	        self.transcript_settings.update(cx, |row, cx| {
+  7626	            row.mode = mode;
+  7627	            row.collapse_timing = timing;
+  7628	            row.folded_replies = replies;
+  7629	            row.width = width;
+  7630	            cx.notify();
+  7631	        });
+  7632	    }
+  7633	
+  7634	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7635	        self.persist_settings_ops(
+  7636	            ns,
+  7637	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7638	        );
+  7639	    }
+  7640	
+  7641	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7642	        if ops.is_empty() {
+  7643	            return;
+  7644	        }
+  7645	        let revision = self
+  7646	            .settings_values
+  7647	            .get(ns)
+  7648	            .and_then(|namespace| namespace.get("revision"))
+  7649	            .and_then(Value::as_u64);
+  7650	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7651	        self.host_bridge
+  7652	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7653	    }
+  7791	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  7792	        let first = normalized
+  7793	            .split(',')
+  7794	            .next()
+  7795	            .map(str::trim)
+  7796	            .unwrap_or_default()
+  7797	            .trim_matches('"')
+  7798	            .trim_matches('\'');
+  7799	        if first.is_empty() {
+  7800	            fallback.to_owned()
+  7801	        } else {
+  7802	            first.to_owned()
+  7803	        }
+  7804	    }
+  7805	
+  7806	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  7807	        let text_family = Self::configured_family(
+  7808	            snapshot.font_families.get(FontRole::Text),
+  7809	            &self.default_text_family,
+  7810	        );
+  7811	        let code_family = Self::configured_family(
+  7812	            snapshot.font_families.get(FontRole::Code),
+  7813	            &self.default_code_family,
+  7814	        );
+  7815	        cx.update_global::<Theme, _>(|theme, _| {
+  7816	            theme.set_preference(snapshot.preference);
+  7817	            theme.typography.text_family = text_family.into();
+  7818	            theme.typography.code_family = code_family.into();
+  7819	            theme
+  7820	                .typography
+  7821	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  7822	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  7823	        });
+  7824	    }
+ 18094	        if self.settings_loading {
+ 18095	            col = col.child(
+ 18096	                div()
+ 18097	                    .py(px(8.0))
+ 18098	                    .text_size(px(13.0))
+ 18099	                    .text_color(p.alias_label_secondary)
+ 18100	                    .child(cx.t(ns::COMMON, "loading")),
+ 18101	            );
+ 18102	        }
+ 18103	        if self.settings_error.is_some() {
+ 18104	            col = col.child(
+ 18105	                div()
+ 18106	                    .py(px(8.0))
+ 18107	                    .text_size(px(13.0))
+ 18108	                    .text_color(p.alias_state_error_primary)
+ 18109	                    .child(cx.t(ns::COMMON, "load.failed")),
+ 18110	            );
+ 18111	        }
+ 18112	
+ 18113	        let permission_unavailable =
+ 18114	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 18115	        if !permission_unavailable {
+ 18116	            col = col.child(self.permission_picker.clone());
+ 18117	            let mut permission_error = self
+ 18118	                .permission_descriptor_error
+ 18119	                .clone()
+ 18120	                .or_else(|| self.permission_directory.failure().cloned())
+ 18121	                .or_else(|| self.permission_error.clone());
+ 18122	            if permission_error.is_none()
+ 18123	                && let Some(catalog) = self.permission_directory.value()
+ 18124	            {
+ 18125	                let configured = self
+ 18126	                    .setting("permission", "defaultPreset")
+ 18127	                    .and_then(Value::as_str);
+ 18128	                let revision = self
+ 18129	                    .settings_values
+ 18130	                    .get("permission")
+ 18131	                    .and_then(|namespace| namespace.get("revision"))
+ 18132	                    .and_then(Value::as_u64)
+ 18133	                    .unwrap_or(0);
+ 18134	                if catalog
+ 18135	                    .default_choices(configured, revision, self.settings_writable)
+ 18136	                    .is_err()
+ 18137	                {
+ 18138	                    permission_error =
+ 18139	                        Some("permission catalog does not advertise its current default".into());
+ 18140	                }
+ 18141	            }
+ 18142	            if let Some(error) = permission_error {
+ 18143	                col = col.child(
+ 18144	                    div()
+ 18145	                        .py(px(6.0))
+ 18146	                        .text_size(px(12.0))
+ 18147	                        .line_height(px(18.0))
+ 18148	                        .text_color(p.alias_label_tertiary)
+ 18149	                        .child(Self::bounded_text(&error, 240)),
+ 18150	                );
+ 18151	            }
+ 18152	        }
+ 18319	        let link_opening = self
+ 18320	            .setting("ui-chat", "linkOpening")
+ 18321	            .and_then(Value::as_str)
+ 18322	            .and_then(LinkOpening::parse)
+ 18323	            .unwrap_or_default();
+ 18324	        let link_label = chat_t(
+ 18325	            locale,
+ 18326	            match link_opening {
+ 18327	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18328	                LinkOpening::NewTab => "settings.links.newTab",
+ 18329	            },
+ 18330	        );
+ 18331	        col = col.child(self.settings_row(
+ 18332	            chat_t(locale, "settings.links.title"),
+ 18333	            Some(chat_t(locale, "settings.links.description").into()),
+ 18334	            Some(self.settings_button(
+ 18335	                "settings-link-opening",
+ 18336	                link_label.into(),
+ 18337	                |this, _, cx| {
+ 18338	                    let current = this
+ 18339	                        .setting("ui-chat", "linkOpening")
+ 18340	                        .and_then(Value::as_str)
+ 18341	                        .and_then(LinkOpening::parse)
+ 18342	                        .unwrap_or_default();
+ 18343	                    let next = match current {
+ 18344	                        LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18345	                        LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18346	                    };
+ 18347	                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18348	                    cx.notify();
+ 18349	                },
+ 18350	                cx,
+ 18351	            )),
+ 18352	            cx,
+ 18353	        ));
+ 18354	
+ 18355	        col = col.child(self.enter_behavior_row.clone());
+ 18356	
+ 18357	        let performance = self
+ 18358	            .setting("ui-chat", "performanceUsage")
+ 18359	            .and_then(Value::as_str)
+ 18360	            .and_then(PerformanceUsageMode::parse)
+ 18361	            .unwrap_or_default();
+ 18362	        let performance_label = chat_t(
+ 18363	            locale,
+ 18364	            match performance {
+ 18365	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18366	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18367	            },
+ 18368	        );
+ 18369	        col = col.child(self.settings_row(
+ 18370	            chat_t(locale, "settings.performance.title"),
+ 18371	            Some(chat_t(locale, "settings.performance.description").into()),
+ 18372	            Some(self.settings_button(
+ 18373	                "settings-performance-usage",
+ 18374	                performance_label.into(),
+ 18375	                |this, _, cx| {
+ 18376	                    let current = this
+ 18377	                        .setting("ui-chat", "performanceUsage")
+ 18378	                        .and_then(Value::as_str)
+ 18379	                        .and_then(PerformanceUsageMode::parse)
+ 18380	                        .unwrap_or_default();
+ 18381	                    let next = match current {
+ 18382	                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18383	                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18384	                    };
+ 18385	                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18386	                    cx.notify();
+ 18387	                },
+ 18388	                cx,
+ 18389	            )),
+ 18390	            cx,
+ 18391	        ));
+ 19894	            let latest_completed_turn_start = turn_statuses
+ 19895	                .iter()
+ 19896	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 19897	                .max()
+ 19898	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 19899	            for turn in &turn_statuses {
+ 19900	                if let Some(start) = turn.start_seq {
+ 19901	                    let control = turn.process_seq.unwrap_or(start);
+ 19902	                    turn_ranges.push((
+ 19903	                        start.saturating_mul(1024),
+ 19904	                        turn.seq.saturating_mul(1024),
+ 19905	                        control.saturating_mul(1024).saturating_sub(1),
+ 19906	                    ));
+ 19907	                }
+ 19908	            }
+ 19909	            let browser_rows = browser_rows_tail_within(
+ 19910	                &snapshot,
+ 19911	                chat_language,
+ 19912	                self.transcript_limits.max_item_bytes,
+ 19913	                self.transcript_limits.max_items,
+ 19914	                self.transcript_limits.max_bytes,
+ 19915	            );
+ 19916	            let mut base_rows = browser_rows;
+ 19917	            base_rows.extend(terminal_rows);
+ 19918	            base_rows.sort_by_key(Row::seq);
+ 19919	            if !turn_ranges.is_empty() {
+ 19920	                let session_prefix = compaction_session
+ 19921	                    .as_ref()
+ 19922	                    .map(|session| session.as_str().to_owned())
+ 19923	                    .unwrap_or_else(|| "offline".to_owned());
+ 19924	                let open_rows = self.process_open_rows.borrow();
+ 19925	                base_rows.retain(|row| {
+ 19926	                    let process = matches!(
+ 19927	                        row,
+ 19928	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19929	                    );
+ 19930	                    if !process {
+ 19931	                        return true;
+ 19932	                    }
+ 19933	                    let seq = row.seq();
+ 19934	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19935	                        if seq < *start || seq >= *end {
+ 19936	                            return true;
+ 19937	                        }
+ 19938	                        {
+ 19939	                            let key = format!("{session_prefix}:turn:{control}");
+ 19940	                            let manually_toggled = open_rows.contains(&key);
+ 19941	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19942	                            if manually_toggled {
+ 19943	                                !default_open
+ 19944	                            } else {
+ 19945	                                default_open
+ 19946	                            }
+ 19947	                        }
+ 19948	                    })
+ 19949	                });
+ 19950	            }
+ 20193	                    if let Some(identity) = process_key {
+ 20194	                        let key = format!("{transcript_session_key}:{identity}");
+ 20195	                        let manually_toggled = shell_entity
+ 20196	                            .read(cx)
+ 20197	                            .process_open_rows
+ 20198	                            .borrow()
+ 20199	                            .contains(&key);
+ 20200	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 20201	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 20202	                            if manually_toggled {
+ 20203	                                !default_open
+ 20204	                            } else {
+ 20205	                                default_open
+ 20206	                            }
+ 20207	                        } else {
+ 20208	                            manually_toggled
+ 20209	                        };
+ 20210	                        let entity = shell_entity.clone();
+ 20211	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20212	                            let _ = entity.update(cx, |this, cx| {
+ 20213	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20214	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20215	                                    rows.remove(index);
+ 20216	                                } else {
+ 20217	                                    rows.push_back(key.clone());
+ 20218	                                }
+ 20219	                                while rows.len() > 128 {
+ 20220	                                    rows.pop_front();
+ 20221	                                }
+ 20222	                                drop(rows);
+ 20223	                                cx.notify();
+ 20224	                            });
+ 20225	                        })
+ 20226	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20227	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+ 20228	                    } else {
+--- rust/crates/client/ui-chat/src/units/u115a/transcript.rs production rows ---
+  1868	            }
+  1869	            if !text.is_empty() {
+  1870	                stack = stack.child(
+  1871	                    div()
+  1872	                        .max_w_full()
+  1873	                        .px(px(16.0))
+  1874	                        .py(px(10.0))
+  1875	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1876	                        .bg(c.specific_bubble)
+  1877	                        .text_color(c.alias_label_primary)
+  1878	                        .text_size(px(14.0))
+  1879	                        .line_height(px(22.0))
+  1880	                        .child(text.clone()),
+  1881	                );
+  1882	            }
+  1883	            let copy_text = text.clone();
+  1884	            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+  1885	                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+  1886	            });
+  1887	            let mut action_model =
+  1888	                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+  1889	            action_model.branch = BranchAction::Hidden;
+  1890	            let actions = render_message_icon_actions(
+  1891	                &format!("transcript-user-{seq}"),
+  1892	                &action_model,
+  1893	                copy_action,
+  1894	                None,
+  1895	                Vec::new(),
+  1896	                None,
+  1897	                render_locale(cx),
+  1898	                cx,
+  1899	            );
+  1900	            let mut action_row = div().child(actions);
+  1901	            if !actions_visible {
+  1902	                action_row = action_row
+  1903	                    .opacity(0.0)
+  1904	                    .group_hover("user-message-row", |style| style.opacity(1.0));
+  1905	            }
+  1906	            div()
+  1907	                .group("user-message-row")
+  1908	                .w_full()
+  1909	                .flex()
+  1910	                .flex_col()
+  1911	                .items_end()
+  1912	                .gap(px(6.0))
+  1913	                .child(stack)
+  1914	                .child(action_row)
+  1915	                .into_any_element()
+  1916	        }
+  1917	        Row::Assistant { text, .. } => div()
+  1918	            .flex()
+  1919	            .flex_col()
+  1920	            .gap(px(16.0))
+  1921	            .min_w_0()
+  1922	            .text_color(c.alias_label_primary)
+  1923	            .text_size(px(14.0))
+  1924	            .line_height(px(24.0))
+  1925	            .child(markdown_document(text, None, cx))
+  1926	            .into_any_element(),
+  1927	        Row::Reasoning {
+--- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs primitive delegation ---
+   410	/// Render a complete assistant Markdown document in source order.
+   411	///
+   412	/// This adapter deliberately delegates block geometry, raw-HTML policy,
+   413	/// footnotes, images, file mentions, code chrome, and link identity to the
+   414	/// shared primitive migrated from `MarkdownText`; keeping a second renderer
+   415	/// here previously made assistant prose visibly diverge from the oracle.
+   416	pub fn markdown_document_with_variant(
+   417	    source: &str,
+   418	    handler: Option<&MarkdownLinkHandler>,
+   419	    variant: dsh_client_ui_primitives::units::u130c::MarkdownVariant,
+   420	    cx: &App,
+   421	) -> AnyElement {
+   422	    let options = dsh_client_ui_primitives::units::u130c::MarkdownRenderOptions {
+   423	        labels: Some(primitive_markdown_labels(
+   424	            cx.try_global::<dsh_ui_prelude::locale::Catalog>()
+   425	                .map_or_else(dsh_ui_prelude::Locale::detect, |catalog| catalog.locale()),
+   426	        )),
+   427	        variant,
+   428	        omit_html: false,
+   429	        link_handler: handler.cloned(),
+   430	        ..Default::default()
+   431	    };
+   432	    dsh_client_ui_primitives::units::u130c::markdown_document(source, &options, cx)
+   433	}
+   434	
+   435	/// Render assistant body Markdown with the oracle's body variant.
+   436	pub fn markdown_document(
+   437	    source: &str,
+   438	    handler: Option<&MarkdownLinkHandler>,
+   439	    cx: &App,
+   440	) -> AnyElement {
+   441	    markdown_document_with_variant(
+   442	        source,
+   443	        handler,
+   444	        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Body,
+   445	        cx,
+   446	    )
+   447	}
+   448	
+   449	/// Render reasoning Markdown with the oracle's compact variant.
+   450	pub fn compact_markdown_document(
+   451	    source: &str,
+   452	    handler: Option<&MarkdownLinkHandler>,
+   453	    cx: &App,
+   454	) -> AnyElement {
+   455	    markdown_document_with_variant(
+   456	        source,
+   457	        handler,
+   458	        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Compact,
+   459	        cx,
+   460	    )
+   461	}
+   462	
+   463	/// Render without link activation; useful for static previews and tests.
+   464	pub fn static_markdown_document(source: &str, cx: &App) -> AnyElement {
+   465	    markdown_document(source, None, cx)
+   466	}
+--- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs fixed sizes/families ---
+   516	    let lines = highlighter(text, language)?;
+   517	    let p = cx.theme().palette;
+   518	    let mut body = div()
+   519	        .px(px(16.0))
+   520	        .py(px(if compact { 8.0 } else { 16.0 }))
+   521	        .font_family("monospace")
+   522	        .text_size(px(if compact { 12.0 } else { 13.0 }))
+   523	        .line_height(px(if compact { 18.0 } else { 20.0 }))
+   524	        .text_color(p.alias_label_primary);
+   525	    for line in lines {
+   526	        let mut row = div()
+   527	            .flex()
+   528	            .flex_row()
+   529	            .min_h(px(if compact { 18.0 } else { 20.0 }))
+   530	            .whitespace_nowrap();
+   531	        if line.is_empty() {
+   532	            row = row.child(" ");
+   533	        }
+   534	        for span in line {
+   535	            let mut part = div().child(span.text);
+   536	            if let Some(color) = span.color.as_deref().and_then(highlight_color) {
+   537	                part = part.text_color(color);
+   538	            }
+   539	            row = row.child(part);
+   540	        }
+   541	        body = body.child(row);
+   542	    }
+   543	    Some(body.into_any_element())
+   544	}
+   545	
+   546	pub fn code_block(
+   547	    info: Option<&str>,
+   548	    text: &str,
+   549	    labels: Option<&MarkdownLabels>,
+   550	    compact: bool,
+   551	    cx: &App,
+   552	) -> AnyElement {
+   553	    code_block_with_highlighter(info, text, labels, compact, None, cx)
+   554	}
+   555	
+   556	pub fn code_block_with_highlighter(
+   557	    info: Option<&str>,
+   558	    text: &str,
+   559	    labels: Option<&MarkdownLabels>,
+   560	    compact: bool,
+   561	    highlighter: Option<&MarkdownSyntaxHighlighter>,
+   562	    cx: &App,
+   563	) -> AnyElement {
+   564	    let p = cx.theme().palette;
+   565	    let language = info.and_then(|info| info.split_whitespace().next());
+   566	    let body = if is_diff_fence_language(language) {
+   567	        diff_code_block(text, compact, cx)
+   568	    } else if let Some(highlighter) = highlighter
+   569	        && let Some(body) = highlighted_code_body(text, language, highlighter, compact, cx)
+   570	    {
+   571	        body
+   572	    } else {
+   573	        div()
+   574	            .px(px(16.0))
+   575	            .py(px(if compact { 8.0 } else { 16.0 }))
+   576	            .font_family("monospace")
+   577	            .text_size(px(if compact { 12.0 } else { 13.0 }))
+   578	            .line_height(px(if compact { 18.0 } else { 20.0 }))
+   579	            .text_color(p.alias_label_primary)
+   580	            .whitespace_nowrap()
+   581	            .child(text.trim_end_matches('\n').to_owned())
+   849	                Tag::TableCell => div()
+   850	                    .flex_1()
+   851	                    .min_w_0()
+   852	                    .px(px(if compact { 8.0 } else { 16.0 }))
+   853	                    .py(px(if compact { 4.0 } else { 10.0 }))
+   854	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+   855	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+   856	                    .child(styled_inline(
+   857	                        inline,
+   858	                        ElementId::named_usize("markdown-table-cell", node.source.start),
+   859	                        handler,
+   860	                    ))
+   861	                    .into_any_element(),
+   862	                Tag::FootnoteDefinition(_) => div().into_any_element(),
+   863	                _ => div()
+   864	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+   865	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+   866	                    .child(styled_inline(
+   867	                        inline,
+   868	                        ElementId::named_usize("markdown-inline", node.source.start),
+   869	                        handler,
+   870	                    ))
+   871	                    .into_any_element(),
+   872	            }
+   873	        }
+   874	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+   875	        MarkdownKind::InlineCode(code) => div()
+   876	            .font_family("monospace")
+   877	            .bg(p.alias_markdown_inline_code)
+   878	            .border(px(0.5))
+   879	            .border_color(p.alias_border_l1)
+   880	            .rounded(px(4.0))
+   881	            .px(px(5.0))
+   882	            .child(code.clone())
+   883	            .into_any_element(),
+--- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs compact/risk/modal structure ---
+   174	                if self.confirmation.is_some() {
+   175	                    return;
+   176	                }
+   177	                self.highlighted = None;
+   178	                self.open = !self.open;
+   179	                if self.open {
+   180	                    window.focus(&self.focus);
+   181	                }
+   182	                None
+   183	            }
+   184	            Action::Pick(id) => {
+   185	                if self.confirmation.is_some() {
+   186	                    return;
+   187	                }
+   188	                self.open = false;
+   189	                let Some(choices) = self.choices() else {
+   190	                    return;
+   191	                };
+   192	                match choices.choose(&id) {
+   193	                    Choice::Confirm(gate) => {
+   194	                        self.confirmation = Some((id, gate, false));
+   195	                        window.focus(&self.focus);
+   196	                        None
+   197	                    }
+   198	                    _ => choices.mutation(&id, None),
+   199	                }
+   200	            }
+   201	            Action::Acknowledge => {
+   202	                if let Some((_, _, checked)) = &mut self.confirmation {
+   203	                    *checked = !*checked;
+   204	                }
+   205	                None
+   206	            }
+   207	            Action::Confirm => {
+   208	                let Some((id, gate, true)) = &self.confirmation else {
+   209	                    return;
+   210	                };
+   211	                let mutation = self
+   212	                    .choices()
+   213	                    .and_then(|choices| choices.mutation(id, Some(*gate)));
+   214	                self.confirmation = None;
+   215	                mutation
+   216	            }
+   217	            Action::Dismiss => {
+   218	                self.open = false;
+   219	                self.confirmation = None;
+   220	                window.focus(&self.focus);
+   396	        let compact = matches!(self.surface, Surface::Session { compact: true, .. });
+   397	        let trigger = if matches!(self.surface, Surface::Settings { .. }) {
+   398	            // Settings `.selector` pill: taller module-platform control with
+   399	            // symmetric padding and no permission glyph.
+   400	            div()
+   401	                .flex()
+   402	                .h(px(36.))
+   403	                .min_w_0()
+   404	                .items_center()
+   405	                .gap(px(12.))
+   406	                .px(px(14.))
+   407	                .rounded(px(12.))
+   408	                .bg(p.alias_bg_module_platform)
+   409	                .text_size(px(14.))
+   410	                .line_height(px(22.))
+   411	                .text_color(p.alias_label_primary)
+   412	                .child(truncated(self.label(current)))
+   413	                .child(icon("chevron-down-outline").size(14.))
+   414	        } else {
+   415	            div()
+   416	                .flex()
+   417	                .h(px(28.))
+   418	                .max_w(px(220.))
+   419	                .min_w_0()
+   420	                .items_center()
+   421	                .gap(px(4.))
+   422	                .pl(px(12.))
+   423	                .pr(px(4.))
+   424	                .rounded(px(8.))
+   425	                .text_size(px(13.))
+   426	                .line_height(px(20.))
+   427	                .font_weight(FontWeight::MEDIUM)
+   428	                .text_color(p.alias_label_secondary)
+   429	                .children(trigger_glyph)
+   430	                .when(!has_trigger_glyph || !compact, |row| {
+   431	                    row.child(truncated(self.label(current)))
+   432	                })
+   528	                .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+   529	                    this.perform(Action::Dismiss, window, cx);
+   530	                }))
+   531	                .children(options.iter().enumerate().map(|(index, preset)| {
+   532	                    let row = div()
+   533	                        .flex()
+   534	                        .min_h(px(34.))
+   535	                        .items_center()
+   536	                        .gap(px(6.))
+   537	                        .rounded(px(12.))
+   538	                        .px(px(8.))
+   539	                        .py(px(6.))
+   540	                        .text_size(px(13.))
+   541	                        .line_height(px(20.))
+   542	                        .text_color(p.alias_label_primary)
+   543	                        .when(Some(index) == self.highlighted, |row| {
+   544	                            row.bg(p.alias_interactive_bg_hover)
+   545	                        })
+   546	                        .when(session_surface, |row| {
+   547	                            row.children(permission_glyph(
+   548	                                &preset.value,
+   549	                                PermissionGlyphSurface::Menu,
+   550	                                14.,
+   551	                                p.alias_menu_icon.into(),
+   552	                            ))
+   553	                        })
+   554	                        .child(
+   555	                            div()
+   556	                                .flex_1()
+   557	                                .min_w_0()
+   558	                                .flex()
+   559	                                .items_center()
+   560	                                .gap(px(4.))
+   561	                                .overflow_hidden()
+   562	                                .child(truncated(self.label(preset)))
+   563	                                .when(preset.value == AUTO_REVIEW && session_surface, |row| {
+   564	                                    row.child(
+   565	                                        div()
+   566	                                            .flex_none()
+   567	                                            .text_size(px(8.))
+   568	                                            .line_height(px(10.))
+   569	                                            .font_weight(FontWeight::MEDIUM)
+   570	                                            .text_color(p.alias_label_tertiary)
+   571	                                            .child(self.t("auto.badge")),
+   572	                                    )
+   573	                                }),
+   574	                        )
+   575	                        .when(preset.value == selected, |row| {
+   576	                            row.child(
+   577	                                div()
+   578	                                    .flex_none()
+   579	                                    .text_color(p.alias_label_primary)
+   580	                                    .child(icon("check-outline").size(14.)),
+   593	        if let Some((_, gate, checked)) = self.confirmation {
+   594	            let prefix = gate.translation_prefix();
+   595	            let viewport = window.viewport_size();
+   596	            let overlay_width = f32::from(viewport.width);
+   597	            let overlay_height = f32::from(viewport.height);
+   598	            let card_max_width = (overlay_width - 48.).max(0.);
+   599	            let card_max_height = (overlay_height - 48.).max(0.);
+   600	            let transparent = dsh_ui_prelude::gpui::transparent_black();
+   601	            let checkbox = self.modal_action(
+   602	                div()
+   603	                    .flex()
+   604	                    .items_start()
+   605	                    .gap(px(6.))
+   606	                    .mt(px(16.))
+   607	                    .text_size(px(14.))
+   608	                    .line_height(px(20.))
+   609	                    .text_color(p.alias_label_secondary)
+   610	                    .child(
+   611	                        div()
+   612	                            .size(px(14.))
+   613	                            .mt(px(3.))
+   614	                            .flex_none()
+   615	                            .flex()
+   616	                            .items_center()
+   617	                            .justify_center()
+   618	                            .border(px(0.5))
+   619	                            .border_color(if checked {
+   620	                                p.alias_button_primary_fill
+   621	                            } else {
+   622	                                p.alias_border_l4
+   623	                            })
+   624	                            .rounded(px(4.))
+   625	                            .bg(if checked {
+   626	                                p.alias_button_primary_fill
+   627	                            } else {
+   628	                                p.alias_bg_layer_1
+   629	                            })
+   630	                            .when(checked, |box_| {
+   631	                                box_.child(
+   632	                                    div()
+   633	                                        .text_color(p.alias_label_primary_foreground)
+   634	                                        .child(icon("check-outline").size(12.)),
+   635	                                )
+   636	                            }),
+   637	                    )
+   638	                    .child(self.t(&format!("{prefix}.acknowledge"))),
+   639	                "permission-acknowledge",
+   640	                Action::Acknowledge,
+   641	                !choices.writable,
+   642	                transparent,
+   643	                transparent,
+   644	                cx,
+   645	            );
+   646	            let cancel = self.modal_action(
+   647	                div()
+   648	                    .flex()
+   649	                    .h(px(36.))
+   650	                    .min_w(px(72.))
+   651	                    .items_center()
+   652	                    .justify_center()
+   653	                    .gap(px(4.))
+   654	                    .px(px(14.))
+   655	                    .rounded(px(12.))
+   656	                    .border(px(0.5))
+   657	                    .border_color(p.alias_border_l3)
+   658	                    .text_size(px(14.))
+   659	                    .line_height(px(22.))
+   660	                    .text_color(p.alias_label_primary)
+   661	                    .child(self.t("confirm.cancel")),
+   662	                "permission-cancel",
+   663	                Action::Dismiss,
+   664	                false,
+   665	                p.alias_interactive_bg_hover.into(),
+   666	                p.alias_interactive_bg_active.into(),
+   667	                cx,
+   668	            );
+   669	            let enable = self.modal_action(
+   670	                div()
+   671	                    .flex()
+   672	                    .h(px(36.))
+   673	                    .min_w(px(136.))
+   674	                    .items_center()
+   675	                    .justify_center()
+   676	                    .gap(px(4.))
+   677	                    .px(px(14.))
+   678	                    .rounded(px(12.))
+   679	                    .bg(p.alias_button_primary_fill)
+   680	                    .text_size(px(14.))
+   681	                    .line_height(px(22.))
+   682	                    .text_color(p.alias_label_primary_foreground)
+   683	                    .child(self.t(&format!("{prefix}.enable"))),
+   684	                "permission-enable",
+   685	                Action::Confirm,
+   686	                !checked || !choices.writable,
+   687	                p.alias_button_primary_hover.into(),
+   688	                p.alias_button_primary_hover.into(),
+   689	                cx,
+   690	            );
+   691	            let card = div()
+   692	                .id("permission-risk-dialog")
+   693	                .w(px(440.))
+   694	                .max_w(px(card_max_width))
+   695	                .max_h(px(card_max_height))
+   696	                .overflow_hidden()
+   697	                .rounded(px(28.))
+   698	                .bg(p.alias_bg_layer_2)
+   699	                .shadow(modal_shadow)
+   700	                .flex()
+   701	                .flex_col()
+   702	                .gap(px(20.))
+   703	                .pb(px(24.))
+   704	                .occlude()
+   705	                .on_click(|_, _, cx| cx.stop_propagation())
+   706	                .child(
+   707	                    div()
+   708	                        .flex()
+   709	                        .flex_col()
+   710	                        .child(
+   711	                            div()
+   712	                                .flex()
+   713	                                .items_center()
+   714	                                .justify_between()
+   715	                                .gap(px(8.))
+   716	                                .pt(px(22.))
+   717	                                .px(px(24.))
+   718	                                .pb(px(12.))
+   719	                                .child(
+   720	                                    div()
+   721	                                        .flex()
+   722	                                        .items_start()
+   723	                                        .gap(px(8.))
+   724	                                        .text_size(px(16.))
+   725	                                        .line_height(px(24.))
+   726	                                        .font_weight(FontWeight::MEDIUM)
+   727	                                        .text_color(p.alias_label_primary)
+   728	                                        .child(
+   729	                                            div()
+   730	                                                .flex_none()
+   731	                                                .pt(px(3.))
+   732	                                                .text_color(p.alias_state_warn_primary)
+   733	                                                .child(icon("warning-outline").size(18.)),
+   734	                                        )
+   735	                                        .child(self.t(&format!("{prefix}.title"))),
+   736	                                )
+   737	                                .child(
+   738	                                    self.control(
+   739	                                        div()
+   740	                                            .size(px(28.))
+   741	                                            .flex_none()
+   742	                                            .flex()
+   743	                                            .items_center()
+   744	                                            .justify_center()
+   745	                                            .rounded(px(8.))
+   746	                                            .text_color(p.alias_label_secondary)
+   747	                                            .child(icon("close-outline").size(14.)),
+   748	                                        "permission-close",
+   749	                                        Action::Dismiss,
+   750	                                        false,
+   751	                                        cx,
+   752	                                    ),
+   753	                                ),
+   754	                        )
+   755	                        .child(
+   756	                            div()
+   757	                                .flex()
+   758	                                .flex_col()
+   759	                                .min_w_0()
+   760	                                .px(px(24.))
+   761	                                .child(
+   762	                                    div()
+   763	                                        .text_size(px(14.))
+   764	                                        .line_height(px(22.))
+   765	                                        .text_color(p.alias_label_secondary)
+   766	                                        .child(self.t(&format!("{prefix}.description"))),
+   767	                                )
+   768	                                .child(checkbox),
+   769	                        ),
+   770	                )
+   771	                .child(
+   772	                    div()
+   773	                        .flex()
+   774	                        .items_center()
+   775	                        .justify_end()
+   776	                        .gap(px(8.))
+   777	                        .px(px(24.))
+   778	                        .child(cancel)
+   779	                        .child(enable),
+   780	                );
+   781	            let overlay = div()
+   782	                .id("permission-risk-overlay")
+   783	                .relative()
+   784	                .w(px(overlay_width))
+   785	                .h(px(overlay_height))
+   786	                .flex()
+   787	                .items_center()
+   788	                .justify_center()
+   789	                .p(px(24.))
+   790	                .bg(p.alias_bg_mask_1)
+   791	                .occlude()
+   792	                .on_click(cx.listener(|this, _, window, cx| {
+   793	                    this.perform(Action::Dismiss, window, cx);
+   794	                }))
+   795	                .child(card);
+   796	            shell = shell.child(
+   797	                deferred(anchored().position(point(px(0.), px(0.))).child(overlay))
+   798	                    .with_priority(1000),
+   799	            );

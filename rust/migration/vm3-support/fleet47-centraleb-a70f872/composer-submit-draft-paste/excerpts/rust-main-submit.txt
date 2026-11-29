@@ -1,0 +1,332 @@
+--- rust/apps/dsh-gpui/src/main.rs:1885-1922 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+1885:     fn begin_text_submission(
+1886:         &mut self,
+1887:         text: String,
+1888:         content: Vec<api::PromptContentPart>,
+1889:         attachments: Vec<api::session::PendingSubmissionAttachment>,
+1890:         mode: PromptMode,
+1891:         on_accept: Option<api::session::AcceptCallback>,
+1892:     ) -> Option<ComposerPromptSubmission> {
+1893:         let Some(session) = self.session.clone() else {
+1894:             self.error = Some("Host session is not connected".into());
+1895:             return None;
+1896:         };
+1897:         let submission = session.begin_submission(BeginSubmissionInput {
+1898:             mode,
+1899:             text: text.clone(),
+1900:             attachments,
+1901:             on_accept,
+1902:             on_retire: None,
+1903:         });
+1904:         Some(ComposerPromptSubmission {
+1905:             session,
+1906:             request_id: submission.request_id,
+1907:             generation: self.session_generation,
+1908:             mode,
+1909:             content,
+1910:         })
+1911:     }
+1912: }
+1913: 
+1914: /// Identity and content for one composer prompt whose local echo has been
+1915: /// registered but whose Host admission round-trip has not completed yet.
+1916: struct ComposerPromptSubmission {
+1917:     session: Arc<api::Session>,
+1918:     request_id: api::SessionRequestId,
+1919:     generation: u64,
+1920:     mode: PromptMode,
+1921:     content: Vec<api::PromptContentPart>,
+1922: }
+
+--- rust/apps/dsh-gpui/src/main.rs:2060-2074 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+2060: /// Admit one registered composer echo through the same Session object operation
+2061: /// as the browser oracle: local echo first, Host prompt round-trip second.
+2062: async fn submit_composer_prompt(
+2063:     submission: &ComposerPromptSubmission,
+2064: ) -> api::RemoteResult<api::SessionPromptValue> {
+2065:     submission
+2066:         .session
+2067:         .prompt(
+2068:             submission.content.clone(),
+2069:             submission.mode,
+2070:             None,
+2071:             Some(submission.request_id.clone()),
+2072:         )
+2073:         .await
+2074: }
+
+--- rust/apps/dsh-gpui/src/main.rs:12580-12694 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+12580:                     .map(|claim| (client.clone(), claim))
+12581:             }) else {
+12582:                 return false;
+12583:             };
+12584:             (claim.0, session_id, claim.1)
+12585:         };
+12586:         if claim.input.is_none() {
+12587:             return false;
+12588:         }
+12589:         let accepts_attachments = claim.input.as_ref().is_some_and(|input| input.attachments);
+12590:         if !accepts_attachments && !self.composer_attachment_ids.is_empty() {
+12591:             let text = cx
+12592:                 .t(ns::CONVERSATION, "command.attachmentsUnsupported")
+12593:                 .to_string();
+12594:             self.runtime.update(cx, |runtime, cx| {
+12595:                 runtime.error = Some(text);
+12596:                 cx.notify();
+12597:             });
+12598:             return true;
+12599:         }
+12600:         let args = separator
+12601:             .map(|index| trimmed[index..].trim_start())
+12602:             .unwrap_or("");
+12603:         let line = if args.is_empty() {
+12604:             format!("/{} ", claim.name)
+12605:         } else {
+12606:             format!("/{} {}", claim.name, args)
+12607:         };
+12608:         let submitted_draft = trimmed.to_owned();
+12609:         let attachment_ids = self.composer_attachment_ids.clone();
+12610:         let submitted_attachment_ids = attachment_ids.clone();
+12611:         let controller = self.composer_controller.clone();
+12612:         cx.spawn(async move |this, cx| {
+12613:             let serialized = if attachment_ids.is_empty() {
+12614:                 Ok(Vec::new())
+12615:             } else if let Some(controller) = controller {
+12616:                 controller
+12617:                     .serialize_draft_attachments(&attachment_ids)
+12618:                     .await
+12619:                     .map(|result| {
+12620:                         result
+12621:                             .attachments
+12622:                             .into_iter()
+12623:                             .map(|attachment| {
+12624:                                 serde_json::to_value(attachment).unwrap_or(Value::Null)
+12625:                             })
+12626:                             .collect::<Vec<_>>()
+12627:                     })
+12628:             } else {
+12629:                 Err(
+12630:                     "conversation.serializeDraftAttachments: attachment store is unavailable"
+12631:                         .to_owned(),
+12632:                 )
+12633:             };
+12634:             let outcome = match serialized {
+12635:                 Ok(attachments) => client
+12636:                     .unary_args::<Option<Value>>(
+12637:                         "commands/execute",
+12638:                         json!({
+12639:                             "agentId": session_id,
+12640:                             "line": line.clone(),
+12641:                             "submittedAttachments": attachments,
+12642:                         }),
+12643:                     )
+12644:                     .await
+12645:                     .map_err(|error| error.to_string())
+12646:                     .and_then(|value| {
+12647:                         let Some(value) = value else {
+12648:                             return Err(format!("unknown or malformed command: {line}"));
+12649:                         };
+12650:                         if value
+12651:                             .get("result")
+12652:                             .and_then(|result| result.get("kind"))
+12653:                             .and_then(Value::as_str)
+12654:                             == Some("error")
+12655:                             && !submitted_attachment_ids.is_empty()
+12656:                         {
+12657:                             Err(value
+12658:                                 .get("result")
+12659:                                 .and_then(|result| result.get("text"))
+12660:                                 .and_then(Value::as_str)
+12661:                                 .unwrap_or("Command failed")
+12662:                                 .to_owned())
+12663:                         } else {
+12664:                             Ok(())
+12665:                         }
+12666:                     }),
+12667:                 Err(error) => Err(error),
+12668:             };
+12669:             let _ = this.update(cx, |this, cx| {
+12670:                 match outcome {
+12671:                     Ok(()) => {
+12672:                         if this.composer_draft_text(cx).trim() == submitted_draft {
+12673:                             this.composer.update(cx, |bar, cx| {
+12674:                                 bar.editor().update(cx, |input, cx| {
+12675:                                     input.set_draft(Draft::new(""), cx);
+12676:                                 });
+12677:                             });
+12678:                         }
+12679:                         this.release_composer_attachment_ids(&submitted_attachment_ids);
+12680:                         this.composer_claim = None;
+12681:                     }
+12682:                     Err(error) => {
+12683:                         this.runtime.update(cx, |runtime, cx| {
+12684:                             runtime.error = Some(error);
+12685:                             cx.notify();
+12686:                         });
+12687:                     }
+12688:                 }
+12689:                 cx.notify();
+12690:             });
+12691:         })
+12692:         .detach();
+12693:         true
+12694:     }
+
+--- rust/apps/dsh-gpui/src/main.rs:13633-13771 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+13633:     fn submit_composer_admission(
+13634:         &mut self,
+13635:         draft_text: String,
+13636:         input_mode: InputSubmitMode,
+13637:         cx: &mut Context<Self>,
+13638:     ) {
+13639:         if self.composer_submitting {
+13640:             return;
+13641:         }
+13642:         let submitted_attachment_ids = self.composer_attachment_ids.clone();
+13643:         if composer_submission_body(&draft_text).is_none() && submitted_attachment_ids.is_empty() {
+13644:             return;
+13645:         }
+13646:         let body = composer_submission_body(&draft_text).unwrap_or_default();
+13647:         self.pump_composer_uploads();
+13648:         let prepared = if let Some(controller) = &self.composer_controller {
+13649:             composer_prompt_parts(
+13650:                 controller,
+13651:                 &submitted_attachment_ids,
+13652:                 &self.composer_uploads,
+13653:                 &body,
+13654:             )
+13655:         } else if submitted_attachment_ids.is_empty() {
+13656:             Ok((
+13657:                 if body.is_empty() {
+13658:                     Vec::new()
+13659:                 } else {
+13660:                     vec![api::PromptContentPart::Text { text: body.clone() }]
+13661:                 },
+13662:                 Vec::new(),
+13663:             ))
+13664:         } else {
+13665:             Err("conversation.sendSession: attachment store is unavailable".to_owned())
+13666:         };
+13667:         let (content, echo_attachments) = match prepared {
+13668:             Ok(prepared) if !prepared.0.is_empty() => prepared,
+13669:             Ok(_) => return,
+13670:             Err(error) => {
+13671:                 self.runtime.update(cx, |runtime, cx| {
+13672:                     runtime.error = Some(error);
+13673:                     cx.notify();
+13674:                 });
+13675:                 return;
+13676:             }
+13677:         };
+13678:         let prompt_mode = composer_prompt_mode(input_mode);
+13679:         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13680:         let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13681:             let _ = accept_tx.send(());
+13682:         });
+13683:         let submission = self.runtime.update(cx, |runtime, _| {
+13684:             runtime.begin_text_submission(
+13685:                 body,
+13686:                 content,
+13687:                 echo_attachments,
+13688:                 prompt_mode,
+13689:                 Some(on_accept),
+13690:             )
+13691:         });
+13692:         let Some(submission) = submission else {
+13693:             cx.notify();
+13694:             return;
+13695:         };
+13696:         self.composer_submitting = true;
+13697:         self.composer_submit_gate.set(false);
+13698:         cx.notify();
+13699:         let runtime_entity = self.runtime.clone();
+13700:         let composer = self.composer.clone();
+13701:         let runtime_handle = self.runtime_handle.clone();
+13702:         cx.spawn(async move |this, cx| {
+13703:             let generation = submission.generation;
+13704:             let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+13705:             runtime_handle.spawn(async move {
+13706:                 let (completion_tx, completion_rx) =
+13707:                     tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+13708:                 tokio::spawn(async move {
+13709:                     let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+13710:                 });
+13711:                 let outcome = tokio::select! {
+13712:                     completed = completion_rx => match completed {
+13713:                         Ok(result) => ComposerAdmission::Completed(result),
+13714:                         Err(_) => ComposerAdmission::TransportDropped,
+13715:                     },
+13716:                     accepted = accept_rx.recv() => match accepted {
+13717:                         Some(()) => ComposerAdmission::Accepted,
+13718:                         None => ComposerAdmission::AcceptChannelClosed,
+13719:                     },
+13720:                 };
+13721:                 let _ = done_tx.send(outcome);
+13722:             });
+13723:             let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+13724:             let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+13725:             let mut failure = None;
+13726:             match &outcome {
+13727:                 ComposerAdmission::Completed(result) => match result {
+13728:                     Ok(value) => admitted = value.accepted,
+13729:                     Err(error) => failure = Some(error.to_string()),
+13730:                 },
+13731:                 ComposerAdmission::AcceptChannelClosed => {
+13732:                     failure = Some("Host prompt admission closed before acceptance".to_owned());
+13733:                 }
+13734:                 ComposerAdmission::TransportDropped => {
+13735:                     failure = Some("Host prompt admission ended without a result".to_owned());
+13736:                 }
+13737:                 ComposerAdmission::Accepted => {}
+13738:             }
+13739:             if !admitted && failure.is_none() {
+13740:                 failure = Some("Host prompt admission was not accepted".to_owned());
+13741:             }
+13742:             if let Some(message) = failure {
+13743:                 let _ = runtime_entity.update(cx, |runtime, cx| {
+13744:                     if runtime.owns_session_generation(generation) {
+13745:                         runtime.error = Some(message);
+13746:                         cx.notify();
+13747:                     }
+13748:                 });
+13749:             }
+13750:             let _ = this.update(cx, |this, cx| {
+13751:                 this.composer_submitting = false;
+13752:                 this.composer_submit_gate.set(true);
+13753:                 if admitted && this.composer_draft_text(cx) == draft_text {
+13754:                     this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+13755:                     composer.update(cx, |bar, cx| {
+13756:                         bar.editor().update(cx, |input, cx| {
+13757:                             input.set_draft(Draft::new(""), cx);
+13758:                         });
+13759:                     });
+13760:                 }
+13761:                 if admitted {
+13762:                     for id in &submitted_attachment_ids {
+13763:                         this.remove_composer_attachment(id, cx);
+13764:                     }
+13765:                     this.composer_claim = None;
+13766:                 }
+13767:                 cx.notify();
+13768:             });
+13769:         })
+13770:         .detach();
+13771:     }
+
+--- rust/apps/dsh-gpui/src/main.rs:19157-19172 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+19157:         let facts = InputBarFacts {
+19158:             live_input: session_present,
+19159:             live_keyboard: session_present,
+19160:             live_actions: session_present,
+19161:             draft: draft.clone(),
+19162:             draft_rev: 0,
+19163:             attachment_count: attachments.len(),
+19164:             queue_len,
+19165:             phase: if self.composer_submitting {
+19166:                 InputPhase::Sending
+19167:             } else if command_claim.is_some() {
+19168:                 InputPhase::Claimed
+19169:             } else {
+19170:                 InputPhase::Plain
+19171:             },
+19172:             claim: command_claim,

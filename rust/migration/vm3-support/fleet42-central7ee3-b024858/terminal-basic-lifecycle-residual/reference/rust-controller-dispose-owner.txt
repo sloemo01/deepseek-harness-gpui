@@ -1,0 +1,77 @@
+rust/crates/api/terminal-controller/src/units/u004b/controller.rs:726-801 at b024858aee29f794a675b88dd5b05c44c17287db
+  726	    /// Dispose one Session owner and every terminal it still owns.
+  727	    pub async fn dispose_owner(&self, session: &SessionId) -> ControllerResult<()> {
+  728	        let owner = self
+  729	            .owners
+  730	            .lock()
+  731	            .expect("terminal controller owners poisoned")
+  732	            .get(session)
+  733	            .cloned();
+  734	        let Some(owner) = owner else { return Ok(()) };
+  735	        owner.lifetime.abort("Terminal Session owner disposed");
+  736	        let pending: Vec<_> = owner
+  737	            .pending
+  738	            .lock()
+  739	            .expect("terminal pending poisoned")
+  740	            .values()
+  741	            .cloned()
+  742	            .collect();
+  743	        for creation in pending {
+  744	            let _ = creation.wait().await;
+  745	        }
+  746	        let terminals: Vec<_> = owner
+  747	            .terminals
+  748	            .lock()
+  749	            .expect("terminal session terminals poisoned")
+  750	            .values()
+  751	            .cloned()
+  752	            .collect();
+  753	        let allocations: Vec<_> = owner
+  754	            .allocations
+  755	            .lock()
+  756	            .expect("terminal allocations poisoned")
+  757	            .values()
+  758	            .map(|allocation| Arc::clone(&allocation.cleanup))
+  759	            .collect();
+  760	        let mut errors = Vec::new();
+  761	        for terminal in terminals {
+  762	            if let Err(error) = terminal.dispose().await {
+  763	                errors.push(error);
+  764	            }
+  765	        }
+  766	        for cleanup in allocations {
+  767	            if let Err(error) = cleanup.dispose().await {
+  768	                errors.push(error);
+  769	            }
+  770	        }
+  771	        if errors.is_empty() {
+  772	            owner
+  773	                .terminals
+  774	                .lock()
+  775	                .expect("terminal session terminals poisoned")
+  776	                .clear();
+  777	            owner
+  778	                .allocations
+  779	                .lock()
+  780	                .expect("terminal allocations poisoned")
+  781	                .clear();
+  782	            let mut owners = self
+  783	                .owners
+  784	                .lock()
+  785	                .expect("terminal controller owners poisoned");
+  786	            if owners
+  787	                .get(session)
+  788	                .is_some_and(|current| Arc::ptr_eq(current, &owner))
+  789	            {
+  790	                owners.remove(session);
+  791	            }
+  792	        }
+  793	        self.changed(session);
+  794	        if errors.is_empty() {
+  795	            Ok(())
+  796	        } else {
+  797	            Err(TerminalControllerError::execution(format!(
+  798	                "Session terminal cleanup failed: {}",
+  799	                errors.join("; ")
+  800	            )))
+  801	        }

@@ -1,0 +1,11 @@
+  1208	  it('reloads the projections of a blank the Host declined so a stale blank row is corrected', async () => {
+  1209	    const b = bench({
+  1210	      sessions: sessionState([summary('stale', { blank: true, cwd: '/w/a' })], 'pending'),
+  1211	      workspaces: workspaceState([workspace('a', [sid('stale')])]),
+  1212	      configureSessions: (sessions) => { sessions.create.mockResolvedValueOnce(sid('fresh')) },
+  1213	    })
+  1214	
+  1215	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('fresh'))
+  1216	
+  1217	    expect(b.sessions.refreshProjections).toHaveBeenCalledExactlyOnceWith(sid('stale'))
+  1218	  })

@@ -1,0 +1,63 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated_at": "2026-11-29T07:00:57Z",
+  "lane": "workspace-ownership-race",
+  "matrix": {
+    "binary_freshness": {
+      "evidence": "manifest candidate_commit exactly matches a70f8725f89a66a9ba425bb05e98adaf4003fe28; sha256 and size match; verified_at 2026-11-29T06:56:56Z",
+      "status": "pass"
+    },
+    "blankness_recheck_timing": {
+      "evidence": "u002 checks blankness only after resume_agent activation/publication; production create bypass makes this latent for create but present in assembled plane",
+      "status": "fail-static-latent"
+    },
+    "create_command_plane_wiring": {
+      "evidence": "production registration still invokes direct backend.session_create; exact block byte-identical to fleet45",
+      "status": "fail-static"
+    },
+    "cross_process_create_writer_held": {
+      "evidence": "Host B returned minted replacement session-efbc63cf-7c38-4e73-ac87-6e1f7eaf37dc rather than held id; limited by stale shared legacy payload-cache warnings unrelated to measured endpoint",
+      "status": "pass-limited"
+    },
+    "cross_process_rename_writer_held": {
+      "evidence": "Host B rename returned session/unavailable with details {}; oracle expects session/writer-held with sessionId",
+      "status": "fail"
+    },
+    "foreign_write_not_committed": {
+      "evidence": "after relaunch owner rename occurs once; cross-process rename occurs zero times",
+      "status": "pass"
+    },
+    "kernel_lease_primitive": {
+      "evidence": "nonblocking flock, inode/dev verification, Drop unlock at u020b/mod.rs:1075-1151",
+      "status": "pass-static"
+    },
+    "owner_rename": {
+      "evidence": "Host A owner rename returned seq 0 title owner rename",
+      "status": "pass"
+    },
+    "relaunch_after_sigkill_reuses_blank": {
+      "evidence": "Host A was SIGKILLed; Host C create returned prior blank wo-held-1795935445",
+      "status": "pass"
+    },
+    "rename_command_plane_wiring": {
+      "evidence": "production registration still invokes direct backend.session_rename; exact block byte-identical to fleet45",
+      "status": "fail-static"
+    },
+    "runtime_serialization": {
+      "evidence": "mkdir lock /tmp/dsh47-runtime-lock acquired by lane pid after 28.692s; released after process-tree cleanup",
+      "status": "pass"
+    },
+    "same_process_concurrent_create": {
+      "evidence": "8 concurrent session/create calls all returned wo-held-1795935445; no errors",
+      "status": "pass"
+    },
+    "session_list_duplication": {
+      "evidence": "held id occurs exactly once in session/list",
+      "status": "pass"
+    },
+    "write_handle_rollback": {
+      "evidence": "detach_without_close and activation failure paths remain byte-identical in persistence runtime/controller",
+      "status": "fail-static"
+    }
+  }
+}

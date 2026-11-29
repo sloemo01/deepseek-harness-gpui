@@ -1,0 +1,57 @@
+   495	    ) {
+   496	        // Drop scroll events after a reset, since we can't calculate
+   497	        // the new logical scroll top without the item heights
+   498	        if self.reset {
+   499	            return;
+   500	        }
+   501	
+   502	        let padding = self.last_padding.unwrap_or_default();
+   503	        let scroll_max =
+   504	            (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
+   505	        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
+   506	            .max(px(0.))
+   507	            .min(scroll_max);
+   508	
+   509	        if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
+   510	            self.logical_scroll_top = None;
+   511	        } else {
+   512	            let (start, ..) =
+   513	                self.items
+   514	                    .find::<ListItemSummary, _>((), &Height(new_scroll_top), Bias::Right);
+   515	            let item_ix = start.count;
+   516	            let offset_in_item = new_scroll_top - start.height;
+   517	            self.logical_scroll_top = Some(ListOffset {
+   518	                item_ix,
+   519	                offset_in_item,
+   520	            });
+   521	        }
+   522	
+   523	        if self.scroll_handler.is_some() {
+   524	            let visible_range = self.visible_range(height, scroll_top);
+   525	            self.scroll_handler.as_mut().unwrap()(
+   526	                &ListScrollEvent {
+   527	                    visible_range,
+   528	                    count: self.items.summary().count,
+   529	                    is_scrolled: self.logical_scroll_top.is_some(),
+   530	                },
+   531	                window,
+   532	                cx,
+   533	            );
+   534	        }
+   535	
+   536	        cx.notify(current_view);
+   537	    }
+   538	
+   539	    fn logical_scroll_top(&self) -> ListOffset {
+   540	        self.logical_scroll_top
+   541	            .unwrap_or_else(|| match self.alignment {
+   542	                ListAlignment::Top => ListOffset {
+   543	                    item_ix: 0,
+   544	                    offset_in_item: px(0.),
+   545	                },
+   546	                ListAlignment::Bottom => ListOffset {
+   547	                    item_ix: self.items.summary().count,
+   548	                    offset_in_item: px(0.),
+   549	                },
+   550	            })
+   551	    }

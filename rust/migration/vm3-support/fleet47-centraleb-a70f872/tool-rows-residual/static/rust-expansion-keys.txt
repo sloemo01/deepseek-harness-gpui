@@ -1,0 +1,51 @@
+     1	                        system_prompt_interaction = None;
+     2	                    }
+     3	                    let process_key = match &transcript_rows[index] {
+     4	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+     5	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+     6	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+     7	                        _ => None,
+     8	                    };
+     9	                    if let Some(identity) = process_key {
+    10	                        let key = format!("{transcript_session_key}:{identity}");
+    11	                        let manually_toggled = shell_entity
+    12	                            .read(cx)
+    13	                            .process_open_rows
+    14	                            .borrow()
+    15	                            .contains(&key);
+    16	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+    17	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+    18	                            if manually_toggled {
+    19	                                !default_open
+    20	                            } else {
+    21	                                default_open
+    22	                            }
+    23	                        } else {
+    24	                            manually_toggled
+    25	                        };
+    26	                        let entity = shell_entity.clone();
+    27	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+    28	                            let _ = entity.update(cx, |this, cx| {
+    29	                                let mut rows = this.process_open_rows.borrow_mut();
+    30	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+    31	                                    rows.remove(index);
+    32	                                } else {
+    33	                                    rows.push_back(key.clone());
+    34	                                }
+    35	                                while rows.len() > 128 {
+    36	                                    rows.pop_front();
+    37	                                }
+    38	                                drop(rows);
+    39	                                cx.notify();
+    40	                            });
+    41	                        })
+    42	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+    43	                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+    44	                    } else {
+    45	                        process_interaction = None;
+    46	                    }
+    47	                    if let Row::TurnTail {
+    48	                        data,
+    49	                        has_later_chat_node,
+    50	                        ..
+    51	                    } = &transcript_rows[index]

@@ -1,0 +1,10 @@
+candidate_commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28
+fleet45_baseline=94dca89161d346718661593dcac0d0b06be36273
+oracle_path=/Users/devin/repos/deepseek-harness
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+gpui_registry_source=/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs
+generated_at=2026-11-29T06:58:48Z
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs candidate_sha256=e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0
+rust/apps/dsh-gpui/src/main.rs candidate_sha256=d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1
+rust/crates/client/ui-primitives/src/units/u130c/markdown.rs candidate_sha256=bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447
+rust/crates/ui-prelude/src/components.rs candidate_sha256=e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d

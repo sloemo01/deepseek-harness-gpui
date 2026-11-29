@@ -1,0 +1,105 @@
+ 21540	                                        }));
+ 21541	                                        loop {
+ 21542	                                            let workspace_ready = matches!(
+ 21543	                                                workspaces.snapshot().phase,
+ 21544	                                                WorkspaceListPhase::Ready
+ 21545	                                            );
+ 21546	                                            let sessions_ready = matches!(
+ 21547	                                                sessions.list_snapshot().phase,
+ 21548	                                                api::SessionListPhase::Ready
+ 21549	                                            );
+ 21550	                                            if workspace_ready && sessions_ready {
+ 21551	                                                break;
+ 21552	                                            }
+ 21553	                                            tokio::select! {
+ 21554	                                                changed = workspace_startup_invalidations.changed() => {
+ 21555	                                                    if changed.is_err() { break }
+ 21556	                                                }
+ 21557	                                                changed = session_startup_invalidations.changed() => {
+ 21558	                                                    if changed.is_err() { break }
+ 21559	                                                }
+ 21560	                                                // The poll is only a missed-notification backstop; it
+ 21561	                                                // never makes an unready projection eligible.
+ 21562	                                                _ = tokio::time::sleep(std::time::Duration::from_millis(250)) => {}
+ 21563	                                            }
+ 21564	                                        }
+ 21565	                                        drop(startup_session_list_subscription);
+ 21566	                                        let mut snapshot = workspaces.snapshot();
+ 21567	                                        let session_list = sessions.list_snapshot();
+ 21568	                                        let saved_selection = startup_saved_selection(
+ 21569	                                            &main_selection.get_snapshot(),
+ 21570	                                            &snapshot,
+ 21571	                                            &session_list,
+ 21572	                                        );
+ 21573	                                        let (id, hint) = if let Some(saved) = saved_selection {
+ 21574	                                            match saved {
+ 21575	                                                StartupSavedSelection::Session(session_id) => {
+ 21576	                                                    let hint = hint_for_workspace_session(
+ 21577	                                                        &snapshot,
+ 21578	                                                        &session_list,
+ 21579	                                                        &session_id,
+ 21580	                                                    );
+ 21581	                                                    (session_id, hint)
+ 21582	                                                }
+ 21583	                                                StartupSavedSelection::WorkspaceBlank {
+ 21584	                                                    workspace_id,
+ 21585	                                                    session_id,
+ 21586	                                                } => {
+ 21587	                                                    let hint = restore_workspace_blank_session(
+ 21588	                                                        sessions.clone(),
+ 21589	                                                        workspaces.clone(),
+ 21590	                                                        workspace_id,
+ 21591	                                                        session_id,
+ 21592	                                                    )
+ 21593	                                                    .await?;
+ 21594	                                                    (hint.session_id.clone(), Some(hint))
+ 21595	                                                }
+ 21596	                                            }
+ 21597	                                        } else {
+ 21598	                                            if snapshot.items.is_empty() && session_list.ids.is_empty() {
+ 21599	                                                let initialized = workspaces.initialize_default(None).await;
+ 21600	                                                if let workspace_api::RemoteResult::Err(error) = initialized {
+ 21601	                                                    Err(format!("{}: {}", error.code, error.message))?
+ 21602	                                                }
+ 21603	                                                snapshot = workspaces.snapshot();
+ 21604	                                            }
+ 21605	                                            let target = recent_workspace_id(&snapshot.items, &session_list);
+ 21606	                                            if let Some(target) = target {
+ 21607	                                                let hint = connect_workspace_session(
+ 21608	                                                    sessions.clone(),
+ 21609	                                                    workspaces.clone(),
+ 21610	                                                    target,
+ 21611	                                                    None,
+ 21612	                                                )
+ 21613	                                                .await?;
+ 21614	                                                (hint.session_id.clone(), Some(hint))
+ 21615	                                            } else {
+ 21616	                                                let cwd = std::env::current_dir()
+ 21617	                                                    .ok()
+ 21618	                                                    .map(|path| path.display().to_string());
+ 21619	                                                let id = sessions
+ 21620	                                                    .create(api::SessionCreateRequest {
+ 21621	                                                        workspace_id: None,
+ 21622	                                                        cwd,
+ 21623	                                                        session_id: None,
+ 21624	                                                        agent_preset: None,
+ 21625	                                                    })
+ 21626	                                                    .await
+ 21627	                                                    .map_err(|error| error.to_string())?;
+ 21628	                                                (id, None)
+ 21629	                                            }
+ 21630	                                        };
+ 21631	                                        Ok::<_, String>((
+ 21632	                                            sessions,
+ 21633	                                            workspaces,
+ 21634	                                            follow,
+ 21635	                                            session_control,
+ 21636	                                            workspace_subscription,
+ 21637	                                            id,
+ 21638	                                            terminals,
+ 21639	                                            client,
+ 21640	                                            hint,
+ 21641	                                            tokio::runtime::Handle::current(),
+ 21642	                                        ))
+ 21643	                                    }
+ 21644	                                    .await;

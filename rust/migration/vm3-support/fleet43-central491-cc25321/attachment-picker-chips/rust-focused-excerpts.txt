@@ -1,0 +1,391 @@
+--- prompt parts 1940,2070 ---
+  1940	fn composer_image_limits(
+  1941	    value: &Value,
+  1942	) -> Option<dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits> {
+  1943	    const IMAGE_MEDIA_TYPES: &[&str] = &["image/png", "image/jpeg", "image/webp", "image/gif"];
+  1944	    Some(
+  1945	        dsh_client_ui_conversation::units::u119c::input_bar::ImageAttachmentLimits {
+  1946	            media_types: IMAGE_MEDIA_TYPES,
+  1947	            max_images_per_message: value.get("maxImagesPerMessage")?.as_u64()? as usize,
+  1948	            max_image_bytes: value.get("maxImageBytes")?.as_u64()?,
+  1949	            max_message_image_bytes: value.get("maxMessageImageBytes")?.as_u64()?,
+  1950	            max_image_dimension: value.get("maxImageDimension")?.as_u64()? as u32,
+  1951	        },
+  1952	    )
+  1953	}
+  1954	
+  1955	fn composer_prompt_parts(
+  1956	    controller: &ConversationController,
+  1957	    attachment_ids: &[String],
+  1958	    uploads: &DraftFileUploads,
+  1959	    text: &str,
+  1960	) -> Result<
+  1961	    (
+  1962	        Vec<api::PromptContentPart>,
+  1963	        Vec<api::session::PendingSubmissionAttachment>,
+  1964	    ),
+  1965	    String,
+  1966	> {
+  1967	    let attachments = controller.resolve_draft_attachments(attachment_ids);
+  1968	    if attachments.len() != attachment_ids.len() {
+  1969	        return Err(
+  1970	            "conversation.sendSession: one or more draft attachments are no longer available"
+  1971	                .into(),
+  1972	        );
+  1973	    }
+  1974	    let mut content = Vec::new();
+  1975	    let mut echo_attachments = Vec::new();
+  1976	    for attachment in &attachments {
+  1977	        match attachment {
+  1978	            ComposerAttachment::File(file) => {
+  1979	                let Some(DraftFileUpload::Ready {
+  1980	                    receipt_id,
+  1981	                    file: uploaded,
+  1982	                }) = uploads.get(&file.id)
+  1983	                else {
+  1984	                    return Err(
+  1985	                        "conversation.sendSession: one or more files have not finished uploading"
+  1986	                            .into(),
+  1987	                    );
+  1988	                };
+  1989	                content.push(api::PromptContentPart::File {
+  1990	                    receipt_id: api::FileUploadReceiptId(receipt_id.clone()),
+  1991	                });
+  1992	                if let Some(uploaded) = uploaded {
+  1993	                    echo_attachments.push(api::session::PendingSubmissionAttachment::File(
+  1994	                        api::FileAttachmentRef {
+  1995	                            id: uploaded.attachment_id.clone(),
+  1996	                            name: uploaded.name.clone(),
+  1997	                            media_type: Some(file.file.media_type.clone()),
+  1998	                            bytes: uploaded.bytes,
+  1999	                        },
+  2000	                    ));
+  2001	                }
+  2002	            }
+  2003	            ComposerAttachment::Image(image) => {
+  2004	                if let Some(receipt_id) = uploads
+  2005	                    .get(&image.id)
+  2006	                    .and_then(DraftFileUpload::ready_receipt)
+  2007	                {
+  2008	                    content.push(api::PromptContentPart::File {
+  2009	                        receipt_id: api::FileUploadReceiptId(receipt_id.to_owned()),
+  2010	                    });
+  2011	                } else {
+  2012	                    let encoded =
+  2013	                        dsh_client_ui_conversation::units::u119a::encode_image(&image.file)?;
+  2014	                    let dsh_client_ui_conversation::units::u119a::PromptContent::Image {
+  2015	                        media_type,
+  2016	                        data,
+  2017	                        name,
+  2018	                    } = encoded
+  2019	                    else {
+  2020	                        unreachable!("encode_image always returns image content")
+  2021	                    };
+  2022	                    content.push(api::PromptContentPart::Image {
+  2023	                        media_type: media_type.as_str().to_owned(),
+  2024	                        data,
+  2025	                        name,
+  2026	                    });
+  2027	                }
+  2028	                echo_attachments.push(api::session::PendingSubmissionAttachment::Image(
+  2029	                    api::session::PendingSubmissionImage {
+  2030	                        preview_url: image.preview_url.clone(),
+  2031	                        name: (!image.file.name.is_empty()).then(|| image.file.name.clone()),
+  2032	                        width: image.width,
+  2033	                        height: image.height,
+  2034	                    },
+  2035	                ));
+  2036	            }
+  2037	        }
+  2038	    }
+  2039	    if !text.is_empty() {
+  2040	        content.push(api::PromptContentPart::Text {
+  2041	            text: text.to_owned(),
+  2042	        });
+  2043	    }
+  2044	    Ok((content, echo_attachments))
+  2045	}
+  2046	
+  2047	/// Admit one registered composer echo through the same Session object operation
+  2048	/// as the browser oracle: local echo first, Host prompt round-trip second.
+  2049	async fn submit_composer_prompt(
+  2050	    submission: &ComposerPromptSubmission,
+  2051	) -> api::RemoteResult<api::SessionPromptValue> {
+  2052	    submission
+  2053	        .session
+  2054	        .prompt(
+  2055	            submission.content.clone(),
+  2056	            submission.mode,
+  2057	            None,
+  2058	            Some(submission.request_id.clone()),
+  2059	        )
+  2060	        .await
+  2061	}
+  2062	
+  2063	fn retain_recent_session_view(
+  2064	    sessions: &Arc<ClientSessions>,
+  2065	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+  2066	    session_id: &api::SessionId,
+  2067	) -> Option<RetainedRecentSession> {
+  2068	    let listed_nonblank = sessions
+  2069	        .list_snapshot()
+  2070	        .by_id
+  2071	        .get(session_id)
+  2072	        .is_some_and(|summary| !summary.blank);
+  2073	    let archived = workspaces.is_some_and(|workspaces| {
+  2074	        workspaces
+  2075	            .snapshot()
+--- attachment slot 18473,18680 ---
+ 18473	    fn composer_attachment_slot(
+ 18474	        &mut self,
+ 18475	        window: &mut Window,
+ 18476	        cx: &mut Context<Self>,
+ 18477	    ) -> Option<gpui::AnyElement> {
+ 18478	        let attachments = self.composer_attachments();
+ 18479	        if attachments.is_empty() && self.composer_claim.is_none() {
+ 18480	            return None;
+ 18481	        }
+ 18482	        let language = cx.global::<Catalog>().locale().code().to_owned();
+ 18483	        let locale = cx.global::<Catalog>().locale();
+ 18484	        let limits = self.current_composer_image_limits(cx);
+ 18485	        let mut items = Vec::with_capacity(attachments.len());
+ 18486	        let mut projection_key = String::new();
+ 18487	        for attachment in &attachments {
+ 18488	            let id = attachment.id().to_owned();
+ 18489	            let name = attachment.file().name.clone();
+ 18490	            let upload = self.composer_uploads.get(&id);
+ 18491	            projection_key.push_str(&id);
+ 18492	            projection_key.push(':');
+ 18493	            match upload {
+ 18494	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18495	                    projection_key.push_str(&format!("u{loaded}/{total:?};"))
+ 18496	                }
+ 18497	                Some(DraftFileUpload::Ready { receipt_id, .. }) => {
+ 18498	                    projection_key.push_str(&format!("r{receipt_id};"))
+ 18499	                }
+ 18500	                Some(DraftFileUpload::Error { message, reason }) => {
+ 18501	                    projection_key.push_str(&format!("e{message}/{reason:?};"))
+ 18502	                }
+ 18503	                None => projection_key.push_str("n;"),
+ 18504	            }
+ 18505	            let upload_state = match upload {
+ 18506	                Some(DraftFileUpload::Uploading { loaded, total }) => {
+ 18507	                    RailUpload::Loading(total.and_then(|total| {
+ 18508	                        (total > 0).then_some((*loaded as f32 / total as f32).clamp(0.0, 1.0))
+ 18509	                    }))
+ 18510	                }
+ 18511	                Some(DraftFileUpload::Ready { .. }) => RailUpload::Ready,
+ 18512	                Some(DraftFileUpload::Error { reason, .. }) => RailUpload::Failed {
+ 18513	                    retryable: !attachment.is_image() || reason.is_none(),
+ 18514	                },
+ 18515	                None if attachment.is_image() => RailUpload::Ready,
+ 18516	                None => RailUpload::Loading(None),
+ 18517	            };
+ 18518	            let refusal = match upload {
+ 18519	                Some(DraftFileUpload::Error {
+ 18520	                    reason: Some(reason),
+ 18521	                    ..
+ 18522	                }) if attachment.is_image() => Some(
+ 18523	                    dsh_client_ui_conversation::units::u119c::input_bar::attachment_error_text(
+ 18524	                        &language, reason, limits,
+ 18525	                    ),
+ 18526	                ),
+ 18527	                _ => None,
+ 18528	            };
+ 18529	            let mut item = match attachment {
+ 18530	                ComposerAttachment::Image(image) => {
+ 18531	                    let source =
+ 18532	                        gpui::ImageFormat::from_mime_type(&image.file.media_type).map(|format| {
+ 18533	                            gpui::ImageSource::Image(Arc::new(gpui::Image::from_bytes(
+ 18534	                                format,
+ 18535	                                image.file.bytes.clone(),
+ 18536	                            )))
+ 18537	                        });
+ 18538	                    if let Some(source) = source {
+ 18539	                        let mut item = RailAttachment::image(
+ 18540	                            id.clone(),
+ 18541	                            name.clone(),
+ 18542	                            source.clone(),
+ 18543	                            source,
+ 18544	                            upload_state,
+ 18545	                        );
+ 18546	                        item.width = image.width;
+ 18547	                        item.height = image.height;
+ 18548	                        item
+ 18549	                    } else {
+ 18550	                        RailAttachment::file(
+ 18551	                            id.clone(),
+ 18552	                            name.clone(),
+ 18553	                            image.file.bytes.len() as f64,
+ 18554	                            upload_state,
+ 18555	                        )
+ 18556	                    }
+ 18557	                }
+ 18558	                ComposerAttachment::File(file) => RailAttachment::file(
+ 18559	                    id.clone(),
+ 18560	                    name.clone(),
+ 18561	                    file.file.bytes.len() as f64,
+ 18562	                    upload_state,
+ 18563	                ),
+ 18564	            };
+ 18565	            item.refusal = refusal;
+ 18566	            items.push(item);
+ 18567	        }
+ 18568	        let accepting = !self.composer_upload_denied && self.composer_controller.is_some();
+ 18569	        let drop_limits = limits.map(|limits| {
+ 18570	            (
+ 18571	                limits.max_images_per_message,
+ 18572	                dsh_client_ui_conversation::units::u119c::input_bar::image_size_text(
+ 18573	                    limits.max_image_bytes,
+ 18574	                ),
+ 18575	            )
+ 18576	        });
+ 18577	        projection_key.push_str(&format!("|{accepting}|{drop_limits:?}|{}", locale.code()));
+ 18578	        if projection_key != self.composer_attachment_projection_key {
+ 18579	            self.composer_attachment_projection_key = projection_key;
+ 18580	            self.composer_attachment_view.update(cx, |view, cx| {
+ 18581	                view.project(items, locale, accepting, drop_limits, window, cx);
+ 18582	            });
+ 18583	        }
+ 18584	
+ 18585	        let mut rail = div()
+ 18586	            .id("composer-attachments")
+ 18587	            .flex()
+ 18588	            .items_center()
+ 18589	            .gap(px(6.0))
+ 18590	            .pb(px(6.0));
+ 18591	        if let Some(claim) = &self.composer_claim {
+ 18592	            rail = rail.child(command_chip(
+ 18593	                &CommandChipProps {
+ 18594	                    token: format!("/{}", claim.name),
+ 18595	                },
+ 18596	                cx,
+ 18597	            ));
+ 18598	        }
+ 18599	        if !attachments.is_empty() {
+ 18600	            rail = rail.child(self.composer_attachment_view.clone());
+ 18601	        }
+ 18602	        Some(rail.into_any_element())
+ 18603	    }
+ 18604	
+ 18605	    fn composer(
+ 18606	        &mut self,
+ 18607	        hero: bool,
+ 18608	        column: f32,
+ 18609	        transcript: &BrowserTranscriptSnapshot,
+ 18610	        window: &mut Window,
+ 18611	        cx: &mut Context<Self>,
+ 18612	    ) -> impl IntoElement {
+ 18613	        let performance_mode = self
+ 18614	            .setting("ui-chat", "performanceUsage")
+ 18615	            .and_then(Value::as_str)
+ 18616	            .and_then(PerformanceUsageMode::parse)
+ 18617	            .unwrap_or_default();
+ 18618	        if self.composer_stats_mode != performance_mode {
+ 18619	            self.composer_stats_mode = performance_mode;
+ 18620	            self.composer_stats_open = ComposerStatsOpen::default();
+ 18621	        }
+ 18622	        let locale = cx.global::<Catalog>().locale();
+ 18623	        let language = locale.code();
+ 18624	        self.ensure_command_catalog(cx);
+ 18625	        self.ensure_composer_file_lifecycle(cx);
+ 18626	        self.pump_composer_uploads();
+ 18627	        self.ensure_skill_catalog(cx);
+ 18628	        let draft = self.composer_draft_text(cx);
+ 18629	        self.sync_composer_claim(&draft, cx);
+ 18630	        let attachments = self.composer_attachments();
+ 18631	        let uploads_pending =
+ 18632	            dsh_client_ui_conversation::units::u119c::input_bar::draft_uploads_pending(
+ 18633	                &attachments,
+ 18634	                &self.composer_uploads,
+ 18635	            );
+ 18636	        let uploads_held_text =
+ 18637	            dsh_client_ui_conversation::units::u119c::input_bar::uploads_held_text(
+ 18638	                language,
+ 18639	                &attachments,
+ 18640	                &self.composer_uploads,
+ 18641	                self.current_composer_image_limits(cx),
+ 18642	            );
+ 18643	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18644	        let trigger_hit = detect_trigger(
+ 18645	            &draft,
+ 18646	            caret,
+ 18647	            TriggerGuard {
+ 18648	                tier: GuardTier::Plain,
+ 18649	            },
+ 18650	        );
+ 18651	        if let Some(hit) = &trigger_hit {
+ 18652	            self.ensure_reference_menu(hit, cx);
+ 18653	        } else {
+ 18654	            self.reference_menu.replace(None);
+ 18655	            self.reference_menu_highlight = 0;
+ 18656	            self.reference_menu_dismissed = None;
+ 18657	            self.reference_menu_drilled = None;
+ 18658	            self.command_menu_dismissed = None;
+ 18659	        }
+ 18660	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18661	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18662	        }) && self.reference_menu.borrow().is_some();
+ 18663	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18664	            self.command_menu_dismissed
+ 18665	                .as_ref()
+ 18666	                .is_some_and(|(start, query)| {
+ 18667	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18668	                })
+ 18669	        });
+ 18670	        let slash_trigger_open = !command_menu_dismissed
+ 18671	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18672	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18673	            })
+ 18674	            && self
+ 18675	                .runtime
+ 18676	                .read(cx)
+ 18677	                .active_session_id
+ 18678	                .as_ref()
+ 18679	                .is_some_and(|session_id| {
+ 18680	                    let key = session_id.as_str();
+ 18681	                    self.command_catalog_loading.contains(key)
+ 18682	                        || self.skill_catalog_loading.contains(key)
+ 18683	                        || self
+ 18684	                            .command_catalog
+ 18685	                            .get(key)
+--- event wiring 5060,5095 ---
+  5060	        let central_effects = register_central_definitions(&registry)
+  5061	            .expect("central workflow definitions register once");
+  5062	        let central_engine = CentralConversationEngine::new(registry);
+  5063	
+  5064	        let entity = cx.entity();
+  5065	        let composer_attachment_view = cx.new(|cx| {
+  5066	            AttachmentView::new(
+  5067	                AttachmentPresentation::Composer,
+  5068	                cx.global::<Catalog>().locale(),
+  5069	                cx,
+  5070	            )
+  5071	        });
+  5072	        let composer_attachment_view_events = cx.subscribe(
+  5073	            &composer_attachment_view,
+  5074	            |this, _, event, cx| match event {
+  5075	                RailAttachmentEvent::Retry(id) => {
+  5076	                    let id = id.clone();
+  5077	                    this.retry_composer_upload(&id, cx);
+  5078	                }
+  5079	                RailAttachmentEvent::Remove(id) => {
+  5080	                    let id = id.clone();
+  5081	                    this.remove_composer_attachment(&id, cx);
+  5082	                }
+  5083	            },
+  5084	        );
+  5085	        let sidebar_entity = entity.clone();
+  5086	        let sidebar_dispatch: sidebar_shell::Dispatch = Rc::new(move |action, window, cx| {
+  5087	            let _ = sidebar_entity.update(cx, |this, cx| {
+  5088	                this.handle_sidebar_action(action, window, cx)
+  5089	            });
+  5090	        });
+  5091	        let stats_entity = entity.clone();
+  5092	        let composer_stats_dispatch: StatsPillDispatch = Rc::new(move |gesture, _window, cx| {
+  5093	            let _ = stats_entity.update(cx, |this, cx| {
+  5094	                stats_pills::apply_stats_pill_gesture(&mut this.composer_stats_open, gesture);
+  5095	                cx.notify();
+  5096	            });
+  5097	        });
+  5098	        let meter_entity = entity.clone();

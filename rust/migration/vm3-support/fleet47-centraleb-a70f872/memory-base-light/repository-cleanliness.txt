@@ -1,0 +1,7 @@
+checked_at=2026-11-29T07:02:22Z
+[parent gpui repo]
+## gpui-rust-rewrite...origin/gpui-rust-rewrite [behind 2142]
+[integrated candidate worktree]
+## vm3rem27/central7ee3-integration-validation
+[TypeScript oracle]
+## master...origin/master

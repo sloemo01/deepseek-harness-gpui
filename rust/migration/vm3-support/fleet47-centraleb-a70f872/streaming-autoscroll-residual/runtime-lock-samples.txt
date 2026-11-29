@@ -1,0 +1,9 @@
+2026-11-29T06:55:50Z owner before wait: lane=upload-gates-retry-residual pid=10295 acquired=2026-11-29T06:55:46Z
+2026-11-29T06:57:03Z owner sample: lane=upload-gates-retry-residual pid=23769 acquired=2026-11-29T06:57:00.112893Z
+2026-11-29T06:59:05Z owner sample: lane=memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z
+lockwait_started≈2026-11-29T06:56:30Z: atomic `mkdir /tmp/dsh47-runtime-lock` polling only; this lane never removed or stole another owner.
+2026-11-29T07:00:12Z owner sample: lane=sync-session-multiclient-residual pid=37273 acquired=2026-11-29T07:00:12Z
+2026-11-29T07:01:31Z owner sample: lane=prompt-error-cancel-surface pid=69105 acquired_at=2026-11-29T07:01:16.849045Z
+2026-11-29T07:02:34Z owner sample: lane=workspace-relaunch-autoselect pid=25534 acquired=2026-11-29T07:02:22.683940Z
+lock status at static completion: not acquired by this lane; no launch.
+2026-11-29T07:03:00Z lane-local lock waiter terminated; it had not acquired. Foreign owner then present: lane=composer-submit-draft-paste pid=95120 acquired=2026-11-29T07:02:50.350279Z. This lane removed nothing.

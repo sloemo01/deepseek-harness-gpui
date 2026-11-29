@@ -1,0 +1,12 @@
+# exact/key commands executed (artifact-generation Python one-liners omitted only when their output file names the operation)
+1. `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/double-escape-cancel-residual`
+2. `python3 - <<'PY'  # read /Users/devin/dsh-fleet47-runtime/build-manifest.json and print candidate/binaries`
+3. `find /Users/devin/dsh-fleet47-runtime -maxdepth 2 -type f -perm +111 -print -exec ls -lh {} \;`
+4. `git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e a70f8725f89a66a9ba425bb05e98adaf4003fe28^{commit}`
+5. `git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<lane-relevant-path> | shasum -a 256  # repeated for each lane-relevant file`
+6. `git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:<lane-relevant-path> | shasum -a 256  # fleet45 comparison for each lane-relevant file`
+7. `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD`
+8. `cd /Users/devin/repos/deepseek-harness-gpui && git grep -n EscapeShortcut a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust`
+9. `cd /Users/devin/repos/deepseek-harness-gpui && git grep -n EscapeTargetFacts a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust`
+10. `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/double-escape-cancel-residual/static_validate.py`
+11. `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/double-escape-cancel-residual/run_runtime.py  # launched with DEEPSEEK_API_KEY bound from secret:org:DEEPSEEK_API_KEY; script uses mkdir /tmp/dsh47-runtime-lock`

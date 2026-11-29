@@ -1,0 +1,16 @@
+                        cx.stop_propagation();
+                        cx.emit(InputBarEvent::RequestWorkspace);
+                    }
+                }));
+        } else {
+            input = input.child(self.editor.clone());
+        }
+        if let Some(hint) = hint {
+            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+        }
+
+        let mut grow = div().relative().child(input);
+        if let Some(placeholder_element) = placeholder_element {
+            let mut placeholder_box = div()
+                .absolute()
+                .top(px(4.0))

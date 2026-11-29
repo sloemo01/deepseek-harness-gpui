@@ -1,0 +1,40 @@
+    96	/// Prepared reasoning-row state independent of the widget toolkit.
+    97	#[derive(Clone, Debug, PartialEq, Eq)]
+    98	pub struct ReasoningRowModel {
+    99	    pub raw_text: String,
+   100	    pub text: String,
+   101	    pub running: bool,
+   102	    pub expanded: bool,
+   103	    pub hidden: bool,
+   104	    pub summary: String,
+   105	    pub preview: bool,
+   106	}
+   107	
+   108	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   109	pub fn reasoning_row_model(
+   110	    raw_text: impl Into<String>,
+   111	    running: bool,
+   112	    expanded: bool,
+   113	    settled_reasoning_preview: bool,
+   114	) -> ReasoningRowModel {
+   115	    let raw_text = raw_text.into();
+   116	    let text = reasoning_text(&raw_text).to_owned();
+   117	    let hidden = text != raw_text && text.trim().is_empty();
+   118	    let summary_text = if running {
+   119	        latest_completed_paragraph_first_line(&text)
+   120	    } else {
+   121	        first_line(&text).to_owned()
+   122	    };
+   123	    let summary = summary_text.replace("**", "");
+   124	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   125	    ReasoningRowModel {
+   126	        raw_text,
+   127	        text,
+   128	        running,
+   129	        expanded,
+   130	        hidden,
+   131	        summary,
+   132	        preview,
+   133	    }
+   134	}
+   135	

@@ -1,0 +1,114 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/crates/shell/bash-local/src/units/u110b/process.rs
+
+--- lines 57-113 ---
+    57	    spill: SpillOptions,
+    58	}
+    59	
+    60	type SharedStream = Arc<Mutex<CollectedStream>>;
+    61	
+    62	fn bytes_to_string(bytes: &[u8]) -> String {
+    63	    String::from_utf8_lossy(bytes).into_owned()
+    64	}
+    65	
+    66	fn positive_bytes(value: f64) -> usize {
+    67	    if value >= usize::MAX as f64 {
+    68	        usize::MAX
+    69	    } else {
+    70	        value as usize
+    71	    }
+    72	}
+    73	
+    74	fn collected_stream(
+    75	    max_bytes: f64,
+    76	    spill_max_bytes: f64,
+    77	    label: &'static str,
+    78	    spill_dir: PathBuf,
+    79	) -> (OutputReader, SharedStream) {
+    80	    let state = Arc::new(Mutex::new(CollectedStream {
+    81	        collector: OutputCollector::new(positive_bytes(max_bytes), label),
+    82	        spill: SpillOptions {
+    83	            max_bytes: spill_max_bytes as u64,
+    84	            dir: spill_dir,
+    85	            on_failure: Box::new(move |error, label| {
+    86	                eprintln!(
+    87	                    "dsh-subprocess-local: {label} spill failed; only the in-memory tail is retained: {error}"
+    88	                );
+    89	            }),
+    90	        },
+    91	    }));
+    92	    let reader_state = state.clone();
+    93	    let reader = OutputReader::new(move |from_byte| {
+    94	        let read = reader_state
+    95	            .lock()
+    96	            .expect("output collector poisoned")
+    97	            .collector
+    98	            .read_from(from_byte);
+    99	        OutputRead {
+   100	            text: bytes_to_string(&read.bytes),
+   101	            next_offset: read.next_offset,
+   102	            lossy: read.lossy,
+   103	            spill_path: read.spill_path,
+   104	        }
+   105	    });
+   106	    (reader, state)
+   107	}
+   108	
+   109	fn push_output(state: &SharedStream, chunk: &[u8]) {
+   110	    let mut guard = state.lock().expect("output collector poisoned");
+   111	    let stream = &mut *guard;
+   112	    stream.collector.push(chunk, Some(&mut stream.spill));
+   113	}
+
+--- lines 130-133 ---
+   130	    pub stdout_max_bytes: f64,
+   131	    pub stderr_max_bytes: f64,
+   132	    pub max_spill_bytes: f64,
+   133	    pub grace: Duration,
+
+--- lines 198-236 ---
+   198	fn private_spill_dir() -> PathBuf {
+   199	    let directory = std::env::temp_dir().join(format!(
+   200	        "dsh-subprocess-{}-{}",
+   201	        std::process::id(),
+   202	        uuid::Uuid::new_v4().simple()
+   203	    ));
+   204	    if fs::create_dir(&directory).is_ok() {
+   205	        #[cfg(unix)]
+   206	        {
+   207	            use std::os::unix::fs::PermissionsExt;
+   208	            let _ = fs::set_permissions(&directory, fs::Permissions::from_mode(0o700));
+   209	        }
+   210	    }
+   211	    directory
+   212	}
+   213	
+   214	/// Native local subprocess provider with bounded tail collection, private
+   215	/// spill files, process-group SIGTERM/SIGKILL escalation, and post-exit pipe
+   216	/// draining.
+   217	pub struct LocalSubprocessProvider {
+   218	    spill_dir: PathBuf,
+   219	}
+   220	
+   221	impl LocalSubprocessProvider {
+   222	    pub fn new() -> Self {
+   223	        Self {
+   224	            spill_dir: private_spill_dir(),
+   225	        }
+   226	    }
+   227	
+   228	    /// Use an existing spill directory. This is the native equivalent of the
+   229	    /// TypeScript runtime's test-only spill-dir injection and is also useful
+   230	    /// for embedding applications that own temporary-file placement.
+   231	    pub fn with_spill_dir(spill_dir: PathBuf) -> Self {
+   232	        Self { spill_dir }
+   233	    }
+   234	
+   235	    pub fn spill_dir(&self) -> &PathBuf {
+   236	        &self.spill_dir
+
+--- lines 541-544 ---
+   541	            stdout_max_bytes: 64_000.0,
+   542	            stderr_max_bytes: 64_000.0,
+   543	            max_spill_bytes: 64.0 * 1024.0 * 1024.0,
+   544	            grace: Duration::from_millis(100),
+

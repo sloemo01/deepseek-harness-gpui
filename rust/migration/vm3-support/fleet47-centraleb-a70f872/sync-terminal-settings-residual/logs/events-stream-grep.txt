@@ -1,0 +1,23 @@
+# exact-candidate $events openings and frame filtering
+commit=a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+## openings
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3268:                        "endpoint": "$events",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3281:                        method: "$events",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3304:                                method: "$events",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3490:        "endpoint": "$events",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:7056:        if event.method == "$events" {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:271:                "endpoint": "$events",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/remote.rs:1883:            (&events_stream_id, "$events"),
+
+## emit/ready handling
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3299:                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3518:                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3530:                if value.get("type").and_then(Value::as_str) == Some("emit") {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:8069:            if value.get("status").and_then(Value::as_str) == Some("ready") {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:8115:            if value.get("status").and_then(Value::as_str) == Some("ready") {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:293:                    Some("ready") => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:299:                    Some("emit") => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/remote.rs:1940:                    if value.get("type").and_then(Value::as_str) == Some("emit") {
+
+## waterfall/cancel/result negative control

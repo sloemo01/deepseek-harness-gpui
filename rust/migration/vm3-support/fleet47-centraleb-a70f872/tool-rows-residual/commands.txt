@@ -1,0 +1,18 @@
+# exact commands (all read-only)
+git cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+# hash comparison per file:
+git show 94dca89161d346718661593dcac0d0b06be36273:<file> | shasum -a 256
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<file> | shasum -a 256
+# hunk-level main.rs diff review:
+git diff 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# defect greps at exact candidate:
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | grep -n "render_chat\|process_group"   # zero
+git grep -n "render_chat" a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-tool/src/units/u127a/render.rs | grep -n "chevron\|hover"
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-tool/src/units/u127a/cards.rs | sed -n '935,965p'
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | sed -n '20185,20260p'
+# binary freshness:
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh-gpui   # 4bf12c2c...af679d MATCHES manifest
+# lock state (never acquired/stolen):
+ls /tmp/dsh47-runtime-lock; cat /tmp/dsh47-runtime-lock/owner   # lane=upload-gates-retry-residual pid=10295

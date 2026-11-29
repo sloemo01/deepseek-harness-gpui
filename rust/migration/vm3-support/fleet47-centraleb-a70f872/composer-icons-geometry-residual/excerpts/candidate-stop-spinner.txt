@@ -1,0 +1,57 @@
+        if decision.interruptible && !facts.cancel_denied {
+            let mut stop = Self::circular_button(
+                "composer-independent-stop",
+                stop_label.clone(),
+                false,
+                true,
+                false,
+                cx,
+            )
+            .child(icon("stop-fill").size(16.0));
+            // keepFocus in the oracle prevents the card-level editor focus grab
+            // from replacing the hit target before mouseup emits click.
+            stop = stop
+                .on_mouse_down(
+                    dsh_ui_prelude::gpui::MouseButton::Left,
+                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                )
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+            trailing = trailing.child(stop);
+        }
+
+        if decision.show_primary {
+            let icon_element: AnyElement = if decision.primary_stops {
+                icon("stop-fill").size(16.0).into_any_element()
+            } else if decision.sending {
+                svg()
+                    .path(icon_asset_path(
+                        "composer-sending-exact",
+                        IconWeight::Regular,
+                    ))
+                    .size(px(16.0))
+                    .with_animation(
+                        "composer-send-spin",
+                        Animation::new(Duration::from_millis(800)).repeat(),
+                        |element, progress| {
+                            element.with_transformation(Transformation::rotate(radians(
+                                progress * std::f32::consts::TAU,
+                            )))
+                        },
+                    )
+                    .into_any_element()
+            } else if decision.primary_retries {
+                svg()
+                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+                    .size(px(16.0))
+                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+                        1.5, 1.5,
+                    )))
+                    .into_any_element()
+            } else {
+                icon("composer-send-exact").size(16.0).into_any_element()
+            };
+            let mut primary = Self::circular_button(
+                "composer-primary",
+                primary_label,
+                decision.primary_disabled,
+                true,

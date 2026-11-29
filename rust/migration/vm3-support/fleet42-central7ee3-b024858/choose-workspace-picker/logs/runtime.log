@@ -1,0 +1,29 @@
+launch_timestamp=2026-11-29T04:50:51Z
+app_pid=66959
+initial_screenshot_at=2026-11-29T04:51:08Z
+window_geometry=160,190,1280,820
+dismiss_notice_tab_enter_at=2026-11-29T04:51:20Z
+post_notice_screenshot_at=2026-11-29T04:51:25Z
+notice_continue_click_at=2026-11-29T04:52:34Z x=1010 y=660
+hero_screenshot_at=2026-11-29T04:52:36Z
+chip_click_at=2026-11-29T04:52:45Z screen_x=633 screen_y=562
+picker_open_screenshot_at=2026-11-29T04:52:47Z
+arrowdown_at=2026-11-29T04:53:03Z
+escape_test_at=2026-11-29T04:53:33Z
+osascript_escape_rc=0
+outside_composer_click_at=2026-11-29T04:53:48Z screen_x=800 screen_y=604
+outside_click_screenshot_at=2026-11-29T04:53:49Z
+osascript_type_rc=0
+search_sliver_click_type_at=2026-11-29T04:54:14Z screen_x=660 screen_y=572 text=z
+osascript_type_z_rc=0
+search_z_screenshot_at=2026-11-29T04:54:15Z
+beta_row_click_at=2026-11-29T04:54:27Z screen_x=640 screen_y=826
+post_beta_click_screenshot_at=2026-11-29T04:54:29Z
+picker_reopen_beta_screenshot_at=2026-11-29T04:54:48Z
+add_workspace_click_at=2026-11-29T04:55:03Z screen_x=650 screen_y=896
+post_add_click_screenshot_at=2026-11-29T04:55:06Z
+native_cancel_click_at=2026-11-29T04:55:17Z screen_x=1098 screen_y=608
+cleanup_started_at=2026-11-29T04:56:32Z app_pid=66959
+remaining=0
+lock_released_at=2026-11-29T04:56:41Z
+temp_seed_deleted=true

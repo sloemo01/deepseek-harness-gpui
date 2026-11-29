@@ -1,0 +1,12 @@
+# exact commands / command equivalents run for this lane
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <lane-critical files>
+cd /Users/devin/repos/deepseek-harness && pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+cd /Users/devin/repos/deepseek-harness && pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t paste --reporter=verbose
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/composer-submit-draft-paste/collect_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/composer-submit-draft-paste/runtime_validate.py
+# Static source reads all used git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; no mutable checkout source was used as candidate evidence.

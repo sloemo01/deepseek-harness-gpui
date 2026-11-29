@@ -1,0 +1,63 @@
+   135	type EmulatorParser = vt100::Parser<TerminalCallbacks>;
+   136	
+   137	fn parser(cols: usize, rows: usize, scrollback: usize) -> EmulatorParser {
+   138	    vt100::Parser::new_with_callbacks(
+   139	        NonZeroU16::new(rows.max(1) as u16).expect("terminal rows"),
+   140	        NonZeroU16::new(cols.max(2) as u16).expect("terminal cols"),
+   141	        scrollback,
+   142	        TerminalCallbacks::default(),
+   143	    )
+   144	}
+   145	
+
+   188	fn capture_styled_screen(parser: &mut EmulatorParser) -> TerminalStyledScreen {
+   189	    let (viewport_rows, cols) = parser.screen().size();
+   190	    let viewport_rows = viewport_rows.get();
+   191	    let cols = cols.get();
+   192	    let viewport_rows_usize = usize::from(viewport_rows);
+   193	    let scrollback_len = parser.screen().scrollback_len();
+   194	    let mut rows = Vec::with_capacity(scrollback_len + viewport_rows_usize);
+   195	    if scrollback_len > 0 && viewport_rows_usize > 0 {
+   196	        let chunks = scrollback_len.div_ceil(viewport_rows_usize);
+   197	        for chunk in 0..chunks {
+   198	            let offset = scrollback_len - chunk * viewport_rows_usize;
+   199	            parser.screen_mut().set_scrollback(offset);
+   200	            let visible_scrollback = offset.min(viewport_rows_usize);
+   201	            for row in 0..visible_scrollback {
+   202	                rows.push(capture_row(parser.screen(), row as u16, cols));
+   203	            }
+   204	        }
+   205	    }
+   206	    parser.screen_mut().set_scrollback(0);
+   207	    for row in 0..viewport_rows {
+   208	        rows.push(capture_row(parser.screen(), row, cols));
+   209	    }
+   210	    let (cursor_row, cursor_col) = parser.screen().cursor_position();
+   211	    TerminalStyledScreen {
+   212	        rows,
+   213	        scrollback_len,
+   214	        cursor_row: scrollback_len + usize::from(cursor_row),
+   215	        cursor_col: usize::from(cursor_col),
+
+   280	                screen,
+   281	                info,
+   282	                input_window: _,
+   283	                ..
+   284	            } => {
+   285	                let scrollback = state.environment.as_ref().map_or(0, |env| env.scrollback);
+   286	                self.parser = parser(info.cols, info.rows, scrollback);
+   287	                self.parser.process(screen.as_bytes());
+   288	                if self.resize_pending == Some((info.cols, info.rows)) {
+   289	                    self.resize_pending = None;
+   290	                }
+
+   617	    fn scrollback_capacity_bounds_retained_rows_under_output_growth() {
+   618	        let mut parser = test_parser(5, 40, 20);
+   619	        for line in 0..1_000 {
+   620	            parser.process(format!("line{line}\r\n").as_bytes());
+   621	        }
+   622	        let styled = capture_styled_screen(&mut parser);
+   623	        assert_eq!(styled.scrollback_len, 20);
+   624	        assert_eq!(styled.rows.len(), 25);
+   625	    }
+

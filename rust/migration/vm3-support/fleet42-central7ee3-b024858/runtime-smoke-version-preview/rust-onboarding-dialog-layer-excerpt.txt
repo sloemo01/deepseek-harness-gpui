@@ -1,0 +1,175 @@
+
+pub(crate) fn dialog_layer(
+    content: impl IntoElement,
+    width: f32,
+    dismissible: bool,
+    window: &Window,
+    cx: &App,
+    close: impl Fn(&mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let viewport = window.viewport_size();
+    let p = cx.theme().palette;
+    let compact = viewport.width <= px(560.);
+    let close = Rc::new(close);
+    let backdrop = close.clone();
+    let panel = div()
+        .id("models-dialog-panel")
+        .w(px(width).min((viewport.width - px(32.)).max(px(0.))))
+        .max_h((viewport.height - px(32.)).max(px(0.)))
+        .overflow_y_scroll()
+        .rounded(px(radius::PANEL))
+        .p(px(if compact { 24. } else { 28. }))
+        .bg(p.alias_bg_layer_2)
+        .shadow(cx.theme().elevation_prominent(p.alias_border_l3))
+        .text_color(p.alias_label_primary)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(content);
+    let screen = div()
+        .id("models-dialog-layer")
+        .w(viewport.width)
+        .h(viewport.height)
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(p.alias_bg_mask_1)
+        .occlude()
+        .tab_group()
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            if dismissible {
+                backdrop(window, cx);
+            }
+            cx.stop_propagation();
+        })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            match event.keystroke.key.as_str() {
+                "escape" => {
+                    if dismissible {
+                        close(window, cx);
+                    }
+                }
+                "tab" => {
+                    if event.keystroke.modifiers.shift {
+                        window.focus_prev();
+                    } else {
+                        window.focus_next();
+                    }
+                }
+                _ => return,
+            }
+            cx.stop_propagation();
+        })
+        .child(panel);
+    div().absolute().top(px(0.)).left(px(0.)).child(
+        gpui::deferred(
+            gpui::anchored()
+                .position(gpui::point(px(0.), px(0.)))
+                .child(screen),
+        )
+        .with_priority(4),
+    )
+}
+
+/// Blocking onboarding chrome. The shell mounts it in its overlay seat and keeps the app
+/// subtree inert while the step is visible (including keyboard commands and tab stops).
+pub fn onboarding_modal(
+    title: String,
+    title_focus: Option<&FocusHandle>,
+    body: impl IntoElement,
+    window: &Window,
+    cx: &App,
+) -> impl IntoElement {
+    let mut title = div()
+        .id("onboarding-title")
+        .text_size(px(20.))
+        .line_height(px(28.))
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .child(title);
+    if let Some(focus) = title_focus {
+        title = title.track_focus(focus);
+    }
+    dialog_layer(
+        div().flex().flex_col().gap(px(8.)).child(title).child(body),
+        600.,
+        false,
+        window,
+        cx,
+        |_, _| {},
+    )
+}
+
+/// Official DeepSeek step. Captures automatic configuration at construction; explicit
+/// requests bypass the sign-in choice and the usual provider-ready short circuit.
+        cx.spawn(async move |view, cx| {
+            let acknowledged = host
+                .acknowledge(WELCOME_NAMESPACE, WELCOME_ACK_FIELD, WELCOME_VERSION)
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                if acknowledged {
+                    view.finish(cx);
+                } else {
+                    view.status = WelcomeStatus::Error;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+impl Render for WelcomeNotice {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut root = div();
+        if !self.visible() {
+            return root;
+        }
+        let p = cx.theme().palette;
+        let copy = ModelsCopy::current(cx);
+        let paragraphs = copy.text("welcomeBody");
+        let mut body = div().child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .text_size(px(14.))
+                .line_height(px(24.))
+                .text_color(p.alias_label_secondary)
+                .children(paragraphs.split("\n\n").map(|s| div().child(s.to_owned()))),
+        );
+        if self.status == WelcomeStatus::Error {
+            body = body.child(
+                div()
+                    .mt(px(16.))
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .text_color(p.alias_state_error_primary)
+                    .child(copy.text("welcomeError")),
+            );
+        }
+        let weak = cx.weak_entity();
+        let small = window.viewport_size().width <= px(560.);
+        body = body.child(
+            div().flex().justify_end().mt(px(24.)).child(
+                button(
+                    copy.text("welcomeContinue"),
+                    &self.action,
+                    self.status == WelcomeStatus::Saving,
+                    true,
+                    cx,
+                    move |_, cx| {
+                        let _ = weak.update(cx, |view, cx| view.acknowledge(cx));
+                    },
+                )
+                .min_w(px(120.))
+                .when(small, |button| button.w_full()),
+            ),
+        );
+        root = root.child(onboarding_modal(
+            copy.text("welcomeTitle"),
+            Some(&self.title),
+            body,
+            window,
+            cx,
+        ));
+        root
+    }
+}

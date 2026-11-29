@@ -1,0 +1,7 @@
+   145	        )
+   146	    }
+   147	  }
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}

@@ -1,0 +1,200 @@
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:2317:/// returns an unreasonable discovery result.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:3771:        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:13928:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:23114:    fn shell_discovery_is_count_bounded() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:23122:    fn shell_discovery_is_byte_bounded_without_splitting_entries() {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:5://! credential set and endpoint-discovery requests; no read path retains one.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:14:    u150a::{DiscoveryOutcome, ModelListHost, ModelListReply},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:16:        CustomProviderHost, DiscoveredModel as EditorDiscoveredModel, DiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:20:        ConfigurableProvider, CredentialInfo, ModelDiscoveryRequest, ModelsReadHost,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:226:    async fn discover_models(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:229:        request: ModelDiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:230:    ) -> RemoteAnswer<Vec<dsh_client_ui_settings_models::units::u155c::DiscoveredModel>> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:231:        self.rpc("llm/discoverModels", vec![json!(ns), json!(request)])
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:359:    model: dsh_client_ui_settings_models::units::u155c::DiscoveredModel,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:360:) -> EditorDiscoveredModel {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:361:    EditorDiscoveredModel {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:370:fn fuzzy_indices(candidates: &[EditorDiscoveredModel], query: &str) -> Vec<usize> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:438:    fn discover(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:441:        request: DiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:442:    ) -> ModelsReply<Result<Vec<EditorDiscoveredModel>, String>> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:446:            let request = ModelDiscoveryRequest {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:452:            match <Self as ModelsWriteHost>::discover_models(&host, &namespace, request).await {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:460:    fn search_candidates(&self, candidates: &[EditorDiscoveredModel], query: &str) -> Vec<usize> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:470:    fn discover_models(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:473:        request: ModelDiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:474:    ) -> ModelListReply<DiscoveryOutcome> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:478:            match <Self as ModelsWriteHost>::discover_models(&host, &settings_ns, request).await {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:479:                Ok(Ok(models)) => DiscoveryOutcome::Found(models),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:480:                Ok(Err(error)) => DiscoveryOutcome::Refused(error.message),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:481:                Err(error) => DiscoveryOutcome::Failed(error.to_string()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_host.rs:488:        candidates: &[dsh_client_ui_settings_models::units::u155c::DiscoveredModel],
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:17:    CustomProviderHost, CustomProviderOptions, DeepSeekModelsEditor, DiscoveryRequest, FieldChange,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:23:    self as projection, ConfigurableProvider, CredentialInfo, ModelDiscoveryRequest, NativeAuth,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:598:fn discovered_to_native(model: projection::DiscoveredModel) -> deepseek_editor::DiscoveredModel {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:599:    deepseek_editor::DiscoveredModel {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:608:fn fuzzy_candidates(candidates: &[deepseek_editor::DiscoveredModel], query: &str) -> Vec<usize> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:699:    fn discover(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:702:        request: DiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:703:    ) -> deepseek_editor::ModelsReply<Result<Vec<deepseek_editor::DiscoveredModel>, String>> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:715:                    "llm/discoverModels",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:720:            let models: Vec<projection::DiscoveredModel> =
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:722:            Ok(models.into_iter().map(discovered_to_native).collect())
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:728:        candidates: &[deepseek_editor::DiscoveredModel],
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:740:    fn discover_models(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:743:        request: ModelDiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:744:    ) -> model_list::ModelListReply<model_list::DiscoveryOutcome> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:750:                    "llm/discoverModels",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:759:                Err(error) if error.code == "llm/model-discovery-rejected" => {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:760:                    return model_list::DiscoveryOutcome::Refused(error.message);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:762:                Err(error) => return model_list::DiscoveryOutcome::Failed(error.message),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:764:            match dsh_ui_prelude::serde_json::from_value::<Vec<projection::DiscoveredModel>>(value)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:766:                Ok(models) => model_list::DiscoveryOutcome::Found(models),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:767:                Err(error) => model_list::DiscoveryOutcome::Failed(error.to_string()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:774:        candidates: &[projection::DiscoveredModel],
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/models_settings.rs:780:            .map(discovered_to_native)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:19:        config_ledger::{ConfigLedger, OfficialItem},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:826:        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/plugin_manager.rs:1417:        for item in &self.ledger.items {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/settings_integrations.rs:491:    ConfigurableProvider, CredentialInfo, DiscoveredModel, ModelDiscoveryRequest, ModelsReadHost,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/settings_integrations.rs:689:    async fn discover_models(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/settings_integrations.rs:692:        request: ModelDiscoveryRequest,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/settings_integrations.rs:693:    ) -> RemoteAnswer<Vec<DiscoveredModel>> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/settings_integrations.rs:696:            "llm/discoverModels",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/terminal.rs:27:/// Conservative Host-limit fallback used before environment discovery completes.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/terminal.rs:29:/// Conservative row-limit fallback used before environment discovery completes.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151a/mod.rs:19:pub mod config_ledger {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151a/mod.rs:20:    pub use crate::units::u153a::config_ledger::*;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:40:    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:31:    u153a::config_ledger::{ConfigLedger, OfficialItem, row_config_key},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:2596:            && let Some(item) = input.ledger.items.iter().find(|item| &item.id == id)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:21:use super::super::u153a::config_ledger::{
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:83:    /// `renderSlot('plugins.row.config', { view: 'summary' }, { entryKey })`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:85:    /// `renderSlot('plugins.row.config', { view: 'page', form }, { entryKey })`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:87:    /// `renderSlot('plugins.bundle.config', { view: 'page' }, { entryKey: name })`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:101:    /// `renderFactory('settings.section.view', { id, close })`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2506:        View::Item { id } => input.ledger.items.iter().find(|item| item.id == *id),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:2896:        if input.ledger.items.is_empty()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/README.md:3:The native client creates one `PluginsIntegration` for the lifetime of the client plugin. Implement `PluginsRuntime` with the client slot, layout, access, locale and Remote services. Selection of the global `plugins` panel leaves the active Session in place. Settings registers `settings.section` using `settingsEntry` as its label. The sidebar registers `sidebar.panellist` using `panel` and `plugins_panel_icon`. Mount `RefreshToast` in `shell.overlay` and feed it the shared refresh-failed notice sequence and its sequence-checked dismiss action.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:9:    "plugins.bundle.config",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:10:    "plugins.row.config",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs:11:    "settings.section",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:41:    ("plugins.bundle.config", SlotKind::Keyed),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:42:    ("plugins.row.config", SlotKind::Keyed),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153a/mod.rs:3:pub mod config_ledger;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153b/README.md:19:   `RememberRegistry` effects, preserving these distinctions. A Discover
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:66:        nav.set_tab("discover".into());
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:71:                return_tab: Some("discover".into()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:74:        assert_eq!(nav.tab, "discover");
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:83:    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:11:    ("plugins.bundle.config", SlotKind::Keyed),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:12:    ("plugins.row.config", SlotKind::Keyed),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = "dsh-client-ui-plugin-market"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/host_remote.rs:1://! Real Host-backed implementation of the plugin-market client facade.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/host_remote.rs:10:    store::{NpmFileSource, PluginMarketRemote},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/host_remote.rs:38:pub struct HostPluginMarketRemote {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/host_remote.rs:42:impl HostPluginMarketRemote {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/host_remote.rs:60:impl PluginMarketRemote for HostPluginMarketRemote {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/lib.rs:1://! Rust migration crate for `packages/client/ui-plugin-market`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/lib.rs:10:pub use host_remote::HostPluginMarketRemote;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:1:# Native plugin-market Discover tab (u157a)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:5:This unit ports the plugin-market Discover tab oracle
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:6:(`packages/client/ui-plugin-market/src/client/`): the `DiscoverController`
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:17:2. Build one `DiscoverController` per Discover registration. It is `Rc`-bound
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:19:   - a `PluginMarketRemote` implementation — the cross-lane facade standing
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:27:     relative detail-document images against `api/plugin-market/detail-file`;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:32:3. Build one `DiscoverView` entity per tab with `LocaleSeams`:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:60:  with `plugin-market/changed`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:65:  `util/plugin-market-index`'s `source.ts` does; canonical URLs carry the
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/git_source.rs:2://! Discover (`packages/util/plugin-market-index/src/source.ts`).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/keys.rs:1://! Canonical copy keys of the Discover tab, in the order of the zh source dictionary.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_de.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (de).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_en.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (en).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_en.rs:6:    ("backToList", "Discover"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_en.rs:133:    ("title", "Discover"),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_es.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (es).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_fr.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (fr).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_ja.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (ja).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_pt.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (pt).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_ru.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (ru).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locale_zh.rs:1:// Message values from packages/client/ui-plugin-market/src/client/locales.ts (zh).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/locales.rs:1://! Copy resolution for the Discover tab dictionaries (`locales.ts`).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:1://! Discover tab of the Plugins page: browse configured plugin market indexes,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:4://! Native port of `packages/client/ui-plugin-market/src/client/`:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:6://!   namespace (`packages/boot/plugin-market/src/types.ts`).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:8://!   (`packages/util/plugin-market-index/src/source.ts`).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:11://! - [`store`] owns the `DiscoverController` reads and source edits
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:14://!   native GPUI with the pixel metrics of `DiscoverSection.module.css`.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/model.rs:3://! Ported from `packages/boot/plugin-market/src/types.ts` and the validated
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/model.rs:4://! index records of `packages/util/plugin-market-index/src/types.ts`. Field
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:1://! Pure Discover query and display helpers over market search results
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:17:/// The Discover query: text, filters, and order, without paging.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:19:pub struct DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:27:pub fn initial_query() -> DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:28:    DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:46:pub fn with_text(query: &DiscoverQuery, text: impl Into<String>) -> DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:57:    DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:71:    query: &DiscoverQuery,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:73:) -> Option<DiscoverQuery> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:93:        Some(DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:376: * Label the Discover selector and its menu in source order. Titled Raw indexes
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/presentation.rs:489:pub fn unfiltered(query: &DiscoverQuery) -> bool {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:1://! Discover state: configured index sources, the selected index's query and
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:7://! narrow [`PluginMarketRemote`] and [`RegistryProbe`] facades, and publication
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:26:    presentation::{DiscoverQuery, declared_query, initial_query},
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:40:const DETAIL_FILE_ROUTE: &str = "api/plugin-market/detail-file";
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:124:    pub query: DiscoverQuery,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:132:    pub answered: Option<DiscoverQuery>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:138:pub enum DiscoverStatus {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:150:/// Shared Discover state.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:152:pub struct DiscoverState {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:153:    pub status: DiscoverStatus,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:177:/// Why a detail read failed: the Host's `plugin-market/detail-unavailable`
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:259:/// The `pluginMarket` Remote namespace, narrowed to what Discover reads.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:265:pub trait PluginMarketRemote {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:304:        query: DiscoverQuery,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:312:    if failure.code == "plugin-market/invalid-index" {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:320:    if failure.code == "plugin-market/detail-unavailable" {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:335:    if failure.code == "plugin-market/invalid-index-url" {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:345:    if failure.code == "plugin-market/settings-unavailable" {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:351:/// Owns Discover reads and source edits for one Client.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:352:pub struct DiscoverController<R, P> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:358:    state: RefCell<DiscoverState>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:374:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverController<R, P> {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:395:            state: RefCell::new(DiscoverState::default()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:412:    /// Shared Discover state published to the tab.
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:413:    pub fn state(&self) -> DiscoverState {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:422:    fn patch(&self, next: impl FnOnce(&mut DiscoverState)) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:441:        if self.state.borrow().status == DiscoverStatus::Idle {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:465:    pub fn search(self: &Rc<Self>, query: DiscoverQuery) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:676:        if self.state.borrow().status != DiscoverStatus::Idle {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:749:        if self.state.borrow().status == DiscoverStatus::Idle {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:750:            self.patch(|state| state.status = DiscoverStatus::Loading);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:759:                self.patch(|state| state.status = DiscoverStatus::Error);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:779:            state.status = DiscoverStatus::Ready;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:812:    async fn load(self: &Rc<Self>, url: String, query: DiscoverQuery, count: u64, refresh: bool) {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:999:        query: &DiscoverQuery,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:1://! Unit tests of the Discover port: Git source syntax, presentation helpers,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:26:        DiscoverQuery, SourceFact, declared_query, index_label, index_menu_items, initial_query,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:30:        DetailRequest, DiscoverController, DiscoverStatus, ListingStatus, NpmFileSource,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:31:        PluginMarketRemote, RegistryProbe, SourceFailure, detail_key,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:36:// Git source syntax (oracle: plugin-market-index/tests/source.spec.ts).
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:222:    let chosen = DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:254:    let query = DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:264:    let stale = DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:448:impl PluginMarketRemote for FakeRemote {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:582:    Rc<DiscoverController<FakeRemote, FakeProbe>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:588:    let controller = DiscoverController::new(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:616:    assert_eq!(controller.state().status, DiscoverStatus::Idle);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:620:    assert_eq!(state.status, DiscoverStatus::Ready);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:682:    controller.search(DiscoverQuery {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:733:            code: "plugin-market/invalid-index-url".to_owned(),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:778:            .starts_with("https://app.example/api/plugin-market/detail-file?document=doc-id&path="),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1://! Native GPUI rendering of the Discover tab, with the geometry, typography,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2://! and color tokens of `DiscoverSection.module.css` and the primitives it
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:9://!   state machine of [`crate::units::u157a::store::DiscoverController`].
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:40:        self, DiscoverQuery, DisplayDeclaration, Titled, direction_switch_key, entry_title,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:45:        DetailRequest, DetailState, DetailsState, DiscoverController, DiscoverState,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:46:        DiscoverStatus, ListingFailure, ListingState, ListingStatus, PluginMarketRemote,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:409:pub struct DiscoverCopy {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:414:/// The Discover tab entity: owns the local UI state and renders the shared

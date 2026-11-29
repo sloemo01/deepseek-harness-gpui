@@ -1,0 +1,23 @@
+   425	                .map_or_else(dsh_ui_prelude::Locale::detect, |catalog| catalog.locale()),
+   426	        )),
+   427	        variant,
+   428	        omit_html: false,
+   429	        link_handler: handler.cloned(),
+   430	        ..Default::default()
+   431	    };
+   432	    dsh_client_ui_primitives::units::u130c::markdown_document(source, &options, cx)
+   433	}
+   434	
+   435	/// Render assistant body Markdown with the oracle's body variant.
+   436	pub fn markdown_document(
+   437	    source: &str,
+   438	    handler: Option<&MarkdownLinkHandler>,
+   439	    cx: &App,
+   440	) -> AnyElement {
+   441	    markdown_document_with_variant(
+   442	        source,
+   443	        handler,
+   444	        dsh_client_ui_primitives::units::u130c::MarkdownVariant::Body,
+   445	        cx,
+   446	    )
+   447	}

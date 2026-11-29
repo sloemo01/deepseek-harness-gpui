@@ -1,0 +1,137 @@
+{
+  "generated_at": "2026-11-29T07:01:13.525192Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "facts": {
+    "oracle_background_text_present_in_oracle": true,
+    "oracle_ack_text_present_in_oracle": true,
+    "rust_oracle_background_text_present": false,
+    "rust_ack_text_present": false,
+    "rust_process_group_or_pre_exec_present": false,
+    "rust_sigterm_present_in_direct_bash_region": false,
+    "rust_deliver_settlement_present_in_backend": false,
+    "rust_handle_event_present_in_backend": false
+  },
+  "checks": [
+    {
+      "id": "schema-background-oracle-collect-text",
+      "status": "fail",
+      "oracle_expect": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.",
+      "rust_actual": "Run this command as a background job and return its job id.",
+      "rust_ref": "rust/apps/web/src/backend.rs:2364",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:433-435"
+    },
+    {
+      "id": "schema-output-oneof-promoted-spill",
+      "status": "fail",
+      "oracle_expect": "closed oneOf background/promoted/foreground output schemas with spillPath",
+      "rust_actual": "output_schema {\"type\":\"object\",\"additionalProperties\":true}",
+      "rust_ref": "rust/apps/web/src/backend.rs:2366",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:449-512"
+    },
+    {
+      "id": "background-ack-oracle-text",
+      "status": "fail",
+      "oracle_expect": "`started background job ${value.jobId}`",
+      "rust_actual": "generic bash_result_text; no kind-specific background branch, so `(no output)` and `[exit code: 0]` are emitted for a background acknowledgement",
+      "rust_ref": "rust/apps/web/src/backend.rs:1701-1750,2367-2372,2424-2435",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:514-520"
+    },
+    {
+      "id": "foreground-timeout-promotion",
+      "status": "fail",
+      "oracle_expect": "foreground startJob + waitOnJob when jobs and promote are present",
+      "rust_actual": "only explicit run_in_background starts a job; timeout child.kill then kind foreground",
+      "rust_ref": "rust/apps/web/src/backend.rs:2424-2435,2478-2514",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:553-567"
+    },
+    {
+      "id": "job-output-concurrency",
+      "status": "fail",
+      "oracle_expect": "job_output omits isConcurrencySafe; only job_list explicitly true",
+      "rust_actual": "job_output is_concurrency_safe true",
+      "rust_ref": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:679-701",
+      "oracle_ref": "packages/jobs/tool-jobs/src/index.ts:434-555"
+    },
+    {
+      "id": "wait-user-steer-cleanup",
+      "status": "fail",
+      "oracle_expect": "AbortSignal.any releases jobs.wait through registry cleanup",
+      "rust_actual": "run_job_output_wait breaks polling and drops pinned wait future before registry.rs:861 cleanup executes",
+      "rust_ref": "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224; rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865",
+      "oracle_ref": "packages/jobs/tool-jobs/src/index.ts:476-525"
+    },
+    {
+      "id": "job-error-identity",
+      "status": "fail",
+      "oracle_expect": "JobError codes survive; producer cancel failure propagates",
+      "rust_actual": "facade maps errors to strings/type_error and kill maps every non-Requested result to AlreadyFinished",
+      "rust_ref": "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:356-405,826-854",
+      "oracle_ref": "packages/jobs/jobs-local/src/index.ts:412-429,500-510"
+    },
+    {
+      "id": "production-notice-wiring",
+      "status": "fail",
+      "oracle_expect": "prompt section plus JobsController subscription delivers uncollected settlements",
+      "rust_actual": "BrowserBackend directly calls register_tool_jobs_tools; helper registers only tools. attach_controller is retained for admission, but no production direct path invokes ToolJobsController.handle_event or deliver_settlement; the backend subscription only forwards API/UI events",
+      "rust_ref": "rust/apps/web/src/backend.rs:2926-3032,3205-3218; rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:467-503",
+      "oracle_ref": "packages/jobs/tool-jobs/src/index.ts:313-432"
+    },
+    {
+      "id": "kill-lockout",
+      "status": "fail",
+      "oracle_expect": "producer cancel hook signals live process before lifecycle changes",
+      "rust_actual": "done future holds child mutex across wait; cancel try_lock usually fails yet returns Ok",
+      "rust_ref": "rust/apps/web/src/backend.rs:2274-2278,2315-2322",
+      "oracle_ref": "packages/jobs/jobs-local/src/index.ts:500-510"
+    },
+    {
+      "id": "process-group-tree",
+      "status": "fail",
+      "oracle_expect": "detached POSIX process group / managed range signaled",
+      "rust_actual": "plain tokio /bin/bash child, no process group/range owner",
+      "rust_ref": "rust/apps/web/src/backend.rs:2187-2195,2438-2446",
+      "oracle_ref": "packages/subprocess/subprocess-local/src/spawn.ts:126-151,456-500"
+    },
+    {
+      "id": "sigterm-then-sigkill",
+      "status": "fail",
+      "oracle_expect": "graceMs escalation SIGTERM then SIGKILL",
+      "rust_actual": "direct child.kill/start_kill only",
+      "rust_ref": "rust/apps/web/src/backend.rs:2315-2322,2492-2502",
+      "oracle_ref": "packages/subprocess/subprocess-local/src/spawn.ts:360-376"
+    },
+    {
+      "id": "bash-outcome-detail",
+      "status": "fail",
+      "oracle_expect": "completed jobs detail exit code including zero; killed detail signal merged with reason",
+      "rust_actual": "zero exit detail omitted; killed detail generic \"killed\"",
+      "rust_ref": "rust/apps/web/src/backend.rs:2280-2300",
+      "oracle_ref": "packages/shell/tool-bash/src/background.ts:43-64; packages/jobs/jobs-local/src/index.ts:619-650"
+    },
+    {
+      "id": "spill-complete-output",
+      "status": "fail",
+      "oracle_expect": "bounded memory plus durable spillPath/complete-output notice",
+      "rust_actual": "32KiB tail/no spillPath/temp files deleted; job source spill_path None",
+      "rust_ref": "rust/apps/web/src/backend.rs:1752-1798,2224-2238,2511-2512,2532-2533",
+      "oracle_ref": "packages/shell/bash-local/src/index.ts:100-106,154-168"
+    },
+    {
+      "id": "cwd-projection",
+      "status": "fail",
+      "oracle_expect": "ctx.workingDirectory.ensure(agent, signal)",
+      "rust_actual": "native_tool_cwd reads immutable header cwd/fallback",
+      "rust_ref": "rust/apps/web/src/backend.rs:1802-1808,2411-2416",
+      "oracle_ref": "packages/shell/tool-bash/src/index.ts:534-535"
+    },
+    {
+      "id": "env-builtins",
+      "status": "fail",
+      "oracle_expect": "ctx.shellEnv.collect(exec) complete DSH_* registry snapshot",
+      "rust_actual": "manual hard-coded subset and HOME as DSH_HOME",
+      "rust_ref": "rust/apps/web/src/backend.rs:2196-2214,2447-2465",
+      "oracle_ref": "packages/shell/shell-env/src/index.ts:164-200"
+    }
+  ]
+}

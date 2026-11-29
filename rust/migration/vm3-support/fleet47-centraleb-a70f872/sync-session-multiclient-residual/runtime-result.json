@@ -1,0 +1,3554 @@
+{
+  "started_at": "2026-11-29T07:00:12Z",
+  "checks": {
+    "session_list_available": {
+      "ok": true,
+      "value": {
+        "items": []
+      }
+    },
+    "create_smc-a-1795935615": {
+      "sessionId": "smc-a-1795935615"
+    },
+    "create_smc-b-1795935615": {
+      "sessionId": "smc-b-1795935615"
+    },
+    "projection_b_initial": {
+      "kind": "sequenced",
+      "asOfSeq": -1,
+      "values": {
+        "contextBreakdown": {
+          "systemTokens": 0,
+          "toolsTokens": 0,
+          "messageTokens": 0
+        },
+        "contextPressure": {},
+        "conversationContinuation": null,
+        "modelSelection": {
+          "lastUsed": null,
+          "next": null
+        },
+        "sessionListMetadata": {
+          "blank": true,
+          "lastPromptAt": null
+        },
+        "sessionStats": {
+          "turns": 0,
+          "steps": 0,
+          "llmMs": 0,
+          "toolMs": 0,
+          "ttftMs": 0,
+          "ttftSteps": 0,
+          "decodeMs": 0,
+          "decodeTokens": 0
+        },
+        "timeline": {
+          "trees": [],
+          "annotations": [],
+          "activeTreeId": null,
+          "reports": [],
+          "error": null
+        },
+        "title": null,
+        "todos": null,
+        "tokenUsage": {
+          "uncachedInputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "turnOutline": [],
+        "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a"
+      }
+    },
+    "control_baselines": {
+      "first_type": "baseline",
+      "second_type": "baseline",
+      "both_baseline": true
+    },
+    "follow_snapshots": {
+      "first_type": "snapshot",
+      "second_type": "snapshot",
+      "both_snapshot": true
+    },
+    "rename_result": {
+      "title": "sync probe title",
+      "seq": 0
+    },
+    "rename_follow_events": {
+      "client1_count": 2,
+      "client2_count": 2,
+      "client1_seqs": [
+        0,
+        0
+      ],
+      "client2_seqs": [
+        0,
+        0
+      ],
+      "expected_seq": 0,
+      "exactly_once_each": false
+    },
+    "control_projection_after_rename": {
+      "client1": [
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795935615",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "client2": [
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795935615",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "correct_session_frames_client1": 1,
+      "wrong_session_frames_client1": 1
+    },
+    "duplicate_prompt_responses": [
+      {
+        "accepted": true
+      },
+      {
+        "accepted": true
+      }
+    ],
+    "duplicate_prompt_live_events": {
+      "client1_frames": [
+        {
+          "type": "item",
+          "streamId": "s-2c77e74b98680496",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "agent/inbox/spliced",
+              "seq": 1,
+              "time": 1795935627002,
+              "data": {
+                "target": "next-turn",
+                "start": 0,
+                "inserted": [
+                  {
+                    "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795935615",
+                      "clientTimeZone": "UTC"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-2c77e74b98680496",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "user/message",
+              "seq": 6,
+              "time": 1795935627003,
+              "data": {
+                "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "sync duplicate probe"
+                  }
+                ],
+                "source": {
+                  "kind": "user",
+                  "rpcId": "smc-rid-1795935615",
+                  "clientTimeZone": "UTC"
+                }
+              },
+              "surfaceOp": "append"
+            }
+          }
+        }
+      ],
+      "client2_frames": [
+        {
+          "type": "item",
+          "streamId": "s-3a946a322093c533",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "agent/inbox/spliced",
+              "seq": 1,
+              "time": 1795935627002,
+              "data": {
+                "target": "next-turn",
+                "start": 0,
+                "inserted": [
+                  {
+                    "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795935615",
+                      "clientTimeZone": "UTC"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-3a946a322093c533",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "user/message",
+              "seq": 6,
+              "time": 1795935627003,
+              "data": {
+                "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "sync duplicate probe"
+                  }
+                ],
+                "source": {
+                  "kind": "user",
+                  "rpcId": "smc-rid-1795935615",
+                  "clientTimeZone": "UTC"
+                }
+              },
+              "surfaceOp": "append"
+            }
+          }
+        }
+      ],
+      "client1_distinct_seqs": [
+        1,
+        6
+      ],
+      "client2_distinct_seqs": [
+        1,
+        6
+      ],
+      "exactly_one_distinct_seq": false
+    },
+    "control_projection_after_prompt": {
+      "client1": [
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 2,
+            "changes": [
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": null
+                }
+              },
+              {
+                "key": "timeline",
+                "val": {
+                  "trees": [],
+                  "annotations": [],
+                  "activeTreeId": null,
+                  "reports": [],
+                  "error": null
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 4,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 0,
+                  "steps": 0,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 5,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 6,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "contextPressure",
+                "val": {}
+              },
+              {
+                "key": "conversationContinuation",
+                "val": null
+              },
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": 1795935627003
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "sync duplicate probe",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 7,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 1174,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "modelSelection",
+                "val": {
+                  "lastUsed": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  },
+                  "next": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-d54bf34b4d8ccef4",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 9,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 1,
+                  "steps": 1,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "client2": [
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 2,
+            "changes": [
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": null
+                }
+              },
+              {
+                "key": "timeline",
+                "val": {
+                  "trees": [],
+                  "annotations": [],
+                  "activeTreeId": null,
+                  "reports": [],
+                  "error": null
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 4,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 0,
+                  "steps": 0,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 5,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 6,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "contextPressure",
+                "val": {}
+              },
+              {
+                "key": "conversationContinuation",
+                "val": null
+              },
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": 1795935627003
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "sync duplicate probe",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 7,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 1174,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "modelSelection",
+                "val": {
+                  "lastUsed": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  },
+                  "next": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-45cba112068d9a43",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-b-1795935615",
+            "seq": 9,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 1,
+                  "steps": 1,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "correct_session_frames_client1": 0,
+      "wrong_session_frames_client1": 6
+    },
+    "events_page_after_prompt": {
+      "records": [
+        {
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795935615985,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795935615",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "9fa5e33f-918c-4ca2-8827-20cb62230d2c",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        },
+        {
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795935627003,
+            "data": {
+              "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795935615",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        },
+        {
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795935627003,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds. Defaults to 120000 and is capped at 600000."
+                        },
+                        "workdir": {
+                          "type": "string",
+                          "description": "Working directory for the command. Relative paths resolve against the session workspace."
+                        },
+                        "run_in_background": {
+                          "type": "boolean",
+                          "description": "Run this command as a background job and return its job id."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_output",
+                    "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "wait": {
+                          "type": "boolean",
+                          "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+                        },
+                        "timeout_ms": {
+                          "type": "number",
+                          "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_list",
+                    "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  },
+                  {
+                    "name": "job_kill",
+                    "description": "Request cancellation of a running background job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "description": "Optional short reason, recorded in the log and forwarded to the job."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "read",
+                    "description": "Read a UTF-8 text file and return line-numbered content.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to read, resolved by the filesystem backend."
+                        },
+                        "offset": {
+                          "type": "number",
+                          "description": "1-based first line to return. Defaults to 1."
+                        },
+                        "limit": {
+                          "type": "number",
+                          "description": "Maximum number of lines to return. Defaults to 2000."
+                        }
+                      },
+                      "required": [
+                        "file_path"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "write",
+                    "description": "Create or fully replace a UTF-8 text file.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Full UTF-8 text content to write."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "edit",
+                    "description": "Edit an existing UTF-8 text file by replacing literal text.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+                        },
+                        "old_string": {
+                          "type": "string",
+                          "description": "Literal text to replace."
+                        },
+                        "new_string": {
+                          "type": "string",
+                          "description": "Literal replacement text. Use an empty string to delete the match."
+                        },
+                        "replace_all": {
+                          "type": "boolean",
+                          "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "old_string",
+                        "new_string"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "glob",
+                    "description": "Find files matching a glob pattern, sorted by modification time.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Glob pattern to match files."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "Directory to search. Defaults to the session workspace."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "grep",
+                    "description": "Search file contents with a ripgrep regular expression.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Ripgrep regular expression to search for."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "File or directory to search. Defaults to the session workspace."
+                        },
+                        "include": {
+                          "type": "string",
+                          "description": "One positive glob filter such as `*.rs` or `*.{ts,tsx}`."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795935627003,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "duplicate_prompt_durable": {
+      "requestId_occurrences": 2,
+      "exactly_one_request_id": false
+    },
+    "rename_malformed": {
+      "input": "\u001b[31m  evil\n\t\u202etitle",
+      "response": {
+        "title": "\u001b[31m  evil\n\t\u202etitle",
+        "seq": 0
+      },
+      "oracle_expected_normalized": "evil title",
+      "returned_raw_input": true,
+      "returned_oracle_normalized": false
+    }
+  },
+  "artifacts": {},
+  "errors": [],
+  "launch": {
+    "launched_at": "2026-11-29T07:00:12Z",
+    "ready_at": "2026-11-29T07:00:15Z",
+    "url": "http://127.0.0.1:50205",
+    "cookie_present": true
+  },
+  "status": "completed",
+  "websocket_frames": {
+    "control-1": [
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795935615": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-b"
+                }
+              },
+              "smc-b-1795935615": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795935615",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 2,
+          "changes": [
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": null
+              }
+            },
+            {
+              "key": "timeline",
+              "val": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 4,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 5,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 6,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "contextPressure",
+              "val": {}
+            },
+            {
+              "key": "conversationContinuation",
+              "val": null
+            },
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": 1795935627003
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "sync duplicate probe",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 7,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 1174,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "modelSelection",
+              "val": {
+                "lastUsed": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "next": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-d54bf34b4d8ccef4",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 9,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 1,
+                "steps": 1,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "control-2": [
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795935615": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-b"
+                }
+              },
+              "smc-b-1795935615": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795935615",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 2,
+          "changes": [
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": null
+              }
+            },
+            {
+              "key": "timeline",
+              "val": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 4,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 5,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 6,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "contextPressure",
+              "val": {}
+            },
+            {
+              "key": "conversationContinuation",
+              "val": null
+            },
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": 1795935627003
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "sync duplicate probe",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 7,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 1174,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "modelSelection",
+              "val": {
+                "lastUsed": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "next": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-45cba112068d9a43",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-b-1795935615",
+          "seq": 9,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 1,
+                "steps": 1,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "follow-1": [
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795935615",
+            "createdAt": 1795935615976,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-b"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795935615985,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795935615985,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795935615",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "9fa5e33f-918c-4ca2-8827-20cb62230d2c",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795935627003,
+            "data": {
+              "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795935615",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795935627003,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds. Defaults to 120000 and is capped at 600000."
+                        },
+                        "workdir": {
+                          "type": "string",
+                          "description": "Working directory for the command. Relative paths resolve against the session workspace."
+                        },
+                        "run_in_background": {
+                          "type": "boolean",
+                          "description": "Run this command as a background job and return its job id."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_output",
+                    "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "wait": {
+                          "type": "boolean",
+                          "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+                        },
+                        "timeout_ms": {
+                          "type": "number",
+                          "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_list",
+                    "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  },
+                  {
+                    "name": "job_kill",
+                    "description": "Request cancellation of a running background job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "description": "Optional short reason, recorded in the log and forwarded to the job."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "read",
+                    "description": "Read a UTF-8 text file and return line-numbered content.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to read, resolved by the filesystem backend."
+                        },
+                        "offset": {
+                          "type": "number",
+                          "description": "1-based first line to return. Defaults to 1."
+                        },
+                        "limit": {
+                          "type": "number",
+                          "description": "Maximum number of lines to return. Defaults to 2000."
+                        }
+                      },
+                      "required": [
+                        "file_path"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "write",
+                    "description": "Create or fully replace a UTF-8 text file.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Full UTF-8 text content to write."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "edit",
+                    "description": "Edit an existing UTF-8 text file by replacing literal text.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+                        },
+                        "old_string": {
+                          "type": "string",
+                          "description": "Literal text to replace."
+                        },
+                        "new_string": {
+                          "type": "string",
+                          "description": "Literal replacement text. Use an empty string to delete the match."
+                        },
+                        "replace_all": {
+                          "type": "boolean",
+                          "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "old_string",
+                        "new_string"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "glob",
+                    "description": "Find files matching a glob pattern, sorted by modification time.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Glob pattern to match files."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "Directory to search. Defaults to the session workspace."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "grep",
+                    "description": "Search file contents with a ripgrep regular expression.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Ripgrep regular expression to search for."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "File or directory to search. Defaults to the session workspace."
+                        },
+                        "include": {
+                          "type": "string",
+                          "description": "One positive glob filter such as `*.rs` or `*.{ts,tsx}`."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "start",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 1,
+            "startedAfterSeq": 7,
+            "turn": 1,
+            "step": 1
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "chunk",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 2,
+            "index": 0,
+            "time": 1795935627003,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "error",
+                "failure": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795935627003,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "end",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 3,
+            "index": 1,
+            "outcome": {
+              "kind": "committed",
+              "eventType": "assistant/attempt",
+              "seq": 8
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-2c77e74b98680496",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "follow-2": [
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795935615",
+            "createdAt": 1795935615976,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-b"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795935615985,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795935615985,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795935615",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795935627002,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795935627002,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "9fa5e33f-918c-4ca2-8827-20cb62230d2c",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795935627003,
+            "data": {
+              "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795935615",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795935627003,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds. Defaults to 120000 and is capped at 600000."
+                        },
+                        "workdir": {
+                          "type": "string",
+                          "description": "Working directory for the command. Relative paths resolve against the session workspace."
+                        },
+                        "run_in_background": {
+                          "type": "boolean",
+                          "description": "Run this command as a background job and return its job id."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_output",
+                    "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "wait": {
+                          "type": "boolean",
+                          "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+                        },
+                        "timeout_ms": {
+                          "type": "number",
+                          "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "job_list",
+                    "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  },
+                  {
+                    "name": "job_kill",
+                    "description": "Request cancellation of a running background job.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {
+                          "type": "string",
+                          "description": "Job id returned by the tool that started the background work."
+                        },
+                        "reason": {
+                          "type": "string",
+                          "description": "Optional short reason, recorded in the log and forwarded to the job."
+                        }
+                      },
+                      "required": [
+                        "job_id"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "read",
+                    "description": "Read a UTF-8 text file and return line-numbered content.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to read, resolved by the filesystem backend."
+                        },
+                        "offset": {
+                          "type": "number",
+                          "description": "1-based first line to return. Defaults to 1."
+                        },
+                        "limit": {
+                          "type": "number",
+                          "description": "Maximum number of lines to return. Defaults to 2000."
+                        }
+                      },
+                      "required": [
+                        "file_path"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "write",
+                    "description": "Create or fully replace a UTF-8 text file.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+                        },
+                        "content": {
+                          "type": "string",
+                          "description": "Full UTF-8 text content to write."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "content"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "edit",
+                    "description": "Edit an existing UTF-8 text file by replacing literal text.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "file_path": {
+                          "type": "string",
+                          "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+                        },
+                        "old_string": {
+                          "type": "string",
+                          "description": "Literal text to replace."
+                        },
+                        "new_string": {
+                          "type": "string",
+                          "description": "Literal replacement text. Use an empty string to delete the match."
+                        },
+                        "replace_all": {
+                          "type": "boolean",
+                          "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+                        }
+                      },
+                      "required": [
+                        "file_path",
+                        "old_string",
+                        "new_string"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "glob",
+                    "description": "Find files matching a glob pattern, sorted by modification time.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Glob pattern to match files."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "Directory to search. Defaults to the session workspace."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "grep",
+                    "description": "Search file contents with a ripgrep regular expression.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "description": "Ripgrep regular expression to search for."
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "File or directory to search. Defaults to the session workspace."
+                        },
+                        "include": {
+                          "type": "string",
+                          "description": "One positive glob filter such as `*.rs` or `*.{ts,tsx}`."
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "start",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 1,
+            "startedAfterSeq": 7,
+            "turn": 1,
+            "step": 1
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "chunk",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 2,
+            "index": 0,
+            "time": 1795935627003,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "error",
+                "failure": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795935627003,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "end",
+            "attemptId": "smc-a-1795935615:1",
+            "revision": 3,
+            "index": 1,
+            "outcome": {
+              "kind": "committed",
+              "eventType": "assistant/attempt",
+              "seq": 8
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-3a946a322093c533",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795935627003,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "websocket_errors": {
+    "control-1": [],
+    "control-2": [],
+    "follow-1": [],
+    "follow-2": []
+  },
+  "finished_at": "2026-11-29T07:00:40Z",
+  "control_log": [
+    {
+      "time": "2026-11-29T07:00:12Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "b1f75574-d79f-4087-8914-667041f6e0d5"
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "ready",
+        "url": "http://127.0.0.1:50205"
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:15Z",
+        "endpoint": "session/list",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-ce0f44da7e070bbd\",\"result\":{\"ok\":true,\"value\":{\"items\":[]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:15Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-c63759bcad06fd4c\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-a-1795935615\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-a-1795935615"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:15Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-fcb314fd76e1d499\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-b-1795935615\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-b-1795935615"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:15Z",
+        "endpoint": "session/projections",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-ed2e6ff259903d8e\",\"result\":{\"ok\":true,\"value\":{\"kind\":\"sequenced\",\"asOfSeq\":-1,\"values\":{\"contextBreakdown\":{\"systemTokens\":0,\"toolsTokens\":0,\"messageTokens\":0},\"contextPressure\":{},\"conversationContinuation\":null,\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"sessionStats\":{\"turns\":0,\"steps\":0,\"llmMs\":0,\"toolMs\":0,\"ttftMs\":0,\"ttftSteps\":0,\"decodeMs\":0,\"decodeTokens\":0},\"timeline\":{\"trees\":[],\"annotations\":[],\"activeTreeId\":null,\"reports\":[],\"error\":null},\"title\":null,\"todos\":null,\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"turnOutline\":[],\"workingDirectory\":\"/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a\"}}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "kind": "sequenced",
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f47-runtime/work-a"
+            }
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:15Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:15Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-7f3c62f3e1cf612b\",\"result\":{\"ok\":true,\"value\":{\"title\":\"sync probe title\",\"seq\":0}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "title": "sync probe title",
+            "seq": 0
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:27Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:27Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-20583307c0c89646\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "accepted": true
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:27Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:27Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-33b933c263009b9e\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "accepted": true
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:40Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:40Z",
+        "endpoint": "session/events",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-cbe3116d719ca6ed\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"session/title\",\"seq\":0,\"time\":1795935615985,\"data\":{\"title\":\"sync probe title\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":1,\"time\":1795935627002,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"3d064bca-19f2-4aad-968b-6dc9e8f37ab2\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"sync duplicate probe\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"smc-rid-1795935615\",\"clientTimeZone\":\"UTC\"}}]}}},{\"event\":{\"type\":\"turn/start\",\"seq\":2,\"time\":1795935627002,\"data\":{\"turn\":1}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":3,\"time\":1795935627002,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}},{\"event\":{\"type\":\"step/start\",\"seq\":4,\"time\":1795935627002,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"system/message\",\"seq\":5,\"time\":1795935627002,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"9fa5e33f-918c-4ca2-8827-20cb62230d2c\",\"role\":\"system\",\"content\":[],\"source\":{\"kind\":\"system-prompt\",\"sections\":[]}}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"user/message\",\"seq\":6,\"time\":1795935627003,\"data\":{\"id\":\"3d064bca-19f2-4aad-968b-6dc9e8f37ab2\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"sync duplicate probe\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"smc-rid-1795935615\",\"clientTimeZone\":\"UTC\"}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"request/header\",\"seq\":7,\"time\":1795935627003,\"data\":{\"header\":{\"config\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"},\"tools\":[{\"name\":\"bash\",\"description\":\"Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"description\":{\"type\":\"string\",\"description\":\"Clear, concise description of what this command does in active voice, 5-10 words.\"},\"command\":{\"type\":\"string\",\"description\":\"The bash command to execute.\"},\"timeoutMs\":{\"type\":\"number\",\"description\":\"Timeout in milliseconds. Defaults to 120000 and is capped at 600000.\"},\"workdir\":{\"type\":\"string\",\"description\":\"Working directory for the command. Relative paths resolve against the session workspace.\"},\"run_in_background\":{\"type\":\"boolean\",\"description\":\"Run this command as a background job and return its job id.\"}},\"required\":[\"description\",\"command\"]}},{\"name\":\"job_output\",\"description\":\"Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"job_id\":{\"type\":\"string\",\"description\":\"Job id returned by the tool that started the background work.\"},\"wait\":{\"type\":\"boolean\",\"description\":\"Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.\"},\"timeout_ms\":{\"type\":\"number\",\"description\":\"Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.\"}},\"required\":[\"job_id\"]}},{\"name\":\"job_list\",\"description\":\"List your background jobs (running and finished) with their ids, kinds, and statuses.\",\"parameters\":{\"type\":\"object\",\"properties\":{}}},{\"name\":\"job_kill\",\"description\":\"Request cancellation of a running background job.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"job_id\":{\"type\":\"string\",\"description\":\"Job id returned by the tool that started the background work.\"},\"reason\":{\"type\":\"string\",\"description\":\"Optional short reason, recorded in the log and forwarded to the job.\"}},\"required\":[\"job_id\"]}},{\"name\":\"read\",\"description\":\"Read a UTF-8 text file and return line-numbered content.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"file_path\":{\"type\":\"string\",\"description\":\"Path to read, resolved by the filesystem backend.\"},\"offset\":{\"type\":\"number\",\"description\":\"1-based first line to return. Defaults to 1.\"},\"limit\":{\"type\":\"number\",\"description\":\"Maximum number of lines to return. Defaults to 2000.\"}},\"required\":[\"file_path\"]}},{\"name\":\"write\",\"description\":\"Create or fully replace a UTF-8 text file.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"file_path\":{\"type\":\"string\",\"description\":\"Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments.\"},\"content\":{\"type\":\"string\",\"description\":\"Full UTF-8 text content to write.\"}},\"required\":[\"file_path\",\"content\"]}},{\"name\":\"edit\",\"description\":\"Edit an existing UTF-8 text file by replacing literal text.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"file_path\":{\"type\":\"string\",\"description\":\"Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments.\"},\"old_string\":{\"type\":\"string\",\"description\":\"Literal text to replace.\"},\"new_string\":{\"type\":\"string\",\"description\":\"Literal replacement text. Use an empty string to delete the match.\"},\"replace_all\":{\"type\":\"boolean\",\"description\":\"Replace all matches. Defaults to false; when false, old_string must appear exactly once.\"}},\"required\":[\"file_path\",\"old_string\",\"new_string\"]}},{\"name\":\"glob\",\"description\":\"Find files matching a glob pattern, sorted by modification time.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\",\"description\":\"Glob pattern to match files.\"},\"path\":{\"type\":\"string\",\"description\":\"Directory to search. Defaults to the session workspace.\"}},\"required\":[\"pattern\"]}},{\"name\":\"grep\",\"description\":\"Search file contents with a ripgrep regular expression.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"pattern\":{\"type\":\"string\",\"description\":\"Ripgrep regular expression to search for.\"},\"path\":{\"type\":\"string\",\"description\":\"File or directory to search. Defaults to the session workspace.\"},\"include\":{\"type\":\"string\",\"description\":\"One positive glob filter such as `*.rs` or `*.{ts,tsx}`.\"}},\"required\":[\"pattern\"]}}]},\"reason\":\"initial\"}}},{\"event\":{\"type\":\"assistant/attempt\",\"seq\":8,\"time\":1795935627003,\"data\":{\"turn\":1,\"step\":1,\"stream\":[{\"type\":\"chunk\",\"time\":1795935627003,\"chunk\":{\"type\":\"finish\",\"reason\":{\"kind\":\"error\",\"failure\":{\"code\":\"AUTH\",\"message\":\"missing, invalid or rejected provider credential\"}}}}]}}},{\"event\":{\"type\":\"step/end\",\"seq\":9,\"time\":1795935627003,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"turn/end\",\"seq\":10,\"time\":1795935627003,\"data\":{\"turn\":1,\"reason\":{\"kind\":\"error\",\"error\":{\"code\":\"AUTH\",\"message\":\"missing, invalid or rejected provider credential\"}}}}}]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "records": [
+              {
+                "event": {
+                  "type": "session/title",
+                  "seq": 0,
+                  "time": 1795935615985,
+                  "data": {
+                    "title": "sync probe title",
+                    "messageSeqs": [],
+                    "source": {
+                      "kind": "user"
+                    }
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "agent/inbox/spliced",
+                  "seq": 1,
+                  "time": 1795935627002,
+                  "data": {
+                    "target": "next-turn",
+                    "start": 0,
+                    "inserted": [
+                      {
+                        "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                        "role": "user",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "sync duplicate probe"
+                          }
+                        ],
+                        "source": {
+                          "kind": "user",
+                          "rpcId": "smc-rid-1795935615",
+                          "clientTimeZone": "UTC"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "turn/start",
+                  "seq": 2,
+                  "time": 1795935627002,
+                  "data": {
+                    "turn": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "agent/inbox/spliced",
+                  "seq": 3,
+                  "time": 1795935627002,
+                  "data": {
+                    "target": "next-turn",
+                    "start": 0,
+                    "removedCount": 1,
+                    "inserted": []
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "step/start",
+                  "seq": 4,
+                  "time": 1795935627002,
+                  "data": {
+                    "turn": 1,
+                    "step": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "system/message",
+                  "seq": 5,
+                  "time": 1795935627002,
+                  "data": {
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                      "id": "9fa5e33f-918c-4ca2-8827-20cb62230d2c",
+                      "role": "system",
+                      "content": [],
+                      "source": {
+                        "kind": "system-prompt",
+                        "sections": []
+                      }
+                    }
+                  },
+                  "surfaceOp": "append"
+                }
+              },
+              {
+                "event": {
+                  "type": "user/message",
+                  "seq": 6,
+                  "time": 1795935627003,
+                  "data": {
+                    "id": "3d064bca-19f2-4aad-968b-6dc9e8f37ab2",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795935615",
+                      "clientTimeZone": "UTC"
+                    }
+                  },
+                  "surfaceOp": "append"
+                }
+              },
+              {
+                "event": {
+                  "type": "request/header",
+                  "seq": 7,
+                  "time": 1795935627003,
+                  "data": {
+                    "header": {
+                      "config": {
+                        "provider": "nvidia-nim",
+                        "model": "nvidia/nemotron-3.5-bolt-e4b"
+                      },
+                      "tools": [
+                        {
+                          "name": "bash",
+                          "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "description": {
+                                "type": "string",
+                                "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                              },
+                              "command": {
+                                "type": "string",
+                                "description": "The bash command to execute."
+                              },
+                              "timeoutMs": {
+                                "type": "number",
+                                "description": "Timeout in milliseconds. Defaults to 120000 and is capped at 600000."
+                              },
+                              "workdir": {
+                                "type": "string",
+                                "description": "Working directory for the command. Relative paths resolve against the session workspace."
+                              },
+                              "run_in_background": {
+                                "type": "boolean",
+                                "description": "Run this command as a background job and return its job id."
+                              }
+                            },
+                            "required": [
+                              "description",
+                              "command"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "job_output",
+                          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "job_id": {
+                                "type": "string",
+                                "description": "Job id returned by the tool that started the background work."
+                              },
+                              "wait": {
+                                "type": "boolean",
+                                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+                              },
+                              "timeout_ms": {
+                                "type": "number",
+                                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+                              }
+                            },
+                            "required": [
+                              "job_id"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "job_list",
+                          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {}
+                          }
+                        },
+                        {
+                          "name": "job_kill",
+                          "description": "Request cancellation of a running background job.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "job_id": {
+                                "type": "string",
+                                "description": "Job id returned by the tool that started the background work."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Optional short reason, recorded in the log and forwarded to the job."
+                              }
+                            },
+                            "required": [
+                              "job_id"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "read",
+                          "description": "Read a UTF-8 text file and return line-numbered content.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "file_path": {
+                                "type": "string",
+                                "description": "Path to read, resolved by the filesystem backend."
+                              },
+                              "offset": {
+                                "type": "number",
+                                "description": "1-based first line to return. Defaults to 1."
+                              },
+                              "limit": {
+                                "type": "number",
+                                "description": "Maximum number of lines to return. Defaults to 2000."
+                              }
+                            },
+                            "required": [
+                              "file_path"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "write",
+                          "description": "Create or fully replace a UTF-8 text file.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "file_path": {
+                                "type": "string",
+                                "description": "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
+                              },
+                              "content": {
+                                "type": "string",
+                                "description": "Full UTF-8 text content to write."
+                              }
+                            },
+                            "required": [
+                              "file_path",
+                              "content"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "edit",
+                          "description": "Edit an existing UTF-8 text file by replacing literal text.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "file_path": {
+                                "type": "string",
+                                "description": "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
+                              },
+                              "old_string": {
+                                "type": "string",
+                                "description": "Literal text to replace."
+                              },
+                              "new_string": {
+                                "type": "string",
+                                "description": "Literal replacement text. Use an empty string to delete the match."
+                              },
+                              "replace_all": {
+                                "type": "boolean",
+                                "description": "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
+                              }
+                            },
+                            "required": [
+                              "file_path",
+                              "old_string",
+                              "new_string"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "glob",
+                          "description": "Find files matching a glob pattern, sorted by modification time.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "pattern": {
+                                "type": "string",
+                                "description": "Glob pattern to match files."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "Directory to search. Defaults to the session workspace."
+                              }
+                            },
+                            "required": [
+                              "pattern"
+                            ]
+                          }
+                        },
+                        {
+                          "name": "grep",
+                          "description": "Search file contents with a ripgrep regular expression.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "pattern": {
+                                "type": "string",
+                                "description": "Ripgrep regular expression to search for."
+                              },
+                              "path": {
+                                "type": "string",
+                                "description": "File or directory to search. Defaults to the session workspace."
+                              },
+                              "include": {
+                                "type": "string",
+                                "description": "One positive glob filter such as `*.rs` or `*.{ts,tsx}`."
+                              }
+                            },
+                            "required": [
+                              "pattern"
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "reason": "initial"
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "assistant/attempt",
+                  "seq": 8,
+                  "time": 1795935627003,
+                  "data": {
+                    "turn": 1,
+                    "step": 1,
+                    "stream": [
+                      {
+                        "type": "chunk",
+                        "time": 1795935627003,
+                        "chunk": {
+                          "type": "finish",
+                          "reason": {
+                            "kind": "error",
+                            "failure": {
+                              "code": "AUTH",
+                              "message": "missing, invalid or rejected provider credential"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "step/end",
+                  "seq": 9,
+                  "time": 1795935627003,
+                  "data": {
+                    "turn": 1,
+                    "step": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "turn/end",
+                  "seq": 10,
+                  "time": 1795935627003,
+                  "data": {
+                    "turn": 1,
+                    "reason": {
+                      "kind": "error",
+                      "error": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T07:00:40Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T07:00:40Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-b90d5c00a75ce178\",\"result\":{\"ok\":true,\"value\":{\"title\":\"\\u001b[31m  evil\\n\\t\u202etitle\",\"seq\":0}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "title": "\u001b[31m  evil\n\t\u202etitle",
+            "seq": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+[
+  {
+    "surface": "binary freshness",
+    "status": "pass",
+    "evidence": "fleet47 manifest candidate/validation_head exactly a70f8725f89a66a9ba425bb05e98adaf4003fe28; dsh and dsh-gpui sha256/size match manifest; built_at 2026-11-29T06:54:46.166035+00:00"
+  },
+  {
+    "surface": "exact-source static authority",
+    "status": "pass",
+    "evidence": "all candidate evidence read through git show/git grep at exact commit; mutable parent checkout not used"
+  },
+  {
+    "surface": "fleet45 continuity",
+    "status": "pass",
+    "evidence": "five production slash functions are byte-identical to fleet45; see function-continuity.json"
+  },
+  {
+    "surface": "trigger token detection core",
+    "status": "pass",
+    "evidence": "u141b detect_trigger mirrors slash boundary/URL/whitespace grammar and now explicitly implements Frozen at lines 471-515"
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass",
+    "evidence": "main.rs:13339-13342 filters input-bearing rows outside leading position; oracle service.ts:250"
+  },
+  {
+    "surface": "catalog contents host + skill + client contributions",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-001 and SLASH-CATALOG-005"
+  },
+  {
+    "surface": "popupSelect product integration/states",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-002; controller/core exists but no rust/apps production wiring"
+  },
+  {
+    "surface": "canonical built-in presentation",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-003"
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-004"
+  },
+  {
+    "surface": "typed query key selection",
+    "status": "pass-with-residual",
+    "evidence": "name/label keys match oracle structurally, but ranking fails SLASH-CATALOG-006"
+  },
+  {
+    "surface": "fuzzy ranking",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-006"
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-007"
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-008"
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-009"
+  },
+  {
+    "surface": "independent source loading/empty generations",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-010"
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "SLASH-CATALOG-011 fixed structurally but unreachable in product; shared ranking mismatch remains"
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "not-run",
+    "evidence": "/tmp/dsh47-runtime-lock was held by another lane at acquisition attempts; no lock stolen, no process launched, no screenshot captured. Static exact-source evidence is decisive."
+  }
+]

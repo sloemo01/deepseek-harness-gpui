@@ -1,0 +1,9 @@
+commits
+94dca89161d346718661593dcac0d0b06be36273 2026-11-28T21:51:08-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+a70f8725f89a66a9ba425bb05e98adaf4003fe28 2026-11-28T22:45:02-08:00 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+relevant diffstat
+ rust/apps/dsh-gpui/src/main.rs | 535 +++++++++++++++++++++++++++++------------
+ 1 file changed, 376 insertions(+), 159 deletions(-)
+focused diff cancel/facts/error
+no focused diff hits
+focused diff controller/component

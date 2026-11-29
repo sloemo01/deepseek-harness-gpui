@@ -1,0 +1,88 @@
+--- oracle packages/compaction/command-compact/src/index.ts:59-108 ---
+    59	/** Execute one argument-free manual compaction request. */
+    60	async function executeCompact(
+    61	  ctx: Context,
+    62	  invocation: CommandInvocation,
+    63	): Promise<CommandResult> {
+    64	  if (invocation.rawInput.trim().length > 0) {
+    65	    return { kind: 'error', text: USAGE }
+    66	  }
+    67	  try {
+    68	    const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)
+    69	    if (result === null) return { kind: 'success', text: 'No compactable history yet.' }
+    70	    return {
+    71	      kind: 'success',
+    72	      text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
+    73	      sourceEventSeq: result.summarySeq,
+    74	    }
+    75	  } catch (error: unknown) {
+    76	    if (invocation.signal.aborted) return { kind: 'error', text: 'Compaction cancelled.' }
+    77	    if (error instanceof ManualCompactionError) return expectedFailure(error)
+    78	    throw error
+    79	  }
+    80	}
+    81	
+    82	/**
+    83	 * Register `/compact` for every composed human-command adapter.
+    84	 * @param ctx - context carrying the command registry and the compaction seam.
+    85	 */
+    86	export function apply(ctx: Context): void {
+    87	  const active = new Set<Promise<CommandResult>>()
+    88	  const handler = (invocation: CommandInvocation): Promise<CommandResult> => {
+    89	    const operation = executeCompact(ctx, invocation)
+    90	    active.add(operation)
+    91	    const retire = (): void => { active.delete(operation) }
+    92	    // Both branches retire without rethrowing, so the derived observer promise
+    93	    // cannot become an unhandled mirror of an expected handler rejection.
+    94	    void operation.then(retire, retire)
+    95	    return operation
+    96	  }
+    97	
+    98	  ctx.effect(function* () {
+    99	    // Yield drain before registration: composite teardown is LIFO, so no new
+   100	    // invocation can enter while already-started handler promises quiesce.
+   101	    yield async () => { await Promise.allSettled(active) }
+   102	    yield ctx.commands.register({
+   103	      definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+   104	      name: 'compact',
+   105	      description: 'Compact older conversation history',
+   106	      handler,
+   107	    })
+   108	  }, 'command-compact lifecycle')
+
+--- oracle packages/feedback/command-feedback/src/index.ts:59-82 ---
+    59	export function recordFeedback(session: Session, entry: FeedbackRecord): void {
+    60	  const text = entry.text?.trim() ?? ''
+    61	  session.append('feedback/record', {
+    62	    ...(text.length === 0 ? {} : { text }),
+    63	    ...(entry.category === undefined ? {} : { category: entry.category }),
+    64	  })
+    65	}
+    66	
+    67	/**
+    68	 * Validate, record, and acknowledge one feedback entry. Returning an error
+    69	 * leaves no `feedback/record` event.
+    70	 * @param invocation - receiving agent, raw command input, and UI cancellation.
+    71	 * @returns an acknowledgement containing the receiving session and anonymous
+    72	 * user ids, or a usage error when no feedback text was supplied.
+    73	 */
+    74	function executeFeedbackCommand(invocation: CommandInvocation): CommandResult {
+    75	  if (invocation.rawInput.trim().length === 0) {
+    76	    return { kind: 'error', text: `Feedback text is required. ${USAGE}` }
+    77	  }
+    78	  recordFeedback(invocation.agent.session, { text: invocation.rawInput })
+    79	  return {
+    80	    kind: 'success',
+    81	    text: `Feedback recorded for session ${invocation.agent.session.id}\nAnonymous user: ${getOrCreateAnonymousUserId()}.`,
+    82	  }
+--- oracle packages/feedback/command-feedback/src/index.ts:118-127 ---
+   118	export function apply(ctx: Context): void {
+   119	  ctx.plugin(SessionFeedbackService)
+   120	  ctx.commands.register({
+   121	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+   122	    name: 'feedback',
+   123	    description: 'Record feedback about this session',
+   124	    input: { hint: '<text>' },
+   125	    recordInput: false,
+   126	    handler: executeFeedbackCommand,
+   127	  })

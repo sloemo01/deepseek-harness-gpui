@@ -1,0 +1,89 @@
+# rust candidate rust/apps/dsh-gpui/src/main.rs:19788-19875
+ 19788	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+ 19789	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+ 19790	            workspace_choices
+ 19791	                .iter()
+ 19792	                .find(|choice| choice.id == selected)
+ 19793	                .map(|choice| choice.title.clone())
+ 19794	        });
+ 19795	        let workspace_chip = render_workspace_chip(
+ 19796	            workspace_chip_label.as_deref(),
+ 19797	            self.workspace_picker_open,
+ 19798	            chat_language,
+ 19799	            &self.hero_dispatch,
+ 19800	            cx,
+ 19801	        );
+ 19802	        let body = if blank {
+ 19803	            div()
+ 19804	                .flex()
+ 19805	                .flex_1()
+ 19806	                .items_center()
+ 19807	                .justify_center()
+ 19808	                .min_w_0()
+ 19809	                .child(
+ 19810	                    div()
+ 19811	                        .flex()
+ 19812	                        .flex_col()
+ 19813	                        .items_center()
+ 19814	                        .gap(px(8.0))
+ 19815	                        .pb(px(32.0))
+ 19816	                        .w_full()
+ 19817	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 19818	                        .child(
+ 19819	                            div()
+ 19820	                                .flex()
+ 19821	                                .flex_wrap()
+ 19822	                                .items_center()
+ 19823	                                .justify_center()
+ 19824	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 19825	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 19826	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 19827	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 19828	                                .text_color(p.alias_label_primary)
+ 19829	                                .child(FishLogo::new(34.0))
+ 19830	                                .child(
+ 19831	                                    div()
+ 19832	                                        .flex()
+ 19833	                                        .items_center()
+ 19834	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19835	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19836	                                        .child(
+ 19837	                                            div()
+ 19838	                                                .mt(px(2.0))
+ 19839	                                                .pt(px(1.0))
+ 19840	                                                .px(px(7.0))
+ 19841	                                                .border(px(0.5))
+ 19842	                                                .border_color(p.alias_interactive_bg_hover)
+ 19843	                                                .rounded(px(radius::PILL))
+ 19844	                                                .bg(p.alias_state_business_tertiary)
+ 19845	                                                .text_color(p.alias_label_primary_bluish)
+ 19846	                                                .font_family(typography.code_family.clone())
+ 19847	                                                .text_size(px(12.0))
+ 19848	                                                .line_height(px(18.0))
+ 19849	                                                .font_weight(FontWeight::MEDIUM)
+ 19850	                                                .whitespace_nowrap()
+ 19851	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19852	                                        ),
+ 19853	                                ),
+ 19854	                        )
+ 19855	                        .child(
+ 19856	                            div()
+ 19857	                                .relative()
+ 19858	                                .flex()
+ 19859	                                .items_center()
+ 19860	                                .gap(px(2.0))
+ 19861	                                .w_full()
+ 19862	                                .mt(px(4.0))
+ 19863	                                .pl(px(20.0))
+ 19864	                                .pr(px(16.0))
+ 19865	                                .child(workspace_chip)
+ 19866	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19867	                                    row.child(
+ 19868	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19869	                                    )
+ 19870	                                }),
+ 19871	                        )
+ 19872	                        .child(self.agent_preset_seat.clone())
+ 19873	                        .child(self.composer(true, column, &snapshot, window, cx)),
+ 19874	                )
+ 19875	                .into_any_element()

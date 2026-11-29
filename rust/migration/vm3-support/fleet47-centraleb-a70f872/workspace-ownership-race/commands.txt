@@ -1,0 +1,27 @@
+# Exact command classes used by fleet47 workspace-ownership-race (timestamps in result.json/runtime-result.json)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-ownership-race
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N %m %z %Sm' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <seven ownership paths>
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path> | nl -ba | sed -n '<exact ownership ranges>p'
+python3 <mechanical byte-comparison script recorded in static-analysis.json method>
+
+# Runtime probe harness copied from fleet45 and text-substituted only for fleet47 paths/commit/lock;
+# the exact file is artifact runtime_validate.py.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-ownership-race/runtime_validate.py \
+  > .../runtime-validate.stdout.log 2> .../runtime-validate.stderr.log
+
+# Harness-internal serialized runtime behavior:
+mkdir /tmp/dsh47-runtime-lock  # owner lane=workspace-ownership-race pid=22522; wait 28.691805s
+fork/exec /Users/devin/dsh-fleet47-runtime/dsh desktop-host /Users/devin/repos/deepseek-harness /tmp/dsh47-workspace-ownership-race-runtime/profile-desktop
+# Host A on 127.0.0.1:49573: POST /api/session/create with sessionId wo-held-1795935445; then 8 concurrent same-process creates
+# Host B on 127.0.0.1:49583: POST /api/session/create and /api/session/rename while Host A held the writer
+# Host A process group: SIGKILL
+# Host C on 127.0.0.1:49587: POST /api/session/create, /api/session/events, /api/session/list after relaunch
+# graceful shutdown of remaining Host processes; rm -rf /tmp/dsh47-workspace-ownership-race-runtime; rmdir /tmp/dsh47-runtime-lock
+
+test -e /tmp/dsh47-workspace-ownership-race-runtime

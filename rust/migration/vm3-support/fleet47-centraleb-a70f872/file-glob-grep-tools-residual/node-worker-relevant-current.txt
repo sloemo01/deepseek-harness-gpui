@@ -1,0 +1,279 @@
+  2250	function settleHostInvocation(frame) {
+  2251	  const pending = pendingHostInvocations.get(frame.requestId);
+  2252	  if (!pending) return;
+  2253	  pendingHostInvocations.delete(frame.requestId);
+  2254	  if (frame.ok) pending.resolve(frame.result);
+  2255	  else pending.reject(new Error(typeof frame.error === 'string' ? frame.error : 'native service invocation failed'));
+  2256	}
+  2257	
+  2258	const BRIDGE_WEB_PEER = Symbol('dsh.bridge.webPeer');
+  2259	
+  2260	function annotateWebPeer(req, peer) {
+  2261	  Object.defineProperty(req, BRIDGE_WEB_PEER, {
+  2262	    value: peer,
+  2263	    enumerable: false,
+  2264	    configurable: true,
+  2265	  });
+  2266	  return req;
+  2267	}
+  2268	
+  2269	function makeToolsProjection() {
+  2270	  const registrations = new Map();
+  2271	  return {
+  2272	    __bridgeProjection: 'tools',
+  2273	    register(definition, options) {
+  2274	      if (!definition || typeof definition !== 'object') {
+  2275	        throw new TypeError('tools.register expects a tool definition object');
+  2276	      }
+  2277	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2278	        throw new TypeError('tools.register definition requires a name');
+  2279	      }
+  2280	      if (registrations.has(definition.name)) {
+  2281	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2282	      }
+  2283	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2284	      toolCallbacks.set(callbackId, definition);
+  2285	      registrations.set(definition.name, { definition, callbackId });
+  2286	      const activation = currentActivation;
+  2287	      if (activation) {
+  2288	        activation.toolCaptures.push({
+  2289	          callbackId,
+  2290	          name: definition.name,
+  2291	          description: typeof definition.description === 'string' ? definition.description : '',
+  2292	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2293	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2294	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2295	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2296	          hasRender: typeof definition.output?.render === 'function',
+  2297	        });
+  2298	        activation.disposers.push(() => {
+  2299	          toolCallbacks.delete(callbackId);
+  2300	          registrations.delete(definition.name);
+  2301	        });
+  2302	      }
+  2303	      return () => {
+  2304	        toolCallbacks.delete(callbackId);
+  2305	        registrations.delete(definition.name);
+  2306	      };
+  2307	    },
+  2308	    get(name, scope) {
+  2309	      return registrations.get(name)?.definition;
+  2310	    },
+  2311	    has(name) {
+  2312	      return registrations.has(name);
+  2313	    },
+  2314	    *entries() {
+  2315	      for (const [name, record] of registrations) {
+  4080	      workerEvents.emit(event, ...args);
+  4081	      notifyHost(event, args);
+  4082	    },
+  4083	  });
+  4084	  root[CORDIS_ROOT_SYMBOL] = root;
+  4085	  root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+  4086	  root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+  4087	  workerRootContext = root;
+  4088	  return root;
+  4089	}
+  4090	
+  4091	function installBridgeProjections(scope, scopeServices) {
+  4092	  const names = scope?.serviceNames ?? [];
+  4093	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4094	    serviceRegistry.tools = makeToolsProjection();
+  4095	    serviceOwners.set('tools', 'bridge-projection');
+  4096	  }
+  4097	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4098	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4099	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4100	  }
+  4101	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4102	    serviceRegistry.commands = makeCommandsProjection();
+  4103	    serviceOwners.set('commands', 'bridge-projection');
+  4104	  }
+  4105	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4106	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4107	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4108	  }
+  4109	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4110	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4111	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4112	  }
+  4113	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4114	    serviceRegistry.connection = makeConnectionProjection();
+  4115	    serviceOwners.set('connection', 'bridge-projection');
+  4116	  }
+  4117	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4118	    serviceRegistry['connection.authentication'] = {};
+  4119	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4120	  }
+  4121	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4122	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4123	    serviceOwners.set('webServer', 'bridge-projection');
+  4124	  }
+  4125	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4126	    serviceRegistry.connection = makeConnectionProjection();
+  4127	    serviceOwners.set('connection', 'bridge-projection');
+  4128	  }
+  4129	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4130	    serviceRegistry.llm = makeLlmProjection();
+  4131	    serviceOwners.set('llm', 'bridge-projection');
+  4132	  }
+  4133	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4134	    serviceRegistry.approval = makeApprovalProjection();
+  4135	    serviceOwners.set('approval', 'bridge-projection');
+  4136	  }
+  4137	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4138	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4139	    serviceOwners.set('loader', 'bridge-projection');
+  4140	  }
+  4141	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4142	    serviceRegistry.agents = makeAgentsProjection();
+  4143	    serviceOwners.set('agents', 'bridge-projection');
+  4144	  }
+  4145	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4680	      const hostCtx = serviceHostCtx ?? pluginCtx;
+  4681	      const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
+  4682	      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
+  4683	        scheduleInjectCallback(pending);
+  4684	      } else {
+  4685	        pendingInjects.push(pending);
+  4686	      }
+  4687	      return () => {};
+  4688	    },
+  4689	    plugin(nestedPlugin, config) {
+  4690	      if (!activation.active) throw new Error('INACTIVE_EFFECT');
+  4691	      const callback = typeof nestedPlugin === 'function'
+  4692	        ? nestedPlugin
+  4693	        : nestedPlugin && typeof nestedPlugin.apply === 'function'
+  4694	          ? nestedPlugin.apply
+  4695	          : undefined;
+  4696	      if (!callback) {
+  4697	        throw new Error(`invalid plugin, expect function or object with an "apply" method, received ${typeof nestedPlugin}`);
+  4698	      }
+  4699	      const schema = nestedPlugin?.Config;
+  4700	      const validateConfig = async (candidate) => {
+  4701	        if (!schema) return candidate;
+  4702	        if (typeof schema.parse === 'function') return schema.parse(candidate ?? {});
+  4703	        const validate = schema['~standard']?.validate;
+  4704	        if (typeof validate !== 'function') return candidate;
+  4705	        const validation = await validate(candidate ?? {});
+  4706	        if (validation?.issues) {
+  4707	          const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+  4708	          const error = new TypeError(`invalid config: ${issues}`);
+  4709	          error.issues = validation.issues;
+  4710	          throw error;
+  4711	        }
+  4712	        return validation && 'value' in validation ? validation.value : candidate;
+  4713	      };
+  4714	
+  4715	      const childActivation = {
+  4716	        active: true,
+  4717	        disposers: [],
+  4718	        logs: activation.logs,
+  4719	        toolCaptures: activation.toolCaptures,
+  4720	        commandCaptures: activation.commandCaptures,
+  4721	        promptSectionCaptures: activation.promptSectionCaptures,
+  4722	        webRouteCaptures: activation.webRouteCaptures,
+  4723	        webIndexTapCaptures: activation.webIndexTapCaptures,
+  4724	        webUpgradeCaptures: activation.webUpgradeCaptures,
+  4725	      };
+  4726	      const childPendingEffects = [];
+  4727	      const childLogger = (name) => {
+  4728	        const named = makeNamedLogger(name);
+  4729	        return named;
+  4730	      };
+  4731	      for (const level of ['error', 'info', 'warn', 'debug']) {
+  4732	        Object.defineProperty(childLogger, level, {
+  4733	          value: (...args) => makeNamedLogger()[level](...args),
+  4734	          writable: true,
+  4735	          configurable: true,
+  4736	        });
+  4737	      }
+  4738	      const childDisposerRegister = (fn) => {
+  4739	        if (typeof fn !== 'function') return;
+  4740	        if (childActivation.active) childActivation.disposers.push(fn);
+  4741	        else Promise.resolve().then(() => fn()).catch(() => {});
+  4742	      };
+  4743	      const collectChildEffect = async (result) => {
+  4744	        const resolved = await result;
+  4745	        if (typeof resolved === 'function') childDisposerRegister(resolved);
+  4746	        else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
+  4747	          for (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+  4748	        } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
+  4749	          for await (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+  4750	        }
+  4751	      };
+  4752	      const childBase = Object.create(proxiedCtx);
+  4753	      childBase.logger = childLogger;
+  4754	      childBase.provide = (key, value) => {
+  4755	        if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
+  4756	        serviceRegistry[key] = value;
+  4757	        serviceOwners.set(key, activationId);
+  4758	        const unpublish = () => {
+  4759	          if (serviceOwners.get(key) === activationId) {
+  4760	            delete serviceRegistry[key];
+  4761	            serviceOwners.delete(key);
+  4762	          }
+  4763	        };
+  4764	        childDisposerRegister(unpublish);
+  4765	        firePendingInjects();
+  4995	          applyResult = instance?.[Symbol.for('cordis.init')]?.();
+  4996	        } else {
+  4997	          applyResult = plugin(proxiedCtx, resolvedConfig);
+  4998	        }
+  4999	      } else if (plugin && typeof plugin.apply === 'function') {
+  5000	        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
+  5001	      } else {
+  5002	        throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
+  5003	      }
+  5004	    } finally {
+  5005	      currentActivation = previous;
+  5006	    }
+  5007	    await applyResult;
+  5008	    if (pendingEffects.length > 0) {
+  5009	      await Promise.all(pendingEffects);
+  5010	    }
+  5011	  } catch (error) {
+  5012	    activation.active = false;
+  5013	    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
+  5014	    await runDisposers(activation);
+  5015	    const err = new Error(error?.message ?? String(error));
+  5016	    err.__bridgeKind = 'apply';
+  5017	    err.stack = error?.stack;
+  5018	    throw err;
+  5019	  }
+  5020	
+  5021	  activation.committed = true;
+  5022	  activations.set(activationId, activation);
+  5023	  return {
+  5024	    activationId,
+  5025	    resolvedName,
+  5026	    declaredInject,
+  5027	    providedServices,
+  5028	    effectCount: activation.disposers.length,
+  5029	    logs: drainActivationLogs(activation),
+  5030	    toolCaptures: activation.toolCaptures,
+  5031	    commandCaptures: activation.commandCaptures,
+  5032	    promptSectionCaptures: activation.promptSectionCaptures,
+  5033	    webRouteCaptures: activation.webRouteCaptures,
+  5034	    webIndexTapCaptures: activation.webIndexTapCaptures,
+  5035	    llmAdapterCaptures: activation.llmAdapterCaptures,
+  5036	    llmDirectoryCaptures: activation.llmDirectoryCaptures,
+  5037	    webUpgradeCaptures: activation.webUpgradeCaptures,
+  5038	  };
+  5039	}
+  5040	
+  5041	async function handleDispose(params) {
+  5042	  const { activationId } = params;
+  5043	  const activation = activations.get(activationId);
+  5044	  if (!activation) {
+  5045	    return { disposedEffects: 0, errors: [], logs: [] };
+  5046	  }
+  5047	  activations.delete(activationId);
+  5048	  activation.active = false;
+  5049	  markBridgeActivationDisposed(activationId);
+  5050	  return await runDisposers(activation);
+  5051	}
+  5052	
+  5053	// ---------------------------------------------------------------------------
+  5054	// Tool callback invocation (Rust -> JS direction).
+  5055	// ---------------------------------------------------------------------------

@@ -1,0 +1,10 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/crates/subprocess/subprocess/src/execution.rs
+
+--- lines 60-65 ---
+    60	#[derive(Debug, Default, PartialEq, Eq)]
+    61	pub struct OutputRead {
+    62	    pub bytes: Vec<u8>,
+    63	    pub next_offset: u64,
+    64	    pub lossy: bool,
+    65	}
+

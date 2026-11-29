@@ -1,0 +1,26 @@
+Validation commands (all read-only for product repos; artifact writes only in the assigned lane directory):
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/slash-catalog-residual
+2. cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+3. python3 - <<'PY'
+   # hashed /Users/devin/dsh-fleet47-runtime/dsh and dsh-gpui and compared sha256/size/mtime with build-manifest.json;
+   # wrote binary-verification.json and build-manifest-copy.json
+   PY
+4. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+5. git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/util/text-search
+6. git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>
+   # exact immutable blobs used for main.rs, u141b, u144b, u142b, u119c input_bar, u078a
+7. python3 extract/compare function bodies:
+   # proved ensure_command_catalog, ensure_skill_catalog, pick_command_candidate, command_menu_overlay,
+   # toggle_composer_command_menu byte-identical to fleet45; wrote function-continuity.json
+8. git -C /Users/devin/repos/deepseek-harness-gpui grep -n PopupSelectController a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust
+9. git -C /Users/devin/repos/deepseek-harness-gpui grep -n u144b a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+10. git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'name: "model"' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+11. git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/change\|agent-preset/selected\|connection/reset' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+12. git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'render_trigger_menu\|project_trigger_menu' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+13. node compare-textsearch.mjs > textsearch-comparison.stdout 2> textsearch-comparison.stderr
+14. python3 generate_static_evidence.py
+15. python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+16. python3 finalize_static.py
+17. mkdir /tmp/dsh47-runtime-lock
+    # attempted only as atomic acquisition; it was already owned by other lanes, so no runtime process was launched

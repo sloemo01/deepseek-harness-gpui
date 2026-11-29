@@ -1,0 +1,156 @@
+   760	                    .font_family("monospace")
+   761	                    .text_color(p.alias_state_success_primary)
+   762	                    .bg(p.alias_file_diff_added_bg)
+   763	                    .child(SharedString::from(format!("+ {line}"))),
+   764	            );
+   765	        }
+   766	    }
+   767	    root.child(body)
+   768	}
+   769	
+   770	/// Render a grep/glob result card and its capped-search recovery footer.
+   771	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   772	    let p = cx.theme().palette;
+   773	    let mut root = div().flex().flex_col();
+   774	    let mut card = div()
+   775	        .flex()
+   776	        .flex_col()
+   777	        .m(px(4.0))
+   778	        .ml(px(4.0))
+   779	        .border(px(0.5))
+   780	        .border_color(p.alias_border_l1)
+   781	        .rounded(px(radius::LG))
+   782	        .bg(p.alias_markdown_code_block)
+   783	        .overflow_hidden();
+   784	    match &model.card {
+   785	        SearchCardProps::Matches {
+   786	            files,
+   787	            truncated,
+   788	            total,
+   789	        } => {
+   790	            let mut body = div()
+   791	                .flex()
+   792	                .flex_col()
+   793	                .p(px(8.0))
+   794	                .max_h(px(260.0))
+   795	                .overflow_hidden();
+   796	            if files.is_empty() {
+   797	                body = body.child(label_text(
+   798	                    tr(t, "search.noResults"),
+   799	                    p.alias_label_tertiary,
+   800	                    12.0,
+   801	                ));
+   802	            }
+   803	            for file in files {
+   804	                body = body.child(
+   805	                    div()
+   806	                        .mt(px(4.0))
+   807	                        .text_size(px(12.0))
+   808	                        .font_weight(FontWeight::MEDIUM)
+   809	                        .text_color(p.alias_label_caption)
+   810	                        .child(SharedString::from(file.path.clone())),
+   811	                );
+   812	                for found in &file.matches {
+   813	                    body = body.child(
+   814	                        div()
+   815	                            .flex()
+   816	                            .gap(px(8.0))
+   817	                            .child(
+   818	                                div()
+   819	                                    .w(px(42.0))
+   820	                                    .text_right()
+   821	                                    .text_size(px(11.0))
+   822	                                    .font_family("monospace")
+   823	                                    .text_color(p.alias_label_caption)
+   824	                                    .child(SharedString::from(found.line_number.to_string())),
+   825	                            )
+   826	                            .child(
+   827	                                div()
+   828	                                    .flex_1()
+   829	                                    .text_size(px(12.0))
+   830	                                    .line_height(px(18.0))
+   831	                                    .font_family("monospace")
+   832	                                    .text_color(p.alias_label_secondary)
+   833	                                    .child(SharedString::from(found.line.clone())),
+   834	                            ),
+   835	                    );
+   836	                }
+   837	            }
+   838	            if *truncated {
+   839	                body = body.child(label_text(
+   840	                    trp(
+   841	                        t,
+   842	                        "search.matches.truncated",
+   843	                        &[
+   844	                            ("shown", files.len().to_string()),
+   845	                            ("total", total.to_string()),
+   846	                            ("files", files.len().to_string()),
+   847	                        ],
+   848	                    ),
+   849	                    p.alias_label_tertiary,
+   850	                    11.0,
+   851	                ));
+   852	            }
+   853	            card = card.child(body);
+   854	        }
+   855	        SearchCardProps::Paths {
+   856	            paths,
+   857	            truncated,
+   858	            total,
+   859	        } => {
+   860	            let mut body = div()
+   861	                .flex()
+   862	                .flex_col()
+   863	                .p(px(8.0))
+   864	                .max_h(px(260.0))
+   865	                .overflow_hidden();
+   866	            if paths.is_empty() {
+   867	                body = body.child(label_text(
+   868	                    tr(t, "search.noResults"),
+   869	                    p.alias_label_tertiary,
+   870	                    12.0,
+   871	                ));
+   872	            }
+   873	            for path in paths {
+   874	                body = body.child(
+   875	                    div()
+   876	                        .text_size(px(12.0))
+   877	                        .line_height(px(18.0))
+   878	                        .font_family("monospace")
+   879	                        .text_color(p.alias_label_secondary)
+   880	                        .child(SharedString::from(path.clone())),
+   881	                );
+   882	            }
+   883	            if *truncated {
+   884	                body = body.child(label_text(
+   885	                    trp(
+   886	                        t,
+   887	                        "search.paths.truncated",
+   888	                        &[
+   889	                            ("shown", paths.len().to_string()),
+   890	                            ("total", total.to_string()),
+   891	                        ],
+   892	                    ),
+   893	                    p.alias_label_tertiary,
+   894	                    11.0,
+   895	                ));
+   896	            }
+   897	            card = card.child(body);
+   898	        }
+   899	    }
+   900	    root = root.child(card);
+   901	    if let Some(recovery) = &model.recovery {
+   902	        root = root.child(
+   903	            div()
+   904	                .m(px(4.0))
+   905	                .ml(px(4.0))
+   906	                .text_size(px(12.0))
+   907	                .line_height(px(18.0))
+   908	                .text_color(p.alias_label_tertiary)
+   909	                .child(SharedString::from(recovery.clone())),
+   910	        );
+   911	    }
+   912	    root
+   913	}
+   914	
+   915	/// Render a web search or fetch card.

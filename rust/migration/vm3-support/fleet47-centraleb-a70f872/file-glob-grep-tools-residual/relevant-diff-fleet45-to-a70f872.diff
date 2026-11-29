@@ -1,0 +1,4146 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 446fd87ab..abf5b9127 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -46,65 +46,73 @@ use dsh_api_session_controller::units::u003::wire::{
+     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
+     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
+     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
+     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
+     SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
+ };
+ use dsh_api_session_controller::units::u003::wire::{
+     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+ };
+ use dsh_api_settings_controller::units::u006b::{
+     self as settings_controller, SettingsController, StaticServiceLocator,
+ };
+ use dsh_api_terminal_controller::units::u004b::controller::{
+     TerminalController, TerminalControllerConfig, TerminalControllerError,
+ };
+ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+ use dsh_api_terminal_controller::units::u004b::types::{
+     TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
+ };
+ use dsh_api_workspace_controller::units::u005a::{
+     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
+     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
+     WorkspaceFollowFrame, WorkspaceInsertBeforeRequest, WorkspaceInsertSessionBeforeRequest,
+     WorkspaceOrderValue, WorkspacePinSessionRequest, WorkspacePinValue, WorkspaceRenameRequest,
+     WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
+     default_workspace_directory,
+ };
+ use dsh_boot_app_boot::units::u093a::jobs_factories::{JobsService, register_tool_jobs_tools};
++use dsh_boot_plugin_manager::units::u094b::manager::{
++    OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
++    RustOfficialCatalog,
++};
++use dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase as ManagerFiberPhase;
+ use dsh_client_file_upload::units::u167a::host::{AgentRegistryFacade, HostUploadError};
+ use dsh_client_file_upload::units::u167a::live_agent::LiveAgentRegistryFacade as UploadLiveAgents;
+ use dsh_client_file_upload::units::u167a::types::{
+     EncodedFileUploadRequest, SessionId as UploadSessionId,
+ };
++use dsh_client_shortcuts::units::u144a::{
++    ShortcutPlatform, parse_shortcut_definitions, parse_shortcut_edit,
++};
+ use dsh_core::events::EventEnvelope;
+ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
+ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+ use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+ use dsh_core_session::units::u023a::SessionEventInput;
+ use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+ use dsh_core_tools::units::u022b::{
+     ContentBlock, DefineToolOptions, HarnessError, ToolRunContext, define_tool,
+ };
+ use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+ use dsh_fs_fs::units::u113a::tool_facade::{Tool as FsToolContract, ToolContext as FsToolContext};
+ use dsh_fs_fs_local::LocalFileSystem;
+ use dsh_fs_fs_observation_policy::units::u112a::Observations;
+ use dsh_fs_tool_fs::units::u107a::{
+     FileReadOutcome, FileTextLine, FsTool, ObservationPolicy, Operation, ReadCaps as FsReadCaps,
+     format_edit_output, format_read_output, format_write_output,
+ };
+ use dsh_fs_tool_fs_search::units::u110a::{
+     SearchCaps, execute_glob, execute_grep, format_retained_grep, parse_glob_args, parse_grep_args,
+     render_glob_paths, retain_grep_matches,
+ };
+ use dsh_host_directory_picker_auto::units::u005b::{
+     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
+ };
+ use dsh_host_directory_picker_browse::units::u005c::{
+     AbortSignal as BrowseAbortSignal, BrowseDirectoryPicker, BrowseFailure,
+     DirectoryPickerBrowseCapability, DirectoryPickerErrorCode,
+ };
+ use dsh_host_directory_picker_native::units::u008c::{
+     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+@@ -119,82 +127,145 @@ use dsh_interaction_commands::units::u007c::{
+ use dsh_jobs_jobs_local::units::u039c::{
+     ControllerRegistration as JobControllerRegistration, JobHooks, JobOutcome, JobOutcomeStatus,
+     JobSpec as LocalJobSpec, JobToolCall, SessionId as JobSessionId,
+ };
+ use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_session_session_persistence::{
+     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+ };
+ use dsh_session_session_persistence_jsonl::JsonlCompression;
+ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
+ use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+ use dsh_util_native_command::units::u082c::NativeCommandSignal;
+ use dsh_workspace_workspace::units::u036b::{
+     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
+     SessionHeader as WorkspaceSessionHeader, SessionId as WorkspaceSessionId, WorkspaceDomainState,
+     WorkspaceError, WorkspacePersistence, WorkspaceRecord, WorkspaceRegistry,
+     WorkspaceRegistrySnapshot,
+ };
+ use futures::stream::{BoxStream, StreamExt};
+ use serde::Serialize;
+ use serde::de::DeserializeOwned;
+ use serde_json::{Value, json};
+ use tokio::io::AsyncReadExt;
+ use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+ use tokio::time::MissedTickBehavior;
+ use tokio_util::sync::CancellationToken as TokioCancellationToken;
+ 
+ use crate::account_backend::AccountBackend;
++use crate::shortcuts::{
++    BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
++    MAX_SHORTCUT_EDIT_BYTES,
++};
+ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+ 
+ fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
+ }
+ 
+ fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+     let details = match details {
+         Value::Object(details) => details,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(code, message.into(), details)
+ }
+ 
+ fn bad_request(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/bad-request", message)
+ }
+ 
+ fn internal(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/internal", message)
+ }
+ 
++fn plugin_manager_remote_failure(
++    error: dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteFailure,
++) -> RemoteFailure {
++    RemoteFailure::with_details(&error.code, error.message, error.details)
++}
++
++/// Rebuild the oracle service's named argument object from the Typert gateway's
++/// positional invocation vector. Missing trailing optional arguments stay absent;
++/// explicit null remains visible so required-argument validation stays owned by
++/// the plugin-manager namespace rather than this transport adapter.
++fn named_arguments(parameters: &[&str], args: Vec<Value>) -> Value {
++    let mut object = serde_json::Map::new();
++    for (index, value) in args.into_iter().enumerate() {
++        if let Some(name) = parameters.get(index) {
++            object.insert((*name).to_owned(), value);
++        }
++    }
++    Value::Object(object)
++}
++
++fn inventory_fiber_phase(
++    phase: Option<ManagerFiberPhase>,
++) -> Option<dsh_host_plugin_inventory::units::u008c::PluginFiberPhase> {
++    use dsh_host_plugin_inventory::units::u008c::PluginFiberPhase as InventoryPhase;
++    match phase {
++        Some(ManagerFiberPhase::Pending) => Some(InventoryPhase::Pending),
++        Some(ManagerFiberPhase::Loading) => Some(InventoryPhase::Loading),
++        Some(ManagerFiberPhase::Active) => Some(InventoryPhase::Active),
++        Some(ManagerFiberPhase::Failed) => Some(InventoryPhase::Failed),
++        Some(ManagerFiberPhase::Unloading) => Some(InventoryPhase::Unloading),
++        None => None,
++    }
++}
++
++/// Create the browser backend's persistent management profile. This is the web
++/// Host's real plugin-management root, not a fixture: when no profile exists the
++/// backend mints an empty manifest and every inventory/update decision derives
++/// from subsequent writes through the manager itself.
++fn open_web_plugin_manager(state_root: &Path) -> Result<Arc<PluginManager>, String> {
++    let profile_dir = state_root.join("plugin-profile");
++    let install_root = state_root.join("plugin-install");
++    let install_anchor = install_root.join("package.json");
++    std::fs::create_dir_all(&profile_dir).map_err(|error| error.to_string())?;
++    std::fs::create_dir_all(&install_root).map_err(|error| error.to_string())?;
++    let manifest = profile_dir.join("package.json");
++    if !manifest.exists() {
++        std::fs::write(&manifest, "{}\n").map_err(|error| error.to_string())?;
++    }
++    if !install_anchor.exists() {
++        std::fs::write(&install_anchor, "{}\n").map_err(|error| error.to_string())?;
++    }
++    let catalog = RustOfficialCatalog;
++    let mut config = PluginManagerConfig::new("web", profile_dir, install_anchor);
++    config.optional_bundles = catalog.optional_bundles();
++    config.protected_plugins = catalog.protected_plugins();
++    config.official_catalog = catalog.entries();
++    Ok(Arc::new(PluginManager::new(config)))
++}
++
+ /// Convert one `u003` command-plane wire failure into the gateway failure
+ /// shape. Both are field-for-field ports of the same oracle RemoteError
+ /// contract; a non-object details value normalizes to the empty object exactly
+ /// as the gateway's own input normalization does.
+ fn serving_failure(
+     error: dsh_api_session_controller::units::u003::wire::RemoteFailure,
+ ) -> RemoteFailure {
+     let details = match error.details {
+         Value::Object(map) => map,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(&error.code, error.message, details)
+ }
+ 
+ fn settings_controller_failure(error: settings_controller::RemoteFailure) -> RemoteFailure {
+     let details = match error.details {
+         Value::Object(map) => map,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(&error.code, error.message, details)
+ }
+ 
+ fn settings_controller_result<T: Serialize>(
+     result: Result<T, settings_controller::RemoteFailure>,
+ ) -> Result<Value, RemoteFailure> {
+     result
+         .map_err(settings_controller_failure)
+         .and_then(|value| encode(value))
+ }
+ 
+@@ -695,60 +766,79 @@ fn register_stream(
+ fn decode<T: DeserializeOwned>(
+     args: &[Value],
+     index: usize,
+     what: &str,
+ ) -> Result<T, RemoteFailure> {
+     let value = args
+         .get(index)
+         .cloned()
+         .ok_or_else(|| bad_request(format!("missing {what}")))?;
+     serde_json::from_value(value).map_err(|error| bad_request(format!("invalid {what}: {error}")))
+ }
+ 
+ fn decode_optional<T: DeserializeOwned>(
+     args: &[Value],
+     index: usize,
+     what: &str,
+ ) -> Result<Option<T>, RemoteFailure> {
+     match args.get(index) {
+         None | Some(Value::Null) => Ok(None),
+         Some(value) => serde_json::from_value(value.clone())
+             .map(Some)
+             .map_err(|error| bad_request(format!("invalid {what}: {error}"))),
+     }
+ }
+ 
+ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
+     serde_json::to_value(value)
+         .map_err(|error| internal(format!("result serialization failed: {error}")))
+ }
+ 
++/// Measure one already-decoded JSON payload without retaining a serialized
++/// copy; ingress budgets reject the value before domain structures grow.
++fn json_wire_len(value: &Value) -> usize {
++    struct Len(usize);
++    impl std::io::Write for Len {
++        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
++            self.0 = self.0.saturating_add(bytes.len());
++            Ok(bytes.len())
++        }
++        fn flush(&mut self) -> std::io::Result<()> {
++            Ok(())
++        }
++    }
++    let mut len = Len(0);
++    serde_json::to_writer(&mut len, value)
++        .map(|()| len.0)
++        .unwrap_or(usize::MAX)
++}
++
+ const SETTINGS_DOCUMENT_MAX_BYTES: usize = 1024 * 1024;
+ const SETTINGS_RETIRED_REVISION_LIMIT: usize = 1024;
+ const SETTINGS_WATCH_INTERVAL: Duration = Duration::from_millis(100);
+ 
+ /// RAII owner for the settings document observer. The task is aborted when the
+ /// last backend clone releases this owner; it never keeps the backend alive.
+ struct SettingsFileWatch {
+     task: tokio::task::JoinHandle<()>,
+ }
+ 
+ impl SettingsFileWatch {
+     fn spawn(
+         file: Arc<PathBuf>,
+         state: Arc<SyncMutex<Value>>,
+         events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+         io: Arc<AsyncMutex<()>>,
+     ) -> Self {
+         let task = tokio::spawn(async move {
+             watch_settings_file(file, state, events, io).await;
+         });
+         Self { task }
+     }
+ }
+ 
+ impl Drop for SettingsFileWatch {
+     fn drop(&mut self) {
+         self.task.abort();
+     }
+ }
+ 
+@@ -954,61 +1044,61 @@ async fn watch_settings_file(
+     let mut retired = BTreeMap::new();
+     let mut last_error = None;
+     loop {
+         interval.tick().await;
+         let _serialized = io.lock().await;
+         let bytes = match read_settings_document_bytes(&file).await {
+             Ok(bytes) => bytes,
+             Err(error) => {
+                 warn_settings_reload_once(&mut last_error, error);
+                 continue;
+             }
+         };
+         if observed.as_ref() == Some(&bytes) {
+             continue;
+         }
+         observed = Some(bytes.clone());
+         let incoming = match parse_external_settings_document(bytes.as_deref()) {
+             Ok(incoming) => incoming,
+             Err(error) => {
+                 warn_settings_reload_once(&mut last_error, error);
+                 continue;
+             }
+         };
+         let changes = apply_external_settings_rows(&state, incoming, &mut retired);
+         publish_settings_changes(&events, changes);
+         last_error = None;
+     }
+ }
+ 
+ impl SettingsBackend {
+-    async fn open(state_root: &Path) -> Result<Self, String> {
++    pub(crate) async fn open(state_root: &Path) -> Result<Self, String> {
+         let file = state_root.join("settings.json");
+         let mut rows = match read_settings_document_bytes(&file).await? {
+             Some(bytes) => serde_json::from_slice::<Value>(&bytes)
+                 .map_err(|error| format!("invalid settings store: {error}"))?,
+             None => json!({}),
+         };
+         if !rows.is_object() {
+             return Err("invalid settings store: root must be an object".into());
+         }
+         for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+             rows.as_object_mut()
+                 .expect("settings object")
+                 .entry(ns.clone())
+                 .or_insert_with(|| json!({"value": value, "revision": 0}));
+         }
+         let file = Arc::new(file);
+         let state = Arc::new(SyncMutex::new(rows));
+         let events = Arc::new(SyncMutex::new(None));
+         let io = Arc::new(AsyncMutex::new(()));
+         let watch = Arc::new(SettingsFileWatch::spawn(
+             file.clone(),
+             state.clone(),
+             events.clone(),
+             io.clone(),
+         ));
+         let backend = Self {
+             file,
+             state,
+             events,
+             io,
+@@ -1497,69 +1587,73 @@ impl ProjectionSession for BackendProjectionSession {
+     fn events_since(&self, from: u64) -> Vec<ProjectionEvent> {
+         self.events
+             .iter()
+             .skip(from as usize)
+             .map(projection_event)
+             .collect()
+     }
+ }
+ 
+ enum ComposedDirectoryPicker {
+     Native(Arc<DirectoryPickerNativeCapability>),
+     Browse(DirectoryPickerBrowseCapability),
+ }
+ 
+ impl ComposedDirectoryPicker {
+     fn kind(&self) -> &'static str {
+         match self {
+             Self::Native(_) => "native",
+             Self::Browse(_) => "browse",
+         }
+     }
+ }
+ 
+ /// Explicit backend-composition choices that the oracle exposes as Workspace
+ /// controller and directory-picker configuration.
+ pub struct BrowserBackendOptions {
+     pub documents_directory: Option<String>,
+     pub documents_lookup_timeout: Duration,
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
++    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
++    /// set this false and inject the booted profile's manager instead.
++    pub compose_plugin_manager: bool,
+ }
+ 
+ impl Default for BrowserBackendOptions {
+     fn default() -> Self {
+         Self {
+             documents_directory: None,
+             documents_lookup_timeout: Duration::from_secs(10),
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
++            compose_plugin_manager: true,
+         }
+     }
+ }
+ 
+ /// Oracle legacy-tooling composition for the command plane.
+ ///
+ /// In the TypeScript oracle the builtin tools activate as Cordis plugins
+ /// against the live runtime. In the hybrid composition they execute inside
+ /// the isolated Node compatibility worker; `entries` activate in order
+ /// (service providers before consumers, exactly like the oracle tree) and
+ /// their `ctx.tools.register` calls mirror into the command plane's native
+ /// registry. `payload_root` is a materialized legacy payload directory
+ /// containing `node_modules` (see `apps/dsh/src/assets/
+ /// legacy-payload-materializer.mjs`).
+ #[derive(Debug, Clone)]
+ pub struct LegacyToolingConfig {
+     pub payload_root: PathBuf,
+     pub entries: Vec<LegacyToolingEntry>,
+ }
+ 
+ #[derive(Debug, Clone)]
+ pub struct LegacyToolingEntry {
+     pub id: String,
+     pub specifier: String,
+     pub config: Value,
+ }
+ 
+ fn bridged_tokio_cancellation(
+     signal: &dsh_api_gateway::units::u001::types::CancelToken,
+ ) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+@@ -2665,77 +2759,82 @@ impl LookupProvider for CommandsAgentLookupProvider {
+         self.backend.resolve_command_agent(agent_id).await?;
+         Ok(Some(identity))
+     }
+ }
+ 
+ pub struct BrowserBackend {
+     workspace: WorkspaceRegistry,
+     persistence: JsonlSessionPersistence,
+     runtime: SessionPersistenceRuntime,
+     catalog: Arc<MemorySessionCatalog>,
+     session_cwds: TerminalSessionCwdMap,
+     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+     session_events: broadcast::Sender<(String, SessionWireEvent)>,
+     control_events: broadcast::Sender<SessionControlFrame>,
+     workspace_mutations: Mutex<()>,
+     directory_picker: ComposedDirectoryPicker,
+     documents_directory: Option<String>,
+     documents_lookup_timeout: Duration,
+     projections: Arc<SessionProjectionRuntime>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+     next_projection_token: AtomicU64,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+     /// surface. Command plugins register into this one runtime as their
+     /// migration units land; the endpoint reads the live registry, so the
+     /// catalog is never a second handwritten copy.
+     command_runtime: Arc<CommandRuntime>,
++    /// Late-bound profile manager. One Arc cell only; inventory is read live on
++    /// every Remote call, never cached into a second growing authority.
++    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+     agent_host: LiveAgentHost,
+     _command_registrations: Vec<InteractionCommandRegistration>,
+     host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+     default_model: AgentModelSelection,
+     session_event_objects: SyncMutex<HashMap<String, u64>>,
+     account: AccountBackend,
+     settings: SettingsBackend,
++    shortcuts: BrowserShortcutsBackend,
+     credentials: CredentialsBackend,
+     home: String,
+     cwd: String,
+     _builtin_tool_registrations: Vec<ToolRegistration>,
+     _jobs_service: Arc<JobsService>,
+     _jobs_controller: JobControllerRegistration,
+     file_uploads: Arc<dsh_client_file_upload::units::u167a::host::FileUploads>,
+     upload_agents: Arc<UploadLiveAgents>,
+     session_agents: Arc<ApiSessionAgentController>,
+     _legacy_runtime: Option<LegacyToolingRuntime>,
++    _title_plane: crate::title_plane::TitlePlane,
+ }
+ 
+ fn truncate_code_points(text: &str, limit: usize) -> String {
+     text.chars().take(limit).collect()
+ }
+ 
+ fn event_content_text(data: &Value) -> String {
+     data.get("content")
+         .or_else(|| {
+             data.get("message")
+                 .and_then(|message| message.get("content"))
+         })
+         .and_then(Value::as_array)
+         .into_iter()
+         .flatten()
+         .filter_map(|part| {
+             (part.get("type").and_then(Value::as_str) == Some("text"))
+                 .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+         })
+         .collect::<Vec<_>>()
+         .join("\n")
+ }
+ 
+ fn search_snippet(text: &str, needle: &str) -> Option<String> {
+     let folded = text.to_lowercase();
+     let index = folded.find(needle)?;
+     let byte_index = folded[..index].chars().count();
+     let before = byte_index.saturating_sub(80);
+     let snippet = text
+         .chars()
+@@ -3010,236 +3109,306 @@ impl BrowserBackend {
+                 .expect("terminal session cwd map poisoned");
+             for header in &stored {
+                 if let Some(cwd) = &header.cwd {
+                     cwds.insert(header.id.as_str().to_owned(), cwd.clone());
+                 }
+             }
+         }
+         let catalog = Arc::new(MemorySessionCatalog::new(stored));
+         let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
+             .map_err(|error| error.to_string())?;
+         let workspace_persistence = Arc::new(FileWorkspacePersistence {
+             root: workspace_root,
+         });
+         let workspace = WorkspaceRegistry::from_snapshot_with_persistence(
+             catalog.clone() as Arc<dyn SessionCatalog>,
+             snapshot,
+             workspace_persistence,
+         );
+         workspace.start().await.map_err(|error| error.to_string())?;
+         let (workspace_events, _) = broadcast::channel(256);
+         let (session_events, _) = broadcast::channel(1024);
+         let (control_events, _) = broadcast::channel(256);
+         let account = AccountBackend::open(state_root).await?;
+         let projections = SessionProjectionRuntime::new();
+         projections
+             .register_ready_units()
+             .map_err(|error| format!("projection unit registration failed: {error}"))?;
+         projections
+             .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+             .map_err(|error| format!("continuation projection registration failed: {error}"))?;
++        projections
++            .register_projection(Arc::new(crate::command_plane::ModelSelectionProjectionUnit))
++            .map_err(|error| format!("modelSelection projection registration failed: {error}"))?;
+         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
+             Arc::new(SyncMutex::new(HashMap::new()));
+         {
+             let control_sender = control_events.clone();
+             let ids = Arc::clone(&projection_session_ids);
+             projections
+                 .registry()
+                 .on_event_change(Box::new(move |token, changes, seq| {
+                     let session_id = ids.lock().expect("poisoned").get(&token).cloned();
+                     let Some(session_id) = session_id else {
+                         return;
+                     };
+                     // A lagging or absent receiver drops the frame here; the
+                     // control stream's next baseline realigns it, matching the
+                     // follow streams' lagged-frame policy.
+                     let _ = control_sender.send(SessionControlFrame::Projection {
+                         session_id: session_id.into(),
+                         seq,
+                         changes: changes
+                             .iter()
+                             .map(|(key, value)| SessionProjectionChangeValue {
+                                 key: key.clone(),
+                                 val: value.clone(),
+                             })
+                             .collect(),
+                     });
+                 }));
+         }
+         let home = std::env::var_os("HOME")
+             .map(PathBuf::from)
+             .unwrap_or_else(std::env::temp_dir)
+             .display()
+             .to_string();
+         let cwd = std::env::current_dir()
+             .map(|path| path.display().to_string())
+             .unwrap_or_else(|_| "/".to_owned());
+         let settings = SettingsBackend::open(state_root).await?;
++        let shortcuts = BrowserShortcutsBackend::new(settings.clone());
+         let credentials = CredentialsBackend::open(state_root).await?;
+         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+         let terminals = TerminalController::new(
+             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+             TerminalControllerConfig::default(),
+         );
+         let directory_picker = match options.directory_picker {
+             DirectoryPickerBackendKind::Native => {
+                 ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+             }
+             DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+                 BrowseDirectoryPicker::default().browse_capability(),
+             ),
+         };
+         let default_model = AgentModelSelection {
+             provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+                 .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+             model: std::env::var("DSH_BROWSER_MODEL")
+                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+         };
+         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+             credentials.provider.clone(),
+         ));
+         let attachments = crate::command_plane::open_attachment_store(state_root);
+         let tool_registry = Arc::new(ToolRegistry::new());
+         let jobs_service = Arc::new(
+             JobsService::new(Default::default(), Some(Arc::new(runtime.agents())), None)
+                 .map_err(|error| error.message)?,
+         );
+         jobs_service.bind_agents();
+         let jobs_controller = jobs_service.registry().attach_controller(None, "tool-jobs");
+         let bash_registration =
+             register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+         let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+             &tool_registry,
+             jobs_service.clone(),
+             dsh_jobs_tool_jobs::units::u037b::Config::default().resolve(),
+         )?;
+         let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+         let legacy_runtime = match &options.legacy_tools {
+             Some(tooling) => {
+                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+             }
+             None => None,
+         };
++        // The session-title plane composes over the same live-agent registry
++        // the persistence runtime hands to the session host, so titles
++        // generate and stream for every agent the composition activates.
++        let title_plane = crate::title_plane::install_title_plane(
++            projections.as_ref(),
++            runtime.agents(),
++            api_key_resolver.clone(),
++        )?;
++        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
++            title_plane.service(),
++            runtime.agents(),
++        ));
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
+             projections.clone(),
+             settings.clone(),
+             api_key_resolver.clone(),
+             attachments,
+             runtime.clone(),
+             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+                 tool_registry,
+                 api_key_resolver,
+             ),
+             crate::command_plane::ComposedModelRoute {
+                 provider: default_model.provider.clone(),
+                 model: default_model.model.clone(),
+             },
+             cwd.clone(),
++            Some(titles),
+         );
+         runtime.install_projection_runtime(projections.clone());
+         let composition =
+             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+                 services,
+             );
+         // The fork-query and upload facades late-bind exactly this one host;
+         // composition is fully assembled before any command can execute.
+         let _ = shared.host.set(composition.host.clone());
+         let agent_host = composition.host.clone();
+         let command_port = composition.command_port.clone();
+         let command_runtime = Arc::new(CommandRuntime::new());
+         let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+             agent_host.clone(),
+         )?);
+         let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+             &command_runtime,
+             command_context,
+         )?;
++        let plugin_manager = if options.compose_plugin_manager {
++            Some(open_web_plugin_manager(state_root)?)
++        } else {
++            None
++        };
+         let backend = Arc::new(Self {
+             workspace,
+             persistence,
+             runtime,
+             catalog,
+             session_cwds,
+             terminals,
+             workspace_events,
+             session_events,
+             control_events,
+             workspace_mutations: Mutex::new(()),
+             directory_picker,
+             documents_directory: options.documents_directory,
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             projections,
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+             next_projection_token: AtomicU64::new(1),
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
++            plugin_manager: SyncMutex::new(plugin_manager),
+             agent_host,
+             command_runtime,
+             _command_registrations: command_registrations,
+             host_event_broker: Arc::new(SyncMutex::new(None)),
+             default_model,
+             session_event_objects: SyncMutex::new(HashMap::new()),
+             account,
+             settings,
++            shortcuts,
+             credentials,
+             home,
+             cwd,
+             _builtin_tool_registrations: {
+                 let mut registrations = vec![bash_registration];
+                 registrations.extend(job_tool_registrations);
+                 registrations.extend(file_registrations);
+                 registrations
+             },
+             _jobs_service: jobs_service,
+             _jobs_controller: jobs_controller,
+             file_uploads: shared.uploads.clone(),
+             upload_agents: shared.upload_agents.clone(),
+             session_agents: composition.agents.clone(),
+             _legacy_runtime: legacy_runtime,
++            _title_plane: title_plane,
+         });
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+         backend.install_session_status_events();
+         Ok(backend)
+     }
+ 
+     /// Install the production Session command-plane serving adapter. When a
+     /// full command plane is present it owns the oracle command semantics;
+     /// otherwise this backend still executes prompt and cancel through the
+     /// directly composed live agent host while fork, attachment, and queued
+     /// update operations fail loudly rather than fabricating those writes.
+     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+         *self.command_serving.lock().expect("poisoned") = Some(serving);
+     }
+ 
++    /// Bind the authoritative profile plugin manager before dispatcher
++    /// composition. Replacing the cell is bounded to one Arc and is intended for
++    /// the desktop Host, whose booted Cordis profile owns the real manager.
++    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
++        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
++    }
++
++    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
++        self.plugin_manager.lock().expect("poisoned").clone()
++    }
++
++    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
++    /// rows on every call. No inventory cache is retained by this backend.
++    async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
++        let manager = self.plugin_manager().ok_or_else(|| {
++            failure(
++                "plugin-inventory/unavailable",
++                "plugin inventory is unavailable",
++            )
++        })?;
++        let entries = manager
++            .inventory_entries()
++            .into_iter()
++            .map(
++                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
++                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
++                        row.entry_id,
++                    ),
++                    module_name: row.module_name,
++                    meta: row.meta,
++                    enabled: row.enabled,
++                    fiber_phase: inventory_fiber_phase(row.fiber_phase),
++                    diagnostic: row.diagnostic,
++                },
++            )
++            .collect();
++        encode(
++            dsh_host_plugin_inventory::units::u008c::PluginInventorySnapshot {
++                management_available: Some(true),
++                entries,
++                agent_presets: None,
++            },
++        )
++    }
++
+     /// Forward committed settings revisions through the Host's Remote event owner.
+     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+         self.settings.set_event_broker(broker);
+     }
+ 
+     /// Forward live Session status edges through the Host's Remote event owner.
+     pub fn install_session_event_broker(&self, broker: RemoteEventBroker) {
+         *self
+             .host_event_broker
+             .lock()
+             .expect("host event broker lock poisoned") = Some(broker);
+     }
+ 
+     /// Mirror the oracle Host's `agent/status` edge into the public
+     /// `api-session/status` notification. Agent status is authoritative; this
+     /// adapter deliberately does not infer running state from journal events.
+     fn install_session_status_events(&self) {
+         let brokers = self.host_event_broker.clone();
+         observe_agent_running_status(
+             &self.agent_host.live_registry(),
+             move |session_id, running| {
+                 let broker = brokers
+                     .lock()
+                     .expect("host event broker lock poisoned")
+                     .clone();
+                 if let Some(broker) = broker {
+                     broker.publish_notification(
+                         "api-session/status",
+                         vec![json!(session_id.as_str()), json!(running)],
+                     );
+@@ -3568,92 +3737,116 @@ impl BrowserBackend {
+     async fn session_control_stream(
+         &self,
+     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+         let mut receiver = self.control_events.subscribe();
+         let mut blocks = std::collections::BTreeMap::new();
+         for session in self.runtime.sessions().list() {
+             let session_id = session.id().as_str().to_owned();
+             let facade =
+                 self.projection_facade(&session_id, &session.header(), Arc::new(session.events()));
+             let baseline = self.projection_baseline(&facade);
+             blocks.insert(session_id.into(), baseline);
+         }
+         Ok(stream! {
+             yield Ok(Some(serde_json::to_value(SessionControlFrame::Baseline {
+                 value: SessionControlBaseline { projections: blocks },
+             }).unwrap_or(Value::Null)));
+             loop {
+                 match receiver.recv().await {
+                     Ok(frame) => yield Ok(Some(serde_json::to_value(frame).unwrap_or(Value::Null))),
+                     Err(broadcast::error::RecvError::Lagged(_)) => {
+                         yield Err(failure("gateway/internal", "session control stream lagged"));
+                         break;
+                     }
+                     Err(broadcast::error::RecvError::Closed) => break,
+                 }
+             }
+         }
+         .boxed())
+     }
+ 
++    /// Project the Session's committed working directory into the terminal
++    /// runtime's synchronous handoff map immediately before environment or
++    /// spawn resolution. Null projection state means the deployment fallback,
++    /// exactly as `workingDirectory.get` applies `defaultDirectory`.
++    async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
++        let (header, events) = self.read_session(session).await?;
++        let facade = self.projection_facade(session, &header, Arc::new(events));
++        let cwd = self
++            .projections
++            .registry()
++            .state_of("workingDirectory", &facade)
++            .as_ref()
++            .and_then(Value::as_str)
++            .map(str::to_owned)
++            .unwrap_or_else(|| self.cwd.clone());
++        self.session_cwds
++            .lock()
++            .expect("terminal session cwd map poisoned")
++            .insert(session.to_owned(), cwd);
++        Ok(())
++    }
++
+     async fn terminal_environment(
+         &self,
+         session: String,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
++        self.refresh_terminal_working_directory(&session).await?;
+         self.terminals
+             .environment(&session, &cancellation.token)
+             .map_err(terminal_failure)
+             .and_then(encode)
+     }
+ 
+     async fn terminal_shells(
+         &self,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
+         self.terminals
+             .shells(&cancellation.token)
+             .await
+             .map_err(terminal_failure)
+             .and_then(encode)
+     }
+ 
+     async fn terminal_list(&self, session: String) -> Result<Value, RemoteFailure> {
+         encode(self.terminals.list(&session))
+     }
+ 
+     async fn terminal_create(
+         &self,
+         session: String,
+         request: TerminalCreateRequest,
+         cancellation: ScopedTerminalCancellation,
+     ) -> Result<Value, RemoteFailure> {
++        self.refresh_terminal_working_directory(&session).await?;
+         self.terminals
+             .create(&session, request, &cancellation.token)
+             .await
+             .map_err(terminal_failure)
+             .and_then(encode)
+     }
+ 
+     async fn terminal_rename(
+         &self,
+         session: String,
+         id: String,
+         title: String,
+     ) -> Result<Value, RemoteFailure> {
+         self.terminals
+             .rename(&session, &id, &title)
+             .map_err(terminal_failure)?;
+         encode(Value::Null)
+     }
+ 
+     async fn terminal_close(&self, session: String, id: String) -> Result<Value, RemoteFailure> {
+         self.terminals
+             .close(&session, &id)
+             .await
+             .map_err(terminal_failure)?;
+         encode(Value::Null)
+     }
+ 
+     fn terminal_watch_stream(
+         &self,
+         session: String,
+@@ -5117,90 +5310,151 @@ impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+         Ok(LlmResolvedModel {
+             reasoning,
+             input_modalities: resolved.input_modalities.map(|modalities| {
+                 modalities
+                     .into_iter()
+                     .map(|modality| modality.as_str().to_owned())
+                     .collect()
+             }),
+         })
+     }
+ }
+ 
+ pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String>
+ {
+     compose_dispatcher_for_host("127.0.0.1", false).await
+ }
+ 
+ /// Compose the product backend with the same boot-stable directory-picker
+ /// decision the oracle's adaptive plugin makes.
+ pub async fn compose_dispatcher_for_host(
+     bind_host: &str,
+     allows_remote_authorities: bool,
+ ) -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String> {
+     let environment = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+     let facts = sample_host_facts(
+         bind_host,
+         allows_remote_authorities,
+         environment,
+         environment,
+     );
++    let state_root = state_root();
+     let backend = BrowserBackend::open_with_options(
+-        &state_root(),
++        &state_root,
+         BrowserBackendOptions {
+             directory_picker: resolve_directory_picker_backend(&facts),
+             ..BrowserBackendOptions::default()
+         },
+     )
+     .await?;
+     Ok((compose_dispatcher_with_backend(backend.clone()), backend))
+ }
+ 
+ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+     compose_dispatcher_with_backend_and_llm(backend, None, None)
+ }
+ 
+ pub fn compose_dispatcher_with_backend_and_llm(
+     backend: Arc<BrowserBackend>,
+     llm: Option<Arc<LlmRuntime>>,
+     default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+ ) -> TypertGatewayDispatcher {
+     let mut dispatcher = TypertGatewayDispatcher::new();
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         Arc::new(backend.settings.clone());
+     let credential_provider: Arc<dyn settings_controller::CredentialProviderPort> =
+         Arc::new(backend.credentials.clone());
+     let controller = Arc::new(SettingsController::new(Arc::new(StaticServiceLocator {
+         settings: Some(settings_provider),
+         credentials: Some(credential_provider),
+     })));
+ 
++    // Oracle plugin management surface. Registration is conditional because an
++    // oracle profile without pluginManager has no Remote surface at all; when
++    // composed, every method is backed by the same live manager rather than a
++    // browser-specific fixture. The dispatcher inventory itself is bounded by
++    // this fixed 15-method oracle namespace.
++    if backend.plugin_manager().is_some() {
++        const PLUGIN_MANAGER_SIGNATURES: [(&str, &[&str]); 15] = [
++            ("readBundleDetail", &["name", "language", "options"]),
++            ("listVersionExemptions", &[]),
++            (
++                "setVersionExemption",
++                &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
++            ),
++            ("listPlugins", &[]),
++            ("listBundles", &[]),
++            ("registries", &[]),
++            ("inspect", &["spec", "options"]),
++            ("listVersions", &["name", "options"]),
++            ("updateBundle", &["name", "version", "options"]),
++            ("setPluginEnabled", &["id", "enabled"]),
++            ("setBundleEnabled", &["name", "enabled"]),
++            ("installBundle", &["spec", "options"]),
++            ("waitForInstall", &["requestId"]),
++            ("cancelInstall", &["requestId"]),
++            ("removeBundle", &["name"]),
++        ];
++        for (method, parameters) in PLUGIN_MANAGER_SIGNATURES {
++            let backend = backend.clone();
++            register_unary(
++                &mut dispatcher,
++                "pluginManager",
++                method,
++                parameters.to_vec(),
++                Arc::new(move |args, _invocation| {
++                    let backend = backend.clone();
++                    Box::pin(async move {
++                        let manager = backend.plugin_manager().ok_or_else(|| {
++                            failure(
++                                "plugin-manager/unavailable",
++                                "plugin management is unavailable",
++                            )
++                        })?;
++                        let args = named_arguments(parameters, args);
++                        PluginManagerRemoteNamespace::new(manager)
++                            .invoke(method, args)
++                            .await
++                            .map_err(plugin_manager_remote_failure)
++                    })
++                }),
++            );
++        }
++        register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
++            let backend = backend.clone();
++            Arc::new(move |_args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move { backend.plugin_inventory_list().await })
++            })
++        });
++    }
++
+     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
+         let backend = backend.clone();
+         Arc::new(move |_args, invocation| {
+             let backend = backend.clone();
+             Box::pin(async move {
+                 backend
+                     .workspace_initialize_default(invocation.signal.clone())
+                     .await
+             })
+         })
+     });
+     register_unary(&mut dispatcher, "workspace", "state", vec![], {
+         let backend = backend.clone();
+         Arc::new(move |_args, _invocation| {
+             let backend = backend.clone();
+             Box::pin(async move { backend.workspace_state().await })
+         })
+     });
+     register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
+         let backend = backend.clone();
+         Arc::new(move |args, _invocation| {
+             let backend = backend.clone();
+             Box::pin(async move {
+                 let request = decode(&args, 0, "workspace/create request")?;
+                 backend.workspace_create(request).await
+             })
+         })
+     });
+     register_unary(&mut dispatcher, "workspace", "rename", vec!["request"], {
+         let backend = backend.clone();
+@@ -5633,60 +5887,109 @@ pub fn compose_dispatcher_with_backend_and_llm(
+                     let ns = decode(&args, 0, "settings namespace")?;
+                     let ops = decode(&args, 1, "settings operations")?;
+                     let expected_revision =
+                         decode_optional(&args, 2, "settings expected revision")?;
+                     settings_controller_result(controller.mutate(ns, ops, expected_revision).await)
+                 })
+             })
+         },
+     );
+     register_unary_cancellable(
+         &mut dispatcher,
+         "settings",
+         "openSettingsDocument",
+         vec![],
+         {
+             let controller = controller.clone();
+             Arc::new(move |_args, invocation| {
+                 let controller = controller.clone();
+                 Box::pin(async move {
+                     let cancellation = settings_cancellation(&invocation.signal);
+                     settings_controller_result(
+                         controller
+                             .open_settings_document(cancellation.token.clone())
+                             .await,
+                     )
+                 })
+             })
+         },
+     );
+ 
++    register_unary(
++        &mut dispatcher,
++        "shortcuts",
++        "get",
++        vec!["definitions", "platform"],
++        {
++            let backend = backend.clone();
++            Arc::new(move |args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    let definitions_value: Value = decode(&args, 0, "shortcut catalog")?;
++                    if json_wire_len(&definitions_value) > MAX_SHORTCUT_DEFINITIONS_BYTES
++                        || definitions_value
++                            .as_array()
++                            .is_some_and(|definitions| definitions.len() > MAX_SHORTCUT_DEFINITIONS)
++                    {
++                        return Err(bad_request("shortcut catalog exceeds the browser budget"));
++                    }
++                    let definitions =
++                        parse_shortcut_definitions(&definitions_value).map_err(bad_request)?;
++                    let platform: ShortcutPlatform = decode(&args, 1, "shortcut platform")?;
++                    encode(backend.shortcuts.get(definitions, platform).await)
++                })
++            })
++        },
++    );
++    register_unary(
++        &mut dispatcher,
++        "shortcuts",
++        "edit",
++        vec!["edit", "revision", "platform"],
++        {
++            let backend = backend.clone();
++            Arc::new(move |args, _invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    let edit_value: Value = decode(&args, 0, "shortcut edit")?;
++                    if json_wire_len(&edit_value) > MAX_SHORTCUT_EDIT_BYTES {
++                        return Err(bad_request("shortcut edit exceeds the browser budget"));
++                    }
++                    let edit = parse_shortcut_edit(&edit_value).map_err(bad_request)?;
++                    let revision: String = decode(&args, 1, "shortcut revision")?;
++                    let platform: ShortcutPlatform = decode(&args, 2, "shortcut platform")?;
++                    encode(backend.shortcuts.edit(edit, revision, platform).await)
++                })
++            })
++        },
++    );
++
+     register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
+         let controller = controller.clone();
+         Arc::new(move |args, _invocation| {
+             let controller = controller.clone();
+             Box::pin(async move {
+                 let refs = decode(&args, 0, "credential references")?;
+                 settings_controller_result(controller.credentials_controller().describe(refs).await)
+             })
+         })
+     });
+     register_unary(
+         &mut dispatcher,
+         "credentials",
+         "set",
+         vec!["ref", "value"],
+         {
+             let controller = controller.clone();
+             Arc::new(move |args, _invocation| {
+                 let controller = controller.clone();
+                 Box::pin(async move {
+                     let reference = decode(&args, 0, "credential reference")?;
+                     let value = decode(&args, 1, "credential value")?;
+                     controller
+                         .credentials_controller()
+                         .set(reference, value)
+                         .await
+                         .map(|()| json!({}))
+                         .map_err(settings_controller_failure)
+                 })
+             })
+@@ -6289,60 +6592,202 @@ mod tests {
+                     kinds.contains(&"tool/call"),
+                     "missing tool/call in {kinds:?}"
+                 );
+                 assert!(
+                     kinds.contains(&"tool/result"),
+                     "missing tool/result in {kinds:?}"
+                 );
+                 let result = events
+                     .iter()
+                     .find(|event| event.kind == "tool/result")
+                     .expect("tool result");
+                 let rendered = serde_json::to_string(&result.data).expect("result json");
+                 assert!(
+                     rendered.contains("vm4-tool-ok"),
+                     "tool output missing marker: {rendered}"
+                 );
+                 println!(
+                     "durable-tool-events-ok session={session_id} root={} kinds={kinds:?}",
+                     root.display()
+                 );
+                 break;
+             }
+             if std::time::Instant::now() >= deadline {
+                 panic!("turn did not settle; kinds={kinds:?}");
+             }
+             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+         }
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    /// Real-turn projection wiring proof: one NVIDIA NIM turn must commit a
++    /// fallback then a provider-generated `session/title`, publish the exact
++    /// `modelSelection` wire face of the composed route, and accumulate real
++    /// usage in the `tokenUsage` projection.
++    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
++    async fn nvidia_nim_turn_generates_titles_model_selection_and_usage() {
++        assert!(
++            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
++            "NVIDIA_NIM_API_KEY is required"
++        );
++        let (backend, session_id, root) = backend_with_session().await;
++        backend
++            .session_prompt(
++                SessionPromptRequest {
++                    request_id: "request-nim-titles".into(),
++                    session_id: session_id.as_str().into(),
++                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
++                    content: vec![
++                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
++                            text: "Reply with exactly the word pineapple and nothing else.".into(),
++                        },
++                    ],
++                    client_time_zone: None,
++                },
++                None,
++            )
++            .await
++            .expect("prompt accepted");
++
++        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
++        let projection_value = |backend: &BrowserBackend, key: &str| {
++            let facade = backend
++                .projections
++                .facade_of(&CoreSessionId::from(session_id.clone()))?;
++            let mut keys = std::collections::HashSet::new();
++            keys.insert(key.to_owned());
++            let snapshot = backend
++                .projections
++                .registry()
++                .snapshot(facade.as_ref(), Some(&keys));
++            snapshot.values.get(key).cloned()
++        };
++        let mut provider_title = None;
++        let mut fallback_title = None;
++        loop {
++            let (_header, events) = backend
++                .read_session(&session_id)
++                .await
++                .expect("read session");
++            let kinds = events
++                .iter()
++                .map(|event| event.kind.as_str())
++                .collect::<Vec<_>>();
++            for event in &events {
++                if event.kind == "session/title" {
++                    match event
++                        .data
++                        .get("source")
++                        .and_then(|s| s.get("kind"))
++                        .and_then(Value::as_str)
++                    {
++                        Some("fallback") => {
++                            fallback_title = event
++                                .data
++                                .get("title")
++                                .and_then(Value::as_str)
++                                .map(str::to_owned)
++                        }
++                        Some("provider") => {
++                            provider_title = event
++                                .data
++                                .get("title")
++                                .and_then(Value::as_str)
++                                .map(str::to_owned)
++                        }
++                        _ => {}
++                    }
++                }
++            }
++            if kinds.contains(&"turn/end") && provider_title.is_some() {
++                break;
++            }
++            if std::time::Instant::now() >= deadline {
++                panic!(
++                    "turn or provider title did not settle; kinds={kinds:?} fallback={fallback_title:?} provider={provider_title:?}"
++                );
++            }
++            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
++        }
++
++        // Fallback landed first with the oracle word cap, then the provider
++        // revision superseded it.
++        let fallback = fallback_title.expect("fallback title committed");
++        assert!(!fallback.is_empty());
++        assert!(
++            fallback.split_whitespace().count() <= 5,
++            "fallback cap: {fallback}"
++        );
++        let provider = provider_title.expect("provider title committed");
++        assert!(!provider.is_empty());
++
++        // The `title` projection publishes the latest generated title.
++        let projected = projection_value(&backend, "title").expect("title projection value");
++        assert_eq!(projected, json!(provider));
++
++        // The `modelSelection` projection publishes the exact wire face of the
++        // composed route: `lastUsed` retires into the request header and
++        // `next` carries the effective selection.
++        let selection =
++            projection_value(&backend, "modelSelection").expect("modelSelection projection value");
++        assert_eq!(selection["next"]["provider"], json!("nvidia-nim"));
++        assert!(
++            selection["next"]["model"]
++                .as_str()
++                .is_some_and(|model| !model.is_empty()),
++            "modelSelection next model: {selection}"
++        );
++        assert_eq!(selection["lastUsed"]["model"], selection["next"]["model"]);
++
++        // Real usage accumulates in the oracle's cumulative buckets.
++        let usage = projection_value(&backend, "tokenUsage").expect("tokenUsage projection value");
++        let total = [
++            "uncachedInputTokens",
++            "outputTokens",
++            "cacheReadTokens",
++            "cacheWriteTokens",
++        ]
++        .iter()
++        .map(|bucket| usage[bucket].as_u64().unwrap_or(0))
++        .sum::<u64>();
++        assert!(total > 0, "tokenUsage buckets must be positive: {usage}");
++        assert!(
++            usage["outputTokens"].as_u64().unwrap_or(0) > 0,
++            "a settled reply must produce output tokens at oracle scale: {usage}"
++        );
++        println!(
++            "projection-wiring-ok fallback={fallback:?} provider={provider:?} selection={selection} usage={usage}"
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     /// Last bytes of the durable tool-chain trace, for failure evidence. The
+     /// trace captures every link of the live chain (request tools payload, raw
+     /// model stream events, dispatch decisions, mirror invocation outcomes) so
+     /// a failed live run names the broken link instead of a bare assert.
+     fn tool_chain_trace_tail() -> String {
+         let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
+             return "DSH_TOOL_TRACE_LOG unset".to_owned();
+         };
+         let Ok(content) = std::fs::read_to_string(&path) else {
+             return format!("trace log {path} unreadable");
+         };
+         let tail = content
+             .char_indices()
+             .rev()
+             .nth(8192)
+             .map(|(index, _)| &content[index..])
+             .unwrap_or(&content);
+         format!("trace {path} tail:\n{tail}")
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     #[ignore = "requires a real NVIDIA_NIM_API_KEY, network access, and a materialized legacy payload"]
+     async fn nvidia_nim_legacy_write_tool_turn_writes_durable_tool_events() {
+         assert!(
+             std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+             "NVIDIA_NIM_API_KEY is required"
+         );
+         let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
+             .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
+         let root = test_root();
+@@ -6449,66 +6894,67 @@ mod tests {
+                 let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
+                     panic!(
+                         "oracle write tool must have created {}: {error}\n{}",
+                         written.display(),
+                         tool_chain_trace_tail()
+                     )
+                 });
+                 assert!(
+                     content.contains("vm4-legacy-tool-ok"),
+                     "written file missing marker: {content}"
+                 );
+                 println!(
+                     "durable-legacy-tool-events-ok session={session_id} root={} file={} kinds={kinds:?}",
+                     root.display(),
+                     written.display()
+                 );
+                 break;
+             }
+             if std::time::Instant::now() >= deadline {
+                 panic!(
+                     "turn did not settle; kinds={kinds:?}\n{}",
+                     tool_chain_trace_tail()
+                 );
+             }
+             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+         }
+         let _ = std::fs::remove_dir_all(root);
+         let _ = std::fs::remove_dir_all(work);
+     }
+ 
+-    fn remote_request(
++    fn remote_namespace_request(
++        namespace: &str,
+         method: &str,
+         args: Value,
+     ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+         dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+-            namespace: "terminal".into(),
++            namespace: namespace.into(),
+             method: method.into(),
+             args: args.as_object().expect("object args").clone(),
+             uplink_window: None,
+             peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
+             signal: None,
+         }
+     }
+ 
+     fn commands_request(method: &str, args: Value) -> InvokeRemoteRequest {
+         InvokeRemoteRequest {
+             namespace: "commands".into(),
+             method: method.into(),
+             args: args.as_object().expect("object args").clone(),
+             uplink_window: None,
+             peer: PeerScope::owner(),
+             signal: None,
+         }
+     }
+ 
+     #[tokio::test]
+     async fn commands_dispatcher_lists_oracle_catalog_for_resolved_session() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let listed = dispatcher
+             .invoke(commands_request("list", json!({ "agentId": session_id })))
+             .await
+             .expect("commands/list dispatches");
+         assert_eq!(
+             listed,
+@@ -6543,60 +6989,217 @@ mod tests {
+                     "name": "permission",
+                     "description": "Switch the permission preset (sandbox mode + approval policy)",
+                     "input": { "hint": "<preset>" }
+                 },
+                 {
+                     "definitionId": "@deepseek-ai/dsh-plan-mode",
+                     "name": "plan",
+                     "description": "Enter or leave plan mode",
+                     "input": { "hint": "[off|message]", "attachments": true }
+                 }
+             ])
+         );
+ 
+         let missing = dispatcher
+             .invoke(commands_request("list", json!({})))
+             .await
+             .expect_err("missing lookup identity is invalid at the gateway boundary");
+         assert_eq!(missing.code, "gateway/arguments-invalid");
+         let unknown = dispatcher
+             .invoke(commands_request(
+                 "list",
+                 json!({ "agentId": "commands-list-missing-session" }),
+             ))
+             .await
+             .expect_err("unknown Agent lookup propagates the oracle Session failure");
+         assert_eq!(unknown.code, "session/not-found");
+ 
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    fn remote_request(
++        method: &str,
++        args: Value,
++    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
++        remote_namespace_request("terminal", method, args)
++    }
++
++    fn shortcut_request(
++        method: &str,
++        args: Value,
++    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
++        remote_namespace_request("shortcuts", method, args)
++    }
++
++    fn shortcut_test_definitions() -> Value {
++        json!([{
++            "id": "shortcuts.open",
++            "defaults": {
++                "web:macos": {"code": "Slash", "modifiers": ["primary"]}
++            }
++        }])
++    }
++
++    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++    async fn shortcuts_dispatcher_round_trips_update_reset_and_reset_all_through_settings() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let definitions = shortcut_test_definitions();
++
++        let initial = dispatcher
++            .invoke(shortcut_request(
++                "get",
++                json!({"definitions": definitions, "platform": "macos"}),
++            ))
++            .await
++            .expect("shortcuts/get dispatches");
++        assert_eq!(initial["status"], "ready");
++        assert_eq!(initial["usingDefaults"], true);
++        assert_eq!(initial["document"]["profiles"], json!({}));
++
++        let saved = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {
++                        "type": "set",
++                        "id": "shortcuts.open",
++                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
++                    },
++                    "revision": initial["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcuts/edit set dispatches");
++        assert_eq!(saved["status"], "saved");
++        assert!(
++            saved.get("issue").is_none() && saved.get("conflicts").is_none(),
++            "successful saves keep the oracle's optional fields absent: {saved}"
++        );
++        assert_eq!(
++            saved["snapshot"]["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK"
++        );
++
++        let settings_text = tokio::fs::read_to_string(root.join("settings.json"))
++            .await
++            .expect("settings document persisted");
++        let settings: Value = serde_json::from_str(&settings_text).expect("settings json");
++        assert_eq!(
++            settings["shortcuts"]["value"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK",
++            "shortcut write must be backed by settings storage: {settings_text}"
++        );
++
++        let reread = dispatcher
++            .invoke(shortcut_request(
++                "get",
++                json!({"definitions": shortcut_test_definitions(), "platform": "macos"}),
++            ))
++            .await
++            .expect("shortcut round-trip read dispatches");
++        assert_eq!(reread["usingDefaults"], false);
++        assert_eq!(
++            reread["document"]["profiles"]["web:macos"]["shortcuts.open"]["code"],
++            "KeyK"
++        );
++
++        let reset = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset", "id": "shortcuts.open"},
++                    "revision": reread["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut reset dispatches");
++        assert_eq!(reset["status"], "saved");
++        assert_eq!(
++            reset["snapshot"]["document"]["profiles"]["web:macos"],
++            json!({})
++        );
++
++        let stale = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset", "id": "shortcuts.open"},
++                    "revision": reread["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("stale shortcut edit still returns a business result");
++        assert_eq!(stale["status"], "stale");
++
++        let saved_again = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {
++                        "type": "set",
++                        "id": "shortcuts.open",
++                        "binding": {"code": "KeyK", "modifiers": ["primary", "shift"]}
++                    },
++                    "revision": reset["snapshot"]["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut second set dispatches");
++        assert_eq!(
++            saved_again["status"], "saved",
++            "a save revision must remain usable after the settings-backed reread"
++        );
++        let reset_all = dispatcher
++            .invoke(shortcut_request(
++                "edit",
++                json!({
++                    "edit": {"type": "reset-all"},
++                    "revision": saved_again["snapshot"]["revision"],
++                    "platform": "macos"
++                }),
++            ))
++            .await
++            .expect("shortcut reset-all dispatches");
++        assert_eq!(reset_all["status"], "saved");
++        assert_eq!(
++            reset_all["snapshot"]["document"]["profiles"]["web:macos"],
++            json!({})
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn terminal_dispatcher_supports_shells_create_attach_input_and_close() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let shells = dispatcher
+             .invoke(remote_request("shells", json!({ "agentId": session_id })))
+             .await
+             .expect("terminal/shells dispatches");
+         let shells = shells.as_array().expect("shell list");
+         assert!(!shells.is_empty());
+         let first = shells[0].as_object().expect("shell object");
+         assert_eq!(first.len(), 3, "TerminalShell wire shape must stay exact");
+         assert!(first["path"].is_string());
+         assert!(first["args"].is_array());
+         assert!(first["name"].is_string());
+ 
+         let shell_path = first["path"].as_str().expect("shell path").to_owned();
+         let terminal_id = "terminal-test";
+         let created = dispatcher
+             .invoke(remote_request(
+                 "create",
+                 json!({
+                     "agentId": session_id,
+                     "request": {
+                         "id": terminal_id,
+                         "shellPath": shell_path,
+                         "cols": 80,
+                         "rows": 24
+                     }
+@@ -6774,91 +7377,105 @@ mod tests {
+                 agent_preset: None,
+             })
+             .await
+             .expect("started named session mints a replacement instead of colliding");
+ 
+         assert_ne!(replacement["sessionId"], json!(session_id));
+         let (_header, events) = backend.read_session(&session_id).await.expect("original");
+         assert_eq!(events.len(), 1);
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     #[tokio::test]
+     async fn projections_read_serves_exact_registered_units() {
+         let (backend, session_id, root) = backend_with_session().await;
+         backend
+             .session_rename(SessionRenameRequest {
+                 session_id: session_id.as_str().into(),
+                 title: "titled".into(),
+             })
+             .await
+             .expect("rename");
+         let value = backend
+             .session_projections(SessionProjectionsRequest {
+                 session_id: session_id.as_str().into(),
+             })
+             .await
+             .expect("projections read");
+         assert_eq!(value["kind"], json!("sequenced"));
+         assert_eq!(value["asOfSeq"], json!(0));
+         let values = value["values"].as_object().expect("values object");
+-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
++        for key in [
++            "workingDirectory",
++            "todos",
++            "turnOutline",
++            "sessionStats",
++            "timeline",
++            "modelSelection",
++        ] {
+             assert!(values.contains_key(key), "missing projection key {key}");
+         }
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     #[tokio::test]
+     async fn follow_snapshot_carries_real_projection_baseline() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let mut stream = backend
+             .session_follow_stream(SessionFollowRequest {
+                 address: SessionAddress::Session {
+                     session_id: session_id.as_str().into(),
+                 },
+                 max_messages: None,
+                 turn_window: None,
+                 activate: None,
+                 assistant_stream: None,
+             })
+             .await
+             .expect("follow stream");
+         let first = stream
+             .next()
+             .await
+             .expect("snapshot frame")
+             .expect("frame ok");
+         let frame = first.expect("frame value");
+         assert_eq!(frame["type"], json!("snapshot"));
+         let projections = &frame["projections"];
+         let values = projections["values"].as_object().expect("values object");
+-        for key in ["todos", "turnOutline", "sessionStats", "timeline"] {
++        for key in [
++            "workingDirectory",
++            "todos",
++            "turnOutline",
++            "sessionStats",
++            "timeline",
++            "modelSelection",
++        ] {
+             assert!(values.contains_key(key), "missing baseline key {key}");
+         }
+         assert_eq!(projections["asOfSeq"], json!(-1));
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     #[test]
+     fn assistant_stream_wire_uses_oracle_field_names() {
+         let outcome = serde_json::to_value(AssistantStreamOutcome::Committed {
+             event_type:
+                 dsh_api_session_controller::units::u003::wire::AssistantCommitEventType::Message,
+             seq: 7,
+         })
+         .expect("serialize outcome");
+         assert_eq!(outcome["kind"], json!("committed"));
+         assert_eq!(outcome["eventType"], json!("assistant/message"));
+         assert!(outcome.get("type").is_none());
+         assert!(outcome.get("event_type").is_none());
+     }
+ 
+     #[tokio::test]
+     async fn follow_stream_publishes_live_agent_events_without_polling() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let composition = AgentCompositionRequest {
+             session_id: session_id.clone(),
+             cwd: None,
+             seed_events: None,
+             parent_source: None,
+             inherited_event_count: None,
+             agent_preset: None,
+@@ -7840,60 +8457,155 @@ mod tests {
+         dispatcher: &TypertGatewayDispatcher,
+         namespace: &str,
+         method: &str,
+         args: Value,
+     ) -> Result<Value, RemoteFailure> {
+         dispatcher
+             .invoke(InvokeRemoteRequest {
+                 namespace: namespace.into(),
+                 method: method.into(),
+                 args: object(args),
+                 uplink_window: None,
+                 peer: PeerScope::owner(),
+                 signal: None,
+             })
+             .await
+     }
+ 
+     async fn browse_backend(root: &Path, documents: Option<String>) -> Arc<BrowserBackend> {
+         BrowserBackend::open_with_options(
+             root,
+             BrowserBackendOptions {
+                 documents_directory: documents,
+                 directory_picker: DirectoryPickerBackendKind::Browse,
+                 ..BrowserBackendOptions::default()
+             },
+         )
+         .await
+         .unwrap()
+     }
+ 
++    struct FixtureInventory;
++
++    impl dsh_boot_plugin_manager::units::u094b::manager::PluginInventoryFacade for FixtureInventory {
++        fn plugin_inventory(
++            &self,
++        ) -> Vec<dsh_boot_plugin_manager::units::u094c::types::PluginInfo> {
++            vec![dsh_boot_plugin_manager::units::u094c::types::PluginInfo {
++                entry_id: "fixture-entry".into(),
++                module_name: "@fixture/inventory-plugin".into(),
++                meta: Some(json!({"title":"Fixture inventory"})),
++                enabled: true,
++                fiber_phase: Some(
++                    dsh_boot_plugin_manager::units::u094c::types::PluginFiberPhase::Active,
++                ),
++                diagnostic: None,
++                patch_id: None,
++                read_only_reason: None,
++            }]
++        }
++    }
++
++    #[tokio::test]
++    async fn plugin_inventory_and_manager_endpoints_return_live_manager_inventory() {
++        let root = labeled_root("plugin-inventory");
++        let state = root.join("state");
++        let profile = root.join("profile");
++        std::fs::create_dir_all(&profile).unwrap();
++        std::fs::create_dir_all(root.join("install")).unwrap();
++        std::fs::write(profile.join("package.json"), "{}\n").unwrap();
++        std::fs::write(root.join("install/package.json"), "{}\n").unwrap();
++        let manager = Arc::new(
++            PluginManager::new(PluginManagerConfig::new(
++                "web",
++                profile,
++                root.join("install/package.json"),
++            ))
++            .with_inventory_facade(Arc::new(FixtureInventory)),
++        );
++        let backend = browse_backend(&state, None).await;
++        backend.install_plugin_manager(manager);
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let endpoints = dispatcher.unary_endpoints();
++        for endpoint in [
++            "pluginInventory/list",
++            "pluginManager/readBundleDetail",
++            "pluginManager/listVersionExemptions",
++            "pluginManager/setVersionExemption",
++            "pluginManager/listPlugins",
++            "pluginManager/listBundles",
++            "pluginManager/registries",
++            "pluginManager/inspect",
++            "pluginManager/listVersions",
++            "pluginManager/updateBundle",
++            "pluginManager/setPluginEnabled",
++            "pluginManager/setBundleEnabled",
++            "pluginManager/installBundle",
++            "pluginManager/waitForInstall",
++            "pluginManager/cancelInstall",
++            "pluginManager/removeBundle",
++        ] {
++            assert!(
++                endpoints.iter().any(|row| row.as_str() == endpoint),
++                "missing composed endpoint {endpoint}"
++            );
++        }
++
++        let inventory = invoke(&dispatcher, "pluginInventory", "list", json!({}))
++            .await
++            .expect("pluginInventory/list dispatches");
++        assert_eq!(inventory["managementAvailable"], json!(true));
++        assert_eq!(inventory["entries"].as_array().unwrap().len(), 1);
++        assert_eq!(inventory["entries"][0]["entryId"], json!("fixture-entry"));
++        assert_eq!(
++            inventory["entries"][0]["moduleName"],
++            json!("@fixture/inventory-plugin")
++        );
++        assert_eq!(inventory["entries"][0]["fiberPhase"], json!("active"));
++        assert!(inventory["entries"][0].get("patchId").is_none());
++
++        let plugins = invoke(&dispatcher, "pluginManager", "listPlugins", json!({}))
++            .await
++            .expect("pluginManager/listPlugins dispatches");
++        assert_eq!(plugins[0]["entryId"], json!("fixture-entry"));
++        assert_eq!(plugins[0]["fiberPhase"], json!("active"));
++        let bundles = invoke(&dispatcher, "pluginManager", "listBundles", json!({}))
++            .await
++            .expect("pluginManager/listBundles dispatches");
++        assert_eq!(bundles, json!([]));
++        let missing = invoke(&dispatcher, "pluginManager", "setBundleEnabled", json!({}))
++            .await
++            .expect_err("missing arguments fail through the oracle namespace");
++        assert_eq!(missing.code, "plugin-manager/arguments-invalid");
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn initialize_default_uses_documents_workspace_and_oracle_shape() {
+         let root = labeled_root("default");
+         let state = root.join("state");
+         let documents = root.join("Documents");
+         std::fs::create_dir_all(&documents).unwrap();
+         let backend = browse_backend(&state, Some(documents.display().to_string())).await;
+         let dispatcher = compose_dispatcher_with_backend(backend);
+ 
+         let value = invoke(&dispatcher, "workspace", "initializeDefault", json!({}))
+             .await
+             .unwrap();
+         assert!(value.get("created").is_none());
+         let workspace = value.get("workspace").unwrap();
+         assert_eq!(workspace["title"], json!("default-workspace"));
+         let expected = format!(
+             "{}/deepseek-harness/default-workspace",
+             std::fs::canonicalize(&documents).unwrap().display()
+         );
+         assert_eq!(workspace["path"], json!(expected));
+         assert!(Path::new(workspace["path"].as_str().unwrap()).is_dir());
+ 
+         let again = invoke(&dispatcher, "workspace", "initializeDefault", json!({}))
+             .await
+             .unwrap();
+         assert_eq!(again, value);
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
+     #[tokio::test]
+@@ -8072,60 +8784,141 @@ mod tests {
+         assert!(names.contains(&"alpha"));
+         assert!(names.contains(&".hidden"));
+         assert!(!names.contains(&"note.txt"));
+ 
+         let created = invoke(
+             &dispatcher,
+             "directoryPicker",
+             "createDirectory",
+             json!({"path": root.display().to_string(), "name": "fresh"}),
+         )
+         .await
+         .unwrap();
+         assert_eq!(created, json!(format!("{}/fresh", root.display())));
+         assert!(root.join("fresh").is_dir());
+         let duplicate = invoke(
+             &dispatcher,
+             "directoryPicker",
+             "createDirectory",
+             json!({"path": root.display().to_string(), "name": "fresh"}),
+         )
+         .await
+         .unwrap_err();
+         assert_eq!(duplicate.code, "directory-picker/exists");
+         let unavailable = invoke(&dispatcher, "directoryPicker", "pick", json!({}))
+             .await
+             .unwrap_err();
+         assert_eq!(unavailable.code, "directory-picker/unavailable");
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    #[tokio::test]
++    async fn terminal_environment_and_session_list_use_projected_workspace_root() {
++        let root = labeled_root("projected-terminal-root");
++        let backend = browse_backend(&root.join("state"), None).await;
++        let workspace_path = root.join("workspace");
++        let moved_path = root.join("moved");
++        std::fs::create_dir_all(&workspace_path).unwrap();
++        std::fs::create_dir_all(&moved_path).unwrap();
++        let workspace = backend
++            .workspace_create(WorkspaceCreateRequest {
++                path: workspace_path.display().to_string(),
++            })
++            .await
++            .unwrap();
++        let workspace_id = workspace["workspace"]["workspaceId"]
++            .as_str()
++            .unwrap()
++            .to_owned();
++        backend
++            .session_create(SessionCreateRequest {
++                workspace_id: Some(workspace_id.into()),
++                cwd: None,
++                session_id: Some("session-projected-root".into()),
++                agent_preset: None,
++            })
++            .await
++            .unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend.clone());
++        let initial = invoke(
++            &dispatcher,
++            "terminal",
++            "environment",
++            json!({"agentId": "session-projected-root"}),
++        )
++        .await
++        .unwrap();
++        let initial_expected = std::fs::canonicalize(&workspace_path)
++            .unwrap()
++            .display()
++            .to_string();
++        assert_eq!(initial["cwd"], json!(initial_expected));
++
++        let moved = std::fs::canonicalize(&moved_path)
++            .unwrap()
++            .display()
++            .to_string();
++        backend
++            .append_events(
++                "session-projected-root",
++                vec![event("workspace-root/change", 0, json!({ "cwd": moved })).unwrap()],
++            )
++            .await
++            .unwrap();
++        let environment = invoke(
++            &dispatcher,
++            "terminal",
++            "environment",
++            json!({"agentId": "session-projected-root"}),
++        )
++        .await
++        .unwrap();
++        let expected = std::fs::canonicalize(&moved_path)
++            .unwrap()
++            .display()
++            .to_string();
++        assert_eq!(environment["cwd"], json!(expected));
++
++        let list = backend.session_list().await.unwrap();
++        let row = list["items"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .find(|row| row["sessionId"] == json!("session-projected-root"))
++            .expect("session row");
++        assert_eq!(
++            row["projections"]["values"]["workingDirectory"],
++            json!(expected)
++        );
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test]
+     async fn session_create_validates_input_defaults_cwd_and_reuses_blank_named_session() {
+         let root = labeled_root("session-create");
+         let backend = browse_backend(&root.join("state"), None).await;
+         let workspace_path = root.join("workspace");
+         std::fs::create_dir_all(&workspace_path).unwrap();
+         let workspace = backend
+             .workspace_create(WorkspaceCreateRequest {
+                 path: workspace_path.display().to_string(),
+             })
+             .await
+             .unwrap();
+         let workspace_id = workspace["workspace"]["workspaceId"]
+             .as_str()
+             .unwrap()
+             .to_owned();
+         let error = backend
+             .session_create(SessionCreateRequest {
+                 workspace_id: Some(workspace_id.clone().into()),
+                 cwd: Some(workspace_path.display().to_string()),
+                 session_id: None,
+                 agent_preset: None,
+             })
+             .await
+             .unwrap_err();
+         assert_eq!(error.code, "gateway/bad-request");
+         assert_eq!(
+             error.message,
+             "session.create accepts workspaceId or cwd, not both"
+         );
+diff --git a/rust/crates/cordis/src/js_bridge/mod.rs b/rust/crates/cordis/src/js_bridge/mod.rs
+index 874613a47..dd8130232 100644
+--- a/rust/crates/cordis/src/js_bridge/mod.rs
++++ b/rust/crates/cordis/src/js_bridge/mod.rs
+@@ -41,60 +41,83 @@ pub trait JsToolInvocationHost: Send + Sync {
+     ) -> Result<Value, String>;
+ }
+ use std::{borrow::Cow, collections::BTreeMap, path::PathBuf, sync::Arc};
+ 
+ /// Current protocol version of the JS compatibility bridge facade.
+ pub const JS_BRIDGE_PROTOCOL_VERSION: u32 = 1;
+ 
+ /// Canonical Cordis service key under which a [`JsBridge`] handle is registered.
+ pub const JS_BRIDGE_SERVICE_KEY: &str = "cordis.jsBridge";
+ 
+ /// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+ /// is mounted by the owning native tools composition. When present,
+ /// [`JsBridgePlugin`] mirrors captured tool registrations into it during
+ /// activation, exactly where the oracle's `ctx.tools.register` commits.
+ pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+ 
+ /// Native mirror sink for captured JS tool registrations.
+ ///
+ /// Implemented by the canonical tool-registry owner (see
+ /// `dsh-core-tools::units::u022a::js_mirror`); the cordis crate deliberately
+ /// depends on none of the tool wire types, so the registry side implements
+ /// this object-safe seam.
+ pub trait JsToolMirror: Send + Sync {
+     /// Mirror one captured registration into the native registry. The
+     /// implementation retains the registration ownership for exactly the
+     /// native runtime lifetime and dispatches execution back through `bridge`.
+     fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+     -> Result<(), String>;
+ }
+ 
++/// Native mirror sink for captured JS human-command registrations.
++///
++/// Implemented by the canonical commands runtime owner; the cordis crate keeps
++/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
++pub trait JsCommandMirror: Send + Sync {
++    /// Mirror one captured registration into the native command registry. The
++    /// implementation retains registration ownership for the native runtime
++    /// lifetime and dispatches executions back through `bridge`.
++    fn mirror_command(
++        &self,
++        capture: &JsCommandCapture,
++        bridge: Arc<dyn JsBridge>,
++    ) -> Result<(), String>;
++}
++
++/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
++/// [`crate::Context`] (trait objects cannot be provided directly).
++pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
++
++/// Canonical Cordis service key under which the native commands composition
++/// mounts its [`JsCommandMirror`].
++pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
++
+ /// One approval question projected back out of the isolated JavaScript worker.
+ ///
+ /// `agent_id` is the live native Agent/Session identity. `cancellation` is
+ /// carried as a worker correlation id rather than as a JavaScript object; the
+ /// worker sends a separate cancellation notification when the original tool
+ /// signal aborts.
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub struct JsApprovalRequest {
+     pub request_id: String,
+     pub agent_id: String,
+     pub tool_name: String,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub call_id: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub reason: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub display_reason: Option<Value>,
+ }
+ 
+ /// Native owner answering worker-projected approval requests.
+ pub trait JsApprovalHandler: Send + Sync {
+     fn request(
+         &self,
+         request: JsApprovalRequest,
+     ) -> futures::future::BoxFuture<'static, Result<String, String>>;
+ 
+     fn cancel(&self, _request_id: &str) {}
+ }
+ 
+@@ -381,60 +404,97 @@ pub enum JsLogLevel {
+ }
+ 
+ /// Structured log entry captured during JS plugin activation or disposal.
+ #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct JsLogRecord {
+     pub level: JsLogLevel,
+     pub message: String,
+ }
+ 
+ /// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+ ///
+ /// Function-valued facets (execute, render, presenters) stay live inside the
+ /// bridge backend under `callback_id`; every serialized facet is the exact
+ /// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub struct JsToolCapture {
+     pub callback_id: String,
+     pub name: String,
+     pub description: String,
+     pub parameters: Map<String, Value>,
+     pub output_schema: Value,
+     #[serde(default)]
+     pub timeout_ms: Option<f64>,
+     #[serde(default)]
+     pub defer_loading: Option<bool>,
+     #[serde(default)]
+     pub has_render: bool,
+ }
+ 
++/// One human-command registration captured from a JS plugin's
++/// `ctx.commands.register` call.
++///
++/// The handler closure stays live inside the bridge backend under
++/// `callback_id`; the metadata crossing here is the exact immutable discovery
++/// projection the oracle registry validates before committing the registration.
++#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct JsCommandCapture {
++    pub callback_id: String,
++    #[serde(default)]
++    pub definition_id: Option<String>,
++    pub name: String,
++    pub description: String,
++    #[serde(default)]
++    pub input: Option<Value>,
++    #[serde(default)]
++    pub record_input: Option<bool>,
++}
++
++/// Serializable invocation facts passed to one captured command handler.
++///
++/// The oracle invocation carries the exact live Agent, its admitted attachment
++/// blocks, and an AbortSignal. Live session authority remains native; the
++/// worker receives the identity/header projection plugins read, while the
++/// signal crosses as the invocation correlation id used by `abort_invocation`.
++#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct JsCommandInvocationFacts {
++    pub command_id: String,
++    pub raw_input: String,
++    #[serde(default)]
++    pub attachments: Value,
++    #[serde(default)]
++    pub agent: Value,
++}
++
+ /// One system-prompt section captured from a JS plugin's
+ /// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+ /// bridge backend under `callback_id` when the section text is dynamic.
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub struct JsPromptSectionCapture {
+     pub callback_id: String,
+     pub name: String,
+     #[serde(default)]
+     pub order: Option<f64>,
+     #[serde(default)]
+     pub static_text: Option<String>,
+     #[serde(default)]
+     pub retirement: Option<String>,
+ }
+ 
+ /// Facts about one tool invocation as seen by the oracle `ToolRunContext`.
+ /// Serializable identity and cancellation facts cross the bridge; the worker
+ /// reconstructs the operative `exec` surface (signal, deferContext,
+ /// concludeTurn) around them.
+ #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub struct JsToolExecFacts {
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub call_id: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub root_call_id: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub name: Option<String>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+@@ -708,60 +768,62 @@ pub trait JsWebRouteMirror: Send + Sync {
+     /// reverse operation as initial activation mirroring.
+     fn dispose_capture(&self, callback_id: &str) -> Result<(), String> {
+         let _ = callback_id;
+         Err("web route topology disposal is unsupported".to_owned())
+     }
+ }
+ 
+ /// Sized service wrapper publishing one [`JsWebRouteMirror`] on a native
+ /// [`crate::Context`] (trait objects cannot be provided directly).
+ pub struct JsWebRouteMirrorService(pub Arc<dyn JsWebRouteMirror>);
+ 
+ /// Canonical Cordis service key under which a [`JsWebRouteMirror`]
+ /// implementation is mounted by the owning native webserver composition. When
+ /// present, [`JsBridgePlugin`] mirrors captured route registrations into it
+ /// during activation, exactly where the oracle's `ctx.webServer.register`
+ /// commits.
+ pub const JS_WEB_ROUTE_MIRROR_SERVICE_KEY: &str = "cordis.jsWebRouteMirror";
+ 
+ /// Result of activating one JS plugin inside the bridge backend.
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ pub struct JsActivation {
+     pub activation_id: String,
+     pub resolved_name: String,
+     pub declared_inject: Vec<String>,
+     pub provided_services: BTreeMap<String, Value>,
+     pub effect_count: usize,
+     pub logs: Vec<JsLogRecord>,
+     #[serde(default)]
+     pub tool_captures: Vec<JsToolCapture>,
+     #[serde(default)]
++    pub command_captures: Vec<JsCommandCapture>,
++    #[serde(default)]
+     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
+     #[serde(default)]
+     pub web_route_captures: Vec<JsWebRouteCapture>,
+     #[serde(default)]
+     pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+     #[serde(default)]
+     pub llm_adapter_captures: Vec<JsLlmAdapterCapture>,
+     #[serde(default)]
+     pub llm_directory_captures: Vec<JsLlmDirectoryCapture>,
+     #[serde(default)]
+     pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
+ }
+ 
+ /// Outcome of disposing one JS plugin activation.
+ #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct JsDisposeReport {
+     pub disposed_effects: usize,
+     pub errors: Vec<String>,
+     pub logs: Vec<JsLogRecord>,
+ }
+ 
+ /// Versioned, replaceable boundary for legacy JS compatibility.
+ ///
+ /// The Rust core depends only on this trait; concrete engines (such as
+ /// [`NodeJsBridge`] or [`DisabledJsBridge`]) remain isolated behind it.
+ #[async_trait]
+ pub trait JsBridge: Send + Sync {
+     fn version(&self) -> JsBridgeVersion {
+         JsBridgeVersion::V1
+     }
+@@ -791,61 +853,82 @@ pub trait JsBridge: Send + Sync {
+         spec: &JsPluginSpec,
+         scope: &EvalScope,
+     ) -> Result<JsActivation, JsBridgeError>;
+ 
+     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
+     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
+ 
+     /// Invoke one captured tool's `execute` callback inside the bridge backend.
+     ///
+     /// `invocation_id` correlates cooperative cancellation through
+     /// [`JsBridge::abort_invocation`]; `facts` carries the serializable
+     /// `ToolRunContext` identity.
+     async fn invoke_tool(
+         &self,
+         callback_id: &str,
+         invocation_id: &str,
+         args: Value,
+         facts: JsToolExecFacts,
+         host: Option<Arc<dyn JsToolInvocationHost>>,
+     ) -> Result<JsToolInvokeOutcome, JsBridgeError> {
+         let _ = (callback_id, invocation_id, args, facts, host);
+         Err(JsBridgeError::BridgeUnavailable {
+             operation: "invoke_tool",
+             reason: format!(
+                 "{} backend does not capture tool callbacks",
+                 self.backend_name()
+             ),
+         })
+     }
+ 
+-    /// Cooperatively abort one in-flight tool invocation.
++    /// Invoke one captured command handler inside the bridge backend.
++    ///
++    /// The native commands runtime owns parsing, attachment admission, and
++    /// lifecycle logging. This operation is only the oracle handler callback;
++    /// its return value is the oracle `CommandResult` JSON object.
++    async fn invoke_command(
++        &self,
++        callback_id: &str,
++        invocation_id: &str,
++        facts: JsCommandInvocationFacts,
++    ) -> Result<Value, JsBridgeError> {
++        let _ = (callback_id, invocation_id, facts);
++        Err(JsBridgeError::BridgeUnavailable {
++            operation: "invoke_command",
++            reason: format!(
++                "{} backend does not capture command callbacks",
++                self.backend_name()
++            ),
++        })
++    }
++
++    /// Cooperatively abort one in-flight tool or command invocation.
+     async fn abort_invocation(
+         &self,
+         invocation_id: &str,
+         reason: Option<String>,
+     ) -> Result<(), JsBridgeError> {
+         let _ = (invocation_id, reason);
+         Ok(())
+     }
+ 
+     /// Invoke one captured web route's handler or resource closure inside the
+     /// bridge backend. In the oracle the closure runs in-process against the
+     /// live socket exchange; here the serializable request facts cross into
+     /// the worker and the closure's response crosses back, so the worker's own
+     /// JavaScript performs exactly the oracle's routing behavior.
+     async fn invoke_web_route(
+         &self,
+         callback_id: &str,
+         request: JsWebRouteRequest,
+     ) -> Result<JsWebRouteResponse, JsBridgeError> {
+         let _ = (callback_id, request);
+         Err(JsBridgeError::BridgeUnavailable {
+             operation: "invoke_web_route",
+             reason: format!(
+                 "{} backend does not capture web route callbacks",
+                 self.backend_name()
+             ),
+         })
+     }
+ 
+     /// Invoke one captured upgrade handler inside the bridge backend.
+@@ -1319,60 +1402,71 @@ impl Plugin for JsBridgePlugin {
+         // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
+         //    service publication, so collisions or later errors roll back the JS activation LIFO.
+         let dispose_bridge = facade.bridge().clone();
+         let activation_id = activation.activation_id.clone();
+         let dispose_plugin_id = self.spec.id.clone();
+         ctx.effect(move || async move {
+             if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+                 tracing::info!(plugin_id = %dispose_plugin_id, activation_id = %activation_id, "js plugin disposed");
+             }
+             if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
+                 tracing::error!(%err, "failed to dispose JS plugin activation");
+             }
+         })?;
+ 
+         // 7. Mirror captured native-service registrations. In the oracle the
+         //    registration commits inside `apply` itself, so a mirror failure
+         //    must fail the activation and roll the JS side back through the
+         //    effect installed above. When no mirror is mounted the captures
+         //    stay inside the worker and tools remain unreachable natively;
+         //    that composition gap is loud in boot diagnostics rather than here.
+         if !activation.tool_captures.is_empty()
+             && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+         {
+             for capture in &activation.tool_captures {
+                 mirror
+                     .0
+                     .mirror_tool(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+         }
++        if !activation.command_captures.is_empty()
++            && let Some(mirror) =
++                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
++        {
++            for capture in &activation.command_captures {
++                mirror
++                    .0
++                    .mirror_command(capture, facade.bridge().clone())
++                    .map_err(anyhow::Error::msg)?;
++            }
++        }
+         if let Some(mirror) =
+             ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+         {
+             // Dynamic oracle registrations do not all occur inside activation:
+             // deferred inject callbacks and later service-binding events can
+             // register routes after the activation frame serializes. Arm the
+             // bridge-side topology sink before any post-activation worker frame
+             // can arrive; initial captures below remain atomic with activation.
+             facade
+                 .bridge()
+                 .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+             for capture in &activation.web_route_captures {
+                 mirror
+                     .0
+                     .mirror_route(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+             for capture in &activation.web_index_tap_captures {
+                 mirror
+                     .0
+                     .mirror_index_tap(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+             for capture in &activation.web_upgrade_captures {
+                 mirror
+                     .0
+                     .mirror_upgrade(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+         }
+@@ -1380,60 +1474,61 @@ impl Plugin for JsBridgePlugin {
+             || !activation.llm_directory_captures.is_empty())
+             && let Some(mirror) = ctx.get_str::<JsLlmMirrorService>(JS_LLM_MIRROR_SERVICE_KEY)
+         {
+             for capture in &activation.llm_adapter_captures {
+                 mirror
+                     .0
+                     .mirror_adapter(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+             for capture in &activation.llm_directory_captures {
+                 mirror
+                     .0
+                     .mirror_directory(capture, facade.bridge().clone())
+                     .map_err(anyhow::Error::msg)?;
+             }
+         }
+ 
+         // 8. Publish JS-provided services onto the native Rust Context (rolls back on collision).
+         for (service_key, value) in activation.provided_services {
+             ctx.provide_dynamic(service_key, Arc::new(JsServiceValue(value)))?;
+         }
+ 
+         Ok(())
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use crate::Runtime;
++    use base64::Engine as _;
+     use serde_json::json;
+     use std::fs;
+     use std::sync::atomic::{AtomicUsize, Ordering};
+     use std::time::{SystemTime, UNIX_EPOCH};
+ 
+     fn temp_dir(label: &str) -> PathBuf {
+         static COUNTER: AtomicUsize = AtomicUsize::new(0);
+         let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+         let ts = SystemTime::now()
+             .duration_since(UNIX_EPOCH)
+             .unwrap()
+             .as_nanos();
+         let dir = std::env::temp_dir().join(format!("dsh-cordis-js-bridge-{label}-{ts}-{nonce}"));
+         fs::create_dir_all(&dir).unwrap();
+         dir
+     }
+ 
+     #[tokio::test]
+     async fn merge_context_replaces_static_service_facts_with_registered_values() {
+         struct ContextValue {
+             captured: Arc<std::sync::Mutex<Option<Context>>>,
+         }
+         #[async_trait]
+         impl Plugin for ContextValue {
+             fn name(&self) -> &'static str {
+                 "context-value"
+             }
+             async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                 ctx.provide(
+                     "profileContext",
+@@ -1577,60 +1672,130 @@ mod tests {
+             "origin": js_expr_node("ctx.webServer.origin"),
+         });
+ 
+         let resolved = facade.interpolate_value(&config, &scope).await.unwrap();
+         assert_eq!(resolved["sessions"], "/tmp/dsh-test-home/sessions");
+         assert_eq!(resolved["state"], "/tmp/dsh-test-home/state/capture");
+         assert_eq!(resolved["cwd"], "/tmp/dsh-test-cwd");
+         assert_eq!(resolved["mode"], "danger-full-access");
+         assert!(resolved.get("unset").is_none());
+         assert_eq!(resolved["origin"], "http://127.0.0.1:3080");
+ 
+         // `disabled: !!js "!ctx.get('profileContext')"` is true when absent, false when present.
+         let disabled_expr = js_expr_node("!ctx.get('profileContext')");
+         assert!(
+             facade
+                 .resolve_disabled(Some(&disabled_expr), &scope)
+                 .await
+                 .unwrap()
+         );
+         let scope_with_profile = scope.with_service("profileContext", json!({ "name": "web" }));
+         assert!(
+             !facade
+                 .resolve_disabled(Some(&disabled_expr), &scope_with_profile)
+                 .await
+                 .unwrap()
+         );
+ 
+         bridge.shutdown().await.unwrap();
+     }
+ 
++    #[tokio::test]
++    async fn js_inject_waits_for_worker_service_instead_of_native_name_placeholder() {
++        let dir = temp_dir("late-inject");
++        let marker = dir.join("late-service-ran");
++        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
++        fs::write(
++            dir.join("consumer.mjs"),
++            r#"
++export const name = 'late-inject-consumer';
++export function apply(ctx) {
++  ctx.inject(['lateService'], (injected) => {
++    const service = injected.get('lateService');
++    if (typeof service?.mark !== 'function') {
++      throw new Error('lateService placeholder fired before publication');
++    }
++    service.mark();
++  });
++}
++"#,
++        )
++        .unwrap();
++        fs::write(
++            dir.join("provider.mjs"),
++            format!(
++                r#"
++import {{ writeFileSync }} from 'node:fs';
++export const name = 'late-inject-provider';
++export function apply(ctx) {{
++  ctx.provide('lateService', {{
++    mark() {{ writeFileSync({marker_text}, 'late'); }},
++  }});
++}}
++"#
++            ),
++        )
++        .unwrap();
++
++        let bridge = NodeJsBridge::default();
++        let mut scope = EvalScope::new();
++        // Native non-serializable services are visible to `!!js` topology
++        // probes through this name list, but no live object exists in the
++        // worker. Injection must remain pending until a legacy worker plugin
++        // or explicit projection publishes the real service object.
++        scope.service_names.push("lateService".into());
++        let base_url = dir.to_string_lossy().into_owned();
++        bridge
++            .activate_plugin(
++                &JsPluginSpec::new("consumer", "./consumer.mjs").with_base_url(base_url.clone()),
++                &scope,
++            )
++            .await
++            .unwrap();
++        assert!(!marker.exists());
++        bridge
++            .activate_plugin(
++                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
++                &scope,
++            )
++            .await
++            .unwrap();
++        for _ in 0..100 {
++            if marker.exists() {
++                break;
++            }
++            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
++        }
++        assert_eq!(fs::read_to_string(&marker).unwrap(), "late");
++        bridge.shutdown().await.unwrap();
++    }
++
+     #[tokio::test]
+     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
+         let dir = temp_dir("lifecycle");
+         let log_file = dir.join("events.log");
+ 
+         // 1. A valid JS plugin that reads interpolated `!!js` config, provides a service,
+         //    and registers two async `ctx.effect` disposers.
+         fs::write(
+             dir.join("capture.mjs"),
+             format!(
+                 r#"
+ import {{ appendFileSync }} from 'node:fs';
+ const logPath = {log_path};
+ export const name = 'capture';
+ export function apply(ctx, config) {{
+   ctx.provide('capturedPath', config.path);
+   ctx.effect(() => async () => {{
+     await Promise.resolve();
+     appendFileSync(logPath, 'first\n');
+   }});
+   ctx.effect(() => async () => {{
+     await Promise.resolve();
+     appendFileSync(logPath, 'second\n');
+   }});
+ }}
+ "#,
+                 log_path = serde_json::to_string(&log_file.to_string_lossy()).unwrap(),
+             ),
+         )
+         .unwrap();
+@@ -1714,60 +1879,173 @@ export function apply(ctx) {{
+         // Colliding JS plugin rolls back its JS effect and preserves native service.
+         let collision = JsBridgePlugin::new(
+             JsPluginSpec::new("collision", "./collision.mjs").with_base_url(base_url.clone()),
+         );
+         assert!(runtime.mount(&collision).await.is_err());
+         assert_eq!(*runtime.get::<u32>("nativeOwned").unwrap(), 99);
+ 
+         // Missing module fails with ModuleNotFound.
+         let missing = JsBridgePlugin::new(
+             JsPluginSpec::new("missing", "./does-not-exist.mjs").with_base_url(base_url),
+         );
+         let missing_err = runtime.mount(&missing).await.unwrap_err();
+         let bridge_err = missing_err
+             .downcast_ref::<JsBridgeError>()
+             .expect("typed JsBridgeError");
+         assert!(matches!(bridge_err, JsBridgeError::ModuleNotFound { .. }));
+ 
+         // Runtime shutdown unwinds capture's effects LIFO before shutting down the Node worker.
+         runtime.shutdown().await;
+ 
+         let events = fs::read_to_string(&log_file).unwrap();
+         let lines: Vec<&str> = events.lines().collect();
+         assert_eq!(
+             lines,
+             vec!["rollback-failing", "rollback-collision", "second", "first"]
+         );
+ 
+         let _ = fs::remove_dir_all(&dir);
+     }
+ 
++    #[tokio::test]
++    async fn js_web_route_raw_handler_accepts_node_streams_events_and_pipe() {
++        let dir = temp_dir("web-node-streams");
++        fs::write(
++            dir.join("stream-probe.mjs"),
++            r#"
++import { Readable } from 'node:stream';
++export const name = 'stream-probe';
++export function apply(ctx) {
++  ctx.webServer.register({
++    kind: 'exact',
++    path: '/stream-probe',
++    auth: 'none',
++    handler(req, res) {
++      res.statusCode = 206;
++      res.setHeader('content-type', 'application/octet-stream');
++      const input = Readable.from([Buffer.from('stream-'), Buffer.from('bytes')]);
++      res.once('finish', () => input.destroy());
++      input.pipe(res);
++    },
++  });
++  ctx.webServer.register({
++    kind: 'exact',
++    path: '/echo',
++    auth: 'none',
++    handler: async (req, res) => {
++      const raw = await new Promise((resolve, reject) => {
++        const chunks = [];
++        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
++        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
++        req.once('error', reject);
++      });
++      res.writeHead(200, { 'content-type': 'application/json' });
++      res.end(JSON.stringify({ raw }));
++    },
++  });
++}
++"#,
++        )
++        .unwrap();
++
++        let bridge = Arc::new(NodeJsBridge::default());
++        let activation = bridge
++            .activate_plugin(
++                &JsPluginSpec::new("stream-probe", "./stream-probe.mjs")
++                    .with_base_url(dir.to_string_lossy().into_owned()),
++                &EvalScope::new().with_service("webServer", json!({})),
++            )
++            .await
++            .unwrap();
++        assert_eq!(activation.web_route_captures.len(), 2);
++        let stream_capture = activation
++            .web_route_captures
++            .iter()
++            .find(|capture| capture.path == "/stream-probe")
++            .expect("stream route capture");
++        assert!(!stream_capture.resource_style);
++        let stream_response = bridge
++            .invoke_web_route(
++                &stream_capture.callback_id,
++                JsWebRouteRequest {
++                    method: "GET".to_owned(),
++                    url: "http://127.0.0.1/stream-probe".to_owned(),
++                    headers: Vec::new(),
++                    body_base64: None,
++                    peer: None,
++                },
++            )
++            .await
++            .unwrap();
++        assert_eq!(stream_response.status, 206);
++        assert_eq!(
++            stream_response.body_base64.as_deref(),
++            Some("c3RyZWFtLWJ5dGVz")
++        );
++        assert!(
++            stream_response
++                .headers
++                .iter()
++                .any(|(name, value)| name == "content-type" && value == "application/octet-stream")
++        );
++
++        let echo_capture = activation
++            .web_route_captures
++            .iter()
++            .find(|capture| capture.path == "/echo")
++            .expect("echo route capture");
++        let echo_response = bridge
++            .invoke_web_route(
++                &echo_capture.callback_id,
++                JsWebRouteRequest {
++                    method: "POST".to_owned(),
++                    url: "http://127.0.0.1/echo".to_owned(),
++                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
++                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
++                    peer: None,
++                },
++            )
++            .await
++            .unwrap();
++        assert_eq!(echo_response.status, 200);
++        let echo_body = base64::engine::general_purpose::STANDARD
++            .decode(echo_response.body_base64.expect("echo body"))
++            .unwrap();
++        assert_eq!(
++            serde_json::from_slice::<Value>(&echo_body).unwrap(),
++            json!({ "raw": "{\"ok\":true}" })
++        );
++
++        bridge.shutdown().await.unwrap();
++        let _ = fs::remove_dir_all(&dir);
++    }
++
+     #[test]
+     fn yaml_dialect_rejects_non_scalar_js_unknown_tags_and_handles_empty_doc() {
+         assert_eq!(parse_entry_yaml("").unwrap(), None);
+         assert_eq!(parse_entry_yaml("   \n# comment\n").unwrap(), None);
+ 
+         let non_scalar = "- id: bad\n  name: ./a.mjs\n  config: !!js\n    a: 1\n";
+         let err = parse_entry_yaml(non_scalar).unwrap_err();
+         assert!(matches!(err, JsBridgeError::YamlParse { .. }), "{err:?}");
+ 
+         let unknown_tag = "- id: bad\n  name: ./a.mjs\n  config:\n    x: !custom 123\n";
+         let err = parse_entry_yaml(unknown_tag).unwrap_err();
+         assert!(matches!(err, JsBridgeError::YamlParse { .. }), "{err:?}");
+     }
+ 
+     #[tokio::test]
+     async fn js_plugin_honors_disabled_inject_default_class_and_stdout_isolation() {
+         let dir = temp_dir("semantics");
+ 
+         // Plugin with declared `inject` and `console.log` noise.
+         fs::write(
+             dir.join("needs-profile.mjs"),
+             r#"
+ export const name = 'needs-profile';
+ export const inject = ['profileContext'];
+ export function apply(ctx, config) {
+   console.log('noisy plugin stdout that must not corrupt bridge framing');
+   const namedLogger = typeof ctx.logger === 'function' ? ctx.logger('needs-profile') : undefined;
+   ctx.provide('profileSeen', Boolean(ctx.get('profileContext')));
+   ctx.provide('loggerShape', [typeof ctx.logger, typeof namedLogger?.info, typeof ctx.logger.info]);
+   ctx.provide('greeting', config.greeting);
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index 0fbcf91f8..1ee83fb1e 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -1,48 +1,48 @@
+ //! Isolated Node.js subprocess backend for [`JsBridge`].
+ //!
+ //! Spawns lazily only when a `!!js` expression or existing JavaScript plugin is
+ //! actually evaluated/mounted. All protocol framing uses dedicated NDJSON lines
+ //! over stdin/stdout with `console.*` redirected away from stdout.
+ //!
+ //! Transport concurrency: worker requests are multiplexed — a single reader
+ //! task dispatches responses by id while a write mutex serializes stdin. This
+ //! is required for oracle-faithful tool interop: a long-running tool `execute`
+ //! must not block a concurrent cooperative `abortInvoke`, and activations must
+ //! not serialize against in-flight invocations.
+ 
+ use crate::js_bridge::{
+     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
+-    JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLlmTopologyHandler, JsLogLevel,
+-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost,
+-    JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror,
+-    JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
++    JsBridgeError, JsCommandInvocationFacts, JsDisposeReport, JsHostServiceHandler,
++    JsLlmTopologyHandler, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts,
++    JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture, JsWebRouteCapture,
++    JsWebRouteMirror, JsWebRouteRequest, JsWebRouteResponse, JsWebUpgradeSocketSink,
+ };
+ use base64::Engine as _;
+ use dsh_prelude::{
+     async_trait,
+     serde::{Deserialize, Serialize},
+     serde_json::{self, Value, json},
+     tokio::{
+         io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+         process::{Child, ChildStdin, Command},
+         sync::{Mutex, oneshot},
+         task::JoinHandle,
+         time::{self, Duration},
+     },
+ };
+ use std::{
+     collections::{BTreeMap, HashMap},
+     path::PathBuf,
+     process::Stdio,
+     sync::{
+         Arc,
+         atomic::{AtomicU64, Ordering},
+     },
+ };
+ 
+ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+ const DEFAULT_WORKER_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+ 
+ /// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+ /// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+ /// runaway worker serialization grows without limit. 32 MiB is two orders of
+@@ -638,60 +638,62 @@ struct EvalWireResult {
+     value: Value,
+     #[serde(default)]
+     is_undefined: bool,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ struct InspectWireResult {
+     resolved_name: String,
+     #[serde(default)]
+     declared_inject: Vec<String>,
+     has_default_export: bool,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ struct ActivateWireResult {
+     activation_id: String,
+     resolved_name: String,
+     #[serde(default)]
+     declared_inject: Vec<String>,
+     #[serde(default)]
+     provided_services: BTreeMap<String, Value>,
+     #[serde(default)]
+     effect_count: usize,
+     #[serde(default)]
+     logs: Vec<WireLogRecord>,
+     #[serde(default)]
+     tool_captures: Vec<crate::js_bridge::JsToolCapture>,
+     #[serde(default)]
++    command_captures: Vec<crate::js_bridge::JsCommandCapture>,
++    #[serde(default)]
+     prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
+     #[serde(default)]
+     web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
+     #[serde(default)]
+     web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+     #[serde(default)]
+     llm_adapter_captures: Vec<crate::js_bridge::JsLlmAdapterCapture>,
+     #[serde(default)]
+     llm_directory_captures: Vec<crate::js_bridge::JsLlmDirectoryCapture>,
+     #[serde(default)]
+     web_upgrade_captures: Vec<crate::js_bridge::JsWebUpgradeCapture>,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ struct DisposeWireResult {
+     #[serde(default)]
+     disposed_effects: usize,
+     #[serde(default)]
+     errors: Vec<String>,
+     #[serde(default)]
+     logs: Vec<WireLogRecord>,
+ }
+ 
+ #[derive(Debug, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ struct WireLogRecord {
+     level: String,
+     message: String,
+ }
+@@ -936,60 +938,61 @@ impl JsBridge for NodeJsBridge {
+                     message: err.message,
+                     stack: err.stack,
+                 }),
+                 _ => Err(JsBridgeError::PluginApply {
+                     plugin_id: spec.id.clone(),
+                     specifier: spec.specifier.clone(),
+                     message: err.message,
+                     stack: err.stack,
+                 }),
+             };
+         }
+ 
+         let parsed: ActivateWireResult = match serde_json::from_value(response.result) {
+             Ok(parsed) => parsed,
+             Err(err) => {
+                 self.slot.lock().await.activations.remove(&activation_id);
+                 return Err(JsBridgeError::RuntimeTransport {
+                     message: format!("malformed activate response: {err}"),
+                 });
+             }
+         };
+ 
+         Ok(JsActivation {
+             activation_id: parsed.activation_id,
+             resolved_name: parsed.resolved_name,
+             declared_inject: parsed.declared_inject,
+             provided_services: parsed.provided_services,
+             effect_count: parsed.effect_count,
+             logs: convert_logs(parsed.logs),
+             tool_captures: parsed.tool_captures,
++            command_captures: parsed.command_captures,
+             prompt_section_captures: parsed.prompt_section_captures,
+             web_route_captures: parsed.web_route_captures,
+             web_index_tap_captures: parsed.web_index_tap_captures,
+             llm_adapter_captures: parsed.llm_adapter_captures,
+             llm_directory_captures: parsed.llm_directory_captures,
+             web_upgrade_captures: parsed.web_upgrade_captures,
+         })
+     }
+ 
+     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
+         // If no worker is running, nothing is left to dispose.
+         if self.slot.lock().await.worker.is_none() {
+             return Ok(JsDisposeReport::default());
+         }
+ 
+         let response = self
+             .call_worker(
+                 "dispose",
+                 json!({
+                     "activationId": activation_id,
+                 }),
+             )
+             .await?;
+ 
+         if !response.ok {
+             let message = response
+                 .error
+                 .map(|err| err.message)
+                 .unwrap_or_else(|| "unknown dispose failure".to_owned());
+             return Err(JsBridgeError::PluginDispose {
+@@ -1038,60 +1041,94 @@ impl JsBridge for NodeJsBridge {
+                     "invocationId": invocation_id,
+                     "kind": "execute",
+                     "args": args,
+                     "exec": facts,
+                 }),
+                 timeout,
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(invocation_id);
+         let response = response?;
+ 
+         if !response.ok {
+             let err = response.error.unwrap_or(WorkerError {
+                 kind: "invoke".to_owned(),
+                 message: "unknown tool invocation failure".to_owned(),
+                 stack: None,
+                 specifier: None,
+             });
+             return Err(JsBridgeError::RuntimeTransport {
+                 message: format!("tool invocation failed: {}", err.message),
+             });
+         }
+ 
+         serde_json::from_value::<JsToolInvokeOutcome>(response.result).map_err(|err| {
+             JsBridgeError::RuntimeTransport {
+                 message: format!("malformed invoke response: {err}"),
+             }
+         })
+     }
+ 
++    async fn invoke_command(
++        &self,
++        callback_id: &str,
++        invocation_id: &str,
++        facts: JsCommandInvocationFacts,
++    ) -> Result<Value, JsBridgeError> {
++        // Command handlers can invoke the external history CLI; size them like
++        // tool executions rather than control-plane frames. Cancellation uses
++        // the same invocation correlation id as tool execution.
++        let response = self
++            .call_worker_with_timeout(
++                "invokeCommand",
++                json!({
++                    "callbackId": callback_id,
++                    "invocationId": invocation_id,
++                    "facts": facts,
++                }),
++                Duration::from_secs(300),
++            )
++            .await?;
++        if !response.ok {
++            let err = response.error.unwrap_or(WorkerError {
++                kind: "invokeCommand".to_owned(),
++                message: "unknown command invocation failure".to_owned(),
++                stack: None,
++                specifier: None,
++            });
++            return Err(JsBridgeError::RuntimeTransport {
++                message: format!("command invocation failed: {}", err.message),
++            });
++        }
++        Ok(response.result)
++    }
++
+     async fn abort_invocation(
+         &self,
+         invocation_id: &str,
+         reason: Option<String>,
+     ) -> Result<(), JsBridgeError> {
+         if self.slot.lock().await.worker.is_none() {
+             return Ok(());
+         }
+         let _ = self
+             .call_worker_with_timeout(
+                 "abortInvoke",
+                 json!({
+                     "invocationId": invocation_id,
+                     "reason": reason,
+                 }),
+                 Duration::from_secs(5),
+             )
+             .await;
+         Ok(())
+     }
+ 
+     async fn invoke_web_route(
+         &self,
+         callback_id: &str,
+         request: JsWebRouteRequest,
+     ) -> Result<JsWebRouteResponse, JsBridgeError> {
+         // Route bodies are buffered in the migration host facade, so one
+         // invocation sizes like a tool execution rather than a control-plane
+         // call: slow plugin logic must not trip the control-plane timeout,
+         // while a route that never settles still fails instead of hanging the
+@@ -1590,60 +1627,61 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
+             message: err.message,
+             stack: err.stack,
+         }
+     }
+ }
+ 
+ /// Embedded ESM worker script executed by `NodeJsBridge`.
+ ///
+ /// Mirrors:
+ /// - `vendor/loader/src/config/utils.ts` (`evaluate`)
+ /// - `vendor/loader/src/index.ts` (`unwrapExports`)
+ /// - `vendor/loader/src/config/tree.ts` (`ModuleNotFoundError` classification)
+ /// - `packages/util/home-paths/src/index.ts` (`dshHomePath`, `dshPath`)
+ /// - `vendor/cordis/src/fiber.ts` (LIFO `ctx.effect` disposal & rollback)
+ /// - `vendor/cordis/src/context.ts` service sharing: one worker-global
+ ///   service registry with per-activation ownership, `ctx.inject` deferred
+ ///   activation, and `ctx.on`/`emit` lifecycle delivery
+ /// - `packages/core/tools/src/index.ts` registration capture: the worker
+ ///   materializes bridge projections of the native `tools`/`systemPrompt`
+ ///   services whose registrations mirror back into the native runtime while
+ ///   the oracle callback closures stay live in this process.
+ const WORKER_SCRIPT: &str = r#"
+ import { createInterface } from 'node:readline';
+ import { EventEmitter } from 'node:events';
+ import { createRequire, isBuiltin } from 'node:module';
+ import { AsyncLocalStorage } from 'node:async_hooks';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { format as formatNode } from 'node:util';
++import { Readable } from 'node:stream';
+ 
+ const writeRaw = process.stdout.write.bind(process.stdout);
+ const writeErr = (...args) => {
+   try {
+     process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\n');
+   } catch {
+     // ignore stderr failures
+   }
+ };
+ console.log = writeErr;
+ console.info = writeErr;
+ console.warn = writeErr;
+ console.error = writeErr;
+ console.debug = writeErr;
+ 
+ function expandTilde(input) {
+   if (input === '~') return os.homedir();
+   if (input.startsWith('~/') || input.startsWith('~\\')) {
+     return path.join(os.homedir(), input.slice(2));
+   }
+   return input;
+ }
+ 
+ function resolveDshHome(configured, env) {
+   const raw = typeof configured === 'string' && configured.trim() !== ''
+     ? configured
+     : (typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== '' ? env.DSH_HOME : undefined);
+   if (raw !== undefined) {
+     return path.resolve(expandTilde(raw.trim()));
+   }
+@@ -1774,63 +1812,69 @@ const workerEvents = {
+       const callback = pending.shift();
+       if (!callback) return inner();
+       let called = false;
+       const next = () => {
+         if (called) throw new Error('next() called multiple times');
+         called = true;
+         return dispatch();
+       };
+       return Reflect.apply(callback, thisArg, [...args, next]);
+     };
+     return dispatch();
+   },
+   on(name, listener, options) {
+     const dispose = registerEventListener(name, listener, options, currentActivation?.ctx ?? null);
+     if (currentActivation) currentActivation.disposers.push(dispose);
+     return dispose;
+   },
+   once(name, listener, options) {
+     let dispose = () => false;
+     dispose = this.on(name, function (...args) {
+       dispose();
+       return listener.apply(this, args);
+     }, options);
+     return dispose;
+   },
+ };
+ serviceRegistry.events = workerEvents;
+ serviceOwners.set('events', 'cordis-core');
+ 
+ function servicePresent(name, scopeServices, serviceNames) {
++  // Injection is a live-service dependency, not topology knowledge. Native
++  // service names cross in serviceNames so `!!js` feature tests can observe
++  // the composition, but their objects do not exist inside this worker unless
++  // an explicit bridge projection was installed or a legacy plugin publishes
++  // the service here. Treating the bare name as present fired callbacks with
++  // the `{}` lookup placeholder before the real legacy provider activated.
++  void serviceNames;
+   if (serviceRegistry[name] !== undefined) return true;
+   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+-  if (serviceNames && serviceNames.has(name)) return true;
+   return false;
+ }
+ 
+ function scheduleInjectCallback(pending) {
+   // Fiber._reload yields once before executing a dependency body, so injection
+   // never re-enters the still-running outer apply frame. Each callback runs on
+   // the oracle fiber child (`parent.extend({ fiber })`), not the shared parent:
+   // scoped service-boundary shadows are own properties of that child and must
+   // not race with sibling injections.
+   queueMicrotask(() => {
+     if (pending.activation && !pending.activation.active) return;
+     const previous = currentActivation;
+     if (pending.activation) currentActivation = pending.activation;
+     try {
+       const result = pending.callback(Object.create(pending.ctx));
+       if (result && typeof result.then === 'function') {
+         // Oracle inject bodies may be async fibers. Their eventual rejection is
+         // a plugin activation diagnostic, never a worker-process fatal
+         // unhandled rejection: one plugin must not take every other plugin's
+         // live callbacks down with it.
+         Promise.resolve(result).catch((error) => {
+           writeErr(`cordis async inject callback failed: ${error?.message ?? error}`);
+         });
+       }
+     } catch (error) {
+       writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+     } finally {
+       currentActivation = previous;
+     }
+   });
+@@ -2137,60 +2181,61 @@ function makeSubagentsProjection() {
+       });
+     },
+     waitForTreeWork(root) {
+       return hostServiceCall('subagents/waitForTreeWork', { rootId: agentIdOf(root) });
+     },
+     resolveName(caller, name) {
+       return hostServiceCall('subagents/resolveName', { callerId: agentIdOf(caller), name });
+     },
+     namesOf(agent) {
+       return hostServiceCall('subagents/namesOf', { agentId: agentIdOf(agent) });
+     },
+     list() {
+       return [...subagentMirror.providers.keys()];
+     },
+     getProvider(name) {
+       return subagentMirror.providers.get(name);
+     },
+   };
+ }
+ 
+ // ---------------------------------------------------------------------------
+ // Bridge projections of native services.
+ //
+ // `tools` and `systemPrompt` are owned natively in the Rust runtime. Inside
+ // the worker they appear as capture projections implementing the exact oracle
+ // service surface plugins consume; registrations are mirrored into the native
+ // runtime through the activation report and invocation RPCs.
+ // ---------------------------------------------------------------------------
+ 
+ const toolCallbacks = new Map();
++const commandCallbacks = new Map();
+ const promptCallbacks = new Map();
+ const webRouteCallbacks = new Map();
+ const webIndexTapCallbacks = new Map();
+ const llmAdapterCallbacks = new Map();
+ const llmStreamStates = new Map();
+ const webUpgradeCallbacks = new Map();
+ let nextCallbackId = 1;
+ let nextLlmStreamId = 1;
+ let currentActivation = null;
+ const invocationContext = new AsyncLocalStorage();
+ const pendingHostInvocations = new Map();
+ let nextHostInvocationId = 1;
+ 
+ function hostInvoke(service, method, args) {
+   const store = invocationContext.getStore();
+   if (!store?.invocationId) {
+     return Promise.reject(new Error(`cannot invoke native ${service}.${method} outside a mirrored tool execution`));
+   }
+   const requestId = nextHostInvocationId++;
+   return new Promise((resolve, reject) => {
+     pendingHostInvocations.set(requestId, { resolve, reject });
+     try {
+       writeRaw(JSON.stringify({
+         hostInvoke: {
+           requestId,
+           invocationId: store.invocationId,
+           service,
+           method,
+           args: sanitizeJson(args),
+         },
+@@ -2247,60 +2292,154 @@ function makeToolsProjection() {
+           parameters: sanitizeJson(definition.parameters ?? {}),
+           outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+           timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+           deferLoading: definition.deferLoading === true ? true : undefined,
+           hasRender: typeof definition.output?.render === 'function',
+         });
+         activation.disposers.push(() => {
+           toolCallbacks.delete(callbackId);
+           registrations.delete(definition.name);
+         });
+       }
+       return () => {
+         toolCallbacks.delete(callbackId);
+         registrations.delete(definition.name);
+       };
+     },
+     get(name, scope) {
+       return registrations.get(name)?.definition;
+     },
+     has(name) {
+       return registrations.has(name);
+     },
+     *entries() {
+       for (const [name, record] of registrations) {
+         yield [name, record.definition];
+       }
+     },
+   };
+ }
+ 
++function makeCommandsProjection() {
++  const registrations = new Map();
++  let fileReceiptResolver;
++  const descriptor = (definition) => ({
++    ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
++    name: definition.name,
++    description: definition.description,
++    ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
++  });
++  return {
++    __bridgeProjection: 'commands',
++    register(definition) {
++      if (!definition || typeof definition !== 'object') {
++        throw new TypeError('commands.register expects a command definition object');
++      }
++      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
++        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
++      }
++      if (typeof definition.description !== 'string') {
++        throw new TypeError(`command "${definition.name}" description must be a string`);
++      }
++      if (definition.description.trim().length === 0) {
++        throw new TypeError(`command "${definition.name}" description must not be empty`);
++      }
++      if (definition.input !== undefined) {
++        const input = definition.input;
++        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
++          throw new TypeError(`command "${definition.name}" input hint must be a string`);
++        }
++        if (input.hint.trim().length === 0) {
++          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
++        }
++        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
++          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
++        }
++      }
++      if (typeof definition.handler !== 'function') {
++        throw new TypeError(`command "${definition.name}" handler must be a function`);
++      }
++      if (registrations.has(definition.name)) {
++        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
++      }
++      const callbackId = `command-cb-${nextCallbackId++}`;
++      commandCallbacks.set(callbackId, definition);
++      registrations.set(definition.name, { definition, callbackId });
++      const activation = currentActivation;
++      if (activation) {
++        activation.commandCaptures.push({
++          callbackId,
++          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
++          name: definition.name,
++          description: definition.description,
++          input: sanitizeJson(definition.input),
++          recordInput: definition.recordInput === false ? false : undefined,
++        });
++        activation.disposers.push(() => {
++          commandCallbacks.delete(callbackId);
++          registrations.delete(definition.name);
++        });
++      }
++      return () => {
++        commandCallbacks.delete(callbackId);
++        registrations.delete(definition.name);
++      };
++    },
++    registerFileReceiptResolver(resolver) {
++      if (typeof resolver !== 'function') {
++        throw new TypeError('commands.registerFileReceiptResolver expects a function');
++      }
++      if (fileReceiptResolver !== undefined) {
++        throw new Error('commands: a file receipt resolver is already registered');
++      }
++      fileReceiptResolver = resolver;
++      return () => {
++        if (fileReceiptResolver === resolver) fileReceiptResolver = undefined;
++      };
++    },
++    list(_agent) {
++      return Object.freeze([...registrations.values()]
++        .map((record) => Object.freeze(descriptor(record.definition)))
++        .sort((left, right) => left.name < right.name ? -1 : 1));
++    },
++    find(_agent, name) {
++      return registrations.get(name)?.definition;
++    },
++    // Execution enters through the native mirrored registry in production.
++    // The worker projection exposes registration/discovery during activation;
++    // it is never a second execution authority.
++    async execute() {
++      throw new Error('commands.execute is owned by the native mirrored command registry');
++    },
++  };
++}
++
+ function makeSessionProjectionsProjection() {
+   // Worker-local port of packages/session/session-projection. Projection
+   // closures are JavaScript values and therefore live in this realm; the drive,
+   // reference-counted sharing, watermark cells, checkpoints, and change-feed
+   // semantics follow the oracle rather than treating registration as a no-op.
+   const registrations = new Map();
+   const listeners = new Set();
+   const eventListeners = new Set();
+   let summaryKeySet;
+   const cursorBefore = (offset) => offset === 0 ? -1 : offset - 1;
+   const snapshotEvents = (session, from = 0, to = session?.seq) => {
+     if (typeof session?.snapshotEvents === 'function') return [...session.snapshotEvents(from, to)];
+     const events = Array.isArray(session?.events) ? session.events : [];
+     return events.slice(from, to === undefined ? undefined : to);
+   };
+   const eventAt = (session, seq) => {
+     if (typeof session?.eventAt === 'function') return session.eventAt(seq);
+     return Array.isArray(session?.events) ? session.events[seq] : undefined;
+   };
+   const buildCell = (def, header, inheritedEventCount, events) => {
+     let state = def.init(header, inheritedEventCount);
+     for (const event of events) state = def.apply(state, event);
+     return { state, observedSeq: events.at(-1)?.seq ?? -1, views: [undefined, undefined] };
+   };
+   const advanceCell = (def, cell, session, throughSeq) => {
+     if (cell.observedSeq >= throughSeq) return;
+     for (let seq = cell.observedSeq + 1; seq <= throughSeq; seq += 1) {
+       const event = eventAt(session, seq);
+       if (event === undefined || event.seq !== seq) {
+         throw new Error(`session projection ${JSON.stringify(def.key)} cannot advance across missing seq ${String(seq)}`);
+@@ -3932,60 +4071,64 @@ function getWorkerRootContext() {
+     loader: makeBridgeLoaderProjection(),
+     logger: rootLogger,
+     events: workerEvents,
+     registry: { counter: 0 },
+     baseUrl: '',
+     get(name) {
+       return serviceRegistry[name];
+     },
+     emit(event, ...args) {
+       workerEvents.emit(event, ...args);
+       notifyHost(event, args);
+     },
+   });
+   root[CORDIS_ROOT_SYMBOL] = root;
+   root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+   root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+   workerRootContext = root;
+   return root;
+ }
+ 
+ function installBridgeProjections(scope, scopeServices) {
+   const names = scope?.serviceNames ?? [];
+   if (names.includes('tools') && serviceRegistry.tools === undefined) {
+     serviceRegistry.tools = makeToolsProjection();
+     serviceOwners.set('tools', 'bridge-projection');
+   }
+   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+     serviceRegistry.systemPrompt = makeSystemPromptProjection();
+     serviceOwners.set('systemPrompt', 'bridge-projection');
+   }
++  if (names.includes('commands') && serviceRegistry.commands === undefined) {
++    serviceRegistry.commands = makeCommandsProjection();
++    serviceOwners.set('commands', 'bridge-projection');
++  }
+   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+     serviceOwners.set('sessionProjections', 'bridge-projection');
+   }
+   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+     serviceOwners.set('workingDirectory', 'bridge-projection');
+   }
+   if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+     serviceOwners.set('connection', 'bridge-projection');
+   }
+   if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+     serviceRegistry['connection.authentication'] = {};
+     serviceOwners.set('connection.authentication', 'bridge-projection');
+   }
+   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+     serviceRegistry.webServer = makeWebServerProjection(scope);
+     serviceOwners.set('webServer', 'bridge-projection');
+   }
+   if (names.includes('connection') && serviceRegistry.connection === undefined) {
+     serviceRegistry.connection = makeConnectionProjection();
+     serviceOwners.set('connection', 'bridge-projection');
+   }
+   if (names.includes('llm') && serviceRegistry.llm === undefined) {
+     serviceRegistry.llm = makeLlmProjection();
+     serviceOwners.set('llm', 'bridge-projection');
+   }
+   if (names.includes('approval') && serviceRegistry.approval === undefined) {
+     serviceRegistry.approval = makeApprovalProjection();
+@@ -4395,60 +4538,61 @@ async function runDisposers(activation) {
+   return { disposedEffects, errors, logs: drainActivationLogs(activation) };
+ }
+ 
+ function isClassConstructor(fn) {
+   if (typeof fn !== 'function') return false;
+   const src = Function.prototype.toString.call(fn);
+   return /^class\s/.test(src);
+ }
+ 
+ async function handleActivate(params) {
+   const { activationId, specifier, baseUrl, config, scope } = params;
+   const ns = await importPluginModule(specifier, baseUrl);
+   const plugin = unwrapExports(ns);
+   const resolvedName = (typeof plugin?.name === 'string' && plugin.name)
+     || (typeof ns?.name === 'string' && ns.name)
+     || specifier;
+   const declaredInject = extractInject(plugin?.inject ?? ns?.inject);
+ 
+   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
+   installBridgeProjections(scope);
+   hydrateBridgeLoaderEntries(scope);
+   configureBridgeLoaderBaseUrl(scope, baseUrl);
+   const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
+   const providedServices = Object.create(null);
+   const activation = {
+     disposers: [],
+     logs: [],
+     logChars: 0,
+     active: true,
+     toolCaptures: [],
++    commandCaptures: [],
+     promptSectionCaptures: [],
+     webRouteCaptures: [],
+     committed: false,
+     webIndexTapCaptures: [],
+     llmAdapterCaptures: [],
+     llmDirectoryCaptures: [],
+     webUpgradeCaptures: [],
+   };
+   const pendingEffects = [];
+ 
+   const registerDisposer = (fn) => {
+     if (typeof fn !== 'function') return;
+     if (!activation.active) {
+       Promise.resolve().then(() => fn()).catch(() => {});
+       return;
+     }
+     activation.disposers.push(fn);
+   };
+ 
+   const collectEffectResult = async (result) => {
+     const resolved = await result;
+     if (typeof resolved === 'function') {
+       registerDisposer(resolved);
+     } else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
+       for (const item of resolved) {
+         if (typeof item === 'function') registerDisposer(item);
+       }
+     } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
+       for await (const item of resolved) {
+         if (typeof item === 'function') registerDisposer(item);
+@@ -4546,60 +4690,61 @@ async function handleActivate(params) {
+       if (!activation.active) throw new Error('INACTIVE_EFFECT');
+       const callback = typeof nestedPlugin === 'function'
+         ? nestedPlugin
+         : nestedPlugin && typeof nestedPlugin.apply === 'function'
+           ? nestedPlugin.apply
+           : undefined;
+       if (!callback) {
+         throw new Error(`invalid plugin, expect function or object with an "apply" method, received ${typeof nestedPlugin}`);
+       }
+       const schema = nestedPlugin?.Config;
+       const validateConfig = async (candidate) => {
+         if (!schema) return candidate;
+         if (typeof schema.parse === 'function') return schema.parse(candidate ?? {});
+         const validate = schema['~standard']?.validate;
+         if (typeof validate !== 'function') return candidate;
+         const validation = await validate(candidate ?? {});
+         if (validation?.issues) {
+           const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+           const error = new TypeError(`invalid config: ${issues}`);
+           error.issues = validation.issues;
+           throw error;
+         }
+         return validation && 'value' in validation ? validation.value : candidate;
+       };
+ 
+       const childActivation = {
+         active: true,
+         disposers: [],
+         logs: activation.logs,
+         toolCaptures: activation.toolCaptures,
++        commandCaptures: activation.commandCaptures,
+         promptSectionCaptures: activation.promptSectionCaptures,
+         webRouteCaptures: activation.webRouteCaptures,
+         webIndexTapCaptures: activation.webIndexTapCaptures,
+         webUpgradeCaptures: activation.webUpgradeCaptures,
+       };
+       const childPendingEffects = [];
+       const childLogger = (name) => {
+         const named = makeNamedLogger(name);
+         return named;
+       };
+       for (const level of ['error', 'info', 'warn', 'debug']) {
+         Object.defineProperty(childLogger, level, {
+           value: (...args) => makeNamedLogger()[level](...args),
+           writable: true,
+           configurable: true,
+         });
+       }
+       const childDisposerRegister = (fn) => {
+         if (typeof fn !== 'function') return;
+         if (childActivation.active) childActivation.disposers.push(fn);
+         else Promise.resolve().then(() => fn()).catch(() => {});
+       };
+       const collectChildEffect = async (result) => {
+         const resolved = await result;
+         if (typeof resolved === 'function') childDisposerRegister(resolved);
+         else if (resolved && typeof resolved[Symbol.iterator] === 'function') {
+           for (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+         } else if (resolved && typeof resolved[Symbol.asyncIterator] === 'function') {
+           for await (const item of resolved) if (typeof item === 'function') childDisposerRegister(item);
+         }
+@@ -4856,60 +5001,61 @@ async function handleActivate(params) {
+       } else {
+         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
+       }
+     } finally {
+       currentActivation = previous;
+     }
+     await applyResult;
+     if (pendingEffects.length > 0) {
+       await Promise.all(pendingEffects);
+     }
+   } catch (error) {
+     activation.active = false;
+     if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
+     await runDisposers(activation);
+     const err = new Error(error?.message ?? String(error));
+     err.__bridgeKind = 'apply';
+     err.stack = error?.stack;
+     throw err;
+   }
+ 
+   activation.committed = true;
+   activations.set(activationId, activation);
+   return {
+     activationId,
+     resolvedName,
+     declaredInject,
+     providedServices,
+     effectCount: activation.disposers.length,
+     logs: drainActivationLogs(activation),
+     toolCaptures: activation.toolCaptures,
++    commandCaptures: activation.commandCaptures,
+     promptSectionCaptures: activation.promptSectionCaptures,
+     webRouteCaptures: activation.webRouteCaptures,
+     webIndexTapCaptures: activation.webIndexTapCaptures,
+     llmAdapterCaptures: activation.llmAdapterCaptures,
+     llmDirectoryCaptures: activation.llmDirectoryCaptures,
+     webUpgradeCaptures: activation.webUpgradeCaptures,
+   };
+ }
+ 
+ async function handleDispose(params) {
+   const { activationId } = params;
+   const activation = activations.get(activationId);
+   if (!activation) {
+     return { disposedEffects: 0, errors: [], logs: [] };
+   }
+   activations.delete(activationId);
+   activation.active = false;
+   markBridgeActivationDisposed(activationId);
+   return await runDisposers(activation);
+ }
+ 
+ // ---------------------------------------------------------------------------
+ // Tool callback invocation (Rust -> JS direction).
+ // ---------------------------------------------------------------------------
+ 
+ const activeInvocations = new Map();
+ 
+ async function handleInvoke(params) {
+   const { callbackId, invocationId, kind, args, exec, value } = params;
+   const definition = toolCallbacks.get(callbackId);
+@@ -4952,220 +5098,293 @@ async function handleInvoke(params) {
+     agent,
+     token,
+     parent,
+     signal: controller.signal,
+     deferContext(context) {
+       deferredContexts.push(sanitizeJson(context));
+     },
+     concludeTurn() {
+       concludesTurn = true;
+     },
+   });
+   delete execShim.sessionId;
+   delete execShim.cwd;
+   const invokeBody = async () => {
+     try {
+       const result = await definition.execute(args, execShim);
+       return {
+         value: sanitizeJson(result),
+         deferredContexts,
+         concludesTurn,
+       };
+     } finally {
+       if (invocationId) {
+         activeInvocations.delete(invocationId);
+       }
+     }
+   };
+   return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
+ }
+ 
++async function handleInvokeCommand(params) {
++  const { callbackId, invocationId, facts } = params;
++  const definition = commandCallbacks.get(callbackId);
++  if (!definition) {
++    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
++  }
++  if (typeof definition.handler !== 'function') {
++    throw new Error(`command callback ${callbackId} has no handler`);
++  }
++  const controller = new AbortController();
++  if (invocationId) activeInvocations.set(invocationId, controller);
++  try {
++    const commandFacts = facts ?? {};
++    const invocation = {
++      commandId: commandFacts.commandId,
++      agent: commandFacts.agent,
++      rawInput: commandFacts.rawInput ?? '',
++      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
++      signal: controller.signal,
++    };
++    const result = await definition.handler(invocation);
++    return sanitizeJson(result);
++  } finally {
++    if (invocationId) activeInvocations.delete(invocationId);
++  }
++}
++
+ // ---------------------------------------------------------------------------
+ // Web route invocation (Rust -> JS direction).
+ //
+ // Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+ // `Request` whose URL is the request target resolved against a placeholder
+ // origin, and the resource's Fetch `Response` is serialized back. Raw handler
+ // routes run against a synthetic node request/response pair whose buffered
+ // completion is the exchange outcome; streaming responses never finish and
+ // therefore cannot cross the bridge, exactly the migration host facade's
+ // buffered-response shape.
+ // ---------------------------------------------------------------------------
+ 
+ async function serializeWebRouteResponse(response) {
+   const headers = [];
+   if (response.headers && typeof response.headers.forEach === 'function') {
+     response.headers.forEach((value, name) => {
+       // Fetch Headers join set-cookie; the oracle keeps each line separate.
+       if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+       headers.push([name, value]);
+     });
+     if (typeof response.headers.getSetCookie === 'function') {
+       for (const cookie of response.headers.getSetCookie()) {
+         headers.push(['set-cookie', cookie]);
+       }
+     }
+   }
+   let bodyBase64;
+   if (response.body !== null && response.body !== undefined) {
+     const buffer = Buffer.from(await response.arrayBuffer());
+     if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+   }
+   return {
+     status: response.status ?? 200,
+     statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+     headers,
+     bodyBase64,
+   };
+ }
+ 
+ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+   // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
+   // the oracle own the raw exchange; across the bridge the exchange is
+   // buffered, so the synthetic response collects written bytes and settles
+   // the invocation when the handler ends it.
+   const headerObject = Object.create(null);
+   for (const [name, value] of headerList) {
+     const key = name.toLowerCase();
+     if (headerObject[key] === undefined) headerObject[key] = value;
+     else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
+     else headerObject[key] = [headerObject[key], value];
+   }
+-  const listeners = new Map();
+-  const req = {
+-    method,
+-    url: target,
+-    headers: headerObject,
+-    socket: { destroyed: false },
+-    on(event, listener) { return req; },
+-    once(event, listener) { return req; },
+-    off(event, listener) { return req; },
+-    removeListener(event, listener) { return req; },
+-    // Handlers read the request body as a stream in the oracle; the buffered
+-    // exchange yields it as one chunk.
+-    async *[Symbol.asyncIterator]() {
+-      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
+-    },
+-  };
++  // Handlers consume the oracle's raw node request as a real stream. The host
++  // has already bounded and buffered the body before crossing the bridge, so a
++  // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
++  // listener removal semantics without adding another unbounded copy.
++  const req = Readable.from(
++    bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
++    { objectMode: false },
++  );
++  req.method = method;
++  req.url = target;
++  req.headers = headerObject;
++  req.socket = { destroyed: false };
+   let resolveSettled;
+   const settled = new Promise((resolve) => { resolveSettled = resolve; });
+   const state = {
+     status: 200,
+     headers: [],
+     headerIndex: new Map(),
+     chunks: [],
+     ended: false,
+     headersSent: false,
++    destroyed: false,
++    finishEmitted: false,
++    closeEmitted: false,
++  };
++  const emitter = new EventEmitter();
++  const completeExchange = (closeOnly) => {
++    if (!state.finishEmitted && closeOnly !== true) {
++      state.finishEmitted = true;
++      emitter.emit('finish');
++    }
++    if (!state.closeEmitted) {
++      state.closeEmitted = true;
++      emitter.emit('close');
++    }
++    resolveSettled();
+   };
+   const res = {
+     get statusCode() { return state.status; },
+     set statusCode(value) { state.status = value; },
+     get headersSent() { return state.headersSent; },
++    get writable() { return !state.destroyed && !state.ended; },
++    get destroyed() { return state.destroyed; },
+     get writableEnded() { return state.ended; },
++    get writableFinished() { return state.finishEmitted; },
++    get writableLength() { return 0; },
++    get writableHighWaterMark() { return 16 * 1024; },
+     setHeader(name, value) {
+       const key = name.toLowerCase();
+       const values = Array.isArray(value) ? value.map(String) : [String(value)];
+       const existing = state.headerIndex.get(key);
+       if (existing !== undefined) {
+         state.headers[existing] = [key, values.join(', ')];
+       } else {
+         state.headerIndex.set(key, state.headers.length);
+         for (const item of values) state.headers.push([key, item]);
+       }
+     },
+     getHeader(name) {
+       const at = state.headerIndex.get(name.toLowerCase());
+       return at === undefined ? undefined : state.headers[at][1];
+     },
+     removeHeader(name) {
+       const key = name.toLowerCase();
+       const at = state.headerIndex.get(key);
+       if (at !== undefined) {
+         state.headers.splice(at, 1);
+         state.headerIndex.delete(key);
+         state.headerIndex.clear();
+         state.headers.forEach(([n], index) => state.headerIndex.set(n, index));
+       }
+     },
+     writeHead(status, headers) {
+       state.status = status;
+       state.headersSent = true;
+       if (headers && typeof headers === 'object') {
+         for (const [name, value] of Object.entries(headers)) {
+           res.setHeader(name, value);
+         }
+       }
+       return res;
+     },
+     flushHeaders() {
+       state.headersSent = true;
+     },
+-    write(chunk, encoding) {
+-      if (chunk === undefined || chunk === null) return true;
++    write(chunk, encoding, callback) {
++      if (typeof encoding === 'function') {
++        callback = encoding;
++        encoding = undefined;
++      }
++      if (chunk === undefined || chunk === null) {
++        if (callback) queueMicrotask(callback);
++        return true;
++      }
++      if (state.ended || state.destroyed) {
++        const error = new Error('write after end');
++        if (callback) queueMicrotask(() => callback(error));
++        else queueMicrotask(() => emitter.emit('error', error));
++        return false;
++      }
+       // node:http accepts strings, Buffer, every TypedArray, and DataView here.
+       // Fetch response streams yield plain Uint8Array chunks rather than
+       // Buffer; coercing those through String() would emit decimal byte lists.
+       // Copy each chunk at the response boundary so retained wire bytes cannot
+       // pin a larger backing ArrayBuffer owned by the producer.
+       if (typeof chunk === 'string') {
+         state.chunks.push(Buffer.from(chunk, typeof encoding === 'string' ? encoding : 'utf8'));
+       } else if (chunk instanceof Uint8Array) {
+         state.chunks.push(Buffer.from(chunk));
+       } else if (ArrayBuffer.isView(chunk)) {
+         state.chunks.push(Buffer.from(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)));
+       } else {
+         throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
+       }
++      state.headersSent = true;
++      // The invocation protocol itself is a whole-response envelope, so this
++      // writable is the terminal sink rather than a proxy for a slower socket:
++      // accepting a chunk is instantaneous. Returning true therefore is the
++      // honest backpressure signal here; end-to-end streaming remains a mirror
++      // architecture limitation documented at the route invocation boundary.
++      if (callback) queueMicrotask(callback);
+       return true;
+     },
+-    end(chunk) {
+-      if (chunk !== undefined && chunk !== null) res.write(chunk);
++    end(chunk, encoding, callback) {
++      if (typeof chunk === 'function') {
++        callback = chunk;
++        chunk = undefined;
++      } else if (typeof encoding === 'function') {
++        callback = encoding;
++        encoding = undefined;
++      }
++      if (chunk !== undefined && chunk !== null) res.write(chunk, encoding);
+       if (!state.ended) {
+         state.ended = true;
+-        resolveSettled();
++        state.headersSent = true;
++        queueMicrotask(() => completeExchange(false));
+       }
++      if (callback) queueMicrotask(callback);
+       return res;
+     },
+-    destroy() {
+-      if (!state.ended) {
++    destroy(error) {
++      if (!state.destroyed) {
++        state.destroyed = true;
+         state.ended = true;
+-        resolveSettled();
++        if (error instanceof Error) queueMicrotask(() => emitter.emit('error', error));
++        queueMicrotask(() => completeExchange(true));
+       }
+-    },
+-    on(event, listener) {
+-      if (!listeners.has(event)) listeners.set(event, []);
+-      listeners.get(event).push(listener);
+       return res;
+     },
+-    once(event, listener) { return res.on(event, listener); },
+-    off() { return res; },
+-    removeListener() { return res; },
++    on(event, listener) { emitter.on(event, listener); return res; },
++    once(event, listener) { emitter.once(event, listener); return res; },
++    off(event, listener) { emitter.off(event, listener); return res; },
++    removeListener(event, listener) { emitter.removeListener(event, listener); return res; },
++    emit(event, ...args) { return emitter.emit(event, ...args); },
++    listenerCount(event) { return emitter.listenerCount(event); },
+   };
+   return { req, res, state, settled };
+ }
+ 
+ async function handleInvokeWebIndexTap(params) {
+   const { callbackId, html } = params;
+   const transform = webIndexTapCallbacks.get(callbackId);
+   if (!transform) {
+     throw new Error(`unknown web index tap callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+   }
+   const transformed = transform(typeof html === 'string' ? html : String(html ?? ''));
+   if (typeof transformed !== 'string') {
+     throw new TypeError('webServer.tapIndex transform must return a string');
+   }
+   return transformed;
+ }
+ 
+ const webUpgradeSockets = new Map();
+ const UPGRADE_SOCKET_WRITE_HIGH_WATER_BYTES = 1024 * 1024;
+ 
+ function deliverUpgradeSocketEvent(args) {
+   const socketId = typeof args?.socketId === 'string' ? args.socketId : undefined;
+   const socket = socketId === undefined ? undefined : webUpgradeSockets.get(socketId);
+   if (!socket) return;
+   if (args?.event === 'data' && typeof args?.dataBase64 === 'string') {
+     socket.__receiveData(Buffer.from(args.dataBase64, 'base64'));
+   } else if (args?.event === 'close') {
+     socket.__transportClose();
+   }
+ }
+@@ -5590,60 +5809,62 @@ rl.on('line', async (line) => {
+     req = JSON.parse(line);
+   } catch (error) {
+     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
+     return;
+   }
+   if (req.pushEvent) {
+     applyPushEvent(req.pushEvent);
+     return;
+   }
+   if (req.hostResult) {
+     settleHostInvocation(req.hostResult);
+     return;
+   }
+   if (req.serviceCall !== undefined && req.method === undefined) {
+     resolveServiceCall(req);
+     return;
+   }
+   const { id, method, params } = req;
+   try {
+     let result;
+     if (method === 'eval') {
+       result = handleEval(params);
+     } else if (method === 'inspect') {
+       result = await handleInspect(params);
+     } else if (method === 'activate') {
+       result = await handleActivate(params);
+     } else if (method === 'dispose') {
+       result = await handleDispose(params);
+     } else if (method === 'invoke') {
+       result = await handleInvoke(params);
++    } else if (method === 'invokeCommand') {
++      result = await handleInvokeCommand(params);
+     } else if (method === 'invokeWebRoute') {
+       result = await handleInvokeWebRoute(params);
+     } else if (method === 'invokeWebUpgrade') {
+       result = await handleInvokeWebUpgrade(params);
+     } else if (method === 'invokeWebIndexTap') {
+       result = await handleInvokeWebIndexTap(params);
+     } else if (method === 'invokeLlmAdapter') {
+       result = await handleInvokeLlmAdapter(params);
+     } else if (method === 'abortInvoke') {
+       result = await handleAbortInvoke(params);
+     } else if (method === 'shutdown') {
+       result = await handleShutdown();
+       writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+       process.exit(0);
+     } else {
+       throw new Error(`unknown bridge method: ${method}`);
+     }
+     writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+   } catch (error) {
+     writeRaw(JSON.stringify({
+       id,
+       ok: false,
+       error: {
+         kind: error?.__bridgeKind ?? method,
+         message: error?.message ?? String(error),
+         stack: typeof error?.stack === 'string' ? error.stack : undefined,
+         specifier: error?.__bridgeSpecifier,
+       },
+     }) + '\n');
+   }

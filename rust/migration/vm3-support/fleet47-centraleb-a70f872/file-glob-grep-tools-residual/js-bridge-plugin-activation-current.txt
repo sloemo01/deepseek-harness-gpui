@@ -1,0 +1,181 @@
+  1285	    }
+  1286	}
+  1287	
+  1288	/// Adapter that mounts an existing JS plugin on a native Rust [`crate::Runtime`]
+  1289	/// while preserving native rollback, service-collision, and LIFO disposal semantics.
+  1290	pub struct JsBridgePlugin {
+  1291	    spec: JsPluginSpec,
+  1292	    scope_overrides: EvalScope,
+  1293	    explicit_facade: Option<Arc<JsCompatFacade>>,
+  1294	}
+  1295	
+  1296	impl JsBridgePlugin {
+  1297	    pub fn new(spec: JsPluginSpec) -> Self {
+  1298	        Self {
+  1299	            spec,
+  1300	            scope_overrides: EvalScope::default(),
+  1301	            explicit_facade: None,
+  1302	        }
+  1303	    }
+  1304	
+  1305	    pub fn with_scope(mut self, scope: EvalScope) -> Self {
+  1306	        self.scope_overrides = scope;
+  1307	        self
+  1308	    }
+  1309	
+  1310	    pub fn with_facade(mut self, facade: Arc<JsCompatFacade>) -> Self {
+  1311	        self.explicit_facade = Some(facade);
+  1312	        self
+  1313	    }
+  1314	
+  1315	    fn resolve_facade(&self, ctx: &Context) -> Result<Arc<JsCompatFacade>, JsBridgeError> {
+  1316	        if let Some(facade) = &self.explicit_facade {
+  1317	            return Ok(facade.clone());
+  1318	        }
+  1319	        ctx.get::<JsCompatFacade>(JS_BRIDGE_SERVICE_KEY)
+  1320	            .ok_or_else(|| JsBridgeError::BridgeUnavailable {
+  1321	                operation: "mount_js_plugin",
+  1322	                reason: format!(
+  1323	                    "no `{JS_BRIDGE_SERVICE_KEY}` service is mounted on the Cordis runtime"
+  1324	                ),
+  1325	            })
+  1326	    }
+  1327	}
+  1328	
+  1329	#[async_trait]
+  1330	impl Plugin for JsBridgePlugin {
+  1331	    fn name(&self) -> &'static str {
+  1332	        "cordis-js-plugin"
+  1333	    }
+  1334	
+  1335	    fn display_name(&self) -> Cow<'_, str> {
+  1336	        Cow::Owned(format!("{} ({})", self.spec.id, self.spec.specifier))
+  1337	    }
+  1338	
+  1339	    async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+  1340	        let facade = self.resolve_facade(ctx)?;
+  1341	        let mut scope = self.scope_overrides.clone();
+  1342	        scope.merge_context(ctx);
+  1343	
+  1344	        // 1. Evaluate `disabled` against the loader/current context before importing.
+  1345	        if facade
+  1346	            .resolve_disabled(self.spec.disabled.as_ref(), &scope)
+  1347	            .await?
+  1348	        {
+  1349	            return Ok(());
+  1350	        }
+  1351	
+  1352	        // 2. Enforce entry-declared injections against the native Rust Context.
+  1353	        for dep in &self.spec.inject {
+  1354	            if !ctx.has(dep) {
+  1355	                return Err(JsBridgeError::MissingDependency {
+  1356	                    plugin_id: self.spec.id.clone(),
+  1357	                    dependency: dep.clone(),
+  1358	                }
+  1359	                .into());
+  1360	            }
+  1361	        }
+  1362	
+  1363	        // 3. Inspect module metadata to verify module-declared injections before apply.
+  1364	        let metadata = facade
+  1365	            .bridge()
+  1366	            .inspect_plugin(&self.spec.specifier, self.spec.base_url.as_deref())
+  1367	            .await?;
+  1368	        for dep in &metadata.declared_inject {
+  1369	            if !ctx.has(dep) {
+  1370	                return Err(JsBridgeError::MissingDependency {
+  1371	                    plugin_id: self.spec.id.clone(),
+  1372	                    dependency: dep.clone(),
+  1373	                }
+  1374	                .into());
+  1375	            }
+  1376	        }
+  1377	
+  1378	        // 4. Interpolate `!!js` expressions inside plugin config after injections are verified.
+  1379	        let interpolated_config = facade.interpolate_value(&self.spec.config, &scope).await?;
+  1380	        let mut resolved_spec = self.spec.clone();
+  1381	        resolved_spec.config = interpolated_config;
+  1382	
+  1383	        // 5. Activate the JS plugin in the isolated bridge backend.
+  1384	        let activation = facade
+  1385	            .bridge()
+  1386	            .activate_plugin(&resolved_spec, &scope)
+  1387	            .await?;
+  1388	
+  1389	        if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+  1390	            tracing::info!(
+  1391	                plugin_id = %self.spec.id,
+  1392	                specifier = %self.spec.specifier,
+  1393	                activation_id = %activation.activation_id,
+  1394	                effects = activation.effect_count,
+  1395	                provided = activation.provided_services.len(),
+  1396	                tools = activation.tool_captures.len(),
+  1397	                routes = activation.web_route_captures.len(),
+  1398	                index_taps = activation.web_index_tap_captures.len(),
+  1399	                "js plugin activated"
+  1400	            );
+  1401	        }
+  1402	        // 6. Register JS disposal immediately as a native Cordis effect BEFORE any fallible
+  1403	        //    service publication, so collisions or later errors roll back the JS activation LIFO.
+  1404	        let dispose_bridge = facade.bridge().clone();
+  1405	        let activation_id = activation.activation_id.clone();
+  1406	        let dispose_plugin_id = self.spec.id.clone();
+  1407	        ctx.effect(move || async move {
+  1408	            if std::env::var_os("DSH_TRACE_JS_ACTIVATIONS").is_some() {
+  1409	                tracing::info!(plugin_id = %dispose_plugin_id, activation_id = %activation_id, "js plugin disposed");
+  1410	            }
+  1411	            if let Err(err) = dispose_bridge.dispose_plugin(&activation_id).await {
+  1412	                tracing::error!(%err, "failed to dispose JS plugin activation");
+  1413	            }
+  1414	        })?;
+  1415	
+  1416	        // 7. Mirror captured native-service registrations. In the oracle the
+  1417	        //    registration commits inside `apply` itself, so a mirror failure
+  1418	        //    must fail the activation and roll the JS side back through the
+  1419	        //    effect installed above. When no mirror is mounted the captures
+  1420	        //    stay inside the worker and tools remain unreachable natively;
+  1421	        //    that composition gap is loud in boot diagnostics rather than here.
+  1422	        if !activation.tool_captures.is_empty()
+  1423	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1424	        {
+  1425	            for capture in &activation.tool_captures {
+  1426	                mirror
+  1427	                    .0
+  1428	                    .mirror_tool(capture, facade.bridge().clone())
+  1429	                    .map_err(anyhow::Error::msg)?;
+  1430	            }
+  1431	        }
+  1432	        if !activation.command_captures.is_empty()
+  1433	            && let Some(mirror) =
+  1434	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+  1435	        {
+  1436	            for capture in &activation.command_captures {
+  1437	                mirror
+  1438	                    .0
+  1439	                    .mirror_command(capture, facade.bridge().clone())
+  1440	                    .map_err(anyhow::Error::msg)?;
+  1441	            }
+  1442	        }
+  1443	        if let Some(mirror) =
+  1444	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+  1445	        {
+  1446	            // Dynamic oracle registrations do not all occur inside activation:
+  1447	            // deferred inject callbacks and later service-binding events can
+  1448	            // register routes after the activation frame serializes. Arm the
+  1449	            // bridge-side topology sink before any post-activation worker frame
+  1450	            // can arrive; initial captures below remain atomic with activation.
+  1451	            facade
+  1452	                .bridge()
+  1453	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+  1454	            for capture in &activation.web_route_captures {
+  1455	                mirror
+  1456	                    .0
+  1457	                    .mirror_route(capture, facade.bridge().clone())
+  1458	                    .map_err(anyhow::Error::msg)?;
+  1459	            }
+  1460	            for capture in &activation.web_index_tap_captures {
+  1461	                mirror
+  1462	                    .0
+  1463	                    .mirror_index_tap(capture, facade.bridge().clone())
+  1464	                    .map_err(anyhow::Error::msg)?;
+  1465	            }

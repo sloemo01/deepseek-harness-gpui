@@ -1,0 +1,61 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "defect_count": 7,
+  "fleet45_classification": {
+    "D1 prompt/cancel access": "residual",
+    "D2 image non-ready service rejection": "residual",
+    "D3 stale retry progress": "residual",
+    "D4 echo retirement ownership": "residual-mitigated",
+    "D5 disposal quiescence": "residual-mitigated",
+    "D6 continuable-subagent image staging": "residual",
+    "D7 non-continuable/picker intake gates": "residual",
+    "fixed surfaces": "still fixed/static-pass; no regression found",
+    "new at fleet47": []
+  },
+  "key_files": {
+    "commands": "commands.log",
+    "defects": "defects.json",
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "oracle_checks": "oracle-mechanical-checks.json",
+    "runtime": "runtime-summary.json",
+    "runtime_verify": "runtime-verify.txt",
+    "static_checks": "static-mechanical-checks.json"
+  },
+  "lane": "upload-gates-retry-residual",
+  "runtime": {
+    "backend_ready_time": "2026-11-29T06:57:00.492871Z",
+    "binary_launched": true,
+    "binary_verification_time_utc": "2026-11-29T06:57:58Z",
+    "dsh_gpui_mtime_verified_utc": "2026-11-29T06:54:46.046031Z",
+    "dsh_gpui_sha256_verified": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+    "dsh_mtime_verified_utc": "2026-11-29T06:54:45.939715Z",
+    "dsh_sha256_verified": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+    "launch_time": "2026-11-29T06:57:00.140065Z",
+    "limitation": "ordinary-session /file reachability smoke only; defect proof is exact static control-flow comparison because denied-principal, subagent-mode, and retry-race Host states require controlled backend/session projections",
+    "lock": "/tmp/dsh47-runtime-lock acquired before launch, held through interaction, released after kill/cleanup; never stolen",
+    "manifest_binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+    "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+    "manifest_present": true,
+    "panic_in_stderr": false,
+    "pid": 23789,
+    "runtime_state_removed": true,
+    "screenshot_times": [
+      "2026-11-29T06:57:02.374530Z",
+      "2026-11-29T06:57:04.773993Z",
+      "2026-11-29T06:57:06.247639Z"
+    ],
+    "status": "completed-limited-smoke"
+  },
+  "status": "fail",
+  "summary": "Revalidated mechanically at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. Upload-relevant service/input/apply/host/http files are byte-identical to fleet45, and every focused main.rs upload/retry/prompt-acceptance function is byte-identical despite the centraleb visual/subagent-panel delta. All seven fleet45 defects remain residual: hardcoded prompt/cancel access; non-ready image uploads can inline at service level; stale retry progress lacks operation identity; echo-retirement ownership is absent; disposal is non-quiescent; continuable subagent images are incorrectly staged as uploads and block Send; /file/picker intake bypasses non-continuable-subagent/locked/busy refusal. Fixed surfaces (upload rail/retry wiring, live fileUploads/upload access, upload send gate, prompt attachment parts, acceptance race, low-level host/HTTP gates, cross-session rebind) remain passing. A fresh sha256-verified dsh-gpui runtime booted under the mandated lock, reached backend Ready, and captured /file composer screenshots without panic; runtime coverage is a limited smoke because controlled denied-principal/subagent/retry-race Host state is not drivable from the isolated GUI smoke.",
+  "timestamps": {
+    "artifact_created_utc": "2026-11-29T06:55:00Z",
+    "binary_sha256_mtime_verified_utc": "2026-11-29T06:57:58Z",
+    "evidence_written_utc": "2026-11-29T07:03:08.297949Z",
+    "result_written_utc": "2026-11-29T07:03:08.297949Z",
+    "static_analysis_completed_utc": "2026-11-29T06:59:52Z"
+  }
+}

@@ -1,0 +1,92 @@
+# fleet47 workspace-relaunch-autoselect command/operation record
+
+All paths are absolute unless shown after a documented `cd`. No product source files were modified.
+
+## Artifact setup (2026-11-29T06:55:34Z)
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/{logs,screenshots,excerpts}
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh-gpui /Users/devin/dsh-fleet47-runtime/dsh
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet47-runtime/dsh-gpui /Users/devin/dsh-fleet47-runtime/dsh
+cp /Users/devin/dsh-fleet47-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/logs/build-manifest-copy.json
+```
+
+## Small runtime harness preparation (2026-11-29T06:56:16Z)
+
+The small fleet45 harness scripts were copied into this lane artifact and textually re-targeted to fleet47 paths, `/tmp/dsh47-runtime-lock`, prompt `fleet47 relaunch hydration probe alpha`, and candidate `a70f8725f89a66a9ba425bb05e98adaf4003fe28`:
+
+```sh
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/macgui.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/macgui.py
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/find-window.swift /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/find-window.swift
+sed -e 's|fleet45-central028-94dca89|fleet47-centraleb-a70f872|g' -e 's|/tmp/dsh45-workspace-relaunch-autoselect-runtime|/tmp/dsh47-workspace-relaunch-autoselect-runtime|g' -e 's|/tmp/dsh45-runtime-lock|/tmp/dsh47-runtime-lock|g' -e 's|/Users/devin/dsh-fleet45-runtime|/Users/devin/dsh-fleet47-runtime|g' -e 's|fleet45 relaunch hydration probe alpha|fleet47 relaunch hydration probe alpha|g' -e 's|94dca89161d346718661593dcac0d0b06be36273|a70f8725f89a66a9ba425bb05e98adaf4003fe28|g' -e 's|fleet45 fake provider visible reply|fleet47 fake provider visible reply|g' -e 's|dsh-fleet45-relaunch-runtime-probe|dsh-fleet47-relaunch-runtime-probe|g' /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-relaunch-autoselect/relaunch_runtime.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/relaunch_runtime.py
+chmod +x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/relaunch_runtime.py
+```
+
+The artifact-local harness was then updated to click the actual composer center, capture `02a-round1-after-type.png`, and summarize decompressed session-log event types/prompt presence without copying payload logs. Syntax check:
+
+```sh
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/relaunch_runtime.py
+```
+
+## Exact-candidate static inspection (2026-11-29T06:56-06:58Z)
+
+Read-only exact-candidate commands; no checkout or branch switch:
+
+```sh
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git show -s --format='%H %cI %s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git grep -n -E 'startup_saved_selection|active_session_blank|subagent_address|RestorationPlan|UiWorkspaceNavigator|defaultWorkspaceFailed|beginNavigation|initial restoration|workspace_hint' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+git grep -n 'active_session_blank' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'beginNavigation|restorationNavigation|navigation_token|navigation_generation|AbortSignal' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'UiWorkspaceNavigator|RestorationPlan' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust
+```
+
+Excerpts were generated with this repeatable form (ranges are visible in the excerpt files):
+
+```sh
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '<range>' > <artifact>/excerpts/<name>.txt
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/workspace/navigation.rs | nl -ba | sed -n '261,430p' > <artifact>/excerpts/rust-ui-core-unused-navigation-planner.txt
+```
+
+Oracle references were read from `/Users/devin/repos/deepseek-harness` at `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` using `nl -ba` over:
+
+- `packages/client/ui-workspace/src/client/navigation.ts`
+- `packages/client/ui-workspace/tests/workspaces-service.client.spec.ts`
+- `packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx`
+- `packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx`
+
+## Serialized runtime measurement
+
+The following command was run three times because the first enhanced harness pass exposed a focus-coordinate problem in one trial; the final pass used the corrected composer coordinate and is the measurement represented by all final runtime artifacts. Every invocation acquired `/tmp/dsh47-runtime-lock` by mkdir, never stole another lane's lock, killed its process tree, and removed `/tmp/dsh47-workspace-relaunch-autoselect-runtime`.
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/relaunch_runtime.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/logs/driver.stdout.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/logs/driver.stderr.log
+```
+
+Final valid measurement:
+
+- binary verification: `2026-11-29T07:03:36.838931Z`
+- lock acquired: `2026-11-29T07:04:14.775046Z`
+- round 1 launch: `2026-11-29T07:04:14.778547Z`; backend ready `2026-11-29T07:04:15.198144Z`
+- prompt typed: `2026-11-29T07:04:16.477032Z`; submit key `2026-11-29T07:04:17.331214Z`
+- round 2 launch: `2026-11-29T07:04:24.122732Z`; backend ready `2026-11-29T07:04:24.299724Z`
+- final round-2 screenshot: `2026-11-29T07:04:31.140833Z`
+- lock released: `2026-11-29T07:04:31.856303Z`
+
+Inside the harness, runtime inspection used only window screenshots, small state metadata, and `zstd -dc <session.v4.jsonl.zstd>` to derive tiny summaries (`logs/round*-session-log-summary.json`). Raw session payload logs and the isolated runtime tree were not copied.
+
+## Artifact generation/validation
+
+```sh
+python3 - <<'PY'
+# generated runtime-analysis.json, static-defects.json, pass-fail-matrix.json, result.json
+PY
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/result.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/pass-fail-matrix.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/static-defects.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect/runtime-analysis.json
+test ! -e /tmp/dsh47-workspace-relaunch-autoselect-runtime
+du -sh /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect
+```

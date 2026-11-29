@@ -1,0 +1,9 @@
+{"t":"2026-11-29T07:00:41Z","event":"lock-inspected","owner":"memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z","note":"initial owner file was stale or in turnover; no lock removed"}
+{"t":"2026-11-29T07:01:16Z","event":"lock-held","owner":"stop-click-cancel-residual pid=34942 acquired_at=2026-11-29T07:00:40.655651Z"}
+{"t":"2026-11-29T07:01:42Z","event":"lock-held","owner":"prompt-error-cancel-surface pid=69105 acquired_at=2026-11-29T07:01:16.849045Z"}
+{"t":"2026-11-29T07:02:38Z","event":"lock-held","owner":"bash-foreground-env-cwd pid=28157 acquired=2026-11-29T07:02:38.760755Z"}
+{"t":"2026-11-29T07:03:04Z","event":"lock-held","owner":"attachment-picker-chips pid=35238 acquired=2026-11-29T07:03:04.777333Z"}
+{"t":"2026-11-29T07:03:27Z","event":"lock-held","owner":"right-sidebar-start-cards-residual pid=41403 acquired=2026-11-29T07:03:27Z"}
+{"t":"2026-11-29T07:04:14Z","event":"lock-held","owner":"workspace-relaunch-autoselect pid=45150 acquired=2026-11-29T07:04:14.774836Z"}
+{"t":"2026-11-29T07:04:31Z","event":"lock-held","owner":"memory-payload-node-attribution pid=47790 acquired=2026-11-29T07:04:31Z"}
+{"t":"2026-11-29T07:06:26Z","event":"still-waiting","owner":"memory-payload-node-attribution pid=47790","queue_pid":5920}

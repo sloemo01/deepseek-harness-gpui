@@ -1,0 +1,17 @@
+686:     /// Abort all active uploads and release every runtime attachment.
+687:     pub fn dispose(&self) {
+688:         if let Ok(mut operations) = self.inner.operations.lock() {
+689:             for (_, cancellation) in operations.drain() {
+690:                 cancellation.abort();
+691:             }
+692:         }
+693:         if let Ok(mut queue) = self.inner.queue.lock() {
+694:             queue.clear();
+695:         }
+696:         self.inner
+697:             .draft_attachments
+698:             .lock()
+699:             .expect("draft attachments lock")
+700:             .clear();
+701:         self.inner.file_uploads.set(DraftFileUploads::new());
+702:     }

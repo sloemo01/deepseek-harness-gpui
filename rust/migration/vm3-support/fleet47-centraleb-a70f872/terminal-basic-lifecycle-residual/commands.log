@@ -1,0 +1,22 @@
+# Exact principal commands used by this lane (all read-only for product source)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/terminal-basic-lifecycle-residual
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+python3 <binary verification script recorded in binary-verification.json>  # sha256, size and mtime comparison of /Users/devin/dsh-fleet47-runtime/dsh and dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/api/terminal-controller rust/crates/client/ui-sidebar-terminal rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/api/terminal-controller rust/crates/client/ui-sidebar-terminal rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004c/model.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004c/client.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/terminal-controller/src/units/u004c/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/api/gateway/src/units/u001/stream_server.rs
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H%n%ci%n%s'
+python3 <adapted fleet45 probe scripts into artifact; no product source writes>
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/terminal-basic-lifecycle-residual/run-runtime-validation.sh  # queued; it had not acquired /tmp/dsh47-runtime-lock at the time of this log

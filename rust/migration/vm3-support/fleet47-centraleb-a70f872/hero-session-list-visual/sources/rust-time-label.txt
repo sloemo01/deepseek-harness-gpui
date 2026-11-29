@@ -1,0 +1,40 @@
+# rust candidate rust/crates/client/ui-workspace/src/units/u165c/view.rs:270-308
+   270	    } else if node.title.is_empty() {
+   271	        copy.t("session.untitled")
+   272	    } else {
+   273	        SharedString::from(node.title.clone())
+   274	    }
+   275	}
+   276	
+   277	fn sidebar_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+   278	    const MINUTE: u64 = 60_000;
+   279	    const HOUR: u64 = 3_600_000;
+   280	    const DAY: u64 = 86_400_000;
+   281	    let diff = now.saturating_sub(updated_at);
+   282	    if diff < MINUTE {
+   283	        return copy.t("time.now");
+   284	    }
+   285	    let (key, n) = if diff < HOUR {
+   286	        ("time.minutes", diff / MINUTE)
+   287	    } else if diff < DAY {
+   288	        ("time.hours", diff / HOUR)
+   289	    } else if diff < 30 * DAY {
+   290	        ("time.days", diff / DAY)
+   291	    } else if diff < 365 * DAY {
+   292	        ("time.months", diff / (30 * DAY))
+   293	    } else {
+   294	        ("time.years", diff / (365 * DAY))
+   295	    };
+   296	    let n_text = n.to_string();
+   297	    copy.t_with(key, &[("n", n_text.as_str())])
+   298	}
+   299	
+   300	fn sidebar_hover_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+   301	    const MINUTE: u64 = 60_000;
+   302	    if now.saturating_sub(updated_at) < MINUTE {
+   303	        copy.t("time.now")
+   304	    } else {
+   305	        let value = sidebar_time_label(updated_at, now, copy);
+   306	        copy.t_with("time.ago", &[("t", value.as_ref())])
+   307	    }
+   308	}

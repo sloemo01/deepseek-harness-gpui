@@ -1,0 +1,182 @@
+{
+  "lane": "attachment-paste-drop-residual",
+  "status": "fail",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "manifest_central_label": "eb495ec39",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/attachment-paste-drop-residual",
+  "generated_at": "2026-11-29T06:59:09.852336+00:00",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_sha256_verified": {
+    "verified_at": "2026-11-29T06:55:10.719133+00:00",
+    "dsh": "7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0",
+    "dsh_gpui": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+    "matches_manifest": true,
+    "manifest_candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28"
+  },
+  "runtime": {
+    "performed": false,
+    "lock_acquired": false,
+    "lock_owner_observed": [
+      "upload-gates-retry-residual pid 23769 at 2026-11-29T06:57:01Z"
+    ],
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "justification": "Exact-candidate static evidence conclusively proves absent clipboard representation, dead document paste/drop wiring, dead classifier, missing pinning, missing publication branches, and wrong wheel branch. Runtime observation could not contradict source-proven absence; the shared runtime lock was owned by another lane and was never stolen."
+  },
+  "checkouts": {
+    "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "rust_evidence_method": "git show/git grep exact candidate only; no branch switch or worktree",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "rust_status_observation": "clean at artifact-generation observation (rust-repo-status-observation.txt)",
+    "oracle_status_observation": "clean at artifact-generation observation (oracle-repo-status-observation.txt)"
+  },
+  "fleet45_overlap_classification": {
+    "AP-1_clipboard_file_directory_paste": "residual-narrowed",
+    "AP-2_document_paste_routing": "residual",
+    "AP-3_document_drop_overlay": "residual",
+    "AP-4_path_reference_classification": "residual",
+    "AP-5_refusal_pinning": "residual",
+    "AP-6_file_dedup_storage": "residual",
+    "AP-7_rail_horizontal_wheel": "residual",
+    "new_defects_identified": "none in composer-attachment scope"
+  },
+  "defect_count": 7,
+  "defects": [
+    {
+      "id": "AP-1",
+      "severity": "major",
+      "classification": "residual-narrowed from fleet45/fleet44 D2",
+      "title": "Clipboard file/directory paste is unsupported",
+      "evidence": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "rust/Cargo.toml:452-455",
+        "gpui-0.2.2/src/platform.rs:1502-1515",
+        "gpui-0.2.2/src/platform/mac/platform.rs:1102-1136",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34",
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358"
+      ],
+      "reproduction": "Copy a PDF or folder in Finder and press Cmd+V in the composer. Expected file/folder intake chip/reference; actual no attachment chip because clipboard exposure and composer intake cover only strings/images."
+    },
+    {
+      "id": "AP-2",
+      "severity": "major",
+      "classification": "fleet45 residual",
+      "title": "No document-level paste routing to the main/most-recent composer",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:1-5",
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:175-190",
+        "usage-grep.txt:5-30",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:41-99"
+      ],
+      "reproduction": "Focus the transcript or another non-editable region, copy an image, press Cmd+V. Expected main/most-recent composer receives a chip; actual nothing because the document router is never constructed or wired."
+    },
+    {
+      "id": "AP-3",
+      "severity": "major",
+      "classification": "fleet45 residual; older no-drop-adapter defect remains only partially fixed",
+      "title": "Document-wide drop recognition, full overlay, and blocked feedback are unwired",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:184-245",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:749-814",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1348-1365",
+        "rust/apps/dsh-gpui/src/main.rs:18890-18924",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1032-1037",
+        "usage-grep.txt:32-49,72-73",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:32-94",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-61"
+      ],
+      "reproduction": "Drag a file over the transcript/window without releasing exactly on the composer card. Expected immediate full-window accept/blocked overlay and document-level drop; actual no overlay/state and drop outside the card is ignored."
+    },
+    {
+      "id": "AP-4",
+      "severity": "major",
+      "classification": "fleet45 residual",
+      "title": "Desktop path-reference classification is bypassed; directories silently vanish",
+      "evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:563-630",
+        "usage-grep.txt:1-3",
+        "rust/apps/dsh-gpui/src/main.rs:1924-1951",
+        "oracle packages/client/ui-conversation/src/client/apply.ts:496-538"
+      ],
+      "reproduction": "Drop /tmp/report.pdf and /tmp/folder onto the composer card. Expected absolute-path file/folder reference chips; actual the PDF is byte-uploaded and the folder is silently filtered out."
+    },
+    {
+      "id": "AP-5",
+      "severity": "major",
+      "classification": "fleet45 residual / fleet40 D6 residual",
+      "title": "Host-refusal explanation cannot be click/tap pinned",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:684-694",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1216-1224",
+        "gpui-0.2.2/src/elements/div.rs:536-553",
+        "gpui-0.2.2/src/elements/div.rs:2817-2828",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-109"
+      ],
+      "reproduction": "After a Host image refusal, click the failed image and move the pointer away. Expected persistent refusal tooltip; actual only mouse-hover tooltip behavior exists."
+    },
+    {
+      "id": "AP-6",
+      "severity": "major",
+      "classification": "fleet45 residual / fleet40 D7 residual",
+      "title": "Canonical file dedup/layout lacks filename aliases, existing-object integrity validation, portability sanitization, and durable/read-only publication",
+      "evidence": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:97-164",
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:388-530",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:300-317",
+        "rust/apps/web/src/command_plane.rs:834-842",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:47-85",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:93-107",
+        "oracle packages/attachment/attachment-local/src/file-store.ts:115-140",
+        "oracle packages/attachment/attachment-local/src/store.ts:349-378"
+      ],
+      "reproduction": "Save identical bytes under two names. Expected same digest plus filename-bearing hard-link aliases; actual only digest object. Corrupt an existing object then save the same bytes; expected ATTACHMENT_CORRUPT, actual existing path accepted without rehash. Windows-invalid/reserved names also do not follow oracle sanitization."
+    },
+    {
+      "id": "AP-7",
+      "severity": "minor",
+      "classification": "fleet45 residual / fleet44 residual",
+      "title": "Pure-horizontal wheel pans over the chip rail are consumed rather than left native",
+      "evidence": [
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-501",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1265-1293",
+        "oracle packages/client/ui-attachment/src/AttachmentRail.tsx:100-122"
+      ],
+      "reproduction": "Use a pure horizontal trackpad pan at the end of an overflowing attachment rail. Expected native scrolling/chaining; actual rail consumes the gesture."
+    }
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_files": [
+    "binary-verification.json",
+    "candidate-vs-fleet45-changed-files.diff",
+    "commands.txt",
+    "evidence.md",
+    "extract-evidence.py",
+    "gpui-dependency-excerpts.txt",
+    "oracle-excerpts.txt",
+    "oracle-repo-status-observation.txt",
+    "pass-fail-matrix.json",
+    "relevant-name-status.txt",
+    "result.json",
+    "revision-facts.json",
+    "runtime-lock.log",
+    "rust-excerpts.txt",
+    "rust-repo-status-observation.txt",
+    "usage-grep.txt",
+    "artifact-sha256.txt"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commit_created": false,
+    "push_or_pr": false,
+    "branch_switched": false,
+    "cargo_build_or_broad_tests": false,
+    "worktree_created": false,
+    "dependency_install": false,
+    "lock_stolen": false,
+    "large_runtime_state_copied": false
+  },
+  "summary": "FAIL: all 7 fleet45 paste/drop/chip/storage defects remain residual at exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28. Direct image paste, card-local drop, upload progress, and attachment-bearing submission are implemented, but generic clipboard file/directory paste, document paste routing, document-wide drop overlay/blocked feedback, desktop path-reference/directory classification, refusal click pinning, oracle-grade file dedup/alias/durability, and native pure-horizontal rail wheel behavior remain wrong. Fresh exact-candidate binaries were hash-verified; no runtime was launched because the lock was owned by another lane and static absence evidence is conclusive."
+}

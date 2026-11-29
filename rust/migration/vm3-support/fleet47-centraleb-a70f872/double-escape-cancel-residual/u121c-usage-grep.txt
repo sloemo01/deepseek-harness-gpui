@@ -1,0 +1,17 @@
+## EscapeShortcut
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/mod.rs:49:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-remediation-overlaps/D16-statspills-contextmeter-composer/rust/crates/client/ui-conversation/src/units/u121c/mod.rs.integration-base:43:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+## EscapeTargetFacts
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/mod.rs:49:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:4://! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:39:pub struct EscapeTargetFacts {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:50:impl EscapeTargetFacts {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:95:        target: &EscapeTargetFacts,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:166:        let facts = EscapeTargetFacts {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:169:            ..EscapeTargetFacts::default()
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/vm5-remediation-overlaps/D16-statspills-contextmeter-composer/rust/crates/client/ui-conversation/src/units/u121c/mod.rs.integration-base:43:pub use shortcut::{EscapeKeyEvent, EscapeSessionBinding, EscapeShortcut, EscapeTargetFacts};
+## u121c imports in main
+147:use dsh_client_ui_conversation::units::u121c::{

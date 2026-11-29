@@ -1,0 +1,218 @@
+  1788	    fn stderr(&self) -> (String, bool) {
+  1789	        Self::read_capped(&self.stderr)
+  1790	    }
+  1791	}
+  1792	
+  1793	impl Drop for BashTempFiles {
+  1794	    fn drop(&mut self) {
+  1795	        let _ = std::fs::remove_file(&self.stdout);
+  1796	        let _ = std::fs::remove_file(&self.stderr);
+  1797	    }
+  1798	}
+  1799	
+  1800	type NativeObservations = Arc<SyncMutex<HashMap<String, Arc<Observations>>>>;
+  1801	
+  1802	fn native_tool_cwd(exec: &ToolRunContext, fallback: &str) -> PathBuf {
+  1803	    exec.agent
+  1804	        .as_ref()
+  1805	        .and_then(|agent| agent.header().cwd)
+  1806	        .map(PathBuf::from)
+  1807	        .unwrap_or_else(|| PathBuf::from(fallback))
+  1808	}
+  1809	
+  1810	fn native_fs_error(error: dsh_fs_fs::FsError) -> HarnessError {
+  1811	    HarnessError::named("FsError", error.to_string(), error.code.as_str())
+  1812	}
+  1813	
+  1814	fn native_fs_tool_error(error: dsh_fs_fs::units::u113a::tool_facade::ToolError) -> HarnessError {
+  1815	    HarnessError::named(error.name, error.message, error.code)
+  1816	}
+  1817	
+  1818	fn native_search_error(error: dsh_fs_tool_fs_search::units::u110a::SearchError) -> HarnessError {
+  1819	    HarnessError::named("SearchError", error.message, error.code)
+  1820	}
+  1821	
+  1822	fn native_args_error(error: dsh_fs_tool_fs_search::units::u110a::ToolArgsError) -> HarnessError {
+  1823	    HarnessError::named("ToolArgsError", error.to_string(), "INVALID_ARGS")
+  1824	}
+  1825	
+  1826	fn native_observations(
+  1827	    observations: &NativeObservations,
+  1828	    exec: &ToolRunContext,
+  1829	) -> Option<Arc<Observations>> {
+  1830	    let agent = exec.agent.as_ref()?;
+  1831	    let key = agent.id().as_str().to_owned();
+  1832	    Some(
+  1833	        observations
+  1834	            .lock()
+  1835	            .expect("native filesystem observations poisoned")
+  1836	            .entry(key)
+  1837	            .or_insert_with(|| Arc::new(Observations::default()))
+  1838	            .clone(),
+  1839	    )
+  1840	}
+  1841	
+  1842	fn fs_context(exec: &ToolRunContext, fallback: &str) -> FsToolContext {
+  1843	    let cancellation = tokio_util::sync::CancellationToken::new();
+  1844	    if exec.signal().aborted() {
+  1845	        cancellation.cancel();
+  1846	    } else {
+  1847	        let signal = exec.signal();
+  1848	        let forwarded = cancellation.clone();
+  1849	        tokio::spawn(async move {
+  1850	            signal.wait().await;
+  1851	            forwarded.cancel();
+  1852	        });
+  1853	    }
+  1854	    FsToolContext {
+  1855	        cwd: native_tool_cwd(exec, fallback),
+  1856	        cancellation,
+  1857	    }
+  1858	}
+  1859	
+  1860	fn native_fs_tool(
+  1861	    operation: Operation,
+  1862	    context: &FsToolContext,
+  1863	    observations: Option<Arc<Observations>>,
+  1864	) -> Result<FsTool, HarnessError> {
+  1865	    let provider =
+  1866	        Arc::new(LocalFileSystem::new(&context.cwd, 10 * 1024 * 1024).map_err(native_fs_error)?);
+  1867	    Ok(FsTool::new(
+  1868	        operation,
+  2568	
+  2569	#[dsh_prelude::async_trait]
+  2570	impl dsh_cordis::Plugin for LegacyToolsPresence {
+  2571	    fn name(&self) -> &'static str {
+  2572	        "legacy-tools-presence"
+  2573	    }
+  2574	
+  2575	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2576	        // Native presence facts consumed by the worker's inject gate and
+  2577	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2578	        // by the real native services through the mirror. `workingDirectory`
+  2579	        // is a composition presence fact only; agent-less tool executions
+  2580	        // never consult it, and agent-ful working-directory resolution is a
+  2581	        // documented interop gap (see crate docs).
+  2582	        ctx.provide("tools", Arc::new(0_u8))?;
+  2583	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2584	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2585	        Ok(())
+  2586	    }
+  2587	}
+  2588	
+  2589	struct LegacyMirrorProvider {
+  2590	    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+  2591	}
+  2592	
+  2593	#[dsh_prelude::async_trait]
+  2594	impl dsh_cordis::Plugin for LegacyMirrorProvider {
+  2595	    fn name(&self) -> &'static str {
+  2596	        "legacy-mirror-provider"
+  2597	    }
+  2598	
+  2599	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2600	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+  3758	                        break;
+  3759	                    }
+  3760	                    Err(broadcast::error::RecvError::Closed) => break,
+  3761	                }
+  3762	            }
+  3763	        }
+  3764	        .boxed())
+  3765	    }
+  3766	
+  3767	    /// Project the Session's committed working directory into the terminal
+  3768	    /// runtime's synchronous handoff map immediately before environment or
+  3769	    /// spawn resolution. Null projection state means the deployment fallback,
+  3770	    /// exactly as `workingDirectory.get` applies `defaultDirectory`.
+  3771	    async fn refresh_terminal_working_directory(&self, session: &str) -> Result<(), RemoteFailure> {
+  3772	        let (header, events) = self.read_session(session).await?;
+  3773	        let facade = self.projection_facade(session, &header, Arc::new(events));
+  3774	        let cwd = self
+  3775	            .projections
+  3776	            .registry()
+  3777	            .state_of("workingDirectory", &facade)
+  3778	            .as_ref()
+  3779	            .and_then(Value::as_str)
+  3780	            .map(str::to_owned)
+  3781	            .unwrap_or_else(|| self.cwd.clone());
+  3782	        self.session_cwds
+  3783	            .lock()
+  3784	            .expect("terminal session cwd map poisoned")
+  3785	            .insert(session.to_owned(), cwd);
+  3786	        Ok(())
+  3787	    }
+  3788	
+  3789	    async fn terminal_environment(
+  3790	        &self,
+  3791	        session: String,
+  3792	        cancellation: ScopedTerminalCancellation,
+  3793	    ) -> Result<Value, RemoteFailure> {
+  3794	        self.refresh_terminal_working_directory(&session).await?;
+  3795	        self.terminals
+  7395	            })
+  7396	            .await
+  7397	            .expect("rename");
+  7398	        let value = backend
+  7399	            .session_projections(SessionProjectionsRequest {
+  7400	                session_id: session_id.as_str().into(),
+  7401	            })
+  7402	            .await
+  7403	            .expect("projections read");
+  7404	        assert_eq!(value["kind"], json!("sequenced"));
+  7405	        assert_eq!(value["asOfSeq"], json!(0));
+  7406	        let values = value["values"].as_object().expect("values object");
+  7407	        for key in [
+  7408	            "workingDirectory",
+  7409	            "todos",
+  7410	            "turnOutline",
+  7411	            "sessionStats",
+  7412	            "timeline",
+  7413	            "modelSelection",
+  7414	        ] {
+  7415	            assert!(values.contains_key(key), "missing projection key {key}");
+  7416	        }
+  7417	        let _ = std::fs::remove_dir_all(root);
+  7418	    }
+  7419	
+  7420	    #[tokio::test]
+  7421	    async fn follow_snapshot_carries_real_projection_baseline() {
+  7422	        let (backend, session_id, root) = backend_with_session().await;
+  7423	        let mut stream = backend
+  7424	            .session_follow_stream(SessionFollowRequest {
+  7425	                address: SessionAddress::Session {
+  7426	                    session_id: session_id.as_str().into(),
+  7427	                },
+  7428	                max_messages: None,
+  7429	                turn_window: None,
+  7430	                activate: None,
+  7431	                assistant_stream: None,
+  7432	            })
+  7433	            .await
+  7434	            .expect("follow stream");
+  7435	        let first = stream
+  7436	            .next()
+  7437	            .await
+  7438	            .expect("snapshot frame")
+  7439	            .expect("frame ok");
+  7440	        let frame = first.expect("frame value");
+  7441	        assert_eq!(frame["type"], json!("snapshot"));
+  7442	        let projections = &frame["projections"];
+  7443	        let values = projections["values"].as_object().expect("values object");
+  7444	        for key in [
+  7445	            "workingDirectory",
+  7446	            "todos",
+  7447	            "turnOutline",
+  7448	            "sessionStats",
+  7449	            "timeline",
+  7450	            "modelSelection",
+  7451	        ] {
+  7452	            assert!(values.contains_key(key), "missing baseline key {key}");
+  7453	        }
+  7454	        assert_eq!(projections["asOfSeq"], json!(-1));
+  7455	        let _ = std::fs::remove_dir_all(root);
+  7456	    }
+  7457	
+  7458	    #[test]
+  7459	    fn assistant_stream_wire_uses_oracle_field_names() {
+  7460	        let outcome = serde_json::to_value(AssistantStreamOutcome::Committed {

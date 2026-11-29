@@ -1,0 +1,40 @@
+{
+  "interpreted_at": "2026-11-29T07:00:47.312324+00:00",
+  "durable_event_count": 11,
+  "durable_user_message_count": 1,
+  "durable_user_message_ids": [
+    "3d064bca-19f2-4aad-968b-6dc9e8f37ab2"
+  ],
+  "distinct_durable_user_message_ids": [
+    "3d064bca-19f2-4aad-968b-6dc9e8f37ab2"
+  ],
+  "request_id_occurrences_by_event_type": {
+    "agent/inbox/spliced": 1,
+    "user/message": 1
+  },
+  "single_logical_prompt_admitted_once": true,
+  "rename_exactly_once_each": false,
+  "rename_follow_seqs_client1": [
+    0,
+    0
+  ],
+  "rename_follow_seqs_client2": [
+    0,
+    0
+  ],
+  "control_after_prompt_correct_client1": 0,
+  "control_after_prompt_wrong_client1": 6,
+  "control_after_rename_frame_count_client1": 2,
+  "control_after_rename_frame_count_client2": 2,
+  "events_page_available": true,
+  "rename_malformed_returned_raw_input": true,
+  "rename_malformed_returned_oracle_normalized": false,
+  "launch": {
+    "launched_at": "2026-11-29T07:00:12Z",
+    "ready_at": "2026-11-29T07:00:15Z",
+    "url": "http://127.0.0.1:50205",
+    "cookie_present": true
+  },
+  "finished_at": "2026-11-29T07:00:40Z",
+  "note": "Duplicate-prompt ownership is judged by one admitted logical user message; rpcId may legitimately appear in both agent/inbox/spliced and user/message."
+}

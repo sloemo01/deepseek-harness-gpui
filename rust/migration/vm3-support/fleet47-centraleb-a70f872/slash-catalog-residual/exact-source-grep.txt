@@ -1,0 +1,66 @@
+generated_at 2026-11-29T07:01:54.782800Z
+commit a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n PopupSelectController a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust
+# PopupSelectController all rust
+# exit=0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/mod.rs:269:pub struct PopupSelectController {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/mod.rs:276:impl PopupSelectController {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/mod.rs:788:            let mut controller = PopupSelectController::new(deps);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/mod.rs:835:            let mut controller = PopupSelectController::new(deps);
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n u144b a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+# u144b references in production apps
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n u144b a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust
+# u144b references all rust
+# exit=0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/mod.rs:1:pub mod u144b;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/decision.rs:421:    use crate::units::u144b::{CommandContribution, CommandDecoration};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-commands/src/units/u144b/surface.rs:628:    use crate::units::u144b::{CommandContribution, CommandDecoration, directory::resolve_command};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:12:use dsh_client_ui_commands::units::u144b::{
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/lanes.json:6782:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/lanes.json:7562:        "u144b",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-50.json:19741:        "u144b",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest-50.json:19817:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest.json:22687:      "id": "u144b",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/manifest.json:22757:          "target_scope": "rust/crates/client/ui-commands/src/units/u144b"
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/shared-support-assignments.json:3708:      "rust/crates/client/ui-commands/src/units/u144b",
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/migration/shared-support-assignments.json:3723:        "target_scope": "rust/crates/client/ui-commands/src/units/u144b",
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n name: "model" a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# model row synthesis in dsh-gpui main
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n "model" => a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# model ordering literal in dsh-gpui main
+# exit=0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:13393:                    "model" => 12,
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n commands/change\|agent-preset/selected\|connection/reset a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# catalog invalidation events in dsh-gpui main
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n command_catalog.remove\|command_catalog.clear\|skill_catalog.remove\|skill_catalog.clear a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# cache removal/clear in dsh-gpui main
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n detect_trigger a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/main.rs
+# detect trigger use in dsh-gpui main
+# exit=0
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:156:use dsh_client_ui_input_trigger::units::u141b::{GuardTier, TriggerGuard, detect_trigger};
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:13831:        if let Some(hit) = detect_trigger(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:18966:        let trigger_hit = detect_trigger(
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n render_trigger_menu\|project_trigger_menu a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+# render_trigger_menu production use
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n MODEL_COMMAND_NAME\|MODEL_COMMAND_ICON_GLYPH\|ModelPopupBehavior a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps
+# MODEL_COMMAND production use in apps
+# exit=1
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n PopupSelect\|CommandDecoration a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-permission-presets rust/apps/dsh-gpui
+# permission popup/decoration implementation refs
+# exit=1

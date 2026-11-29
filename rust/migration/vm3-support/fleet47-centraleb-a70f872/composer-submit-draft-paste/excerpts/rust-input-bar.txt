@@ -1,0 +1,132 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:156-235 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+156: /// Derive every boolean branch and primary-button mode exactly as the TSX does.
+157: pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+158:     let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+159:     let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+160:     let disabled = facts.removed || facts.inert || !live || facts.blocked;
+161:     let locked = disabled;
+162:     let model_seat_locked = facts.removed || facts.inert || !live;
+163:     let machine_busy = matches!(
+164:         facts.phase,
+165:         InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+166:     );
+167:     let sending = facts.phase == InputPhase::Sending;
+168:     let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+169:     let editor_disabled = facts.removed || (locked && !workspace_trigger);
+170:     let editable = live && !locked && !machine_busy;
+171:     let steering_available = !facts.subagent || facts.continuable_subagent;
+172:     let can_steer_queue = !locked
+173:         && !machine_busy
+174:         && !facts.command_menu_open
+175:         && empty
+176:         && facts.running
+177:         && steering_available
+178:         && facts.queue_len > 0;
+179:     let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+180:     let primary_retries = !facts.running
+181:         && !facts.subagent
+182:         && empty
+183:         && facts.retryable_failure
+184:         && facts.retry_available
+185:         && !facts.pending_human_input
+186:         && facts.history_open
+187:         && !facts.submission_pending
+188:         && !disabled
+189:         && facts.queue_len == 0
+190:         && facts.phase == InputPhase::Plain;
+191:     let primary_disabled = if primary_stops {
+192:         facts.cancel_denied
+193:     } else {
+194:         (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+195:     };
+196:     let interruptible =
+197:         facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+198:     let primary_submit_mode =
+199:         resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+200:     let plain_message_draft =
+201:         !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+202:     let primary_label_key = if primary_stops {
+203:         "input.stop"
+204:     } else if sending {
+205:         "input.sending"
+206:     } else if primary_retries {
+207:         "input.continue"
+208:     } else if facts.running
+209:         && steering_available
+210:         && !disabled
+211:         && !facts.uploads_pending
+212:         && plain_message_draft
+213:     {
+214:         match primary_submit_mode {
+215:             InputSubmitMode::Steer => "input.send.steer",
+216:             InputSubmitMode::Queue => "input.send.queue",
+217:         }
+218:     } else {
+219:         "input.send"
+220:     };
+221:     InputBarDecision {
+222:         live,
+223:         empty,
+224:         disabled,
+225:         locked,
+226:         model_seat_locked,
+227:         machine_busy,
+228:         sending,
+229:         workspace_trigger,
+230:         editor_disabled,
+231:         editable,
+232:         steering_available,
+233:         can_steer_queue,
+234:         primary_stops,
+235:         primary_retries,
+
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:617-665 @ a70f8725f89a66a9ba425bb05e98adaf4003fe28 ---
+617: impl InputBar {
+618:     pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+619:         let decision = derive_input_bar(&props.facts);
+620:         let can_submit = Rc::new(Cell::new(decision.editable));
+621:         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+622:         let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+623:         let editor = cx.new(|cx| {
+624:             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+625:             let submit_gate = Rc::clone(&can_submit);
+626:             input.set_can_submit(move |_| submit_gate.get());
+627:             let enter_gate = Rc::clone(&enter_claimed);
+628:             input.set_enter_arbitration(move |_| enter_gate.get());
+629:             let menu_gate = Rc::clone(&menu_open);
+630:             input.set_menu_open(move |_| menu_gate.get());
+631:             input
+632:         });
+633:         let subscription =
+634:             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+635:                 ComposerInputEvent::DraftChanged => {
+636:                     let text = editor.read(cx).draft().text().to_owned();
+637:                     this.props.facts.draft = text.clone();
+638:                     cx.emit(InputBarEvent::DraftChanged(text));
+639:                     cx.notify();
+640:                 }
+641:                 ComposerInputEvent::Submit { modified } => {
+642:                     let decision = derive_input_bar(&this.props.facts);
+643:                     match enter_submission_effect(&this.props.facts, &decision, *modified) {
+644:                         EnterSubmissionEffect::Ignore => {}
+645:                         EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+646:                         EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+647:                             this.props.facts.uploads_held_text.clone(),
+648:                         )),
+649:                         EnterSubmissionEffect::Submit { mode } => {
+650:                             let draft = editor.read(cx).draft().text().to_owned();
+651:                             cx.emit(InputBarEvent::Submit {
+652:                                 draft,
+653:                                 mode,
+654:                                 source: SubmissionSource::Enter,
+655:                             });
+656:                         }
+657:                     }
+658:                 }
+659:                 ComposerInputEvent::PasteImages(images) => {
+660:                     cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+661:                 }
+662:                 ComposerInputEvent::CommandKey(key) => {
+663:                     cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+664:                 }
+665:                 ComposerInputEvent::Escape(escape) => {

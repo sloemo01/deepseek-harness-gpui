@@ -1,0 +1,182 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "defect_count": 3,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:163-170,617-627,704-709",
+        "rust/crates/ui-prelude/src/composer_view.rs:189,200,263,272-279,289,294-315,431,443",
+        "rust/apps/dsh-gpui/src/main.rs:12559-12694,13639-13698,19165-19170"
+      ],
+      "classification": "residual",
+      "id": "composer-submit-draft-paste-D1",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:6-9",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-171",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx:34-42",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:165-168"
+      ],
+      "reproduction": [
+        "Start an ordinary submission and, before Host acceptance, type/paste/delete/undo/cut or use IME; for a slower path submit an argued slash command and edit while commands/execute is pending.",
+        "Oracle rejects all mutation while phase is adjudicating/submitting/sending; candidate mutation methods have no gate."
+      ],
+      "severity": "high",
+      "title": "in-flight composer draft remains mutable instead of immutable/read-only"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12669-12680,13750-13766",
+        "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs:1552-1566 exists but is not referenced by main.rs"
+      ],
+      "classification": "residual",
+      "id": "composer-submit-draft-paste-D2",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/machine.ts:205-216",
+        "packages/client/ui-conversation/src/client/input/facade.ts:801-814"
+      ],
+      "reproduction": [
+        "Submit hello, append drift before acceptance (possible through D1), then observe acceptance.",
+        "Oracle commit-draft clears the sent content; candidate equality check fails and leaves hello plus drift."
+      ],
+      "severity": "high",
+      "title": "accepted submission fails to clear committed content after in-flight drift"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:294-315",
+        "rust/crates/client/ui-core/src/composer/draft_state.rs:173-178"
+      ],
+      "classification": "residual",
+      "id": "composer-submit-draft-paste-D3",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts:41-47,252-266"
+      ],
+      "reproduction": [
+        "Paste text containing U+FFFC or U+E100, e.g. A\ufffc\ue100B.",
+        "Oracle inserts AB; candidate leaves invisible/forging placeholder codepoints in the visible/submittable draft."
+      ],
+      "severity": "medium",
+      "title": "integrated paste path does not strip reference placeholder codepoints"
+    }
+  ],
+  "generated_utc": "2026-11-29T07:02:39.399107Z",
+  "rows": [
+    {
+      "candidate": "InputBar derives editable but uses it only as Enter can_submit (input_bar.rs:170,620-627,704-709); ComposerInput mutations have no editable/read-only gate (composer_view.rs:200,263,272-279,289,311,431,443)",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D1",
+      "id": "inflight-draft-immutable",
+      "oracle": "machine.ts:6-9; InputBar.tsx:162-171; ComposerContentEditable.tsx:34-42; input-matrix 16/16",
+      "status": "fail"
+    },
+    {
+      "candidate": "integrated GPUI paste branch reads clipboard and inserts without machineBusy/locked check (composer_view.rs:294-315)",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D1",
+      "id": "paste-refused-while-machine-busy",
+      "oracle": "view-binding.ts:165-168",
+      "status": "fail"
+    },
+    {
+      "candidate": "execute_claimed_command awaits commands/execute without setting composer_submitting or a busy InputPhase; InputPhase::Claimed is not machine_busy (main.rs:12559-12694,19165-19170; input_bar.rs:163-170)",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D1",
+      "id": "claimed-command-frozen-inflight-slot",
+      "oracle": "machine.ts:6-9",
+      "status": "fail"
+    },
+    {
+      "candidate": "clear requires current text exactly equal to submitted draft (main.rs:13751-13759); in-flight drift prevents clearing",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D2",
+      "id": "accepted-ordinary-clears-committed-content",
+      "oracle": "machine.ts:205-216; facade.ts:801-814",
+      "status": "fail"
+    },
+    {
+      "candidate": "command clear requires trimmed current text exactly equal to submitted draft (main.rs:12669-12678); in-flight drift prevents clearing",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D2",
+      "id": "accepted-command-clears-committed-content",
+      "oracle": "machine.ts:205-216; facade.ts:801-814",
+      "status": "fail"
+    },
+    {
+      "candidate": "failure path publishes error and does not clear/replace draft (main.rs:13739-13760); command error branch likewise does not clear (main.rs:12682-12687)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "failure-or-refusal-preserves-draft",
+      "oracle": "machine.ts:205-216",
+      "status": "pass-static"
+    },
+    {
+      "candidate": "composer_submitting guard returns on reentry and submit gate is false while admission is pending (main.rs:13639-13641,13696-13698)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "one-ordinary-inflight-enter-lock",
+      "oracle": "machine.ts:6-9; input-matrix 16/16",
+      "status": "pass-static"
+    },
+    {
+      "candidate": "begin_text_submission registers begin_submission before submit_composer_prompt calls Session.prompt with request id (main.rs:1885-1910,2060-2074)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "local-echo-before-host-prompt",
+      "oracle": "same Session object operation ordering",
+      "status": "pass-static"
+    },
+    {
+      "candidate": "Draft.insert replaces current selection (draft_state.rs:173-178) after clipboard item.text (composer_view.rs:294-315)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "paste-inserts-plain-text-over-selection",
+      "oracle": "runtime.ts:245-267",
+      "status": "pass-static"
+    },
+    {
+      "candidate": "Draft constructor/insert replace CRLF then CR with LF (draft_state.rs:37-39,173-177)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "paste-normalizes-crlf-cr",
+      "oracle": "paste behavior pinned by input-bar paste tests",
+      "status": "pass-runtime-visual+static"
+    },
+    {
+      "candidate": "images emit PasteFiles and item.text still inserts into draft in same clipboard branch (composer_view.rs:294-315; input_bar.rs:596-613,659-660)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "mixed-image-text-paste-preserves-text",
+      "oracle": "input-bar paste tests 8/8 filtered passed",
+      "status": "pass-static"
+    },
+    {
+      "candidate": "one paste is one Draft.replace recording one pre-paste snapshot (draft_state.rs:267-294); no merge with prior typing in the same operation",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "paste-one-undo-boundary",
+      "oracle": "runtime.ts:245-267 PASTE_TAG/discrete paste boundary",
+      "status": "pass-static-narrow"
+    },
+    {
+      "candidate": "happy-path exact-match clear replaces the entire Draft with Draft::new(\"\"), discarding undo history (main.rs:13753-13759)",
+      "classification": "unchanged-pass",
+      "defect": null,
+      "id": "successful-exact-clear-cuts-undo-history",
+      "oracle": "facade.ts:801-814",
+      "status": "pass-runtime-visual-narrow+static; contingent-on-D2"
+    },
+    {
+      "candidate": "integrated path has no placeholder regex; Draft.insert normalizes only line endings (composer_view.rs:294-315; draft_state.rs:173-178)",
+      "classification": "residual",
+      "defect": "composer-submit-draft-paste-D3",
+      "id": "paste-strips-reference-placeholders",
+      "oracle": "runtime.ts:41-47,252-266 strips U+E100..U+E11D and U+FFFC",
+      "status": "fail-runtime-visual+static"
+    }
+  ],
+  "runtime_inconclusive": [
+    "in-flight mutation timing probe",
+    "session user text flush"
+  ],
+  "runtime_status": "completed; see runtime-analysis.json"
+}

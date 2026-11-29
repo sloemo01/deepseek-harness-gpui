@@ -1,0 +1,86 @@
+   390	
+   391	    pub fn with_inject(mut self, inject: Vec<String>) -> Self {
+   392	        self.inject = inject;
+   393	        self
+   394	    }
+   395	}
+   396	
+   397	/// Structured log level captured from a JS plugin's `ctx.logger`.
+   398	#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+   399	pub enum JsLogLevel {
+   400	    Debug,
+   401	    Info,
+   402	    Warn,
+   403	    Error,
+   404	}
+   405	
+   406	/// Structured log entry captured during JS plugin activation or disposal.
+   407	#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+   408	pub struct JsLogRecord {
+   409	    pub level: JsLogLevel,
+   410	    pub message: String,
+   411	}
+   412	
+   413	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   414	///
+   415	/// Function-valued facets (execute, render, presenters) stay live inside the
+   416	/// bridge backend under `callback_id`; every serialized facet is the exact
+   417	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   418	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   419	#[serde(rename_all = "camelCase")]
+   420	pub struct JsToolCapture {
+   421	    pub callback_id: String,
+   422	    pub name: String,
+   423	    pub description: String,
+   424	    pub parameters: Map<String, Value>,
+   425	    pub output_schema: Value,
+   426	    #[serde(default)]
+   427	    pub timeout_ms: Option<f64>,
+   428	    #[serde(default)]
+   429	    pub defer_loading: Option<bool>,
+   430	    #[serde(default)]
+   431	    pub has_render: bool,
+   432	}
+   433	
+   434	/// One human-command registration captured from a JS plugin's
+   435	/// `ctx.commands.register` call.
+   436	///
+   437	/// The handler closure stays live inside the bridge backend under
+   438	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+   439	/// projection the oracle registry validates before committing the registration.
+   440	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   441	#[serde(rename_all = "camelCase")]
+   442	pub struct JsCommandCapture {
+   443	    pub callback_id: String,
+   444	    #[serde(default)]
+   445	    pub definition_id: Option<String>,
+   446	    pub name: String,
+   447	    pub description: String,
+   448	    #[serde(default)]
+   449	    pub input: Option<Value>,
+   450	    #[serde(default)]
+   451	    pub record_input: Option<bool>,
+   452	}
+   453	
+   454	/// Serializable invocation facts passed to one captured command handler.
+   455	///
+   456	/// The oracle invocation carries the exact live Agent, its admitted attachment
+   457	/// blocks, and an AbortSignal. Live session authority remains native; the
+   458	/// worker receives the identity/header projection plugins read, while the
+   459	/// signal crosses as the invocation correlation id used by `abort_invocation`.
+   460	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+   461	#[serde(rename_all = "camelCase")]
+   462	pub struct JsCommandInvocationFacts {
+   463	    pub command_id: String,
+   464	    pub raw_input: String,
+   465	    #[serde(default)]
+   466	    pub attachments: Value,
+   467	    #[serde(default)]
+   468	    pub agent: Value,
+   469	}
+   470	
+   471	/// One system-prompt section captured from a JS plugin's
+   472	/// `ctx.systemPrompt.section` call. The `text` callback stays inside the
+   473	/// bridge backend under `callback_id` when the section text is dynamic.
+   474	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   475	#[serde(rename_all = "camelCase")]

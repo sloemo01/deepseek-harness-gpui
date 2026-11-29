@@ -1,0 +1,82 @@
+exact candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28  rust/crates/shell/shell-env/src/units/u114a/mod.rs
+
+--- lines 16-37 ---
+    16	pub const DSH_HOME_ENV: &str = "DSH_HOME";
+    17	/// Built-in managed shell marker key.
+    18	pub const DSH_SHELL_KEY: &str = "DSH_SHELL";
+    19	/// Built-in session identifier key.
+    20	pub const DSH_SESSION_ID_KEY: &str = "DSH_SESSION_ID";
+    21	/// Built-in profile-name key.
+    22	pub const DSH_PROFILE_KEY: &str = "DSH_PROFILE";
+    23	/// Built-in profile-directory key.
+    24	pub const DSH_PROFILE_DIR_KEY: &str = "DSH_PROFILE_DIR";
+    25	/// Built-in installation-directory key.
+    26	pub const DSH_INSTALL_DIR_KEY: &str = "DSH_INSTALL_DIR";
+    27	/// Built-in Node executable key.
+    28	pub const DSH_NODE_EXECUTABLE_KEY: &str = "DSH_NODE_EXECUTABLE";
+    29	
+    30	const RESERVED: &[&str] = &[
+    31	    DSH_HOME_ENV,
+    32	    DSH_SHELL_KEY,
+    33	    DSH_SESSION_ID_KEY,
+    34	    DSH_PROFILE_KEY,
+    35	    DSH_PROFILE_DIR_KEY,
+    36	    DSH_INSTALL_DIR_KEY,
+    37	    DSH_NODE_EXECUTABLE_KEY,
+
+--- lines 98-105 ---
+    98	/// Runtime configuration of the shell-env plugin.
+    99	#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+   100	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   101	pub struct Config {
+   102	    /// Harness home override exposed as `DSH_HOME`.
+   103	    #[serde(default, skip_serializing_if = "Option::is_none")]
+   104	    pub dsh_home: Option<String>,
+   105	}
+
+--- lines 334-377 ---
+   334	    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+   335	        let contributions = self
+   336	            .contributors
+   337	            .lock()
+   338	            .expect("shell environment registry")
+   339	            .clone();
+   340	        let mut values = ManagedEnvironment::from([
+   341	            (DSH_HOME_ENV.into(), self.home.as_os_str().into()),
+   342	            (DSH_SHELL_KEY.into(), "1".into()),
+   343	        ]);
+   344	        if let Some(session_id) = facts.session_id {
+   345	            values.insert(DSH_SESSION_ID_KEY.into(), session_id.into());
+   346	        }
+   347	        if let Some(profile) = &facts.profile {
+   348	            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+   349	            values.insert(
+   350	                DSH_PROFILE_DIR_KEY.into(),
+   351	                profile.directory.as_os_str().into(),
+   352	            );
+   353	            let install_dir = profile
+   354	                .install_anchor
+   355	                .parent()
+   356	                .filter(|path| !path.as_os_str().is_empty())
+   357	                .unwrap_or(Path::new("."));
+   358	            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+   359	        }
+   360	        if let Some(node) = facts.node_executable {
+   361	            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+   362	        }
+   363	        for (name, contribution) in contributions {
+   364	            for (key, value) in contribution.resolver.resolve(facts) {
+   365	                if !contribution.variables.contains_key(&key) {
+   366	                    return Err(ShellEnvError::new(
+   367	                        format!(
+   368	                            "bash env contributor \"{name}\" returned undeclared key \"{key}\""
+   369	                        ),
+   370	                        ShellEnvErrorCode::ContributionInvalid,
+   371	                    ));
+   372	                }
+   373	                values.insert(OsString::from(key), value.into());
+   374	            }
+   375	        }
+   376	        Ok(values)
+   377	    }
+

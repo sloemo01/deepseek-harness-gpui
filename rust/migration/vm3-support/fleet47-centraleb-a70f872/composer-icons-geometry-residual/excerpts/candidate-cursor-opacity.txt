@@ -1,0 +1,26 @@
+[input_bar.rs:770+]      1	            } else {
+[input_bar.rs:770+]      2	                palette.alias_label_primary
+[input_bar.rs:770+]      3	            })
+[input_bar.rs:770+]      4	            .when(disabled, |button| {
+[input_bar.rs:770+]      5	                button.opacity(if primary {
+[input_bar.rs:770+]      6	                    if sending { 1.0 } else { 0.4 }
+[input_bar.rs:770+]      7	                } else {
+[input_bar.rs:770+]      8	                    0.5
+[input_bar.rs:770+]      9	                })
+[input_bar.rs:770+]     10	            })
+[input_bar.rs:770+]     11	            .when(!disabled, |button| {
+[input_bar.rs:770+]     12	                button.cursor_pointer().hover(move |style| {
+[input_bar.rs:770+]     13	                    style.bg(if primary {
+[input_bar.rs:770+]     14	                        palette.alias_button_info_hover
+[input_bar.rs:770+]     15	                    } else {
+[input_bar.rs:770+]     16	                        palette.alias_interactive_bg_hover_solid
+[input_bar.rs:770+]     17	                    })
+[input_bar.rs:770+]     18	                })
+[input_bar.rs:770+]     19	            });
+[input_bar.rs:770+]     20	        if !disabled {
+[input_bar.rs:770+]     21	            button = button
+[input_bar.rs:770+]     22	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+[input_bar.rs:770+]     23	        }
+[input_bar.rs:770+]     24	        button.child(div().hidden().child(label))
+[input_bar.rs:770+]     25	    }
+[input_bar.rs:770+]     26	

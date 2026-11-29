@@ -1,0 +1,115 @@
+   135	
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+
+   380	      dereference: false,
+   381	      filter: (source) => !source.includes(`${path.sep}node_modules${path.sep}`),
+   382	    });
+   383	  }
+   384	}
+   385	
+   386	try {
+   387	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   388	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   389	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   390	  if (installs.length) {
+   391	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   392	  }
+   393	
+   394	  const installedPackages = [];
+   395	  const installedRoot = path.join(tmpDir, 'node_modules');
+   396	  const addInstalledPackage = (dir) => {
+   397	    const file = path.join(dir, 'package.json');
+   398	    if (!fs.existsSync(file)) return;
+   399	    try {
+   400	      const manifest = readJson(file);
+
+   430	        target: ts.ScriptTarget.ES2024,
+   431	        module: ts.ModuleKind.ESNext,
+   432	        moduleResolution: ts.ModuleResolutionKind.Bundler,
+   433	        jsx: ts.JsxEmit.ReactJSX,
+   434	        esModuleInterop: true,
+   435	        verbatimModuleSyntax: false,
+   436	        allowImportingTsExtensions: true,
+   437	        rewriteRelativeImportExtensions: true,
+   438	        sourceMap: false,
+   439	      },
+   440	    }).outputText;
+   441	    for (const target of [
+   442	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+   443	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+   444	    ]) {
+   445	      fs.mkdirSync(path.dirname(target), { recursive: true });
+   446	      fs.writeFileSync(target, output);
+   447	      compiledFiles.push(path.relative(tmpDir, target));
+   448	    }
+   449	  }
+   450	
+   451	  const copyAliasedOutput = (pkg, target) => {
+   452	    if (typeof target !== 'string' || !target.startsWith('./lib/') || !/\.(mjs|js)$/.test(target)) return;
+   453	    const relative = target.slice('./lib/'.length).replace(/\.(mjs|js)$/, '.js');
+   454	    const candidates = [relative];
+   455	    if (relative.startsWith('types/')) candidates.push(`${relative.slice('types/'.length)}`);
+   456	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), target.slice(2));
+   457	    for (const candidate of candidates) {
+   458	      const source = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', candidate);
+   459	      if (fs.existsSync(source) && !fs.existsSync(destination)) {
+   460	        fs.mkdirSync(path.dirname(destination), { recursive: true });
+   461	        fs.copyFileSync(source, destination);
+   462	        break;
+   463	      }
+   464	    }
+   465	  };
+   466	  const walkExportTargets = (pkg, value) => {
+   467	    if (typeof value === 'string') copyAliasedOutput(pkg, value);
+   468	    else if (Array.isArray(value)) for (const item of value) walkExportTargets(pkg, item);
+   469	    else if (value && typeof value === 'object') for (const item of Object.values(value)) walkExportTargets(pkg, item);
+   470	  };
+   471	
+   472	  const materializedPackages = [];
+   473	  for (const pkg of [...neededPackages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+   474	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));
+   475	    fs.mkdirSync(destination, { recursive: true });
+   476	    copyPackageAssets(pkg, destination);
+   477	    walkExportTargets(pkg, pkg.manifest.exports);
+   478	    copyAliasedOutput(pkg, pkg.manifest.module);
+   479	    materializedPackages.push({ name: pkg.name, dir: destination, version: pkg.manifest.version });
+   480	  }
+   481	
+   482	  const report = {
+   483	    key: generationKey,
+   484	    root: tmpDir,
+   485	    packages: [...materializedPackages, ...installedPackages],
+   486	    externals: Object.fromEntries(externalInstalls),
+   487	    scannedFiles: scannedFiles.size,
+   488	    compiledFiles: compiledFiles.length,
+   489	    missing,
+   490	  };
+   491	  fs.writeFileSync(markerPath.replace(outDir, tmpDir), JSON.stringify(report, null, 2));
+   492	  const finalMarker = path.join(tmpDir, '.dsh-payload-complete.json');
+   493	  if (!fs.existsSync(finalMarker)) fs.writeFileSync(finalMarker, JSON.stringify(report, null, 2));
+   494	  if (fs.existsSync(outDir)) fs.rmSync(outDir, { recursive: true, force: true });
+   495	  fs.renameSync(tmpDir, outDir);
+   496	  report.root = outDir;
+   497	  for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
+   498	  fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
+   499	  console.log(JSON.stringify({ root: outDir, report: markerPath, cached: false }));
+   500	} catch (error) {
+   501	  fs.rmSync(tmpDir, { recursive: true, force: true });
+   502	  console.error(error?.stack || String(error));
+   503	  process.exit(1);
+   504	}
+

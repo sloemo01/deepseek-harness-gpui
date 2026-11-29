@@ -1,0 +1,18 @@
+# fleet47 file-glob-grep-tools-residual command log (times UTC)
+2026-11-29T06:55:50Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/file-glob-grep-tools-residual
+2026-11-29T06:55:52Z ls -la /Users/devin/dsh-fleet47-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89
+2026-11-29T06:56:00Z shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui; stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+2026-11-29T06:56:20Z git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify a70f8725f89a66a9ba425bb05e98adaf4003fe28^{commit}
+2026-11-29T06:56:25Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <lane-relevant rust files>
+2026-11-29T06:56:40Z git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/cordis/src/js_bridge/mod.rs rust/crates/cordis/src/js_bridge/node_worker.rs rust/apps/web/src/backend.rs > relevant-diff-fleet45-to-a70f872.diff
+2026-11-29T06:57:00Z for f in <lane-relevant files>; do git show 94dca...:$f | shasum -a 256; git show a70f872...:$f | shasum -a 256; done > candidate-file-hashes.txt
+2026-11-29T06:58:10Z cd /Users/devin/repos/deepseek-harness && pnpm exec tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/file-glob-grep-tools-residual/probe-oracle.ts > oracle-probe-output.json 2> oracle-probe-stderr.txt
+2026-11-29T06:58:11Z python3 probe-rust-static-model.py > rust-static-model-output.json
+2026-11-29T06:58:12Z python3 <combine oracle/rust probe outputs> > mechanical-comparison.json
+2026-11-29T06:59:20Z python3 -m py_compile runtime_probe.py
+2026-11-29T06:59:33Z python3 runtime_probe.py  # first waiting probe, terminated before acquisition to add NVIDIA_NIM_API_KEY; no product process launched
+2026-11-29T07:00:30Z git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<lane files> | nl -ba | sed -n <evidence ranges> > *-current.txt
+2026-11-29T07:01:30Z git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'execute_glob|execute_grep|tools/post-execute|subprocess|spillStore|saveText|\.on_access' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/... > exact-candidate-grep-evidence.txt
+2026-11-29T07:02:10Z python3 <sha256/size verification script> > binary-verification.json
+2026-11-29T07:02:40Z python3 <function extraction/hash script> > static-change-analysis.json
+2026-11-29T07:06:20Z env DEEPSEEK_API_KEY=<secret-ref> NVIDIA_NIM_API_KEY=<secret-ref> python3 runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log  # background serialized-runtime attempt; secrets were supplied by the secret store and are not written to artifacts

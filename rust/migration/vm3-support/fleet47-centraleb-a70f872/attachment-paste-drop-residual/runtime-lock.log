@@ -1,0 +1,9 @@
+lock present at 2026-11-29T06:57:01Z
+total 8
+drwxr-xr-x    3 devin  wheel    96 Nov 28 22:55 .
+drwxrwxrwt  146 root   wheel  4672 Nov 28 22:57 ..
+-rw-r--r--    1 devin  wheel    80 Nov 28 22:57 owner
+--- /tmp/dsh47-runtime-lock/owner
+lane=upload-gates-retry-residual
+pid=23769
+acquired=2026-11-29T06:57:00.112893Z

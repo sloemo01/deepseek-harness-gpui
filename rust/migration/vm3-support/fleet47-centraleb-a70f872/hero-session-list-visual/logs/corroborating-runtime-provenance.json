@@ -1,0 +1,26 @@
+{
+  "note": "Supplemental exact-candidate runtime evidence captured by serialized fleet47 lane workspace-relaunch-autoselect; this lane did not launch or control that process.",
+  "source_artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-relaunch-autoselect",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "binary": "/Users/devin/dsh-fleet47-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "round1_launched_at": "2026-11-29T07:04:14.778547Z",
+  "lock": "/tmp/dsh47-runtime-lock acquired/released without stealing according to source lane result.json",
+  "screenshots": [
+    {
+      "copied_file": "screenshots/corroborating-candidate-hero-070415.png",
+      "source_file": "screenshots/01-round1-ready.png",
+      "captured_at": "2026-11-29T07:04:15.559938Z",
+      "sha256": "49b6ac73f6d868b0df9aa50fefadf127d093e8fe6bde094277a5175ddb0772c2",
+      "visual_relevance": "blank hero: workspace chip visible in hero row, no adjacent preset seat in that row"
+    },
+    {
+      "copied_file": "screenshots/corroborating-candidate-nonblank-row-070423.png",
+      "source_file": "screenshots/02-round1-after-submit.png",
+      "captured_at": "2026-11-29T07:04:23.607352Z",
+      "sha256": "09cee9c58085826064a3aa1860a6b870460f00857483068b8e433b3118d5be8d",
+      "visual_relevance": "nonblank selected session row in left sidebar"
+    }
+  ]
+}

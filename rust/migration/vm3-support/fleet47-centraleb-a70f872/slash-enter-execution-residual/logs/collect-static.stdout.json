@@ -1,0 +1,33 @@
+{
+  "checks": {
+    "catalog_error_is_cached_empty": true,
+    "claimed_execute_lacks_submitting_freeze": true,
+    "claimed_input_execute_transaction_present": true,
+    "detached_ok_false_ignored": true,
+    "editor_captures_menu_arrows": true,
+    "enter_claimed_depends_on_cache": true,
+    "menu_empty_key_handler_returns": true,
+    "native_menu_core_has_oracle_autoclose_but_shell_bypasses_it": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_failed_catalog_retries_and_rejects": true,
+    "prompt_admission_has_submitting_freeze": true,
+    "relevant_fleet45_functions_byte_identical": true,
+    "slash_detection_hardcoded_plain_in_composer": true,
+    "trigger_suppresses_only_claimed_tier": true,
+    "typed_enter_uses_only_already_cached_catalog": true
+  },
+  "continuity_all_identical": true,
+  "ordering": {
+    "candidate_cache_write_line": 13401,
+    "composer_update_line": 19293,
+    "enter_claimed_line": 19187,
+    "facts_line": 19157,
+    "facts_precede_overlay_construction": true,
+    "overlay_construct_line": 19280,
+    "overlay_construction_precedes_composer_update": true
+  }
+}

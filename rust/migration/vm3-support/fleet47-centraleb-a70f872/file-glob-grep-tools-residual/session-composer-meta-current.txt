@@ -1,0 +1,83 @@
+   165	            dsh_core_agent_loop::HeaderReason::Series => "series",
+   166	        },
+   167	    });
+   168	    if starts_series {
+   169	        payload["startsSeries"] = Value::Bool(true);
+   170	    }
+   171	    payload
+   172	}
+   173	
+   174	fn tool_output_parts(output: &Value) -> (Vec<Value>, Option<Value>) {
+   175	    if let Some(object) = output.as_object()
+   176	        && let Some(content) = object.get("content").and_then(Value::as_array)
+   177	    {
+   178	        return (
+   179	            content.clone(),
+   180	            object.get("meta").cloned().filter(|meta| !meta.is_null()),
+   181	        );
+   182	    }
+   183	    if let Some(content) = output.as_array() {
+   184	        return (content.clone(), None);
+   185	    }
+   186	    let text = output
+   187	        .as_str()
+   188	        .map(str::to_owned)
+   189	        .unwrap_or_else(|| output.to_string());
+   190	    (vec![json!({ "type": "text", "text": text })], None)
+   191	}
+   192	
+   193	fn tool_result_payload(
+   194	    position_value: StepPosition,
+   195	    call_id: &str,
+   196	    result: &ToolResult,
+   197	    next_seq: u64,
+   198	) -> Result<Value, Failure> {
+   199	    let (turn, step) = position(position_value);
+   200	    let (content, is_error, error, meta) = match result {
+   201	        ToolResult::Output(output) => {
+   202	            let (content, meta) = tool_output_parts(output);
+   203	            (content, false, None, meta)
+   204	        }
+   205	        ToolResult::Error(tool_failure) => {
+   206	            let info = tool_failure.code.as_ref().map(|code| {
+   207	                let mut info = Map::new();
+   208	                info.insert(
+   209	                    "name".into(),
+   210	                    tool_failure
+   250	            "content": content,
+   251	            "source": { "kind": "tool", "callId": call_id },
+   252	            "toolCallId": call_id,
+   253	            "isError": is_error,
+   254	        }),
+   255	    );
+   256	    if let Some(error) = error {
+   257	        data.insert("error".into(), error);
+   258	    }
+   259	    if let Some(meta) = meta {
+   260	        data.insert("meta".into(), meta);
+   261	    }
+   262	    Ok(Value::Object(data))
+   263	}
+   264	
+   265	fn event_payload(
+   415	        TurnEvent::LlmRetryStarted(data) => (
+   416	            "llm/retry-started".into(),
+   417	            dsh_prelude::serde_json::to_value(data)
+   418	                .map_err(|error| failure("RETRY_SERIALIZATION_FAILED", error.to_string()))?,
+   419	            None,
+   420	            None,
+   421	        ),
+   422	        TurnEvent::ToolResult {
+   423	            position: position_value,
+   424	            call_id,
+   425	            call_seq,
+   426	            result,
+   427	        } => (
+   428	            "tool/result".into(),
+   429	            tool_result_payload(*position_value, call_id.as_str(), result, next_seq)?,
+   430	            append,
+   431	            call_seq.map(|seq| json!([seq.get()])),
+   432	        ),
+   433	    })
+   434	}
+   435	

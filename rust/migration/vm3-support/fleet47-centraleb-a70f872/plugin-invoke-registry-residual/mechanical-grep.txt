@@ -1,0 +1,92 @@
+# mechanical grep evidence at a70f8725f89a66a9ba425bb05e98adaf4003fe28 (2026-11-29T07:00:12Z)
+
+## PIR-D1: JsCommandMirror machinery (NEW since fleet45)
+$ git grep -n -i command a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/cordis/src/js_bridge/mod.rs | wc
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/cordis/src/js_bridge/mod.rs:30
+
+## PIR-D1: mirror implementors/mount sites
+$ git grep -n 'JsCommandMirror\|JS_COMMAND_MIRROR' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/ (excluding js_bridge/mod.rs)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1154:        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1157:            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1158:            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:21:    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:133:impl JsCommandMirror for CommandRuntimeMirror {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:268:            let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> = self.mirror.clone();
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:270:                dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:271:                Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+
+## PIR-D1 CRITICAL: backend serving CommandRuntime is a fresh disjoint instance
+$ backend.rs creation and serving lines
+124:    CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
+2788:    command_runtime: Arc<CommandRuntime>,
+3266:        let command_runtime = Arc::new(CommandRuntime::new());
+3271:            &command_runtime,
+3301:            command_runtime,
+3459:            .command_runtime
+3474:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+3475:        self.command_runtime.clone()
+$ git grep -n CommandRuntime a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh/src/  (EMPTY = desktop never shares the booted commands runtime into the backend)
+exit=1
+
+## PIR-D2: legacy_tools production wiring
+$ git grep -n legacy_tools a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/web/src/backend.rs (production lines only; 6807/8477 are tests)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:1616:    pub legacy_tools: Option<LegacyToolingConfig>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:1628:            legacy_tools: None,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:3220:        let legacy_runtime = match &options.legacy_tools {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs:6807:                legacy_tools: Some(LegacyToolingConfig {
+$ git grep -ln legacy_tools a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/ (backend.rs only = desktop never sets it)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/web/src/backend.rs
+$ desktop.rs extraction of services (llm/default-model/presets/permission/plugin_manager; NO tools registry)
+168:    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+172:        .get::<AgentDefaultModelConfig>("agentDefaultModel")
+178:            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+183:        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+214:        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+252:        .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+271:                    .get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+343:        .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+$ git grep -n '"tools"\|ToolRegistry' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh/src/ (EMPTY = booted tools registry never extracted)
+exit=1
+
+## PIR-D3: plugin_manager tool registration sites (booted runtime only)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/runtime_boot.rs:20:use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh/src/runtime_boot.rs:1077:        Arc::new(PluginManagerToolNativeFactory::default()),
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:405:pub fn plugin_manager_tool_definition(
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:516:        let definition = plugin_manager_tool_definition(manager, authorization)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:529:pub struct PluginManagerToolNativeFactory {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:533:impl Default for PluginManagerToolNativeFactory {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:545:impl dsh_vendor_loader::units::u101b::NativeFactory for PluginManagerToolNativeFactory {
+$ backend.rs model registry: only bash/jobs/file tools registered (lines 3211-3227 region)
+8:            register_native_bash_tool(&tool_registry, &cwd, Some(jobs_service.clone()))?;
+9:        let (job_tool_registrations, _jobs_tool_controller) = register_tool_jobs_tools(
+10:            &tool_registry,
+14:        let file_registrations = register_native_file_tools(&tool_registry, &cwd)?;
+17:                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+
+## PIR-D4: PluginManagerAuthorization has no provider implementation
+$ git grep -n 'impl .*PluginManagerAuthorization for\|impl PluginManagerAuthorization' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/
+exit=1 (1 = zero implementations)
+$ all PluginManagerAuthorization mentions:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+## PIR-D5: render_command_node_view references (declaration only = dead code)
+$ git grep -n render_command_node_view a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+$ live production row wiring in dsh-gpui main.rs:
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:109:    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs:20341:                        render_row_with_interactions(
+$ u115a live renderer unconditional body append:
+    if let Some(body) = body {
+        card = card.child(
+            div()
+                .mt(px(4.0))
+                .pl(px(24.0))
+                .text_size(px(12.0))
+                .text_color(c.alias_label_secondary)
+                .child(body.to_owned()),
+        );
+    }

@@ -1,0 +1,30 @@
+cd /Users/devin/repos/deepseek-harness-gpui
+candidate=a70f8725f89a66a9ba425bb05e98adaf4003fe28 fleet45_baseline=94dca89161d346718661593dcac0d0b06be36273
+--- richer scroll architecture in production shell (empty means absent) ---
+git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs | grep -nE 'ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|render_chat|FOLLOW_THRESHOLD|returnToBottom|follow_tail'
+--- streaming renderer consumers in production source ---
+git grep -n 'StreamingMarkdownRenderer' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- 'rust/**/*.rs'
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1058:pub struct StreamingMarkdownRenderer {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1067:impl StreamingMarkdownRenderer {
+--- relevant file diffs fleet45 baseline -> fleet47 candidate ---
+M	rust/apps/dsh-gpui/src/main.rs
+--- byte identities fleet45 baseline vs fleet47 candidate ---
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs identical=true fleet45_sha256=e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0 candidate_sha256=e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0
+rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs identical=true fleet45_sha256=71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136 candidate_sha256=71c76814ea946f6973c89ebd2af0411558ec32d031c70584a5a4af7482335136
+rust/crates/client/ui-chat/src/units/u116b/reasoning.rs identical=true fleet45_sha256=f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa candidate_sha256=f2c3a476e49ad6e1e70c5c82ea45e27439274bcc5b66d05bce2dc6ed7cbe81fa
+rust/crates/client/ui-chat/src/browser.rs identical=true fleet45_sha256=2d0751ca4372cf3e32211535686d91ffd7ad4135ff89f9109c9f888ded270e54 candidate_sha256=2d0751ca4372cf3e32211535686d91ffd7ad4135ff89f9109c9f888ded270e54
+rust/crates/client/ui-primitives/src/units/u130c/markdown.rs identical=true fleet45_sha256=bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447 candidate_sha256=bff95e6e25f8a7a22c09c30796450f90d2e1dd1de2173dd78ef904cbc56f4447
+rust/crates/ui-prelude/src/components.rs identical=true fleet45_sha256=e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d candidate_sha256=e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d
+rust/apps/dsh-gpui/src/main.rs identical=false fleet45_sha256=9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f candidate_sha256=d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1
+--- exact behavior operations preserved in changed main.rs ---
+row-count-reset: fleet45_count=1 candidate_count=1 exact_preserved=True
+visibility-release-expression: fleet45_count=1 candidate_count=1 exact_preserved=True
+click-reveal: fleet45_count=1 candidate_count=1 exact_preserved=True
+click-hide: fleet45_count=1 candidate_count=1 exact_preserved=True
+visibility-gate: fleet45_count=1 candidate_count=1 exact_preserved=True
+--- gpui dependency selection ---
+454:gpui = "0.2.2"
+8034:name = "gpui"
+8035-version = "0.2.2"
+8036-source = "registry+https://github.com/rust-lang/crates.io-index"
+8037-checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

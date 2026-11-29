@@ -1,0 +1,13 @@
+384:     const controller = new AbortController()
+385:     this.fileUploads.update((draft) => {
+386:       draft[attachment.id] = { status: 'uploading', loaded: 0 }
+387:     })
+388:     let settle!: () => void
+389:     const done = new Promise<void>((resolve) => { settle = resolve })
+390:     this.fileUploadOperations.set(attachment.id, { controller, done })
+391:     this.pendingFileUploads.add(done)
+392:     void done.then(() => { this.pendingFileUploads.delete(done) })
+393:     const name = attachment.file.name === '' ? undefined : attachment.file.name
+394:     const onProgress = (progress: { readonly loaded: number; readonly total?: number }): void => {
+395:       if (this.fileUploadOperations.get(attachment.id)?.controller !== controller) return
+396:       this.fileUploads.update((draft) => {

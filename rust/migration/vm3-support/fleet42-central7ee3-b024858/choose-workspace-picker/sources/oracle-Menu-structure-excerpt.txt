@@ -1,0 +1,73 @@
+   559	  const rows = <>
+   560	    <div ref={viewportRef} className={css.viewport} role="presentation">
+   561	      {items.map(entry => renderEntry(entry, itemColumns))}
+   562	      {children}
+   563	    </div>
+   564	    {footer !== undefined && footer.length > 0 && (
+   565	      <div className={css.footer} role="presentation">
+   566	        {footer.map(entry => renderEntry(entry, footerColumns))}
+   567	      </div>
+   568	    )}
+   569	  </>
+   570	  const visible = exiting === undefined && !submenu.page
+   571	  const cardStyle: CSSProperties & { '--dsh-menu-visible-rows'?: number } = {
+   572	    positionAnchor: portal ? anchorName : undefined,
+   573	    ...(maxVisibleRows === undefined ? {} : { '--dsh-menu-visible-rows': maxVisibleRows }),
+   574	  }
+   575	  const updateSearch = (value: string): void => {
+   576	    if (viewportRef.current !== null) viewportRef.current.scrollTop = 0
+   577	    search?.onChange(value)
+   578	  }
+   579	
+   580	  const list = open && positioned && (
+   581	    <MenuSurface compact={compact} id={contextual ? menuId : undefined}
+   582	      ref={listRef}
+   583	      className={clsx(css.list, listClassName, dense && css.denseList, compact && css.compactList, css.scrollable, submenu.page && css.parentPage, portal && css.portal, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)}
+   584	      style={cardStyle}
+   585	      data-anchor-side={portal ? side : undefined}
+   586	      data-anchor-align={portal ? align : undefined}
+   587	      data-match-anchor-width={portal && minWidthFromAnchor ? '' : undefined}
+   588	      data-menu-popup={visible && hasSearch ? '' : undefined}
+   589	      role={visible && !hasSearch ? 'menu' : undefined}
+   590	      aria-hidden={visible ? undefined : true}
+   591	      data-context-menu={contextual ? '' : undefined}
+   592	      phase={contextual ? exiting ?? 'enter' : undefined}
+   593	      // React portals bubble synthetic events through the REACT tree: without
+   594	      // this stop, an item click re-fires the anchor row's own onClick
+   595	      // (open/toggle) after onSelect. The same bubble is where every row's
+   596	      // activation lands — data rows and component rows alike — so the
+   597	      // post-selection focus return is decided once here, after the row's
+   598	      // own handler ran; a submenu parent only opened its card.
+   599	      onClick={(e) => {
+   600	        e.stopPropagation()
+   601	        const row = e.target instanceof Element ? e.target.closest('button[role="menuitem"]') : null
+   602	        if (row !== null && row.getAttribute('aria-haspopup') !== 'menu') refocusAfterSelection()
+   603	      }}
+   604	      onContextMenu={contextual ? (event) => {
+   605	        event.preventDefault(); event.stopPropagation(); onClose()
+   606	      } : undefined}
+   607	      onPointerOver={(event) => { if (menuHoverAllowed(event)) submenu.collapseFrom(event) }}
+   608	      onFocus={submenu.collapseFrom}
+   609	    >
+   610	      {/* Child cards anchor to this unscrolled box, which matches the card itself. */}
+   611	      {submenu.entry !== undefined && <span aria-hidden="true" className={css.submenuAnchor} style={{ anchorName: submenu.parentAnchor }} />}
+   612	      {search === undefined ? rows : <>
+   613	        <SearchField
+   614	          inputRef={searchRef}
+   615	          rootRef={searchFieldRef}
+   616	          className={css.search}
+   617	          role="searchbox"
+   618	          aria-label={search.label}
+   619	          placeholder={search.label}
+   620	          value={search.value}
+   621	          onChange={updateSearch}
+   622	          clearLabel={search.clearLabel}
+   623	          onClear={() => {
+   624	            updateSearch('')
+   625	            searchRef.current?.focus({ preventScroll: true })
+   626	          }}
+   627	        />
+   628	        {search.emptyMessage !== undefined && items.length === 0 && <div role="status" className={css.searchStatus}>{search.emptyMessage}</div>}
+   629	        <div ref={searchRowsRef} className={css.searchRows}
+   630	          role={visible && (items.length > 0 || children != null || !!footer?.length) ? 'menu' : undefined}>{rows}</div>
+   631	      </>}

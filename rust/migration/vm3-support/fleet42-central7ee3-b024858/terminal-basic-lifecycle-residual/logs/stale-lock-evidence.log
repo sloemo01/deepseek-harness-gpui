@@ -1,0 +1,7 @@
+stale-lock-check-at=2026-11-29T04:49:21Z
+owner:
+lane=commands-catalog-residual pid=53463 acquired=2026-11-29T04:46:08Z
+owner process:
+  PID COMMAND
+matching runtime processes:
+lock_mtime=2026-11-28T20:46:08Z

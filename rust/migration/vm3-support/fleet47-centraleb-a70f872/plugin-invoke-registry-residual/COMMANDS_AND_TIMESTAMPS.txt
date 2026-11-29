@@ -1,0 +1,16 @@
+# Exact commands and timestamps — fleet47 lane plugin-invoke-registry-residual
+# candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28
+
+started: see started-at.txt
+2026-11-29T06:55Z  cat /Users/devin/dsh-fleet47-runtime/build-manifest.json  -> candidate_commit matches a70f8725f89a66a9ba425bb05e98adaf4003fe28, built_at 2026-11-29T06:54:46.166035+00:00
+2026-11-29T06:55Z  shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+                   dsh    7424dac1b4d90a583f3e3211997a5ab28d9a507092992d3a46a4037579c0cff0 MATCHES manifest
+                   dsh-gpui 4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d MATCHES manifest
+2026-11-29T06:55-07:01Z  all static inspection used exact-candidate git objects only:
+  git grep -n <pattern> a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- <paths>   (see mechanical-grep.txt for every command and raw output)
+  git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path> | sed -n ...      (see excerpts/)
+  oracle comparison reads: /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/{GenericCommandCard,CommandStatusRow}.tsx, packages/boot/plugin-manager/src/tools.ts, packages/interaction/commands/src/
+2026-11-29T06:58Z  mkdir /tmp/dsh47-runtime-lock -> HELD by memory-base-light pid=15727 (acquired 06:57:29Z)
+2026-11-29T07:00Z  mkdir retry -> HELD by sync-session-multiclient-residual pid=37273 (acquired 07:00:12Z)
+2026-11-29T07:00Z  mkdir retry -> HELD by stop-click-cancel-residual pid=34942 (acquired 07:00:40Z)
+no product source edited; no commits; no branch switches; read-only git object access only

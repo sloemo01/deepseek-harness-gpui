@@ -1,0 +1,124 @@
+{
+  "candidate": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "rows": [
+    {
+      "surface": "legacy glob/grep execution",
+      "oracle": "packaged ripgrep spawn through ctx.subprocess.spawn",
+      "candidate": "no functional subprocess bridge/projection",
+      "status": "fail",
+      "fleet45": "residual D9"
+    },
+    {
+      "surface": "glob tool/result.meta",
+      "oracle": "shape:'paths', paths/truncated/total",
+      "candidate": "mirror/native presentation_meta None",
+      "status": "fail",
+      "fleet45": "residual D1"
+    },
+    {
+      "surface": "grep tool/result.meta",
+      "oracle": "shape:'matches', files/truncated/total",
+      "candidate": "mirror/native presentation_meta None",
+      "status": "fail",
+      "fleet45": "residual D1"
+    },
+    {
+      "surface": "presenters/concurrency",
+      "oracle": "presenters and isConcurrencySafe survive registration",
+      "candidate": "mirror drops all; narrow native has concurrency but no presenters/meta",
+      "status": "fail",
+      "fleet45": "residual D1"
+    },
+    {
+      "surface": "session wire envelope with existing meta",
+      "oracle": "root data.meta preserved",
+      "candidate": "composer preserves existing output meta",
+      "status": "pass-static",
+      "fleet45": "unchanged pass-static"
+    },
+    {
+      "surface": "over-cap glob recovery",
+      "oracle": "complete sorted spill + locator footer",
+      "candidate": "post-execute isolated/no equivalent native listener",
+      "status": "fail",
+      "fleet45": "residual D2"
+    },
+    {
+      "surface": "over-cap grep recovery",
+      "oracle": "complete formatted spill + locator footer",
+      "candidate": "post-execute isolated/no equivalent native listener",
+      "status": "fail",
+      "fleet45": "residual D2"
+    },
+    {
+      "surface": "production native registration/config/prompt",
+      "oracle": "unconditional oracle-equivalent registration",
+      "candidate": "explicit legacy admission/no native factory; narrow smoke backend simplified",
+      "status": "fail",
+      "fleet45": "residual D3"
+    },
+    {
+      "surface": "over-cap glob paging",
+      "oracle": "shipped config head; optional sampling groups entries",
+      "candidate": "default/native always samples; order interleaves",
+      "status": "fail",
+      "fleet45": "residual D4 scope-expanded"
+    },
+    {
+      "surface": "timeout/cancellation",
+      "oracle": "SEARCH_ABORTED signal-aware bounded subprocess",
+      "candidate": "blocking output no signal/timeout/grace",
+      "status": "fail",
+      "fleet45": "residual D5"
+    },
+    {
+      "surface": "ripgrep binary",
+      "oracle": "packaged @vscode/ripgrep",
+      "candidate": "host rg/DSH_RG_PATH",
+      "status": "fail",
+      "fleet45": "residual D5"
+    },
+    {
+      "surface": "unicode literal argv",
+      "oracle": "ASCII-only pruning predicate",
+      "candidate": "Unicode alphanumeric predicate",
+      "status": "fail",
+      "fleet45": "residual D6"
+    },
+    {
+      "surface": "malformed rg json edges",
+      "oracle": "scalar error; fractional/negative accepted",
+      "candidate": "scalar skipped; fractional/negative rejected",
+      "status": "fail",
+      "fleet45": "residual D7"
+    },
+    {
+      "surface": "cwd after workspace-root change/worktree entry",
+      "oracle": "current workingDirectory projection/service",
+      "candidate": "narrow native uses immutable original header cwd",
+      "status": "fail",
+      "fleet45": "residual D10 scope-expanded"
+    },
+    {
+      "surface": "worktree cleanup access lock",
+      "oracle": "working-directory/access listener coordinates ensure/set",
+      "candidate": "private mirror service/no production listener/direct native cwd",
+      "status": "fail",
+      "fleet45": "residual D10"
+    },
+    {
+      "surface": "search metadata narrowing",
+      "oracle": "strict shape narrowing",
+      "candidate": "u127a/cards.rs narrowing close/oracle-equivalent",
+      "status": "pass-static",
+      "fleet45": "unchanged pass-static"
+    },
+    {
+      "surface": "search card visuals/interactions",
+      "oracle": "summary/copy/collapse/expand/head-tail",
+      "candidate": "simple list; wrong grep shown count; missing interactions",
+      "status": "fail",
+      "fleet45": "residual D8"
+    }
+  ]
+}

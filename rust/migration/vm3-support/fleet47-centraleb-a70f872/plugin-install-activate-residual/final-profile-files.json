@@ -1,0 +1,14 @@
+{
+  "cordis.patch.yml": {
+    "bytes": 22,
+    "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"
+  },
+  "desktop-backend/settings.json": {
+    "bytes": 1405,
+    "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"
+  },
+  "package.json": {
+    "bytes": 211,
+    "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"
+  }
+}

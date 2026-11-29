@@ -1,0 +1,57 @@
+rust/apps/dsh-gpui/src/main.rs:13375-13430 at b024858aee29f794a675b88dd5b05c44c17287db
+13375	    fn apply_terminal_roster(&mut self, session: String, terminals: Vec<WebTerminalInfo>) {
+13376	        let Some(service) = self.terminals.clone() else {
+13377	            return;
+13378	        };
+13379	        let listed: BTreeSet<String> = terminals.iter().map(|info| info.id.clone()).collect();
+13380	        let controlled: BTreeSet<String> = terminals
+13381	            .iter()
+13382	            .filter(|info| {
+13383	                info.origin == HostTerminalParty::Agent && info.control == HostTerminalParty::Agent
+13384	            })
+13385	            .map(|info| info.id.clone())
+13386	            .collect();
+13387	        let ended: BTreeSet<String> = self
+13388	            .terminal_agent_controlled
+13389	            .get(&session)
+13390	            .cloned()
+13391	            .unwrap_or_default()
+13392	            .difference(&listed)
+13393	            .cloned()
+13394	            .collect();
+13395	        self.terminal_agent_controlled
+13396	            .insert(session.clone(), controlled);
+13397	
+13398	        if !ended.is_empty() {
+13399	            let mut closing = Vec::new();
+13400	            {
+13401	                let layout = self.terminal_layout_mut(&session);
+13402	                let panes = [&layout.primary]
+13403	                    .into_iter()
+13404	                    .chain(layout.secondary.iter())
+13405	                    .chain(layout.floating.values());
+13406	                for pane in panes {
+13407	                    for tab in &pane.tabs {
+13408	                        if tab.page != "terminal" {
+13409	                            continue;
+13410	                        }
+13411	                        let bound = tab
+13412	                            .content_key
+13413	                            .as_deref()
+13414	                            .and_then(|content| service.bound_terminal(&session, content));
+13415	                        if bound.is_some_and(|id| ended.contains(&id)) {
+13416	                            closing.push(occurrence_key(tab));
+13417	                        }
+13418	                    }
+13419	                }
+13420	            }
+13421	            for key in closing {
+13422	                let layout = self.terminal_layout_mut(&session);
+13423	                Self::close_key_in_layout(layout, &key);
+13424	                self.terminal_views.remove(&(session.clone(), key.clone()));
+13425	                self.terminal_presentations
+13426	                    .remove(&(session.clone(), key.clone()));
+13427	                self.terminal_scrolls
+13428	                    .remove(&(session.clone(), key.clone()));
+13429	            }
+13430	        }

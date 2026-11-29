@@ -1,0 +1,51 @@
+# Exact command record (chronological; artifact paths abbreviated as $ART)
+# All validation was evidence-only. No product source was edited, committed, pushed, or branch-switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/usage-panel-dismiss-residual/{screenshots,logs,excerpts,driver}
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+# => commit a70f8725f89a66a9ba425bb05e98adaf4003fe28, 2026-11-28 22:45:02 -0800, merge validation head
+
+# Exact-candidate source extraction used git show only, never the mutable parent checkout:
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/usage.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/controls.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/apps/dsh-gpui/src/main.rs
+
+python3 $ART/mechanical_compare.py > $ART/logs/mechanical_compare.stdout 2>&1
+# => rc=0, wrote $ART/mechanical_compare.json
+
+# Hash/diff probes whose outputs are represented in mechanical_compare.json:
+python3 - <<'PY'
+# compared fleet45 baseline 94dca89161d346718661593dcac0d0b06be36273 with
+# candidate a70f8725f89a66a9ba425bb05e98adaf4003fe28 for usage.rs, controls.rs,
+# turn_tail.rs, format.rs, and four exact main.rs regions
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-core/src/chat/format.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/client/ui-chat/src/units/u116b rust/crates/client/ui-core/src/chat/format.rs
+# => both outputs empty: the complete u116b unit and format.rs are unchanged since fleet45
+
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+python3 - <<'PY'
+# sha256/size/mtime verification for /Users/devin/dsh-fleet47-runtime/dsh and dsh-gpui;
+# wrote $ART/logs/binary-verification.json
+PY
+
+python3 $ART/driver/runtime_control.py verify | tee $ART/logs/verify-command.out
+# => ok true; exact runtime source root /Users/devin/dsh41-integrated-build HEAD a70f8725f89a66a9ba425bb05e98adaf4003fe28 and clean status
+
+python3 $ART/driver/runtime_control.py acquire | tee $ART/logs/acquire.json
+# => initially busy, foreign memory-base-light owner; lane did not steal it
+
+python3 $ART/driver/runtime_control.py prepare > $ART/logs/prepare.log 2>&1
+# => isolated lane-local runtime seeded under /tmp/dsh47-usage-panel-runtime; mock provider settings/patch copied there only
+
+# Serialized lock acquisition loop, using mkdir atomically through runtime_control.py acquire:
+for i in $(seq 1 90); do
+  out=$(python3 $ART/driver/runtime_control.py acquire 2>/dev/null)
+  case "$out" in *'"acquired": true'*) echo "$out"; exit 0;; esac
+  sleep 2
+done

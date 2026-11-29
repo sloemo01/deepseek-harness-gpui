@@ -1,0 +1,18 @@
+{
+  "counts": {
+    "pass": 7,
+    "fail": 14
+  },
+  "all_implementation_files_identical": true,
+  "all_main_blocks_identical": true,
+  "negative_hooks_present": {
+    "main_uses_derive_workspace_picker": false,
+    "main_uses_workspace_display_title": false,
+    "main_uses_workspace_folder_error": false,
+    "main_calls_set_add_busy": false,
+    "view_handles_command_key": false,
+    "view_handles_escape_event": false,
+    "view_mentions_tab_key": false,
+    "main_has_workspace_picker_mouse_down_outside": false
+  }
+}

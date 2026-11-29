@@ -1,0 +1,41 @@
+                        body_height,
+                        terminal_cell_width,
+                        terminal_line_height,
+                        projected.max_cols,
+                        projected.max_rows,
+                    )
+                    && (projected.cols != cols || projected.rows != rows)
+                    && presentation.resize_pending() != Some((cols as usize, rows as usize))
+                {
+                    presentation.resize_host(cols as usize, rows as usize);
+                    view.resize(cols as usize, rows as usize);
+                }
+                let projected = presentation.view_state(&host_state);
+                let cursor = (
+                    projected.styled_screen.cursor_row,
+                    projected.styled_screen.cursor_col,
+                    projected.styled_screen.cursor_hidden,
+                );
+                let follow = presentation.follows_scroll_bottom();
+                (key, view, projected, cursor, scroll, follow)
+            });
+        if let Some((_, _, _, _, scroll, true)) = active.as_ref() {
+            scroll.scroll_to_bottom();
+        }
+
+        let mut strip = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(38.0))
+            .pt(px(10.0))
+            .pl(px(10.0))
+            .pr(px(6.0))
+            .gap(px(4.0))
+            .overflow_hidden();
+        let strip_scroll = self
+            .right_strip_scrolls
+            .entry(pane_id.to_owned())
+            .or_insert_with(ScrollHandle::new)
+            .clone();
+        let mut chips = div()

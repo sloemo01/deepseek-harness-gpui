@@ -1,0 +1,157 @@
+oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+=== InputBar.tsx promptError usage ===
+grep: packages/client/ui-conversation/src/components/InputBar.tsx: No such file or directory
+
+=== InputBar.tsx primary stops derivation ===
+sed: packages/client/ui-conversation/src/components/InputBar.tsx: No such file or directory
+
+=== service.ts cancellation/queue docs ===
+      if (
+        action.kind === 'steer'
+        && (result.error.code === 'session/steer-unavailable' || result.error.code === 'session/queue-item-not-found')
+      ) return
+      throw new Error(`conversation.updateQueue failed: ${result.error.code}: ${result.error.message}`)
+    }
+  }
+
+  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+  async cancel(): Promise<void> {
+    const session = this.scopedSession('cancel')
+    const result = await session.cancel()
+    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+  }
+
+  /** Pull one older history page for the scoped Session. */
+
+=== commands.ts keepInbox ===
+538-      throw apiSessionSubagentOwnershipError(request.sessionId)
+539-    }
+540:    agent.cancel({ kind: 'user' }, { keepInbox: true })
+541-    return { accepted: true }
+542-  }
+543-
+544-  private async resolveAgent(sessionId: SessionId): Promise<Agent> {
+545-    const found = await this.agents.resolveAgent(sessionId)
+546-    if ('error' in found) throw found.error
+547-    return found.agent
+548-  }
+=== oracle skeleton/InputBar.tsx promptError/stop refs ===
+7: * (running/removed/promptError) are self-selected via useSession.
+20:  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
+71:  const promptError = useSession(s => s.promptError) ?? null
+106:  // prompt failures): the seq keys the Toast so an identical repeated message
+108:  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+110:  const showToast = useCallback((text: string) => {
+112:    setToast({ seq: toastSeq.current, text })
+114:  const dismissToast = useCallback(() => { setToast(null) }, [])
+124:  // anymore): the toast announces promptError, the draft stays in the machine,
+126:  // an unresolved promptError deliberately re-announces it once — the failure
+132:    if (promptError === null) return
+133:    const { error } = promptError
+135:      showToast(t('error.sessionInUse'))
+138:    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+141:  }, [promptError, showToast, t, imageLimits])
+143:    if (notice?.level === 'error') showToast(notice.text)
+144:  }, [notice, showToast])
+274:    if (rejected !== null) showToast(rejected)
+275:  }, [uploadDenied, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
+291:    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+295:    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+376:  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+381:  const primaryDisabled = primaryStops ? stopAction === undefined
+386:  const primaryLabel = primaryStops
+396:    if (primaryStops) {
+440:        <Toast
+445:          onDone={dismissToast}
+564:            {(primaryStops ? cancelDenied : promptDenied) ? null : (
+565:              <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side="top" delayMs={500} disabled={primaryDisabled} portal>
+576:                  {primaryStops ? (
+
+=== InputBar.tsx lines 60-145 ===
+  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+  const promptDenied = useAccess('session/prompt') === false
+  const cancelDenied = useAccess('session/cancel') === false
+  const uploadDenied = useAccess('fileUploads/upload') === false
+  const stopAction = cancelDenied ? undefined : stop
+  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+  const [activity, setActivity] = useState(false)
+  useEffect(() => { setActivity(false) }, [sessionId])
+  const promptError = useSession(s => s.promptError) ?? null
+  const running = useSession(s => s.running) ?? false
+  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+  const pendingHumanInput = useProjection('inbox', inbox =>
+    inbox?.['next-step'].some(message =>
+      typeof message === 'object' && message !== null && 'source' in message
+      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+      && message.source.kind === 'user') ?? false)
+  const historyOpen = useSession(s => s.openState === 'open') ?? false
+  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+  const subagent = useSession(s => s.subagent) ?? null
+  const removed = useSession(s => s.removed) ?? false
+  // Plan mode swaps the composer placeholder (the projection is the folded
+  // host value; owner-prop placeholders — hero, session-unavailable — win).
+  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+  const hasGoal = useProjection('goal', goal => goal != null)
+  // Session-maybe: the machine faces are absent together while no session is
+  // current; the bar renders the same DOM inert instead of a parallel tree.
+  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+  const draft = input?.draft ?? ''
+  const editor = keyboard?.editor ?? null
+  const attachments = useMemo(
+    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    [resolveDraftAttachments, input?.attachmentIds],
+  )
+  const empty = draft.trim() === '' && attachments.length === 0
+  const uploads = useFileUploads(snapshot => snapshot)
+  // Send waits for every picked file and every uploading image: uploading and
+  // failed drafts both hold the gate (a failed upload is retried or removed,
+  // never silently dropped). An image draft without an upload sends inline.
+  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+    ? uploads[attachment.id]?.status !== 'ready'
+    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+  // Transient error banner (machine notices, image-intake rejections, and
+  // prompt failures): the seq keys the Toast so an identical repeated message
+  // restarts the hold-then-fade cycle instead of reusing the faded one.
+  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+  const toastSeq = useRef(0)
+  const showToast = useCallback((text: string) => {
+    toastSeq.current += 1
+    setToast({ seq: toastSeq.current, text })
+  }, [])
+  const dismissToast = useCallback(() => { setToast(null) }, [])
+  // The deployment's image-intake limits (absent while no attachment service
+  // is composed — the pre-check below then defers entirely to the host).
+  const imageLimits = useProjection('imageLimits')
+  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+  const uploadsHeldText = failedUpload?.status !== 'error'
+    ? t('file.stillUploading')
+    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+  // Prompt failures are ordinary failures (no create/attach transaction exists
+  // anymore): the toast announces promptError, the draft stays in the machine,
+  // and the user resubmits. A remount over a session whose machine still holds
+  // an unresolved promptError deliberately re-announces it once — the failure
+  // is still pending, and a transient banner is its only surface. Attachment
+  // rejections show product copy keyed by the wire reason — whichever domain
+  // refused them. Writer contention has localized recovery guidance; other
+  // failures retain the diagnostic message and code.
+  useEffect(() => {
+    if (promptError === null) return
+    const { error } = promptError
+    if (error.code === 'session/writer-held') {
+      showToast(t('error.sessionInUse'))
+      return
+    }
+    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+      ? attachmentErrorText(t, error.details.reason, imageLimits)
+      : `${error.message} (${error.code})`)
+  }, [promptError, showToast, t, imageLimits])
+  useEffect(() => {
+    if (notice?.level === 'error') showToast(notice.text)
+  }, [notice, showToast])
+  const rowRef = useRef<HTMLDivElement | null>(null)

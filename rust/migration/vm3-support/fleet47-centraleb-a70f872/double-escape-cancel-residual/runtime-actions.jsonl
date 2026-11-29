@@ -1,0 +1,18 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T06:57:36.063359Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T06:54:46.166035+00:00", "utc": "2026-11-29T06:57:36.120319Z"}
+{"action": "lock_busy", "owner": "lane=memory-base-light pid=15727 acquired=2026-11-29T06:57:29Z", "utc": "2026-11-29T06:57:36.120452Z"}
+{"action": "lock_busy", "owner": "lane=sync-session-multiclient-residual pid=37273 acquired=2026-11-29T07:00:12Z", "utc": "2026-11-29T07:00:12.389742Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual pid=34942 acquired_at=2026-11-29T07:00:40.655651Z", "utc": "2026-11-29T07:00:40.893522Z"}
+{"action": "lock_busy", "owner": "lane=prompt-error-cancel-surface pid=69105 acquired_at=2026-11-29T07:01:16.849045Z", "utc": "2026-11-29T07:01:16.998407Z"}
+{"action": "lock_busy", "owner": "owner unreadable", "utc": "2026-11-29T07:01:47.036137Z"}
+{"action": "lock_busy", "owner": "lane=commands-catalog-residual pid=42787 acquired_at=2026-11-29T07:01:47Z", "utc": "2026-11-29T07:01:47.291464Z"}
+{"action": "lock_busy", "owner": "lane=settings-chat-effects-popovers pid=7957 acquired=2026-11-29T07:01:49Z", "utc": "2026-11-29T07:01:49.830451Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview pid=40262 acquired=2026-11-29T07:02:10.203623Z", "utc": "2026-11-29T07:02:10.257309Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=25534 acquired=2026-11-29T07:02:22.683940Z", "utc": "2026-11-29T07:02:22.721938Z"}
+{"action": "lock_busy", "owner": "lane=bash-foreground-env-cwd acquired=2026-11-29T07:02:38.760755Z pid=28157", "utc": "2026-11-29T07:02:38.820426Z"}
+{"action": "lock_busy", "owner": "lane=composer-submit-draft-paste pid=95120 acquired=2026-11-29T07:02:50.350279Z", "utc": "2026-11-29T07:02:50.515538Z"}
+{"action": "lock_busy", "owner": "lane=attachment-picker-chips pid=35238 acquired=2026-11-29T07:03:04.777333Z", "utc": "2026-11-29T07:03:04.792916Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual pid=41403 acquired=2026-11-29T07:03:27Z", "utc": "2026-11-29T07:03:27.507553Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=45150 acquired=2026-11-29T07:04:14.774836Z", "utc": "2026-11-29T07:04:14.997567Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution pid=47790 acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:04:32.056786Z"}
+{"action": "runtime_waiter_terminated_before_lock", "reason": "validation time budget; mandatory lock remained owned by other lanes; no dsh/dsh-gpui process was launched", "utc": "2026-11-29T07:06:20.797502Z"}

@@ -1,0 +1,41 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/tool-rows-residual",
+  "generated_at": "2026-11-29T06:56:51.485089+00:00",
+  "defect_count": 9,
+  "binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "binary_sha256": "4bf12c2cc894d0799ae1e714ffb08db3d1e0f704b3b8e6ef501511ad12af679d",
+  "runtime_status": "binary-hash-verified-fresh; runtime-interaction-blocked-on-serialization-lock (held by lane upload-gates-retry-residual); static verdicts decisive because all lane-relevant production files are byte-identical to the fleet45-validated candidate",
+  "defect_ids": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-010",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "critical_defects": [
+    "TOOLROWS-010"
+  ],
+  "major_defects": [
+    "TOOLROWS-002",
+    "TOOLROWS-003",
+    "TOOLROWS-004",
+    "TOOLROWS-005",
+    "TOOLROWS-008",
+    "TOOLROWS-009",
+    "TOOLROWS-011",
+    "TOOLROWS-012"
+  ],
+  "pass_count": 6,
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "summary": "All 9 fleet45 tool/activity-row oracle-parity defects are residual at centraleb candidate a70f872: every lane-relevant production file (u115a transcript/view, u127a render/cards/assembly/row, browser.rs, main.rs transcript region) is byte-identical to the fleet45-validated candidate, and wave26/eb495ec3 changes touch only unrelated surfaces (subagent panel, web shell, llm providers). Key greps re-verified at exact commit: zero production render_chat/process_group use, tool:{seq}:{call_id} expansion keys, no chevron-down/hover in tool rows, flatten() discarding explicit-null exit code."
+}

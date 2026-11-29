@@ -1,0 +1,98 @@
+{
+  "lane": "workspace-search-locale-residual",
+  "status": "fail",
+  "summary": "fail: exact-candidate static/oracle comparison confirms 15 workspace file-search defects (Unicode/IME input, empty-state wiring, incomplete/failure/pending states, localization, count/collation/highlight semantics, row geometry, backend search contract, noWorkspace, and refresh loading). Locale dictionaries and renderable raw-key coverage pass. fleet45 two-second polling trigger is fixed, but refresh-loading residual remains. GUI runtime was blocked by continuous foreign runtime-lock ownership; binaries were hash-verified but not launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/workspace-search-locale-residual",
+  "defect_count": 15,
+  "central_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "binary_built_at": "",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "integration_central_commit": "eb495ec39",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T07:04:50.281170+00:00",
+  "verified_binary_built_at": "2026-11-29T06:54:46.166035+00:00",
+  "fixed_fleet45_defects": [],
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "new_defects": [],
+  "stale_fleet45_evidence": [
+    "D5 mutation-menu literals are absent because menu shape changed",
+    "D15 every-two-second polling trigger is fixed"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection; no mutable checkout used",
+    "Runtime manifest candidate exact and both binary hashes/sizes match",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs)",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys",
+    "fleet45 two-second polling trigger removed"
+  ],
+  "runtime": {
+    "status": "blocked_before_launch",
+    "manifest_candidate_exact": true,
+    "binary_mtime_verified_at": "2026-11-29T06:57:47.697205+00:00",
+    "launch_timestamp": "",
+    "screenshot_timestamp": "",
+    "reason": "/tmp/dsh47-runtime-lock continuously owned by other fleet47 lanes during atomic mkdir attempts; no lock stolen and no product process launched",
+    "evidence": "runtime-lock-status.txt"
+  },
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "fleet45-to-candidate-focused.diff",
+    "integration-wiring-scan.json",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "result.json",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-status.txt",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.txt",
+    "unicode-order-highlight-probe.json"
+  ],
+  "constraints": {
+    "product_source_modified": false,
+    "commits": false,
+    "pushes": false,
+    "prs": false,
+    "branch_switch": false,
+    "cargo_builds": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false
+  },
+  "cleanup": {
+    "completed_at": "2026-11-29T07:05:32.864543+00:00",
+    "removed_temp": [
+      "/tmp/dsh47-wsl-src",
+      "/tmp/dsh47-wsl-oracle",
+      "/tmp/dsh47-rgprobe"
+    ]
+  }
+}

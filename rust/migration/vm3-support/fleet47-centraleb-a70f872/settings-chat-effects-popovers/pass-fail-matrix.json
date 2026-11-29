@@ -1,0 +1,118 @@
+{
+ "generated_at": "2026-11-29T07:06:16.200130+00:00",
+ "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+ "rows": [
+  {
+   "surface": "copy locale exactness",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json: all 8 namespaces zero diffs across zh/en/ja/es/fr/de/ru/pt"
+  },
+  {
+   "surface": "settings row order",
+   "status": "pass",
+   "evidence": "row-order.json: exact oracle slot order"
+  },
+  {
+   "surface": "runtime binary provenance",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json: exact manifest candidate and sha256/size matches"
+  },
+  {
+   "surface": "fleet45 permission catalog availability",
+   "status": "pending-runtime",
+   "evidence": "awaiting serialized corrected runtime capture"
+  },
+  {
+   "surface": "chat-effects / Transcript view setting still has no production GPUI transcript effect",
+   "status": "fail",
+   "defect": "F47-SCE-D1",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7480-7500 (values reach only the settings row); rust/apps/dsh-gpui/src/main.rs:19894-19950 and 20193-20228 (production filtering/open state derives only latest completed turn/manual toggles)"
+  },
+  {
+   "surface": "chat-effects / Collapse timing setting still has no production GPUI transcript effect",
+   "status": "fail",
+   "defect": "F47-SCE-D2",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7485-7499 (row state only); rust/apps/dsh-gpui/src/main.rs:19894-19950,20193-20228"
+  },
+  {
+   "surface": "chat-effects / Folded replies setting still has no production GPUI transcript effect",
+   "status": "fail",
+   "defect": "F47-SCE-D3",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7490-7499 (row state only); rust/apps/dsh-gpui/src/main.rs:19894-19950,20193-20228"
+  },
+  {
+   "surface": "appearance-effects / Content font size still does not resize primary chat user/assistant Markdown rows",
+   "status": "fail",
+   "defect": "F47-SCE-D4",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1870-1880 (user bubble fixed 14/22); rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1925 (assistant fixed 14/24)"
+  },
+  {
+   "surface": "appearance-effects / Code font size and code font family still do not affect primitive Markdown code",
+   "status": "fail",
+   "defect": "F47-SCE-D5",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:416-432 (production adapter delegates to primitive renderer); rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:516-524,573-581,875-882 (hardcoded monospace and sizes)"
+  },
+  {
+   "surface": "appearance-effects / Comma-separated font fallback lists are collapsed to the first family",
+   "status": "fail",
+   "defect": "F47-SCE-D6",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7791-7804 (configured_family uses split comma then next); rust/apps/dsh-gpui/src/main.rs:7806-7823"
+  },
+  {
+   "surface": "chat-effects / Link opening setting still does not control assistant Markdown links; production rows pass no click handler",
+   "status": "fail",
+   "defect": "F47-SCE-D7",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:18319-18349 (settings row only); rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1917-1925 (markdown_document(text, None, cx))"
+  },
+  {
+   "surface": "settings-persistence / Transcript, link-opening, performance, and Enter settings still do not publish oracle-optimistic shared values when clicked",
+   "status": "fail",
+   "defect": "F47-SCE-D8",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:5826-5845 (transcript callback only spawns RPC); rust/apps/dsh-gpui/src/main.rs:18319-18391 (link/performance cycle persists without local settings_values update)"
+  },
+  {
+   "surface": "settings-persistence / Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "status": "fail",
+   "defect": "F47-SCE-D9",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:5837-5844; rust/apps/dsh-gpui/src/main.rs:5857-5864"
+  },
+  {
+   "surface": "permission-popovers / Slash /permission popupSelect command surface is absent from the GPUI shell",
+   "status": "fail",
+   "defect": "F47-SCE-D10",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/Cargo.toml (no command UI decoration dependency added); rust/apps/dsh-gpui/src/main.rs:19180-19210 (generic composer construction; no permission popupSelect surface)"
+  },
+  {
+   "surface": "permission-popovers / Risk confirmation is modal-like but still lacks oracle modal focus semantics",
+   "status": "fail",
+   "defect": "F47-SCE-D11",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:174-220 (actions/focus shell only); rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799 (mask/dialog but no autofocus/containment/restoration layer)"
+  },
+  {
+   "surface": "permission-popovers / Compact narrow-composer permission mode is still never enabled",
+   "status": "fail",
+   "defect": "F47-SCE-D12",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:5900-5909 and 6732 (compact: false); rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-432 (compact rendering exists but is unreachable)"
+  },
+  {
+   "surface": "permission-popovers / Settings permission errors are appended below the row instead of replacing the row description in-place",
+   "status": "fail",
+   "defect": "F47-SCE-D13",
+   "fleet45_overlap": "residual",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:18113-18151 (row then separate error child)"
+  }
+ ],
+ "open_defects": 13
+}

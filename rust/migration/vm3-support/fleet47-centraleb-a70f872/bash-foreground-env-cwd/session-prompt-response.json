@@ -1,0 +1,44 @@
+{
+  "endpoint": "session/prompt",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "bash47-prompt-1",
+    "method": "session/prompt",
+    "payload": {
+      "args": {
+        "request": {
+          "requestId": "fleet47-bash47-prompt-1",
+          "sessionId": "session-4059a459-1bcf-4e4e-a3b0-f2a00e4f4c30",
+          "mode": "queue",
+          "content": [
+            {
+              "type": "text",
+              "text": "Use the bash tool exactly once, then answer DONE. Run this command verbatim, without changing any character:\npython3 -c 'print(\"X\"*64100)'; printf '\\nMARKERS\\nPWD='; pwd; printf '\\nDSH_ENV_BEGIN\\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\\n'\nUse description \"Probe shell environment and truncation\". Do not use any other tool."
+            }
+          ],
+          "clientTimeZone": "UTC"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T07:02:40.794991Z",
+  "finished_at": "2026-11-29T07:02:40.795559Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "99",
+    "date": "Sun, 29 Nov 2026 07:02:40 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"bash47-prompt-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "bash47-prompt-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

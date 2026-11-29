@@ -1,0 +1,21 @@
+# Exact principal commands executed for fleet47 plugin-install-activate-residual
+# All candidate reads used exact commit a70f8725f89a66a9ba425bb05e98adaf4003fe28; no branch switch or product-source edit.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual
+cat /Users/devin/dsh-fleet47-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet47-runtime/dsh /Users/devin/dsh-fleet47-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify a70f8725f89a66a9ba425bb05e98adaf4003fe28^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' a70f8725f89a66a9ba425bb05e98adaf4003fe28
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/Cargo.toml rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/boot/plugin-manager rust/crates/boot/app-boot
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/Cargo.toml rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/crates/boot/plugin-manager/src/units/u094b/manager.rs rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_INSTALL_LOG_EVENT|PLUGIN_MANAGER_UPDATE_STATE_EVENT|applying|cancel_install|remove_bundle|list_versions|update_bundle|choose_git_transport|set_bundle_enabled|set_plugin_enabled|ChangeApplication::Overridden|refresh_packages|pluginPackages' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot/plugin-manager/src rust/apps/dsh-gpui/src/plugin_manager.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'dsh-client-ui-plugin-market' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust ':!rust/crates/client/ui-plugin-market'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PluginMarket|Discover|ui_plugin_market' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ledger\.(items|bundles|rows|sections)|config_ledger' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'HmrFactory|dsh_boot_hmr|@deepseek-ai/dsh-hmr|with_hmr|get::<.*hmr|get\("hmr"' a70f8725f89a66a9ba425bb05e98adaf4003fe28 -- rust/crates/boot rust/apps/dsh-gpui/src
+# Exact-commit line excerpts were produced with: git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path> | nl -ba | sed -n '<ranges>p'
+# Oracle line excerpts were produced with: nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n '<ranges>p'
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/runtime_probe.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet47-centraleb-a70f872/plugin-install-activate-residual/runtime_probe.py

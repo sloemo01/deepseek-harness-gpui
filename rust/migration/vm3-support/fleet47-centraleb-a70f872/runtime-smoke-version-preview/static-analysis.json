@@ -1,0 +1,27 @@
+{
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "mechanical_comparisons": {
+    "welcome_copy_exact": true,
+    "welcome_copy_sha256": "b27ceb0b523cae78de6def5fb45f19263e8922b213bb814390ce6ae44c86c0b8",
+    "rust_two_paragraph_split": true,
+    "rust_scroll_container": true,
+    "rust_width_600": true,
+    "rust_padding_28_narrow_24": true,
+    "rust_button_min_120": true,
+    "rust_escape_prevented": true,
+    "rust_overlay_occludes_pointer": true,
+    "rust_reduce_motion_hardcoded_false": true,
+    "oracle_reduced_motion_disables_animation": true,
+    "shell_shortcut_modal_mentions_welcome": false,
+    "shell_uses_welcome_is_visible": false,
+    "oracle_root_inert": true,
+    "shipped_dsh_parse_has_version": false,
+    "shipped_dsh_cargo_version": "0.0.0",
+    "oracle_runtime_version": "0.2.3-alpha.2"
+  },
+  "notes": [
+    "welcome_view.rs is byte-identical to fleet45 candidate 94dca89161d346718661593dcac0d0b06be36273; observed content/focus results therefore require fresh runtime evidence rather than source-diff inference.",
+    "The shipped rust/apps/dsh parser is separate from rust/apps/cli/src/units/u019a/args.rs; the latter recognizes --version but the shipped parser does not."
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "lane": "stop-click-cancel-residual",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "generated": "2026-11-29T07:08:34.464480Z",
+  "checks": [
+    {
+      "check": "exact binary freshness/hash",
+      "result": "pass",
+      "evidence": "binary-verification.json"
+    },
+    {
+      "check": "primary Stop derivation parity (static vs oracle InputBar.tsx)",
+      "result": "pass-static",
+      "evidence": "static/candidate-inputbar-excerpts.txt; input_bar.rs byte-identical to fleet45 candidate"
+    },
+    {
+      "check": "primary click emits Stop event",
+      "result": "pass-static+runtime",
+      "evidence": "gpui-stderr.log stop trace lines"
+    },
+    {
+      "check": "cancel preserves inbox/queue (keep_inbox chain)",
+      "result": "pass-static+runtime",
+      "evidence": "static/candidate-cancel-chain.txt; session-events-excerpt.txt seq 10/13/15/17"
+    },
+    {
+      "check": "live streaming Stop click cancellation",
+      "result": "pass",
+      "evidence": "assistant/message interrupted=true with live text-chunks stream time0 before stop click; turn/end aborted user seq 13"
+    },
+    {
+      "check": "live queue preservation after Stop",
+      "result": "pass",
+      "evidence": "turn 2 start seq 14, inbox removal seq 15, queued user/message seq 17, turn 2 completed seq 20"
+    },
+    {
+      "check": "live UI reset after cancellation/queued completion",
+      "result": "pass",
+      "evidence": "07-final-ui-reset.png zero saturated blue circular components; pale idle send control visible"
+    },
+    {
+      "check": "cancellation failure uses promptError composer toast",
+      "result": "fail",
+      "defect": "SCC-1",
+      "classification": "residual",
+      "evidence": "static-analysis.json; main.rs routes failure to runtime.error, InputBarFacts toast:None, rust/apps never consumes prompt_error"
+    }
+  ]
+}

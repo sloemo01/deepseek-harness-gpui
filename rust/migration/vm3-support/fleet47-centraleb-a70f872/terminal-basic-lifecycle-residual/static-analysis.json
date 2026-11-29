@@ -1,0 +1,52 @@
+{
+  "generated_at": "2026-11-29T06:59:44.025712Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_repo_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "changed_relevant_files_since_fleet45_baseline": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "mechanical_checks": {
+    "drop_clears_controller_without_broadcast": true,
+    "hashmap_terminal_storage": true,
+    "agent_pending_absent_from_require_capacity": true,
+    "retry_reads_inventory_without_refresh": true,
+    "ended_new_opens_fresh_tab": true,
+    "missing_terminal_view_not_integrated": true,
+    "roster_close_bypasses_unmount": true,
+    "client_view_spawns_refresh_before_mount": true,
+    "refresh_lacks_creation_loading_join": true,
+    "close_does_not_await_creation": true,
+    "dispose_lacks_detaching_quiescence": true,
+    "xterm_parity_helpers_not_integrated": true,
+    "selection_helpers_not_integrated": true,
+    "drop_check_note": "Drop block at terminal.rs:831-844 removes follower/controller but contains no broadcast_state call; explicit detach at 783-820 does.",
+    "refresh_join_note": "TerminalView struct at model.rs:106-127 has no creation/loading future fields; refresh at 189-270 always starts a new serialized operation rather than returning an existing operation promise as oracle model.ts:124-126 does."
+  },
+  "defect_condition_present_count": 13,
+  "line_references": {
+    "rust_drop_without_broadcast": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:831-844; explicit detach contrast 783-820",
+    "rust_hashmap_order": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:175-177,1270-1298",
+    "rust_agent_capacity": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:419-465,852-867,876-1044",
+    "rust_retry_cached": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:189-239; inventory.rs:69-80",
+    "integrated_open_terminal": "rust/apps/dsh-gpui/src/main.rs:13870-13919,16165-16182",
+    "integrated_roster_close": "rust/apps/dsh-gpui/src/main.rs:14413-14498",
+    "integrated_input": "rust/apps/dsh-gpui/src/main.rs:14326-14381",
+    "integrated_screen": "rust/apps/dsh-gpui/src/main.rs:16186-16280",
+    "client_startup": "rust/crates/api/terminal-controller/src/units/u004c/client.rs:139-156; model.rs:164-190",
+    "client_close_dispose": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:692-762",
+    "unused_xterm_parity": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:184-240,351-364",
+    "unused_selection_parity": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:136-180",
+    "unused_missing_view": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295-338",
+    "gateway_abort_path": "rust/crates/api/gateway/src/units/u001/stream_server.rs:455-464; rust/apps/web/src/backend.rs:3928-3941"
+  },
+  "oracle_references": {
+    "attach_finally_broadcast": "packages/api/terminal-controller/src/terminal.ts:93-121",
+    "insertion_order_and_capacity": "packages/api/terminal-controller/src/index.ts:178-183,222-243,409-432",
+    "client_refresh_join_retry": "packages/api/terminal-controller/src/client/model.ts:108-169",
+    "client_close_dispose": "packages/api/terminal-controller/src/client/model.ts:308-343",
+    "sidebar_missing_new_xterm": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-46,53-64,102-121",
+    "sidebar_close_roster": "packages/client/ui-sidebar-terminal/src/client/index.ts:76-78,113-125"
+  },
+  "main_terminal_function_stability": "main-terminal-function-stability.json: open_terminal, close_terminal_tab, terminal_key, apply_terminal_roster byte-identical between fleet45 baseline and exact candidate despite main.rs visual-parity churn"
+}

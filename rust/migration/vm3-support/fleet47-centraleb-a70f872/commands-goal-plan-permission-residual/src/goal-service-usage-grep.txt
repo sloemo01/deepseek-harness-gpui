@@ -1,0 +1,14 @@
+exact candidate production usage search for Rust GoalService::new (apps/boot/goal crates)
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:88:pub trait GoalService: Send + Sync {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:137:    pub goals: Arc<dyn GoalService>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:147:        goals: Arc<dyn GoalService>,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal-round-driver/src/units/u029b/tests.rs:178:impl GoalService for TestGoals {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/mod.rs:16:    GoalAgent, GoalAgentRegistry, GoalProjectionStore, GoalService, GoalServiceConfig,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:86:pub struct GoalServiceConfig {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:91:impl Default for GoalServiceConfig {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:112:pub struct GoalService {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:113:    config: GoalServiceConfig,
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:124:impl GoalService {
+a70f8725f89a66a9ba425bb05e98adaf4003fe28:rust/crates/goal/goal/src/units/u039b/service.rs:126:        config: GoalServiceConfig,
+
+interpretation: no rust/apps or boot construction site; only trait/implementation/unit-test references appear.

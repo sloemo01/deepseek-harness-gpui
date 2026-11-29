@@ -1,0 +1,25 @@
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=34942; acquired_at=2026-11-29T07:00:40.655651Z", "utc": "2026-11-29T07:00:40.715194Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=34942; acquired_at=2026-11-29T07:00:40.655651Z", "utc": "2026-11-29T07:01:00.787365Z"}
+{"action": "runtime_lock_observed", "owner": "lane=prompt-error-cancel-surface; pid=69105; acquired_at=2026-11-29T07:01:16.849045Z", "utc": "2026-11-29T07:01:20.867870Z"}
+{"action": "runtime_lock_observed", "owner": "lane=prompt-error-cancel-surface; pid=69105; acquired_at=2026-11-29T07:01:16.849045Z", "utc": "2026-11-29T07:01:40.936609Z"}
+{"action": "runtime_lock_observed", "owner": "lane=settings-chat-effects-popovers; pid=7957; acquired=2026-11-29T07:01:49Z", "utc": "2026-11-29T07:02:00.049673Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=40262; acquired=2026-11-29T07:02:10.203623Z", "utc": "2026-11-29T07:02:20.132195Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-foreground-env-cwd acquired=2026-11-29T07:02:38.760755Z pid=28157", "utc": "2026-11-29T07:02:40.252591Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-submit-draft-paste; pid=95120; acquired=2026-11-29T07:02:50.350279Z", "utc": "2026-11-29T07:03:00.362817Z"}
+{"action": "runtime_lock_observed", "owner": "lane=attachment-picker-chips; pid=35238; acquired=2026-11-29T07:03:04.777333Z", "utc": "2026-11-29T07:03:20.481800Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-start-cards-residual; pid=41403; acquired=2026-11-29T07:03:27Z", "utc": "2026-11-29T07:03:40.569383Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-start-cards-residual; pid=41403; acquired=2026-11-29T07:03:27Z", "utc": "2026-11-29T07:04:00.631852Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect; pid=45150; acquired=2026-11-29T07:04:14.774836Z", "utc": "2026-11-29T07:04:20.724506Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:04:40.869263Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:05:00.991590Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:05:20.070774Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:05:40.179086Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:06:00.286845Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=47790; acquired=2026-11-29T07:04:31Z", "utc": "2026-11-29T07:06:20.388230Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=67160; acquired_at=2026-11-29T07:06:35.290908Z", "utc": "2026-11-29T07:06:40.490289Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=67160; acquired_at=2026-11-29T07:06:35.290908Z", "utc": "2026-11-29T07:07:00.570228Z"}
+{"action": "runtime_lock_observed", "owner": "lane=settings-chat-effects-popovers; pid=68343; acquired=2026-11-29T07:07:06Z", "utc": "2026-11-29T07:07:20.649712Z"}
+{"action": "runtime_lock_observed", "owner": "unreadable", "utc": "2026-11-29T07:07:40.748929Z"}
+{"action": "runtime_lock_observed", "owner": "lane=plugin-install-activate-residual; pid=61816; acquired=2026-11-29T07:07:40.749942Z", "utc": "2026-11-29T07:08:00.818705Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual fleet47 acquired=2026-11-29T07:08:10.556444Z", "utc": "2026-11-29T07:08:20.884189Z"}
+{"action": "runtime_lock_timeout", "utc": "2026-11-29T07:08:22.893670Z"}

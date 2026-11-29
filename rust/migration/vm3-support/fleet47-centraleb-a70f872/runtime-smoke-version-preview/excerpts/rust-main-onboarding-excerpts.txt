@@ -1,0 +1,162 @@
+  3978	enum SettingsOnboardingMount {
+  3979	    Welcome {
+  3980	        entity: Entity<WelcomeNotice>,
+  3981	    },
+  3982	    DeepSeek {
+  3983	        entity: Entity<DeepSeekOnboardingDialog>,
+  3984	        _subscription: Subscription,
+  3985	    },
+  3986	}
+  3987	
+  3988	impl SettingsOnboardingMount {
+  3989	    fn id(&self) -> &'static str {
+  3990	        match self {
+  3991	            Self::Welcome { .. } => "welcome-notice",
+  3992	            Self::DeepSeek { .. } => "deepseek-official",
+  3993	        }
+  3994	    }
+  3995	}
+  3996	
+  8574	    fn mount_settings_onboarding(
+  8575	        &mut self,
+  8576	        id: &str,
+  8577	        explicit: bool,
+  8578	        window: &mut Window,
+  8579	        cx: &mut Context<Self>,
+  8580	    ) -> Option<SettingsOnboardingMount> {
+  8581	        match id {
+  8582	            "welcome-notice" => {
+  8583	                let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+  8584	                    self.host_bridge.clone(),
+  8585	                    self.host_events.clone(),
+  8586	                ));
+  8587	                let platform = Platform::current();
+  8588	                let fullscreen = window.is_fullscreen();
+  8589	                let shell = cx.weak_entity();
+  8590	                let entity = cx.new(|cx| {
+  8591	                    WelcomeNotice::new(
+  8592	                        controller,
+  8593	                        WelcomeOverlay {
+  8594	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8595	                                platform, fullscreen,
+  8596	                            )),
+  8597	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8598	                                platform, fullscreen,
+  8599	                            )),
+  8600	                            reduce_motion: false,
+  8601	                        },
+  8602	                        move |_, cx| {
+  8603	                            let _ = shell.update(cx, |this, cx| {
+  8604	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8605	                            });
+  8606	                        },
+  8607	                        |error| {
+  8608	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8609	                        },
+  8610	                        window,
+  8611	                        cx,
+  8612	                    )
+  8613	                });
+  8614	                Some(SettingsOnboardingMount::Welcome { entity })
+  8615	            }
+  8616	            "deepseek-official" => {
+  8617	                let host = Rc::new(NativeCredentialOnboardingHost {
+  8618	                    bridge: self.host_bridge.clone(),
+  8619	                    store: self.models_store.clone(),
+  8620	                    account: self.account_ui.clone(),
+  8621	                    use_api_key: self.onboarding_use_api_key.clone(),
+  8622	                });
+  8623	                let automatic = !explicit && self.credential_onboarding_automatic();
+  8624	                let entity = cx
+  8625	                    .new(|cx| DeepSeekOnboardingDialog::new(host, automatic, explicit, window, cx));
+  8626	                let subscription = cx.subscribe(&entity, |this, _, _: &OnboardingComplete, cx| {
+  8627	                    this.complete_settings_onboarding("deepseek-official", cx);
+  8628	                });
+  8629	                Some(SettingsOnboardingMount::DeepSeek {
+  8630	                    entity,
+  8631	                    _subscription: subscription,
+  8632	                })
+  8633	            }
+  8634	            _ => None,
+  8635	        }
+  8742	    fn coordinate_settings_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  8743	        let sessions = self.runtime.read(cx).sessions.clone();
+  8744	        let onboarding_active = sessions.as_ref().is_some_and(|sessions| {
+  8745	            let list = sessions.list_snapshot();
+  8746	            let main = list
+  8747	                .by_id
+  8748	                .values()
+  8749	                .find(|summary| summary.retained_by.get("mainView").copied().unwrap_or(0) > 0);
+  8750	            settings_shell::blank_hero_onboarding_active(
+  8751	                list.phase == api::SessionListPhase::Ready,
+  8752	                main.map(|summary| summary.blank),
+  8753	            )
+  8754	        });
+  8755	        let steps = self.settings_onboarding_registry.steps();
+  8756	        let step = self
+  8757	            .settings_state
+  8758	            .coordinate_onboarding(&steps, onboarding_active)
+  8759	            .map(|step| {
+  8760	                (
+  8761	                    step.id.clone(),
+  8762	                    self.settings_state.requested_onboarding.is_some(),
+  8763	                )
+  8764	            });
+  8765	        if self.onboarding_api_key_requested {
+  8766	            self.onboarding_api_key_requested = false;
+  8767	            let callback = self.onboarding_use_api_key.borrow().clone();
+  8768	            if let Some(callback) = callback {
+  8769	                callback(window, cx);
+  8770	            }
+  8771	        }
+  8772	        match (
+  8773	            step,
+  8774	            self.onboarding_mount
+  8775	                .as_ref()
+  8776	                .map(SettingsOnboardingMount::id),
+  8777	        ) {
+  8778	            (Some((id, _explicit)), Some(mounted)) if mounted == id => {
+  8779	                let deepseek_entity = match self.onboarding_mount.as_ref() {
+  8780	                    Some(SettingsOnboardingMount::DeepSeek { entity, .. }) => Some(entity.clone()),
+  8781	                    _ => None,
+  8782	                };
+  8783	                if let Some(entity) = deepseek_entity {
+  8784	                    let (status, readiness, target) = self.deepseek_onboarding_snapshot();
+  8785	                    entity.update(cx, |dialog, cx| {
+  8786	                        dialog.update_snapshot(status, readiness, target, window, cx);
+  8787	                    });
+  8788	                }
+  8789	            }
+  8790	            (Some((id, explicit)), _) => {
+  8791	                self.onboarding_mount = self.mount_settings_onboarding(&id, explicit, window, cx);
+  8792	                if id == "deepseek-official" && self.onboarding_mount.is_some() {
+  8793	                    self.sync_account_model_onboarding(true, cx);
+  8794	                }
+  8795	            }
+  8796	            (None, _) => {
+  8797	                if self
+  8798	                    .onboarding_mount
+  8799	                    .as_ref()
+  8800	                    .is_some_and(|mount| mount.id() == "deepseek-official")
+  8801	                {
+  8802	                    self.sync_account_model_onboarding(false, cx);
+  8803	                }
+  8804	                self.onboarding_mount = None;
+  8805	                *self.onboarding_use_api_key.borrow_mut() = None;
+  8806	            }
+  8807	        }
+  8808	    }
+ 21094	        if let Some(mount) = &self.onboarding_mount {
+ 21095	            match mount {
+ 21096	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 21097	                    root = root.child(entity.clone());
+ 21098	                }
+ 21099	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 21100	                    root = root.child(entity.clone());
+ 21101	                }
+ 21102	            }
+ 21103	        }
+ 21104	        root = root.child(
+ 21105	            self.account_ui
+ 21106	                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+ 21107	        );

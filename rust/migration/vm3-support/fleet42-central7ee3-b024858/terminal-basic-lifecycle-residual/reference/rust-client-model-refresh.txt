@@ -1,0 +1,122 @@
+rust/crates/api/terminal-controller/src/units/u004c/model.rs:120-240 at b024858aee29f794a675b88dd5b05c44c17287db
+  120	    attachment: Mutex<Option<Arc<ActiveAttachment>>>,
+  121	    pending_render: Mutex<Option<u64>>,
+  122	    render_acknowledged: Notify,
+  123	    revision: Mutex<u64>,
+  124	    operation_lock: dsh_prelude::tokio::sync::Mutex<()>,
+  125	    close_lock: dsh_prelude::tokio::sync::Mutex<()>,
+  126	    runtime: dsh_prelude::tokio::runtime::Handle,
+  127	}
+  128	
+  129	impl TerminalView {
+  130	    pub fn new(
+  131	        session_id: SessionId,
+  132	        remote: Arc<dyn TerminalRemote>,
+  133	        inventory: Arc<TerminalInventory>,
+  134	        storage: Arc<dyn KeyValueStorage>,
+  135	        id: WebTerminalId,
+  136	        create_when_missing: bool,
+  137	        shell_path: Option<String>,
+  138	        retain: TerminalRetain,
+  139	    ) -> Arc<Self> {
+  140	        Arc::new(Self {
+  141	            state: SnapshotStore::new(TerminalViewState::default()),
+  142	            session_id,
+  143	            remote,
+  144	            inventory,
+  145	            storage,
+  146	            id,
+  147	            create_when_missing: Mutex::new(create_when_missing),
+  148	            shell_path,
+  149	            retain,
+  150	            lifetime: CancelToken::new(),
+  151	            mounted: Mutex::new(false),
+  152	            connection: Mutex::new(None),
+  153	            connector: Mutex::new(None),
+  154	            attachment: Mutex::new(None),
+  155	            pending_render: Mutex::new(None),
+  156	            render_acknowledged: Notify::new(),
+  157	            revision: Mutex::new(0),
+  158	            operation_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+  159	            close_lock: dsh_prelude::tokio::sync::Mutex::new(()),
+  160	            runtime: dsh_prelude::tokio::runtime::Handle::current(),
+  161	        })
+  162	    }
+  163	
+  164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+  165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+  166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+  167	        let state = self.state.get_snapshot();
+  168	        if state.phase == TerminalViewPhase::Idle {
+  169	            let view = Arc::clone(self);
+  170	            self.runtime.spawn(async move {
+  171	                let _ = view.refresh().await;
+  172	            });
+  173	        } else if state.info.is_some()
+  174	            && !matches!(
+  175	                state.phase,
+  176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+  177	            )
+  178	        {
+  179	            self.connect();
+  180	        }
+  181	        let view = Arc::clone(self);
+  182	        Box::new(move || {
+  183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+  184	            view.detach();
+  185	        })
+  186	    }
+  187	
+  188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+  189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+  190	        let _operation = self.operation_lock.lock().await;
+  191	        if self.lifetime.is_aborted()
+  192	            || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+  193	        {
+  194	            return Ok(());
+  195	        }
+  196	        self.patch(TerminalViewState {
+  197	            phase: TerminalViewPhase::Loading,
+  198	            error: None,
+  199	            issue: None,
+  200	            ..self.state.get_snapshot()
+  201	        });
+  202	        let environment = self
+  203	            .remote
+  204	            .environment(&self.session_id, &self.lifetime)
+  205	            .await;
+  206	        let environment = match environment {
+  207	            Ok(environment) => environment,
+  208	            Err(error) => {
+  209	                self.fail(&error);
+  210	                return Err(error);
+  211	            }
+  212	        };
+  213	        if self.stopped() {
+  214	            return Ok(());
+  215	        }
+  216	        self.patch(TerminalViewState {
+  217	            environment: Some(environment.clone()),
+  218	            ..self.state.get_snapshot()
+  219	        });
+  220	
+  221	        let create = *self
+  222	            .create_when_missing
+  223	            .lock()
+  224	            .expect("terminal view creation poisoned");
+  225	        if !create {
+  226	            match self.inventory.read(false).await {
+  227	                Ok(available) => {
+  228	                    if let Some(info) = available.get(&self.id).cloned() {
+  229	                        self.adopt(info);
+  230	                        return Ok(());
+  231	                    }
+  232	                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+  233	                    return Err("missingTerminal".into());
+  234	                }
+  235	                Err(error) => {
+  236	                    self.fail(&error);
+  237	                    return Err(error);
+  238	                }
+  239	            }
+  240	        }

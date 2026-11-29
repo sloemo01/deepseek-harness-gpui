@@ -1,0 +1,24 @@
+/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/shells.ts:55-78
+   55	 * @returns installed shells with the default first, keeping the earliest entry per name; transport failures reject.
+   56	 */
+   57	export async function discoverShells(
+   58	  subprocess: SubprocessRuntime, configured: TerminalShell | undefined,
+   59	  candidates: readonly string[], signal: AbortSignal,
+   60	): Promise<TerminalShell[]> {
+   61	  const preferred = await resolveShell(subprocess, configured, signal)
+   62	  const found = await Promise.all(candidates.map(async (candidate) => {
+   63	    try { return await resolveShell(subprocess, profile(candidate), signal) }
+   64	    catch (error) {
+   65	      if (typeof error === 'object' && error !== null
+   66	        && 'name' in error && error.name === 'SubprocessExecutableNotFoundError') return undefined
+   67	      throw error
+   68	    }
+   69	  }))
+   70	  const shells = new Map<string, TerminalShell>()
+   71	  for (const shell of [preferred, ...found]) {
+   72	    if (shell === undefined) continue
+   73	    const kind = shellKind(shell.path)
+   74	    if (!shells.has(kind)) shells.set(kind, shell)
+   75	  }
+   76	  return [...shells.values()]
+   77	}

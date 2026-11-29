@@ -1,0 +1,44 @@
+    34	export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
+    35	  const { complete, controller, useWelcome, t } = props
+    36	  const state = useWelcome(snapshot => snapshot)
+    37	  const finished = useRef(false)
+    38	  const finish = useCallback((): void => {
+    39	    if (finished.current) return
+    40	    finished.current = true
+    41	    complete()
+    42	  }, [complete])
+    43	
+    44	  useEffect(() => {
+    45	    if (state.status === 'idle') void controller.load()
+    46	  }, [controller, state.status])
+    47	
+    48	  useEffect(() => {
+    49	    if (state.acknowledged) finish()
+    50	  }, [finish, state.acknowledged])
+    51	
+    52	  if (state.status === 'idle' || state.status === 'loading' || state.acknowledged) return null
+    53	
+    54	  const acknowledge = async (): Promise<void> => {
+    55	    if (await controller.acknowledge()) finish()
+    56	  }
+    57	  const paragraphs = t('welcomeBody').split('\n\n')
+    58	
+    59	  return (
+    60	    <OnboardingModal title={t('welcomeTitle')} focusTitle>
+    61	      <div className={css.copy}>
+    62	        {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+    63	      </div>
+    64	      {state.error === null ? null : <p className={css.error} role="alert">{t('welcomeError')}</p>}
+    65	      <div className={css.actions}>
+    66	        <Button
+    67	          variant="primary"
+    68	          className={css.primary}
+    69	          disabled={state.status === 'saving'}
+    70	          onClick={() => { void acknowledge() }}
+    71	        >
+    72	          {t('welcomeContinue')}
+    73	        </Button>
+    74	      </div>
+    75	    </OnboardingModal>
+    76	  )
+    77	}

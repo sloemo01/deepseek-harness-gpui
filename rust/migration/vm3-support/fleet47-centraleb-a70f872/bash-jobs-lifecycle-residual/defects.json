@@ -1,0 +1,296 @@
+[
+  {
+    "id": "BASH-SCHEMA-BACKGROUND",
+    "severity": "major",
+    "title": "bash run_in_background schema and output schema are not oracle-exact",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:414-435",
+      "packages/shell/tool-bash/src/index.ts:449-512"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2356-2366"
+    ],
+    "expected": "Exact oracle description text; timeout text describes promotion semantics; workdir text matches; run_in_background says \"Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.\"; output is a closed oneOf covering background/promoted/foreground including spillPath.",
+    "actual": "Production direct schema uses shortened paraphrases, hard-coded 120000/600000 timeout text, a shortened background description, and output_schema {\"type\":\"object\",\"additionalProperties\":true}; no promoted/closed output schema or spillPath contract is advertised.",
+    "reproduction": "Inspect the model-facing bash tool schema in the GPUI production backend and compare field-by-field with the oracle schema. The mismatch is static; no model call is required.",
+    "notes": "Schema overlap with foreground lane is included here because background advertisement is part of this lane. fleet47 exact-candidate check: register_native_bash_tool is byte-identical to fleet45; oracle background text is absent and output_schema remains open object.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "BASH-BG-ACK-TEXT",
+    "severity": "critical",
+    "title": "background start acknowledgement renders bogus no-output/exit-zero text",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:514-520"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:1701-1750",
+      "rust/apps/web/src/backend.rs:2367-2372",
+      "rust/apps/web/src/backend.rs:2424-2435"
+    ],
+    "expected": "A background start renders exactly `started background job <jobId>`.",
+    "actual": "The production renderer has no background-kind branch. For the returned `{kind:\"background\",jobId,cwd}` it emits `(no output)` and, because missing exitCode is not Some(0), appends `[exit code: 0]` through unwrap_or_default.",
+    "reproduction": "Start any valid `bash` call with `run_in_background:true`; inspect the model-facing render. Static rendering projection shows `(no output)` plus `[exit code: 0]` instead of the oracle acknowledgement.",
+    "notes": "fleet47 exact-candidate check: bash_result_text and register_native_bash_tool are byte-identical to fleet45; the string \"started background job\" is absent from backend.rs.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "BASH-CWD-PROJECTION",
+    "severity": "critical",
+    "title": "bash cwd ignores the working-directory projection/ensure contract",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:534-535",
+      "packages/session/working-directory/src/index.ts:155-189"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:1802-1808",
+      "rust/apps/web/src/backend.rs:2411-2416"
+    ],
+    "expected": "Default cwd is resolved through `ctx.workingDirectory.ensure(agent, signal)`, including workspace-root changes and recovery, before relative workdir resolution.",
+    "actual": "Production `native_tool_cwd` reads only the immutable session header cwd or backend fallback; no working-directory service/projection is consulted.",
+    "reproduction": "Create a session in /tmp/a, append a workspace-root change to /tmp/b, then run `pwd` without workdir. Oracle uses /tmp/b; production remains at header/fallback cwd.",
+    "notes": "Counted for continuity with fleet44 jobs lane; sibling foreground lane owns the foreground-focused matrix row. fleet47 exact-candidate check: native_tool_cwd is byte-identical to fleet45.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "BASH-ENV-BUILTINS",
+    "severity": "major",
+    "title": "managed DSH_* bash environment is incomplete and incorrect",
+    "oracle_refs": [
+      "packages/shell/shell-env/src/index.ts:101-114",
+      "packages/shell/shell-env/src/index.ts:164-200",
+      "packages/shell/tool-bash/src/index.ts:536-542"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2196-2214",
+      "rust/apps/web/src/backend.rs:2447-2465"
+    ],
+    "expected": "Ambient DSH_* values are scrubbed and replaced by `ctx.shellEnv.collect(exec)`: configured DSH_HOME, DSH_SHELL, session id, node executable when applicable, profile/install facts, and registered contributors.",
+    "actual": "Production manually injects only NO_COLOR/TERM/PAGER/GIT_PAGER/DSH_SHELL/DSH_SESSION_ID and copies host HOME as DSH_HOME; profile/install/node facts and contributors are absent, and configured DSH_HOME is not used.",
+    "reproduction": "Run `env | grep ^DSH_ | sort` through production bash and compare with the oracle shellEnv.collect output for the same session/profile.",
+    "notes": "Counted for continuity with fleet44 jobs lane; sibling foreground lane owns the foreground-focused matrix row. fleet47 exact-candidate check: both background and foreground manual environment injection blocks are byte-identical to fleet45.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "BASH-SPILL-LOSS",
+    "severity": "critical",
+    "title": "large output lacks durable complete-output spill paths and is silently truncated/destroyed",
+    "oracle_refs": [
+      "packages/shell/bash-local/src/index.ts:100-106",
+      "packages/shell/bash-local/src/index.ts:154-168",
+      "packages/shell/tool-bash/src/render.ts:11-15",
+      "packages/shell/tool-bash/src/render.ts:97-117",
+      "packages/jobs/tool-jobs/src/render.ts:75-84"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:1752-1798",
+      "rust/apps/web/src/backend.rs:2224-2238",
+      "rust/apps/web/src/backend.rs:2511-2512",
+      "rust/apps/web/src/backend.rs:2532-2533"
+    ],
+    "expected": "Configured per-stream memory bounds are enforced while complete streams are written to spill files; foreground/job results expose spillPath and render truncation/drop notices naming those files.",
+    "actual": "Production foreground reads only a 32KiB tail, exposes no spillPath, does not render the truncated flag, and deletes both temp files on BashTempFiles drop. Background job sources hard-code spill_path None and their temp files are private/deleted with job state.",
+    "reproduction": "Produce >32KiB stdout in foreground and inspect result/render; start the same as a background job, force ring loss or inspect JobView.output.spillPaths. No durable complete-output path is exposed.",
+    "notes": "fleet47 exact-candidate check: BashTempFiles and native_bash_job_output_source are byte-identical to fleet45; spill_path remains None.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-OUTPUT-CONCURRENCY",
+    "severity": "major",
+    "title": "job_output is incorrectly marked concurrency-safe despite consuming output cursors/notices",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:434-547",
+      "packages/jobs/tool-jobs/src/index.ts:549-555"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:679-701"
+    ],
+    "expected": "job_output is not concurrency-safe because reads consume cursor/notice state; only job_list is explicitly concurrency-safe.",
+    "actual": "Production registers job_output with `is_concurrency_safe: Some(Arc::new(|_| true))`.",
+    "reproduction": "Issue two parallel job_output calls with unread output; production permits concurrent consuming reads whereas oracle serializes/nonparallelizes the unsafe tool.",
+    "notes": "fleet47 exact-candidate check: jobs_factories.rs is byte-identical to fleet45.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-WAITER-LEAK",
+    "severity": "critical",
+    "title": "user-steered/aborted job_output waits leak registry waiter ids and corrupt exactly-once settlement delivery",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:476-525",
+      "packages/jobs/jobs-local/src/index.ts:512-544",
+      "packages/jobs/jobs-local/src/index.ts:619-650"
+    ],
+    "candidate_refs": [
+      "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-865",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:1152-1170"
+    ],
+    "expected": "The wait is released through the registry wait/abort path, whose normal cleanup unregisters the waiter. Settlement then reports awaited exactly when a live waiter was released and completion delivery happens exactly once.",
+    "actual": "Rust polls a pinned registry wait future and drops it when user input wins (the outer abort select can drop it too). Dropping a Rust future does not execute registry.rs:861, so waiter_ids stays populated. Settlement treats the stale waiter as awaited and suppresses completion delivery.",
+    "reproduction": "Start a long background job, call `job_output wait:true`, inject user-authored next-step input, then let the job settle without another wait. Oracle removes the waiter; production leaves waiter_ids populated.",
+    "notes": "fleet47 exact-candidate check: execute.rs and registry.rs are byte-identical to fleet45.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-ERROR-IDENTITY",
+    "severity": "major",
+    "title": "job errors lose coded identity and kill failure is collapsed to already-finished",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:412-429",
+      "packages/jobs/jobs-local/src/index.ts:500-510",
+      "packages/jobs/tool-jobs/src/index.ts:599-612"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:356-405",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:826-854"
+    ],
+    "expected": "Unknown/foreign jobs retain JobError identity such as JOB_NOT_FOUND/JOB_FOREIGN_SESSION; a producer cancel failure propagates and leaves lifecycle state unchanged.",
+    "actual": "ComposedJobsFacade converts registry errors to bare strings/type_error. Its kill facade maps every non-Requested outcome, including Err, to AlreadyFinished; the tool then reports type_error from the follow-up get rather than the coded oracle failure.",
+    "reproduction": "Call job_output/job_kill for an unknown or foreign job, or make the producer cancel hook fail; compare error code/name/outcome with oracle.",
+    "notes": "fleet47 exact-candidate check: jobs_factories.rs is byte-identical to fleet45.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "PROC-KILL-ESCALATION",
+    "severity": "critical",
+    "title": "cancel/kill/timeout lacks SIGTERM grace escalation",
+    "oracle_refs": [
+      "packages/subprocess/subprocess/src/types.ts:84-98",
+      "packages/subprocess/subprocess-local/src/spawn.ts:340-390"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2315-2322",
+      "rust/apps/web/src/backend.rs:2492-2502"
+    ],
+    "expected": "Abort starts managed-range termination with SIGTERM, then escalates to SIGKILL after the configured grace period.",
+    "actual": "Production calls tokio Child::kill/start_kill immediately when cancellation reaches the child. There is no SIGTERM phase or graceMs.",
+    "reproduction": "Run a command trapping SIGTERM and writing a cleanup marker, then cancel/timeout it. Oracle runs the trap before escalation; production cannot.",
+    "notes": "fleet47 exact-candidate check: direct bash implementation is byte-identical to fleet45; SIGTERM is absent.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-PRODUCTION-NOTICE-WIRING",
+    "severity": "critical",
+    "title": "GPUI production direct composition does not wire jobs prompt or completion-notice delivery",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:313-432"
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:180-195",
+      "rust/apps/dsh/src/desktop_remote.rs:690-711",
+      "rust/apps/web/src/backend.rs:2926-3032",
+      "rust/apps/web/src/backend.rs:3205-3218",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:467-503",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:511-630"
+    ],
+    "expected": "tool-jobs installs the system-prompt section, inbox/session observers, and a registry settlement subscription that records exactly-once state and injects/follows up a user message sourced as tool-jobs.",
+    "actual": "GPUI desktop now enters BrowserBackend::open_with_options, but with default legacy_tools/absent plugin bridging it still uses the same direct BrowserBackend jobs composition and directly calls register_tool_jobs_tools. That helper deliberately registers only the three tools; no production direct path installs the prompt section, inbox/session observers, ToolJobsController.handle_event subscription, or deliver_settlement. The backend registry subscription at backend.rs:2946-2972 only forwards API/UI job events.",
+    "reproduction": "In the default GPUI backend start a short background bash job and do not call job_output. Oracle emits a durable tool-jobs completion notice; production has no subscriber that can create one.",
+    "notes": "The full plugin path has wiring at jobs_factories.rs:511-630, but it is not the GPUI BrowserBackend production path. fleet47 exact-candidate check: direct jobs composition and BrowserJobsRegistryFacade are byte-identical to fleet45. backend.rs:3211 retains attach_controller for admission, but deliver_settlement and ToolJobsController.handle_event remain absent from the production direct path. desktop_remote.rs:690-711 was re-inspected because central eb changed the outer composition; the new open_with_options/plugin-manager plumbing does not alter the jobs direct path.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "BASH-TIMEOUT-PROMOTION-MISSING",
+    "severity": "critical",
+    "title": "foreground bash timeout is killed instead of promoted to a live background job in GPUI production",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:553-567",
+      "packages/shell/tool-bash/src/index.ts:383-397",
+      "packages/shell/tool-bash/src/render.ts:77-82"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2424-2435",
+      "rust/apps/web/src/backend.rs:2478-2514"
+    ],
+    "expected": "When jobs and promotion are composed, every foreground command is registered as a job at start; when the wait expires the command keeps running and a `kind:\"promoted\"` result carries jobId, timeoutMs, and output so far.",
+    "actual": "Production registers a job only for explicit run_in_background. Foreground execution is outside the registry; timeout immediately kills it and returns kind foreground/timedOut.",
+    "reproduction": "Run foreground `sleep 5` with timeoutMs:100 in the GPUI backend. Oracle returns a promoted live job id; production kills sleep and returns a foreground timeout.",
+    "notes": "Composed-plugin tests may cover promotion elsewhere, but the production BrowserBackend direct implementation does not use that path. fleet47 exact-candidate check: register_native_bash_tool is byte-identical to fleet45; timeout still kills and returns kind foreground.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-KILL-LOCKOUT",
+    "severity": "critical",
+    "title": "job_kill normally cannot signal the child because the done future holds the child mutex",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:500-510",
+      "packages/shell/tool-bash/src/background.ts:110-160"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2274-2278",
+      "rust/apps/web/src/backend.rs:2315-2322",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:770-800"
+    ],
+    "expected": "job_kill invokes the producer cancel hook, which signals the live process before the registry marks stopping/requested.",
+    "actual": "The done future locks NativeBashJobShared.child across the entire `child.wait().await`. The cancel hook uses try_lock and silently does nothing when the normal wait holds the mutex, yet returns Ok. The registry reports requested/stopping even though no signal was sent, and natural exit is later mislabeled killed.",
+    "reproduction": "Start background `exec sleep 30`, let the done future begin waiting, then job_kill it. Oracle terminates promptly; production sleep continues until natural exit because try_lock cannot acquire the mutex.",
+    "notes": "fleet47 exact-candidate check: native_start_job is byte-identical to fleet45; try_lock/start_kill lockout remains.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "PROC-PROCESS-GROUP-ESCAPE",
+    "severity": "critical",
+    "title": "bash descendants escape timeout/cancel/kill because no managed process group/tree exists",
+    "oracle_refs": [
+      "packages/subprocess/subprocess/src/types.ts:84-98",
+      "packages/subprocess/subprocess-local/src/spawn.ts:126-151",
+      "packages/subprocess/subprocess-local/src/spawn.ts:456-500"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2187-2195",
+      "rust/apps/web/src/backend.rs:2438-2446",
+      "rust/apps/web/src/backend.rs:2492-2502"
+    ],
+    "expected": "The subprocess provider spawns a detached POSIX process group/managed range and signals that range, so shell descendants are terminated with the root.",
+    "actual": "Production spawns /bin/bash as a plain tokio child with no process_group/pre_exec/setsid or range owner. kill_on_drop/child.kill target only the shell process; children spawned by the command survive.",
+    "reproduction": "Run `(sleep 60; echo child-done) & wait`, then timeout or kill the job. Oracle terminates the tree; production at most kills the shell and leaves the descendant behind.",
+    "notes": "fleet47 exact-candidate check: direct bash implementation is byte-identical to fleet45; no process_group/pre_exec/setsid/managed range exists.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  },
+  {
+    "id": "JOBS-BASH-OUTCOME-DETAIL",
+    "severity": "major",
+    "title": "bash terminal outcome detail omits zero exit codes and signal facts",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/background.ts:43-64",
+      "packages/jobs/tool-jobs/src/render.ts:29-60",
+      "packages/jobs/jobs-local/src/index.ts:619-650"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2280-2300"
+    ],
+    "expected": "Completed bash jobs carry detail `exit code: <code>` including zero; killed jobs carry `signal: SIGKILL`/similar, with kill reasons merged by the registry.",
+    "actual": "Production omits detail for zero exit, emits detail only for nonzero exits, and uses generic `killed` with no signal.",
+    "reproduction": "Run background `true`, then inspect job_output/job_list. Oracle includes `[status: completed, exit code: 0]`; production has only `[status: completed]`. Kill a job and compare signal detail.",
+    "notes": "fleet47 exact-candidate check: native_start_job is byte-identical to fleet45; zero-exit and signal detail behavior unchanged.",
+    "fleet45_classification": "residual",
+    "classification": "residual",
+    "fleet47_verification": "exact candidate source inspected with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>; behavior-owning implementation remains oracle-mismatched"
+  }
+]

@@ -1,0 +1,13 @@
+runtime lock observations (no lock acquired by this lane; no dsh/dsh-gpui process launched)
+2026-11-29T07:02:01Z
+lock currently held by another lane:
+lane=settings-chat-effects-popovers
+pid=7957
+acquired=2026-11-29T07:01:49Z
+pid:
+
+2026-11-29T07:06:02Z
+lock still held by another lane at artifact completion:
+lane=memory-payload-node-attribution
+pid=47790
+acquired=2026-11-29T07:04:31Z

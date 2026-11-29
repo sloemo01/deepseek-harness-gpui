@@ -1,0 +1,26 @@
+            for capture in &activation.tool_captures {
+                mirror
+                    .0
+                    .mirror_tool(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if !activation.command_captures.is_empty()
+            && let Some(mirror) =
+                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.command_captures {
+                mirror
+                    .0
+                    .mirror_command(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if let Some(mirror) =
+            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+        {
+            // Dynamic oracle registrations do not all occur inside activation:
+            // deferred inject callbacks and later service-binding events can
+            // register routes after the activation frame serializes. Arm the
+            // bridge-side topology sink before any post-activation worker frame
+            // can arrive; initial captures below remain atomic with activation.

@@ -1,0 +1,61 @@
+    match value {}
+}
+
+/// Collapse the model text only when expanded controls cannot share a line.
+pub fn control_row_needs_compact(measurement: &ControlRowMeasurement) -> bool {
+    let available = measurement.row_width - measurement.padding_left - measurement.padding_right;
+    let widths: Vec<f32> = measurement
+        .child_widths
+        .iter()
+        .copied()
+        .filter(|width| *width > 0.0)
+        .collect();
+    let needed: f32 =
+        widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * measurement.column_gap;
+    needed > available
+}
+
+/// Native owner of the control-row observer state. Each resize, mutation, or
+/// font-loading notification calls [`ControlRowObserver::measure`]
+/// synchronously, matching `observeControlRow`; disposal stops later events.
+pub struct ControlRowObserver {
+    compact: bool,
+    connected: bool,
+}
+
+impl ControlRowObserver {
+    pub fn observe(initial: &ControlRowMeasurement) -> Self {
+        let mut observer = Self {
+            compact: false,
+            connected: true,
+        };
+        observer.measure(initial);
+        observer
+    }
+
+    /// Measure expanded demand. The host must clear its compact presentation
+    /// before collecting `child_widths`, exactly as the DOM observer removes
+    /// `data-model-compact` before measuring.
+    pub fn measure(&mut self, measurement: &ControlRowMeasurement) -> bool {
+        if self.connected {
+            self.compact = control_row_needs_compact(measurement);
+        }
+        self.compact
+    }
+
+    pub fn compact(&self) -> bool {
+        self.compact
+    }
+
+    pub fn disconnect(&mut self) {
+        self.connected = false;
+    }
+
+    pub fn connected(&self) -> bool {
+        self.connected
+    }
+}
+
+/// Install the observer facade. In GPUI the host feeds resize/text/font layout
+/// invalidations into the returned object; there is no DOM `ResizeObserver`.
+pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {

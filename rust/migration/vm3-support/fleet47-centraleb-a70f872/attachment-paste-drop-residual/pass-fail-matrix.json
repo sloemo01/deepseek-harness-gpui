@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-11-29T06:57:53.030864+00:00",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "rows": [
+    {
+      "surface": "focused composer clipboard image paste",
+      "oracle_expected": "clipboard files/images enter intake before text",
+      "candidate_result": "pass for images only: ClipboardEntry::Image becomes pasted-image DraftFile",
+      "status": "pass-narrow",
+      "defect": "AP-1 narrows scope"
+    },
+    {
+      "surface": "clipboard generic file or directory paste",
+      "oracle_expected": "every clipboard File accepted; directories marked through entry API",
+      "candidate_result": "fail: gpui ClipboardEntry exposes only String/Image and composer handles only images/text",
+      "status": "fail",
+      "defect": "AP-1"
+    },
+    {
+      "surface": "paste while transcript/non-editable area focused",
+      "oracle_expected": "document router sends files to main/most-recent composer",
+      "candidate_result": "fail: policy port exists but no production document adapter/call sites",
+      "status": "fail",
+      "defect": "AP-2"
+    },
+    {
+      "surface": "drop exactly on composer card",
+      "oracle_expected": "file intake",
+      "candidate_result": "partial: card-local ExternalPaths drop reaches shell conversion, but conversion misclassifies paths",
+      "status": "partial",
+      "defect": "AP-4"
+    },
+    {
+      "surface": "drag/drop anywhere else in window",
+      "oracle_expected": "document-wide recognition, accept/blocked overlay, document-level drop",
+      "candidate_result": "fail: drag/drop methods/overlay are dead and no production .on_drop exists outside card",
+      "status": "fail",
+      "defect": "AP-3"
+    },
+    {
+      "surface": "non-image desktop file drop",
+      "oracle_expected": "absolute path-reference chip",
+      "candidate_result": "fail: bytes are read and uploaded as attachment",
+      "status": "fail",
+      "defect": "AP-4"
+    },
+    {
+      "surface": "directory drop",
+      "oracle_expected": "folder path-reference chip or explicit localized failure",
+      "candidate_result": "fail: path.is_file filter silently removes it",
+      "status": "fail",
+      "defect": "AP-4"
+    },
+    {
+      "surface": "upload progress/failure chips",
+      "oracle_expected": "progress, retry/remove/open states, refusal explanation",
+      "candidate_result": "mostly pass; refusal explanation cannot be click/tap pinned",
+      "status": "partial",
+      "defect": "AP-5"
+    },
+    {
+      "surface": "submit with attachments",
+      "oracle_expected": "attachments serialize into command/prompt and echo",
+      "candidate_result": "pass: submittedAttachments and prompt-content path exist",
+      "status": "pass",
+      "defect": ""
+    },
+    {
+      "surface": "canonical file dedup/layout",
+      "oracle_expected": "immutable object plus filename aliases, rehash existing object, sanitize portable leaf, read-only/fsync durability",
+      "candidate_result": "fail: digest-only object, no aliases/rehash/read-only/fsync, weaker sanitizer",
+      "status": "fail",
+      "defect": "AP-6"
+    },
+    {
+      "surface": "pure-horizontal wheel over attachment rail",
+      "oracle_expected": "native horizontal pan/chaining",
+      "candidate_result": "fail: GPUI view consumes delta_x and stops propagation",
+      "status": "fail",
+      "defect": "AP-7"
+    }
+  ]
+}

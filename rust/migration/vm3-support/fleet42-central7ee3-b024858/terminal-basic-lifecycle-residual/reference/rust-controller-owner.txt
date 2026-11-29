@@ -1,0 +1,45 @@
+rust/crates/api/terminal-controller/src/units/u004b/controller.rs:137-180 at b024858aee29f794a675b88dd5b05c44c17287db
+  137	struct PendingCreation {
+  138	    sender: watch::Sender<Option<ControllerResult<WebTerminalInfo>>>,
+  139	    receiver: watch::Receiver<Option<ControllerResult<WebTerminalInfo>>>,
+  140	}
+  141	
+  142	impl PendingCreation {
+  143	    fn new() -> Self {
+  144	        let (sender, receiver) = watch::channel(None);
+  145	        Self { sender, receiver }
+  146	    }
+  147	
+  148	    async fn wait(&self) -> ControllerResult<WebTerminalInfo> {
+  149	        let mut receiver = self.receiver.clone();
+  150	        loop {
+  151	            if let Some(result) = receiver.borrow().clone() {
+  152	                return result;
+  153	            }
+  154	            if receiver.changed().await.is_err() {
+  155	                return Err(TerminalControllerError::execution(
+  156	                    "Terminal creation settlement was dropped",
+  157	                ));
+  158	            }
+  159	        }
+  160	    }
+  161	
+  162	    fn complete(&self, result: ControllerResult<WebTerminalInfo>) {
+  163	        let _ = self.sender.send(Some(result));
+  164	    }
+  165	}
+  166	
+  167	struct TerminalAllocation {
+  168	    info: WebTerminalInfo,
+  169	    cleanup: Arc<TerminalRetention>,
+  170	}
+  171	
+  172	struct OwnedSession {
+  173	    lifetime: CancelToken,
+  174	    closed_ids: Mutex<HashSet<WebTerminalId>>,
+  175	    terminals: Mutex<HashMap<WebTerminalId, Arc<BrowserTerminal>>>,
+  176	    pending: Mutex<HashMap<WebTerminalId, Arc<PendingCreation>>>,
+  177	    allocations: Mutex<HashMap<WebTerminalId, TerminalAllocation>>,
+  178	    agent_pending: Mutex<HashSet<WebTerminalId>>,
+  179	}
+  180	

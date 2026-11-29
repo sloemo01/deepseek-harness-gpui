@@ -1,0 +1,61 @@
+rust/apps/dsh-gpui/src/main.rs:12823-12882 at b024858aee29f794a675b88dd5b05c44c17287db
+12823	    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+12824	        self.terminal_sidebar.toggle_expanded();
+12825	        cx.notify();
+12826	    }
+12827	
+12828	    fn new_terminal(&mut self, _: &NewTerminal, window: &mut Window, cx: &mut Context<Self>) {
+12829	        self.open_terminal(None, window, cx);
+12830	    }
+12831	
+12832	    fn open_terminal(
+12833	        &mut self,
+12834	        shell_path: Option<String>,
+12835	        window: &mut Window,
+12836	        cx: &mut Context<Self>,
+12837	    ) {
+12838	        self.sync_terminal_session();
+12839	        let Some(service) = self.ensure_terminal_service(cx) else {
+12840	            self.terminal_error = Some("Host terminal controller is not connected".into());
+12841	            self.terminal_sidebar.layout.expanded = true;
+12842	            self.terminal_sidebar.hidden = false;
+12843	            cx.notify();
+12844	            return;
+12845	        };
+12846	        let guide_key = self
+12847	            .active_right_tab()
+12848	            .filter(|tab| tab.guide)
+12849	            .map(|tab| occurrence_key(&tab));
+12850	        let shell = shell_path.or_else(|| self.terminal_selected_shell.clone());
+12851	        if let Some(shell) = shell.as_deref() {
+12852	            service.select_shell(shell);
+12853	        }
+12854	        let content_id = uuid::Uuid::new_v4().to_string();
+12855	        let key = self.terminal_sidebar.open_content(
+12856	            "terminal",
+12857	            Some(format!("sidebar://terminal/{content_id}")),
+12858	            Some(content_id.clone()),
+12859	            None,
+12860	        );
+12861	        let session = self.terminal_sidebar.session_id.clone();
+12862	        let view = service.view(&session, &key, &content_id, None, shell);
+12863	        self.terminal_views
+12864	            .insert((session.clone(), key.clone()), Arc::clone(&view));
+12865	        self.terminal_presentations
+12866	            .entry((session, key.clone()))
+12867	            .or_default()
+12868	            .mount(&view);
+12869	        self.terminal_error = None;
+12870	        self.terminal_sidebar.layout.primary.active = Some(key.clone());
+12871	        if let Some(guide_key) = guide_key {
+12872	            self.terminal_sidebar.close(&guide_key);
+12873	            self.terminal_sidebar.layout.expanded = true;
+12874	            self.terminal_sidebar.hidden = false;
+12875	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+12876	        }
+12877	        self.sync_terminal_retention();
+12878	        self.ensure_terminal_watch();
+12879	        window.focus(&self.terminal_focus);
+12880	        cx.notify();
+12881	    }
+12882	

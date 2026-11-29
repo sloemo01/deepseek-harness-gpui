@@ -1,0 +1,137 @@
+=== rust/apps/web/src/backend.rs 2470,2605 ===
+  2470	            })
+  2471	        }}),
+  2472	        project_content: None,
+  2473	        finalize_content: None,
+  2474	        present_call: None,
+  2475	        present_result: None,
+  2476	    })
+  2477	    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+  2478	    registry
+  2479	        .register(Arc::new(definition))
+  2480	        .map_err(|error| format!("native bash tool registration failed: {error}"))
+  2481	}
+  2482	
+  2483	/// Live ownership of the legacy-tooling composition. Dropping the backend
+  2484	/// shuts the Cordis runtime down, which unwinds every JS plugin activation
+  2485	/// LIFO and terminates the worker through the bridge provider effect.
+  2486	pub struct LegacyToolingRuntime {
+  2487	    runtime: Option<dsh_cordis::Runtime>,
+  2488	}
+  2489	
+  2490	impl Drop for LegacyToolingRuntime {
+  2491	    fn drop(&mut self) {
+  2492	        if let Some(runtime) = self.runtime.take()
+  2493	            && let Ok(handle) = tokio::runtime::Handle::try_current()
+  2494	        {
+  2495	            handle.spawn(async move {
+  2496	                runtime.shutdown().await;
+  2497	            });
+  2498	        }
+  2499	    }
+  2500	}
+  2501	
+  2502	struct LegacyToolsPresence;
+  2503	
+  2504	#[dsh_prelude::async_trait]
+  2505	impl dsh_cordis::Plugin for LegacyToolsPresence {
+  2506	    fn name(&self) -> &'static str {
+  2507	        "legacy-tools-presence"
+  2508	    }
+  2509	
+  2510	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2511	        // Native presence facts consumed by the worker's inject gate and
+  2512	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2513	        // by the real native services through the mirror. `workingDirectory`
+  2514	        // is a composition presence fact only; agent-less tool executions
+  2515	        // never consult it, and agent-ful working-directory resolution is a
+  2516	        // documented interop gap (see crate docs).
+  2517	        ctx.provide("tools", Arc::new(0_u8))?;
+  2518	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2519	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2520	        Ok(())
+  2521	    }
+  2522	}
+  2523	
+  2524	struct LegacyMirrorProvider {
+  2525	    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+  2526	}
+  2527	
+  2528	#[dsh_prelude::async_trait]
+  2529	impl dsh_cordis::Plugin for LegacyMirrorProvider {
+  2530	    fn name(&self) -> &'static str {
+  2531	        "legacy-mirror-provider"
+  2532	    }
+  2533	
+  2534	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2535	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+  2536	        ctx.provide(
+  2537	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  2538	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  2539	        )?;
+  2540	        Ok(())
+  2541	    }
+  2542	}
+  2543	
+  2544	/// Activate the oracle legacy-tooling composition against one native tool
+  2545	/// registry. Entries mount in order through the production
+  2546	/// `JsBridgePlugin` path, so every oracle activation semantic (config
+  2547	/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+  2548	/// the profile loader applies.
+  2549	async fn activate_legacy_tooling(
+  2550	    tooling: &LegacyToolingConfig,
+  2551	    registry: Arc<ToolRegistry>,
+  2552	    cwd: &str,
+  2553	) -> Result<LegacyToolingRuntime, String> {
+  2554	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+  2555	    let mirror =
+  2556	        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+  2557	    let mut runtime = dsh_cordis::Runtime::new();
+  2558	    let bridge = Arc::new(NodeJsBridge::default());
+  2559	    runtime
+  2560	        .mount(&JsBridgeProvider::new(bridge))
+  2561	        .await
+  2562	        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+  2563	    runtime
+  2564	        .mount(&LegacyToolsPresence)
+  2565	        .await
+  2566	        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+  2567	    runtime
+  2568	        .mount(&LegacyMirrorProvider { mirror })
+  2569	        .await
+  2570	        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+  2571	    let base_url = tooling.payload_root.display().to_string();
+  2572	    for entry in &tooling.entries {
+  2573	        let mut config = entry.config.clone();
+  2574	        if let Value::Object(map) = &mut config {
+  2575	            map.entry("cwd".to_owned())
+  2576	                .or_insert_with(|| Value::String(cwd.to_owned()));
+  2577	        }
+  2578	        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+  2579	            .with_base_url(base_url.clone())
+  2580	            .with_config(config);
+  2581	        runtime
+  2582	            .mount(&JsBridgePlugin::new(spec))
+  2583	            .await
+  2584	            .map_err(|error| {
+  2585	                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+  2586	            })?;
+  2587	    }
+  2588	    Ok(LegacyToolingRuntime {
+  2589	        runtime: Some(runtime),
+  2590	    })
+  2591	}
+  2592	
+  2593	struct BackendCommandSessionLog {
+  2594	    agent: Arc<dsh_core_agent::Agent>,
+  2595	}
+  2596	
+  2597	impl BackendCommandSessionLog {
+  2598	    fn append(&self, kind: &str, data: serde_json::Value) -> Result<u64, CommandLogError> {
+  2599	        self.agent
+  2600	            .append_event(kind, data)
+  2601	            .map(|event| event.seq.get())
+  2602	            .map_err(|error| CommandLogError(format!("command session append failed: {error}")))
+  2603	    }
+  2604	}
+  2605	

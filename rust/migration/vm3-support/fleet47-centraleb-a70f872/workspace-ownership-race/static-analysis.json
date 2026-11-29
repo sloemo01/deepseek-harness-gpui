@@ -1,0 +1,164 @@
+{
+  "backend_ownership_blocks": [
+    {
+      "block": "read_session",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "d5d926b8b371057531a74712f240616f4a95069f2e441123c6f5b628ab9320ce",
+      "fleet45_sha256": "d5d926b8b371057531a74712f240616f4a95069f2e441123c6f5b628ab9320ce"
+    },
+    {
+      "block": "append_events",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "1f3ae1d20b83e1c09e2780b98e56fdeebac869753ae67256523b113105200c42",
+      "fleet45_sha256": "1f3ae1d20b83e1c09e2780b98e56fdeebac869753ae67256523b113105200c42"
+    },
+    {
+      "block": "resolve_session_create",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "186fe8f78c8f488d33ed63e51b497f8f45ea7d7fdf3247f246c3705fb841c7ea",
+      "fleet45_sha256": "186fe8f78c8f488d33ed63e51b497f8f45ea7d7fdf3247f246c3705fb841c7ea"
+    },
+    {
+      "block": "session_create",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "7dcf38c58e496197035c60391769d27ec5f2cdc525b9f3a18875bcb8d22fc173",
+      "fleet45_sha256": "7dcf38c58e496197035c60391769d27ec5f2cdc525b9f3a18875bcb8d22fc173"
+    },
+    {
+      "block": "session_rename",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "f9f1c9c61a69c9b7e268273f494b7a7a09830a5e758b096731d957ae62c9cc45",
+      "fleet45_sha256": "f9f1c9c61a69c9b7e268273f494b7a7a09830a5e758b096731d957ae62c9cc45"
+    },
+    {
+      "block": "create_and_rename_registrations",
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "ad58cc5cb4605fb9e27b853b9b5075717350adf66a083c7c87fa174b7969bb11",
+      "fleet45_sha256": "ad58cc5cb4605fb9e27b853b9b5075717350adf66a083c7c87fa174b7969bb11"
+    }
+  ],
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "diff_name_status_ownership_paths": "M\trust/apps/web/src/backend.rs\n",
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "generated_at": "2026-11-29T07:00:02Z",
+  "mechanical_findings": [
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:5673-5682",
+        "rust/apps/web/src/backend.rs:4611-4752",
+        "rust/apps/web/src/backend.rs:4517-4609"
+      ],
+      "finding": "session/create registration still invokes backend.session_create directly; implementation uses runtime.create_session plus flush_session, not the assembled Agent-ownership command port. The exact block is byte-identical to fleet45 even though backend.rs changed elsewhere.",
+      "id": "STATIC-CREATE-REGISTRATION"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:5683-5692",
+        "rust/apps/web/src/backend.rs:4754-4771",
+        "rust/apps/web/src/backend.rs:3636-3693"
+      ],
+      "finding": "session/rename registration still invokes backend.session_rename directly; implementation appends through materialize-or-cold-resume/direct runtime and maps acquisition failure to session/unavailable. The exact block is byte-identical to fleet45.",
+      "id": "STATIC-RENAME-REGISTRATION"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3257-3266",
+        "rust/apps/web/src/backend.rs:3326-3338"
+      ],
+      "finding": "BrowserBackend composes and installs the production SessionCommandServing command port, whose own comment says a full command plane owns oracle command semantics; create/rename unary registrations still bypass it.",
+      "id": "STATIC-COMMAND-PLANE-INSTALLED-BUT-NOT-USED-BY-CREATE-RENAME"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:95-134",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:300-343",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:417-425",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:794-805"
+      ],
+      "finding": "The Rust ownership-aware command controller exists and maps AlreadyOwned to session/writer-held, but production create/rename endpoint registrations do not call it.",
+      "id": "STATIC-CORRECT-PLANE-EXISTS"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4715-4723",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-491",
+        "rust/crates/session/session-persistence/src/runtime.rs:534-540",
+        "rust/crates/session/session-persistence/src/runtime.rs:619-624",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:890-927",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144"
+      ],
+      "finding": "Failure paths after write-handle acquisition/materialization (including direct-create flush failure and assembled activation failure) detach registration/projection state or otherwise return without awaiting writer close/lease/claim rollback; the underlying persistence-runtime file is byte-identical to fleet45.",
+      "id": "STATIC-ROLLBACK"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:620-640",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:880-927",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1121-1144"
+      ],
+      "finding": "u002 checks blankness only after resume_agent returns; resume_agent resumes/activates/publishes before returning. Oracle rechecks blankness in pre-publication setup. The relevant controller files are byte-identical to fleet45.",
+      "id": "STATIC-BLANKNESS-TIMING"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:1075-1151"
+      ],
+      "finding": "POSIX lease primitive uses nonblocking flock plus inode/dev verification and releases the kernel lock in Drop; this portion mechanically matches the oracle lease shape and is byte-identical to fleet45.",
+      "id": "STATIC-KERNEL-LEASE"
+    }
+  ],
+  "merge_base_of_fleet45_and_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "method": "Exact candidate source read with git show a70f8725f89a66a9ba425bb05e98adaf4003fe28:<path>. Mechanical byte comparison against fleet45 candidate 94dca89161d346718661593dcac0d0b06be36273 for ownership files and for the exact backend create/rename/read/append/registration blocks; oracle excerpts numbered from the TypeScript oracle checkout. Mutable parent checkout content was not used for candidate evidence.",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "blankness_prepublish": "packages/api/session-controller/src/agent.ts:367-372; packages/api/session-controller/src/agent.ts:404-412",
+    "create": "packages/api/session-controller/src/agent.ts:213-233; packages/api/session-controller/src/agent.ts:332-380; packages/api/session-controller/src/commands.ts:120-158",
+    "lease": "packages/session/session-persistence-jsonl/src/lease.ts:90-115; packages/session/session-persistence-jsonl/src/lease.ts:118-134",
+    "rename": "packages/api/session-controller/src/commands.ts:202-218; packages/api/session-controller/src/agent.ts:200-202",
+    "rollback": "packages/core/agent/src/index.ts:182-195; packages/session/session-persistence-jsonl/src/index.ts:514-557"
+  },
+  "ownership_files": [
+    {
+      "byte_identical_to_fleet45": false,
+      "candidate_sha256": "fac3e0d71cf7b6db0d69a7ef49ed725ad3afe6729792dd1e982670bb42cb28b1",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "path": "rust/apps/web/src/backend.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f",
+      "fleet45_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f",
+      "path": "rust/crates/api/session-controller/src/units/u002/agent.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d",
+      "fleet45_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d",
+      "path": "rust/crates/api/session-controller/src/units/u002/composition.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet45_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "path": "rust/crates/session/session-persistence/src/runtime.rs"
+    },
+    {
+      "byte_identical_to_fleet45": true,
+      "candidate_sha256": "da2108c95217d2b9df22820281bbf40ddad4a398ea69b1a2d7a1ff204e36778a",
+      "fleet45_sha256": "da2108c95217d2b9df22820281bbf40ddad4a398ea69b1a2d7a1ff204e36778a",
+      "path": "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs"
+    }
+  ]
+}

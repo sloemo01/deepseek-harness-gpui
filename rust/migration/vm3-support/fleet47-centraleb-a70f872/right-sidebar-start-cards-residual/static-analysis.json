@@ -1,0 +1,194 @@
+{
+  "generated_at": "2026-11-29T06:57:13Z",
+  "candidate_commit": "a70f8725f89a66a9ba425bb05e98adaf4003fe28",
+  "central_commit": "eb495ec3979117df7d370d80f43a2c73436b5b92",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "regions": {
+    "guide_composition": {
+      "fleet45_lines": [
+        16182,
+        16617
+      ],
+      "candidate_lines": [
+        16458,
+        16894
+      ],
+      "fleet45_sha256": "001e6b7dda6e7ff1ee15913a653b03ddfbc082a2c40ed0f8101259005ebb1800",
+      "candidate_sha256": "82a2f14b2e7c4e2db40b383d2d952717de163dbf18a56e0fa941a5170242e3f9",
+      "byte_identical_to_fleet45": false
+    },
+    "open_dock_page": {
+      "fleet45_lines": [
+        13902,
+        13935
+      ],
+      "candidate_lines": [
+        14178,
+        14211
+      ],
+      "fleet45_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "candidate_sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+      "byte_identical_to_fleet45": true
+    },
+    "post_more_tail": {
+      "fleet45_lines": [
+        16613,
+        16617
+      ],
+      "candidate_lines": [
+        16890,
+        16894
+      ],
+      "fleet45_sha256": "9e8ae234a09c582a83284640b581558e5dc8eba333f732f8eb6b5d953fa553e2",
+      "candidate_sha256": "9e8ae234a09c582a83284640b581558e5dc8eba333f732f8eb6b5d953fa553e2",
+      "byte_identical_to_fleet45": true
+    }
+  },
+  "proof_lines": {
+    ".justify_center()": [
+      13194,
+      14642,
+      14702,
+      14800,
+      14829,
+      14883,
+      15586,
+      15607,
+      15947,
+      15968,
+      15990,
+      16015,
+      16039,
+      16338,
+      16359,
+      16463,
+      16489,
+      16707,
+      16764,
+      16803,
+      16939,
+      16967,
+      17448,
+      17478,
+      17530,
+      17551,
+      17935,
+      19336,
+      19638,
+      19807
+    ],
+    ".id(\"terminal-guide-scroll\")": [
+      16467
+    ],
+    "vec![\"⌥\", \"⌘\", \"P\"]": [
+      16670
+    ],
+    "vec![\"Ctrl\", \"Alt\", \"P\"]": [
+      16672
+    ],
+    ".id(\"guide-entry-files-workspace\")": [
+      16680
+    ],
+    ".id(\"terminal-guide-entry\")": [
+      16739
+    ],
+    ".id(\"guide-entry-more-tools\")": [
+      16771
+    ],
+    ".id(\"guide-entry-browser\")": [],
+    "GUIDE_BROWSER_ARTWORK_SVG": [
+      2312,
+      15876
+    ],
+    "this.open_files_page();": [
+      16697
+    ],
+    "this.open_browser_page();": [
+      16834
+    ],
+    "self.select_terminal_tab(&key);": [
+      14187
+    ],
+    "return key;": [
+      14190
+    ],
+    "let menu_entries: [SidebarMenuEntry": [
+      16823
+    ]
+  },
+  "card_line_positions": {
+    "files": 16680,
+    "terminal": 16739,
+    "more_tools": 16771,
+    "browser": null
+  },
+  "candidate_card_order_static": [
+    "Workspace files",
+    "New terminal",
+    "More tools"
+  ],
+  "oracle_card_order_static": [
+    "Workspace files",
+    "New terminal",
+    "Browser",
+    "More tools"
+  ],
+  "browser_guide_card_present": false,
+  "browser_copy_available_but_not_rendered": [
+    7,
+    8,
+    48,
+    49,
+    98,
+    99,
+    148,
+    149,
+    210,
+    211,
+    272,
+    273,
+    325,
+    326,
+    378,
+    379
+  ],
+  "browser_artwork_lines": [
+    2312,
+    15876
+  ],
+  "browser_artwork_use_is_tab_icon_not_guide": true,
+  "open_browser_references": [
+    14217,
+    16834
+  ],
+  "hardcoded_files_shortcut": {
+    "macos_line": 16670,
+    "non_macos_line": 16672,
+    "oracle_desktop_macos_default": "primary KeyP (⌘P), packages/client/ui-sidebar-files/src/client/index.ts:133-138"
+  },
+  "geometry_static_rows": {
+    "container": {
+      "gap_px": 14,
+      "padding": "14px vertical / 24px horizontal",
+      "scroll": "overflow_y_scroll",
+      "centering": "plain justify_center (oracle safe center)"
+    },
+    "hero": {
+      "size_px": 56,
+      "margin_bottom_px": 16
+    },
+    "cards": {
+      "width_px": 380,
+      "max_width": "full",
+      "min_height_px": 56,
+      "padding": "14px vertical / 20px horizontal",
+      "gap_px": 14,
+      "border_px": 0.5,
+      "icon_box_px": 26
+    },
+    "trailing_lift": "10% collapsible relative height"
+  },
+  "more_menu_entries_empty_literal": true
+}

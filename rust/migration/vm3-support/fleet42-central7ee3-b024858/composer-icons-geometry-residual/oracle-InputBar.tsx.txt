@@ -1,0 +1,606 @@
+     1	/** The default composer body: the 'conversation.composer.bar' slot entry.
+     2	 * Machine state arrives through the standard provide channel
+     3	 * (useInput + inputActions); the keyboard/DOM command face and stop arrive
+     4	 * through this entry's own inject, whose hooks compartment binds
+     5	 * useNotices/useLexicon; layout-phase inputs (variant and placeholder) ride
+     6	 * the owner props. Session facts
+     7	 * (running/removed/promptError) are self-selected via useSession.
+     8	 *
+     9	 * The text surface is the shell-owned Lexical editor bound here through
+    10	 * ComposerContentEditable; chips render as decorator portals, and the
+    11	 * keymap registers submit/menu/paste gestures on the editor command layer.
+    12	 * The no-session state renders the SAME div inert as the Workspace-picker
+    13	 * trigger instead of a parallel tree.
+    14	 */
+    15	
+    16	import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+    17	import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
+    18	import clsx from 'clsx'
+    19	import {
+    20	  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,
+    21	} from '@deepseek-ai/dsh-client-ui-primitives'
+    22	// Type-only: the `plan` projection key merge (the TodoDock posture — the
+    23	// composer reads a host-computed value; the domain owns the key).
+    24	import type {} from '@deepseek-ai/dsh-plan-mode/client'
+    25	// Type-only: the `goal` projection key merge (hint disambiguation).
+    26	import type {} from '@deepseek-ai/dsh-goal/client'
+    27	// The `imageLimits` projection key merge (intake pre-check) arrives with the
+    28	// wire types: apiproxy's sessions contract declares it, and client-runtime's
+    29	// api-remotes import already places it in every client program.
+    30	import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
+    31	import type { ComposerBarProps, inputBarChildren } from '../contract/slots.ts'
+    32	import { DraftEditor } from '../input/editor/DraftEditor.tsx'
+    33	import {
+    34	  focusDraftEditor, installDraftFilePicker, installDraftKeyboardDismissal, installDraftKeymap, installDraftWheel,
+    35	  keepDraftFocus, revealDraftSelection,
+    36	} from '../input/editor/view-binding.ts'
+    37	import { resolveSubmitMode } from '../input/submission-policy.ts'
+    38	import { attachmentErrorText, imageSizeText } from '../image-labels.ts'
+    39	import { isImageMediaType } from '../service.ts'
+    40	import { ContextMeter } from './ContextMeter.tsx'
+    41	import { observeControlRow } from './control-row-layout.ts'
+    42	import css from './InputBar.module.css'
+    43	
+    44	export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
+    45	
+    46	export const InputBar = memo(function InputBar({
+    47	  useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
+    48	  retryFileUpload, registerFileIntake,
+    49	  toggleCommandMenu, stop, retry, t,
+    50	  renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,
+    51	  useAccess,
+    52	  useProjection, sessionId, variant, occurrence, disabled: inert = false, blocked,
+    53	  workspacePickerOpen = false, onRequestWorkspace,
+    54	  placeholder, accessory,
+    55	}: InputBarProps) {
+    56	  const input = useInput(s => s)
+    57	  const notice = useNotices(s => s)
+    58	  const busyEnter = useBusyEnter(s => s)
+    59	  const stopKeys = useStopShortcut(keys => keys)
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+    83	  // Plan mode swaps the composer placeholder (the projection is the folded
+    84	  // host value; owner-prop placeholders — hero, session-unavailable — win).
+    85	  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+    86	  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+    87	  const hasGoal = useProjection('goal', goal => goal != null)
+    88	  // Session-maybe: the machine faces are absent together while no session is
+    89	  // current; the bar renders the same DOM inert instead of a parallel tree.
+    90	  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+    91	  const draft = input?.draft ?? ''
+    92	  const editor = keyboard?.editor ?? null
+    93	  const attachments = useMemo(
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    96	  )
+    97	  const empty = draft.trim() === '' && attachments.length === 0
+    98	  const uploads = useFileUploads(snapshot => snapshot)
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+   142	  useEffect(() => {
+   143	    if (notice?.level === 'error') showToast(notice.text)
+   144	  }, [notice, showToast])
+   145	  const rowRef = useRef<HTMLDivElement | null>(null)
+   146	  useLayoutEffect(() => {
+   147	    const row = rowRef.current
+   148	    if (row === null) return
+   149	    return observeControlRow(row)
+   150	  }, [])
+   151	  const cardRef = useRef<HTMLDivElement | null>(null)
+   152	  const scrollRef = useRef<HTMLDivElement | null>(null)
+   153	
+   154	  const continuable = subagent?.address.mode === 'continuable'
+   155	  const disabled = removed || inert || !live || blocked !== undefined
+   156	  const locked = disabled
+   157	  // The model seat is the ONE control a block leaves live: every block this
+   158	  // contract has is cleared by choosing a model, so locking it too would leave
+   159	  // the composer asking for the only thing it prevents. The other reasons to
+   160	  // be disabled do lock it — there is no session to choose a model for.
+   161	  const modelSeatLocked = removed || inert || !live
+   162	  const machineBusy = input?.phase === 'adjudicating' || input?.phase === 'submitting' || input?.phase === 'sending'
+   163	  // The message waits for the Host to accept it; Send shows progress instead of the arrow.
+   164	  const sending = input?.phase === 'sending'
+   165	  // The no-workspace surface remains the resident DOM node but acts as the
+   166	  // existing picker trigger. Message controls stay locked until a Session
+   167	  // exists; the trigger itself is read-only rather than disabled so pointer
+   168	  // and keyboard users can reach the recovery action.
+   169	  const workspaceTrigger = inert && !removed && onRequestWorkspace !== undefined
+   170	  const editorDisabled = removed || (locked && !workspaceTrigger)
+   171	  const editable = live && !locked && !machineBusy
+   172	  const steeringAvailable = subagent === null || subagent.address.mode === 'continuable'
+   173	  const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable
+   174	    && input.queue.length > 0
+   175	
+   176	  useEffect(() => {
+   177	    if (input === undefined || inputActions === undefined) return
+   178	    if (attachments.length !== input.attachmentIds.length) {
+   179	      inputActions.pruneAttachments(attachments.map(attachment => attachment.id))
+   180	    }
+   181	  }, [attachments, input?.attachmentIds, inputActions])
+   182	
+   183	  // Scroll the draft scrollport the minimum that brings the selection focus
+   184	  // into view — the browser's own behavior for typing, performed for the
+   185	  // paths where it does not act (programmatic focus with preventScroll, and
+   186	  // session switches that land the caret off screen). The live DOM selection
+   187	  // is the ruler; no mirror layer exists to consult.
+   188	  const revealSelection = (): void => {
+   189	    revealDraftSelection(scrollRef)
+   190	  }
+   191	
+   192	  // Automatic desktop focus restores and reveals the draft selection without
+   193	  // scrolling the conversation.
+   194	  useEffect(() => {
+   195	    if (locked || editor === null) return
+   196	    if (isMobileDevice()) return
+   197	    focusDraftEditor(editor, revealSelection)
+   198	  }, [locked, sessionId, editor])
+   199	
+   200	  // A read-only phase can move focus to the body. Restore the composer's
+   201	  // keyboard position without reopening the mobile keyboard or taking focus
+   202	  // from a control the user selected meanwhile.
+   203	  const busyPhaseSeen = useRef(false)
+   204	  useEffect(() => {
+   205	    if (machineBusy) {
+   206	      busyPhaseSeen.current = true
+   207	      return
+   208	    }
+   209	    if (!busyPhaseSeen.current) return
+   210	    busyPhaseSeen.current = false
+   211	    if (locked || editor === null) return
+   212	    if (document.activeElement !== null && document.activeElement !== document.body) return
+   213	    if (isMobileDevice()) {
+   214	      if (cardRef.current !== null) focusWithoutRing(cardRef.current, { preventScroll: true })
+   215	    } else {
+   216	      focusDraftEditor(editor, revealSelection)
+   217	    }
+   218	  }, [machineBusy])
+   219	
+   220	  // A persisted draft arrives AFTER the unlock effect: DefaultConversationViews
+   221	  // adopts it in its own mount effect, and a parent's mount effect runs after
+   222	  // its children's. Reveal when the draft becomes non-empty so a restored long
+   223	  // draft does not stay at its head with the caret at its end. This effect does
+   224	  // not focus: send-clear, failed-send restore, and first-character transitions
+   225	  // must not steal focus from another control the user moved to.
+   226	  useEffect(() => {
+   227	    if (locked || draft === '') return
+   228	    revealSelection()
+   229	  }, [draft !== ''])
+   230	
+   231	  // Wheel chaining on the draft scrollport, one lifetime (it is never
+   232	  // unmounted — the inert state renders the same element disabled). While the
+   233	  // capped box can still move in this direction, keep the native scroll; only
+   234	  // at its own edge forward the delta to the active conversation scrollport, so
+   235	  // a short draft never traps the gesture and a long draft stays scrollable.
+   236	  // Hero mounts have no host and keep native wheel scrolling.
+   237	  useEffect(() => {
+   238	    return installDraftWheel(scrollRef)
+   239	  }, [])
+   240	
+   241	  // Intake pre-check: an addition that would break a projected image limit is
+   242	  // refused as a whole batch, announced immediately, and never enters the
+   243	  // rail. Only the image subset is limit-checked: generic files carry no
+   244	  // client-side size or count limit and upload as soon as they are picked.
+   245	  // The host enforces the same image limits at submit for callers that bypass
+   246	  // this composer.
+   247	  const intakeFiles = useCallback((files: readonly File[], directories?: ReadonlySet<File>): void => {
+   248	    if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)
+   249	      || addFiles === undefined || files.length === 0) return
+   250	    const rejected = ((): string | null => {
+   251	      // Child prompts support images, but not generic file receipts or the
+   252	      // Desktop path-reference fallback. Refuse mixed batches before intake.
+   253	      if (continuable && files.some(file => directories?.has(file) || !isImageMediaType(file.type))) {
+   254	        return t('image.unsupportedType')
+   255	      }
+   256	      if (imageLimits !== undefined) {
+   257	        const mediaTypes = imageLimits.mediaTypes as readonly string[]
+   258	        const images = files.filter(file => mediaTypes.includes(file.type))
+   259	        const imageAttachments = attachments.filter(attachment => attachment.kind === 'image')
+   260	        if (imageAttachments.length + images.length > imageLimits.maxImagesPerMessage) {
+   261	          return t('image.tooMany', { count: imageLimits.maxImagesPerMessage })
+   262	        }
+   263	        if (images.some(file => file.size > imageLimits.maxImageBytes)) {
+   264	          return t('image.fileTooLarge', { size: imageSizeText(imageLimits.maxImageBytes) })
+   265	        }
+   266	        const total = imageAttachments.reduce((sum, attachment) => sum + attachment.file.size, 0)
+   267	          + images.reduce((sum, file) => sum + file.size, 0)
+   268	        if (total > imageLimits.maxMessageImageBytes) {
+   269	          return t('image.totalTooLarge', { size: imageSizeText(imageLimits.maxMessageImageBytes) })
+   270	        }
+   271	      }
+   272	      return addFiles(files, directories)
+   273	    })()
+   274	    if (rejected !== null) showToast(rejected)
+   275	  }, [uploadDenied, locked, machineBusy, subagent, continuable, addFiles, attachments, imageLimits, showToast, t])
+   276	
+   277	  const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined
+   278	
+   279	  const fileInputRef = useRef<HTMLInputElement | null>(null)
+   280	  const onPickFiles = (e: ChangeEvent<HTMLInputElement>): void => {
+   281	    const picked = e.target.files === null ? [] : [...e.target.files]
+   282	    // Reset so picking the same file again re-fires the change event.
+   283	    e.target.value = ''
+   284	    if (picked.length > 0) intakeFiles(picked)
+   285	  }
+   286	
+   287	  // The keymap handlers read live bar state through this ref so the editor
+   288	  // registration survives re-renders without re-arming per keystroke.
+   289	  const gate = useRef({
+   290	    locked, machineBusy, canSteerQueue, running, steeringAvailable, busyEnter,
+   291	    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+   292	  })
+   293	  gate.current = {
+   294	    locked, machineBusy, canSteerQueue, running, steeringAvailable, busyEnter,
+   295	    intakeFiles, uploadsPending, uploadsHeldText, showToast, canAcceptDrop,
+   296	  }
+   297	
+   298	  useEffect(() => {
+   299	    if (keyboard === undefined) return
+   300	    return installDraftFilePicker(keyboard, gate, fileInputRef)
+   301	  }, [keyboard])
+   302	
+   303	  useEffect(() => {
+   304	    if (editor === null || keyboard === undefined) return
+   305	    return installDraftKeymap(editor, keyboard, gate)
+   306	  }, [editor, keyboard])
+   307	
+   308	  useEffect(() => {
+   309	    if (editor === null) return
+   310	    return installDraftKeyboardDismissal(editor, cardRef)
+   311	  }, [editor])
+   312	
+   313	  // A document paste outside an editable control addresses at most one
+   314	  // mounted composer; the shared route elects it from focus and the main
+   315	  // occurrence.
+   316	  useEffect(() => registerFileIntake({
+   317	    // The card is an unconditional descendant attached before this effect.
+   318	    card: cardRef.current as HTMLDivElement,
+   319	    occurrence,
+   320	    accepts: () => gate.current.canAcceptDrop,
+   321	    add: (files, directories) => { gate.current.intakeFiles(files, directories) },
+   322	  }), [registerFileIntake, occurrence])
+   323	
+   324	  // Button presses steal focus from the editor; suppress at mousedown so
+   325	  // typing continues seamlessly. Lexical's focus() carries preventScroll and
+   326	  // restores the previous selection, so no reveal is needed: the caret has
+   327	  // not moved, and the next keystroke gets the browser's native one.
+   328	  const keepFocus = (e: MouseEvent<HTMLButtonElement>): void => {
+   329	    keepDraftFocus(e, editor)
+   330	  }
+   331	
+   332	  const onCardMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
+   333	    if (!editable || editor === null || e.button !== 0 || e.defaultPrevented) return
+   334	    const target = e.target
+   335	    if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+   336	    if (target.closest('[data-composer-overlay]') !== null) return
+   337	    if (scrollRef.current?.contains(target)) return
+   338	    const control = target.closest('button, a, input, select, textarea, [role="button"], [contenteditable], [tabindex]')
+   339	    if (control !== null && control !== e.currentTarget && e.currentTarget.contains(control)) return
+   340	    e.preventDefault()
+   341	    // Lexical's stored selection can lag behind native caret moves, so calling
+   342	    // editor.focus() on a focused editor can restore an older caret.
+   343	    if (document.activeElement !== editor.getRootElement()) focusDraftEditor(editor, revealSelection)
+   344	  }
+   345	
+   346	  const onToggleCommandMenu = (): void => {
+   347	    if (keyboard === undefined) return
+   348	    // The menu is a combobox over the editor, so the keyboard has to be there
+   349	    // before the launcher opens it: activating the button from the keyboard
+   350	    // leaves focus on the button, and restoring it afterwards would re-track an
+   351	    // empty draft and close the menu again.
+   352	    if (editor !== null) focusDraftEditor(editor, revealSelection)
+   353	    toggleCommandMenu?.(keyboard.caretSpan())
+   354	  }
+   355	
+   356	  // The no-session Workspace trigger: the resident editable div acts as the
+   357	  // picker trigger for keyboard users (no editor is bound in this state).
+   358	  const onWorkspaceKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+   359	    if (!workspaceTrigger) return
+   360	    if (e.key === 'Enter' || e.key === ' ') {
+   361	      e.preventDefault()
+   362	      onRequestWorkspace()
+   363	    }
+   364	  }
+   365	
+   366	  // An ordinary running session keeps Stop while the composer is empty or
+   367	  // owner-blocked; an actionable draft gets the busy Send action, delivered
+   368	  // through the same mode plain Enter resolves to. The label names that mode
+   369	  // only when the click would deliver a plain message right now — an enabled
+   370	  // button (no pending upload) over a non-empty draft that is neither a
+   371	  // claimed command nor a `/` line headed for adjudication — so it never
+   372	  // describes a delivery the click cannot or does not perform; every other
+   373	  // state keeps plain Send. A continuable child keeps Send primary and
+   374	  // exposes Stop independently, and so does a running session while a
+   375	  // message waits for the Host.
+   376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+   377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+   378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+   379	    && input.phase === 'plain' && retry !== undefined
+   380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   381	  const primaryDisabled = primaryStops ? stopAction === undefined
+   382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   383	  const interruptible = running && (continuable || (sending && subagent === null))
+   384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+   385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+   386	  const primaryLabel = primaryStops
+   387	    ? t('input.stop')
+   388	    : sending
+   389	      ? t('input.sending')
+   390	      : primaryRetries
+   391	        ? t('input.continue')
+   392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+   393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+   394	          : t('input.send')
+   395	  const onPrimary = (): void => {
+   396	    if (primaryStops) {
+   397	      stopAction?.()
+   398	      return
+   399	    }
+   400	    if (primaryRetries) {
+   401	      retry(retryableFailure)
+   402	      return
+   403	    }
+   404	    if (keyboard === undefined) return // absent machine: the button is disabled
+   405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+   406	    if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
+   407	  }
+   408	
+   409	  // Claim ghost hint: rendered by CSS as generated content after the last
+   410	  // paragraph while the claim's args are blank (a hint implies a single-line
+   411	  // token draft). The translated per-command hint wins over the claim's own.
+   412	  const claimActive = (input?.phase === 'claimed' || input?.phase === 'submitting')
+   413	    && input.claim !== undefined && draft.startsWith(input.claim.token)
+   414	  const rawHint = claimActive && input.claim.hint !== undefined
+   415	    && draft.slice(input.claim.token.length).trim() === ''
+   416	    ? input.claim.hint
+   417	    : null
+   418	  const hint = ((): string | null => {
+   419	    if (rawHint === null) return null
+   420	    const commandName = input?.claim?.name ?? ''
+   421	    const hintKey = `hint.${commandName === 'goal' && hasGoal ? 'goal.active' : commandName}`
+   422	    // Dynamic lookup by claimed command name: unknown commands miss the
+   423	    // dictionary and keep the machine's own hint, so the call is wide.
+   424	    const translated = (t as Translate)(hintKey)
+   425	    return translated !== hintKey ? translated : rawHint
+   426	  })()
+   427	
+   428	  const placeholderText = placeholder ?? (disabled
+   429	    ? t('placeholder.unavailable')
+   430	  // The steer hint deliberately outranks the plan placeholder:
+   431	  // while it shows, the whole-queue gesture is genuinely available
+   432	  // (the gate never consults plan mode), so the actionable hint wins.
+   433	    : canSteerQueue
+   434	      ? t('placeholder.steerQueue')
+   435	      : planActive ? t('placeholder.plan') : t('placeholder.default'))
+   436	
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+   448	      {notice?.level === 'info' && (
+   449	        <div className={css.notice} role="status">
+   450	          {notice.text}
+   451	        </div>
+   452	      )}
+   453	      {/* Trigger clicks land on the card, not the editor: the toolbar row's
+   454	          disabled controls swallow clicks otherwise (the CSS state disarms
+   455	          their pointer events), so the WHOLE capsule is the pick target.
+   456	          pointerdown stops here so the Menu's outside-close cannot race the
+   457	          click's reopen (close-then-open flickers the chip's open echo). */}
+   458	      <div
+   459	        ref={cardRef}
+   460	        tabIndex={-1}
+   461	        className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}
+   462	        data-composer-card
+   463	        onClick={workspaceTrigger ? onRequestWorkspace : undefined}
+   464	        onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
+   465	        onMouseDown={onCardMouseDown}
+   466	      >
+   467	        {sessionId !== undefined && (
+   468	          <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>
+   469	        )}
+   470	        {accessory !== undefined && <div className={css.accessory}>{accessory}</div>}
+   471	        {renderSlot('conversation.input.attachments', {
+   472	          attachments,
+   473	          canAcceptDrop,
+   474	          onAddFiles: intakeFiles,
+   475	          onRemoveAttachment: (id) => { removeAttachment?.(id) },
+   476	          uploads,
+   477	          onRetryFile: (id) => { retryFileUpload?.(id) },
+   478	          uploadFailureText: reason => attachmentErrorText(t, reason, imageLimits),
+   479	          dropLimits: imageLimits === undefined ? undefined : {
+   480	            count: imageLimits.maxImagesPerMessage,
+   481	            size: imageSizeText(imageLimits.maxImageBytes),
+   482	          },
+   483	        })}
+   484	        {/* One scrollport, one text surface: the contenteditable grows with
+   485	            its content and .scroll — capped at 14 lines in CSS — is the only
+   486	            thing that scrolls. Chips are decorator portals inside the same
+   487	            surface, so wrapping, caret geometry, and scrolling are the
+   488	            browser's own. */}
+   489	        <DraftEditor
+   490	          classNames={css}
+   491	          editor={editor}
+   492	          scrollRef={scrollRef}
+   493	          editable={editable}
+   494	          editorDisabled={editorDisabled}
+   495	          phase={input?.phase ?? 'inert'}
+   496	          placeholderText={placeholderText}
+   497	          placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}
+   498	          renderSlotChain={renderSlotChain}
+   499	          ariaLabel={workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
+   500	          workspaceTrigger={workspaceTrigger}
+   501	          workspacePickerOpen={workspacePickerOpen}
+   502	          onWorkspaceKeyDown={onWorkspaceKeyDown}
+   503	          hint={hint}
+   504	          showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
+   505	        />
+   506	        <div ref={rowRef} className={css.row}>
+   507	          <div className={css.tools} hidden={activity}>
+   508	            <Tooltip label={t('input.commands')} side="top" delayMs={500} portal>
+   509	              <button
+   510	                type="button"
+   511	                className={css.add}
+   512	                aria-label={t('input.commands')}
+   513	                aria-haspopup="listbox"
+   514	                aria-expanded={commandMenuOpen}
+   515	                disabled={locked || toggleCommandMenu === undefined}
+   516	                onMouseDown={keepFocus}
+   517	                onClick={onToggleCommandMenu}
+   518	              >
+   519	                <IconPlusOutlineMedium size={14} />
+   520	              </button>
+   521	            </Tooltip>
+   522	            <input
+   523	              ref={fileInputRef}
+   524	              type="file"
+   525	              multiple
+   526	              disabled={!canAcceptDrop || subagent !== null}
+   527	              hidden
+   528	              onChange={onPickFiles}
+   529	            />
+   530	            <div className={css.modes}>
+   531	              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
+   532	              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+   533	            </div>
+   534	            {input === undefined || sessionId === undefined
+   535	              ? null
+   536	              : renderSlot('conversation.input.left', {})}
+   537	          </div>
+   538	          <div className={clsx(css.trailing, activity && css.trailingActive)}>
+   539	            <div className={css.standardControls} hidden={activity}>
+   540	              {input === undefined || sessionId === undefined
+   541	                ? null
+   542	                : renderSlot('conversation.input.right', {})}
+   543	              {sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })}
+   544	            </div>
+   545	            {input === undefined || sessionId === undefined ? null : <div className={activity ? css.activityExpanded : css.activity}>
+   546	              {renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}
+   547	            </div>}
+   548	            {interruptible && !cancelDenied && (
+   549	              <Tooltip label={t('input.stop')} shortcutKeys={stopKeys} side="top" delayMs={500} disabled={stopAction === undefined} portal>
+   550	                <button
+   551	                  type="button"
+   552	                  className={css.primary}
+   553	                  aria-label={t('input.stop')}
+   554	                  disabled={stopAction === undefined}
+   555	                  onMouseDown={keepFocus}
+   556	                  onClick={stopAction}
+   557	                >
+   558	                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   559	                    <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+   560	                  </svg>
+   561	                </button>
+   562	              </Tooltip>
+   563	            )}
+   564	            {(primaryStops ? cancelDenied : promptDenied) ? null : (
+   565	              <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side="top" delayMs={500} disabled={primaryDisabled} portal>
+   566	                <button
+   567	                  type="button"
+   568	                  className={css.primary}
+   569	                  aria-label={primaryLabel}
+   570	                  aria-busy={sending}
+   571	                  data-sending={sending ? '' : undefined}
+   572	                  disabled={primaryDisabled}
+   573	                  onMouseDown={keepFocus}
+   574	                  onClick={onPrimary}
+   575	                >
+   576	                  {primaryStops ? (
+   577	                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   578	                      <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+   579	                    </svg>
+   580	                  ) : sending ? (
+   581	                    <svg className={css.sendingSpinner} viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   582	                      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
+   583	                      <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+   584	                    </svg>
+   585	                  ) : primaryRetries ? (
+   586	                    <IconTriangleRightFillRegular size={16} className={css.continueIcon} />
+   587	                  ) : (
+   588	                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   589	                      <path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor" />
+   590	                    </svg>
+   591	                  )}
+   592	                </button>
+   593	              </Tooltip>
+   594	            )}
+   595	          </div>
+   596	        </div>
+   597	      </div>
+   598	      <div className={css.dock} data-composer-dock>
+   599	        {variant === 'composer' && input !== undefined && sessionId !== undefined
+   600	          ? renderSlot('conversation.composer.dock', {})
+   601	          : null}
+   602	        {activity ? null : <ContextMeter useProjection={useProjection} t={t} />}
+   603	      </div>
+   604	    </div>
+   605	  )
+   606	})
