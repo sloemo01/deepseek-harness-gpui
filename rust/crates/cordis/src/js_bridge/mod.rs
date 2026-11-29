@@ -1813,6 +1813,210 @@ export function apply(ctx) {{
     }
 
     #[tokio::test]
+    async fn js_plugin_logger_surface_exporters_levels_metadata_and_class_warn() {
+        let dir = temp_dir("logger-depth");
+        let out = dir.join("logger-report.json");
+        let deep_plugin = r#"
+import { writeFileSync } from 'node:fs';
+export const name = 'deepLoggerProbe';
+export function apply(ctx, config) {
+  const leveled = [];
+  const unlevelled = [];
+  const removeLeveled = ctx.logger.exporter({
+    levels: { 'deep-manual': 3, default: 2 },
+    export(message) {
+      leveled.push({
+        sn: message.sn,
+        tsType: typeof message.ts,
+        name: message.name,
+        type: message.type,
+        level: message.level,
+        args: message.args.map(String),
+        fiber: Boolean(message.fiber),
+        trace: message.trace,
+      });
+    },
+  });
+  ctx.logger.exporter({
+    export(message) {
+      unlevelled.push({ name: message.name, type: message.type, level: message.level });
+    },
+  });
+  const named = ctx.logger('deep-manual');
+  named.meta.trace = 'trace-1';
+  const facts = {
+    serviceType: typeof ctx.logger,
+    exporterType: typeof ctx.logger.exporter,
+    disposerType: typeof removeLeveled,
+    bufferIsArray: Array.isArray(ctx.logger.buffer),
+    namedName: named.name,
+    metaType: typeof named.meta,
+    metaHasFiber: Boolean(named.meta?.fiber),
+    hasLevel: Object.prototype.hasOwnProperty.call(named, 'level'),
+  };
+
+  named.debug('manual-debug');
+  ctx.logger('other').debug('hidden-debug');
+  ctx.logger.warn('direct %s', 'warning');
+  ctx.logger.warn(new AggregateError([new Error('aggregate-one'), new Error('aggregate-two')], 'aggregate-outer'));
+  ctx.logger.warn(new Error('caused-outer', { cause: new Error('cause-inner') }));
+
+  const gated = ctx.logger('gated');
+  gated.debug('gate-hidden');
+  gated.level = 3;
+  gated.debug('gate-visible');
+
+  removeLeveled();
+  ctx.logger.warn('after-remove');
+  ctx.logger.bufferSize = 1;
+  ctx.logger.warn('buffer-one');
+  ctx.logger.warn('buffer-two');
+  const bufferArgs = ctx.logger.buffer.map((message) => message.args[0]);
+  writeFileSync(config.out, JSON.stringify({ facts, bufferArgs, leveled, unlevelled }));
+}
+"#;
+        fs::write(dir.join("logger-deep.mjs"), deep_plugin).unwrap();
+
+        let class_plugin = r#"
+export default class LoggerClassProbe {
+  static name = 'loggerClassProbe';
+  constructor(ctx) {
+    ctx.logger.warn('class constructor warning');
+    ctx.provide('classLoggerSurface', [typeof ctx.logger, typeof ctx.logger.warn, typeof ctx.logger.exporter]);
+  }
+}
+"#;
+        fs::write(dir.join("logger-class.mjs"), class_plugin).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let base_url = dir.to_string_lossy().into_owned();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-deep", "./logger-deep.mjs")
+                    .with_base_url(base_url.clone())
+                    .with_config(json!({ "out": out.to_string_lossy().into_owned() })),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+
+        let report: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        assert_eq!(
+            report["facts"],
+            json!({
+              "serviceType": "function",
+              "exporterType": "function",
+              "disposerType": "function",
+              "bufferIsArray": true,
+              "namedName": "deep-manual",
+              "metaType": "object",
+              "metaHasFiber": true,
+              "hasLevel": true,
+            })
+        );
+        let leveled = report["leveled"].as_array().unwrap();
+        assert!(leveled.iter().any(|entry| entry["name"] == "deep-manual"
+            && entry["type"] == "debug"
+            && entry["level"] == 3
+            && entry["fiber"] == true
+            && entry["trace"] == "trace-1"
+            && entry["tsType"] == "number"
+            && entry["sn"].is_number()));
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["name"] == "other" && entry["type"] == "debug")
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["name"] == "deep-logger-probe"
+                    && entry["type"] == "warn"
+                    && entry["args"] == json!(["direct %s", "warning"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["after-remove"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-one"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-two"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"].as_array().is_some_and(|args| args
+                    .iter()
+                    .any(|arg| arg
+                        .as_str()
+                        .is_some_and(|text| text.contains("aggregate-outer")))))
+        );
+        let cause_inner = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: cause-inner"]))
+            .expect("cause inner log");
+        let caused_outer = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: caused-outer"]))
+            .expect("caused outer log");
+        assert!(cause_inner < caused_outer);
+
+        assert_eq!(report["bufferArgs"], json!(["buffer-two"]));
+        let unlevelled = report["unlevelled"].as_array().unwrap();
+        assert!(
+            unlevelled
+                .iter()
+                .filter(|entry| entry["name"] == "gated" && entry["type"] == "debug")
+                .count()
+                == 1
+        );
+
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: direct warning")
+        );
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: after-remove")
+        );
+
+        let class_activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-class", "./logger-class.mjs").with_base_url(base_url),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            class_activation.provided_services["classLoggerSurface"],
+            json!(["function", "function", "function"])
+        );
+        assert!(
+            class_activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "logger-class-probe: class constructor warning")
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
         let dir = temp_dir("lifecycle");
         let log_file = dir.join("events.log");
