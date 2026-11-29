@@ -9,8 +9,10 @@
 
 pub mod content;
 pub mod error;
+pub mod js_mirror;
 pub mod runtime;
 
 pub use content::*;
 pub use error::*;
+pub use js_mirror::*;
 pub use runtime::*;

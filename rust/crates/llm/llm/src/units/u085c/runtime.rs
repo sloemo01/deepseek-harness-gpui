@@ -34,6 +34,8 @@ use super::content::{
     project_images_for_text_model, project_tool_updates,
 };
 use super::error::LlmError;
+use super::js_mirror::JsLlmRuntimeMirror;
+use dsh_cordis::js_bridge::{JS_LLM_MIRROR_SERVICE_KEY, JsLlmMirrorService};
 
 pub type LlmStream = BoxStream<'static, Result<StreamChunk, LlmError>>;
 pub type DispatchFn = Arc<dyn Fn(GenerateOptions) -> LlmStream + Send + Sync>;
@@ -1488,6 +1490,12 @@ impl dsh_cordis::Plugin for LlmServicePlugin {
 
     async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
         ctx.provide(LLM_RUNTIME_SERVICE_KEY, Arc::new(self.runtime.clone()))?;
+        ctx.provide(
+            JS_LLM_MIRROR_SERVICE_KEY,
+            Arc::new(JsLlmMirrorService(Arc::new(JsLlmRuntimeMirror::new(
+                self.runtime.clone(),
+            )))),
+        )?;
         Ok(())
     }
 }
