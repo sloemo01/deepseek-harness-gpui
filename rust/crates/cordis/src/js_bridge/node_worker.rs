@@ -7056,6 +7056,44 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[tokio::test]
+    async fn cordis_inspect_calls_the_live_worker_registry() {
+        let bridge = NodeJsBridge::default();
+        let directory = probe_dir("inspect");
+        let plugin = directory.join("inspect.mjs");
+        fs::write(&plugin, r#"
+export function apply(ctx) {
+  ctx.provide('cordisInspect', {
+    list() { return [{ id: 'live-provider' }]; },
+    async query(platform, provider, method, input, agent, signal) {
+      signal.throwIfAborted();
+      if (method !== 'read') {
+        throw Object.assign(new Error('Unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+      }
+      return { platform, provider, input, agentId: agent.id };
+    },
+  });
+}
+"#).unwrap();
+        let activation = bridge.activate_plugin(
+            &JsPluginSpec::new("inspect", plugin.to_string_lossy().into_owned()),
+            &EvalScope::default(),
+        ).await.unwrap();
+        assert_eq!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.unwrap()["data"], json!([{ "id": "live-provider" }]));
+        let mut request = json!({
+            "kind": "query", "platform": "host", "provider": "live-provider", "method": "read", "input": 42,
+            "agent": { "id": "agent" },
+        });
+        let result = bridge.invoke_cordis_inspect("inspect-test", request.clone()).await.unwrap();
+        assert_eq!(result["data"], json!({ "platform": "host", "provider": "live-provider", "input": 42, "agentId": "agent" }));
+        request["method"] = json!("missing");
+        let result = bridge.invoke_cordis_inspect("inspect-test", request).await.unwrap();
+        assert_eq!(result["error"]["code"], "INSPECT_METHOD_NOT_FOUND");
+        bridge.dispose_plugin(&activation.activation_id).await.unwrap();
+        assert!(bridge.invoke_cordis_inspect("inspect-test", json!({ "kind": "list" })).await.is_err());
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[tokio::test]
     async fn eval_installs_session_projection_listeners_without_an_activation() {
         let bridge = NodeJsBridge::default();
         let scope = EvalScope {
