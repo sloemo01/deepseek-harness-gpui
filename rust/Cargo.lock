@@ -1886,6 +1886,7 @@ dependencies = [
  "dsh-llm-llm-pi-ai",
  "dsh-prelude",
  "dsh-preset-agent-preset-registry",
+ "dsh-session-session-persistence",
  "dsh-settings-settings",
  "dsh-subprocess-subprocess",
  "dsh-util-atomic-write",

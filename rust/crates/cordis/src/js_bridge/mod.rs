@@ -1945,6 +1945,62 @@ export function apply(ctx) {{
     }
 
     #[tokio::test]
+    async fn js_sessions_projection_unlocks_live_read_injection_without_placeholder() {
+        let dir = temp_dir("sessions-projection");
+        let marker = dir.join("sessions-projection-ran");
+        let marker_text = serde_json::to_string(&marker.to_string_lossy()).unwrap();
+        fs::write(
+            dir.join("consumer.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'sessions-projection-consumer';
+export function apply(ctx) {{
+  ctx.inject(['sessions'], (injected) => {{
+    const sessions = injected.get('sessions');
+    if (typeof sessions?.get !== 'function' || typeof sessions?.list !== 'function') {{
+      throw new Error('sessions projection did not expose the live read surface');
+    }}
+    if (sessions.get('missing') !== undefined || sessions.list().length !== 0) {{
+      throw new Error('sessions projection exposed forged live sessions');
+    }}
+    let owned = false;
+    try {{
+      sessions.create();
+    }} catch (error) {{
+      owned = String(error?.message ?? error).includes('native mirrored session store');
+    }}
+    if (!owned) throw new Error('sessions mutation did not fail through native ownership');
+    writeFileSync({marker_text}, 'sessions');
+  }});
+}}
+"#
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let mut scope = EvalScope::new();
+        scope.service_names.push("sessions".into());
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("consumer", "./consumer.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        for _ in 0..100 {
+            if marker.exists() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(fs::read_to_string(&marker).unwrap(), "sessions");
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn js_plugin_logger_surface_exporters_levels_metadata_and_class_warn() {
         let dir = temp_dir("logger-depth");
         let out = dir.join("logger-report.json");
@@ -2351,6 +2407,8 @@ export function apply(ctx) {
                     headers: Vec::new(),
                     body_base64: None,
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await
@@ -2381,6 +2439,8 @@ export function apply(ctx) {
                     headers: vec![("content-type".to_owned(), "application/json".to_owned())],
                     body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await
@@ -2759,6 +2819,8 @@ export function apply(ctx) {
                     headers: vec![("content-type".to_owned(), "application/json".to_owned())],
                     body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
                     peer: None,
+                    remote_addr: None,
+                    local_addr: None,
                 },
             )
             .await

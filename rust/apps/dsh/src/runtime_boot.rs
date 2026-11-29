@@ -25,11 +25,14 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, JsHostServiceHandler, NodeJsBridge, NodeJsBridgeConfig,
 };
+use dsh_cordis::{Plugin, WeakServices};
+use dsh_core::ids::SessionId;
 use dsh_core_agent::LiveAgentRegistry;
 use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
 use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
+use dsh_session_session_persistence::{SessionAccess, SessionHandle, SessionPersistenceService};
 use dsh_settings_settings::units::u041a::{
     PresentationDisposer, PresentationOwner, SettingsDescribeOptions, SettingsForms,
     SettingsPresentation,
@@ -1101,11 +1104,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let host_agent_plane_slot = Arc::new(Mutex::new(None));
     let host_settings_slot = Arc::new(Mutex::new(None));
     let host_gateway_slot = Arc::new(Mutex::new(None));
+    let runtime_services_slot = Arc::new(Mutex::new(None));
+    let runtime_services_provider = JsRuntimeServicesProvider {
+        slot: runtime_services_slot.clone(),
+    };
     install_host_service_bridge(
         &node_bridge,
         host_agent_plane_slot.clone(),
         host_settings_slot.clone(),
         host_gateway_slot.clone(),
+        runtime_services_slot.clone(),
     );
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
@@ -1165,7 +1173,12 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         &options.cwd,
         &options.home,
         &required,
-        &[&plugin_packages, &launcher, &profile_context_provider],
+        &[
+            &plugin_packages,
+            &launcher,
+            &profile_context_provider,
+            &runtime_services_provider,
+        ],
     )
     .await;
     let booted = match booted {
@@ -1256,10 +1269,14 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
 /// session-header facts plugin code reads synchronously in the oracle.
 fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
     let header = agent.header();
+    let session_header =
+        dsh_prelude::serde_json::to_value(&header).unwrap_or(dsh_prelude::serde_json::Value::Null);
     dsh_prelude::serde_json::json!({
         "id": agent.id().to_string(),
-        "parentSessionId": header.parent_session.map(|id| id.to_string()),
+        "parentSessionId": header.parent_session.as_ref().map(|id| id.to_string()),
         "cwd": header.cwd,
+        "origin": header.origin,
+        "sessionHeader": session_header,
         "isSubagent": agent.is_subagent(),
     })
 }
@@ -1550,16 +1567,41 @@ impl JsAgentPlaneServiceHandler {
     }
 }
 
+struct JsRuntimeServicesProvider {
+    slot: Arc<Mutex<Option<WeakServices>>>,
+}
+
+#[dsh_prelude::async_trait]
+impl Plugin for JsRuntimeServicesProvider {
+    fn name(&self) -> &'static str {
+        "js-runtime-services-provider"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+        *self.slot.lock().expect("js runtime services slot poisoned") = Some(ctx.weak_services());
+        Ok(())
+    }
+}
+
 struct JsRuntimeHostServiceHandler {
     agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
     settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
     gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    runtime_services: Arc<Mutex<Option<WeakServices>>>,
+    // Worker read handles are host-owned leases. The fixed seat count is the
+    // backpressure boundary because JavaScript object lifetimes cannot be
+    // observed across the process boundary; overflow fails loudly instead of
+    // growing memory with abandoned cold-read handles.
+    session_handles: Mutex<HashMap<String, Arc<dyn SessionHandle>>>,
+    next_session_handle: Mutex<u64>,
     // Worker presentation registrations are bounded because worker object
     // identities cannot be reference-counted across the process boundary. A
     // profile has far fewer plugin fibers than this fixed seat count; overflow
     // is loud rather than an unbounded map.
     presentations: Mutex<HashMap<String, PresentationDisposer>>,
 }
+
+const JS_SESSION_HANDLE_LIMIT: usize = 64;
 
 async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>> {
     for _ in 0..1000 {
@@ -1572,6 +1614,149 @@ async fn wait_for_service<T>(slot: &Arc<Mutex<Option<Arc<T>>>>) -> Option<Arc<T>
 }
 
 impl JsRuntimeHostServiceHandler {
+    async fn call_session_persistence(
+        &self,
+        method: &str,
+        params: dsh_prelude::serde_json::Value,
+    ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+        use dsh_prelude::serde_json::{Value, json};
+        let services = self
+            .runtime_services
+            .lock()
+            .expect("js runtime services slot poisoned")
+            .clone()
+            .ok_or_else(|| "runtime services are unavailable".to_owned())?;
+        let persistence = services
+            .get::<SessionPersistenceService>("sessionPersistence")
+            .ok_or_else(|| "sessionPersistence service is unavailable".to_owned())?;
+        match method {
+            "stat" => {
+                let id = param_str(&params, "id")
+                    .ok_or_else(|| "sessionPersistence stat requires an id".to_owned())?;
+                let snapshot = persistence
+                    .stat(&SessionId::from(id))
+                    .await
+                    .map_err(|error| error.to_string())?;
+                dsh_prelude::serde_json::to_value(snapshot)
+                    .map(Some)
+                    .map_err(|error| error.to_string())
+            }
+            "list" => {
+                let snapshots = persistence
+                    .list()
+                    .await
+                    .map_err(|error| error.to_string())?;
+                dsh_prelude::serde_json::to_value(snapshots)
+                    .map(Some)
+                    .map_err(|error| error.to_string())
+            }
+            "flush" => {
+                persistence
+                    .flush()
+                    .await
+                    .map_err(|error| error.to_string())?;
+                Ok(Some(Value::Null))
+            }
+            "open" => {
+                let id = param_str(&params, "id")
+                    .ok_or_else(|| "sessionPersistence open requires an id".to_owned())?;
+                if param_str(&params, "access") != Some("read") {
+                    return Err(
+                        "sessionPersistence bridge projections only open read handles".to_owned(),
+                    );
+                }
+                if self
+                    .session_handles
+                    .lock()
+                    .expect("js session handles poisoned")
+                    .len()
+                    >= JS_SESSION_HANDLE_LIMIT
+                {
+                    return Err(format!(
+                        "sessionPersistence read-handle limit {JS_SESSION_HANDLE_LIMIT} reached"
+                    ));
+                }
+                let handle = persistence
+                    .open(&SessionId::from(id), SessionAccess::Read)
+                    .await
+                    .map_err(|error| error.to_string())?;
+                let handle: Arc<dyn SessionHandle> = handle.into();
+                let receipt = json!({
+                    "id": handle.id(),
+                    "header": handle.header(),
+                    "inheritedEventCount": handle.inherited_event_count(),
+                    "access": handle.access(),
+                });
+                let handle_id = {
+                    let mut next = self
+                        .next_session_handle
+                        .lock()
+                        .expect("js session handle counter poisoned");
+                    *next += 1;
+                    format!("session-handle-{}", *next)
+                };
+                self.session_handles
+                    .lock()
+                    .expect("js session handles poisoned")
+                    .insert(handle_id.clone(), handle);
+                let mut receipt = receipt;
+                receipt["handleId"] = Value::String(handle_id);
+                Ok(Some(receipt))
+            }
+            "read" | "handleFlush" | "close" => {
+                let handle_id = param_str(&params, "handleId").ok_or_else(|| {
+                    "sessionPersistence handle operation requires a handleId".to_owned()
+                })?;
+                let handle = if method == "close" {
+                    self.session_handles
+                        .lock()
+                        .expect("js session handles poisoned")
+                        .remove(handle_id)
+                } else {
+                    self.session_handles
+                        .lock()
+                        .expect("js session handles poisoned")
+                        .get(handle_id)
+                        .cloned()
+                }
+                .ok_or_else(|| "sessionPersistence handle is closed or unknown".to_owned())?;
+                match method {
+                    "read" => {
+                        let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0);
+                        let length = params
+                            .get("length")
+                            .and_then(Value::as_u64)
+                            .map(|length| usize::try_from(length).unwrap_or(usize::MAX));
+                        let result = handle
+                            .read(offset, length)
+                            .await
+                            .map_err(|error| error.to_string())?;
+                        let event_state = match result.event_state {
+                            dsh_core::session_header::SessionSeedEventState::Detached => "detached",
+                            dsh_core::session_header::SessionSeedEventState::Frozen => {
+                                "shared-frozen"
+                            }
+                        };
+                        Ok(Some(json!({
+                            "eventState": event_state,
+                            "events": result.events,
+                        })))
+                    }
+                    "handleFlush" => {
+                        handle.flush().await.map_err(|error| error.to_string())?;
+                        Ok(Some(Value::Null))
+                    }
+                    "close" => {
+                        handle.close().await.map_err(|error| error.to_string())?;
+                        Ok(Some(Value::Null))
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            _ => Ok(None),
+        }
+    }
+
     async fn call_settings(
         &self,
         method: &str,
@@ -1769,6 +1954,9 @@ impl JsHostServiceHandler for JsRuntimeHostServiceHandler {
         if let Some(method) = service.strip_prefix("settings/") {
             return self.call_settings(method, params).await;
         }
+        if let Some(method) = service.strip_prefix("sessionPersistence/") {
+            return self.call_session_persistence(method, params).await;
+        }
         if let Some(method) = service.strip_prefix("typertGateway/") {
             return self.call_gateway(method, params).await;
         }
@@ -1794,11 +1982,15 @@ fn install_host_service_bridge(
     agent_plane: Arc<Mutex<Option<JsAgentPlaneServiceHandler>>>,
     settings: Arc<Mutex<Option<Arc<SettingsForms>>>>,
     gateway: Arc<Mutex<Option<Arc<TypertGateway>>>>,
+    runtime_services: Arc<Mutex<Option<WeakServices>>>,
 ) {
     node_bridge.set_host_service_handler(Some(Arc::new(JsRuntimeHostServiceHandler {
         agent_plane,
         settings,
         gateway,
+        runtime_services,
+        session_handles: Mutex::new(HashMap::new()),
+        next_session_handle: Mutex::new(0),
         presentations: Mutex::new(HashMap::new()),
     })));
 }

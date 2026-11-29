@@ -2624,6 +2624,19 @@ function wireSessionEvent(event) {
   return sanitizeJson(wire);
 }
 
+function mirroredSessionHeader(id, facts, current) {
+  const published = facts.sessionHeader && typeof facts.sessionHeader === 'object'
+    ? facts.sessionHeader
+    : {};
+  return {
+    ...current,
+    ...published,
+    id: published.id ?? id,
+    parentSession: facts.parentSessionId,
+    cwd: facts.cwd,
+  };
+}
+
 function mirrorSessionFacts(agentId, invocation) {
   const agent = mirrorAgent(agentId);
   const session = agent.session;
@@ -2631,7 +2644,7 @@ function mirrorSessionFacts(agentId, invocation) {
     session.inheritedEventCount = invocation.inheritedEventCount;
   }
   const facts = agentFactsById.get(agentId) ?? {};
-  session.header = { ...session.header, parentSession: facts.parentSessionId, cwd: facts.cwd };
+  session.header = mirroredSessionHeader(agentId, facts, session.header);
   return { agent, session };
 }
 
@@ -2678,10 +2691,8 @@ function mirrorAgent(id) {
   const agent = {
     id,
     session: {
-      header: {
-        parentSession: facts.parentSessionId,
-        cwd: facts.cwd,
-      },
+      id,
+      header: mirroredSessionHeader(id, facts, {}),
       inheritedEventCount: 0,
       seq: 0,
       events: [],
@@ -2747,8 +2758,7 @@ function applyAgentFacts(facts) {
   agentFactsById.set(facts.id, facts);
   const agent = agentMirror.get(facts.id);
   if (agent !== undefined) {
-    agent.session.header.parentSession = facts.parentSessionId;
-    agent.session.header.cwd = facts.cwd;
+    agent.session.header = mirroredSessionHeader(facts.id, facts, agent.session.header);
   }
 }
 
@@ -2814,6 +2824,83 @@ function makeAgentsProjection() {
     },
     get(id) {
       return agentMirror.get(agentIdOf(id) ?? '');
+    },
+  };
+}
+
+function makeSessionsProjection() {
+  // The canonical store and every write transaction remain native. This
+  // projection exposes the exact live-session read mirror inside the worker;
+  // mutation entry points fail loudly instead of forging a second store.
+  const nativeOwned = (method) => () => {
+    throw new Error(`sessions.${method} is owned by the native mirrored session store`);
+  };
+  return {
+    __bridgeProjection: 'sessions',
+    get(id) {
+      return agentMirror.get(agentIdOf(id) ?? '')?.session;
+    },
+    list() {
+      return [...agentMirror.values()].map((agent) => agent.session);
+    },
+    create: nativeOwned('create'),
+    prepare: nativeOwned('prepare'),
+    enter: nativeOwned('enter'),
+    announce: nativeOwned('announce'),
+    fork: nativeOwned('fork'),
+    flush: nativeOwned('flush'),
+    registerMessageProjection: nativeOwned('registerMessageProjection'),
+  };
+}
+
+function makeSessionPersistenceProjection() {
+  // Cold-read authority is the native persistence backend. Read handles are
+  // host-owned leases projected by opaque receipt; write creation/mutation is
+  // not shadowed in the worker.
+  const nativeOwned = (method) => () => {
+    throw new Error(`sessionPersistence.${method} is owned by the native persistence runtime`);
+  };
+  const projectHandle = (receipt) => ({
+    id: receipt.id,
+    header: receipt.header,
+    inheritedEventCount: receipt.inheritedEventCount,
+    access: receipt.access,
+    read(offset, length) {
+      return hostServiceCall('sessionPersistence/read', {
+        handleId: receipt.handleId,
+        offset,
+        length,
+      });
+    },
+    append: nativeOwned('handle.append'),
+    flush() {
+      return hostServiceCall('sessionPersistence/handleFlush', { handleId: receipt.handleId });
+    },
+    close() {
+      return hostServiceCall('sessionPersistence/close', { handleId: receipt.handleId });
+    },
+  });
+  return {
+    __bridgeProjection: 'sessionPersistence',
+    create: nativeOwned('create'),
+    open(id, access) {
+      if (access !== 'read') {
+        throw new Error('sessionPersistence write opens are owned by the native persistence runtime');
+      }
+      return hostServiceCall('sessionPersistence/open', {
+        id: agentIdOf(id),
+        access,
+      }).then(projectHandle);
+    },
+    flush() {
+      return hostServiceCall('sessionPersistence/flush', {});
+    },
+    stat(id) {
+      return hostServiceCall('sessionPersistence/stat', { id: agentIdOf(id) })
+        .then((snapshot) => snapshot ?? undefined);
+    },
+    list() {
+      return hostServiceCall('sessionPersistence/list', {});
     },
   };
 }
@@ -5252,6 +5339,14 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
     serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
     serviceOwners.set('sessionProjections', 'bridge-projection');
+  }
+  if (names.includes('sessions') && serviceRegistry.sessions === undefined) {
+    serviceRegistry.sessions = makeSessionsProjection();
+    serviceOwners.set('sessions', 'bridge-projection');
+  }
+  if (names.includes('sessionPersistence') && serviceRegistry.sessionPersistence === undefined) {
+    serviceRegistry.sessionPersistence = makeSessionPersistenceProjection();
+    serviceOwners.set('sessionPersistence', 'bridge-projection');
   }
   if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
     serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
@@ -7792,8 +7887,8 @@ try {
 "#,
         ]
         .concat();
-        let shim_json = serde_json::to_string(ELECTRON_SHIM_CJS)
-            .expect("electron shim source is valid utf-8");
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
         let script = format!("{WORKER_SCRIPT}\n{driver}")
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
         let output = std::process::Command::new("node")
