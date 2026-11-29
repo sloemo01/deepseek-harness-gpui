@@ -3127,7 +3127,10 @@ dependencies = [
 name = "dsh-client-ui-session-status"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-chat",
+ "dsh-client-ui-conversation",
  "dsh-core-session",
+ "dsh-llm-token-meter",
  "dsh-prelude",
  "dsh-ui-prelude",
  "serde",
