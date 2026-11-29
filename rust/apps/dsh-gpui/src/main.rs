@@ -261,9 +261,9 @@ use dsh_client_ui_sidebar_right::units::u161a::{
     occurrence_key, open_tab, sidebar_copy,
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
-    TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, status_locale_key,
-    terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_row_window,
-    terminal_status, terminal_visible_rows,
+    TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, rename_commit,
+    status_locale_key, terminal_copy, terminal_cursor_colors, terminal_row_styled_text,
+    terminal_row_window, terminal_status, terminal_visible_rows,
 };
 use dsh_client_ui_skill::units::u154c::locales::{SkillKey, message as skill_message};
 use dsh_client_ui_skill::units::u154c::row::{
@@ -600,6 +600,7 @@ struct CompletedTurnEvidence {
     turn: u64,
     seq: u64,
     start_seq: Option<u64>,
+    process_seq: Option<u64>,
     start_time_ms: Option<i64>,
     end_time_ms: i64,
     reason: Option<NativeTurnEndReason>,
@@ -626,6 +627,7 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
     #[derive(Default)]
     struct OpenTurn {
         start_seq: Option<u64>,
+        process_seq: Option<u64>,
         start_time_ms: Option<i64>,
         end: Option<CompletedTurnEvidence>,
     }
@@ -648,11 +650,18 @@ fn completed_turn_evidence(entries: &[api::SessionEventLikeEntry]) -> Vec<Comple
                 evidence.start_seq = Some(event.seq.max(0) as u64);
                 evidence.start_time_ms = Some(event.time);
             }
+            "assistant/message" | "assistant/attempt" | "tool/call" | "tool/result"
+            | "llm/retry"
+                if evidence.process_seq.is_none() =>
+            {
+                evidence.process_seq = Some(event.seq.max(0) as u64);
+            }
             "turn/end" if evidence.end.is_none() => {
                 evidence.end = Some(CompletedTurnEvidence {
                     turn,
                     seq: event.seq.max(0) as u64,
                     start_seq: evidence.start_seq,
+                    process_seq: evidence.process_seq,
                     start_time_ms: evidence.start_time_ms,
                     end_time_ms: event.time,
                     reason: native_turn_end_reason(&event.data),
@@ -784,7 +793,7 @@ fn completed_turn_rows(
             };
             let facts = facts.iter().find(|facts| facts.turn as u64 == turn.turn);
             Some(Row::TurnStatus {
-                seq: turn.seq,
+                seq: turn.process_seq.or(turn.start_seq).unwrap_or(turn.seq),
                 label,
                 duration,
                 message_count: facts.map(|facts| facts.message_count),
@@ -3432,10 +3441,12 @@ struct FileOperationState {
     draft: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 struct FileContextMenuState {
     path: String,
     directory: bool,
+    x: f32,
+    y: f32,
 }
 
 enum SettingsOnboardingMount {
@@ -3945,6 +3956,8 @@ struct HarnessShell {
     toggle_focus: FocusHandle,
     new_session_focus: FocusHandle,
     terminal_focus: FocusHandle,
+    terminal_rename_focus: FocusHandle,
+    terminal_rename: Option<(String, String, String)>,
     terminal_sidebar: SidebarRightController,
     terminals: Option<Arc<ClientTerminals>>,
     terminal_views: HashMap<(String, String), Arc<TerminalView>>,
@@ -4935,10 +4948,12 @@ impl HarnessShell {
             this.navigator_changed(navigator, cx);
         });
         let files_context_events = cx.subscribe(&files_navigator, |this, _, event, cx| {
-            if let FilesNavigatorEvent::ContextMenu { path, kind } = event {
+            if let FilesNavigatorEvent::ContextMenu { path, kind, x, y } = event {
                 this.file_context_menu = Some(FileContextMenuState {
                     path: path.clone(),
                     directory: *kind == FileEntryKind::Directory,
+                    x: *x,
+                    y: *y,
                 });
                 cx.notify();
             }
@@ -5414,6 +5429,8 @@ impl HarnessShell {
             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
+            terminal_rename_focus: cx.focus_handle(),
+            terminal_rename: None,
             terminal_sidebar,
             terminals: None,
             terminal_views: HashMap::new(),
@@ -12966,6 +12983,13 @@ impl HarnessShell {
         if self.right_tab_menu.as_deref() == Some(key) {
             self.right_tab_menu = None;
         }
+        if self
+            .terminal_rename
+            .as_ref()
+            .is_some_and(|(rename_key, _, _)| rename_key == key)
+        {
+            self.terminal_rename = None;
+        }
         if let Some(presentation) = self
             .terminal_presentations
             .get_mut(&(session.clone(), key.to_owned()))
@@ -13120,6 +13144,95 @@ impl HarnessShell {
         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
         self.browser_views.insert(key.to_owned(), view.clone());
         view
+    }
+
+    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((key, view)) = self.terminal_for_key(key) else {
+            return;
+        };
+        let state = view.state.get_snapshot();
+        let title = state
+            .title
+            .clone()
+            .or_else(|| state.info.as_ref().map(|info| info.title.clone()))
+            .or_else(|| self.right_tab(&key).and_then(|tab| tab.title))
+            .unwrap_or_else(|| terminal_copy(cx, "title", &[]).to_string());
+        self.terminal_rename = Some((key, title.clone(), title));
+        self.right_tab_menu = None;
+        window.focus(&self.terminal_rename_focus);
+        cx.notify();
+    }
+
+    fn cancel_terminal_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_rename.take().is_some() {
+            window.focus(&self.terminal_focus);
+            cx.notify();
+        }
+    }
+
+    fn commit_terminal_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((key, original, draft)) = self.terminal_rename.take() else {
+            return;
+        };
+        if let Some(next) = rename_commit(&draft, &original)
+            && let Some((_, view)) = self.terminal_for_key(&key)
+        {
+            let runtime = self.runtime_handle.clone();
+            runtime.spawn(async move {
+                let _ = view.rename(&next).await;
+            });
+        }
+        window.focus(&self.terminal_focus);
+        cx.notify();
+    }
+
+    fn terminal_rename_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = event.keystroke.key.as_str();
+        match key {
+            "enter" => self.commit_terminal_rename(window, cx),
+            "escape" => self.cancel_terminal_rename(window, cx),
+            "backspace" => {
+                if let Some((_, _, draft)) = &mut self.terminal_rename {
+                    draft.pop();
+                }
+                cx.notify();
+            }
+            _ if (event.keystroke.modifiers.platform || event.keystroke.modifiers.control)
+                && key.eq_ignore_ascii_case("v") =>
+            {
+                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+                    && let Some((_, _, draft)) = &mut self.terminal_rename
+                {
+                    for ch in text.chars() {
+                        if draft.chars().count() < 120 {
+                            draft.push(ch);
+                        }
+                    }
+                }
+                cx.notify();
+            }
+            _ if event.keystroke.modifiers.platform || event.keystroke.modifiers.control => {}
+            _ => {
+                if let Some(text) = event.keystroke.key_char.as_deref()
+                    && let Some((_, _, draft)) = &mut self.terminal_rename
+                {
+                    for ch in text.chars() {
+                        if draft.chars().count() < 120 && !ch.is_control() {
+                            draft.push(ch);
+                        }
+                    }
+                    cx.notify();
+                }
+            }
+        }
+        cx.stop_propagation();
     }
 
     fn write_terminal_input(&mut self, data: &str, typed: bool, cx: &mut Context<Self>) {
@@ -14595,6 +14708,12 @@ impl HarnessShell {
                         Some(HostSandboxMode::ReadOnly | HostSandboxMode::WorkspaceWrite)
                     )
                 });
+            let renameable_terminal = tab.id == "terminal" || tab.page == "terminal";
+            let editing_title = self
+                .terminal_rename
+                .as_ref()
+                .filter(|(rename_key, _, _)| rename_key == &key)
+                .map(|(_, _, draft)| draft.clone());
             let select_key = key.clone();
             let close_key = key.clone();
             let menu_key = key.clone();
@@ -14627,7 +14746,12 @@ impl HarnessShell {
                     )
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                            if renameable_terminal && event.click_count >= 2 {
+                                this.begin_terminal_rename(&drag_key, window, cx);
+                                cx.stop_propagation();
+                                return;
+                            }
                             this.right_tab_drag = Some(RightTabDrag {
                                 key: drag_key.clone(),
                                 pane_id: drag_pane_id.clone(),
@@ -14688,7 +14812,38 @@ impl HarnessShell {
                                 .child(terminal_copy(cx, "badge.sandbox", &[])),
                         )
                     })
-                    .child(truncated(terminal_title))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .when_some(editing_title.clone(), |container, draft| {
+                                container.child(
+                                    div()
+                                        .w(px(120.0))
+                                        .min_w(px(48.0))
+                                        .max_w_full()
+                                        .px(px(4.0))
+                                        .bg(p.alias_bg_layer_1)
+                                        .border(px(0.5))
+                                        .border_color(p.alias_border_l3)
+                                        .rounded(px(radius::SM))
+                                        .track_focus(&self.terminal_rename_focus)
+                                        .on_key_down(cx.listener(Self::terminal_rename_key))
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                                        )
+                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                                            this.commit_terminal_rename(window, cx);
+                                        }))
+                                        .child(SharedString::from(draft)),
+                                )
+                            })
+                            .when(editing_title.is_none(), |container| {
+                                container.child(truncated(terminal_title))
+                            }),
+                    )
                     .when(!hide_close, |this| {
                         this.child(
                             div()
@@ -15736,9 +15891,6 @@ impl HarnessShell {
             ];
             let mut menu = div()
                 .id("workspace-file-context-menu")
-                .absolute()
-                .top(px(42.0))
-                .right(px(8.0))
                 .flex()
                 .flex_col()
                 .min_w(px(160.0))
@@ -15835,7 +15987,12 @@ impl HarnessShell {
                         .child(label),
                 );
             }
-            surface = surface.child(menu);
+            surface = surface.child(deferred(
+                anchored()
+                    .position(point(px(file_menu.x), px(file_menu.y)))
+                    .snap_to_window_with_margin(px(12.0))
+                    .child(menu),
+            ));
         }
         if let Some(menu_key) = self.right_tab_menu.clone()
             && pane.tabs.iter().any(|tab| occurrence_key(tab) == menu_key)
@@ -18505,12 +18662,22 @@ impl HarnessShell {
             let mut turn_ranges = Vec::new();
             for row in &mut terminal_rows {
                 if let Row::TurnStatus { seq, .. } = row {
-                    *seq *= 1024;
+                    *seq = seq.saturating_mul(1024).saturating_sub(1);
                 }
             }
+            let latest_completed_turn_start = turn_statuses
+                .iter()
+                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+                .max()
+                .map(|start| start.saturating_mul(1024).saturating_sub(1));
             for turn in &turn_statuses {
                 if let Some(start) = turn.start_seq {
-                    turn_ranges.push((start.saturating_mul(1024), turn.seq.saturating_mul(1024)));
+                    let control = turn.process_seq.unwrap_or(start);
+                    turn_ranges.push((
+                        start.saturating_mul(1024),
+                        turn.seq.saturating_mul(1024),
+                        control.saturating_mul(1024).saturating_sub(1),
+                    ));
                 }
             }
             let browser_rows = browser_rows_tail_within(
@@ -18538,11 +18705,20 @@ impl HarnessShell {
                         return true;
                     }
                     let seq = row.seq();
-                    turn_ranges.iter().all(|(start, end)| {
+                    turn_ranges.iter().all(|(start, end, control)| {
                         if seq < *start || seq >= *end {
                             return true;
                         }
-                        open_rows.contains(&format!("{session_prefix}:turn:{end}"))
+                        {
+                            let key = format!("{session_prefix}:turn:{control}");
+                            let manually_toggled = open_rows.contains(&key);
+                            let default_open = latest_completed_turn_start == Some(*control);
+                            if manually_toggled {
+                                !default_open
+                            } else {
+                                default_open
+                            }
+                        }
                     })
                 });
             }
@@ -18779,11 +18955,21 @@ impl HarnessShell {
                     };
                     if let Some(identity) = process_key {
                         let key = format!("{transcript_session_key}:{identity}");
-                        let open = shell_entity
+                        let manually_toggled = shell_entity
                             .read(cx)
                             .process_open_rows
                             .borrow()
                             .contains(&key);
+                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+                            if manually_toggled {
+                                !default_open
+                            } else {
+                                default_open
+                            }
+                        } else {
+                            manually_toggled
+                        };
                         let entity = shell_entity.clone();
                         let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
                             let _ = entity.update(cx, |this, cx| {
@@ -21458,7 +21644,6 @@ mod terminal_shell_bounds_tests {
         );
     }
 }
-
 #[cfg(test)]
 mod native_command_resolution_tests {
     use super::*;
@@ -21502,5 +21687,29 @@ mod native_command_resolution_tests {
     fn matching_display_name_does_not_impersonate_builtin_identity() {
         let commands = vec![command(None, "goal")];
         assert!(resolve_native_command("目标", &commands).is_none());
+    }
+}
+
+#[cfg(test)]
+mod transcript_turn_process_tests {
+    use super::*;
+
+    #[test]
+    fn completed_turn_status_anchors_at_turn_start_before_process_rows() {
+        let rows = completed_turn_rows(
+            &[CompletedTurnEvidence {
+                turn: 1,
+                seq: 42,
+                start_seq: Some(7),
+                process_seq: Some(7),
+                start_time_ms: Some(1_000),
+                end_time_ms: 49_000,
+                reason: Some(NativeTurnEndReason::Completed),
+            }],
+            &[],
+            Locale::En,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].seq(), 7);
     }
 }

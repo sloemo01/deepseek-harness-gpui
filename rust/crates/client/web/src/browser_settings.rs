@@ -33,18 +33,15 @@ pub fn welcome_projection(value: &Value) -> (bool, bool, Option<u64>) {
 
 /// Arguments passed as the single `args` object to `settings/mutate`.
 pub fn welcome_acknowledge_args(expected_revision: Option<u64>) -> Value {
-    let mut args = json!({
-        "ns": WELCOME_NOTICE_SETTINGS_NAMESPACE,
-        "ops": [{
+    json!([
+        WELCOME_NOTICE_SETTINGS_NAMESPACE,
+        [{
             "op": "set",
             "path": [WELCOME_NOTICE_ACK_FIELD],
             "value": WELCOME_NOTICE_VERSION,
         }],
-    });
-    if let Some(revision) = expected_revision {
-        args["expectedRevision"] = json!(revision);
-    }
-    args
+        expected_revision,
+    ])
 }
 
 /// Exact-version readback required before the notice may close.
@@ -84,13 +81,13 @@ mod tests {
     fn mutation_args_match_settings_wire_contract() {
         assert_eq!(
             welcome_acknowledge_args(Some(7)),
-            json!({
-                "ns": "ui-settings-general",
-                "ops": [{"op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1"}],
-                "expectedRevision": 7,
-            })
+            json!([
+                "ui-settings-general",
+                [{"op": "set", "path": ["welcomeNoticeVersion"], "value": "2026-09-28.1"}],
+                7,
+            ])
         );
-        assert_eq!(welcome_acknowledge_args(None).get("expectedRevision"), None);
+        assert_eq!(welcome_acknowledge_args(None)[2], Value::Null);
     }
 
     #[test]
