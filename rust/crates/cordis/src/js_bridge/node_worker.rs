@@ -1225,16 +1225,29 @@ function servicePresent(name, scopeServices, serviceNames) {
   return false;
 }
 
+function scheduleInjectCallback(pending) {
+  // Fiber._reload yields once before executing a dependency body, so injection
+  // never re-enters the still-running outer apply frame.
+  queueMicrotask(() => {
+    if (pending.activation && !pending.activation.active) return;
+    const previous = currentActivation;
+    if (pending.activation) currentActivation = pending.activation;
+    try {
+      pending.callback(pending.ctx);
+    } catch (error) {
+      writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
+    } finally {
+      currentActivation = previous;
+    }
+  });
+}
+
 function firePendingInjects() {
   for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
     const pending = pendingInjects[index];
     if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames))) {
       pendingInjects.splice(index, 1);
-      try {
-        pending.callback(pending.ctx);
-      } catch (error) {
-        writeErr(`cordis inject callback failed: ${error?.message ?? error}`);
-      }
+      scheduleInjectCallback(pending);
     }
   }
 }
@@ -2690,16 +2703,11 @@ async function handleActivate(params) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
       const hostCtx = serviceHostCtx ?? pluginCtx;
+      const pending = { deps: list, callback, activationId, activation, ctx: hostCtx, scopeServices: services, serviceNames };
       if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
-        const previous = currentActivation;
-        currentActivation = activation;
-        try {
-          callback(hostCtx);
-        } finally {
-          currentActivation = previous;
-        }
+        scheduleInjectCallback(pending);
       } else {
-        pendingInjects.push({ deps: list, callback, activationId, ctx: hostCtx, scopeServices: services, serviceNames });
+        pendingInjects.push(pending);
       }
       return () => {};
     },
@@ -2815,16 +2823,11 @@ async function handleActivate(params) {
       childBase.inject = (deps, injectCallback) => {
         if (!childActivation.active) throw new Error('INACTIVE_EFFECT');
         const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+        const pending = { deps: list, callback: injectCallback, activationId, activation: childActivation, ctx: childProxy, scopeServices: services, serviceNames };
         if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
-          const previous = currentActivation;
-          currentActivation = childActivation;
-          try {
-            injectCallback(childProxy);
-          } finally {
-            currentActivation = previous;
-          }
+          scheduleInjectCallback(pending);
         } else {
-          pendingInjects.push({ deps: list, callback: injectCallback, activationId, ctx: childProxy, scopeServices: services, serviceNames });
+          pendingInjects.push(pending);
         }
         return () => {};
       };
