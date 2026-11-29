@@ -1695,7 +1695,7 @@ impl BashTempFiles {
     }
 
     fn read_capped(path: &std::path::Path) -> (String, bool) {
-        const CAP: usize = 64 * 1024;
+        const CAP: usize = 32 * 1024;
         let bytes = std::fs::read(path).unwrap_or_default();
         let truncated = bytes.len() > CAP;
         let start = bytes.len().saturating_sub(CAP);
@@ -2102,7 +2102,8 @@ fn register_native_bash_tool(
             "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
             "command": {"type":"string","required":true,"description":"The bash command to execute."},
             "timeoutMs": {"type":"number","description":"Timeout in milliseconds. Defaults to 120000 and is capped at 600000."},
-            "workdir": {"type":"string","description":"Working directory for the command. Relative paths resolve against the session workspace."}
+            "workdir": {"type":"string","description":"Working directory for the command. Relative paths resolve against the session workspace."},
+            "run_in_background": {"type":"boolean","description":"Run this command as a background job and return its job id."}
         }),
         output_schema: json!({"type":"object","additionalProperties":true}),
         render: Arc::new(|_args, value| {
@@ -2134,6 +2135,13 @@ fn register_native_bash_tool(
                     .unwrap_or(120_000.0)
                     .max(1.0)
                     .min(600_000.0);
+                if args.get("run_in_background").and_then(Value::as_bool) == Some(true) {
+                    return Err(HarnessError::named(
+                        "ToolContextUnavailableError",
+                        "background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs",
+                        "TOOL_CONTEXT_UNAVAILABLE",
+                    ));
+                }
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
                         "tool call aborted before dispatch",
@@ -2182,7 +2190,7 @@ fn register_native_bash_tool(
                 if let Some(home) = std::env::var_os("HOME") {
                     process.env("DSH_HOME", home);
                 }
-                let child = process.spawn().map_err(|error| {
+                let mut child = process.spawn().map_err(|error| {
                     HarnessError::named(
                         "ShellExecutionError",
                         format!("failed to spawn bash: {error}"),
@@ -2190,19 +2198,18 @@ fn register_native_bash_tool(
                     )
                 })?;
                 enum BashWait {
-                    Output(std::io::Result<std::process::Output>),
+                    Status(std::io::Result<std::process::ExitStatus>),
                     Aborted,
                     TimedOut,
                 }
-                let wait = child.wait_with_output();
                 let signal = exec.signal();
-                let output = match tokio::select! {
-                    output = wait => BashWait::Output(output),
+                let status = match tokio::select! {
+                    status = child.wait() => BashWait::Status(status),
                     _ = signal.wait() => BashWait::Aborted,
                     _ = tokio::time::sleep(Duration::from_millis(timeout_ms as u64)) => BashWait::TimedOut,
                 } {
-                    BashWait::Output(Ok(output)) => output,
-                    BashWait::Output(Err(error)) => {
+                    BashWait::Status(Ok(status)) => status,
+                    BashWait::Status(Err(error)) => {
                         return Err(HarnessError::named(
                             "ShellExecutionError",
                             format!("bash execution failed: {error}"),
@@ -2210,12 +2217,16 @@ fn register_native_bash_tool(
                         ));
                     }
                     BashWait::Aborted => {
+                        let _ = child.kill().await;
+                        let _ = child.wait().await;
                         return Err(HarnessError::abort(
                             signal.reason().map(|reason| reason.message).unwrap_or_else(|| "tool call aborted".into()),
                             "ABORTED",
                         ));
                     }
                     BashWait::TimedOut => {
+                        let _ = child.kill().await;
+                        let _ = child.wait().await;
                         return Ok(json!({
                             "kind":"foreground",
                             "cwd":cwd,
@@ -2229,11 +2240,11 @@ fn register_native_bash_tool(
                         }));
                     }
                 };
-                let code = output.status.code();
+                let code = status.code();
                 #[cfg(unix)]
                 let signal = {
                     use std::os::unix::process::ExitStatusExt;
-                    output.status.signal().map(|signal| signal.to_string())
+                    status.signal().map(|signal| signal.to_string())
                 };
                 #[cfg(not(unix))]
                 let signal: Option<String> = None;
@@ -2444,86 +2455,6 @@ impl CommandAgent for BackendCommandAgent {
     }
 }
 
-/// Catalog registrations are list-composed in this migration lane. Execution is
-/// deliberately loud rather than silently successful if a future caller reaches
-/// a handler before the owning command plugin lane binds its real behavior.
-struct CatalogCommandHandler {
-    name: &'static str,
-}
-
-#[async_trait]
-impl CommandHandler for CatalogCommandHandler {
-    async fn invoke(
-        &self,
-        invocation: dsh_interaction_commands::units::u007c::CommandInvocation,
-    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
-        if self.name == "feedback" {
-            let session_id = invocation
-                .agent
-                .session_id()
-                .unwrap_or_else(|| invocation.agent.scope_key().as_str().to_owned());
-            return match dsh_feedback_command_feedback::units::u004c::execute_feedback_command(
-                &invocation.raw_input,
-                &session_id,
-                "anonymous",
-            ) {
-                dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Error {
-                    text,
-                } => Ok(CommandResult::Error { text }),
-                dsh_feedback_command_feedback::units::u004c::FeedbackCommandResult::Success {
-                    text,
-                    event,
-                } => {
-                    let seq = invocation
-                        .agent
-                        .append_session_event(
-                            "feedback",
-                            serde_json::to_value(event).unwrap_or(Value::Null),
-                        )
-                        .map_err(|error| {
-                            Box::new(error) as Box<dyn std::error::Error + Send + Sync>
-                        })?;
-                    Ok(CommandResult::Success {
-                        text: Some(text),
-                        source_event_seq: Some(seq),
-                    })
-                }
-            };
-        }
-        Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            format!(
-                "command execution for \"/{}\" is not composed in the Rust host",
-                self.name
-            ),
-        )))
-    }
-}
-
-fn catalog_definition(
-    definition_id: &'static str,
-    name: &'static str,
-    description: &str,
-    input: Option<CommandInputDescriptor>,
-    record_input: Option<bool>,
-) -> CommandDefinition {
-    CommandDefinition {
-        definition_id: Some(CommandDefinitionId::new(definition_id)),
-        name: name.to_owned(),
-        description: description.to_owned(),
-        input,
-        record_input,
-        handler: Arc::new(CatalogCommandHandler { name }),
-    }
-}
-
-fn command_input(hint: &str, attachments: bool) -> CommandInputDescriptor {
-    CommandInputDescriptor {
-        hint: hint.to_owned(),
-        attachments: attachments.then_some(true),
-    }
-}
-
 struct CommandsAgentLookupProvider {
     backend: Arc<BrowserBackend>,
 }
@@ -2555,73 +2486,6 @@ impl LookupProvider for CommandsAgentLookupProvider {
         self.backend.resolve_command_agent(agent_id).await?;
         Ok(Some(identity))
     }
-}
-
-/// Register the oracle web composition's first-party slash-command catalog.
-///
-/// The interaction-command runtime is the authoritative descriptor owner: it
-/// validates metadata, applies scoped shadowing, and emits the exact serializer
-/// shape. The execution handlers remain separately owned migration lanes; this
-/// composition does not use that incompleteness as a reason to keep the Host
-/// unary discovery endpoint absent.
-fn register_oracle_command_catalog(
-    runtime: &Arc<CommandRuntime>,
-) -> Result<Vec<InteractionCommandRegistration>, String> {
-    let definitions = [
-        catalog_definition(
-            "@deepseek-ai/dsh-command-compact",
-            "compact",
-            "Compact older conversation history",
-            None,
-            None,
-        ),
-        catalog_definition(
-            "@deepseek-ai/dsh-session-log-export",
-            "export",
-            "Download this Session log as a ZIP archive",
-            None,
-            None,
-        ),
-        catalog_definition(
-            "@deepseek-ai/dsh-command-feedback",
-            "feedback",
-            "Record feedback about this session",
-            Some(command_input("<text>", false)),
-            Some(false),
-        ),
-        catalog_definition(
-            "@deepseek-ai/dsh-command-goal",
-            "goal",
-            "Set or view the goal for a long-running task",
-            Some(command_input(
-                "[<objective>|clear|edit <objective>|pause|resume]",
-                true,
-            )),
-            None,
-        ),
-        catalog_definition(
-            "@deepseek-ai/dsh-permission-presets",
-            "permission",
-            "Switch the permission preset (sandbox mode + approval policy)",
-            Some(command_input("<preset>", false)),
-            None,
-        ),
-        catalog_definition(
-            "@deepseek-ai/dsh-plan-mode",
-            "plan",
-            "Enter or leave plan mode",
-            Some(command_input("[off|message]", true)),
-            None,
-        ),
-    ];
-    definitions
-        .into_iter()
-        .map(|definition| {
-            runtime
-                .register(definition, None)
-                .map_err(|error| error.to_string())
-        })
-        .collect()
 }
 
 pub struct BrowserBackend {
@@ -2899,7 +2763,13 @@ impl BrowserBackend {
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
         let command_runtime = Arc::new(CommandRuntime::new());
-        let command_registrations = register_oracle_command_catalog(&command_runtime)?;
+        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+            agent_host.clone(),
+        )?);
+        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+            &command_runtime,
+            command_context,
+        )?;
         let backend = Arc::new(Self {
             workspace,
             persistence,
@@ -7805,6 +7675,324 @@ mod tests {
             .expect("command done");
         assert_eq!(done.data["kind"], json!("success"));
 
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn commands_execute_export_permission_plan_and_goal_write_durable_state() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+        async fn execute(
+            dispatcher: &TypertGatewayDispatcher,
+            session_id: &str,
+            line: &str,
+        ) -> Value {
+            dispatcher
+                .invoke(commands_request(
+                    "execute",
+                    json!({
+                        "agentId": session_id,
+                        "line": line,
+                        "submittedAttachments": [],
+                    }),
+                ))
+                .await
+                .expect("commands/execute dispatches")
+        }
+
+        let exported = execute(&dispatcher, &session_id, "/export").await;
+        assert_eq!(exported["result"]["kind"], json!("success"));
+        assert_eq!(
+            exported["result"]["text"],
+            json!("Session log download requested.")
+        );
+        let export_path = execute(&dispatcher, &session_id, "/export elsewhere.zip").await;
+        assert_eq!(export_path["result"]["kind"], json!("error"));
+        assert_eq!(
+            export_path["result"]["text"],
+            json!("The Web /export command does not accept a path.")
+        );
+
+        let permission = execute(&dispatcher, &session_id, "/permission danger-full-access").await;
+        assert_eq!(permission["result"]["kind"], json!("success"));
+        assert_eq!(
+            permission["result"]["text"],
+            json!("preset danger-full-access")
+        );
+        let unknown_permission = execute(&dispatcher, &session_id, "/permission impossible").await;
+        assert_eq!(unknown_permission["result"]["kind"], json!("error"));
+
+        let plan = execute(&dispatcher, &session_id, "/plan").await;
+        assert_eq!(plan["result"]["kind"], json!("success"));
+        assert_eq!(
+            plan["result"]["text"],
+            json!("Plan mode on. Use /plan off to leave.")
+        );
+        let plan_off = execute(&dispatcher, &session_id, "/plan off").await;
+        assert_eq!(plan_off["result"]["kind"], json!("success"));
+        assert_eq!(plan_off["result"]["text"], json!("Plan mode off."));
+
+        let goal = execute(&dispatcher, &session_id, "/goal finish the migration lane").await;
+        assert_eq!(goal["result"]["kind"], json!("success"));
+        assert!(
+            goal["result"]["text"]
+                .as_str()
+                .expect("goal text")
+                .contains("Objective: finish the migration lane")
+        );
+        let paused = execute(&dispatcher, &session_id, "/goal pause").await;
+        assert_eq!(paused["result"]["kind"], json!("success"));
+        let resumed = execute(&dispatcher, &session_id, "/goal resume").await;
+        assert_eq!(resumed["result"]["kind"], json!("success"));
+        let cleared = execute(&dispatcher, &session_id, "/goal clear").await;
+        assert_eq!(cleared["result"]["kind"], json!("success"));
+        assert_eq!(cleared["result"]["text"], json!("Goal cleared."));
+
+        let (_header, events) = backend
+            .read_session(&session_id)
+            .await
+            .expect("read session");
+        assert!(events.iter().any(|event| event.kind == "permission/preset"
+            && event.data["preset"] == json!("danger-full-access")));
+        assert!(events.iter().any(|event| event.kind == "sandbox/mode"
+            && event.data["mode"] == json!("danger-full-access")));
+        assert!(
+            events
+                .iter()
+                .any(|event| event.kind == "approval/policy"
+                    && event.data["policy"] == json!("never"))
+        );
+        let plan_events = events
+            .iter()
+            .filter(|event| event.kind == "plan/mode")
+            .map(|event| event.data["active"].as_bool())
+            .collect::<Vec<_>>();
+        assert_eq!(plan_events, vec![Some(true), Some(false)]);
+        let goal_changes = events
+            .iter()
+            .filter(|event| event.kind == "goal/change")
+            .map(|event| event.data["operation"].as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            goal_changes,
+            vec![Some("create"), Some("pause"), Some("resume"), Some("clear")]
+        );
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn native_file_tools_execute_read_write_edit_glob_and_grep() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-native-file-tools-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("create test root");
+        let registry = ToolRegistry::new();
+        let cwd = root.to_string_lossy().to_string();
+        let registrations =
+            register_native_file_tools(&registry, &cwd).expect("register file tools");
+
+        fn test_agent(cwd: &str) -> Arc<dsh_core_agent::Agent> {
+            let header = dsh_core::session_header::SessionHeader {
+                version: dsh_core::events::SESSION_FORMAT_VERSION,
+                id: CoreSessionId::from("native-file-tool-agent"),
+                created_at: 1_700_000_000_000,
+                is_seeded: false,
+                cwd: Some(cwd.to_owned()),
+                parent_session: None,
+                origin: None,
+                delegation_depth: Some(0),
+                agent_preset: None,
+            };
+            let session = dsh_core_session::units::u023a::LiveSession::new(header, vec![])
+                .expect("live session");
+            dsh_core_agent::Agent::compose(
+                session,
+                dsh_core_agent::units::u031b::AgentOptions::default(),
+            )
+            .expect("agent")
+        }
+        let agent = test_agent(&cwd);
+
+        async fn execute_tool(
+            registry: &ToolRegistry,
+            agent: &Arc<dsh_core_agent::Agent>,
+            name: &str,
+            arguments: Value,
+        ) -> dsh_core_tools::units::u022b::ToolExecutionResult {
+            let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                format!("call-{name}"),
+                name,
+                arguments,
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            );
+            input.agent = Some(agent.clone());
+            input.tool_set = Some(registry.resolve_for_agent(agent));
+            registry.execute_input(input).await
+        }
+
+        let file = root.join("sample.txt");
+        let file_wire = file.to_string_lossy().to_string();
+        let write = execute_tool(
+            &registry,
+            &agent,
+            "write",
+            json!({"file_path":file_wire,"content":"alpha
+beta
+alpha tail
+"}),
+        )
+        .await;
+        assert!(!write.is_error, "write failed: {:?}", write.error);
+        assert_eq!(
+            write.value.as_ref().expect("write value")["operation"],
+            json!("create")
+        );
+
+        let read = execute_tool(&registry, &agent, "read", json!({"file_path":file_wire})).await;
+        assert!(!read.is_error, "read failed: {:?}", read.error);
+        assert_eq!(
+            read.value.as_ref().expect("read value")["totalLines"],
+            json!(3)
+        );
+
+        let edit = execute_tool(
+            &registry,
+            &agent,
+            "edit",
+            json!({"file_path":file_wire,"old_string":"beta","new_string":"gamma"}),
+        )
+        .await;
+        assert!(!edit.is_error, "edit failed: {:?}", edit.error);
+        assert_eq!(
+            std::fs::read_to_string(&file).expect("edited file"),
+            "alpha
+gamma
+alpha tail
+"
+        );
+
+        let glob = execute_tool(
+            &registry,
+            &agent,
+            "glob",
+            json!({"pattern":"*.txt","path":cwd}),
+        )
+        .await;
+        assert!(!glob.is_error, "glob failed: {:?}", glob.error);
+        assert!(
+            glob.value.as_ref().expect("glob value")["paths"]
+                .as_array()
+                .expect("paths")
+                .iter()
+                .any(|path| path
+                    .as_str()
+                    .is_some_and(|path| path.ends_with("sample.txt")))
+        );
+
+        let grep = execute_tool(
+            &registry,
+            &agent,
+            "grep",
+            json!({"pattern":"gamma","path":file_wire}),
+        )
+        .await;
+        assert!(!grep.is_error, "grep failed: {:?}", grep.error);
+        let matches = grep.value.as_ref().expect("grep value")["matches"]
+            .as_array()
+            .expect("matches");
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0]["lineNumber"], json!(2));
+
+        drop(registrations);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn native_bash_executes_foreground_and_reports_uncomposed_background_loudly() {
+        let root = std::env::temp_dir().join(format!("dsh-native-bash-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("create test root");
+        let registry = ToolRegistry::new();
+        let cwd = root.to_string_lossy().to_string();
+        let registration = register_native_bash_tool(&registry, &cwd).expect("register bash");
+
+        async fn bash(
+            registry: &ToolRegistry,
+            arguments: Value,
+        ) -> dsh_core_tools::units::u022b::ToolExecutionResult {
+            registry
+                .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                    format!("call-{}", uuid::Uuid::new_v4()),
+                    "bash",
+                    arguments,
+                    dsh_core_tools::units::u022b::ToolSignal::new(),
+                ))
+                .await
+        }
+
+        let foreground = bash(
+            &registry,
+            json!({
+                "description":"write stdout and stderr",
+                "command":"printf 'out'; printf 'err' >&2",
+                "workdir":cwd,
+            }),
+        )
+        .await;
+        assert!(!foreground.is_error, "bash failed: {:?}", foreground.error);
+        let value = foreground.value.as_ref().expect("bash value");
+        assert_eq!(value["kind"], json!("foreground"));
+        assert_eq!(value["exitCode"], json!(0));
+        assert_eq!(value["timedOut"], json!(false));
+        assert_eq!(value["stdout"]["text"], json!("out"));
+        assert_eq!(value["stderr"]["text"], json!("err"));
+
+        let timed_out = bash(
+            &registry,
+            json!({
+                "description":"exercise foreground timeout",
+                "command":"exec sleep 2",
+                "timeoutMs":25,
+                "workdir":cwd,
+            }),
+        )
+        .await;
+        assert!(
+            !timed_out.is_error,
+            "timeout result failed: {:?}",
+            timed_out.error
+        );
+        let value = timed_out.value.as_ref().expect("timeout value");
+        assert_eq!(value["timedOut"], json!(true));
+        assert_eq!(value["exitCode"], Value::Null);
+
+        let background = bash(
+            &registry,
+            json!({
+                "description":"request unavailable background job",
+                "command":"printf unavailable",
+                "run_in_background":true,
+                "workdir":cwd,
+            }),
+        )
+        .await;
+        assert!(background.is_error);
+        let info = background
+            .error
+            .as_ref()
+            .and_then(|error| error.info.as_ref())
+            .expect("typed background failure");
+        assert_eq!(info.name, "ToolContextUnavailableError");
+        assert_eq!(info.code, "TOOL_CONTEXT_UNAVAILABLE");
+        assert!(
+            background
+                .error
+                .as_ref()
+                .expect("background failure")
+                .message
+                .contains("background jobs unavailable")
+        );
+
+        drop(registration);
         let _ = std::fs::remove_dir_all(root);
     }
 }

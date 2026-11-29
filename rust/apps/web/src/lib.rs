@@ -6,6 +6,7 @@
 
 pub mod account_backend;
 pub mod backend;
+pub mod command_handlers;
 pub mod command_plane;
 pub mod terminal;
 pub mod units;
