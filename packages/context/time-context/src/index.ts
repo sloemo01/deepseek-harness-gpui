@@ -234,7 +234,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       messages: [
         ...decision.messages,
         createUserMessage({
-          content: [{ type: 'text', text }],
+          content: [{ type: 'text', text: `<system-reminder>\n${text}\n</system-reminder>` }],
           source: { kind: name, form: 'snapshot', sections: [{ name, text }] },
         }),
       ],
