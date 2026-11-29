@@ -1559,26 +1559,41 @@ fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String, 
     active_session_orders(&workspaces, &ungrouped, &flat)
 }
 
+fn parse_workspace_created_at_ms(value: &str) -> f64 {
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(value) {
+        return time.timestamp_millis() as f64;
+    }
+    // JavaScript `Date.parse` treats an ISO calendar date as UTC midnight and
+    // produces NaN rather than epoch zero for text it cannot parse. Workspace
+    // records are generated as RFC3339 instants; these arms preserve the
+    // oracle's ordering behavior for durable legacy/corrupt metadata instead
+    // of accidentally promoting it to the Unix epoch.
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        && let Some(time) = date.and_hms_opt(0, 0, 0)
+    {
+        return time.and_utc().timestamp_millis() as f64;
+    }
+    f64::NAN
+}
+
 fn recent_workspace_id(
     workspaces: &[workspace_api::WorkspaceView],
     sessions: &api::SessionListState,
 ) -> Option<String> {
     let mut selected = None;
-    let mut selected_time = i64::MIN;
+    let mut selected_time = f64::NEG_INFINITY;
     for workspace in workspaces {
-        let mut latest = i64::MIN;
+        let mut latest = f64::NEG_INFINITY;
         for session_id in &workspace.session_ids {
             if let Some(summary) = sessions
                 .by_id
                 .get(&api::SessionId::new(session_id.as_str()))
             {
-                latest = latest.max(summary.updated_at);
+                latest = latest.max(summary.updated_at as f64);
             }
         }
-        if latest == i64::MIN {
-            latest = chrono::DateTime::parse_from_rfc3339(&workspace.created_at)
-                .map(|time| time.timestamp_millis())
-                .unwrap_or(0);
+        if latest == f64::NEG_INFINITY {
+            latest = parse_workspace_created_at_ms(&workspace.created_at);
         }
         if selected.is_none() || latest > selected_time {
             selected = Some(workspace.workspace_id.clone());
@@ -8925,9 +8940,17 @@ impl HarnessShell {
                 active_session
                     .as_ref()
                     .and_then(|session| {
-                        workspace_location_for_session(&workspace_snapshot, &session_list, session)
+                        workspace_snapshot
+                            .items
+                            .iter()
+                            .find(|workspace| {
+                                workspace
+                                    .session_ids
+                                    .iter()
+                                    .any(|id| id == session.as_str())
+                            })
+                            .map(|workspace| workspace.workspace_id.clone())
                     })
-                    .map(|(workspace_id, _)| workspace_id)
                     .or_else(|| recent_workspace_id(&workspace_snapshot.items, &session_list))
             };
             let mut target = target;
