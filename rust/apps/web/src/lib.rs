@@ -11,6 +11,8 @@ pub mod plugin_inventory;
 pub mod plugin_management;
 pub mod remote_connection;
 pub mod session_content;
+pub mod skill_assets;
+pub mod skills;
 pub mod terminal;
 pub mod title_plane;
 pub mod units;

@@ -1811,6 +1811,232 @@ fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration
         .map_err(|error| format!("native bash tool registration failed: {error}"))
 }
 
+/// Oracle `tool-skill` model-facing loader: exact schema, output shape, and
+/// error contract of `packages/skill/tool-skill`. Lookup cwd resolves through
+/// the calling agent's session workspace exactly like the oracle's
+/// `workingDirectory.ensure`; the host process cwd is the fallback for
+/// agent-less invocations.
+fn register_native_skill_tool(
+    registry: &ToolRegistry,
+    store: crate::skills::SharedSkillStore,
+    cwd_by_scope: crate::session_content::SessionCwdByScope,
+    fallback_cwd: String,
+) -> Result<ToolRegistration, String> {
+    let definition = define_tool(DefineToolOptions {
+        name: crate::skills::SKILL_TOOL_NAME.into(),
+        description: crate::skills::SKILL_TOOL_DESCRIPTION.into(),
+        parameters: json!({
+            "name": {"type":"string","required":true,"description":"The exact skill name from the available skills list."}
+        }),
+        output_schema: json!({
+            "type":"object",
+            "additionalProperties":false,
+            "properties":{
+                "name":{"type":"string","required":true},
+                "provider":{"type":"string","required":true},
+                "resourceBase":{
+                    "oneOf":[
+                        {"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string","required":true,"const":"directory"},"path":{"type":"string","required":true}}},
+                        {"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string","required":true,"const":"url"},"url":{"type":"string","required":true}}},
+                        {"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string","required":true,"const":"opaque"},"description":{"type":"string","required":true}}}
+                    ]
+                },
+                "content":{"type":"string","required":true}
+            }
+        }),
+        render: Arc::new(|_args, value| {
+            Ok(vec![ContentBlock::Text {
+                text: crate::skills::render_skill_content_output(value),
+                extra: Default::default(),
+            }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: None,
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(move |args, exec| {
+            let store = store.clone();
+            let cwd_by_scope = cwd_by_scope.clone();
+            let fallback_cwd = fallback_cwd.clone();
+            Box::pin(async move {
+                let name = args
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                if !crate::skills::is_skill_name(&name) {
+                    return Err(dsh_core_tools::units::u022b::tool_args_error(&[format!(
+                        "invalid skill name \"{name}\""
+                    )]));
+                }
+                let cwd = exec
+                    .agent
+                    .as_ref()
+                    .and_then(|agent| {
+                        cwd_by_scope
+                            .lock()
+                            .expect("session cwd map poisoned")
+                            .get(&agent.scope_key())
+                            .cloned()
+                    })
+                    .unwrap_or(fallback_cwd);
+                let cwd_path = std::path::Path::new(&cwd);
+                let summary = store
+                    .list(cwd_path)
+                    .into_iter()
+                    .find(|entry| entry.name == name);
+                let Some(summary) = summary else {
+                    return Err(HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is unknown or no longer available"),
+                        "SKILL_NOT_FOUND",
+                    ));
+                };
+                if !summary.model_invocable {
+                    return Err(HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is not available for model invocation"),
+                        "SKILL_NOT_MODEL_INVOCABLE",
+                    ));
+                }
+                let Some(skill) = store.get(cwd_path, &name) else {
+                    return Err(HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is unknown or no longer available"),
+                        "SKILL_NOT_FOUND",
+                    ));
+                };
+                if !skill.model_invocable {
+                    return Err(HarnessError::named(
+                        "SkillError",
+                        format!("skill \"{name}\" is not available for model invocation"),
+                        "SKILL_NOT_MODEL_INVOCABLE",
+                    ));
+                }
+                let mut output = serde_json::Map::new();
+                output.insert("name".into(), json!(skill.name));
+                output.insert("provider".into(), json!(skill.provider));
+                if let Some(base) = &skill.resource_base {
+                    output.insert(
+                        "resourceBase".into(),
+                        match base {
+                            crate::skills::SkillResourceBase::Directory { path } => {
+                                json!({"kind":"directory","path":path})
+                            }
+                            crate::skills::SkillResourceBase::Url { url } => {
+                                json!({"kind":"url","url":url})
+                            }
+                            crate::skills::SkillResourceBase::Opaque { description } => {
+                                json!({"kind":"opaque","description":description})
+                            }
+                        },
+                    );
+                }
+                output.insert("content".into(), json!(skill.content));
+                Ok(Value::Object(output))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: Some(Arc::new(|args| {
+            let name = args.get("name").and_then(Value::as_str).unwrap_or_default();
+            Some(dsh_core_tools::units::u022b::ToolCallView::Generic(
+                dsh_core_tools::units::u022b::GenericCallView {
+                    title: format!("Load skill {name}"),
+                    kind: Some(dsh_core_tools::units::u022b::ToolCallKind::Read),
+                    raw_input: Some(json!(name)),
+                    content: None,
+                    locations: None,
+                },
+            ))
+        })),
+        present_result: None,
+    })
+    .map_err(|error| format!("native skill tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native skill tool registration failed: {error}"))
+}
+
+/// Oracle `bundleCatalogEntry` rows of the recommendation skills' dynamic
+/// catalog suffix: official, optional, usable bundles only.
+fn recommendation_plugin_catalog_json(
+    state_root: &Path,
+    picker_kind: DirectoryPickerBackendKind,
+) -> String {
+    let picker = match picker_kind {
+        DirectoryPickerBackendKind::Native => {
+            crate::plugin_inventory::DirectoryPickerInventoryKind::Native
+        }
+        DirectoryPickerBackendKind::Browse => {
+            crate::plugin_inventory::DirectoryPickerInventoryKind::Browse
+        }
+    };
+    let profile = state_root.join("profile");
+    let bundles = crate::plugin_inventory::list_bundles(&profile, picker).unwrap_or(Value::Null);
+    let Some(items) = bundles.as_array() else {
+        return "[]".to_owned();
+    };
+    let rows: Vec<Value> = items
+        .iter()
+        .filter(|bundle| {
+            bundle.get("official").and_then(Value::as_bool) == Some(true)
+                && bundle.get("optional").and_then(Value::as_bool) == Some(true)
+                && bundle.get("availability").and_then(Value::as_str) != Some("missing")
+                && bundle.get("readOnlyReason").is_none()
+                && bundle.get("error").is_none()
+        })
+        .map(|bundle| {
+            let meta = bundle.get("meta").cloned().unwrap_or(Value::Null);
+            let title = meta
+                .get("title")
+                .map(|value| {
+                    value
+                        .as_str()
+                        .map(str::to_owned)
+                        .or_else(|| value.get("en").and_then(Value::as_str).map(str::to_owned))
+                        .unwrap_or_else(|| {
+                            bundle
+                                .get("name")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default()
+                                .to_owned()
+                        })
+                })
+                .unwrap_or_else(|| {
+                    bundle
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                });
+            let description = meta
+                .get("description")
+                .map(|value| {
+                    value
+                        .as_str()
+                        .map(str::to_owned)
+                        .or_else(|| value.get("en").and_then(Value::as_str).map(str::to_owned))
+                        .unwrap_or_default()
+                })
+                .or_else(|| {
+                    bundle
+                        .get("description")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                })
+                .unwrap_or_default();
+            json!({
+                "name": bundle.get("name").and_then(Value::as_str).unwrap_or_default(),
+                "title": title,
+                "description": description,
+                "enabled": bundle.get("enabled").and_then(Value::as_bool).unwrap_or(false),
+            })
+        })
+        .collect();
+    serde_json::to_string(&rows).unwrap_or_else(|_| "[]".into())
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1849,6 +2075,9 @@ pub struct BrowserBackend {
     session_content_hooks: Arc<crate::session_content::SessionContentHooks>,
     session_content_runtime: SyncMutex<Option<dsh_cordis::Runtime>>,
     plugin_management: Option<crate::plugin_management::PluginManagement>,
+    /// Live skill registry merged per lookup from filesystem roots and the
+    /// materialized bundled provider assets.
+    skill_store: crate::skills::SharedSkillStore,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _title_plane: crate::title_plane::TitlePlane,
@@ -1940,6 +2169,18 @@ impl BrowserBackend {
             .and_then(Value::as_str)
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
+    }
+
+    /// cwd one session's skill catalog resolves against: the live/recorded
+    /// session workspace, then the host process cwd as the oracle falls back
+    /// to `workingDirectory.defaultDirectory`.
+    pub fn skill_listing_cwd(&self, session_id: &str) -> String {
+        self.session_cwds
+            .lock()
+            .expect("terminal session cwd map poisoned")
+            .get(session_id)
+            .cloned()
+            .unwrap_or_else(|| self.cwd.clone())
     }
 
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
@@ -2084,6 +2325,21 @@ impl BrowserBackend {
         let attachments = crate::command_plane::open_attachment_store(state_root);
         let tool_registry = Arc::new(ToolRegistry::new());
         let bash_registration = register_native_bash_tool(&tool_registry)?;
+        // Live skill registry of the oracle web profile: embedded bundled
+        // provider assets materialized under the state root, then merged per
+        // lookup with the live project/user/custom filesystem roots.
+        let skill_store = {
+            let catalog_json =
+                recommendation_plugin_catalog_json(state_root, options.directory_picker);
+            let builtin = crate::skills::materialize_builtin_skills(state_root, &catalog_json)?;
+            Arc::new(crate::skills::SkillStore { builtin })
+        };
+        let skill_registration = register_native_skill_tool(
+            &tool_registry,
+            skill_store.clone(),
+            session_cwd_by_scope.clone(),
+            cwd.clone(),
+        )?;
         // The session-title plane composes over the same live-agent registry
         // the persistence runtime hands to the session host, so titles
         // generate and stream for every agent the composition activates.
@@ -2128,6 +2384,7 @@ impl BrowserBackend {
         let session_content_hooks = Arc::new(crate::session_content::SessionContentHooks::new(
             session_cwd_by_scope,
             session_web_url,
+            skill_store.clone(),
         ));
         {
             let hook_host = agent_host.clone();
@@ -2191,7 +2448,8 @@ impl BrowserBackend {
                 }
             },
             host_event_bus: SyncMutex::new(None),
-            _builtin_tool_registrations: vec![bash_registration],
+            skill_store,
+            _builtin_tool_registrations: vec![bash_registration, skill_registration],
             _title_plane: title_plane,
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
@@ -4480,6 +4738,25 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    // Oracle anchor: `packages/api/session-controller/src/skill-catalog.ts`
+    // `list` — user-invocable skills visible through the session's cwd view,
+    // read live without activating a cold agent.
+    register_unary(&mut dispatcher, "skills", "list", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request: Value = decode(&args, 0, "skills/list request")?;
+                let session_id = request
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| bad_request("missing skills/list sessionId"))?;
+                let cwd = backend.skill_listing_cwd(session_id);
+                let skills = backend.skill_store.list(std::path::Path::new(&cwd));
+                encode(crate::skills::skill_list_value(&skills))
+            })
+        })
+    });
     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -5440,6 +5717,195 @@ mod tests {
                     "durable-tool-events-ok session={session_id} root={} kinds={kinds:?}",
                     root.display()
                 );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn skills_list_value_serves_user_invocable_live_catalog() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let cwd = backend.skill_listing_cwd(&session_id);
+        let skills = backend.skill_store.list(std::path::Path::new(&cwd));
+        let value = crate::skills::skill_list_value(&skills);
+        let rows = value["skills"].as_array().expect("skills rows");
+        let names = rows
+            .iter()
+            .filter_map(|row| row.get("name").and_then(Value::as_str))
+            .collect::<Vec<_>>();
+        assert!(
+            names.contains(&"dsh-doc"),
+            "user-invocable dsh-doc missing: {names:?}"
+        );
+        assert!(
+            names.contains(&"office"),
+            "user-invocable office missing: {names:?}"
+        );
+        assert!(
+            !names.contains(&"official-plugins") && !names.contains(&"personalized-pages"),
+            "model-only skills must not reach the human catalog: {names:?}"
+        );
+        let dsh_doc = rows
+            .iter()
+            .find(|row| row.get("name").and_then(Value::as_str) == Some("dsh-doc"))
+            .expect("dsh-doc row");
+        assert_eq!(dsh_doc["modelInvocable"], json!(true));
+        assert!(
+            dsh_doc["path"]
+                .as_str()
+                .expect("dsh-doc path")
+                .ends_with("dsh-doc/SKILL.md"),
+            "dsh-doc path must be the materialized SKILL.md: {}",
+            dsh_doc["path"]
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Real-turn skill proof: the live catalog publishes the bundled oracle
+    /// skills, the model-facing `skill` tool executes against the live
+    /// registry, and the rendered `<skill_content>` reaches the durable log.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_skill_tool_turn_loads_bundled_skill() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-skill-tool".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "Call the skill tool exactly once with name \"dsh-doc\", then reply with only the word loaded.".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                let catalog = events
+                    .iter()
+                    .filter(|event| event.kind == "user/message")
+                    .find(|event| {
+                        event
+                            .data
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("skill-catalog")
+                    })
+                    .expect("skill catalog row");
+                let entries = catalog.data["source"]["entries"]
+                    .as_array()
+                    .expect("catalog entries");
+                let names = entries
+                    .iter()
+                    .filter_map(|entry| entry.get("name").and_then(Value::as_str))
+                    .collect::<Vec<_>>();
+                for expected in [
+                    "dsh-doc",
+                    "office",
+                    "official-plugins",
+                    "personalized-pages",
+                ] {
+                    assert!(
+                        names.contains(&expected),
+                        "live catalog missing {expected}: {names:?}"
+                    );
+                }
+                let skill_call = events.iter().find(|event| {
+                    event.kind == "tool/call"
+                        && event.data.get("name").and_then(Value::as_str) == Some("skill")
+                });
+                assert!(
+                    skill_call.is_some(),
+                    "model never called the skill tool: {kinds:?}"
+                );
+                let result = events
+                    .iter()
+                    .find(|event| event.kind == "tool/result")
+                    .expect("tool result");
+                let rendered = serde_json::to_string(&result.data).expect("result json");
+                assert!(
+                    rendered.contains("<skill_content name=") && rendered.contains("dsh-doc"),
+                    "skill content missing canonical frame: {rendered}"
+                );
+                assert!(
+                    rendered.contains("<skill_instructions>"),
+                    "skill content missing instructions: {rendered}"
+                );
+                println!("nim-skill-turn-ok session={session_id}");
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Real-turn gesture proof: a user-typed `/name` line naming a
+    /// user-invocable skill injects the canonical `<skill_content>` block as a
+    /// durable `skill-invocation` message, exactly as a slash-menu pick does.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_slash_gesture_injects_skill_invocation() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-skill-gesture".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "/dsh-doc In one word: what kind of documentation is this?".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                let invocation = events
+                    .iter()
+                    .filter(|event| event.kind == "user/message")
+                    .find(|event| {
+                        event
+                            .data
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("skill-invocation")
+                    })
+                    .expect("skill-invocation injection missing");
+                assert_eq!(invocation.data["source"]["name"], json!("dsh-doc"));
+                assert_eq!(invocation.data["source"]["form"], json!("instructions"));
+                let text = serde_json::to_string(&invocation.data).expect("json");
+                assert!(
+                    text.contains("<skill_content name=") && text.contains("<skill_instructions>"),
+                    "invocation must carry the canonical frame: {text}"
+                );
+                println!("nim-skill-gesture-ok session={session_id}");
                 break;
             }
             if std::time::Instant::now() >= deadline {
