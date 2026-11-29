@@ -30,8 +30,8 @@ Build identity:
 | automation CRUD | **PASS** | created row visible; catalog row found active; pauseOk true; deleteOk true; absent after delete; no browser panics (`v21-automation-crud-probe.json`). |
 | memory drift | **PASS** | first cold probe +2,144KiB warm-up (92,448→94,592KiB); repeat steady-state probe over 15 wasm fetches +48KiB (95,408→95,456KiB), matching v20's non-leak signal (`v21-memory-probe-first.json`, `v21-memory-probe-second.json`). |
 | `cargo fmt --all -- --check` | **FAIL** | exit 1; `rust/apps/dsh-gpui-web/src/bin/dsh-gpui-web-build.rs` is not rustfmt-clean (`fmt.log`). |
-| wasm check | **PASS** | `cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features` exit 0 (`check-wasm.exit`). |
-| gpui check | **PASS** | `cargo check -p dsh-gpui` exit 0 (`check-gpui.exit`). |
+| wasm check | **PASS at 3d cutoff** | `cargo check -p dsh-client-web --target wasm32-unknown-unknown --no-default-features` exit 0 (`check-wasm.exit`). The 3d→1c delta did not touch this client path; not rerun after the later post-measurement central advance. |
+| gpui check | **PASS at 3d cutoff** | `cargo check -p dsh-gpui` exit 0 (`check-gpui.exit`). The 3d→1c delta did not touch this crate path; not rerun after the later post-measurement central advance. |
 | focused plugin-inventory test at current tip | **PASS** | `cargo test -p dsh-app-web --lib plugin_inventory -- --nocapture` exit 0, 2 passed: `composition_inventory_matches_oracle_shape_counts` and `plugin_inventory_and_manager_endpoints_return_composed_catalog` (`test-plugin-inventory.log`). Note the unit expectation is static-shape coverage; the live current-tip host still has the row/enablement mismatches above. |
 
 ## Performance finding at the 3d cutoff
