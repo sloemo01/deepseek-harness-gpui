@@ -11,13 +11,14 @@ use std::sync::Arc;
 use dsh_llm_llm::units::u085a::{
     ContentBlock, FileAttachmentRef, LlmImageRequestPrice, Message, TokenUsage,
 };
+use dsh_llm_llm::units::u085b::serialize_ts_number;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::estimate::{estimate_message, estimate_tools_tokens};
 use super::event::{
     EpochHeader, SessionLogOffset, SessionSeq, TokenMeterEvent, canonical_header, json_safe_u64,
-    optional_header_equals, parse_token_usage_value,
+    optional_header_equals,
 };
 use super::measurement::{MeasurementState, advance_measurement, apply_measurement_projection};
 use super::projections::{ContextPressureState, apply_context_pressure_projection};
@@ -47,15 +48,33 @@ pub fn validate_config_keys(config: &TokenMeterConfig) -> Result<(), String> {
 }
 
 /// Sum disjoint provider usage buckets without double-counting reasoning output.
-pub fn usage_tokens(usage: &TokenUsage) -> u64 {
-    (usage.input_tokens
+///
+/// Measurement is the oracle's numeric cost surface, not the integer-only
+/// cumulative projection: provider values are accepted as JavaScript numbers
+/// so fractional or negative recorded usage cannot silently fall back to an
+/// estimate. Ordinary provider integral values remain exact in `f64`.
+pub fn usage_tokens(usage: &TokenUsage) -> f64 {
+    usage.input_tokens
         + usage.cache_read_tokens.unwrap_or(0.0)
         + usage.cache_write_tokens.unwrap_or(0.0)
-        + usage.output_tokens) as u64
+        + usage.output_tokens
 }
 
 fn parse_recorded_usage(value: &Value) -> Option<TokenUsage> {
-    parse_token_usage_value(value)
+    let object = value.as_object()?;
+    let required = |key: &str| object.get(key).and_then(Value::as_f64);
+    let optional = |key: &str| match object.get(key) {
+        None => Some(None),
+        Some(value) => value.as_f64().map(Some),
+    };
+    Some(TokenUsage {
+        input_tokens: required("inputTokens")?,
+        output_tokens: required("outputTokens")?,
+        total_tokens: optional("totalTokens")?,
+        cache_read_tokens: optional("cacheReadTokens")?,
+        cache_write_tokens: optional("cacheWriteTokens")?,
+        reasoning_tokens: optional("reasoningTokens")?,
+    })
 }
 
 /// The baseline from which a signed surface delta produces current pressure.
@@ -63,15 +82,25 @@ fn parse_recorded_usage(value: &Value) -> Option<TokenUsage> {
 #[serde(tag = "kind")]
 pub enum TokenMeasurementBaseline {
     #[serde(rename = "none")]
-    None { tokens: u64 },
+    None {
+        #[serde(serialize_with = "serialize_ts_number")]
+        tokens: f64,
+    },
     #[serde(rename = "estimated")]
-    Estimated { tokens: u64 },
+    Estimated {
+        #[serde(serialize_with = "serialize_ts_number")]
+        tokens: f64,
+    },
     #[serde(rename = "usage")]
-    Usage { tokens: u64, usage: Value },
+    Usage {
+        #[serde(serialize_with = "serialize_ts_number")]
+        tokens: f64,
+        usage: Value,
+    },
 }
 
 impl TokenMeasurementBaseline {
-    pub fn tokens(&self) -> u64 {
+    pub fn tokens(&self) -> f64 {
         match self {
             Self::None { tokens } | Self::Estimated { tokens } | Self::Usage { tokens, .. } => {
                 *tokens
@@ -86,9 +115,12 @@ impl TokenMeasurementBaseline {
 pub struct TokenMeasurement {
     pub log_revision: SessionLogOffset,
     pub baseline: TokenMeasurementBaseline,
-    pub surface_delta_tokens: i64,
-    pub total_tokens: u64,
-    pub surface_tokens: u64,
+    #[serde(serialize_with = "serialize_ts_number")]
+    pub surface_delta_tokens: f64,
+    #[serde(serialize_with = "serialize_ts_number")]
+    pub total_tokens: f64,
+    #[serde(serialize_with = "serialize_ts_number")]
+    pub surface_tokens: f64,
     pub nodes: Vec<TokenSurfaceNode>,
 }
 
@@ -230,6 +262,22 @@ pub fn empty_config() -> TokenMeterConfig {
     TokenMeterConfig::new()
 }
 
+/// Maximum number of per-session replay caches retained by one meter.
+///
+/// Each entry is rebuildable from the durable event slice supplied by its
+/// caller, so eviction is a performance decision only and never changes
+/// measurement results. The bound prevents the native String-keyed cache from
+/// becoming the unbounded strong-reference analogue of the oracle's WeakMap;
+/// memory stays O(capacity × retained surface), while projection checkpoints
+/// remain O(1) as documented by the oracle.
+const REPLAY_CACHE_CAPACITY: usize = 64;
+
+fn evict_one_replay_cache<T>(states: &mut HashMap<String, T>) {
+    if let Some(victim) = states.keys().next().cloned() {
+        states.remove(&victim);
+    }
+}
+
 /// Deterministic replay owner for isolated per-session token measurement.
 pub struct TokenMeter {
     states: HashMap<String, ReplayState>,
@@ -293,6 +341,11 @@ impl TokenMeter {
         {
             states.remove(session_key);
         }
+        if !states.contains_key(session_key) {
+            while states.len() >= REPLAY_CACHE_CAPACITY {
+                evict_one_replay_cache(states);
+            }
+        }
         let state = states.entry(session_key.to_owned()).or_default();
         while (state.consumed_events as usize) < events.len() {
             let event = &events[state.consumed_events as usize];
@@ -328,6 +381,11 @@ impl TokenMeter {
             .is_some_and(|state| state.consumed_events as usize > events.len())
         {
             self.pressure_states.remove(session_key);
+        }
+        if !self.pressure_states.contains_key(session_key) {
+            while self.pressure_states.len() >= REPLAY_CACHE_CAPACITY {
+                evict_one_replay_cache(&mut self.pressure_states);
+            }
         }
         let state = self
             .pressure_states
@@ -377,11 +435,10 @@ impl TokenMeter {
 
         let (baseline, surface_delta_tokens) = if let Some(anchor) = matching_anchor {
             let anchor_surface = price_surface(&state.anchor_nodes, pricing, file_text)?;
-            let anchor_surface_tokens = anchor_surface
-                .surface_tokens
-                .saturating_add(anchor.assistant_tokens);
+            let anchor_surface_tokens =
+                anchor_surface.surface_tokens + anchor.assistant_tokens as f64;
             let estimated_anchor_tokens =
-                estimate_tools_tokens(header.as_ref()).saturating_add(anchor_surface_tokens);
+                estimate_tools_tokens(header.as_ref()) as f64 + anchor_surface_tokens;
             let usage = anchor
                 .usage
                 .as_ref()
@@ -398,29 +455,24 @@ impl TokenMeter {
                     tokens: estimated_anchor_tokens,
                 },
             };
-            let delta = surface.surface_tokens as i128 - anchor_surface_tokens as i128;
-            (
-                baseline,
-                delta.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
-            )
-        } else if header.is_none() && surface.surface_tokens == 0 {
-            (TokenMeasurementBaseline::None { tokens: 0 }, 0)
+            (baseline, surface.surface_tokens - anchor_surface_tokens)
+        } else if header.is_none() && surface.surface_tokens == 0.0 {
+            (TokenMeasurementBaseline::None { tokens: 0.0 }, 0.0)
         } else {
             (
                 TokenMeasurementBaseline::Estimated {
-                    tokens: estimate_tools_tokens(header.as_ref())
-                        .saturating_add(surface.surface_tokens),
+                    tokens: estimate_tools_tokens(header.as_ref()) as f64 + surface.surface_tokens,
                 },
-                0,
+                0.0,
             )
         };
 
-        let total = baseline.tokens() as i128 + surface_delta_tokens as i128;
+        let total_tokens = (baseline.tokens() + surface_delta_tokens).max(0.0);
         Ok(TokenMeasurement {
             log_revision: state.consumed_events,
             baseline,
             surface_delta_tokens,
-            total_tokens: u64::try_from(total.clamp(0, u64::MAX as i128)).unwrap_or(u64::MAX),
+            total_tokens,
             surface_tokens: surface.surface_tokens,
             nodes: surface.nodes,
         })
@@ -479,9 +531,9 @@ mod tests {
         assert_eq!(measurement.log_revision, 0);
         assert_eq!(
             measurement.baseline,
-            TokenMeasurementBaseline::None { tokens: 0 }
+            TokenMeasurementBaseline::None { tokens: 0.0 }
         );
-        assert_eq!(measurement.total_tokens, 0);
+        assert_eq!(measurement.total_tokens, 0.0);
         assert!(measurement.nodes.is_empty());
     }
 
@@ -564,13 +616,41 @@ mod tests {
         let measurement = TokenMeter::measure_once(&events, None).unwrap();
         assert_eq!(
             measurement.baseline,
-            TokenMeasurementBaseline::Usage { tokens: 34, usage }
+            TokenMeasurementBaseline::Usage {
+                tokens: 34.0,
+                usage
+            }
         );
-        assert!(measurement.surface_delta_tokens > 0);
+        assert!(measurement.surface_delta_tokens > 0.0);
         assert_eq!(
             measurement.total_tokens,
-            (34 + measurement.surface_delta_tokens) as u64
+            34.0 + measurement.surface_delta_tokens
         );
+    }
+
+    #[test]
+    fn measurement_usage_baseline_preserves_oracle_number_fidelity() {
+        let usage = json!({
+            "inputTokens": 1000.5,
+            "outputTokens": -0.25,
+            "providerDetail": {"total": 7}
+        });
+        let mut events = Vec::new();
+        events.extend(successful_call_events(
+            0,
+            "short",
+            "short",
+            Some(usage.clone()),
+        ));
+        let measurement = TokenMeter::measure_once(&events, None).unwrap();
+        assert_eq!(
+            measurement.baseline,
+            TokenMeasurementBaseline::Usage {
+                tokens: 1000.25,
+                usage
+            }
+        );
+        assert_eq!(measurement.total_tokens, 1000.25);
     }
 
     #[test]
@@ -582,7 +662,7 @@ mod tests {
             measurement.baseline,
             TokenMeasurementBaseline::Estimated { .. }
         ));
-        assert_eq!(measurement.surface_delta_tokens, 0);
+        assert_eq!(measurement.surface_delta_tokens, 0.0);
         assert_eq!(measurement.total_tokens, measurement.surface_tokens);
     }
 
@@ -609,6 +689,22 @@ mod tests {
         assert_eq!(pressure.pressure_tokens, Some(125));
         assert_eq!(pressure.context_window, Some(64000));
     }
+    #[test]
+    fn replay_caches_are_bounded_and_eviction_replays_losslessly() {
+        let mut meter = TokenMeter::new(&TokenMeterConfig::new()).unwrap();
+        let events = vec![user_event(0, "bounded")];
+        for session in 0..(REPLAY_CACHE_CAPACITY + 2) {
+            let key = format!("session-{session}");
+            let measurement = meter.measure(&key, &events, None).unwrap();
+            assert_eq!(measurement.nodes.len(), 1);
+            meter.context_pressure(&key, &events).unwrap();
+        }
+        assert_eq!(meter.states.len(), REPLAY_CACHE_CAPACITY);
+        assert_eq!(meter.pressure_states.len(), REPLAY_CACHE_CAPACITY);
+        let reread = meter.measure("session-0", &events, None).unwrap();
+        assert_eq!(reread.nodes.len(), 1);
+    }
+
     #[test]
     fn routed_image_pricing_follows_logged_offload_marks() {
         let image_event = TokenMeterEvent::new(
@@ -658,7 +754,7 @@ mod tests {
         )
         .unwrap();
         let before = meter.measure("images", &events, None).unwrap();
-        assert!(before.nodes[0].tokens > before.nodes[0].heuristic_tokens);
+        assert!(before.nodes[0].tokens > before.nodes[0].heuristic_tokens as f64);
         let mut offloaded = events.clone();
         offloaded.push(TokenMeterEvent::new(
             "image/offload",

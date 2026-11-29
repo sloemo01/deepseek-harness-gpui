@@ -41,17 +41,17 @@ struct NormalizedAttempt {
 enum AttemptState {
     Idle,
     Open {
-        turn: u32,
-        step: u32,
+        turn: u64,
+        step: u64,
         sample: Option<Value>,
     },
     FinishClosed {
-        turn: u32,
-        step: u32,
+        turn: u64,
+        step: u64,
     },
     Settled {
-        turn: u32,
-        step: u32,
+        turn: u64,
+        step: u64,
         by: &'static str,
     },
 }
@@ -62,8 +62,17 @@ const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 /// the oracle's safe-integer guard invalidate exact accounting rather than
 /// gaining precision JavaScript could not have represented.
 fn count_u64(value: &Value) -> Option<u64> {
-    let count = value.as_u64()?;
-    (count <= MAX_SAFE_INTEGER).then_some(count)
+    if let Some(count) = value.as_u64() {
+        return (count <= MAX_SAFE_INTEGER).then_some(count);
+    }
+    // JSON spellings `100` and `100.0` are the same JavaScript number after
+    // `JSON.parse`; the oracle's safe-integer predicate accepts both.
+    let number = value.as_f64()?;
+    (number.is_finite()
+        && number.fract() == 0.0
+        && number >= 0.0
+        && number <= MAX_SAFE_INTEGER as f64)
+        .then_some(number as u64)
 }
 
 fn safe_add(left: u64, right: u64) -> Option<u64> {
@@ -206,12 +215,12 @@ fn message_route(message: &Value) -> Option<Route> {
 }
 
 fn same_attempt(
-    turn: u32,
-    step: u32,
+    turn: u64,
+    step: u64,
     candidate_turn: Option<u64>,
     candidate_step: Option<u64>,
 ) -> bool {
-    candidate_turn == Some(turn as u64) && candidate_step == Some(step as u64)
+    candidate_turn == Some(turn) && candidate_step == Some(step)
 }
 
 /// Exact port of token-meter's complete-turn lifecycle fold.
@@ -222,7 +231,7 @@ where
 {
     let mut state = AttemptState::Idle;
     let mut attempts = Vec::new();
-    let mut turn = None::<u32>;
+    let mut turn = None::<u64>;
     let mut saw_end = false;
     let mut invalid = false;
     fn close_open(
@@ -252,7 +261,7 @@ where
             if turn.is_some() || state != AttemptState::Idle {
                 invalid = true
             } else {
-                turn = event_turn.map(|v| v as u32);
+                turn = event_turn;
                 if turn.is_none() {
                     invalid = true
                 }
@@ -264,7 +273,7 @@ where
             break;
         };
         if event.event_type() == "turn/end" {
-            if event_turn != Some(current_turn as u64) || state != AttemptState::Idle || saw_end {
+            if event_turn != Some(current_turn) || state != AttemptState::Idle || saw_end {
                 invalid = true
             } else {
                 saw_end = true
@@ -276,12 +285,12 @@ where
             break;
         }
         if event.event_type() == "step/start" {
-            if event_turn != Some(current_turn as u64) || state != AttemptState::Idle {
+            if event_turn != Some(current_turn) || state != AttemptState::Idle {
                 invalid = true
             } else if let Some(step) = event.data_u64("step") {
                 state = AttemptState::Open {
                     turn: current_turn,
-                    step: step as u32,
+                    step,
                     sample: None,
                 };
             } else {
@@ -295,7 +304,7 @@ where
             if valid {
                 state = AttemptState::Open {
                     turn: current_turn,
-                    step: event.data_u64("step")? as u32,
+                    step: event.data_u64("step")?,
                     sample: None,
                 };
             } else {
@@ -388,7 +397,7 @@ where
                 invalid = true;
                 continue;
             }
-            let step = event.data_u64("step")? as u32;
+            let step = event.data_u64("step")?;
             state = AttemptState::Settled {
                 turn: current_turn,
                 step,
@@ -879,6 +888,22 @@ mod tests {
         assert_eq!(result.total_tokens, 170);
         assert_eq!(result.cache_read_tokens, Some(50));
         assert_eq!(result.routes.as_ref().map(|routes| routes.len()), Some(1));
+    }
+
+    #[test]
+    fn integral_json_float_spellings_count_as_oracle_numbers() {
+        let sample = json!({
+            "inputTokens": 100.0,
+            "outputTokens": 20.0,
+            "totalTokens": 170.0,
+            "cacheReadTokens": 50.0,
+        });
+        let events = complete_turn(vec![message(3, sample)]);
+        let result = derive_turn_token_usage(&events).expect("exact usage");
+        assert_eq!(result.uncached_input_tokens, 100);
+        assert_eq!(result.output_tokens, 20);
+        assert_eq!(result.total_tokens, 170);
+        assert_eq!(result.cache_read_tokens, Some(50));
     }
 
     #[test]

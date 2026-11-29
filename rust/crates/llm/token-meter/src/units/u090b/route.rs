@@ -15,10 +15,10 @@ pub type FileTextProjection = dyn Fn(&FileAttachmentRef) -> String + Send + Sync
 #[derive(Clone, Debug, PartialEq)]
 pub struct PricedSurface {
     pub nodes: Vec<TokenSurfaceNode>,
-    pub surface_tokens: u64,
+    pub surface_tokens: f64,
 }
 
-fn public_node(node: &MeterSurfaceNode, tokens: u64) -> TokenSurfaceNode {
+fn public_node(node: &MeterSurfaceNode, tokens: f64) -> TokenSurfaceNode {
     TokenSurfaceNode {
         seq: node.seq,
         tokens,
@@ -27,24 +27,18 @@ fn public_node(node: &MeterSurfaceNode, tokens: u64) -> TokenSurfaceNode {
 }
 
 fn heuristic_surface(nodes: &[MeterSurfaceNode]) -> PricedSurface {
-    let mut surface_tokens = 0_u64;
+    let mut surface_tokens = 0.0;
     let public_nodes = nodes
         .iter()
         .map(|node| {
-            surface_tokens = surface_tokens.saturating_add(node.heuristic_tokens);
-            public_node(node, node.heuristic_tokens)
+            surface_tokens += node.heuristic_tokens as f64;
+            public_node(node, node.heuristic_tokens as f64)
         })
         .collect();
     PricedSurface {
         nodes: public_nodes,
         surface_tokens,
     }
-}
-
-fn checked_nonnegative(tokens: i128, seq: u64) -> Result<u64, String> {
-    u64::try_from(tokens).map_err(|_| {
-        format!("token meter: route pricing made node {seq} negative; surface bookkeeping is inconsistent")
-    })
 }
 
 /// Price one ordered surface under its model-request attachment projection.
@@ -76,34 +70,33 @@ pub fn price_surface(
     }
 
     let mut cursor = 0_usize;
-    let mut surface_tokens = 0_u64;
+    let mut surface_tokens = 0.0;
     let mut public_nodes = Vec::with_capacity(nodes.len());
     for node in nodes {
-        let mut tokens = node.heuristic_tokens as i128;
+        let mut tokens = node.heuristic_tokens as f64;
         if file_text.is_some() && !node.files.is_empty() {
-            tokens -= node.file_structural_tokens as i128;
+            tokens -= node.file_structural_tokens as f64;
             for file in &node.files {
                 let projected = file_text.expect("checked is_some")(file);
                 tokens += estimate_content(&[ContentBlock::Text {
                     extra: Default::default(),
                     text: projected,
-                }]) as i128;
+                }]) as f64;
             }
         }
         if pricing.is_some() && !node.images.is_empty() {
-            tokens -= node.image_structural_tokens as i128;
+            tokens -= node.image_structural_tokens as f64;
             for _ in 0..node.images.len() {
                 let price = &prices[cursor];
                 cursor += 1;
-                tokens += price.visual_tokens as i128;
+                tokens += price.visual_tokens;
                 tokens += estimate_content(&[ContentBlock::Text {
                     extra: Default::default(),
                     text: price.text.clone(),
-                }]) as i128;
+                }]) as f64;
             }
         }
-        let tokens = checked_nonnegative(tokens, node.seq)?;
-        surface_tokens = surface_tokens.saturating_add(tokens);
+        surface_tokens += tokens;
         public_nodes.push(public_node(node, tokens));
     }
     Ok(PricedSurface {
@@ -165,7 +158,26 @@ mod tests {
         let file_text = |_file: &FileAttachmentRef| "file handle".to_owned();
         let priced = price_surface(&[node.clone()], Some(&pricing), Some(&file_text)).unwrap();
         assert_eq!(priced.nodes.len(), 1);
-        assert!(priced.nodes[0].tokens > node.heuristic_tokens);
+        assert!(priced.nodes[0].tokens > node.heuristic_tokens as f64);
+        assert_eq!(priced.surface_tokens, priced.nodes[0].tokens);
+    }
+
+    #[test]
+    fn fractional_visual_prices_remain_fractional_oracle_numbers() {
+        let image = ContentBlock::Image {
+            attachment: image_attachment(),
+            offloaded: None,
+            extra: Default::default(),
+        };
+        let node = analyze_node(0, Some(&message(vec![image])));
+        let pricing = |_images: &[MeterImageBlock]| {
+            vec![LlmImageRequestPrice {
+                visual_tokens: 12.5,
+                text: String::new(),
+            }]
+        };
+        let priced = price_surface(&[node], Some(&pricing), None).unwrap();
+        assert_eq!(priced.nodes[0].tokens.fract(), 0.5);
         assert_eq!(priced.surface_tokens, priced.nodes[0].tokens);
     }
 
