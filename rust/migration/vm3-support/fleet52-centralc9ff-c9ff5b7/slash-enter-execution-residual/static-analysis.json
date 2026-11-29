@@ -1,0 +1,284 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_locations": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "\"commands/list\"": [
+        12216
+      ],
+      "*self.command_menu_candidates.borrow_mut() = rows": [
+        12984
+      ],
+      "InputBarEvent::Submit { draft, mode, .. }": [
+        5171
+      ],
+      "command_menu_open: slash_trigger_open || reference_trigger_open,": [
+        19071
+      ],
+      "enter_claimed: slash_trigger_open || reference_trigger_open,": [
+        19072
+      ],
+      "fn ensure_command_catalog": [
+        12200
+      ],
+      "fn execute_claimed_command": [],
+      "fn execute_command_line": [
+        12295
+      ],
+      "fn handle_command_menu_key": [
+        12318
+      ],
+      "if candidates.is_empty() {": [
+        12356
+      ],
+      "if clear_draft {": [
+        12299
+      ],
+      "if let Err(error) = session.command(line).await": [
+        12308
+      ],
+      "if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key)": [
+        12209
+      ],
+      "let slash_trigger_open = !command_menu_dismissed": [
+        18877
+      ],
+      "self.command_catalog_loading.contains(key)": [
+        18888,
+        19113
+      ],
+      "self.composer_submitting = true;": [
+        13619
+      ],
+      "this.command_catalog": [
+        5178,
+        12221,
+        12224,
+        12227
+      ],
+      "this.command_catalog.insert(key, Vec::new());": [
+        12227
+      ],
+      "this.execute_command_line(line, true, cx);": [
+        5219
+      ],
+      "this.submit_composer_admission(draft.clone(), *mode, cx);": [
+        5223
+      ],
+      "tier: GuardTier::Plain,": [
+        13719,
+        18855
+      ]
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "as optional": [],
+      "fn optional_value": [],
+      "pub fn optional_value": []
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      ".map(|value| value.is_some())": [
+        669
+      ],
+      "pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>": [
+        652
+      ],
+      "self.command_with_attachments(line, Vec::new()).await": [
+        653
+      ]
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "\"up\" | \"down\" | \"home\" | \"end\" | \"enter\" | \"tab\" | \"escape\"": [
+        760
+      ],
+      "cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));": [
+        763
+      ],
+      "if !this.props.facts.command_menu_open": [
+        754
+      ]
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "EnterAction::Consume": [
+        344,
+        451,
+        459,
+        461
+      ],
+      "claimed_by_overlay": [
+        320,
+        343,
+        455
+      ],
+      "self.claimed_by_overlay || self.repeat || !self.can_submit": [
+        343
+      ]
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index)": [
+        499
+      ],
+      "pub fn detect_trigger": [
+        472
+      ]
+    }
+  },
+  "checks": {
+    "all_typed_commands_use_detached_execute_line": true,
+    "cache_miss_falls_through_to_prompt_admission": true,
+    "catalog_error_is_cached_empty": true,
+    "catalog_present_or_loading_blocks_retry": true,
+    "dedicated_execute_claimed_command_present": false,
+    "detached_command_handles_only_err": true,
+    "draft_enter_consumed_when_overlay_claimed": true,
+    "enter_claimed_is_raw_trigger_open": true,
+    "execute_line_clears_draft_before_rpc": true,
+    "input_bar_captures_menu_keyboard_when_raw_open": true,
+    "menu_empty_key_handler_returns": true,
+    "menu_open_is_raw_loading_or_nonempty_catalog_state": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_no_highlight_enter_passes": true,
+    "ordinary_prompt_path_has_submitting_flag": true,
+    "session_command_convenience_sends_empty_attachments": true,
+    "session_command_maps_absent_admission_to_false": true,
+    "slash_detection_hardcoded_plain_count": 2,
+    "trigger_suppresses_slash_only_for_claimed_tier": true,
+    "typed_enter_resolves_only_synchronous_command_catalog_cache": true
+  },
+  "fleet51_comparison_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "fleet51_file_continuity": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "fleet51_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "identical_to_fleet51": true
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet51_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "identical_to_fleet51": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet51_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "identical_to_fleet51": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "candidate_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "fleet51_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "identical_to_fleet51": true
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "candidate_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "fleet51_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "identical_to_fleet51": true
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "candidate_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "fleet51_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "identical_to_fleet51": true
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "fleet51_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "identical_to_fleet51": true
+    }
+  },
+  "generated_at": "2026-11-29T10:03:07.189212Z",
+  "method": "git show exact commits only; substring/line mechanical extraction; sha256 continuity comparison; no mutable parent source used",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_locations": {
+    "packages/client/ui-commands/src/client/directory.ts": {
+      "async ensureReady": [
+        136
+      ],
+      "this.warm(sessionId)": [],
+      "throw": [
+        143
+      ]
+    },
+    "packages/client/ui-commands/src/client/service.ts": {
+      "await this.directory.ensureReady(session.sessionId, signal)": [
+        292,
+        344
+      ],
+      "if (outcome.kind === 'error') this.noticeFor": [
+        472
+      ],
+      "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }": [
+        427
+      ],
+      "private runDetached": [
+        468
+      ],
+      "this.runDetached(desc, session, canonical)": [
+        366
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/editor/keymap.ts": {
+      "handlers.submit(event?.ctrlKey === true || event?.metaKey === true)": [
+        339
+      ],
+      "if (handlers.arbitrate('enter', false) !== 'pass')": [
+        332
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/facade.ts": {
+      "case 'claimed': return 'claimed'": [
+        100
+      ],
+      "this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev": [
+        259
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/machine.ts": {
+      "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []": [
+        139
+      ],
+      "if (trimmed.startsWith('/'))": [
+        149
+      ],
+      "private onAdjudicationFailed": [
+        178
+      ],
+      "private onSubmitSettled": [
+        186
+      ],
+      "return [{ type: 'adjudicate', attempt, draft }]": [
+        151
+      ],
+      "return [{ type: 'notice', level: 'error', text: message }]": [
+        182
+      ]
+    },
+    "packages/client/ui-input-trigger/src/client/controller.ts": {
+      "if (!state.open) return 'pass'": [
+        268
+      ],
+      "if (group === undefined || group.status !== 'ready') return 'consumed'": [
+        293,
+        302
+      ],
+      "if (state.highlight === null) return 'pass'": [
+        288,
+        298
+      ],
+      "this.pick(state.highlight.source, state.highlight.index)": [
+        294,
+        309
+      ]
+    },
+    "packages/client/ui-input-trigger/src/core/menu.ts": {
+      "const allReadyEmpty": [
+        78
+      ],
+      "if (allReadyEmpty(groups)) return closed(state)": [
+        118
+      ],
+      "if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)": [
+        126
+      ]
+    }
+  }
+}

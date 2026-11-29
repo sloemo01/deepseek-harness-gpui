@@ -1,0 +1,30 @@
+== access mentions in gpui main
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2219:    // The GPUI shell is the owner principal of its Host. Publish explicit access
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2222:    let workspace_access = workspaces
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2239:    let session_access = session_list
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2286:        workspace_access,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2287:        session_access,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2457:/// working directory (then catalog cwd) is the access boundary, exactly as the
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17439:            let access_card_top_margin = matches!(notice, ConnectionNoticeModel::Description);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17486:            let access = remote_connection::access_address_card(&connection_state, &link_state);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17487:            let mut access_card = div()
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17491:                .when(access_card_top_margin, |this| this.mt(px(12.0)))
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17509:                && let Some(error) = access.error
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17517:                access_card = access_card
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17530:                        "remote-connection-access-retry",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17546:            if let Some(displayed_url) = access.displayed_url.clone() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17550:                    !access.copy_disabled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17559:                access_card = access_card.child(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17582:            if access.show_credential_warning {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17583:                access_card = access_card.child(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17596:                        .when(access.http, |this| this.child(t("httpWarning"))),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17599:            section = section.child(access_card);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21556:            "options": [preset("read-only"), preset("workspace-write"), preset("danger-full-access"), preset("auto")],
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21557:            "defaultOptions": [preset("read-only"), preset("workspace-write"), preset("danger-full-access")],
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21566:                "preset.fullAccess" => Some("Full access".into()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21569:            "Full access"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21601:            preset: "danger-full-access".into(),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21608:                "ops": [{ "op": "set", "path": ["defaultPreset"], "value": "danger-full-access" }],
+== fileUploads/upload in gpui
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:200:        self.call("session/prompt", &request, signal).await
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:218:        self.call("session/cancel", &request, None).await

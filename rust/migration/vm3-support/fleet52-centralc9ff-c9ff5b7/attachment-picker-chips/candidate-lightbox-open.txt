@@ -1,0 +1,25 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-attachment/src/units/u146a/view.rs:313-336
+  313	    fn open(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+  314	        if self
+  315	            .items
+  316	            .iter()
+  317	            .any(|item| item.id == id && item.original.is_some())
+  318	        {
+  319	            self.return_focus = window.focused(cx);
+  320	            self.surface.open_preview(id);
+  321	            window.focus(&self.preview_focus);
+  322	            cx.notify();
+  323	        }
+  324	    }
+  325	
+  326	    fn restore_focus(&mut self, window: &mut Window) {
+  327	        if let Some(focus) = self.return_focus.take() {
+  328	            window.focus(&focus);
+  329	        }
+  330	    }
+  331	
+  332	    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+  333	        self.surface.close_preview();
+  334	        self.restore_focus(window);
+  335	        cx.notify();
+  336	    }

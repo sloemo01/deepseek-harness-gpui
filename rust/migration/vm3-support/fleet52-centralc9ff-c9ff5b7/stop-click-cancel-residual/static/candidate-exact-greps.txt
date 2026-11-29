@@ -1,0 +1,20 @@
+## git grep exact candidate: handle_session_status call sites
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/manager.rs:847:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:628:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:629:        self.manager.handle_session_status(session_id, running)
+
+## git grep exact candidate: api-session/status emission/consumer references
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/remotes/src/units/u010b/host.rs:445:            .find(|entry| entry.event == "api-session/status")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/remotes/src/units/u010b/remote_events.rs:74:    emit_session("api-session/status", SessionIdentity),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/remotes/src/units/u010b/remote_events.rs:147:            Self::ApiSessionStatus => "api-session/status",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:12:pub const API_SESSION_STATUS: &str = "api-session/status";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:20:    API_SESSION_STATUS,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-session-status/src/units/u145c/status.rs:88:    /// Remote `api-session/status` event. Running facts survive catalog rows so
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:258:    "event:api-session/status",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:186:            "event:api-session/status",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11472:      "name": "api-session/status",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11474:      "signature": "'api-session/status'(sessionId: SessionId, running: boolean): void",
+
+## git grep exact candidate: agent/status references in api/apps/client
+
+## git grep exact candidate: prompt_error consumers in rust/apps

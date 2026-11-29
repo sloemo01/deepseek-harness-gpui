@@ -1,0 +1,76 @@
+   496	/** How many code units of Session-log text one zip push carries (bounded encode memory). */
+   497	const PUSH_CHUNK_CODE_UNITS = 1 << 16
+   498	
+   499	/** How many bytes of media one zip push carries (bounded memory; images are already size-capped). */
+   500	const PUSH_CHUNK_BYTES = 1 << 16
+   501	
+   502	/** Byte capacity retained by the response stream before ZIP production waits for pull. */
+   503	const RESPONSE_HIGH_WATER_MARK_BYTES = 1 << 16
+   504	
+   505	/** One producer waiter released only when ReadableStream pull restores capacity. */
+   635	export function streamSessionLogZip(
+   636	  deps: SessionLogExportReady,
+   637	  rootContent: string,
+   638	  sessionId: SessionId,
+   639	  includeDescendants: boolean,
+   640	  compressionLevel: SessionLogCompressionLevel,
+   641	  signal: AbortSignal,
+   642	): ReadableStream<Uint8Array> {
+   643	  const consumerAbort = new AbortController()
+   644	  const producerSignal = AbortSignal.any([signal, consumerAbort.signal])
+   645	  let zip: Zip | undefined
+   646	  let zipTerminated = false
+   647	  const capacity = new ResponseCapacityGate()
+   648	  const terminateZip = (): void => {
+   649	    if (zip === undefined || zipTerminated) return
+   650	    zipTerminated = true
+   651	    zip.terminate()
+   652	  }
+   653	  return new ReadableStream<Uint8Array>({
+   654	    start(controller) {
+   655	      // fflate invokes the callback synchronously per compressed chunk, so a
+   656	      // single push can enqueue ahead of a slow consumer; the capacity gate
+   657	      // waits for pull between pushes once the byte queue is full, bounding
+   658	      // accumulation to the queue high-water mark plus one synchronous push.
+   659	      const archive = new Zip((error, data, final) => {
+   660	        /* v8 ignore next 3 -- fflate reports only internal zip failures, unreachable for valid inputs */
+   661	        if (error) {
+   662	          controller.error(error)
+   663	          return
+   664	        }
+   665	        /* v8 ignore next -- fflate may emit empty chunks; not controllable from tests */
+   666	        if (data.byteLength > 0) controller.enqueue(data)
+   667	        if (final) controller.close()
+   668	      })
+   669	      zip = archive
+   670	      void (async () => {
+   671	        try {
+   672	          for await (const entry of sessionLogZipEntries(deps, rootContent, sessionId, includeDescendants, producerSignal)) {
+   673	            const deflate = new ZipDeflate(entry.path, { level: compressionLevel })
+   674	            archive.add(deflate)
+   675	            if ('content' in entry) {
+   676	              await pushArtifactChunks(deflate, entry.content, controller, capacity, producerSignal)
+   677	            } else if ('data' in entry) {
+   678	              await pushBinaryChunks(deflate, entry.data, controller, capacity, producerSignal)
+   679	            } else {
+   680	              await pushStreamChunks(deflate, entry.chunks, controller, capacity, producerSignal)
+   681	            }
+   682	          }
+   683	          archive.end()
+   684	        } catch (error) {
+   685	          // A mid-stream failure (missing descendant, cancellation, read
+   686	          // error) must fail the download rather than ship a truncated archive.
+   687	          /* v8 ignore next -- typed backends reject with Error, and DOMException is one in Node */
+   688	          terminateZip()
+   689	          controller.error(error instanceof Error ? error : new Error(String(error)))
+   690	        }
+   691	      })()
+   692	    },
+   693	    pull() {
+   694	      capacity.pulled()
+   695	    },
+   696	    cancel(reason) {
+   697	      consumerAbort.abort(
+   698	        reason instanceof Error ? reason : new Error('session log export stream cancelled'),
+   699	      )
+   700	      terminateZip()

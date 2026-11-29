@@ -1,0 +1,594 @@
+# Exact candidate c9ff5b7565c004d124b2c523119c712b01256938 source excerpts
+## rust/crates/core/tools/src/units/u022a/js_mirror.rs:45-112 private workingDirectory service + cancellation dropped
+    45	impl ToolRegistryMirror {
+    46	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    47	        let launch_directory = std::env::current_dir()
+    48	            .expect("launch directory must resolve for the working-directory service")
+    49	            .to_string_lossy()
+    50	            .into_owned();
+    51	        let service_directory = launch_directory.clone();
+    52	        let working_directory = WorkingDirectoryService::new(
+    53	            Arc::new(HostFsFacade),
+    54	            WorkingDirectoryConfig {
+    55	                default_directory: Some(service_directory),
+    56	            },
+    57	            move || launch_directory,
+    58	            None,
+    59	        )
+    60	        .expect("absolute launch directory constructs the working-directory service");
+    61	        Arc::new(Self {
+    62	            registry,
+    63	            registrations: Arc::new(AtomicUsize::new(0)),
+    64	            working_directory,
+    65	        })
+    66	    }
+    67	
+    68	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    69	    pub fn mirrored_count(&self) -> usize {
+    70	        self.registrations.load(Ordering::Relaxed)
+    71	    }
+    72	}
+    73	
+    74	struct MirrorToolInvocationHost {
+    75	    working_directory: Arc<WorkingDirectoryService>,
+    76	    agent: Arc<dyn AgentFacade>,
+    77	}
+    78	
+    79	#[async_trait]
+    80	impl JsToolInvocationHost for MirrorToolInvocationHost {
+    81	    async fn invoke_service(
+    82	        &self,
+    83	        service: &str,
+    84	        method: &str,
+    85	        args: Value,
+    86	    ) -> Result<Value, String> {
+    87	        if service != "workingDirectory" {
+    88	            return Err(format!("unsupported native service projection {service}"));
+    89	        }
+    90	        match method {
+    91	            "ensure" => self
+    92	                .working_directory
+    93	                .ensure(self.agent.clone(), None)
+    94	                .await
+    95	                .map(Value::String)
+    96	                .map_err(|error| error.message),
+    97	            "set" => {
+    98	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+    99	                    return Err("workingDirectory.set requires a string path".to_owned());
+   100	                };
+   101	                self.working_directory
+   102	                    .set(self.agent.clone(), path, None)
+   103	                    .await
+   104	                    .map(Value::String)
+   105	                    .map_err(|error| error.message)
+   106	            }
+   107	            _ => Err(format!(
+   108	                "unsupported workingDirectory method projection {method}"
+   109	            )),
+   110	        }
+   111	    }
+   112	}
+## js_mirror.rs:270-286 captured JS registration mirrored with metadata/presenters/concurrency absent
+   270	            name: capture.name.clone(),
+   271	            description: capture.description.clone(),
+   272	            parameters: capture.parameters.clone(),
+   273	            defer_loading: capture.defer_loading,
+   274	            timeout_ms: capture.timeout_ms,
+   275	            output: ToolOutputDefinition {
+   276	                schema: capture.output_schema.clone(),
+   277	                render: Arc::new(render),
+   278	                presentation_meta: None,
+   279	            },
+   280	            execute: Arc::new(execute),
+   281	            project_content: None,
+   282	            finalize_content: None,
+   283	            is_concurrency_safe: None,
+   284	            present_call: None,
+   285	            present_result: None,
+   286	        };
+## rust/crates/boot/app-boot/src/units/u093a/inventory.rs:618-625 tool-fs-search remains legacy admission
+   618	    LegacyAdmission {
+   619	        name: "@deepseek-ai/dsh-tool-fs",
+   620	        reason: "first-party product compatibility admission pending native factory implementation",
+   621	    },
+   622	    LegacyAdmission {
+   623	        name: "@deepseek-ai/dsh-tool-fs-search",
+   624	        reason: "first-party product compatibility admission pending native factory implementation",
+   625	    },
+## rust/crates/boot/app-boot/src/units/u093a/mod.rs:216-227 factory registration surface
+   216	    let mut registry = registry.clone();
+   217	    register_presets(&mut registry, preset_mounter)?;
+   218	    register_persistence_backends(&mut registry);
+   219	    register_core_factories(&mut registry);
+   220	    jobs_factories::register_jobs_factories(&mut registry);
+   221	    register_host_factories(&mut registry);
+   222	    dsh_bundle_acp_app::units::u103a::register_acp_startup(&mut registry);
+   223	    dsh_bundle_headless::units::u103a::startup::register_headless_startup(&mut registry);
+   224	    dsh_bundle_headless::units::u103a::register_headless_runner(&mut registry);
+   225	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(&mut registry);
+   226	    dsh_bundle_web_app::units::u099c::register_web_startup(&mut registry);
+   227	    let event_plane = EventPlaneProvider::new(Arc::new(EventPlane::new()));
+## rust/apps/web/src/backend.rs:2166-2176 narrow browser legacy presence admits working-directory interop gap
+  2166	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2167	        // Native presence facts consumed by the worker's inject gate and
+  2168	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2169	        // by the real native services through the mirror. `workingDirectory`
+  2170	        // is a composition presence fact only; agent-less tool executions
+  2171	        // never consult it, and agent-ful working-directory resolution is a
+  2172	        // documented interop gap (see crate docs).
+  2173	        ctx.provide("tools", Arc::new(0_u8))?;
+  2174	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2175	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2176	        Ok(())
+## rust/apps/web/src/backend.rs:2200-2244 narrow browser activates legacy tooling composition
+  2200	/// Activate the oracle legacy-tooling composition against one native tool
+  2201	/// registry. Entries mount in order through the production
+  2202	/// `JsBridgePlugin` path, so every oracle activation semantic (config
+  2203	/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+  2204	/// the profile loader applies.
+  2205	async fn activate_legacy_tooling(
+  2206	    tooling: &LegacyToolingConfig,
+  2207	    registry: Arc<ToolRegistry>,
+  2208	    cwd: &str,
+  2209	) -> Result<LegacyToolingRuntime, String> {
+  2210	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+  2211	    let mirror =
+  2212	        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+  2213	    let mut runtime = dsh_cordis::Runtime::new();
+  2214	    let bridge = Arc::new(NodeJsBridge::default());
+  2215	    runtime
+  2216	        .mount(&JsBridgeProvider::new(bridge))
+  2217	        .await
+  2218	        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+  2219	    runtime
+  2220	        .mount(&LegacyToolsPresence)
+  2221	        .await
+  2222	        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+  2223	    runtime
+  2224	        .mount(&LegacyMirrorProvider { mirror })
+  2225	        .await
+  2226	        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+  2227	    let base_url = tooling.payload_root.display().to_string();
+  2228	    for entry in &tooling.entries {
+  2229	        let mut config = entry.config.clone();
+  2230	        if let Value::Object(map) = &mut config {
+  2231	            map.entry("cwd".to_owned())
+  2232	                .or_insert_with(|| Value::String(cwd.to_owned()));
+  2233	        }
+  2234	        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+  2235	            .with_base_url(base_url.clone())
+  2236	            .with_config(config);
+  2237	        runtime
+  2238	            .mount(&JsBridgePlugin::new(spec))
+  2239	            .await
+  2240	            .map_err(|error| {
+  2241	                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+  2242	            })?;
+  2243	    }
+  2244	    Ok(LegacyToolingRuntime {
+## rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:108-144 Unicode-aware pruning predicate
+   108	/// elements, never shell text; the search root follows `--`.
+   109	pub fn build_glob_command(input: &GlobInput) -> Vec<String> {
+   110	    let directories: Vec<&str> = input
+   111	        .pattern
+   112	        .split('/')
+   113	        .collect::<Vec<_>>()
+   114	        .split_at(input.pattern.split('/').count().saturating_sub(1))
+   115	        .0
+   116	        .to_vec();
+   117	    let mut pruning = Vec::new();
+   118	    if input.path.is_none()
+   119	        && !directories.is_empty()
+   120	        && directories.iter().all(|part| {
+   121	            !part.is_empty()
+   122	                && part
+   123	                    .chars()
+   124	                    .all(|ch| ch.is_alphanumeric() || matches!(ch, '_' | ' ' | '.' | '-'))
+   125	                && *part != "."
+   126	                && *part != ".."
+   127	                && !GLOB_VCS_EXCLUDES.contains(part)
+   128	        })
+   129	    {
+   130	        let mut unique = Vec::new();
+   131	        for part in &directories {
+   132	            if !unique.contains(part) {
+   133	                unique.push(*part);
+   134	            }
+   135	        }
+   136	        let directory_glob = format!("--glob={{{}}}/", unique.join(","));
+   137	        if directory_glob.len() + "--glob=!**".len() + 2 <= 8 * 1024 {
+   138	            pruning.push("--glob=!**".into());
+   139	            pruning.push(directory_glob);
+   140	        }
+   141	    }
+   142	    let mut parts = vec!["--files".into()];
+   143	    parts.extend(pruning);
+   144	    parts.push(format!("--glob={}", input.pattern));
+## u110a/mod.rs:204-242 round-robin sample returned interleaved
+   204	pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+   205	    let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();
+   206	    let mut order = Vec::new();
+   207	    for path in paths {
+   208	        let key = top_level_segment(&relative_to_search_root(path, root));
+   209	        if !groups.contains_key(&key) {
+   210	            order.push(key.clone());
+   211	        }
+   212	        groups.entry(key).or_default().push(path.clone());
+   213	    }
+   214	    let mut indices: BTreeMap<String, usize> = BTreeMap::new();
+   215	    let mut taken: Vec<(String, String)> = Vec::new();
+   216	    while taken.len() < max_items {
+   217	        let mut progressed = false;
+   218	        for key in &order {
+   219	            if taken.len() >= max_items {
+   220	                break;
+   221	            }
+   222	            let index = indices.get(key).copied().unwrap_or(0);
+   223	            if let Some(path) = groups[key].get(index) {
+   224	                taken.push((key.clone(), path.clone()));
+   225	                indices.insert(key.clone(), index + 1);
+   226	                progressed = true;
+   227	            }
+   228	        }
+   229	        if !progressed {
+   230	            break;
+   231	        }
+   232	    }
+   233	    let shown = taken
+   234	        .iter()
+   235	        .map(|(key, _)| key)
+   236	        .collect::<std::collections::BTreeSet<_>>()
+   237	        .len();
+   238	    GlobSample {
+   239	        items: taken.into_iter().map(|(_, path)| path).collect(),
+   240	        shown,
+   241	        total: groups.len(),
+   242	    }
+## u110a/mod.rs:374-430 JSON parser objectness/u64 behavior
+   374	    pub line_number: usize,
+   375	    pub line: String,
+   376	}
+   377	
+   378	fn malformed_record(detail: &str) -> SearchError {
+   379	    SearchError::new(
+   380	        "SEARCH_FAILED",
+   381	        format!("grep received malformed ripgrep --json output ({detail})"),
+   382	    )
+   383	}
+   384	
+   385	fn parse_record(line: &str) -> SearchResult<Option<GrepMatch>> {
+   386	    let parsed: serde_json::Value =
+   387	        serde_json::from_str(line).map_err(|_| malformed_record("a line is not JSON"))?;
+   388	    if parsed.get("type").and_then(|value| value.as_str()) != Some("match") {
+   389	        return Ok(None);
+   390	    }
+   391	    let data = parsed
+   392	        .get("data")
+   393	        .filter(|value| value.is_object())
+   394	        .ok_or_else(|| malformed_record("a match record has no data"))?;
+   395	    let path = data
+   396	        .get("path")
+   397	        .and_then(|value| value.get("text"))
+   398	        .and_then(|value| value.as_str())
+   399	        .ok_or_else(|| malformed_record("a match record has no path text"))?;
+   400	    let line_number =
+   401	        data.get("line_number")
+   402	            .and_then(|value| value.as_u64())
+   403	            .ok_or_else(|| malformed_record("a match record has no line number"))? as usize;
+   404	    let lines = data
+   405	        .get("lines")
+   406	        .filter(|value| value.is_object())
+   407	        .ok_or_else(|| malformed_record("a match record has no line content"))?;
+   408	    if let Some(text) = lines.get("text").and_then(|value| value.as_str()) {
+   409	        return Ok(Some(GrepMatch {
+   410	            path: path.into(),
+   411	            line_number,
+   412	            line: text
+   413	                .strip_suffix("\r\n")
+   414	                .or_else(|| text.strip_suffix('\n'))
+   415	                .unwrap_or(text)
+   416	                .into(),
+   417	        }));
+   418	    }
+   419	    if lines
+   420	        .get("bytes")
+   421	        .and_then(|value| value.as_str())
+   422	        .is_some()
+   423	    {
+   424	        return Ok(Some(GrepMatch {
+   425	            path: path.into(),
+   426	            line_number,
+   427	            line: "(line is not valid UTF-8)".into(),
+   428	        }));
+   429	    }
+   430	    Err(malformed_record(
+## u110a/mod.rs:597-655 blocking host-rg process execution
+   597	}
+   598	
+   599	/// Run ripgrep without a shell. `--no-config` prevents host configuration from
+   600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+   601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+   602	pub fn run_ripgrep(
+   603	    tool: &str,
+   604	    argv: &[String],
+   605	    workdir: &Path,
+   606	    caps: SearchCaps,
+   607	) -> SearchResult<RipgrepRun> {
+   608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+   609	    let output = Command::new(program)
+   610	        .arg("--no-config")
+   611	        .args(argv)
+   612	        .current_dir(workdir)
+   613	        .stdin(Stdio::null())
+   614	        .stdout(Stdio::piped())
+   615	        .stderr(Stdio::piped())
+   616	        .output()
+   617	        .map_err(|error| {
+   618	            SearchError::new(
+   619	                "SEARCH_FAILED",
+   620	                format!(
+   621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+   622	                ),
+   623	            )
+   624	        })?;
+   625	    if output.stdout.len() > caps.raw_output_max_bytes {
+   626	        return Err(SearchError::new(
+   627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+   628	            format!(
+   629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+   630	                output.stdout.len(),
+   631	                caps.raw_output_max_bytes
+   632	            ),
+   633	        ));
+   634	    }
+   635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+   636	    let code = output.status.code();
+   637	    if code.is_none() {
+   638	        return Err(SearchError::new(
+   639	            "SEARCH_FAILED",
+   640	            format!("{tool} search command was killed by signal (unknown)"),
+   641	        ));
+   642	    }
+   643	    let code = code.unwrap();
+   644	    if code != 0 && code != 1 {
+   645	        return Err(classify_run_failure(tool, code, &stderr));
+   646	    }
+   647	    Ok(RipgrepRun {
+   648	        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+   649	        no_matches: code == 1,
+   650	        workdir: workdir.to_path_buf(),
+   651	    })
+   652	}
+   653	
+   654	#[derive(Debug, Clone, PartialEq, Eq)]
+   655	pub struct GlobValue {
+## rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912 search card renderer
+   769	/// Render a grep/glob result card and its capped-search recovery footer.
+   770	pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+   771	    let p = cx.theme().palette;
+   772	    let mut root = div().flex().flex_col();
+   773	    let mut card = div()
+   774	        .flex()
+   775	        .flex_col()
+   776	        .m(px(4.0))
+   777	        .ml(px(4.0))
+   778	        .border(px(0.5))
+   779	        .border_color(p.alias_border_l1)
+   780	        .rounded(px(radius::LG))
+   781	        .bg(p.alias_markdown_code_block)
+   782	        .overflow_hidden();
+   783	    match &model.card {
+   784	        SearchCardProps::Matches {
+   785	            files,
+   786	            truncated,
+   787	            total,
+   788	        } => {
+   789	            let mut body = div()
+   790	                .flex()
+   791	                .flex_col()
+   792	                .p(px(8.0))
+   793	                .max_h(px(260.0))
+   794	                .overflow_hidden();
+   795	            if files.is_empty() {
+   796	                body = body.child(label_text(
+   797	                    tr(t, "search.noResults"),
+   798	                    p.alias_label_tertiary,
+   799	                    12.0,
+   800	                ));
+   801	            }
+   802	            for file in files {
+   803	                body = body.child(
+   804	                    div()
+   805	                        .mt(px(4.0))
+   806	                        .text_size(px(12.0))
+   807	                        .font_weight(FontWeight::MEDIUM)
+   808	                        .text_color(p.alias_label_caption)
+   809	                        .child(SharedString::from(file.path.clone())),
+   810	                );
+   811	                for found in &file.matches {
+   812	                    body = body.child(
+   813	                        div()
+   814	                            .flex()
+   815	                            .gap(px(8.0))
+   816	                            .child(
+   817	                                div()
+   818	                                    .w(px(42.0))
+   819	                                    .text_right()
+   820	                                    .text_size(px(11.0))
+   821	                                    .font_family("monospace")
+   822	                                    .text_color(p.alias_label_caption)
+   823	                                    .child(SharedString::from(found.line_number.to_string())),
+   824	                            )
+   825	                            .child(
+   826	                                div()
+   827	                                    .flex_1()
+   828	                                    .text_size(px(12.0))
+   829	                                    .line_height(px(18.0))
+   830	                                    .font_family("monospace")
+   831	                                    .text_color(p.alias_label_secondary)
+   832	                                    .child(SharedString::from(found.line.clone())),
+   833	                            ),
+   834	                    );
+   835	                }
+   836	            }
+   837	            if *truncated {
+   838	                body = body.child(label_text(
+   839	                    trp(
+   840	                        t,
+   841	                        "search.matches.truncated",
+   842	                        &[
+   843	                            ("shown", files.len().to_string()),
+   844	                            ("total", total.to_string()),
+   845	                            ("files", files.len().to_string()),
+   846	                        ],
+   847	                    ),
+   848	                    p.alias_label_tertiary,
+   849	                    11.0,
+   850	                ));
+   851	            }
+   852	            card = card.child(body);
+   853	        }
+   854	        SearchCardProps::Paths {
+   855	            paths,
+   856	            truncated,
+   857	            total,
+   858	        } => {
+   859	            let mut body = div()
+   860	                .flex()
+   861	                .flex_col()
+   862	                .p(px(8.0))
+   863	                .max_h(px(260.0))
+   864	                .overflow_hidden();
+   865	            if paths.is_empty() {
+   866	                body = body.child(label_text(
+   867	                    tr(t, "search.noResults"),
+   868	                    p.alias_label_tertiary,
+   869	                    12.0,
+   870	                ));
+   871	            }
+   872	            for path in paths {
+   873	                body = body.child(
+   874	                    div()
+   875	                        .text_size(px(12.0))
+   876	                        .line_height(px(18.0))
+   877	                        .font_family("monospace")
+   878	                        .text_color(p.alias_label_secondary)
+   879	                        .child(SharedString::from(path.clone())),
+   880	                );
+   881	            }
+   882	            if *truncated {
+   883	                body = body.child(label_text(
+   884	                    trp(
+   885	                        t,
+   886	                        "search.paths.truncated",
+   887	                        &[
+   888	                            ("shown", paths.len().to_string()),
+   889	                            ("total", total.to_string()),
+   890	                        ],
+   891	                    ),
+   892	                    p.alias_label_tertiary,
+   893	                    11.0,
+   894	                ));
+   895	            }
+   896	            card = card.child(body);
+   897	        }
+   898	    }
+   899	    root = root.child(card);
+   900	    if let Some(recovery) = &model.recovery {
+   901	        root = root.child(
+   902	            div()
+   903	                .m(px(4.0))
+   904	                .ml(px(4.0))
+   905	                .text_size(px(12.0))
+   906	                .line_height(px(18.0))
+   907	                .text_color(p.alias_label_tertiary)
+   908	                .child(SharedString::from(recovery.clone())),
+   909	        );
+   910	    }
+   911	    root
+   912	}
+## rust/crates/client/ui-tool/src/units/u127a/cards.rs:460-509 metadata narrowing
+   460	/// Derive a settled root grep/glob card from persisted metadata.
+   461	pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+   462	    if block.parent_call_id().is_some() {
+   463	        return None;
+   464	    }
+   465	    let result = block.result()?;
+   466	    if result.is_error {
+   467	        return None;
+   468	    }
+   469	    let tool = valid_search_call(block)?;
+   470	    let meta = result.meta.as_ref()?.as_object()?;
+   471	    let truncated = meta.get("truncated")?.as_bool()?;
+   472	    let total = meta.get("total")?.as_u64()? as usize;
+   473	    let recovery = if truncated {
+   474	        flatten_content(&result.content)
+   475	    } else {
+   476	        None
+   477	    };
+   478	    if tool == "grep" {
+   479	        if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+   480	            return None;
+   481	        }
+   482	        let files = search_files(meta.get("files")?)?;
+   483	        return Some(SearchCardModel {
+   484	            recovery,
+   485	            card: SearchCardProps::Matches {
+   486	                files,
+   487	                truncated,
+   488	                total,
+   489	            },
+   490	        });
+   491	    }
+   492	    if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+   493	        return None;
+   494	    }
+   495	    let paths = meta
+   496	        .get("paths")?
+   497	        .as_array()?
+   498	        .iter()
+   499	        .map(|path| path.as_str().map(ToOwned::to_owned))
+   500	        .collect::<Option<Vec<_>>>()?;
+   501	    Some(SearchCardModel {
+   502	        recovery,
+   503	        card: SearchCardProps::Paths {
+   504	            paths,
+   505	            truncated,
+   506	            total,
+   507	        },
+   508	    })
+   509	}
+## rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919 presentationMeta projection point
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+## rust/crates/core/tools/src/units/u022b/batch.rs:497-517 tool/result root data.meta wire append
+   497	            let mut data = json!({
+   498	                "turn": log.turn,
+   499	                "step": log.step,
+   500	                "message": message,
+   501	            });
+   502	            if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
+   503	                data["error"] = json!(info);
+   504	            }
+   505	            if let Some(meta) = &result.meta {
+   506	                data["meta"] = meta.clone();
+   507	            }
+   508	            agent
+   509	                .append_surface_event(
+   510	                    "tool/result",
+   511	                    data,
+   512	                    json!("append"),
+   513	                    Some(json!([call_seq.ok_or_else(|| {
+   514	                        anyhow::anyhow!("tool batch result logging requires a tool/call seq")
+   515	                    })?])),
+   516	                )
+   517	                .map_err(|error| anyhow::anyhow!(error.to_string()))?;

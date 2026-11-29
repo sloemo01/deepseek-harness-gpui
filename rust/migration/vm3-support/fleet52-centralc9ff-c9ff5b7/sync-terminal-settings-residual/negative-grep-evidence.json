@@ -1,0 +1,49 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "checks": [
+    {
+      "label": "no gpui waterfall/downlink/result integration",
+      "pattern": "waterfall|RemoteEventDownlink|events/result|parse_remote_event_downlink",
+      "paths": [
+        "rust/apps/dsh-gpui/src"
+      ],
+      "exit": 1,
+      "matches": "",
+      "stderr": ""
+    },
+    {
+      "label": "failed callback references in native remote/session stream",
+      "pattern": "self\\.failed|\\(self\\.failed\\)|failed\\.clone\\(\\)|StreamFailureListener",
+      "paths": [
+        "rust/apps/dsh-gpui/src/remote.rs",
+        "rust/crates/api/session-controller/src/units/u003/session.rs"
+      ],
+      "exit": 0,
+      "matches": "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:14:    JournalListener, SessionPageOptions, SessionPrependOptions, StreamFailureListener,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:687:    failed: StreamFailureListener,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:698:        failed: StreamFailureListener,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:953:        failed: StreamFailureListener,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/session.rs:14:    SessionRemotes, StreamFailureListener, SubagentPromptRequest,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/session.rs:696:        let failed: StreamFailureListener = Arc::new(move |error| {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/session.rs:1925:            _failed: StreamFailureListener,\n",
+      "stderr": ""
+    },
+    {
+      "label": "assistant revision validation terms",
+      "pattern": "assistantRevision|revision !=|revision !==|skipped revision|assistant_stream.*revision",
+      "paths": [
+        "rust/apps/dsh-gpui/src/remote.rs",
+        "rust/crates/api/session-controller/src/units/u003"
+      ],
+      "exit": 1,
+      "matches": "",
+      "stderr": ""
+    },
+    {
+      "label": "selectModel and catalog key lines",
+      "pattern": "reasoningEffort|llm/models-updated|connection/reset|request_model_catalog",
+      "paths": [
+        "rust/apps/dsh-gpui/src/main.rs",
+        "rust/apps/dsh-gpui/src/models_host.rs",
+        "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs"
+      ],
+      "exit": 0,
+      "matches": "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3345:                            \"event\": \"connection/reset\",\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6097:            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6996:    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7053:                        \"reasoningEffort\": selection.reasoning_effort,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7261:                        | \"llm/models-updated\"\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7294:                } else if name == \"connection/reset\" {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:295:                        // A ready event is the native connection/reset boundary: the Host\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:402:            .get(\"reasoningEffort\")\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:464:        .and_then(|defaults| defaults.get(\"reasoningEffort\"))\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:471:            .get(\"reasoningEffort\")\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:653:/// Decode one wire-facing selection object. `reasoningEffort` is optional and\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:660:            .get(\"reasoningEffort\")\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2114:/// with the row's optional effort. `None` omits `reasoningEffort` on the wire.\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2919:                \"reasoningEffort\": \"high\",\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2953:                \"reasoningEffort\": \"high\",\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2970:                        \"reasoningEffort\": \"high\"\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2986:                    \"reasoningEffort\": \"high\"\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2991:                    \"reasoningEffort\": \"high\"\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3005:                \"reasoningEffort\": \"high\",\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3043:                        \"reasoningEffort\": \"high\"\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3045:                    \"adapterDefaults\": { \"reasoningEffort\": true }\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:3072:            &dsh_prelude::serde_json::json!({\"lastUsed\": null, \"next\": {\"provider\":\"p\", \"model\":\"m\", \"reasoningEffort\":null}})\n",
+      "stderr": ""
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+   273	fn sidebar_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+   274	    const MINUTE: u64 = 60_000;
+   275	    const HOUR: u64 = 3_600_000;
+   276	    const DAY: u64 = 86_400_000;
+   277	    let diff = now.saturating_sub(updated_at);
+   278	    if diff < MINUTE {
+   279	        return copy.t("time.now");
+   280	    }
+   281	    let (key, n) = if diff < HOUR {
+   282	        ("time.minutes", diff / MINUTE)
+   283	    } else if diff < DAY {
+   284	        ("time.hours", diff / HOUR)
+   285	    } else if diff < 30 * DAY {
+   286	        ("time.days", diff / DAY)
+   287	    } else if diff < 365 * DAY {
+   288	        ("time.months", diff / (30 * DAY))
+   289	    } else {
+   290	        ("time.years", diff / (365 * DAY))
+   291	    };
+   292	    let n_text = n.to_string();
+   293	    copy.t_with(key, &[("n", n_text.as_str())])
+   294	}
+   295	
+   296	fn sidebar_hover_time_label(updated_at: u64, now: u64, copy: WorkspaceCopy) -> SharedString {
+   297	    const MINUTE: u64 = 60_000;
+   298	    if now.saturating_sub(updated_at) < MINUTE {
+   299	        copy.t("time.now")
+   300	    } else {
+   301	        let value = sidebar_time_label(updated_at, now, copy);
+   302	        copy.t_with("time.ago", &[("t", value.as_ref())])
+   303	    }
+   304	}
+   305	
+   306	#[derive(Clone, Debug)]
+   307	struct SidebarSessionStatus {
+   308	    activity: SessionActivityKind,
+   309	    label: String,
+   310	    trailing_label: Option<String>,
+   311	}
+   312	
+   313	fn sidebar_session_statuses(node: &SessionNode, copy: WorkspaceCopy) -> Vec<SidebarSessionStatus> {
+   314	    use crate::units::u163a::model::PendingInteractionKind as Pending;
+   315	    let mut out = Vec::new();
+   316	    let subagents = (node.running_subagent_count > 0).then(|| {
+   317	        let key = if node.running_subagent_count == 1 {
+   318	            "status.subagentsRunning.one"
+   319	        } else {
+   320	            "status.subagentsRunning.other"
+   321	        };
+   322	        let n = node.running_subagent_count.to_string();
+   323	        SidebarSessionStatus {
+   324	            activity: SessionActivityKind::Running,
+   325	            label: copy.t_with(key, &[("n", n.as_str())]).to_string(),
+   326	            trailing_label: None,
+   327	        }
+   328	    });
+   329	    let unread = node.completed.then(|| SidebarSessionStatus {
+   330	        activity: if node.failed {
+   331	            SessionActivityKind::Failed
+   332	        } else {
+   333	            SessionActivityKind::Unread
+   334	        },
+   335	        label: copy
+   336	            .t(if node.failed {
+   337	                "status.failed"
+   338	            } else {
+   339	                "status.unread"
+   340	            })
+   341	            .to_string(),
+   342	        trailing_label: None,
+   343	    });
+   344	    if let Some(pending) = node.pending_interaction {
+   345	        let (label_key, trailing_key) = match pending {
+   346	            Pending::Approval => ("status.waitingApproval", "status.compact.approval"),
+   347	            Pending::PlanReview => ("status.planReview", "status.compact.planReview"),
+   348	            Pending::Question => ("status.waitingAnswer", "status.compact.answer"),
+   349	        };
+   350	        out.push(SidebarSessionStatus {
+   351	            activity: SessionActivityKind::Waiting,
+   352	            label: copy.t(label_key).to_string(),
+   353	            trailing_label: Some(copy.t(trailing_key).to_string()),
+   354	        });
+   355	    } else if node.running {
+   356	        out.push(SidebarSessionStatus {
+   357	            activity: SessionActivityKind::Running,
+   358	            label: copy.t("status.running").to_string(),
+   359	            trailing_label: None,
+   360	        });
+   361	    } else if let Some(subagents) = subagents.clone() {
+   362	        out.push(subagents);
+   363	    }
+   364	    if node.running || node.pending_interaction.is_some() {
+   365	        if let Some(subagents) = subagents {
+   366	            if out.len() == 1 {
+   367	                out.push(subagents);
+   368	            }
+   369	        }
+   370	    }
+   371	    if let Some(unread) = unread {
+   372	        out.push(unread);
+   373	    }
+   374	    if out.is_empty() {
+   375	        out.push(SidebarSessionStatus {
+   376	            activity: SessionActivityKind::Idle,
+   377	            label: copy.t("status.idle").to_string(),
+   378	            trailing_label: None,
+   379	        });
+   380	    }
+   381	    out
+
+  2980	fn activity_of(node: &SessionNode) -> SessionActivityKind {
+  2981	    if node.pending_interaction.is_some() {
+  2982	        SessionActivityKind::Waiting
+  2983	    } else if node.running || node.running_subagent_count > 0 {
+  2984	        SessionActivityKind::Running
+  2985	    } else if node.completed {
+  2986	        if node.failed {
+  2987	            SessionActivityKind::Failed
+  2988	        } else {
+  2989	            SessionActivityKind::Unread
+  2990	        }
+  2991	    } else {
+  2992	        SessionActivityKind::Idle
+  2993	    }
+  2994	}
+  2995	
+  2996	#[derive(Clone, Copy, Debug, PartialEq)]
+  2997	enum SessionActivityKind {
+  2998	    Idle,
+  2999	    Running,
+  3000	    Waiting,
+  3001	    Unread,
+  3002	    Failed,
+  3003	}
+  3004	
+  3005	fn activity_marker(activity: SessionActivityKind, cx: &App) -> Option<AnyElement> {
+  3006	    let p = cx.theme().palette;
+  3007	    let color = match activity {
+  3008	        SessionActivityKind::Idle => return None,
+  3009	        SessionActivityKind::Running => {
+  3010	            use dsh_ui_prelude::gpui::{Animation, Transformation, radians, svg};
+  3011	            use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
+  3012	            use std::f32::consts::TAU;
+  3013	            return Some(
+  3014	                svg()
+  3015	                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
+  3016	                    .size(px(10.0))
+  3017	                    .text_color(p.alias_label_tertiary)
+  3018	                    .with_animation(
+  3019	                        "session-running",
+  3020	                        Animation::new(Duration::from_millis(1500)).repeat(),
+  3021	                        |glyph, progress| {
+  3022	                            glyph.with_transformation(Transformation::rotate(radians(
+  3023	                                progress * TAU,
+  3024	                            )))
+  3025	                        },
+  3026	                    )
+  3027	                    .into_any_element(),
+  3028	            );
+  3029	        }
+  3030	        SessionActivityKind::Waiting => p.alias_state_warn_primary,
+  3031	        SessionActivityKind::Unread => p.alias_state_success_primary,
+  3032	        SessionActivityKind::Failed => p.alias_state_error_primary,
+  3033	    };
+  3034	    Some(
+  3035	        div()
+  3036	            .size(px(6.0))
+  3037	            .rounded_full()
+  3038	            .bg(color)
+  3039	            .into_any_element(),
+  3040	    )
+  3041	}

@@ -1,0 +1,62 @@
+   173	async function sessionLogExportResponse(
+   174	  ctx: Context,
+   175	  request: Request,
+   176	  compressionLevel: SessionLogCompressionLevel,
+   177	): Promise<Response> {
+   178	  const url = new URL(request.url)
+   179	  const query = Object.fromEntries(url.searchParams)
+   180	  const sessionIdValue = query['sessionId']
+   181	  const descendantsValue = query['includeDescendants']
+   182	  if (sessionIdValue === undefined || sessionIdValue.length === 0
+   183	    || (descendantsValue !== undefined && descendantsValue !== 'true' && descendantsValue !== 'false')) {
+   184	    return new Response('missing or invalid sessionId query parameter', { status: 400 })
+   185	  }
+   186	  const sessionId = brandString<SessionId>(sessionIdValue)
+   187	  const deps = sessionLogExportDeps(ctx)
+   188	  if (deps.sessionQuery === undefined
+   189	    || deps.sessionPersistence === undefined
+   190	    || deps.attachments === undefined) {
+   191	    return new Response(
+   192	      'session log export is unavailable: missing session-query, session-persistence, or attachments service',
+   193	      { status: 500 },
+   194	    )
+   195	  }
+   196	  const ready: SessionLogExportReady = {
+   197	    sessionQuery: deps.sessionQuery,
+   198	    sessionPersistence: deps.sessionPersistence,
+   199	    attachments: deps.attachments,
+   200	    sessions: deps.sessions,
+   201	  }
+   202	  let rootContent: string | undefined
+   203	  try {
+   204	    await flushLiveSessionLog(deps, sessionId, request.signal)
+   205	    rootContent = await readSessionLogText(deps.sessionPersistence, sessionId, request.signal)
+   206	    request.signal.throwIfAborted()
+   207	  } catch {
+   208	    request.signal.throwIfAborted()
+   209	    // Root preparation failure (flush, open, or read): answer 500 without
+   210	    // echoing the error, which may carry absolute host paths into the
+   211	    // browser error bar.
+   212	    return new Response('session log export failed to read the stored log', { status: 500 })
+   213	  }
+   214	  if (rootContent === undefined) {
+   215	    return new Response('session not found', { status: 404 })
+   216	  }
+   217	  const response = new Response(
+   218	    streamSessionLogZip(
+   219	      ready,
+   220	      rootContent,
+   221	      sessionId,
+   222	      descendantsValue === 'true',
+   223	      compressionLevel,
+   224	      request.signal,
+   225	    ),
+   226	    {
+   227	      headers: {
+   228	        'content-type': 'application/zip',
+   229	        'content-disposition': `attachment; filename="${sessionLogZipFilename(sessionId)}"`,
+   230	      },
+   231	    },
+   232	  )
+   233	  return response
+   234	}

@@ -1,0 +1,15 @@
+2026-11-29T10:03:19Z locked attempt=1 owner=lane=workspace-ownership-race;pid=30882;acquired=2026-11-29T10:03:18Z;
+2026-11-29T10:04:26Z locked attempt=601 owner=lane=memory-payload-node-attribution;pid=34099;acquired=2026-11-29T10:04:17Z;
+2026-11-29T10:05:32Z locked attempt=1201 owner=lane=memory-payload-node-attribution;pid=34099;acquired=2026-11-29T10:04:17Z;
+2026-11-29T10:06:37Z locked attempt=1801 owner=lane=stop-click-cancel-residual;pid=68807;acquired_at=2026-11-29T10:06:24.377048Z;
+2026-11-29T10:07:43Z locked attempt=2401 owner=lane=memory-base-light;pid=61369;acquired=2026-11-29T10:06:44Z;
+2026-11-29T10:08:48Z locked attempt=3001 owner=lane=memory-base-light;pid=61369;acquired=2026-11-29T10:06:44Z;
+2026-11-29T10:09:53Z locked attempt=3601 owner=lane=stop-click-cancel-residual;pid=90636;acquired_at=2026-11-29T10:09:28.987786Z;
+2026-11-29T10:10:58Z locked attempt=4201 owner=lane=double-escape-cancel-residual;pid=33269;acquired=2026-11-29T10:10:49.584358Z;
+2026-11-29T10:12:03Z locked attempt=4801 owner=lane=right-sidebar-panels-residual;pid=39272;acquired=2026-11-29T10:11:28.100166Z;
+2026-11-29T10:13:09Z locked attempt=5401 owner=lane=stop-click-cancel-residual;pid=56916;acquired_at=2026-11-29T10:13:04.676758Z;
+2026-11-29T10:14:14Z locked attempt=6001 owner=lane=double-escape-cancel-residual;pid=64749;acquired=2026-11-29T10:14:12.759272Z;
+2026-11-29T10:15:20Z locked attempt=6601 owner=lane=slash-enter-execution-residual;pid=63943;acquired=2026-11-29T10:15:07.209770Z;
+2026-11-29T10:16:09Z acquired pid=51392
+2026-11-29T10:16:26Z validate_exit=2
+2026-11-29T10:16:26Z released

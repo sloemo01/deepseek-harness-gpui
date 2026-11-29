@@ -1,0 +1,16 @@
+## object existence
+94dca89161d346718661593dcac0d0b06be36273 commit
+31fa71b4669701467269b310d760e99e69779a77 commit
+a70f8725f89a66a9ba425bb05e98adaf4003fe28 commit
+95f4830e7a686e3877023d3e25579d64674e42f2 commit
+2af33fae601a4cfcadca2582fa313f4737286564 commit
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 commit
+c9ff5b7565c004d124b2c523119c712b01256938 commit
+## diff stat 43a8b500..c9ff5b75 focused files
+## focused diff prompt/cancel/error/toast lines 43a8b500..c9ff5b75
+## blob sha256 focused files at c9ff
+rust/apps/dsh-gpui/src/main.rs 4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31
+rust/crates/api/session-controller/src/units/u003/session.rs 1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6
+rust/crates/api/session-controller/src/units/u003/wire.rs 06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f
+rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs 892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf

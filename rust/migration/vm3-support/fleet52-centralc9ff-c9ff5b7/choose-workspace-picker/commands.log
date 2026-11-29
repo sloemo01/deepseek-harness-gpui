@@ -1,0 +1,14 @@
+# Exact principal commands used by lane choose-workspace-picker (timestamps UTC in generated JSON/logs)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/choose-workspace-picker
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t c9ff5b7565c004d124b2c523119c712b01256938 && git show -s --format='%H%n%cI%n%s' c9ff5b7565c004d124b2c523119c712b01256938
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:<path>   # exact-source extraction for every Rust excerpt; no mutable checkout source was used
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD   # oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n <patterns> c9ff5b7565c004d124b2c523119c712b01256938 -- rust   # integration/reference proof recorded in static-grep-evidence.txt
+diff -u /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-rows-icons-visual/rust-u163a-view.rs <(git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u163a/view.rs)
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/choose-workspace-picker/compare-search.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/choose-workspace-picker/runtime_validate.py
+
+# runtime completion
+python3 runtime_validate.py  # pass1 harness ctypes failure; pass2 seeded-session; pass3 sessionless final, serialized under /tmp/dsh52-runtime-lock

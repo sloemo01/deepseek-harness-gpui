@@ -1,0 +1,30 @@
+{"action": "ui_lock_acquired", "utc": "2026-11-29T10:10:06.707917Z", "wait_seconds": 146.365}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "pid": 25370, "utc": "2026-11-29T10:10:06.712588Z"}
+{"action": "gui", "args": ["activate", "25370"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:14.820779Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:14.904716Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:15.301791Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:15.894172Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:16.284741Z"}
+{"action": "gui", "args": ["metrics", "25370"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:28.939693Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T10:10:28.939851Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:29.080316Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:29.626960Z"}
+{"action": "screenshot", "bytes": 71748, "file": "screenshots/01-session-before-guide.png", "sha256": "2ec48ba24f476911fc20500ff32eef1e891df7bf55ee82953235d886c28da46d", "utc": "2026-11-29T10:10:36.869344Z", "window_id": "1280"}
+{"action": "gui", "args": ["key", "38", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:36.957454Z"}
+{"action": "screenshot", "bytes": 71748, "file": "screenshots/02-start-guide.png", "sha256": "2ec48ba24f476911fc20500ff32eef1e891df7bf55ee82953235d886c28da46d", "utc": "2026-11-29T10:10:38.813044Z", "window_id": "1280"}
+{"action": "gui", "args": ["metrics", "25370"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:38.934498Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T10:10:38.934637Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "1274", "618"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:39.071974Z"}
+{"action": "screenshot", "bytes": 76620, "file": "screenshots/03-shell-menu.png", "sha256": "f1063be8fd93e4bbfc1b79ddfe06b94eff22fd18b3683bcc04b243e5945fe463", "utc": "2026-11-29T10:10:40.514193Z", "window_id": "1280"}
+{"action": "gui", "args": ["key", "50", "control down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:40.595886Z"}
+{"action": "screenshot", "bytes": 76620, "file": "screenshots/04-terminal-after-owner-wait.png", "sha256": "f1063be8fd93e4bbfc1b79ddfe06b94eff22fd18b3683bcc04b243e5945fe463", "utc": "2026-11-29T10:10:45.864340Z", "window_id": "1280"}
+{"action": "gui", "args": ["metrics", "25370"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:46.009282Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T10:10:46.009384Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "1140", "285"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:46.151896Z"}
+{"action": "type", "text": "echo RSP52_SHELL_OK", "utc": "2026-11-29T10:10:46.354142Z"}
+{"action": "gui", "args": ["type", "echo RSP52_SHELL_OK"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:46.453831Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:46.547539Z"}
+{"action": "screenshot", "bytes": 73802, "file": "screenshots/05-shell-prompt-echo.png", "sha256": "0e99698f2388962c0e71370b2d1887b5a70f522f0cc10f2dd75f1909e49d75a6", "utc": "2026-11-29T10:10:48.195076Z", "window_id": "1280"}
+{"action": "gui", "args": ["activate", "25370"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:48.288857Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:10:48.376373Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T10:10:49.583793Z"}

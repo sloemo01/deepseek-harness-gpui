@@ -1,0 +1,45 @@
+rust:rust/crates/cordis/src/js_bridge/mod.rs:1472-1515
+  1472	        // 7. Mirror captured native-service registrations. In the oracle the
+  1473	        //    registration commits inside `apply` itself, so a mirror failure
+  1474	        //    must fail the activation and roll the JS side back through the
+  1475	        //    effect installed above. When no mirror is mounted the captures
+  1476	        //    stay inside the worker and tools remain unreachable natively;
+  1477	        //    that composition gap is loud in boot diagnostics rather than here.
+  1478	        if !activation.tool_captures.is_empty()
+  1479	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1480	        {
+  1481	            for capture in &activation.tool_captures {
+  1482	                let dispose = mirror
+  1483	                    .0
+  1484	                    .mirror_tool(capture, facade.bridge().clone())
+  1485	                    .map_err(anyhow::Error::msg)?;
+  1486	                ctx.effect(move || async move { dispose() })?;
+  1487	            }
+  1488	        }
+  1489	        if !activation.command_captures.is_empty()
+  1490	            && let Some(mirror) =
+  1491	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+  1492	        {
+  1493	            for capture in &activation.command_captures {
+  1494	                let dispose = mirror
+  1495	                    .0
+  1496	                    .mirror_command(capture, facade.bridge().clone())
+  1497	                    .map_err(anyhow::Error::msg)?;
+  1498	                ctx.effect(move || async move { dispose() })?;
+  1499	            }
+  1500	        }
+  1501	        if let Some(mirror) =
+  1502	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+  1503	        {
+  1504	            // Dynamic oracle registrations do not all occur inside activation:
+  1505	            // deferred inject callbacks and later service-binding events can
+  1506	            // register routes after the activation frame serializes. Arm the
+  1507	            // bridge-side topology sink before any post-activation worker frame
+  1508	            // can arrive; initial captures below remain atomic with activation.
+  1509	            facade
+  1510	                .bridge()
+  1511	                .set_web_route_mirror(mirror.0.clone(), facade.bridge().clone());
+  1512	            for capture in &activation.web_route_captures {
+  1513	                mirror
+  1514	                    .0
+  1515	                    .mirror_route(capture, facade.bridge().clone())

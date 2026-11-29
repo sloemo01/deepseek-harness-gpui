@@ -1,0 +1,92 @@
+oracle:packages/interaction/commands/src/index.ts:280-370
+   280	  /**
+   281	   * Register a global or calling-agent-scoped command.
+   282	   * @param definition - discovery metadata and direct UI handler.
+   283	   * @returns the exact effect disposer that unregisters this definition.
+   284	   */
+   285	  register(definition: CommandDefinition): () => void {
+   286	    const registered = normalizeDefinition(definition)
+   287	    return this.layers.effect(
+   288	      this.ctx,
+   289	      layer => layer.commands.insert(registered.definition.name, registered),
+   290	      { label: 'commands.register()' },
+   291	    )
+   292	  }
+   293	
+   294	  /**
+   295	   * Register the sole authority that resolves staged file receipts for command submissions.
+   296	   * @param resolver - Session-aware receipt resolver.
+   297	   * @returns disposer that removes this exact resolver.
+   298	   */
+   299	  registerFileReceiptResolver(resolver: CommandFileReceiptResolver): () => void {
+   300	    if (this.fileReceipts.resolver !== undefined) {
+   301	      throw new Error('commands: a file receipt resolver is already registered')
+   302	    }
+   303	    this.fileReceipts.resolver = resolver
+   304	    return () => {
+   305	      if (this.fileReceipts.resolver === resolver) this.fileReceipts.resolver = undefined
+   306	    }
+   307	  }
+   308	
+   309	  /**
+   310	   * List the effective immutable command descriptors for one agent.
+   311	   * @param agent - exact receiving agent and scoped-layer key.
+   312	   * @returns name-sorted descriptors after scoped shadowing.
+   313	   */
+   314	  @Remote
+   315	  list(agent: Agent): readonly CommandDescriptor[] {
+   316	    return Object.freeze([...this.view(agent).values()]
+   317	      .map(command => command.descriptor)
+   318	      // Names are unique in the effective view, so equality is impossible.
+   319	      .sort((left, right) => left.name < right.name ? -1 : 1))
+   320	  }
+   321	
+   322	  /**
+   323	   * Resolve one effective command definition.
+   324	   * @param agent - exact receiving agent and scoped-layer key.
+   325	   * @param name - command name without a slash.
+   326	   * @returns the scoped shadow or global definition.
+   327	   */
+   328	  find(agent: Agent, name: string): CommandDefinition | undefined {
+   329	    return this.view(agent).get(name)?.definition
+   330	  }
+   331	
+   332	  /**
+   333	   * Parse and execute a known command without sending it to the model.
+   334	   *
+   335	   * A resolved command's lifecycle is logged: `command/run` is appended
+   336	   * before the handler is invoked and `command/done` after settlement (a
+   337	   * thrown or aborted handler settles as `kind: 'error'`). Both are direct
+   338	   * log-only appends — no turn wraps them, and persistence drains them at
+   339	   * ordinary checkpoints. Admission misses (syntax or unknown name) log
+   340	   * nothing — they never entered a handler. A `command/run` append failure
+   341	   * fails the execution loud; a `command/done` append failure on the
+   342	   * handler-failure path is contained so the handler's own error stays the
+   343	   * reported failure.
+   344	   *
+   345	   * Attachment admission is enforced here, not in the composer: attachments sent to a
+   346	   * command that does not declare `input.attachments`, an absent attachment store,
+   347	   * and an exceeded image limit each settle as an error result before
+   348	   * the handler runs. Validation rejection starts no attachment writes;
+   349	   * a storage failure can leave only unreachable content-addressed objects
+   350	   * for deferred collection.
+   351	   *
+   352	   * @param agent - exact receiving agent.
+   353	   * @param line - complete slash-command line.
+   354	   * @param submittedAttachments - encoded images and staged file receipts accompanying the line,
+   355	   *   in submission order; empty for a plain invocation.
+   356	   * @param signal - cancellation signal owned by the UI request.
+   357	   * @returns the settled execution (result + lifecycle pairing id), or
+   358	   *   `undefined` when syntax or name does not resolve.
+   359	   */
+   360	  @Remote
+   361	  async execute(
+   362	    agent: Agent,
+   363	    line: string,
+   364	    submittedAttachments: readonly CommandSubmitAttachment[],
+   365	    signal: AbortSignal,
+   366	  ): Promise<CommandExecution | undefined> {
+   367	    const parsed = parseCommand(line)
+   368	    if (parsed === undefined) return undefined
+   369	    const command = this.view(agent).get(parsed.name)
+   370	    if (command === undefined) return undefined

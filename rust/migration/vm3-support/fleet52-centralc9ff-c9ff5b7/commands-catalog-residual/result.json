@@ -1,0 +1,235 @@
+{
+  "lane": "commands-catalog-residual",
+  "status": "fail",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "generated_at": "2026-11-29T10:15:47.393321Z",
+  "defect_count": 1,
+  "runtime": {
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "binary_path": "/Users/devin/dsh-fleet52-runtime/dsh",
+    "binary_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "binary_sha256_verified": true,
+    "binary_mtime_utc": "2026-11-29T09:59:45.547286Z",
+    "runtime_source_root": "/Users/devin/dsh-central-baea",
+    "runtime_source_root_head": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "runtime_source_root_clean": true,
+    "lock_acquired_at": "2026-11-29T10:12:35.992154Z",
+    "launch_at": "2026-11-29T10:12:35.993297Z",
+    "host_ready_at": "2026-11-29T10:12:36.941716Z",
+    "commands_list_started_at": "2026-11-29T10:12:36.951342Z",
+    "commands_list_finished_at": "2026-11-29T10:12:36.951641Z",
+    "screenshot_timestamp": "",
+    "screenshot_note": "not applicable: HTTP/Remote catalog lane; machine-readable unary response is the contracted evidence",
+    "shutdown_returncode": 0,
+    "lock_released_at": "2026-11-29T10:12:36.967888Z",
+    "temp_state_cleaned": true
+  },
+  "http_measurements": {
+    "session_create_status": 200,
+    "commands_list_status": 200,
+    "commands_list_not_404": true,
+    "commands_list_result_ok": true,
+    "exact_oracle_catalog_equal": false,
+    "actual_names": [],
+    "expected_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ],
+    "actual_value": []
+  },
+  "expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "expected": "manifest candidate c9ff5b75 and exact sha256/size for dsh/dsh-gpui",
+      "actual": "both binary hashes and sizes match manifest; dsh built_at 2026-11-29T09:59:45.796335+00:00",
+      "status": "pass"
+    },
+    {
+      "surface": "exact-source static inspection",
+      "expected": "immutable blobs at exact candidate; runtime source root exact and clean",
+      "actual": "/Users/devin/dsh-central-baea HEAD c9ff5b7565c004d124b2c523119c712b01256938; clean=True; oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "status": "pass"
+    },
+    {
+      "surface": "oracle catalog derivation",
+      "expected": "exactly six rows, lexical order compact/export/feedback/goal/permission/plan, metadata from oracle registrations",
+      "actual": "mechanically derived exact expected catalog; oracle file matches derivation",
+      "status": "pass"
+    },
+    {
+      "surface": "candidate descriptor ordering/wire shape",
+      "expected": "name-sorted descriptors; camelCase definitionId; absent optional input/attachments omitted; attachments true only when true",
+      "actual": "CommandRuntime sorts by name and wire structs implement oracle normalization shape",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list route existence / no 404",
+      "expected": "HTTP not 404 and result.ok true for a live session",
+      "actual": "HTTP 200, result.ok=True at 2026-11-29T10:12:36.951641Z",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list exact catalog count",
+      "expected": "six descriptors",
+      "actual": "0 descriptors ([])",
+      "status": "fail"
+    },
+    {
+      "surface": "commands/list exact ordering",
+      "expected": "compact, export, feedback, goal, permission, plan",
+      "actual": "empty array; no ordering or metadata present",
+      "status": "fail"
+    },
+    {
+      "surface": "commands/list exact metadata",
+      "expected": "definitionId/description/input hints/attachments exactly match oracle",
+      "actual": "no rows to compare; exact_oracle_catalog_equal=false",
+      "status": "fail"
+    },
+    {
+      "surface": "backend command-registry wiring",
+      "expected": "plugin/Cordis command registrations reach the registry read by commands/list",
+      "actual": "backend registry is constructed empty and separate from CommandsFactory runtime; no injection/registration bridge exists at exact commit",
+      "status": "fail"
+    },
+    {
+      "surface": "runtime cleanup/serialization",
+      "expected": "mkdir lock owner/pid, no stolen lock, process tree killed, temp state removed",
+      "actual": "lock acquired 10:12:35.992154Z, released 10:12:36.967888Z; controlled shutdown rc 0; no /tmp/dsh52-commands-catalog-* remains",
+      "status": "pass"
+    }
+  ],
+  "fleet45_overlap": {
+    "fleet45_lane_result": "pass at 94dca89161d346718661593dcac0d0b06be36273: HTTP 200 exact six-row catalog, no defects",
+    "classification": "stale for exact-catalog behavior; new defect at c9ff5b75. The older missing-route/404 aspect remains fixed because c9ff5b75 runtime returns HTTP 200.",
+    "evidence": "rust/apps/web/src/command_handlers.rs exists at fleet45 and fleet48 commits but is absent at c9ff5b75; see fleet45-relevant-blob-comparison.json and fleet48-relevant-blob-comparison.json. Exact c9ff5b75 backend/registry wiring was re-inspected rather than copied."
+  },
+  "defects": [
+    {
+      "id": "commands-catalog-empty-backend-registry",
+      "severity": "blocker",
+      "status": "open-at-candidate",
+      "classification": "new-at-c9ff5b75-relative-to-fleet45/fleet48-pass-evidence; fleet45 exact-catalog pass is stale. The older missing-route/404 defect remains fixed.",
+      "summary": "commands/list no longer serves the oracle six-command catalog: a fresh desktop-host runtime returns HTTP 200 with result.ok=true but value=[] instead of compact/export/feedback/goal/permission/plan.",
+      "runtime_evidence": {
+        "http_status": 200,
+        "result_ok": true,
+        "actual_value": [],
+        "expected_names": [
+          "compact",
+          "export",
+          "feedback",
+          "goal",
+          "permission",
+          "plan"
+        ],
+        "actual_names": [],
+        "request_started_at": "2026-11-29T10:12:36.951342Z",
+        "response_finished_at": "2026-11-29T10:12:36.951641Z"
+      },
+      "static_root_cause": {
+        "summary": "The endpoint reads a BrowserBackend-private CommandRuntime constructed empty; the Cordis CommandsFactory creates a separate CommandRuntime, and exact-candidate source contains no command-runtime extraction, injection, or registration bridge into the backend registry.",
+        "references": [
+          {
+            "file": "rust/apps/web/src/backend.rs",
+            "lines": "2600, 2700-2701, 5317-5324",
+            "fact": "backend constructs its own empty CommandRuntime and commands/list reads exactly that object"
+          },
+          {
+            "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "lines": "1111-1119",
+            "fact": "@deepseek-ai/dsh-commands factory creates a distinct CommandRuntime for the Cordis service"
+          },
+          {
+            "file": "rust/apps/dsh/src/desktop.rs",
+            "lines": "168-190",
+            "fact": "desktop host extracts llm/defaultModel/agentPresets/permission/plugin manager, but no commands service, before install_desktop_remote"
+          },
+          {
+            "file": "rust/apps/dsh/src/desktop_remote.rs",
+            "lines": "760-775",
+            "fact": "install_desktop_remote opens BrowserBackend internally and has no command-runtime input/binding path"
+          },
+          {
+            "file": "rust/apps/web/src/command_handlers.rs",
+            "lines": "file absent at c9ff5b75",
+            "fact": "the fleet45/fleet48 catalog-registration owner no longer exists"
+          }
+        ],
+        "negative_evidence": "git grep at exact c9ff5b75 finds no install_command_runtime, set_command_runtime, command_runtime().register, or command_runtime.register production reference; see static-analysis.json command_runtime_grep_exact_candidate."
+      },
+      "reproduction_steps": [
+        "Verify /Users/devin/dsh-fleet52-runtime/dsh sha256 696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40 against build-manifest.json candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire /tmp/dsh52-runtime-lock and launch: /Users/devin/dsh-fleet52-runtime/dsh desktop-host /Users/devin/dsh-central-baea <initialized-project> with fd-3 desktop-auth control channel.",
+        "POST /api/session/create with {\"request\":{\"cwd\":\"<workspace>\"}} using the private desktop cookie; observe HTTP 200 and a sessionId.",
+        "POST /api/commands/list with {\"agentId\":\"<sessionId>\"}.",
+        "Observed: HTTP 200, {\"result\":{\"ok\":true,\"value\":[]}}. Expected: result.value exactly equal to oracle-catalog.expected.json in order compact/export/feedback/goal/permission/plan with oracle metadata."
+      ]
+    }
+  ],
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commit_push_pr": false,
+    "parent_branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "runtime_lock_stolen": false,
+    "large_runtime_state_copied": false,
+    "temp_state_cleaned": true
+  },
+  "environmental_note": "host.stderr.log contains missing legacy-plugin-payload warnings caused by the shared cache referring to another lane's removed /tmp home. That cache pollution is not counted as a candidate defect here. It does not explain away the catalog defect: exact candidate source proves the endpoint reads a disconnected empty registry even if all legacy command plugins activate.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-catalog-residual",
+  "summary": "FAIL: commands/list no longer 404s (fresh HTTP 200/result.ok=true), but returns an empty array instead of the exact six-command oracle catalog. Static exact-source inspection proves the endpoint reads a BrowserBackend-private empty CommandRuntime disconnected from the Cordis CommandsFactory runtime; fleet45/fleet48 exact-catalog pass evidence is stale because the prior command_handlers.rs registration owner is absent at c9ff5b75."
+}

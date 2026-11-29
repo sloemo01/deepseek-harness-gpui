@@ -1,0 +1,18 @@
+verified_at=2026-11-29T10:04:31.318289Z
+manifest_candidate=c9ff5b7565c004d124b2c523119c712b01256938
+manifest_built_at=2026-11-29T09:59:45.796335+00:00
+dsh_sha256=696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40
+dsh_expected_sha256=696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40
+dsh_size=58411904
+dsh_expected_size=58411904
+dsh_manifest_mtime=2026-11-29T09:59:45.547286+00:00
+dsh_sha256_matches=True
+dsh-gpui_sha256=a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746
+dsh-gpui_expected_sha256=a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746
+dsh-gpui_size=59335840
+dsh-gpui_expected_size=59335840
+dsh-gpui_manifest_mtime=2026-11-29T09:59:45.675407+00:00
+dsh-gpui_sha256_matches=True
+runtime_lock_present=True
+runtime_lock_owner=lane=memory-payload-node-attribution | pid=34099 | acquired=2026-11-29T10:04:17Z | 
+runtime_launched=false

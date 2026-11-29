@@ -1,0 +1,9 @@
+# Serialized runtime lock observations — /tmp/dsh52-runtime-lock
+2026-11-29T10:00:15Z observed owner: lane=slash-catalog-residual pid=16669 acquired=2026-11-29T10:00:15Z
+2026-11-29T10:03:22Z observed owner: lane=composer-submit-draft-paste pid=21003 acquired=2026-11-29T10:03:22.655175Z
+2026-11-29T10:03:52Z observed owner: lane=sync-session-multiclient-residual pid=20994 acquired=2026-11-29T10:03:52Z
+2026-11-29T10:04:17Z observed owner: lane=memory-payload-node-attribution pid=34099 acquired=2026-11-29T10:04:17Z
+2026-11-29T10:04:47Z lane runtime driver started after exact binary verification; it uses atomic mkdir only and never removes another owner.
+2026-11-29T10:06:24Z observed owner: lane=stop-click-cancel-residual pid=68807 acquired_at=2026-11-29T10:06:24.377048Z
+2026-11-29T10:06:44Z observed owner: lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z
+2026-11-29T10:07:51Z lane runtime waiter (python pid 65940) terminated before lock acquisition. It had not created the lock, written owner, launched dsh/dsh-gpui, or created /tmp/dsh52-prompt-error-cancel-surface. No active lock was stolen or removed. Driver exit code 143 reflects that deliberate termination.

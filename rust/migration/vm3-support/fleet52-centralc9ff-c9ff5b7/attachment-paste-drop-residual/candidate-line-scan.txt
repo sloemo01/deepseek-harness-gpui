@@ -1,0 +1,73 @@
+==== rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs
+37:    // error type; the canonical taxonomy carries the same stable codes, so the
+38:    // conversion preserves whichever recognized code the helper raised and
+40:    let code: &'static str = match error.code {
+64:    CanonicalError::new(error.message, code)
+111:async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), CanonicalError> {
+164:        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+184:async fn sync_ancestors_below_root(root: &Path, start: &Path) -> Result<(), CanonicalError> {
+265:        tokio::fs::set_permissions(&staged.path, std::fs::Permissions::from_mode(0o600))
+295:async fn make_readonly(path: &Path) -> Result<(), CanonicalError> {
+299:        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o400))
+309:        permissions.set_readonly(true);
+310:        tokio::fs::set_permissions(path, permissions)
+344:    make_readonly(target).await?;
+345:    sync_ancestors_below_root(root, parent).await
+371:    make_readonly(target).await?;
+372:    sync_ancestors_below_root(root, parent).await
+531:    /// Decode, normalize, and digest one submitted image without touching
+588:        file: tokio::fs::File,
+649:        publish_object(&self.root, &sha256, &data).await?;
+674:            publish_object(&self.root, &sha256, &data).await?;
+1090:        assert_eq!(error.code, "ATTACHMENT_NOT_FOUND");
+1094:        assert_eq!(error.code, "INVALID_ATTACHMENT_REF");
+1098:        assert_eq!(error.code, "INVALID_ATTACHMENT_REF");
+1116:        assert_eq!(error.code, "ATTACHMENT_NOT_FOUND");
+1135:            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+1145:        assert_eq!(error.code, "ATTACHMENT_CORRUPT");
+1165:            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+1176:        assert_eq!(error.code, "ATTACHMENT_CORRUPT");
+==== rust/crates/client/ui-attachment/src/units/u146a/view.rs
+575:                                FileType::Code => "code-outline",
+1229:            .bg(p.alias_tooltip_bg)
+1230:            .text_color(p.alias_tooltip_label)
+1242:        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+1288:                    let (delta_x, delta_y, mode) = match event.delta {
+1299:                    let step = if delta_y == 0. && delta_x != 0. {
+1300:                        Some(delta_x)
+1302:                        super::rail_wheel_step(delta_x, delta_y, mode, client_width)
+==== rust/crates/client/ui-attachment/src/units/u146a/mod.rs
+108:    pub file: bool,
+285:/// language-specific code glyphs collapse to `Code` in this native port because
+426:/// lowercase matching, detailed code filename rules before traditional names,
+427:/// then code/traditional extensions, then `other`.
+483:    delta_x: f32,
+484:    delta_y: f32,
+488:    if delta_y == 0. {
+496:    Some(if delta_x != 0. {
+497:        delta_x * scale
+499:        delta_y.signum() * (delta_y.abs() * scale).min(WHEEL_TICK_CLAMP_PX)
+1031:                    file: true,
+1035:                    file: false,
+1039:                    file: true,
+1043:                    file: true,
+==== rust/crates/client/file-upload/src/units/u167a/error.rs
+16:    pub code: String,
+23:    pub fn new(code: impl Into<String>, message: impl Into<String>, details: ErrorDetails) -> Self {
+25:            code: code.into(),
+31:    pub fn attachment_invalid(message: impl Into<String>, reason: &str) -> Self {
+35:            detail_object(json!({ "reason": reason })),
+54:        write!(f, "{}: {}", self.code, self.message)
+73:/// coded attachment failures, and uncategorized internal failures.  Internal
+79:    Attachment { code: String, message: String },
+88:    pub fn attachment(code: impl Into<String>, message: impl Into<String>) -> Self {
+90:            code: code.into(),
+104:            Self::Attachment { code, message } => write!(f, "{code}: {message}"),
+==== rust/crates/client/file-upload/src/units/u167a/types.rs
+68:    FileUploadReceiptId,
+154:/// Canonical encoded upload accepted by the Remote fallback.
+157:pub struct EncodedFileUploadRequest {
+169:    pub receipt_id: FileUploadReceiptId,
+170:    pub file: FileAttachmentRef,
+177:    pub receipt_id: FileUploadReceiptId,
+191:        encoded_bytes: u64,

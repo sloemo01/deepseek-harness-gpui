@@ -1,0 +1,221 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-panels-residual",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 8,
+  "defects": [
+    {
+      "classification": "residual/changed",
+      "fleet45_overlap": "residual; candidate added partial Browser tab/body integration but no fresh access path",
+      "id": "RSP-001",
+      "oracle": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "reproduction": "Launch candidate GPUI, open a session and the right-sidebar Start guide. Only Workspace files, New terminal, More tools are present; no Browser card/menu entry/shortcut opens Browser.",
+      "runtime_evidence": [
+        "screenshots/02-start-guide.png",
+        "screenshots/02-start-guide-cards-crop.png"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:14096-14098",
+        "rust/apps/dsh-gpui/src/main.rs:16551-16767",
+        "rust/apps/dsh-gpui/src/main.rs:16696-16708",
+        "rust/apps/dsh-gpui/src/main.rs:21209-21230,21269-21286"
+      ],
+      "severity": "critical",
+      "title": "Browser remains absent from fresh right-sidebar access paths"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "RSP-002",
+      "oracle": [
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129",
+        "packages/client/ui-sidebar-browser/src/client/view/IframeImpl.ts:84-98",
+        "packages/client/ui-sidebar-browser/src/client/view/ElectronWebViewImpl.ts:52-85"
+      ],
+      "reproduction": "Construct or restore a Browser tab and submit a URL. MemoryBrowserFrame only queues generation-tagged requests; no production carrier consumes them, so the viewport stays blank/loading.",
+      "rust": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69,214-222",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303",
+        "logs/static-mechanical-checks.log"
+      ],
+      "severity": "critical",
+      "title": "Browser panel has no real web carrier or production load completion"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "RSP-003",
+      "oracle": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45"
+      ],
+      "reproduction": "Open a terminal tab whose backing Host terminal is no longer retained. Candidate keeps normal/blank screen plus footer error rather than centered artwork, role=alert copy, and New terminal recovery action.",
+      "rust": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-338",
+        "rust/apps/dsh-gpui/src/main.rs:15955-16061",
+        "rust/apps/dsh-gpui/src/main.rs:16159-16172",
+        "logs/static-mechanical-checks.log"
+      ],
+      "severity": "major",
+      "title": "Integrated missing-terminal recovery state absent"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual/narrowed",
+      "id": "RSP-004",
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248"
+      ],
+      "reproduction": "Restore or construct a right-sidebar tab with an unregistered kind. Candidate enters the catch-all Start-guide rendering branch instead of showing localized tab.unavailable.",
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16288-16332"
+      ],
+      "severity": "major",
+      "title": "Unknown tab kind falls through to Start guide instead of tab.unavailable"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "GEO-002",
+      "oracle": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156"
+      ],
+      "reproduction": "Open Start guide on macOS. Workspace files displays an option-command-P-style chip; oracle desktop default is command-P, while effective candidate binding is secondary-shift-f.",
+      "runtime_evidence": [
+        "screenshots/02-start-guide-cards-crop.png"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16542-16546",
+        "rust/apps/dsh-gpui/src/main.rs:21225,21282"
+      ],
+      "severity": "medium",
+      "title": "Workspace files shortcut chip and effective binding mismatch oracle"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "GEO-003",
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:14-28"
+      ],
+      "reproduction": "Shrink the right dock vertically until guide content overflows. Plain centering can clip leading capsules instead of safe-center fallback to start alignment.",
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16335-16345",
+        "rust/apps/dsh-gpui/src/main.rs:16764-16766"
+      ],
+      "severity": "medium",
+      "title": "Guide overflow uses unsafe plain centering"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "id": "GEO-004",
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "reproduction": "Keep Files open, return to a Start guide, click Workspace files. Candidate selects existing Files and returns before closing the guide; oracle always closes source guide.",
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:14057-14087"
+      ],
+      "severity": "medium",
+      "title": "Existing Files reveal does not close source guide"
+    },
+    {
+      "classification": "residual",
+      "fleet45_overlap": "residual; now freshly runtime-reproduced at c9ff5b75",
+      "id": "TERM-001",
+      "oracle": [
+        "packages/api/terminal-controller/src/client/model.ts:124-134",
+        "packages/api/terminal-controller/src/terminal.ts:93-121"
+      ],
+      "reproduction": "Open a fresh terminal through ctrl-backquote. Wait five seconds: candidate shows 'This view is read-only. Take control' above bash-5.3$. Type echo RSP52_SHELL_OK and press Enter; no text or output appears because the visible attachment is read-only.",
+      "runtime_evidence": [
+        "screenshots/04-terminal-after-owner-wait.png",
+        "screenshots/04-terminal-readonly-crop.png",
+        "screenshots/05-shell-prompt-echo.png",
+        "screenshots/05-shell-prompt-echo-crop.png",
+        "logs/runtime-actions.jsonl"
+      ],
+      "rust": [
+        "rust/crates/api/terminal-controller/src/units/u004c/client.rs:144-160",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-190,189-264,303-370",
+        "logs/fleet45-to-candidate-terminal-model-diff.txt"
+      ],
+      "severity": "major",
+      "title": "Fresh terminal mounts read-only; typed shell input is dropped"
+    }
+  ],
+  "generated_at": "2026-11-29T10:13:30Z",
+  "lane": "right-sidebar-panels-residual",
+  "machine_artifacts": {
+    "candidate_excerpts": [
+      "excerpts/candidate-main-numbered.txt",
+      "excerpts/candidate-browser-numbered.txt",
+      "excerpts/candidate-terminal-numbered.txt"
+    ],
+    "commands": "commands.txt",
+    "oracle_excerpts": "excerpts/oracle-relevant-numbered.txt",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-actions.jsonl",
+    "runtime_summary": "runtime-summary.json",
+    "static_analysis": "static-analysis.json",
+    "static_checks": "logs/static-mechanical-checks.log"
+  },
+  "notes": [
+    "No product source edited; no commit/push/PR/branch switch/worktree/cargo build/dependency install/broad test.",
+    "Runtime lock was acquired by mkdir only when free, owner written, process tree terminated, lock released; no lock theft.",
+    "Runtime mutable state /tmp/dsh52-right-sidebar-panels-runtime was removed; artifact contains only screenshots/logs/JSON/small scripts/small source excerpts.",
+    "A backend WebSocket reset line appeared during app quit after evidence capture and is not treated as a product defect in this lane."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "passes": [
+    {
+      "evidence": "screenshots/03-shell-menu.png plus main.rs:16356-16499; bash/zsh rows render with bash selected",
+      "id": "PASS-SHELL-STATES"
+    },
+    {
+      "evidence": "window width 1280 and right panel boundary x\u2248704 in terminal screenshots, width 576 = 0.45*1280; constants/solver match oracle",
+      "id": "PASS-SIDEBAR-WIDTH"
+    },
+    {
+      "evidence": "main.rs card dimensions match oracle 380/56/14/20/14/26 geometry",
+      "id": "PASS-GUIDE-CARD-GEOMETRY"
+    }
+  ],
+  "runtime": {
+    "backend": "Ready",
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "binary_mtime": "2026-11-29T09:59:45.675407+00:00",
+    "binary_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "binary_size": 59335840,
+    "host_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "invalid_first_attempt": "quarantined under logs/invalid-backend-attempt and screenshots/invalid-backend-attempt; lane harness runtime-package mistake, not product evidence",
+    "launched_at": "2026-11-29T10:11:28.104353Z",
+    "lock_acquired_at": "2026-11-29T10:11:28.100761Z",
+    "lock_released_at": "2026-11-29T10:12:15.508544Z",
+    "lock_wait_seconds": 17.681,
+    "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "pid": 43047,
+    "runtime_state_removed": true,
+    "shell_menu_screenshot_at": "2026-11-29T10:12:02.982445Z",
+    "shell_prompt_echo_screenshot_at": "2026-11-29T10:12:11.268588Z",
+    "start_guide_screenshot_at": "2026-11-29T10:12:00.796782Z",
+    "status": "completed_valid_lane_owned_run",
+    "terminal_after_owner_wait_screenshot_at": "2026-11-29T10:12:08.525008Z",
+    "window_metrics": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "status": "fail",
+  "summary": "Fail: all 8 fleet45 right-sidebar/panel defects remain residual at c9ff5b75. Fresh exact-candidate runtime confirms Browser absent from Start guide and a fresh bash terminal still read-only after 5s, dropping typed echo input; shell chooser, card geometry, and 576px/0.45 right-sidebar width pass."
+}

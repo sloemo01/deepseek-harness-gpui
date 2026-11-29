@@ -1,0 +1,18 @@
+Focused null-exit renderer comparison, exact candidate c9ff5b7565c004d124b2c523119c712b01256938 vs oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+Input shape (production-reachable preparation timeout):
+{kind:"foreground", exitCode:null, signal:null, timedOut:true, timeoutMs:N, stdout:{text:"",truncated:false}, stderr:{text:"",truncated:false}}
+
+Oracle packages/shell/tool-bash/src/render.ts:53-60:
+  if timedOut push `[timed out after Nms]`
+  signal is null and exitCode !== 0 is true for null, so interpolation emits:
+  [timed out after Nms]
+  [exit code: null]
+
+Candidate rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1160-1169:
+  signal None then `value.get("exitCode").and_then(Value::as_i64) != Some(0)` is true for null,
+  but rendering uses `.and_then(Value::as_i64).unwrap_or_default()`, so null becomes 0:
+  [timed out after Nms]
+  [exit code: 0]
+
+Defect: candidate falsely reports a never-exited preparation timeout as successful exit code 0.

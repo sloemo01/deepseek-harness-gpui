@@ -1,0 +1,23 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "flat_loop_enumerates_rows": false,
+  "hero_row_closes_before_agent_preset": true,
+  "hero_row_has_min_w0_near_integration": false,
+  "paint_inset_constant_exists_but_not_used_in_row_padding": true,
+  "resting_pin_size_14": true,
+  "right_click_session_context_present": true,
+  "right_click_workspace_context_present": true,
+  "row_padding_uses_ring_inset": true,
+  "row_radius_md": true,
+  "running_loading_outline_size_10": true,
+  "session_actions_hidden_then_visibility_only": true,
+  "session_more_icon_size_16": true,
+  "session_pin_action_size_14": true,
+  "triangle_size_16": true,
+  "unconditional_row_margin_top": true,
+  "workspace_active_ignores_expanded_gate": true,
+  "workspace_triangle_color_caption_not_slot_tertiary": true,
+  "workspace_triangle_has_no_transition_animation": true,
+  "workspace_triangle_hidden_then_visibility_only": true,
+  "workspace_triangle_rotation_uses_raw_90_radians": true
+}

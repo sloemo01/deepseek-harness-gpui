@@ -1,0 +1,117 @@
+--- rust/apps/dsh/src/desktop.rs:166-193 exact candidate ---
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+--- rust/apps/dsh/src/desktop_remote.rs:748-779 exact candidate ---
+   748	/// Compose the native browser/desktop command plane and register its unary
+   749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   750	/// installed as the `/api/remote.mux` stream owner.
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+--- rust/apps/web/src/backend.rs:2520-2555 exact candidate ---
+  2520	            credentials.provider.clone(),
+  2521	        ));
+  2522	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  2523	        let tool_registry = Arc::new(ToolRegistry::new());
+  2524	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+  2525	        let legacy_runtime = match &options.legacy_tools {
+  2526	            Some(tooling) => {
+  2527	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2528	            }
+  2529	            None => None,
+  2530	        };
+  2531	        // The session-title plane composes over the same live-agent registry
+  2532	        // the persistence runtime hands to the session host, so titles
+  2533	        // generate and stream for every agent the composition activates.
+  2534	        let title_plane = crate::title_plane::install_title_plane(
+  2535	            projections.as_ref(),
+  2536	            runtime.agents(),
+  2537	            api_key_resolver.clone(),
+  2538	        )?;
+  2539	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  2540	            title_plane.service(),
+  2541	            runtime.agents(),
+  2542	        ));
+  2543	        let (services, shared) = crate::command_plane::command_plane_services(
+  2544	            workspace.clone(),
+  2545	            projections.clone(),
+  2546	            settings.clone(),
+  2547	            api_key_resolver.clone(),
+  2548	            attachments,
+  2549	            runtime.clone(),
+  2550	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2551	                tool_registry,
+  2552	                api_key_resolver,
+  2553	            ),
+  2554	            crate::command_plane::ComposedModelRoute {
+  2555	                provider: default_model.provider.clone(),
+--- rust/crates/cordis/src/js_bridge/mod.rs:1472-1488 exact candidate ---
+  1472	        // 7. Mirror captured native-service registrations. In the oracle the
+  1473	        //    registration commits inside `apply` itself, so a mirror failure
+  1474	        //    must fail the activation and roll the JS side back through the
+  1475	        //    effect installed above. When no mirror is mounted the captures
+  1476	        //    stay inside the worker and tools remain unreachable natively;
+  1477	        //    that composition gap is loud in boot diagnostics rather than here.
+  1478	        if !activation.tool_captures.is_empty()
+  1479	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1480	        {
+  1481	            for capture in &activation.tool_captures {
+  1482	                let dispose = mirror
+  1483	                    .0
+  1484	                    .mirror_tool(capture, facade.bridge().clone())
+  1485	                    .map_err(anyhow::Error::msg)?;
+  1486	                ctx.effect(move || async move { dispose() })?;
+  1487	            }
+  1488	        }

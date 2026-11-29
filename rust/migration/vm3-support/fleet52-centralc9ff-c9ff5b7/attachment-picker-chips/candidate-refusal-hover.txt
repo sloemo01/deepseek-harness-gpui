@@ -1,0 +1,23 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-attachment/src/units/u146a/view.rs:695-716
+  695	            frame =
+  696	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+  697	                    if retry {
+  698	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+  699	                    } else {
+  700	                        this.open(action_id.clone(), window, cx);
+  701	                    }
+  702	                }));
+  703	        } else if refused && composer {
+  704	            frame = interactive(
+  705	                frame,
+  706	                item.refusal
+  707	                    .clone()
+  708	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+  709	                    .into(),
+  710	                cx,
+  711	            )
+  712	            .cursor_default();
+  713	        }
+  714	        let mut container = div()
+  715	            .id(ElementId::Name(id))
+  716	            .group(group.clone())

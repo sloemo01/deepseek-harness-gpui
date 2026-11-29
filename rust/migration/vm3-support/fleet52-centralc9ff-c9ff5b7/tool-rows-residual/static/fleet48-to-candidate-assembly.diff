@@ -1,0 +1,202 @@
+diff --git a/rust/crates/client/ui-tool/src/units/u127a/assembly.rs b/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+index 2a92f46e9..ac2beb075 100644
+--- a/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
++++ b/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+@@ -6,14 +6,13 @@
+ 
+ use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
+ 
+-use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
+ use crate::units::u127a::cards::{
+     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
+-    terminal_failed, web_card_model, web_fetch_href,
++    web_card_model, web_fetch_href,
+ };
+ use crate::units::u127a::details::details_card_model;
+ use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
+-use crate::units::u127a::row::{ToolRowState, localize_auto_review_denial, tool_row_model};
++use crate::units::u127a::row::tool_row_model;
+ use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
+ 
+ /// Assemble the complete generic/specialized row input for one recorded block.
+@@ -25,83 +24,30 @@ pub fn assemble_tool_row(
+     locale: &str,
+     expanded: bool,
+     t: &TranslateFn<'_>,
+-) -> ToolRowRenderModel {
+-    assemble_tool_row_with_ask_inputs(
+-        block,
+-        tool_name,
+-        session_cwd,
+-        home,
+-        locale,
+-        expanded,
+-        None,
+-        t,
+-    )
+-}
+-
+-/// Assemble a row with the current user-question projection facts. Callers
+-/// without that projection use [`assemble_tool_row`], matching a composition
+-/// whose projection has no entries for the call.
+-#[allow(clippy::too_many_arguments)]
+-pub fn assemble_tool_row_with_ask_inputs(
+-    block: &ToolCallBlock,
+-    tool_name: &str,
+-    session_cwd: Option<&str>,
+-    home: Option<&str>,
+-    locale: &str,
+-    expanded: bool,
+-    ask_inputs: Option<&AskQuestionInputs>,
+-    t: &TranslateFn<'_>,
+ ) -> ToolRowRenderModel {
+     let base = tool_row_model(tool_name, block, session_cwd, home, None);
+-    let auto_review = base
+-        .auto_review_denial
+-        .as_ref()
+-        .map(|denial| localize_auto_review_denial(denial, t));
+-    // Oracle ToolCallBranch chooses the generic fallback before consulting
+-    // specialized card slots whenever Auto denied execution.
+-    let specialized_allowed = auto_review.is_none();
+-    let default_ask_inputs;
+-    let ask_inputs = match ask_inputs {
+-        Some(inputs) => inputs,
+-        None => {
+-            default_ask_inputs = AskQuestionInputs::default();
+-            &default_ask_inputs
+-        }
+-    };
+-    let ask = (specialized_allowed && tool_name == "ask_user_question")
+-        .then(|| ask_question_row_model(block.call_id(), tool_name, block, ask_inputs, t));
+-    let terminal = if specialized_allowed && ask.is_none() {
+-        terminal_card_model(block, session_cwd)
+-    } else {
+-        None
+-    };
+-    let diff = if ask.is_none() && terminal.is_none() {
++    let terminal = terminal_card_model(block, session_cwd);
++    let diff = if terminal.is_none() {
+         diff_card_model(block)
+     } else {
+         None
+     };
+-    let read = if ask.is_none() && terminal.is_none() && diff.is_none() {
++    let read = if terminal.is_none() && diff.is_none() {
+         read_card_model(block, session_cwd, home)
+     } else {
+         None
+     };
+-    let image = if ask.is_none() && terminal.is_none() && diff.is_none() && read.is_none() {
++    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+         image_card_model(block)
+     } else {
+         None
+     };
+-    let search = if ask.is_none()
+-        && terminal.is_none()
+-        && diff.is_none()
+-        && read.is_none()
+-        && image.is_none()
+-    {
++    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+         search_card_model(block)
+     } else {
+         None
+     };
+-    let web = if ask.is_none()
+-        && terminal.is_none()
++    let web = if terminal.is_none()
+         && diff.is_none()
+         && read.is_none()
+         && image.is_none()
+@@ -111,8 +57,7 @@ pub fn assemble_tool_row_with_ask_inputs(
+     } else {
+         None
+     };
+-    let details = if ask.is_none()
+-        && terminal.is_none()
++    let details = if terminal.is_none()
+         && diff.is_none()
+         && read.is_none()
+         && image.is_none()
+@@ -123,64 +68,20 @@ pub fn assemble_tool_row_with_ask_inputs(
+     } else {
+         None
+     };
+-    let (terminal, diff, read, image, search, web, details) = if auto_review.is_some() {
+-        (None, None, None, None, None, None, None)
+-    } else {
+-        (terminal, diff, read, image, search, web, details)
+-    };
+-    let summary = ask
+-        .as_ref()
+-        .map(|ask| ask.summary.clone())
+-        .unwrap_or_else(|| {
+-            details
+-                .as_ref()
+-                .and_then(|details| details.summary.clone())
+-                .unwrap_or_else(|| base.summary.clone())
+-        });
+-    // GenericToolCard exactness: a single-file target suppresses generic raw
+-    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+-    // and a failed terminal result downgrades an otherwise successful row.
+-    let single_file = base.file_path.is_some();
+-    let terminal_failed_state =
+-        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+-    let generic_state = if terminal_failed_state {
+-        ToolRowState::Error
+-    } else {
+-        base.state
+-    };
+-    let body_raw = ask
+-        .as_ref()
+-        .map(|ask| ask.body_raw.clone())
+-        .unwrap_or_else(|| {
+-            if single_file || auto_review.is_some() {
+-                None
+-            } else {
+-                base.body_raw.clone()
+-            }
+-        });
+-    let output = ask
+-        .as_ref()
+-        .map(|ask| ask.output.clone())
+-        .unwrap_or_else(|| {
+-            auto_review
+-                .as_ref()
+-                .map(|review| Some(review.output.clone()))
+-                .unwrap_or_else(|| base.output.clone())
+-        });
+-    let error_summary = auto_review
++    let summary = details
+         .as_ref()
+-        .map(|review| review.summary.clone())
+-        .or(base.error_summary);
++        .and_then(|details| details.summary.clone())
++        .unwrap_or(base.summary);
+     ToolRowRenderModel {
+         variant: base.variant,
+         tool_name: Some(tool_name.to_string()),
+         title: tr(t, &base.title_key),
+         summary,
+         summary_suffix: None,
+-        body_raw,
+-        output,
+-        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+-        error_summary,
++        body_raw: base.body_raw,
++        output: base.output,
++        ask_question: None,
++        error_summary: base.error_summary,
+         terminal,
+         diff,
+         read,
+@@ -188,7 +89,7 @@ pub fn assemble_tool_row_with_ask_inputs(
+         search,
+         web,
+         details,
+-        state: ask.as_ref().map_or(generic_state, |ask| ask.state),
++        state: base.state,
+         file_path: base.file_path,
+         file_path_line: None,
+         file_targets: base.file_targets,

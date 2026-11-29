@@ -1,0 +1,48 @@
+rust:rust/apps/web/src/backend.rs:2519-2565
+  2519	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  2520	            credentials.provider.clone(),
+  2521	        ));
+  2522	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  2523	        let tool_registry = Arc::new(ToolRegistry::new());
+  2524	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+  2525	        let legacy_runtime = match &options.legacy_tools {
+  2526	            Some(tooling) => {
+  2527	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2528	            }
+  2529	            None => None,
+  2530	        };
+  2531	        // The session-title plane composes over the same live-agent registry
+  2532	        // the persistence runtime hands to the session host, so titles
+  2533	        // generate and stream for every agent the composition activates.
+  2534	        let title_plane = crate::title_plane::install_title_plane(
+  2535	            projections.as_ref(),
+  2536	            runtime.agents(),
+  2537	            api_key_resolver.clone(),
+  2538	        )?;
+  2539	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  2540	            title_plane.service(),
+  2541	            runtime.agents(),
+  2542	        ));
+  2543	        let (services, shared) = crate::command_plane::command_plane_services(
+  2544	            workspace.clone(),
+  2545	            projections.clone(),
+  2546	            settings.clone(),
+  2547	            api_key_resolver.clone(),
+  2548	            attachments,
+  2549	            runtime.clone(),
+  2550	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2551	                tool_registry,
+  2552	                api_key_resolver,
+  2553	            ),
+  2554	            crate::command_plane::ComposedModelRoute {
+  2555	                provider: default_model.provider.clone(),
+  2556	                model: default_model.model.clone(),
+  2557	            },
+  2558	            cwd.clone(),
+  2559	            Some(titles),
+  2560	        );
+  2561	        runtime.install_projection_runtime(projections.clone());
+  2562	        let model_registry = services.llm.clone();
+  2563	        let composition =
+  2564	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  2565	                services,

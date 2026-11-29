@@ -1,0 +1,239 @@
+--- desktop plugin manager boot
+   165	
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+   194	    .await
+   195	    {
+   196	        Ok(gateway) => gateway,
+   197	        Err(error) => {
+   198	            runtime.mark_transport_failed();
+   199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   200	            runtime.shutdown().await;
+   201	            events
+   202	                .send(HostEvent::Fatal {
+   203	                    message,
+   204	                    diagnostic: None,
+   205	                })
+   350	    gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
+   351	) -> anyhow::Result<()> {
+   352	    use dsh_boot_plugin_manager::units::u094b::manager::{
+   353	        PLUGIN_MANAGER_SERVICE_KEY, PluginManager,
+   354	    };
+   355	    if runtime
+   356	        .booted
+   357	        .runtime
+   358	        .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+   359	        .is_none()
+   360	    {
+   361	        tracing::warn!(
+   362	            "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
+   363	        );
+   364	    }
+   365	    runtime
+   366	        .booted
+   367	        .runtime
+   368	        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+   369	            gateway.clone(),
+   370	        ))
+   371	        .await?;
+   372	    Ok(())
+   373	}
+   374	
+   375	/// Answer correlated shell requests until shutdown, a signal, or a closed channel.
+   376	async fn serve_control(
+   377	    reader: &mut BufReader<OwnedReadHalf>,
+   378	    events: &Events,
+   379	    signals: &mut crate::Signals,
+   380	    exit_events: &mut tokio::sync::watch::Receiver<Option<u8>>,
+--- desktop remote positional map
+    35	
+    36	struct GatewayEndpoint {
+    37	    endpoint: String,
+    38	    gateway: Arc<TypertGatewayRuntime>,
+    39	}
+    40	
+    41	fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
+    42	    let names: &[&str] = match endpoint {
+    43	        "settings/update" => &["ns", "patch", "expectedRevision"],
+    44	        "settings/replace" => &["ns", "section", "expectedRevision"],
+    45	        "settings/mutate" => &["ns", "ops", "expectedRevision"],
+    46	        "credentials/describe" => &["refs"],
+    47	        "credentials/set" => &["ref", "value"],
+    48	        "credentials/unset" => &["ref"],
+    49	        "llm/discoverModels" => &["settingsNs", "request"],
+    50	        "pluginManager/readBundleDetail" => &["name", "language", "options"],
+    51	        "pluginManager/setVersionExemption" => {
+    52	            &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"]
+    53	        }
+    54	        "pluginManager/inspect" | "pluginManager/installBundle" => &["spec", "options"],
+    55	        "pluginManager/listVersions" => &["name", "options"],
+    56	        "pluginManager/updateBundle" => &["name", "version", "options"],
+    57	        "pluginManager/setPluginEnabled" => &["id", "enabled"],
+    58	        "pluginManager/setBundleEnabled" => &["name", "enabled"],
+    59	        "pluginManager/waitForInstall" | "pluginManager/cancelInstall" => &["requestId"],
+    60	        "pluginManager/removeBundle" => &["name"],
+    61	        _ => &[],
+    62	    };
+    63	    if args.len() > names.len() {
+    64	        return Err(RemoteFailure {
+    65	            code: "gateway/arguments-invalid".into(),
+    66	            message: format!(
+    67	                "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+    68	                args.len(),
+    69	                names.len()
+    70	            ),
+    71	            details: Default::default(),
+    72	        });
+    73	    }
+    74	    let mut object = dsh_prelude::serde_json::Map::new();
+    75	    for (index, value) in args.iter().enumerate() {
+    76	        if let Some(name) = names.get(index) {
+    77	            object.insert((*name).to_owned(), value.clone());
+    78	        }
+    79	    }
+    80	    Ok(Value::Object(object))
+    81	}
+    82	
+    83	#[async_trait]
+    84	impl RemoteEndpoint for GatewayEndpoint {
+    85	    async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+    86	        let payload = payload.ok_or_else(|| RemoteFailure {
+    87	            code: "gateway/arguments-invalid".into(),
+    88	            message: format!("typert gateway: {}: missing RPC payload", self.endpoint),
+    89	            details: Default::default(),
+    90	        })?;
+--- web backend plugin manager methods
+--- web backend plugin manager registration exact path rust/apps/web/src/backend.rs
+  2638	    }
+  2639	
+  2640	    /// Bind the authoritative profile plugin manager before dispatcher
+  2641	    /// composition. Replacing the cell is bounded to one Arc and is intended for
+  2642	    /// the desktop Host, whose booted Cordis profile owns the real manager.
+  2643	    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
+  2644	        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
+  2645	    }
+  2646	
+  2647	    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+  2648	        self.plugin_manager.lock().expect("poisoned").clone()
+  2649	    }
+  4868	            backend: backend.clone(),
+  4869	        }));
+  4870	
+  4871	    // Oracle plugin management surface. Registration is conditional because an
+  4872	    // oracle profile without pluginManager has no Remote surface at all; when
+  4873	    // composed, every method is backed by the same live manager rather than a
+  4874	    // browser-specific fixture. The dispatcher inventory itself is bounded by
+  4875	    // this fixed 15-method oracle namespace.
+  4876	    if backend.plugin_manager().is_some() {
+  4877	        const PLUGIN_MANAGER_SIGNATURES: [(&str, &[&str]); 15] = [
+  4878	            ("readBundleDetail", &["name", "language", "options"]),
+  4879	            ("listVersionExemptions", &[]),
+  4880	            (
+  4881	                "setVersionExemption",
+  4882	                &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
+  4883	            ),
+  4884	            ("listPlugins", &[]),
+  4885	            ("listBundles", &[]),
+  4886	            ("registries", &[]),
+  4887	            ("inspect", &["spec", "options"]),
+  4888	            ("listVersions", &["name", "options"]),
+  4889	            ("updateBundle", &["name", "version", "options"]),
+  4890	            ("setPluginEnabled", &["id", "enabled"]),
+  4891	            ("setBundleEnabled", &["name", "enabled"]),
+  4892	            ("installBundle", &["spec", "options"]),
+  4893	            ("waitForInstall", &["requestId"]),
+  4894	            ("cancelInstall", &["requestId"]),
+  4895	            ("removeBundle", &["name"]),
+  4896	        ];
+  4897	        for (method, parameters) in PLUGIN_MANAGER_SIGNATURES {
+  4898	            let backend = backend.clone();
+  4899	            register_unary(
+  4900	                &mut dispatcher,
+  4901	                "pluginManager",
+  4902	                method,
+  4903	                parameters.to_vec(),
+  4904	                Arc::new(move |args, _invocation| {
+  4905	                    let backend = backend.clone();
+  4906	                    Box::pin(async move {
+  4907	                        let manager = backend.plugin_manager().ok_or_else(|| {
+  4908	                            failure(
+  4909	                                "plugin-manager/unavailable",
+  4910	                                "plugin management is unavailable",
+  4911	                            )
+  4912	                        })?;
+  4913	                        let args = named_arguments(parameters, args);
+  4914	                        PluginManagerRemoteNamespace::new(manager)
+  4915	                            .invoke(method, args)
+  4916	                            .await
+  4917	                            .map_err(plugin_manager_remote_failure)
+  4918	                    })
+  4919	                }),
+  4920	            );
+  4921	        }
+  4922	        register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
+  4923	            let backend = backend.clone();
+  4924	            Arc::new(move |_args, _invocation| {
+  4925	                let backend = backend.clone();
+  4926	                Box::pin(async move { backend.plugin_inventory_list().await })
+  4927	            })
+  4928	        });
+  4929	    }
+--- remote event allowlist
+    82	    emit("cordis/request-run-resolved"),
+    83	    emit("cordis/dynamic-package"),
+    84	    emit("cordis/dynamic-retract"),
+    85	    emit("cordis/inspect-query"),
+    86	    emit("cordis/inspect-query-resolved"),
+    87	    emit("llm/adapters-updated"),
+    88	    emit("llm/models-updated"),
+    89	    emit("permission-presets/catalog-changed"),
+    90	    emit("plugin-manager/changed"),
+    91	    emit("plugin-manager/install-log"),
+    92	    emit("plugin-manager/install-state"),
+    93	    emit("plugin-manager/update-state"),
+    94	    emit("plugin-market/changed"),
+    95	    emit("settings/document-updated"),
+    96	    emit("schedule/changed"),
+    97	    waterfall("user-questions/request"),
+    98	    emit("web/providers-changed"),
+    99	];
+   100	
+   158	            Self::CordisInspectQuery => "cordis/inspect-query",
+   159	            Self::CordisInspectQueryResolved => "cordis/inspect-query-resolved",
+   160	            Self::LlmAdaptersUpdated => "llm/adapters-updated",
+   161	            Self::LlmModelsUpdated => "llm/models-updated",
+   162	            Self::PermissionPresetsCatalogChanged => "permission-presets/catalog-changed",
+   163	            Self::PluginManagerChanged => "plugin-manager/changed",
+   164	            Self::PluginManagerInstallLog => "plugin-manager/install-log",
+   165	            Self::PluginManagerInstallState => "plugin-manager/install-state",
+   166	            Self::PluginManagerUpdateState => "plugin-manager/update-state",
+   167	            Self::PluginMarketChanged => "plugin-market/changed",
+   168	            Self::SettingsDocumentUpdated => "settings/document-updated",
+   169	            Self::ScheduleChanged => "schedule/changed",
+   170	            Self::UserQuestionsRequest => "user-questions/request",

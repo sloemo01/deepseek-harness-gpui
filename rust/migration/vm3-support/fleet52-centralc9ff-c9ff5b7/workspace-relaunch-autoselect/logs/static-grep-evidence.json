@@ -1,0 +1,74 @@
+{
+  "dsh\\.sessions\\.current": {
+    "exit": 1,
+    "stdout": "",
+    "matches": []
+  },
+  "client-local-storage": {
+    "exit": 1,
+    "stdout": "",
+    "matches": []
+  },
+  "UiWorkspaceNavigator": {
+    "exit": 0,
+    "stdout": "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(\n",
+    "matches": [
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank("
+    ]
+  },
+  "restoration_plan(": {
+    "exit": 0,
+    "stdout": "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(\n",
+    "matches": [
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan("
+    ]
+  },
+  "begin_navigation": {
+    "exit": 1,
+    "stdout": "",
+    "matches": []
+  },
+  "restorationNavigation": {
+    "exit": 1,
+    "stdout": "",
+    "matches": []
+  },
+  "subagent_address": {
+    "exit": 0,
+    "stdout": "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1863:        .subagent_address(session_id)\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3129:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3132:            .subagent_address(&api::SessionId::from(session_id))?;\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/manager.rs:186:        let address = explicit.clone().or_else(|| self.subagent_address(&id));\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/manager.rs:210:    pub fn subagent_address(&self, session_id: &SessionId) -> Option<SubagentAddress> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:434:            && self.manager.subagent_address(&id).is_some()\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:595:    pub fn subagent_address(&self, id: &SessionId) -> Option<SubagentAddress> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:596:        self.manager.subagent_address(id)\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:895:            let Some(address) = self.manager.subagent_address(id) else {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u010b/session_resource.rs:104:    fn subagent_address_uses_child_session() {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/compaction_preview.rs:195:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress>;\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/compaction_preview.rs:243:    let address = match backend.subagent_address(session_id) {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:193:    fn subagent_address(&self) -> Option<String>;\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:399:            .subagent_address()\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:25:    pub subagent_address: Option<String>,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:47:    pub subagent_address: Option<String>,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:212:            subagent_address: explicit_address,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:216:            subagent_address: reference.subagent_address.clone(),\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:332:        if let Some(address) = &self.selection.subagent_address {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:88:    fn subagent_address(&self, session_id: &str) -> Option<Session>;\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:256:        .subagent_address(session_id)\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:468:        fn subagent_address(&self, session_id: &str) -> Option<Session> {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-subagent/src/units/u156b/wire.rs:323:    fn subagent_address_round_trips() {\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/mod.rs:29:    status_from_outcome, status_from_stop_reason, subagent_address, turn_abandoned,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/model.rs:682:pub fn subagent_address(\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:31:        phase_status_summary, run_disclosure_facts, subagent_address,\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:659:                        click_open_session(subagent_address(&click_parent, &click_child, mode));\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:666:                        key_open_session(subagent_address(&key_parent, &key_child, mode));\nc9ff5b7565c004d124b2c523119c712b01256938:rust/crates/test-support/client-runtime/src/units/u070b/sessions.rs:1012:    pub fn subagent_address(&self, id: &SessionId) -> Option<SubagentAddress> {\n",
+    "matches": [
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1863:        .subagent_address(session_id)",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3129:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3132:            .subagent_address(&api::SessionId::from(session_id))?;",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/manager.rs:186:        let address = explicit.clone().or_else(|| self.subagent_address(&id));",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/manager.rs:210:    pub fn subagent_address(&self, session_id: &SessionId) -> Option<SubagentAddress> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:434:            && self.manager.subagent_address(&id).is_some()",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:595:    pub fn subagent_address(&self, id: &SessionId) -> Option<SubagentAddress> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:596:        self.manager.subagent_address(id)",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/service.rs:895:            let Some(address) = self.manager.subagent_address(id) else {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u010b/session_resource.rs:104:    fn subagent_address_uses_child_session() {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/compaction_preview.rs:195:    fn subagent_address(&self, session_id: &str) -> Option<SubagentSessionAddress>;",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/compaction_preview.rs:243:    let address = match backend.subagent_address(session_id) {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:193:    fn subagent_address(&self) -> Option<String>;",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:399:            .subagent_address()",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:25:    pub subagent_address: Option<String>,",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:47:    pub subagent_address: Option<String>,",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:212:            subagent_address: explicit_address,",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:216:            subagent_address: reference.subagent_address.clone(),",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:332:        if let Some(address) = &self.selection.subagent_address {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:88:    fn subagent_address(&self, session_id: &str) -> Option<Session>;",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:256:        .subagent_address(session_id)",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plan/src/units/u146b/plugin.rs:468:        fn subagent_address(&self, session_id: &str) -> Option<Session> {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-subagent/src/units/u156b/wire.rs:323:    fn subagent_address_round_trips() {",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/mod.rs:29:    status_from_outcome, status_from_stop_reason, subagent_address, turn_abandoned,",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/model.rs:682:pub fn subagent_address(",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:31:        phase_status_summary, run_disclosure_facts, subagent_address,",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:659:                        click_open_session(subagent_address(&click_parent, &click_child, mode));",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workflow-run/src/units/u156c/panel.rs:666:                        key_open_session(subagent_address(&key_parent, &key_child, mode));",
+      "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/test-support/client-runtime/src/units/u070b/sessions.rs:1012:    pub fn subagent_address(&self, id: &SessionId) -> Option<SubagentAddress> {"
+    ]
+  }
+}

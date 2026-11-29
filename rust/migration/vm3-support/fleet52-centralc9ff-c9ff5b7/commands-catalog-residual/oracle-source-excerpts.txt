@@ -1,0 +1,124 @@
+--- packages/compaction/command-compact/src/index.ts around line 104 ---
+98:   ctx.effect(function* () {
+99:     // Yield drain before registration: composite teardown is LIFO, so no new
+100:     // invocation can enter while already-started handler promises quiesce.
+101:     yield async () => { await Promise.allSettled(active) }
+102:     yield ctx.commands.register({
+103:       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+104:       name: 'compact',
+105:       description: 'Compact older conversation history',
+106:       handler,
+107:     })
+108:   }, 'command-compact lifecycle')
+109: }
+
+--- packages/session-query/session-log-export/src/index.ts around line 83 ---
+77:  * @param ctx - Host context carrying the human-command registry.
+78:  * @param config - resolved compression policy.
+79:  */
+80: export function apply(ctx: Context, config: Config = {}): void {
+81:   ctx.effect(() => ctx.commands.register({
+82:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+83:     name: 'export',
+84:     description: 'Download this Session log as a ZIP archive',
+85:     handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+86:       ? REQUESTED
+87:       : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+88:   }), 'session-log-download: command')
+89:   connectionOf(ctx).fetch.register({
+90:     path: SESSION_LOG_EXPORT_PATH,
+91:     methods: ['GET', 'HEAD'],
+92:     requestBody: 'buffered',
+93:     fetch: async (request) => {
+
+--- packages/feedback/command-feedback/src/index.ts around line 122 ---
+116:  * @param ctx - Host context.
+117:  */
+118: export function apply(ctx: Context): void {
+119:   ctx.plugin(SessionFeedbackService)
+120:   ctx.commands.register({
+121:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+122:     name: 'feedback',
+123:     description: 'Record feedback about this session',
+124:     input: { hint: '<text>' },
+125:     recordInput: false,
+126:     handler: executeFeedbackCommand,
+127:   })
+128: }
+
+--- packages/goal/command-goal/src/index.ts around line 195 ---
+189: }
+190: 
+191: /** Register the Codex-shaped `/goal` command for every composed command adapter. */
+192: export function apply(ctx: Context): void {
+193:   ctx.commands.register({
+194:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+195:     name: 'goal',
+196:     description: 'Set or view the goal for a long-running task',
+197:     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+198:     handler: invocation => executeGoalCommand(ctx, invocation),
+199:   })
+200: }
+
+--- packages/interaction/permission-presets/src/index.ts around line 265 ---
+259:     // The /permission command: the one write path a web client uses (the
+260:     // popup contribution submits the picked preset as this line). The child
+261:     // activates only when a command registry is composed.
+262:     ctx.inject(['commands'], (commandCtx) => {
+263:       commandCtx.commands.register({
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+268:         // No settlement text labels its value with this command's own name: a
+269:         // surface that renders `name · text` (the web command row) would
+270:         // otherwise read `permission · Permission preset: workspace-write.`
+271:         handler: ({ agent, rawInput }) => {
+272:           const name = rawInput.trim()
+273:           if (name === '') {
+274:             return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
+275:           }
+
+--- packages/plan/plan-mode/src/index.ts around line 252 ---
+246:     ctx.effect(() => () => { disposed = true }, 'dsh-plan-mode: close service lifetime')
+247: 
+248:     // The command child activates only when a command registry is composed.
+249:     ctx.inject(['commands'], (commandCtx) => {
+250:       commandCtx.commands.register({
+251:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+252:         name: 'plan',
+253:         description: 'Enter or leave plan mode',
+254:         input: { hint: '[off|message]', attachments: true },
+255:         handler: ({ agent, rawInput, attachments }) => {
+256:           const message = rawInput.trim()
+257:           if (message === 'off' && attachments.length > 0) {
+258:             return { kind: 'error', text: 'Attachments cannot accompany /plan off.' }
+259:           }
+260:           if (message === 'off') {
+261:             switch (this.set(agent, false)) {
+262:               case 'committed':
+
+--- packages/interaction/commands/src/index.ts list implementation ---
+306:     }
+307:   }
+308: 
+309:   /**
+310:    * List the effective immutable command descriptors for one agent.
+311:    * @param agent - exact receiving agent and scoped-layer key.
+312:    * @returns name-sorted descriptors after scoped shadowing.
+313:    */
+314:   @Remote
+315:   list(agent: Agent): readonly CommandDescriptor[] {
+316:     return Object.freeze([...this.view(agent).values()]
+317:       .map(command => command.descriptor)
+318:       // Names are unique in the effective view, so equality is impossible.
+319:       .sort((left, right) => left.name < right.name ? -1 : 1))
+320:   }
+321: 
+322:   /**
+323:    * Resolve one effective command definition.
+324:    * @param agent - exact receiving agent and scoped-layer key.
+325:    * @param name - command name without a slash.
+326:    * @returns the scoped shadow or global definition.
+327:    */
+328:   find(agent: Agent, name: string): CommandDefinition | undefined {

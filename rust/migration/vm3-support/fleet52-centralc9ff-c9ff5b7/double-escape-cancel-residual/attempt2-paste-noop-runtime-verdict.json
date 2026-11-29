@@ -1,0 +1,20 @@
+{
+  "after_escape_wait_ms": 1795947151623,
+  "assistant_interrupted": false,
+  "control_cancelled": false,
+  "control_end_ms": 1795947154943,
+  "control_stop_ms": 1795947151623,
+  "escape1_ms": 1795947146144,
+  "escape2_ms": 1795947146352,
+  "escape_cancelled": false,
+  "generated_at": "2026-11-29T10:12:34.946700Z",
+  "interpretation": "no positive cancellation evidence; static absence remains decisive",
+  "live_stream_chunks_before_escape": 0,
+  "provider_key_present": true,
+  "runtime_matches_oracle": false,
+  "stream_chunks_after_control": 0,
+  "stream_chunks_after_escape_deadline_before_control": 0,
+  "stream_chunks_after_escape_deadline_total": 0,
+  "submit_ms": 1795947141367,
+  "turn_end": []
+}

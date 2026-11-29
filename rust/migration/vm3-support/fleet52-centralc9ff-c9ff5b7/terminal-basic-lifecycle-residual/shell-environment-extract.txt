@@ -1,0 +1,33 @@
+exact candidate rust/apps/web/src/terminal.rs lines 61-88
+    61	#[async_trait]
+    62	impl TerminalShellRuntime for LocalTerminalRuntime {
+    63	    async fn terminal_environment(
+    64	        &self,
+    65	        cancellation: &CancelToken,
+    66	    ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+    67	        Self::cancellation_error(cancellation)?;
+    68	        #[cfg(windows)]
+    69	        {
+    70	            let default_shell = std::env::var("ComSpec")
+    71	                .ok()
+    72	                .filter(|value| !value.is_empty());
+    73	            return Ok(SubprocessTerminalEnvironment {
+    74	                platform: SubprocessPlatform::Windows,
+    75	                default_shell,
+    76	            });
+    77	        }
+    78	        #[cfg(not(windows))]
+    79	        {
+    80	            let default_shell = std::env::var("SHELL")
+    81	                .ok()
+    82	                .filter(|value| !value.is_empty());
+    83	            return Ok(SubprocessTerminalEnvironment {
+    84	                platform: SubprocessPlatform::Posix,
+    85	                default_shell,
+    86	            });
+    87	        }
+    88	    }
+
+validation host shell facts
+SHELL=/bin/zsh
+UserShell: /bin/zsh

@@ -1,0 +1,62 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba apps/web/tests/chat-scroll-contract.e2e.ts
+
+--- apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726 ---
+  1702	        await wheelTranscript(world.page, -1_200)
+  1703	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).waitFor({ timeout: 10_000 })
+  1704	        const awayAnchor = await visibleFlowAnchor(world.page)
+  1705	        const chunksBeforeRelease = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1706	        await writeFile(releasePath, 'release\n')
+  1707	        released = true
+  1708	        await expect.poll(
+  1709	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1710	          { timeout: 15_000 },
+  1711	        ).toBeGreaterThan(chunksBeforeRelease + 5)
+  1712	        await nextPaint(world.page)
+  1713	        // The loop appends tool/result before starting the next model request;
+  1714	        // these synchronous Host listeners therefore observe it before later chunks.
+  1715	        expect(world.events.some(event => event.type === 'tool/result')).toBe(true)
+  1716	        expect(Math.abs((await flowTop(world.page, awayAnchor.key)) - awayAnchor.top))
+  1717	          .toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+  1718	
+  1719	        const chunksAtRepin = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1720	        await world.page.getByRole('button', { name: 'Back to bottom', exact: true }).click()
+  1721	        await expect.poll(
+  1722	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1723	          { timeout: 15_000 },
+  1724	        ).toBeGreaterThan(chunksAtRepin + 5)
+  1725	        await nextPaint(world.page)
+  1726	        expect(Math.abs((await scrollGeometry(world.page)).distanceFromBottom)).toBeLessThanOrEqual(1)
+
+--- apps/web/tests/chat-scroll-contract.e2e.ts:1958-1989 ---
+  1958	        await flingTranscript(world.page, -900)
+  1959	        await backToBottom.waitFor({ timeout: 10_000 })
+  1960	        const awayAnchor = await visibleFlowAnchor(world.page)
+  1961	        const chunksBeforeRelease = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1962	        await writeFile(releasePath, 'release\n')
+  1963	        released = true
+  1964	        await expect.poll(
+  1965	          () => world.events.some(event => event.type === 'tool/result'),
+  1966	          { timeout: 15_000 },
+  1967	        ).toBe(true)
+  1968	        await expect.poll(
+  1969	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1970	          { timeout: 15_000 },
+  1971	        ).toBeGreaterThan(chunksBeforeRelease + 5)
+  1972	        await expectSameFlowTop(world.page, awayAnchor)
+  1973	
+  1974	        // Fling back to the floor: re-pin must come from the reader's scroll
+  1975	        // itself, and follow must then own the still-streaming tail. The
+  1976	        // retry loop chases the floor that streaming keeps pushing down.
+  1977	        for (let attempt = 0; attempt < 8; attempt += 1) {
+  1978	          if ((await scrollGeometry(world.page)).distanceFromBottom <= 1) break
+  1979	          await flingTranscript(world.page, 1_600)
+  1980	        }
+  1981	        await expectBottom(world.page)
+  1982	        await expect.poll(() => backToBottom.count(), { timeout: 10_000 }).toBe(0)
+  1983	        const chunksAtRepin = world.assistantFrames.filter(frame => frame.type === 'chunk').length
+  1984	        releaseText()
+  1985	        await expect.poll(
+  1986	          () => world.assistantFrames.filter(frame => frame.type === 'chunk').length,
+  1987	          { timeout: 15_000 },
+  1988	        ).toBeGreaterThan(chunksAtRepin + 5)
+  1989	        await expectBottom(world.page)

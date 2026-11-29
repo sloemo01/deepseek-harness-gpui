@@ -1,0 +1,9 @@
+{
+  "checked_at": "2026-11-29T10:06:36.125901Z",
+  "entries": [
+    "owner"
+  ],
+  "owner": "lane=stop-click-cancel-residual\npid=68807\nacquired_at=2026-11-29T10:06:24.377048Z\n",
+  "path": "/tmp/dsh52-runtime-lock",
+  "present": true
+}

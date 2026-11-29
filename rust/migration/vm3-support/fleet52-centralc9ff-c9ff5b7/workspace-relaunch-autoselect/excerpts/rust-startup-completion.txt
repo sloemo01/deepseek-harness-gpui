@@ -1,0 +1,86 @@
+rust/apps/dsh-gpui/src/main.rs:21451-21535
+21451:                         created = created_rx.recv() => {
+21452:                             let Some(result) = created else { break };
+21453:                             match result {
+21454:                                 Ok((
+21455:                                     sessions,
+21456:                                     workspaces,
+21457:                                     follow,
+21458:                                     session_control,
+21459:                                     workspace_subscription,
+21460:                                     id,
+21461:                                     terminals,
+21462:                                     client,
+21463:                                     hint,
+21464:                                     host_runtime,
+21465:                                 )) => {
+21466:                                     let mut workspace_invalidations = workspaces.invalidations();
+21467:                                     let (session_list_tx, mut session_list_invalidations) =
+21468:                                         tokio::sync::watch::channel(0_u64);
+21469:                                     let session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+21470:                                         session_list_tx.send_modify(|revision| {
+21471:                                             *revision = revision.wrapping_add(1);
+21472:                                         });
+21473:                                     }));
+21474:                                     let sessions_for_runtime = sessions.clone();
+21475:                                     let terminals_for_runtime = terminals.clone();
+21476:                                     let _ = runtime.update(cx, |runtime, cx| {
+21477:                                         runtime.workspaces = Some(workspaces);
+21478:                                         runtime.workspace_follow = Some(follow);
+21479:                                         runtime.session_control = Some(session_control);
+21480:                                         runtime.workspace_subscription = Some(workspace_subscription);
+21481:                                         runtime.session_client = Some(client);
+21482:                                         runtime.host_runtime = Some(host_runtime);
+21483:                                         runtime.sessions = Some(sessions_for_runtime);
+21484:                                         runtime.terminals = Some(terminals_for_runtime);
+21485:                                         runtime.session_list_subscription = Some(session_list_subscription);
+21486:                                         runtime.error = None;
+21487:                                         cx.notify();
+21488:                                     });
+21489:                                     let runtime_for_invalidations = runtime.clone();
+21490:                                     cx.spawn(async move |cx| {
+21491:                                         loop {
+21492:                                             let workspace_changed = workspace_invalidations.changed();
+21493:                                             let sessions_changed = session_list_invalidations.changed();
+21494:                                             tokio::pin!(workspace_changed, sessions_changed);
+21495:                                             let alive = tokio::select! {
+21496:                                                 changed = &mut workspace_changed => changed.is_ok(),
+21497:                                                 changed = &mut sessions_changed => changed.is_ok(),
+21498:                                             };
+21499:                                             if !alive {
+21500:                                                 break;
+21501:                                             }
+21502:                                             if runtime_for_invalidations
+21503:                                                 .update(cx, |_, cx| cx.notify())
+21504:                                                 .is_err()
+21505:                                             {
+21506:                                                 break;
+21507:                                             }
+21508:                                         }
+21509:                                     })
+21510:                                     .detach();
+21511:                                     let _ = cx.update(|cx| {
+21512:                                         install_session_runtime(
+21513:                                             runtime.clone(),
+21514:                                             sessions,
+21515:                                             terminals,
+21516:                                             id,
+21517:                                             hint,
+21518:                                             cx,
+21519:                                         )
+21520:                                     });
+21521:                                 }
+21522:                                 Err(error) => {
+21523:                                     let _ = runtime.update(cx, |runtime, cx| {
+21524:                                         runtime.error = Some(error);
+21525:                                         cx.notify();
+21526:                                     });
+21527:                                 }
+21528:                             }
+21529:                         }
+21530:                     }
+21531:                 }
+21532:             })
+21533:             .detach();
+21534:         }
+21535:         launch.start_backend();

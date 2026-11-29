@@ -1,0 +1,3 @@
+{"action": "runtime_script_start", "key_present": true, "utc": "2026-11-29T10:04:47.263393Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T09:59:45.796335+00:00", "utc": "2026-11-29T10:04:47.326355Z"}
+{"action": "runtime_waiter_terminated_before_lock_acquisition", "launched": false, "lock_owned": false, "lock_stolen": false, "pid": 65940, "utc": "2026-11-29T10:07:51Z"}

@@ -1,0 +1,42 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+ "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T10:16:20Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+ "binary": {
+  "built_at": "2026-11-29T09:59:45.796335+00:00",
+  "dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+  "dsh_gpui_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "verified_at": "2026-11-29T10:11:19Z",
+  "launch_at": "",
+  "screenshot_time": "",
+  "lock_window": "not acquired"
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "blocked: exact binaries verified, but runtime lock was never acquired; no product process launched and no runtime behavior claimed",
+ "fleet_overlap": {
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "classification": "no fleet45 defect fixed at c9ff5b75; D1-D3/D6/D8-D10/D12-D13 residual, D4/D5/D7/D11 changed-but-residual; fleet50 D14-D17 residual; fleet51 D18-D19 residual; no new scoped c9ff5b75 static regression found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size/mtime verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "internal transcript menu option order matches oracle constants",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle"
+ ],
+ "summary": "FAIL: exact-candidate static validation reconfirms 19 open defects. Central c9ff5b75 leaves scoped GPUI files byte-identical to fleet51; transcript/collapse/folded-replies settings still do not drive production transcript rendering, font/link effects remain incomplete, optimistic/revision semantics are missing for key rows, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle interaction semantics, font families are read-only, and the fleet51 Settings General copy/group/order regressions persist. Runtime interaction was blocked because the shared lock stayed with other lanes; no stale binary was used.",
+ "temp_cleanup": [
+  "/tmp/dsh52-settings-chat-effects-static removed by generator",
+  "/tmp/dsh52-settings-chat-effects-runtime removed after blocked validation attempt",
+  "runtime lock never acquired, so no lock cleanup was needed or performed by this lane"
+ ]
+}

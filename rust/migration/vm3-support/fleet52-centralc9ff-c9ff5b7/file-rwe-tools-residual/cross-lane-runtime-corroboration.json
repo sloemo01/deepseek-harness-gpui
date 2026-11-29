@@ -1,0 +1,129 @@
+{
+  "provenance": "copied small wire excerpts from fleet52 sync-session-multiclient-residual/runtime-result.json; that lane launched the manifest-verified exact c9ff5b75 dsh binary under /tmp/dsh52-runtime-lock",
+  "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/sync-session-multiclient-residual/runtime-result.json",
+  "source_binary_verification": {
+    "verified_at": "2026-11-29T10:00:58.244635+00:00",
+    "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "built_at": "2026-11-29T09:59:45.796335+00:00",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh",
+        "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "sha256_matches_manifest": true,
+        "size": 58411904,
+        "size_matches_manifest": true,
+        "mtime_epoch": 1795946385.5472858,
+        "mtime_manifest": "2026-11-29T09:59:45.547286+00:00"
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+        "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "sha256_matches_manifest": true,
+        "size": 59335840,
+        "size_matches_manifest": true,
+        "mtime_epoch": 1795946385.6754072,
+        "mtime_manifest": "2026-11-29T09:59:45.675407+00:00"
+      }
+    },
+    "all_match": true
+  },
+  "launch": {
+    "launched_at": "2026-11-29T10:03:52Z",
+    "ready_at": "2026-11-29T10:03:53Z",
+    "url": "http://127.0.0.1:52797",
+    "cookie_present": true
+  },
+  "started_at": "2026-11-29T10:03:52Z",
+  "finished_at": "2026-11-29T10:04:17Z",
+  "status": "completed",
+  "selected_events": [
+    {
+      "type": "system/message",
+      "seq": 5,
+      "time": 1795946644265,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "id": "46ae3dd5-4bae-4970-83b1-3fedbc5fab2e",
+          "role": "system",
+          "content": [],
+          "source": {
+            "kind": "system-prompt",
+            "sections": []
+          }
+        }
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "request/header",
+      "seq": 7,
+      "time": 1795946644265,
+      "data": {
+        "header": {
+          "config": {
+            "provider": "nvidia-nim",
+            "model": "nvidia/nemotron-3.5-bolt-e4b"
+          },
+          "tools": [
+            {
+              "name": "bash",
+              "description": "Run a bash command in the shell and return its output.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "The bash command to execute."
+                  },
+                  "timeoutMs": {
+                    "type": "number",
+                    "description": "Timeout in milliseconds."
+                  }
+                },
+                "required": [
+                  "description",
+                  "command"
+                ]
+              }
+            }
+          ]
+        },
+        "reason": "initial"
+      }
+    },
+    {
+      "type": "turn/end",
+      "seq": 10,
+      "time": 1795946644265,
+      "data": {
+        "turn": 1,
+        "reason": {
+          "kind": "error",
+          "error": {
+            "code": "AUTH",
+            "message": "missing, invalid or rejected provider credential"
+          }
+        }
+      }
+    }
+  ],
+  "derived": {
+    "request_tools": [
+      "bash"
+    ],
+    "system_sections": [
+      []
+    ],
+    "system_content_length": [
+      0
+    ]
+  },
+  "source_sha256": "524e3d6b09bf02bdbdf269fb85e13eb85ddee9903032840a7142cf5cd3dae5c5",
+  "source_lock_status": "acquired=2026-11-29T10:03:52Z pid=20994; released=2026-11-29T10:04:17Z exit=0"
+}

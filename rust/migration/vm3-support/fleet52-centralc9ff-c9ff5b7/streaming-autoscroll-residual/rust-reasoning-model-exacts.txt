@@ -1,0 +1,36 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | nl -ba
+
+--- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:100-132 ---
+   100	    pub running: bool,
+   101	    pub expanded: bool,
+   102	    pub hidden: bool,
+   103	    pub summary: String,
+   104	    pub preview: bool,
+   105	}
+   106	
+   107	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   108	pub fn reasoning_row_model(
+   109	    raw_text: impl Into<String>,
+   110	    running: bool,
+   111	    expanded: bool,
+   112	    settled_reasoning_preview: bool,
+   113	) -> ReasoningRowModel {
+   114	    let raw_text = raw_text.into();
+   115	    let text = reasoning_text(&raw_text).to_owned();
+   116	    let hidden = text != raw_text && text.trim().is_empty();
+   117	    let summary_text = if running {
+   118	        latest_completed_paragraph_first_line(&text)
+   119	    } else {
+   120	        first_line(&text).to_owned()
+   121	    };
+   122	    let summary = summary_text.replace("**", "");
+   123	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   124	    ReasoningRowModel {
+   125	        raw_text,
+   126	        text,
+   127	        running,
+   128	        expanded,
+   129	        hidden,
+   130	        summary,
+   131	        preview,
+   132	    }

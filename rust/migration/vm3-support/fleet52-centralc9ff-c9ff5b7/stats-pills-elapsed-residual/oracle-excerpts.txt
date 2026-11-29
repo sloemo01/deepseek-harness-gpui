@@ -1,0 +1,434 @@
+## packages/client/ui-chat/src/client/chat/StatsPills.tsx oracle
+    48	 * value is served. Its field names deliberately mirror the projection's so
+    49	 * the two swap wholesale.
+    50	 * @param nodes - snapshot nodes.
+    51	 * @returns fallback counts and summed wall times.
+    52	 */
+    53	export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats {
+    54	  const turns = new Set<number>()
+    55	  let steps = 0
+    56	  let llmMs = 0
+    57	  let toolMs = 0
+    58	  let ttftMs = 0
+    59	  let ttftSteps = 0
+    60	  let decodeMs = 0
+    61	  let decodeTokens = 0
+    62	  for (const node of nodes) {
+    63	    if (node.kind === 'tool-result') {
+    64	      if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
+    65	      continue
+    66	    }
+    67	    if (node.kind !== 'assistant') continue
+    68	    turns.add(node.turn)
+    69	    steps += 1
+    70	    if (node.timing !== undefined && node.timing.stepStartTime !== null) {
+    71	      llmMs += Math.max(0, node.timing.completedTime - node.timing.stepStartTime)
+    72	    }
+    73	    const reading = assistantStepReading(node)
+    74	    if (reading.ttftMs !== null) {
+    75	      ttftMs += reading.ttftMs
+    76	      ttftSteps += 1
+    77	    }
+    78	    if (reading.decodeMs !== null && reading.outputTokens !== null) {
+    79	      decodeMs += reading.decodeMs
+    80	      decodeTokens += reading.outputTokens
+    81	    }
+    82	  }
+    83	  return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens }
+    84	}
+    85	
+    86	/**
+    87	 * Compact duration: 45.2s under a minute, 2m42s from there on.
+    88	 * @param ms - duration in milliseconds.
+    90	 */
+    91	export function formatDuration(ms: number, t: ChatViewSlotProps['t']): string {
+    92	  const s = ms / 1_000
+    93	  if (s < 60) return t('duration.compactSeconds', { seconds: Math.round(s * 10) / 10 })
+    94	  const whole = Math.round(s)
+    95	  return t('duration.compactMinutes', {
+    96	    minutes: Math.floor(whole / 60),
+    97	    seconds: whole % 60,
+    98	  })
+    99	}
+   100	
+   101	/**
+   102	 * Display-ready cache-hit share of prompt-side input over the whole durable log.
+   103	 * @param usage - the session's token-usage projection value.
+   104	 * @returns integer text when integer rounding stays below 100, otherwise the
+   105	 * minimum decimal precision that still rounds below 100; a full hit returns
+   106	 * 100, and no billed input returns null.
+   107	 */
+   108	export function cacheHitPercent(usage: TokenUsageProjection): string | null {
+   109	  const denominator = billedInputTokens(usage)
+   110	  return formatCacheHitPercent(usage.cacheReadTokens, denominator)
+   111	}
+   112	
+   113	/**
+   114	 * Sum the three disjoint prompt-side billing buckets.
+   115	 * @param usage - the session's token-usage projection value.
+   116	 * @returns billed input tokens.
+   117	 */
+   118	export function billedInputTokens(usage: TokenUsageProjection): number {
+   119	  return usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
+   120	}
+   121	
+   122	type Translate = ChatViewSlotProps['t']
+   123	
+   124	/** Props shared by every composer stats pill: the conversation-snapshot selector plus the projection read seat. */
+   125	export interface StatPillProps extends InjectFace<PerformanceUsageInjected> {
+   126	  useChat: SnapshotSelectorHook<ChatSnapshot>
+   127	  useProjection: UseProjection
+   128	  /** The owning dock's locale seat. */
+   129	  t: Translate
+   130	}
+   131	
+   132	/** Dock entry id carried as `data-composer-stat` on each pill. */
+   133	type StatId = 'activity' | 'usage'
+   134	
+   135	interface PillContent {
+   136	  stat: StatId
+   137	  icon: ReactNode
+   138	  label: ReactNode
+   139	  /** The full reading as plain text: the accessible name and the tooltip shown while the label is cut off. */
+   140	  text: string
+   141	}
+   142	
+   143	function exactCount(value: number, t: Translate): string {
+   144	  return t('message.turnUsage.count', { count: formatExactTokens(value, t) })
+   145	}
+   146	
+   147	/** One or two reading segments, visually joined by a separator glyph. */
+   148	function reading(first: string, second: string | null): Pick<PillContent, 'label' | 'text'> {
+   149	  if (second === null) return { label: first, text: first }
+   150	  return {
+   181	/** A static reading: used when the pill has no dialog rows or the mode is Compact. */
+   182	function PlainPill({ stat, icon, label, text }: PillContent) {
+   183	  return (
+   184	    <span className={css.anchor} data-composer-stat={stat}>
+   185	      {/* No dialog carries a static reading, so a tap also pins the full text. */}
+   186	      <Tooltip label={text} {...FULL_READING_TOOLTIP} openOnClick>
+   187	        <span className={css.pill}>
+   188	          {icon}
+   189	          <span className={css.label}>{label}</span>
+   190	        </span>
+   191	      </Tooltip>
+   192	    </span>
+   193	  )
+   194	}
+   195	
+   196	/**
+   197	 * A pill button opening its own portaled dialog. Each pill owns its open
+   198	 * state; useStatDialog closes it on Escape or an outside pointerdown or click,
+   199	 * so at most one dialog is open across the dock.
+   200	 */
+   201	function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {
+   202	  title: string
+   203	  titleValue?: string
+   204	  children: ReactNode
+   205	}) {
+   206	  const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
+   207	  return (
+   208	    <span ref={rootRef} style={{ anchorName }} className={css.anchor} data-composer-stat={stat}>
+   209	      {/* The open dialog already shows every figure; a tooltip would cover it. */}
+   210	      <Tooltip label={text} {...FULL_READING_TOOLTIP} disabled={open}>
+   211	        <button
+   212	          type="button"
+   213	          className={css.pill}
+   214	          aria-haspopup="dialog"
+   215	          aria-expanded={open}
+   216	          aria-label={text}
+   217	          onClick={() => { setOpen(!open) }}
+   218	        >
+   219	          {icon}
+   220	          <span className={css.label}>{label}</span>
+   221	        </button>
+   222	      </Tooltip>
+   223	      {open && createPortal(
+   224	        <div
+   225	          ref={panelRef}
+   226	          className={dialogCss.panel}
+   227	          role="dialog"
+   228	          aria-label={title}
+   229	          style={{ positionAnchor: anchorName }}
+   230	        >
+   231	          <div className={dialogCss.title}>
+   232	            <span className={dialogCss.titleLabel}>
+   233	              {icon}
+   234	              {title}
+   235	            </span>
+   236	            {titleValue !== undefined && <span className={dialogCss.titleValue}>{titleValue}</span>}
+   237	          </div>
+   238	          <div className={dialogCss.titleRule} aria-hidden />
+   239	          {children}
+   240	        </div>,
+   241	        document.body,
+   242	      )}
+   243	    </span>
+   244	  )
+   245	}
+   246	
+   247	/**
+   248	 * Turn and step counts with whole-session speed, opening the time and speed
+   249	 * dialog; Compact keeps only the speed reading.
+   250	 */
+   251	export const ActivityPill = memo(function ActivityPill({ useChat, useProjection, usePerformanceUsage, t }: StatPillProps) {
+   252	  const mode = usePerformanceUsage(value => value)
+   253	  const stats = useSessionStats(useChat, useProjection)
+   254	  const speed = stats.decodeMs > 0 ? decodeSpeed(stats, t) : null
+   255	  const icon = <IconGaugeOutlineRegular />
+   256	  if (mode === 'compact') return speed === null ? null : <PlainPill stat="activity" icon={icon} {...reading(speed, null)} />
+   257	  if (stats.steps === 0) return null
+   258	  const counts = t('stats.counts', { turns: stats.turns, steps: stats.steps })
+   259	  const content: PillContent = { stat: 'activity', icon, ...reading(counts, speed) }
+   260	  // A window without one timed figure has no dialog rows to show, so the pill
+   261	  // stays a plain reading instead of a button opening an empty dialog.
+   262	  if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
+   263	  return (
+   264	    // The counts head the dialog, so a cut-off reading stays complete once the dialog opens.
+   265	    <DialogPill {...content} title={t('stats.dialog.title')} titleValue={counts}>
+   266	      <dl className={dialogCss.details} data-session-stats-details>
+   267	        {stats.llmMs > 0 && (
+   268	          <>
+   269	            <dt>{t('stats.dialog.llmTime')}</dt>
+   270	            <dd>{formatDuration(stats.llmMs, t)}</dd>
+   271	          </>
+   272	        )}
+   273	        {stats.toolMs > 0 && (
+   274	          <>
+   275	            <dt>{t('stats.dialog.toolTime')}</dt>
+   276	            <dd>{formatDuration(stats.toolMs, t)}</dd>
+   277	          </>
+   278	        )}
+   279	        {stats.ttftSteps > 0 && (
+   280	          <>
+   281	            <dt>{t('stats.dialog.ttft')}</dt>
+   282	            <dd>{formatDuration(stats.ttftMs / stats.ttftSteps, t)}</dd>
+   283	          </>
+   284	        )}
+   285	        {speed !== null && (
+   286	          <>
+   287	            <dt>{t('stats.dialog.speed')}</dt>
+   288	            <dd>{speed}</dd>
+   289	          </>
+   290	        )}
+   291	      </dl>
+   292	    </DialogPill>
+   293	  )
+   294	})
+   295	
+   296	/** Whole-log token total and cache hit; Compact keeps only the cache hit. */
+   297	export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t }: StatPillProps) {
+   298	  const mode = usePerformanceUsage(value => value)
+   299	  const usage = useProjection('tokenUsage')
+   300	  // Gated on actual token activity: a session whose steps all settled without
+   301	  // billing (e.g. every request failed) shows no usage pill.
+   302	  if (usage === undefined || (billedInputTokens(usage) === 0 && usage.outputTokens === 0)) return null
+   303	  const cacheHit = cacheHitPercent(usage)
+   304	  const cacheHitText = cacheHit !== null ? t('stats.cacheHit', { percent: cacheHit }) : null
+   305	  const icon = <IconDatabaseOutlineRegular />
+   306	  if (mode === 'compact') {
+   307	    return cacheHitText === null ? null : <PlainPill stat="usage" icon={icon} {...reading(cacheHitText, null)} />
+   308	  }
+   309	  // Same aggregate as the Turn pill's totalTokens: every prompt-side billing bucket plus output.
+   310	  const total = billedInputTokens(usage) + usage.outputTokens
+   311	  const totalText = t('message.turnUsage.count', { count: formatTokens(total, t) })
+   312	  return (
+   313	    <DialogPill
+   314	      stat="usage"
+   315	      icon={icon}
+   316	      {...reading(totalText, cacheHitText)}
+   317	      title={t('stats.dialog.usageTitle')}
+   318	      titleValue={exactCount(total, t)}
+   319	    >
+   320	      {/* jscpd:ignore-start -- the session-total bucket rows deliberately mirror
+   321	          TurnUsagePanel's per-turn dl: same skin, different data contract (the
+   322	          buckets are always present here; per-turn fields are optional). A
+   323	          session that never wrote cache drops the row, as the per-turn panel
+   324	          drops its absent fields. */}
+   325	      <dl className={dialogCss.details} data-session-stats-usage>
+   326	        {cacheHit !== null && (
+   327	          <>
+   328	            <dt>{t('message.turnUsage.cacheHit')}</dt>
+   329	            <dd>{`${cacheHit}%`}</dd>
+   330	          </>
+   331	        )}
+   332	        <dt>{t('message.turnUsage.input')}</dt>
+   333	        <dd>{exactCount(usage.uncachedInputTokens, t)}</dd>
+   334	        <dt>{t('message.turnUsage.cacheRead')}</dt>
+   335	        <dd>{exactCount(usage.cacheReadTokens, t)}</dd>
+   336	        {usage.cacheWriteTokens !== 0 && (
+   337	          <>
+   338	            <dt>{t('message.turnUsage.cacheWrite')}</dt>
+   339	            <dd>{exactCount(usage.cacheWriteTokens, t)}</dd>
+   340	          </>
+   341	        )}
+   342	        <dt>{t('message.turnUsage.output')}</dt>
+   343	        <dd>{exactCount(usage.outputTokens, t)}</dd>
+   344	      </dl>
+## packages/client/ui-chat/src/client/contract/turn-metrics.ts oracle
+    20	
+    21	type AssistantNode = AssistantMessageNode
+    22	
+    23	function usageOutputTokens(usage: unknown): number | null {
+    24	  if (typeof usage !== 'object' || usage === null) return null
+    25	  const value = (usage as UsageLike).outputTokens
+    26	  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+    27	}
+    28	
+    29	/**
+    30	 * Read one assistant node's TTFT, decode wall time, and output tokens.
+    31	 * @param node - A settled assistant node.
+    32	 * @returns Per-part readings with `null` for unrecorded values.
+    33	 */
+    34	export function assistantStepReading(node: AssistantNode): StepReading {
+    35	  const timing = node.timing
+    36	  const ttftMs = timing !== undefined && timing.stepStartTime !== null && timing.firstTokenTime !== null
+    37	    ? Math.max(0, timing.firstTokenTime - timing.stepStartTime)
+    38	    : null
+    39	  const decodeMs = timing !== undefined && timing.firstTokenTime !== null
+    40	    ? Math.max(0, timing.completedTime - timing.firstTokenTime)
+    41	    : null
+    42	  return { ttftMs, decodeMs, outputTokens: usageOutputTokens(node.usage) }
+    43	}
+## packages/client/ui-chat/src/client/chat/stat-dialog.ts oracle
+    20	 */
+    21	export function useStatDialog(): StatDialogSeat {
+    22	  const [open, setOpen] = useState(false)
+    23	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    24	  const panelRef = useRef<HTMLDivElement | null>(null)
+    25	
+    26	  const anchorName = `--dsh-stat-${useId().replaceAll(':', '')}`
+    27	
+    28	  // Outside pointerdown closes through the shared primitive; the portaled
+    29	  // panel counts as inside. An outside click also closes, because keyboard
+    30	  // activation of a sibling trigger fires click without pointerdown; the
+    31	  // capture phase lets that click close this dialog before the sibling opens.
+    32	  // Escape closes.
+    33	  useDismissOnOutsidePointer(rootRef, open, setOpen, panelRef)
+    34	  useEffect(() => {
+    35	    if (!open) return
+    36	    const onKeyDown = (e: KeyboardEvent): void => {
+    37	      if (e.key === 'Escape') setOpen(false)
+    38	    }
+    39	    const onClick = (e: MouseEvent): void => {
+    40	      if (e.target instanceof Node
+    41	        && rootRef.current?.contains(e.target) !== true
+    42	        && panelRef.current?.contains(e.target) !== true) {
+    43	        setOpen(false)
+    44	      }
+    45	    }
+    46	    document.addEventListener('keydown', onKeyDown)
+    47	    document.addEventListener('click', onClick, true)
+    48	    return () => {
+    49	      document.removeEventListener('keydown', onKeyDown)
+    50	      document.removeEventListener('click', onClick, true)
+    51	    }
+    52	  }, [open, setOpen])
+    53	
+    54	  return { open, setOpen, rootRef, panelRef, anchorName }
+    55	}
+## packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts oracle
+    15	 */
+    16	export function useDismissOnOutsidePointer(
+    17	  root: RefObject<HTMLElement | null>,
+    18	  open: boolean,
+    19	  setOpen: (open: boolean) => void,
+    20	  portal?: RefObject<HTMLElement | null>,
+    21	): void {
+    22	  useEffect(() => {
+    23	    if (!open) return
+    24	    const closeOutside = (event: PointerEvent): void => {
+    25	      if (event.target instanceof Node
+    26	        && root.current?.contains(event.target) !== true
+    27	        && portal?.current?.contains(event.target) !== true) {
+    28	        setOpen(false)
+    29	      }
+    30	    }
+    31	    document.addEventListener('pointerdown', closeOutside)
+    32	    return () => { document.removeEventListener('pointerdown', closeOutside) }
+    33	  }, [root, open, setOpen, portal])
+    34	}
+## packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx oracle
+    55	
+    56	export function ContextMeter({ useProjection, t }: ContextMeterProps) {
+    57	  const pressure = useProjection('contextPressure')
+    58	  const breakdown = useProjection('contextBreakdown')
+    59	  const [open, setOpen] = useState(false)
+    60	  const rootRef = useRef<HTMLSpanElement | null>(null)
+    61	  const panelRef = useRef<HTMLDivElement | null>(null)
+    62	  const context = contextOccupancy(pressure)
+    63	  const available = context !== null
+    64	  const anchorName = `--dsh-context-${useId().replaceAll(':', '')}`
+    65	  useDismissOnOutsidePointer(rootRef, open && available, setOpen, panelRef)
+    66	
+    67	  // A model switch can temporarily remove capacity while this component stays
+    68	  // mounted. Close the now-unavailable panel instead of preserving stale UI.
+    69	  useEffect(() => {
+    70	    if (!available && open) setOpen(false)
+    71	  }, [available, open])
+    72	
+    73	  useEffect(() => {
+    74	    if (!open || !available) return
+    75	    const onKeyDown = (e: KeyboardEvent): void => {
+    76	      if (e.key === 'Escape') setOpen(false)
+    77	    }
+    78	    document.addEventListener('keydown', onKeyDown)
+    79	    return () => { document.removeEventListener('keydown', onKeyDown) }
+    80	  }, [available, open])
+    81	
+    82	  if (context === null) return null
+    83	  const percent = context.percent
+    84	  const reading = `${percent}%`
+    85	  const [headBefore = '', headAfter = ''] = t('context.aria', { percent: READING_SLOT })
+    86	    .split(READING_SLOT)
+    87	    .map(part => part.trim())
+    88	
+    89	  // The bar's overall length stays the provider-exact percent; the heuristic
+    90	  // breakdown only proportions its colored parts. A zero-width part is dropped
+    91	  // instead of rendered: `.segment`'s min-width keeps a hairline part visible,
+    92	  // which at 0% occupancy would draw a filled bar over an empty context.
+    93	  const breakdownTotal = breakdown === undefined
+    94	    ? 0
+    95	    : breakdown.systemTokens + breakdown.toolsTokens + breakdown.messageTokens
+    96	  const parts = breakdown === undefined || breakdownTotal === 0
+    97	    ? [{ key: 'total', color: undefined, width: percent }]
+    98	    : ROWS.map(row => ({ key: row.key, color: row.color, width: percent * breakdown[row.key] / breakdownTotal }))
+    99	  const segments = parts.filter(part => part.width > 0)
+   100	
+   101	  return (
+   102	    <span ref={rootRef} style={{ anchorName }} className={css.root}>
+   103	      <Tooltip label={t('context.aria', { percent: reading })} side="top" delayMs={200} disabled={open} portal>
+   104	        <button
+   105	          type="button"
+   106	          className={css.trigger}
+   107	          aria-label={t('context.aria', { percent: reading })}
+   108	          aria-haspopup="dialog"
+   109	          aria-expanded={open}
+   110	          onClick={() => { setOpen(!open) }}
+   111	        >
+   112	          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden>
+   113	            <circle className={css.track} cx="7" cy="7" r={RADIUS} />
+   114	            <circle
+   115	              className={css.fill}
+   116	              cx="7"
+   117	              cy="7"
+   118	              r={RADIUS}
+   119	              strokeDasharray={`${CIRCUMFERENCE * percent / 100} ${CIRCUMFERENCE}`}
+   120	              transform="rotate(-90 7 7)"
+## packages/client/ui-conversation/tests/context-meter.client.spec.tsx oracle
+    55	    fireEvent.click(trigger)
+    56	    const panel = view.queryByRole('dialog')!
+    57	    expect(panel.textContent).toContain('~32K / 128K')
+    58	    expect(panel.textContent).toContain('25%')
+    59	    expect(panel.textContent).toContain('上下文已用')
+    60	    expect(panel.textContent).toContain('系统提示词~120')
+    61	    expect(panel.textContent).toContain('工具定义~21.5K')
+    62	    expect(panel.textContent).toContain('对话消息~477K')
+    63	    // The occupancy bar splits into one colored segment per composition row.
+    64	    expect(panel.getElementsByClassName(segmentClass)).toHaveLength(3)
+    65	    // Clicking the trigger again toggles the panel shut.
+    66	    fireEvent.click(trigger)
+    67	    expect(view.queryByRole('dialog')).toBeNull()
+    68	  })
+    69	
+    70	  it('renders its reading tooltip outside the composer subtree', () => {

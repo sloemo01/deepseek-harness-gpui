@@ -1,0 +1,61 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "generated_at": "2026-11-29T10:03:47.436339Z",
+  "rows": [
+    {
+      "behavior": "Detail row set/order/content: provider/model, cache hit, input, cache read/write, output, reasoning suffix; optional facts omitted",
+      "evidence": "oracle TurnUsagePanel.tsx:68-104 vs candidate usage.rs:40-111; format implementation hash unchanged from fleet48",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Usage action appears only after turn closing data and only in detailed performance mode",
+      "evidence": "oracle TurnTailNodeView.tsx:47-76 vs candidate turn_tail.rs:157-174",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Trigger activates on completed click, not mouse-down; press-drag-release-away does not toggle",
+      "evidence": "candidate controls.rs:29-35 uses on_click and non-held Enter/Space; no on_mouse_down in control",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Same trigger click toggles open panel closed",
+      "evidence": "main.rs:20142-20143 insert/remove toggle",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Outside pointerdown/click dismisses panel",
+      "defect": "UP52-D1",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Plain unmodified Escape dismisses panel",
+      "defect": "UP52-D2",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Sibling mouse or keyboard activation leaves exactly one usage panel open",
+      "defect": "UP52-D3",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Panel clamps/flips within viewport and scrolls long content",
+      "defect": "UP52-D4",
+      "verdict": "fail"
+    },
+    {
+      "behavior": "Clicking inside the open panel does not itself dismiss it",
+      "evidence": "no panel click-close handler exists; this row is not evidence of correct outside handling",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Session selection/replacement clears stale usage panels",
+      "evidence": "main.rs:10929-10931,12104-12107,20556-20563",
+      "verdict": "pass"
+    },
+    {
+      "behavior": "Runtime GUI probe",
+      "evidence": "/tmp/dsh52-runtime-lock was owned by another lane at validation time; static exact-source wiring is decisive for counted failures",
+      "verdict": "blocked/not run"
+    }
+  ]
+}

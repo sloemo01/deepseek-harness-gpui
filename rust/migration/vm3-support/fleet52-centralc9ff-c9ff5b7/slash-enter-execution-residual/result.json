@@ -1,0 +1,135 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/slash-enter-execution-residual",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verification": {
+    "candidate_commit_matches": true,
+    "dsh_gpui_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "hashes_and_sizes_match": true,
+    "manifest": "logs/build-manifest.json",
+    "verification": "logs/binary-verification.json",
+    "verified_at": "2026-11-29T10:05:44.127896Z"
+  },
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 5,
+  "defects": [
+    {
+      "classification": "fleet45 residual",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:5171-5223 synchronous cache-only submit resolution and prompt fallthrough",
+        "rust/apps/dsh-gpui/src/main.rs:12209,12227 fetch-once and error cached as empty",
+        "packages/client/ui-commands/src/client/service.ts:344 strong-waits directory.ensureReady",
+        "packages/client/ui-commands/src/client/directory.ts:136-147 failed directories retry/reject"
+      ],
+      "id": "D1",
+      "reproduction": "Type a known command such as /goal investigate before catalog readiness or after a commands/list failure; Enter can miss the synchronous cache and submit literal slash text as a prompt instead of strong-waiting or surfacing adjudication failure.",
+      "severity": "high",
+      "title": "cold/failed catalog can leak known slash command text as an ordinary prompt"
+    },
+    {
+      "classification": "fleet45 residual",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:13715-13721,18851-18856 GuardTier::Plain",
+        "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:499 suppression only for GuardTier::Claimed",
+        "packages/client/ui-conversation/src/client/input/facade.ts:100,259 oracle claimed guard feeds tracking"
+      ],
+      "id": "D2",
+      "reproduction": "Enter /goal use /comp with a warm catalog. The slash inside the goal argument can reopen completion and capture Enter/navigation instead of remaining plain argument text.",
+      "severity": "high",
+      "title": "claimed command arguments are not protected by the claimed trigger guard"
+    },
+    {
+      "classification": "fleet45 residual but narrowed",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:18877-18898 raw loading/nonempty catalog trigger state",
+        "rust/apps/dsh-gpui/src/main.rs:19071-19072 command_menu_open and enter_claimed both raw trigger state",
+        "rust/apps/dsh-gpui/src/main.rs:12355-12358 empty candidates return",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:753-764 keyboard capture",
+        "packages/client/ui-input-trigger/src/core/menu.ts:78,118,126 empty ready groups auto-close",
+        "packages/client/ui-input-trigger/src/client/controller.ts:288 no-highlight Enter passes"
+      ],
+      "id": "D3",
+      "reproduction": "Type / while loading or refine a warm menu to /z. Oracle passes Enter when no highlight/auto-closes empty results; candidate captures keys and drops them against an empty candidate vector. The old fresh nonempty stale-cache Enter subpart is fixed.",
+      "severity": "high",
+      "title": "empty/no-highlight menus still swallow Enter and navigation; stale-cache fresh-menu Enter is fixed"
+    },
+    {
+      "classification": "fleet45 residual",
+      "evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669 optional value mapped to bool",
+        "rust/apps/dsh-gpui/src/main.rs:12307-12315 only Err handled; Ok(false) discarded",
+        "packages/client/ui-commands/src/client/service.ts:427,468-478 admission miss becomes detached error notice"
+      ],
+      "id": "D4",
+      "reproduction": "Execute a stale bare command whose backend admission returns no value. Oracle reports unknown/malformed command because no lifecycle was logged; candidate shows nothing.",
+      "severity": "medium",
+      "title": "commands.execute admission misses remain silent"
+    },
+    {
+      "classification": "central43a8 regression residual at c9ff5b75; new relative to fleet45",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:5198-5220 input and bare commands share execute_command_line",
+        "rust/apps/dsh-gpui/src/main.rs:12299-12315 draft cleared before detached RPC and never restored",
+        "rust/apps/dsh-gpui/src/main.rs:13619-13621 only ordinary prompt path uses composer_submitting",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-653 convenience command always passes Vec::new() attachments",
+        "packages/client/ui-conversation/src/client/input/machine.ts:138-153,185-203 frozen transaction and failure retention",
+        "packages/client/ui-commands/src/client/service.ts:359-361,397-405,420-435 attachment refuse/forward semantics"
+      ],
+      "id": "D5",
+      "reproduction": "Type /goal investigate with a warm catalog and press Enter. Transport/admission failure leaves the draft erased; attachments are silently dropped rather than refused/forwarded; no frozen submitting transaction exists.",
+      "severity": "high",
+      "title": "input commands are optimistically detached, clear before admission, lose failure retention/freeze, and drop attachment semantics"
+    }
+  ],
+  "exact_commands": "logs/exact-commands.log",
+  "fixed_since_fleet45": [
+    "stale-cache fresh nonempty menu Enter subpart of old D3"
+  ],
+  "generated_at": "2026-11-29T10:18:00Z",
+  "lane": "slash-enter-execution-residual",
+  "new_since_fleet45": [
+    "D5 was introduced by central43a8 removal of the dedicated input-claim execution path and remains residual at c9ff5b75"
+  ],
+  "no_product_mutation": true,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "backend_ready_times": [
+      "2026-11-29T10:11:09.610978Z",
+      "2026-11-29T10:15:07.752334Z"
+    ],
+    "conclusion": "exact binary launched and backend became ready, but neither AppleEvents nor CoreGraphics synthetic text entry reached the composer; screenshots/session logs are preserved and no runtime behavior inference is used",
+    "latest_screenshot_times": [
+      "2026-11-29T10:11:27.059705Z",
+      "2026-11-29T10:15:25.474007Z"
+    ],
+    "launch_times": [
+      "2026-11-29T10:11:09.343394Z",
+      "2026-11-29T10:15:07.211283Z"
+    ],
+    "lock": {
+      "acquired_without_stealing": true,
+      "path": "/tmp/dsh52-runtime-lock",
+      "released_after_process_cleanup": true
+    },
+    "status": "inconclusive-input-path-not-behavior-evidence",
+    "summary": "runtime-summary.json"
+  },
+  "stale_or_no_longer_applicable": [],
+  "static_validation": {
+    "analysis": "static-analysis.json",
+    "candidate_excerpts": [
+      "candidate-excerpts.txt",
+      "candidate-main-numbered-excerpts.txt"
+    ],
+    "central_c9_backend_changes_checked": "logs/fleet51-to-candidate-all-files.txt",
+    "matrix": "pass-fail-matrix.json",
+    "method": "git show exact candidate and exact oracle commits; mechanical line/substring extraction; sha256 continuity comparison; no mutable parent source",
+    "oracle_excerpts": [
+      "oracle-excerpts.txt",
+      "oracle-service-numbered-excerpt.txt"
+    ],
+    "relevant_files_identical_to_fleet51": true
+  },
+  "status": "fail",
+  "summary": "Fail: exact c9ff5b75 static validation confirms 5 slash/Enter defect classes. fleet45 D1-D4 remain residual (D3 narrowed; fresh nonempty-menu stale-cache Enter fixed); central43a8 D5 input-command detached transaction/attachment regression remains. Runtime binary hashes matched and two serialized probes launched successfully, but synthetic text entry did not reach the composer, so runtime behavior evidence is inconclusive and unused."
+}

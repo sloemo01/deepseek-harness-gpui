@@ -1,0 +1,11 @@
+{"action": "start", "commit": "c9ff5b7565c004d124b2c523119c712b01256938", "lane": "upload-gates-retry-residual", "utc": "2026-11-29T10:15:47.145908Z"}
+{"action": "binary_verification", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "binary_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "binary_size": 59335840, "binary_verified": true, "manifest_built_at": "2026-11-29T09:59:45.796335+00:00", "utc": "2026-11-29T10:15:47.170329Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "pid": 72207, "utc": "2026-11-29T10:15:47.172355Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:15:47.526515Z"}
+{"action": "screenshot", "bytes": 75621, "captured_at": "2026-11-29T10:15:48.696133Z", "file": "screenshots/00-initial-backend-ready.png", "mode": "window-1388", "sha256": "a25c7d73e2e8b8d224da60fe88b0466548f609c618368184be73dea089b574ed", "utc": "2026-11-29T10:15:48.696416Z", "window": "1388|72207|dsh-gpui|160|190|1280|820"}
+{"action": "key_cmd_n_new_session", "utc": "2026-11-29T10:15:48.776634Z"}
+{"action": "screenshot", "bytes": 75621, "captured_at": "2026-11-29T10:15:51.029195Z", "file": "screenshots/01-after-cmd-n.png", "mode": "window-1388", "sha256": "a25c7d73e2e8b8d224da60fe88b0466548f609c618368184be73dea089b574ed", "utc": "2026-11-29T10:15:51.029413Z", "window": "1388|72207|dsh-gpui|160|190|1280|820"}
+{"action": "type_slash_file", "utc": "2026-11-29T10:15:51.106539Z"}
+{"action": "screenshot", "bytes": 71525, "captured_at": "2026-11-29T10:15:52.171424Z", "file": "screenshots/02-slash-file-composer.png", "mode": "window-1388", "sha256": "473e71c3873b0adcad29bd515f732ce479ae0429d3a0bd17f81313d64185e774", "utc": "2026-11-29T10:15:52.171726Z", "window": "1388|72207|dsh-gpui|160|190|1280|820"}
+{"action": "finish_begin", "utc": "2026-11-29T10:15:52.171971Z"}
+{"action": "finish", "runtime_state_removed": true, "utc": "2026-11-29T10:15:52.995476Z"}

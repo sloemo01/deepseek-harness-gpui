@@ -1,0 +1,34 @@
+# Exact command families used (all read-only except artifact writes)
+
+# Artifact setup and binary freshness
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/file-rwe-tools-residual
+ls -la /Users/devin/dsh-fleet52-runtime/build-manifest.json /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+
+# Exact candidate static inspection (no branch switch, no edits)
+cd /Users/devin/repos/deepseek-harness-gpui
+git rev-parse c9ff5b7565c004d124b2c523119c712b01256938
+git show c9ff5b7565c004d124b2c523119c712b01256938:<path> | nl -ba | sed -n '<ranges>'
+git grep -n <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/**
+git diff 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- <relevant bridge/backend files>
+git diff 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- <relevant file-tool files>
+
+# TypeScript oracle comparison (read-only)
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+nl -ba packages/fs/tool-fs/src/{read,write,edit,read-render,sandbox}.ts | sed -n '<ranges>'
+nl -ba packages/fs/fs-local/src/index.ts packages/fs/fs-observation-policy/src/index.ts packages/bundle/base/cordis.patch.yml packages/bundle/web-app/presets/standard.patch.yml | sed -n '<ranges>'
+
+# Runtime serialization attempt
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/file-rwe-tools-residual/run_locked.sh
+# This script only waited for /tmp/dsh52-runtime-lock. It never acquired the lock and never launched dsh.
+# It was stopped before acquisition at 2026-11-29T10:12Z after exact same-candidate serialized runtime wire evidence was identified.
+kill 95040
+
+# Cross-lane exact-candidate runtime corroboration extraction (small JSON only)
+python3 - <<'PY'
+# read fleet52 sync-session-multiclient-residual/runtime-result.json and binary-verification.json
+# write only selected system/message, request/header, turn/end events to cross-lane-runtime-corroboration.json
+PY
+
+# No cargo build, no broad test suite, no dependency install, no extra worktree, no GUI launch, no screenshot.

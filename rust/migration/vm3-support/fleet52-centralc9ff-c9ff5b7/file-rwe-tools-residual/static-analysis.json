@@ -1,0 +1,188 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:14:26Z",
+  "binary": {
+    "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "built_at": "2026-11-29T09:59:45.796335+00:00",
+    "dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "verification": "binary-verification.txt; both candidate hashes and sizes matched at 2026-11-29T10:05:53Z"
+  },
+  "runtime": {
+    "own_launch": "not launched; lane waited for /tmp/dsh52-runtime-lock from 2026-11-29T10:07-ish to 2026-11-29T10:12-ish and stopped before acquisition because exact same-candidate serialized wire evidence was already available",
+    "serialization_evidence": "lock-wait.log; no lock was stolen and no dsh process was launched by this lane",
+    "corroboration": "cross-lane-runtime-corroboration.json copied small durable wire events from fleet52 sync-session-multiclient-residual, whose lock record is acquired=2026-11-29T10:03:52Z pid=20994 released=2026-11-29T10:04:17Z exit=0",
+    "launch_time": "2026-11-29T10:03:52Z",
+    "ready_time": "2026-11-29T10:03:53Z",
+    "screenshot_time": null,
+    "facts": {
+      "request_tools": [
+        "bash"
+      ],
+      "read_write_edit_in_wire": false,
+      "system_prompt_sections": [],
+      "system_content_blocks": 0,
+      "turn_end_reason": "AUTH missing, invalid or rejected provider credential; wire/header evidence is still valid because request/header and system/message are durable before provider dispatch"
+    }
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "binary manifest exact candidate and sha256/mtime",
+      "result": "pass",
+      "evidence": "binary-verification.txt"
+    },
+    {
+      "check": "exact candidate static inspection with git show, no branch switch",
+      "result": "pass",
+      "evidence": "candidate-rwe-excerpts.txt; source-identity-and-registration.txt"
+    },
+    {
+      "check": "production model wire exposes read/write/edit",
+      "result": "fail",
+      "evidence": "cross-lane-runtime-corroboration.json request/header tools exactly [bash]; desktop_remote.rs:760-765 + backend.rs:2523-2530"
+    },
+    {
+      "check": "file-tool system-prompt guidance reaches model",
+      "result": "fail",
+      "evidence": "runtime system/message sections=[] content=[]; composer.rs:2207-2210; no prompt capture consumer"
+    },
+    {
+      "check": "durable read/write/edit result metadata and replay cards can be produced through bridge",
+      "result": "fail",
+      "evidence": "oracle read.ts:125-132/write.ts:104-110/edit.ts:114-118 vs js_mirror.rs:278,284-285 presentation/presenters None"
+    },
+    {
+      "check": "observation ownership identity across bridged calls",
+      "result": "fail",
+      "evidence": "oracle fs-observation-policy/index.ts:23-40 object identity vs node_worker.rs:6016-6023 fresh objects per invocation"
+    },
+    {
+      "check": "read concurrency classification survives bridge",
+      "result": "fail",
+      "evidence": "oracle read.ts:136-137; capture omits isConcurrencySafe; js_mirror.rs:283 None; pipeline.rs:280-282 fail-closed exclusive"
+    },
+    {
+      "check": "ordinary write/read/edit filesystem effects",
+      "result": "blocked-by-absence",
+      "evidence": "production wire has no file tools, so no valid model-visible invocation exists"
+    },
+    {
+      "check": "large-file streaming, byte-cap footer, astral boundary behavior",
+      "result": "blocked-by-absence/changed",
+      "evidence": "old native implementation is unreachable; no production FsTool references or Cargo dependents"
+    },
+    {
+      "check": "sandbox policy/escalation enforcement",
+      "result": "blocked-by-absence/changed",
+      "evidence": "production file tools absent; cannot exercise oracle fs-sandbox path end-to-end"
+    }
+  ],
+  "defects": [
+    {
+      "id": "RWE-NEW-01",
+      "severity": "critical",
+      "status": "new/changed at c9ff5b75; runtime-confirmed",
+      "title": "read/write/edit are absent from the production direct desktop model wire",
+      "oracle_refs": [
+        "packages/bundle/base/cordis.patch.yml:303-309",
+        "packages/bundle/web-app/presets/standard.patch.yml:28-33"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop.rs:168-193",
+        "rust/apps/dsh/src/desktop_remote.rs:751-765",
+        "rust/apps/web/src/backend.rs:1831-1845",
+        "rust/apps/web/src/backend.rs:2523-2530",
+        "rust/apps/web/src/command_plane.rs:895-902"
+      ],
+      "evidence": "runtime request/header tools exactly [bash]; production creates a fresh registry, unconditionally registers bash, and activates legacy tools only when options.legacy_tools is Some; desktop uses default options where it is None. The booted profile ToolRegistry is never passed across install_desktop_remote.",
+      "reproduction": "Launch exact c9ff5b75 dsh desktop-host, create a session, prompt any file operation, inspect durable request/header: read/write/edit are absent, so no correct file-tool invocation or filesystem effect is possible."
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "status": "residual in changed JS-bridge form",
+      "title": "presentation metadata and presenters do not cross the legacy-JS tool bridge",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:125-132",
+        "packages/fs/tool-fs/src/write.ts:104-110",
+        "packages/fs/tool-fs/src/edit.ts:114-118",
+        "packages/fs/tool-fs/src/write.ts:136-151",
+        "packages/fs/tool-fs/src/edit.ts:153-167",
+        "packages/fs/tool-fs/src/read.ts:174-205"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2837-2847",
+        "rust/crates/cordis/src/js_bridge/mod.rs:421-442",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:269-286",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:911-919",
+        "rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-224,227-249"
+      ],
+      "evidence": "JsToolCapture carries callback/name/schema/timeout/deferLoading/hasRender but no presentationMeta/presentCall/presentResult. The native mirror hard-codes those facets to None. The canonical pipeline therefore stores meta=None; GPUI read/diff card derivation depends on meta.lines/lang/diffs.",
+      "reproduction": "If legacy file tools are wired into the command plane, execute a write/edit/read and inspect durable tool/result meta: it cannot contain oracle diffs/lang/line windows because the projection function is never mirrored."
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "status": "residual; runtime-confirmed",
+      "title": "file-tool system-prompt guidance does not reach the model",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:69-76",
+        "packages/fs/tool-fs/src/write.ts:63-72",
+        "packages/fs/tool-fs/src/edit.ts:77-84"
+      ],
+      "candidate_refs": [
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:2200-2210",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3387-3465",
+        "rust/crates/cordis/src/js_bridge/mod.rs:805-830,1472-1488"
+      ],
+      "evidence": "the direct command-plane composition constructs a new empty SystemPrompt and never receives the booted profile service. Worker prompt sections are only serialized in JsActivation; no production mirror/consumer installs them. Exact candidate runtime system/message has sections=[] and zero content blocks.",
+      "reproduction": "create any session and inspect durable system/message before the first model request."
+    },
+    {
+      "id": "RWE-06",
+      "severity": "major",
+      "status": "residual in changed JS-bridge identity form",
+      "title": "observation owner identity is unstable across bridged file-tool invocations",
+      "oracle_refs": [
+        "packages/fs/fs-observation-policy/src/index.ts:21-40"
+      ],
+      "candidate_refs": [
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:141-166",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6014-6024"
+      ],
+      "evidence": "oracle policy WeakMap-keys observation state by the exact actor.agent.session object. The bridge serializes facts and reconstructs a fresh plain session object plus fresh containing agent object for every invocation, so read-then-edit cannot share oracle object identity even in one live session.",
+      "reproduction": "after wiring the bridge, read a file then edit it in the same session; the observation-policy WeakMap lookup uses a different session object and behaves as unobserved/stale."
+    },
+    {
+      "id": "RWE-NEW-02",
+      "severity": "minor",
+      "status": "new bridge-surface defect at c9ff5b75",
+      "title": "read concurrency-safety classification is dropped by the JS tool mirror",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:136-137"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2837-2847",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:269-286",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:270-289"
+      ],
+      "evidence": "oracle read declares isConcurrencySafe=true; the capture schema has no concurrency facet and mirror sets is_concurrency_safe None. Native pipeline fail-closed classifies such calls Exclusive, losing oracle parallel-read behavior.",
+      "reproduction": "after wiring the bridge, issue concurrent read calls in one batch; they serialize rather than running in oracle parallel mode."
+    }
+  ],
+  "fleet45_overlap": {
+    "RWE-08 sandbox policy/escalation omission": "changed/unresolved: unfenced native implementation is dead production code, but replacement file tools are absent; oracle sandbox path cannot be exercised end-to-end",
+    "RWE-01 large-file streaming": "changed/unresolved: defective native implementation is unreachable, but no fixed user-visible replacement is wired",
+    "RWE-02 byte-cap footer": "changed/unresolved for the same reason",
+    "RWE-03 metadata lang/diffs": "residual in JS-bridge form",
+    "RWE-04 prompt guidance": "residual; runtime-confirmed empty system prompt",
+    "RWE-05 mutation serialization": "changed/unresolved: exact oracle fs-local would serialize if correctly composed, but production tools are absent",
+    "RWE-06 observation ownership": "residual in bridged fresh-object identity form",
+    "RWE-07 astral truncation": "changed/unresolved: oracle JS renderer semantics would apply only if the bridge were correctly wired; not runtime-proven"
+  },
+  "positive_changes_since_fleet51": [
+    "js_mirror.rs now includes scoped routing/disposal support and carries session id/workingDirectory facts into tool execution (c9 diff), but this does not repair production wiring, prompt captures, presentation metadata, or object identity.",
+    "The direct old Rust FsTool implementation remains unreachable; fleet45 implementation-specific defects should not be counted as still-live in that form."
+  ]
+}

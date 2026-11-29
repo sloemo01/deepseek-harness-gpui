@@ -1,0 +1,2738 @@
+{
+  "started_at": "2026-11-29T10:03:52Z",
+  "checks": {
+    "session_list_available": {
+      "ok": true,
+      "value": {
+        "items": []
+      }
+    },
+    "create_smc-a-1795946633": {
+      "sessionId": "smc-a-1795946633"
+    },
+    "create_smc-b-1795946633": {
+      "sessionId": "smc-b-1795946633"
+    },
+    "projection_b_initial": {
+      "kind": "sequenced",
+      "asOfSeq": -1,
+      "values": {
+        "contextBreakdown": {
+          "systemTokens": 0,
+          "toolsTokens": 0,
+          "messageTokens": 0
+        },
+        "contextPressure": {},
+        "conversationContinuation": null,
+        "modelSelection": {
+          "lastUsed": null,
+          "next": null
+        },
+        "sessionListMetadata": {
+          "blank": true,
+          "lastPromptAt": null
+        },
+        "sessionStats": {
+          "turns": 0,
+          "steps": 0,
+          "llmMs": 0,
+          "toolMs": 0,
+          "ttftMs": 0,
+          "ttftSteps": 0,
+          "decodeMs": 0,
+          "decodeTokens": 0
+        },
+        "timeline": {
+          "trees": [],
+          "annotations": [],
+          "activeTreeId": null,
+          "reports": [],
+          "error": null
+        },
+        "title": null,
+        "todos": null,
+        "tokenUsage": {
+          "uncachedInputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "turnOutline": [],
+        "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+      }
+    },
+    "control_baselines": {
+      "first_type": "baseline",
+      "second_type": "baseline",
+      "both_baseline": true
+    },
+    "follow_snapshots": {
+      "first_type": "snapshot",
+      "second_type": "snapshot",
+      "both_snapshot": true
+    },
+    "rename_result": {
+      "title": "sync probe title",
+      "seq": 0
+    },
+    "rename_follow_events": {
+      "client1_count": 1,
+      "client2_count": 1,
+      "client1_seqs": [
+        0
+      ],
+      "client2_seqs": [
+        0
+      ],
+      "expected_seq": 0,
+      "exactly_once_each": true
+    },
+    "control_projection_after_rename": {
+      "client1": [
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "client2": [
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 0,
+            "changes": [
+              {
+                "key": "title",
+                "val": "sync probe title"
+              }
+            ]
+          }
+        }
+      ],
+      "correct_session_frames_client1": 1,
+      "wrong_session_frames_client1": 0
+    },
+    "duplicate_prompt_responses": [
+      {
+        "accepted": true
+      },
+      {
+        "accepted": true
+      }
+    ],
+    "duplicate_prompt_live_events": {
+      "client1_frames": [
+        {
+          "type": "item",
+          "streamId": "s-844116541cc003e1",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "agent/inbox/spliced",
+              "seq": 1,
+              "time": 1795946644263,
+              "data": {
+                "target": "next-turn",
+                "start": 0,
+                "inserted": [
+                  {
+                    "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795946633",
+                      "clientTimeZone": "UTC"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-844116541cc003e1",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "user/message",
+              "seq": 6,
+              "time": 1795946644265,
+              "data": {
+                "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "sync duplicate probe"
+                  }
+                ],
+                "source": {
+                  "kind": "user",
+                  "rpcId": "smc-rid-1795946633",
+                  "clientTimeZone": "UTC"
+                }
+              },
+              "surfaceOp": "append"
+            }
+          }
+        }
+      ],
+      "client2_frames": [
+        {
+          "type": "item",
+          "streamId": "s-fd047020916e42d4",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "agent/inbox/spliced",
+              "seq": 1,
+              "time": 1795946644263,
+              "data": {
+                "target": "next-turn",
+                "start": 0,
+                "inserted": [
+                  {
+                    "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795946633",
+                      "clientTimeZone": "UTC"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-fd047020916e42d4",
+          "value": {
+            "type": "event",
+            "event": {
+              "type": "user/message",
+              "seq": 6,
+              "time": 1795946644265,
+              "data": {
+                "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "sync duplicate probe"
+                  }
+                ],
+                "source": {
+                  "kind": "user",
+                  "rpcId": "smc-rid-1795946633",
+                  "clientTimeZone": "UTC"
+                }
+              },
+              "surfaceOp": "append"
+            }
+          }
+        }
+      ],
+      "client1_distinct_seqs": [
+        1,
+        6
+      ],
+      "client2_distinct_seqs": [
+        1,
+        6
+      ],
+      "exactly_one_distinct_seq": false
+    },
+    "control_projection_after_prompt": {
+      "client1": [
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 2,
+            "changes": [
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": null
+                }
+              },
+              {
+                "key": "timeline",
+                "val": {
+                  "trees": [],
+                  "annotations": [],
+                  "activeTreeId": null,
+                  "reports": [],
+                  "error": null
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 4,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 0,
+                  "steps": 0,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 5,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 6,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "contextPressure",
+                "val": {}
+              },
+              {
+                "key": "conversationContinuation",
+                "val": null
+              },
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": 1795946644265
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "sync duplicate probe",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 7,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 116,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "modelSelection",
+                "val": {
+                  "lastUsed": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  },
+                  "next": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-18d68a6197a41eff",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 9,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 1,
+                  "steps": 1,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "client2": [
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 2,
+            "changes": [
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": null
+                }
+              },
+              {
+                "key": "timeline",
+                "val": {
+                  "trees": [],
+                  "annotations": [],
+                  "activeTreeId": null,
+                  "reports": [],
+                  "error": null
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 4,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 0,
+                  "steps": 0,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 5,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 6,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 0,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "contextPressure",
+                "val": {}
+              },
+              {
+                "key": "conversationContinuation",
+                "val": null
+              },
+              {
+                "key": "sessionListMetadata",
+                "val": {
+                  "blank": false,
+                  "lastPromptAt": 1795946644265
+                }
+              },
+              {
+                "key": "turnOutline",
+                "val": [
+                  {
+                    "turn": 1,
+                    "seq": 2,
+                    "prompt": "sync duplicate probe",
+                    "response": ""
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 7,
+            "changes": [
+              {
+                "key": "contextBreakdown",
+                "val": {
+                  "systemTokens": 0,
+                  "toolsTokens": 116,
+                  "messageTokens": 13
+                }
+              },
+              {
+                "key": "modelSelection",
+                "val": {
+                  "lastUsed": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  },
+                  "next": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "item",
+          "streamId": "s-5ef6188983ae108a",
+          "value": {
+            "type": "projection",
+            "sessionId": "smc-a-1795946633",
+            "seq": 9,
+            "changes": [
+              {
+                "key": "sessionStats",
+                "val": {
+                  "turns": 1,
+                  "steps": 1,
+                  "llmMs": 0,
+                  "toolMs": 0,
+                  "ttftMs": 0,
+                  "ttftSteps": 0,
+                  "decodeMs": 0,
+                  "decodeTokens": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "correct_session_frames_client1": 6,
+      "wrong_session_frames_client1": 0
+    },
+    "events_page_after_prompt": {
+      "records": [
+        {
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795946633244,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795946633",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "46ae3dd5-4bae-4970-83b1-3fedbc5fab2e",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        },
+        {
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795946644265,
+            "data": {
+              "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795946633",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        },
+        {
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795946644265,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Run a bash command in the shell and return its output.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795946644265,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "duplicate_prompt_durable": {
+      "requestId_occurrences": 2,
+      "exactly_one_request_id": false
+    },
+    "rename_malformed": {
+      "input": "\u001b[31m  evil\n\t\u202etitle",
+      "response": {
+        "title": "evil title",
+        "seq": 0
+      },
+      "oracle_expected_normalized": "evil title",
+      "returned_raw_input": false,
+      "returned_oracle_normalized": true
+    }
+  },
+  "artifacts": {},
+  "errors": [],
+  "launch": {
+    "launched_at": "2026-11-29T10:03:52Z",
+    "ready_at": "2026-11-29T10:03:53Z",
+    "url": "http://127.0.0.1:52797",
+    "cookie_present": true
+  },
+  "status": "completed",
+  "websocket_frames": {
+    "control-1": [
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795946633": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+                }
+              },
+              "smc-b-1795946633": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 2,
+          "changes": [
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": null
+              }
+            },
+            {
+              "key": "timeline",
+              "val": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 4,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 5,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 6,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "contextPressure",
+              "val": {}
+            },
+            {
+              "key": "conversationContinuation",
+              "val": null
+            },
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": 1795946644265
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "sync duplicate probe",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 7,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 116,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "modelSelection",
+              "val": {
+                "lastUsed": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "next": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-18d68a6197a41eff",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 9,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 1,
+                "steps": 1,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "control-2": [
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {
+              "smc-a-1795946633": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+                }
+              },
+              "smc-b-1795946633": {
+                "asOfSeq": -1,
+                "values": {
+                  "contextBreakdown": {
+                    "systemTokens": 0,
+                    "toolsTokens": 0,
+                    "messageTokens": 0
+                  },
+                  "contextPressure": {},
+                  "conversationContinuation": null,
+                  "modelSelection": {
+                    "lastUsed": null,
+                    "next": null
+                  },
+                  "sessionListMetadata": {
+                    "blank": true,
+                    "lastPromptAt": null
+                  },
+                  "sessionStats": {
+                    "turns": 0,
+                    "steps": 0,
+                    "llmMs": 0,
+                    "toolMs": 0,
+                    "ttftMs": 0,
+                    "ttftSteps": 0,
+                    "decodeMs": 0,
+                    "decodeTokens": 0
+                  },
+                  "timeline": {
+                    "trees": [],
+                    "annotations": [],
+                    "activeTreeId": null,
+                    "reports": [],
+                    "error": null
+                  },
+                  "title": null,
+                  "todos": null,
+                  "tokenUsage": {
+                    "uncachedInputTokens": 0,
+                    "outputTokens": 0,
+                    "cacheReadTokens": 0,
+                    "cacheWriteTokens": 0
+                  },
+                  "turnOutline": [],
+                  "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 0,
+          "changes": [
+            {
+              "key": "title",
+              "val": "sync probe title"
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 2,
+          "changes": [
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": null
+              }
+            },
+            {
+              "key": "timeline",
+              "val": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 4,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 5,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 6,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "contextPressure",
+              "val": {}
+            },
+            {
+              "key": "conversationContinuation",
+              "val": null
+            },
+            {
+              "key": "sessionListMetadata",
+              "val": {
+                "blank": false,
+                "lastPromptAt": 1795946644265
+              }
+            },
+            {
+              "key": "turnOutline",
+              "val": [
+                {
+                  "turn": 1,
+                  "seq": 2,
+                  "prompt": "sync duplicate probe",
+                  "response": ""
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 7,
+          "changes": [
+            {
+              "key": "contextBreakdown",
+              "val": {
+                "systemTokens": 0,
+                "toolsTokens": 116,
+                "messageTokens": 13
+              }
+            },
+            {
+              "key": "modelSelection",
+              "val": {
+                "lastUsed": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "next": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-5ef6188983ae108a",
+        "value": {
+          "type": "projection",
+          "sessionId": "smc-a-1795946633",
+          "seq": 9,
+          "changes": [
+            {
+              "key": "sessionStats",
+              "val": {
+                "turns": 1,
+                "steps": 1,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "follow-1": [
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795946633",
+            "createdAt": 1795946633228,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795946633244,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795946633",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "46ae3dd5-4bae-4970-83b1-3fedbc5fab2e",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795946644265,
+            "data": {
+              "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795946633",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "start",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 1,
+            "startedAfterSeq": 7,
+            "turn": 1,
+            "step": 1
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795946644265,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Run a bash command in the shell and return its output.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "chunk",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 2,
+            "index": 0,
+            "time": 1795946644265,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "error",
+                "failure": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795946644265,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "end",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 3,
+            "index": 1,
+            "outcome": {
+              "kind": "committed",
+              "eventType": "assistant/attempt",
+              "seq": 8
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-844116541cc003e1",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "follow-2": [
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "snapshot",
+          "header": {
+            "version": 4,
+            "id": "smc-a-1795946633",
+            "createdAt": 1795946633228,
+            "cwd": "/private/tmp/sync-session-multiclient-residual-runtime/work-a",
+            "isSeeded": false
+          },
+          "cursor": -1,
+          "records": [],
+          "hasMore": false,
+          "projections": {
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-a"
+            }
+          },
+          "assistantStream": {
+            "revision": 0
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "session/title",
+            "seq": 0,
+            "time": 1795946633244,
+            "data": {
+              "title": "sync probe title",
+              "messageSeqs": [],
+              "source": {
+                "kind": "user"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 1,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "inserted": [
+                {
+                  "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "sync duplicate probe"
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "smc-rid-1795946633",
+                    "clientTimeZone": "UTC"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/start",
+            "seq": 2,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "agent/inbox/spliced",
+            "seq": 3,
+            "time": 1795946644263,
+            "data": {
+              "target": "next-turn",
+              "start": 0,
+              "removedCount": 1,
+              "inserted": []
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/start",
+            "seq": 4,
+            "time": 1795946644263,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "system/message",
+            "seq": 5,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "message": {
+                "id": "46ae3dd5-4bae-4970-83b1-3fedbc5fab2e",
+                "role": "system",
+                "content": [],
+                "source": {
+                  "kind": "system-prompt",
+                  "sections": []
+                }
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "user/message",
+            "seq": 6,
+            "time": 1795946644265,
+            "data": {
+              "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "sync duplicate probe"
+                }
+              ],
+              "source": {
+                "kind": "user",
+                "rpcId": "smc-rid-1795946633",
+                "clientTimeZone": "UTC"
+              }
+            },
+            "surfaceOp": "append"
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "request/header",
+            "seq": 7,
+            "time": 1795946644265,
+            "data": {
+              "header": {
+                "config": {
+                  "provider": "nvidia-nim",
+                  "model": "nvidia/nemotron-3.5-bolt-e4b"
+                },
+                "tools": [
+                  {
+                    "name": "bash",
+                    "description": "Run a bash command in the shell and return its output.",
+                    "parameters": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                        },
+                        "command": {
+                          "type": "string",
+                          "description": "The bash command to execute."
+                        },
+                        "timeoutMs": {
+                          "type": "number",
+                          "description": "Timeout in milliseconds."
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "command"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "reason": "initial"
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "start",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 1,
+            "startedAfterSeq": 7,
+            "turn": 1,
+            "step": 1
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "chunk",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 2,
+            "index": 0,
+            "time": 1795946644265,
+            "chunk": {
+              "type": "finish",
+              "reason": {
+                "kind": "error",
+                "failure": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "assistant/attempt",
+            "seq": 8,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1,
+              "stream": [
+                {
+                  "type": "chunk",
+                  "time": 1795946644265,
+                  "chunk": {
+                    "type": "finish",
+                    "reason": {
+                      "kind": "error",
+                      "failure": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "assistant-stream",
+          "frame": {
+            "type": "end",
+            "attemptId": "smc-a-1795946633:1",
+            "revision": 3,
+            "index": 1,
+            "outcome": {
+              "kind": "committed",
+              "eventType": "assistant/attempt",
+              "seq": 8
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "step/end",
+            "seq": 9,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "step": 1
+            }
+          }
+        }
+      },
+      {
+        "type": "item",
+        "streamId": "s-fd047020916e42d4",
+        "value": {
+          "type": "event",
+          "event": {
+            "type": "turn/end",
+            "seq": 10,
+            "time": 1795946644265,
+            "data": {
+              "turn": 1,
+              "reason": {
+                "kind": "error",
+                "error": {
+                  "code": "AUTH",
+                  "message": "missing, invalid or rejected provider credential"
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "websocket_errors": {
+    "control-1": [],
+    "control-2": [],
+    "follow-1": [],
+    "follow-2": []
+  },
+  "finished_at": "2026-11-29T10:04:17Z",
+  "control_log": [
+    {
+      "time": "2026-11-29T10:03:52Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "2f8c6e28-6554-4cbd-aab3-b199824b78c1"
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "ready",
+        "url": "http://127.0.0.1:52797"
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:03:53Z",
+        "endpoint": "session/list",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-3fc4ecd42a7b72f6\",\"result\":{\"ok\":true,\"value\":{\"items\":[]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:03:53Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-9f3dc21f9bb8cad9\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-a-1795946633\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-a-1795946633"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:03:53Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-79fe0b60d277ccbc\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"smc-b-1795946633\"}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "sessionId": "smc-b-1795946633"
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:03:53Z",
+        "endpoint": "session/projections",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-bd0cf8cf0933ca29\",\"result\":{\"ok\":true,\"value\":{\"kind\":\"sequenced\",\"asOfSeq\":-1,\"values\":{\"contextBreakdown\":{\"systemTokens\":0,\"toolsTokens\":0,\"messageTokens\":0},\"contextPressure\":{},\"conversationContinuation\":null,\"modelSelection\":{\"lastUsed\":null,\"next\":null},\"sessionListMetadata\":{\"blank\":true,\"lastPromptAt\":null},\"sessionStats\":{\"turns\":0,\"steps\":0,\"llmMs\":0,\"toolMs\":0,\"ttftMs\":0,\"ttftSteps\":0,\"decodeMs\":0,\"decodeTokens\":0},\"timeline\":{\"trees\":[],\"annotations\":[],\"activeTreeId\":null,\"reports\":[],\"error\":null},\"title\":null,\"todos\":null,\"tokenUsage\":{\"uncachedInputTokens\":0,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0},\"turnOutline\":[],\"workingDirectory\":\"/private/tmp/sync-session-multiclient-residual-runtime/work-b\"}}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "kind": "sequenced",
+            "asOfSeq": -1,
+            "values": {
+              "contextBreakdown": {
+                "systemTokens": 0,
+                "toolsTokens": 0,
+                "messageTokens": 0
+              },
+              "contextPressure": {},
+              "conversationContinuation": null,
+              "modelSelection": {
+                "lastUsed": null,
+                "next": null
+              },
+              "sessionListMetadata": {
+                "blank": true,
+                "lastPromptAt": null
+              },
+              "sessionStats": {
+                "turns": 0,
+                "steps": 0,
+                "llmMs": 0,
+                "toolMs": 0,
+                "ttftMs": 0,
+                "ttftSteps": 0,
+                "decodeMs": 0,
+                "decodeTokens": 0
+              },
+              "timeline": {
+                "trees": [],
+                "annotations": [],
+                "activeTreeId": null,
+                "reports": [],
+                "error": null
+              },
+              "title": null,
+              "todos": null,
+              "tokenUsage": {
+                "uncachedInputTokens": 0,
+                "outputTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "turnOutline": [],
+              "workingDirectory": "/private/tmp/sync-session-multiclient-residual-runtime/work-b"
+            }
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:03:53Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:03:53Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-f9df440131413c5d\",\"result\":{\"ok\":true,\"value\":{\"title\":\"sync probe title\",\"seq\":0}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "title": "sync probe title",
+            "seq": 0
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:04:04Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:04:04Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-84ac26d5f6a5a391\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "accepted": true
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:04:04Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:04:04Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-03f1a26d11a2534f\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "accepted": true
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:04:17Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:04:17Z",
+        "endpoint": "session/events",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-d8dba4aaf5e3acd2\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"session/title\",\"seq\":0,\"time\":1795946633244,\"data\":{\"title\":\"sync probe title\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":1,\"time\":1795946644263,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"3ca96fdc-799d-431a-81e0-2399f24cfad0\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"sync duplicate probe\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"smc-rid-1795946633\",\"clientTimeZone\":\"UTC\"}}]}}},{\"event\":{\"type\":\"turn/start\",\"seq\":2,\"time\":1795946644263,\"data\":{\"turn\":1}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":3,\"time\":1795946644263,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}},{\"event\":{\"type\":\"step/start\",\"seq\":4,\"time\":1795946644263,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"system/message\",\"seq\":5,\"time\":1795946644265,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"46ae3dd5-4bae-4970-83b1-3fedbc5fab2e\",\"role\":\"system\",\"content\":[],\"source\":{\"kind\":\"system-prompt\",\"sections\":[]}}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"user/message\",\"seq\":6,\"time\":1795946644265,\"data\":{\"id\":\"3ca96fdc-799d-431a-81e0-2399f24cfad0\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"sync duplicate probe\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"smc-rid-1795946633\",\"clientTimeZone\":\"UTC\"}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"request/header\",\"seq\":7,\"time\":1795946644265,\"data\":{\"header\":{\"config\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"},\"tools\":[{\"name\":\"bash\",\"description\":\"Run a bash command in the shell and return its output.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"description\":{\"type\":\"string\",\"description\":\"Clear, concise description of what this command does in active voice, 5-10 words.\"},\"command\":{\"type\":\"string\",\"description\":\"The bash command to execute.\"},\"timeoutMs\":{\"type\":\"number\",\"description\":\"Timeout in milliseconds.\"}},\"required\":[\"description\",\"command\"]}}]},\"reason\":\"initial\"}}},{\"event\":{\"type\":\"assistant/attempt\",\"seq\":8,\"time\":1795946644265,\"data\":{\"turn\":1,\"step\":1,\"stream\":[{\"type\":\"chunk\",\"time\":1795946644265,\"chunk\":{\"type\":\"finish\",\"reason\":{\"kind\":\"error\",\"failure\":{\"code\":\"AUTH\",\"message\":\"missing, invalid or rejected provider credential\"}}}}]}}},{\"event\":{\"type\":\"step/end\",\"seq\":9,\"time\":1795946644265,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"turn/end\",\"seq\":10,\"time\":1795946644265,\"data\":{\"turn\":1,\"reason\":{\"kind\":\"error\",\"error\":{\"code\":\"AUTH\",\"message\":\"missing, invalid or rejected provider credential\"}}}}}]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "records": [
+              {
+                "event": {
+                  "type": "session/title",
+                  "seq": 0,
+                  "time": 1795946633244,
+                  "data": {
+                    "title": "sync probe title",
+                    "messageSeqs": [],
+                    "source": {
+                      "kind": "user"
+                    }
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "agent/inbox/spliced",
+                  "seq": 1,
+                  "time": 1795946644263,
+                  "data": {
+                    "target": "next-turn",
+                    "start": 0,
+                    "inserted": [
+                      {
+                        "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                        "role": "user",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "sync duplicate probe"
+                          }
+                        ],
+                        "source": {
+                          "kind": "user",
+                          "rpcId": "smc-rid-1795946633",
+                          "clientTimeZone": "UTC"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "turn/start",
+                  "seq": 2,
+                  "time": 1795946644263,
+                  "data": {
+                    "turn": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "agent/inbox/spliced",
+                  "seq": 3,
+                  "time": 1795946644263,
+                  "data": {
+                    "target": "next-turn",
+                    "start": 0,
+                    "removedCount": 1,
+                    "inserted": []
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "step/start",
+                  "seq": 4,
+                  "time": 1795946644263,
+                  "data": {
+                    "turn": 1,
+                    "step": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "system/message",
+                  "seq": 5,
+                  "time": 1795946644265,
+                  "data": {
+                    "turn": 1,
+                    "step": 1,
+                    "message": {
+                      "id": "46ae3dd5-4bae-4970-83b1-3fedbc5fab2e",
+                      "role": "system",
+                      "content": [],
+                      "source": {
+                        "kind": "system-prompt",
+                        "sections": []
+                      }
+                    }
+                  },
+                  "surfaceOp": "append"
+                }
+              },
+              {
+                "event": {
+                  "type": "user/message",
+                  "seq": 6,
+                  "time": 1795946644265,
+                  "data": {
+                    "id": "3ca96fdc-799d-431a-81e0-2399f24cfad0",
+                    "role": "user",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "sync duplicate probe"
+                      }
+                    ],
+                    "source": {
+                      "kind": "user",
+                      "rpcId": "smc-rid-1795946633",
+                      "clientTimeZone": "UTC"
+                    }
+                  },
+                  "surfaceOp": "append"
+                }
+              },
+              {
+                "event": {
+                  "type": "request/header",
+                  "seq": 7,
+                  "time": 1795946644265,
+                  "data": {
+                    "header": {
+                      "config": {
+                        "provider": "nvidia-nim",
+                        "model": "nvidia/nemotron-3.5-bolt-e4b"
+                      },
+                      "tools": [
+                        {
+                          "name": "bash",
+                          "description": "Run a bash command in the shell and return its output.",
+                          "parameters": {
+                            "type": "object",
+                            "properties": {
+                              "description": {
+                                "type": "string",
+                                "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                              },
+                              "command": {
+                                "type": "string",
+                                "description": "The bash command to execute."
+                              },
+                              "timeoutMs": {
+                                "type": "number",
+                                "description": "Timeout in milliseconds."
+                              }
+                            },
+                            "required": [
+                              "description",
+                              "command"
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "reason": "initial"
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "assistant/attempt",
+                  "seq": 8,
+                  "time": 1795946644265,
+                  "data": {
+                    "turn": 1,
+                    "step": 1,
+                    "stream": [
+                      {
+                        "type": "chunk",
+                        "time": 1795946644265,
+                        "chunk": {
+                          "type": "finish",
+                          "reason": {
+                            "kind": "error",
+                            "failure": {
+                              "code": "AUTH",
+                              "message": "missing, invalid or rejected provider credential"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "step/end",
+                  "seq": 9,
+                  "time": 1795946644265,
+                  "data": {
+                    "turn": 1,
+                    "step": 1
+                  }
+                }
+              },
+              {
+                "event": {
+                  "type": "turn/end",
+                  "seq": 10,
+                  "time": 1795946644265,
+                  "data": {
+                    "turn": 1,
+                    "reason": {
+                      "kind": "error",
+                      "error": {
+                        "code": "AUTH",
+                        "message": "missing, invalid or rejected provider credential"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T10:04:17Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T10:04:17Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-3b7d3f1e56b66e42\",\"result\":{\"ok\":true,\"value\":{\"title\":\"evil title\",\"seq\":0}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "title": "evil title",
+            "seq": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{"action": "binary_verified", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "candidate_commit_matches": true, "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938", "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "mtime_epoch": 1795946385.6754072, "mtime_utc": "2026-11-29T09:59:45.675407Z", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "sha256_matches": true, "utc": "2026-11-29T10:11:44.752026Z", "verified_at": "2026-11-29T10:11:44.751969Z"}
+{"action": "runtime_lock_busy", "owner": "lane=right-sidebar-panels-residual pid=39272 acquired=2026-11-29T10:11:28.100166Z", "utc": "2026-11-29T10:11:44.753401Z"}
+{"action": "runtime_lock_acquired", "pid": 46584, "utc": "2026-11-29T10:12:15.509043Z"}
+{"action": "provider_key_presence", "nvidia_nim_api_key_present": true, "utc": "2026-11-29T10:12:15.509274Z"}
+{"action": "launch", "launch_utc": "2026-11-29T10:12:15.509401Z", "pid": 53425, "utc": "2026-11-29T10:12:15.511150Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:12:15.813459Z"}
+{"action": "screenshot", "bytes": 168323, "epoch_ms": 1795947138588, "file": "01-initial.png", "screenshot_utc": "2026-11-29T10:12:18.588348Z", "sha256": "5c51fee5892efaab9397c912c4ee046ab5b0b4bb50b92fa37d59f83193cdb171", "utc": "2026-11-29T10:12:18.588421Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 45, "epoch_ms": 1795947138588, "mods": ["command down"], "utc": "2026-11-29T10:12:18.588615Z"}
+{"action": "click", "epoch_ms": 1795947140178, "label": "hero-composer-focus-activation", "utc": "2026-11-29T10:12:20.178587Z", "x": 634, "y": 633}
+{"action": "click", "epoch_ms": 1795947140534, "label": "hero-composer-focus-second", "utc": "2026-11-29T10:12:20.534307Z", "x": 634, "y": 633}
+{"action": "paste", "chars": 152, "epoch_ms": 1795947140928, "label": "streaming-prompt", "utc": "2026-11-29T10:12:20.928390Z"}
+{"action": "key", "code": 9, "epoch_ms": 1795947140928, "mods": ["command down"], "utc": "2026-11-29T10:12:20.928529Z"}
+{"action": "key", "code": 36, "epoch_ms": 1795947141367, "mods": [], "utc": "2026-11-29T10:12:21.367609Z"}
+{"action": "submitted", "epoch_ms": 1795947141367, "utc": "2026-11-29T10:12:21.447351Z"}
+{"action": "screenshot", "bytes": 173065, "epoch_ms": 1795947146144, "file": "02-live-stream-before-escape.png", "screenshot_utc": "2026-11-29T10:12:26.144136Z", "sha256": "398d98b7a49061ecd34ce548cc66a5cbe7590dbafcec6661673be2da93d5fa10", "utc": "2026-11-29T10:12:26.144198Z", "window": [160, 190, 1280, 820]}
+{"action": "before_escape_probe", "epoch_ms": 1795947146144, "utc": "2026-11-29T10:12:26.144415Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947146144, "mods": [], "utc": "2026-11-29T10:12:26.144534Z"}
+{"action": "escape_first_complete", "epoch_ms": 1795947146144, "utc": "2026-11-29T10:12:26.225580Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947146352, "mods": [], "utc": "2026-11-29T10:12:26.352344Z"}
+{"action": "escape_second_complete", "epoch_ms": 1795947146352, "utc": "2026-11-29T10:12:26.430360Z"}
+{"action": "screenshot", "bytes": 173065, "epoch_ms": 1795947151623, "file": "03-after-double-escape.png", "screenshot_utc": "2026-11-29T10:12:31.623477Z", "sha256": "398d98b7a49061ecd34ce548cc66a5cbe7590dbafcec6661673be2da93d5fa10", "utc": "2026-11-29T10:12:31.623532Z", "window": [160, 190, 1280, 820]}
+{"action": "click", "epoch_ms": 1795947151623, "label": "control-stop-button", "utc": "2026-11-29T10:12:31.623734Z", "x": 1262, "y": 800}
+{"action": "control_stop_clicked", "epoch_ms": 1795947151623, "utc": "2026-11-29T10:12:31.758683Z"}
+{"action": "screenshot", "bytes": 170620, "epoch_ms": 1795947154942, "file": "04-after-control-stop.png", "screenshot_utc": "2026-11-29T10:12:34.942929Z", "sha256": "17b3eec904eca28e5e587c9ae731f905a412b461ecc19971cfe0e666268e99a2", "utc": "2026-11-29T10:12:34.942990Z", "window": [160, 190, 1280, 820]}
+{"action": "runtime_verdict", "after_escape_wait_ms": 1795947151623, "assistant_interrupted": false, "control_cancelled": false, "control_end_ms": 1795947154943, "control_stop_ms": 1795947151623, "escape1_ms": 1795947146144, "escape2_ms": 1795947146352, "escape_cancelled": false, "generated_at": "2026-11-29T10:12:34.946700Z", "interpretation": "no positive cancellation evidence; static absence remains decisive", "live_stream_chunks_before_escape": 0, "provider_key_present": true, "runtime_matches_oracle": false, "stream_chunks_after_control": 0, "stream_chunks_after_escape_deadline_before_control": 0, "stream_chunks_after_escape_deadline_total": 0, "submit_ms": 1795947141367, "utc": "2026-11-29T10:12:34.947100Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:12:35.990301Z"}

@@ -1,0 +1,250 @@
+{
+  "generated_at": "2026-11-29T10:03:21.207454Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "exact git show object extraction; line ranges inherited because every relevant candidate source file is byte-identical to fleet51 as proven in candidate-source-hashes.json",
+  "files": [
+    {
+      "file": "excerpts/candidate-control-row-observer.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs",
+      "lines": [
+        339,
+        382
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "a920e0f2e835b5da95620fb7af9654429c061c2043cae59b044c262b4510dccb",
+      "bytes": 1858
+    },
+    {
+      "file": "excerpts/candidate-input_bar-buttons-controls.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": [
+        650,
+        725
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "7adc9868e005b3b52571539219d95d156fc2b95f5f1ac4335662ec6feb8cfe35",
+      "bytes": 2882
+    },
+    {
+      "file": "excerpts/candidate-input_bar-mode-model-row.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": [
+        970,
+        1094
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "1207ab881d568fb129c641c5c31acb6d1494d6cc1b24f9403c4f7827e32b8521",
+      "bytes": 4720
+    },
+    {
+      "file": "excerpts/candidate-input_bar-primary-dock.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "lines": [
+        1095,
+        1215
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "c81f443300c6333aa419e3041b2735a14db5c7464bb0d38f5c454ec58fe37bf2",
+      "bytes": 5252
+    },
+    {
+      "file": "excerpts/candidate-layout-width.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/layout.rs",
+      "lines": [
+        72,
+        88
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "7795db473ffe56bb549b0cf4de67239bfa27d694f70aaf32ee366d9803b3b9ae",
+      "bytes": 926
+    },
+    {
+      "file": "excerpts/candidate-main-hero-row.rs.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        19678,
+        19765
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "0a3e81ef9dfa749313a5fb815c855423590910565a97064a79e4c182bbabb3f0",
+      "bytes": 5375
+    },
+    {
+      "file": "excerpts/candidate-main-permission-compact.rs.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        6075,
+        6090
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "eb9449e89935765e761631bbc352cc341f66302316f759785ec8e5e4391d790a",
+      "bytes": 751
+    },
+    {
+      "file": "excerpts/candidate-main-permission-projection.rs.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        6920,
+        6935
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "d7b62e91888bbc44a8247c97406d9028f26eda1b874208976b8b4dc982fd74e3",
+      "bytes": 691
+    },
+    {
+      "file": "excerpts/candidate-main-render-slot.rs.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [
+        19155,
+        19210
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "2e8c0c35e6df5396847c04ac3f725a990e986d8e7d4627448a7fbc31d0e46c6b",
+      "bytes": 3080
+    },
+    {
+      "file": "excerpts/candidate-model-domain-trigger.rs.txt",
+      "path": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+      "lines": [
+        2148,
+        2225
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "fd6d2c39836e8e3e3ba13b89439b67919ff705dcd7f220ee70aa09306a21d293",
+      "bytes": 3197
+    },
+    {
+      "file": "excerpts/candidate-model_picker-trigger.rs.txt",
+      "path": "rust/apps/dsh-gpui/src/model_picker.rs",
+      "lines": [
+        635,
+        690
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "981003a6d6d7f8d115fd739235150dd45df911dde697cf460bcf50ccadf70f2a",
+      "bytes": 2176
+    },
+    {
+      "file": "excerpts/candidate-width-floor.rs.txt",
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/width.rs",
+      "lines": [
+        45,
+        62
+      ],
+      "revision": "c9ff5b7565c004d124b2c523119c712b01256938",
+      "sha256": "e7f1cb54bbab944eedbdec03aab141917d5f1ba777d3f06842cb6898d08b592c",
+      "bytes": 987
+    },
+    {
+      "file": "excerpts/oracle-ConversationContent.tsx.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+      "lines": [
+        115,
+        155
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "037afd779efec4569c3bc0baceb6f3e62817de7c9c417d3644afde68c501f5aa",
+      "bytes": 2127
+    },
+    {
+      "file": "excerpts/oracle-ConversationRoot.module.css.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+      "lines": [
+        680,
+        710
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "0742b6db8189308d8996347cc14019f80ade6de1a309e62d170678625ae6b5e5",
+      "bytes": 1251
+    },
+    {
+      "file": "excerpts/oracle-InputBar-actions.tsx.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": [
+        470,
+        595
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "2cf73fa20072e6d6a676d40e4f802d15dc131bb9a1c91a5878e41e58eb120b12",
+      "bytes": 7343
+    },
+    {
+      "file": "excerpts/oracle-InputBar-key.module.css.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+      "lines": [
+        1,
+        55
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "ff0107c56d862cbfe321d5cb2c36c1bdb03e06e918feecdaaf58e82b4feb0a4f",
+      "bytes": 2018
+    },
+    {
+      "file": "excerpts/oracle-InputBar-key.tsx.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "lines": [
+        130,
+        160
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "360eed37b0c353e3b626adc5af60c4e243ad226e3e4bca9b7b867dc48fe82a78",
+      "bytes": 1667
+    },
+    {
+      "file": "excerpts/oracle-InputBar-row.module.css.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+      "lines": [
+        270,
+        465
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "428a61c11c8331ece41c1e65bdbef89b74ec511573d040561b6b69d6a8b3acdd",
+      "bytes": 6151
+    },
+    {
+      "file": "excerpts/oracle-ModelSelect.module.css.txt",
+      "path": "packages/client/ui-model-selection/src/client/ModelSelect.module.css",
+      "lines": [
+        55,
+        90
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "89e1ae77d03262c6999347bc3eae00df1fb903a4c4911bed9b31b248d5ad7255",
+      "bytes": 1297
+    },
+    {
+      "file": "excerpts/oracle-ModelSelect.tsx.txt",
+      "path": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+      "lines": [
+        510,
+        535
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "eb565418f40c5509799028db021425d7620979fc49308c907f1e1ae0e9036f5e",
+      "bytes": 1365
+    },
+    {
+      "file": "excerpts/oracle-PermissionSelect.module.css.txt",
+      "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css",
+      "lines": [
+        80,
+        105
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "c03b00a6044c586e5b64e7c5987444aa7205f9182c4561460c766b2d3cabc05a",
+      "bytes": 1006
+    },
+    {
+      "file": "excerpts/oracle-control-row-layout.ts.txt",
+      "path": "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+      "lines": [
+        1,
+        35
+      ],
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "sha256": "6d89e0545bc3fd2d6767a5dbd62c1bab9cad9467d42442668333688a38e8e99d",
+      "bytes": 1905
+    }
+  ]
+}

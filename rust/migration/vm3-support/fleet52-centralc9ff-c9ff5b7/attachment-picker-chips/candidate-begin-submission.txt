@@ -1,0 +1,32 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1740-1770
+ 1740	
+ 1741	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+ 1742	        self.pending_central_events.take()
+ 1743	    }
+ 1744	
+ 1745	    fn begin_text_submission(
+ 1746	        &mut self,
+ 1747	        text: String,
+ 1748	        mode: PromptMode,
+ 1749	        attachments: Vec<api::PendingSubmissionAttachment>,
+ 1750	        attachment_parts: Vec<NativePromptAttachmentPart>,
+ 1751	        on_accept: Option<api::session::AcceptCallback>,
+ 1752	    ) -> Option<ComposerPromptSubmission> {
+ 1753	        let Some(session) = self.session.clone() else {
+ 1754	            self.error = Some("Host session is not connected".into());
+ 1755	            return None;
+ 1756	        };
+ 1757	        let submission = session.begin_submission(BeginSubmissionInput {
+ 1758	            mode,
+ 1759	            text: text.clone(),
+ 1760	            attachments,
+ 1761	            on_accept,
+ 1762	            on_retire: None,
+ 1763	        });
+ 1764	        Some(ComposerPromptSubmission {
+ 1765	            session,
+ 1766	            request_id: submission.request_id,
+ 1767	            generation: self.session_generation,
+ 1768	            mode,
+ 1769	            text,
+ 1770	            attachment_parts,

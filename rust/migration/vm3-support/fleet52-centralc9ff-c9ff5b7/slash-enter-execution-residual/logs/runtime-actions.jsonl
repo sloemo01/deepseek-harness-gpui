@@ -1,0 +1,30 @@
+{"action": "seeded_skill_fixture", "path": "/tmp/dsh52-slash-enter-runtime/workspace/.agents/skills/goal/SKILL.md", "utc": "2026-11-29T10:14:00.844599Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T10:15:07.210105Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "launch_utc": "2026-11-29T10:15:07.211283Z", "pid": 69215, "utc": "2026-11-29T10:15:07.213207Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:15:07.752334Z"}
+{"action": "screenshot", "bytes": 1495545, "file": "screenshots/00-boot.png", "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d", "taken_utc": "2026-11-29T10:15:09.370685Z", "utc": "2026-11-29T10:15:09.370846Z"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T10:15:09.371248Z"}
+{"action": "screenshot", "bytes": 1495237, "file": "screenshots/00a-hero.png", "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b", "taken_utc": "2026-11-29T10:15:12.130117Z", "utc": "2026-11-29T10:15:12.130219Z"}
+{"action": "click", "label": "hero-composer", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T10:15:12.279219Z", "x": 634, "y": 633}
+{"action": "type", "chars": 3, "label": "fresh-goal-refinement", "method": "coregraphics-keycodes", "text": "/go", "utc": "2026-11-29T10:15:13.039209Z"}
+{"action": "screenshot", "bytes": 1495545, "file": "screenshots/01-fresh-goal-menu.png", "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d", "taken_utc": "2026-11-29T10:15:14.923236Z", "utc": "2026-11-29T10:15:14.923364Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T10:15:14.923496Z"}
+{"action": "screenshot", "bytes": 1495237, "file": "screenshots/02-after-fresh-goal-enter.png", "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b", "taken_utc": "2026-11-29T10:15:16.144279Z", "utc": "2026-11-29T10:15:16.144372Z"}
+{"action": "click", "label": "hero-composer-before-empty", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T10:15:16.275662Z", "x": 634, "y": 633}
+{"action": "clear_composer", "label": "before-empty-probe", "utc": "2026-11-29T10:15:17.024983Z"}
+{"action": "key", "code": 0, "mods": ["command down"], "utc": "2026-11-29T10:15:17.025229Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T10:15:17.216373Z"}
+{"action": "type", "chars": 2, "label": "empty-refinement", "method": "coregraphics-keycodes", "text": "/z", "utc": "2026-11-29T10:15:17.643393Z"}
+{"action": "screenshot", "bytes": 1495545, "file": "screenshots/03-empty-refinement.png", "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d", "taken_utc": "2026-11-29T10:15:19.214298Z", "utc": "2026-11-29T10:15:19.214389Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T10:15:19.214512Z"}
+{"action": "screenshot", "bytes": 1495237, "file": "screenshots/04-after-empty-enter.png", "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b", "taken_utc": "2026-11-29T10:15:20.374692Z", "utc": "2026-11-29T10:15:20.374858Z"}
+{"action": "click", "label": "hero-composer-before-claimed", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T10:15:20.974685Z", "x": 634, "y": 633}
+{"action": "clear_composer", "label": "before-claimed-argument", "utc": "2026-11-29T10:15:21.718888Z"}
+{"action": "key", "code": 0, "mods": ["command down"], "utc": "2026-11-29T10:15:21.719013Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T10:15:21.886636Z"}
+{"action": "type", "chars": 15, "label": "claimed-argument-slash", "method": "coregraphics-keycodes", "text": "/goal use /comp", "utc": "2026-11-29T10:15:22.306301Z"}
+{"action": "screenshot", "bytes": 1495545, "file": "screenshots/05-claimed-argument-menu.png", "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d", "taken_utc": "2026-11-29T10:15:24.163587Z", "utc": "2026-11-29T10:15:24.163693Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T10:15:24.163821Z"}
+{"action": "screenshot", "bytes": 1495237, "file": "screenshots/06-after-claimed-argument-enter.png", "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b", "taken_utc": "2026-11-29T10:15:25.474007Z", "utc": "2026-11-29T10:15:25.474115Z"}
+{"action": "session_summary", "event_count": 1, "user_texts": [], "utc": "2026-11-29T10:15:25.478413Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:15:26.526623Z"}

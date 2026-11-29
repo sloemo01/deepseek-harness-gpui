@@ -1,0 +1,90 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "mtime_epoch": 1795946385.6754072,
+    "mtime_utc": "2026-11-29T09:59:45.675407Z",
+    "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T10:14:06.875504Z"
+  },
+  "finished_utc": "2026-11-29T10:14:31.847494Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T10:14:12.760230Z",
+    "pid": 65354
+  },
+  "oracle_expected_escape_cancelled": true,
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 169702,
+      "file": "01-initial.png",
+      "sha256": "cab6deaf9fef7ad18d48457aa95685c30d4b67574f37b82e2b5665b95a970b2a",
+      "utc": "2026-11-29T10:14:15.460325Z"
+    },
+    {
+      "bytes": 174605,
+      "file": "02-live-stream-before-escape.png",
+      "sha256": "4c70d6403dace4191626e8063bee9633d433bfe0072b9502f8b1c18d0808c89c",
+      "utc": "2026-11-29T10:14:22.005408Z"
+    },
+    {
+      "bytes": 174605,
+      "file": "03-after-double-escape.png",
+      "sha256": "4c70d6403dace4191626e8063bee9633d433bfe0072b9502f8b1c18d0808c89c",
+      "utc": "2026-11-29T10:14:27.498783Z"
+    },
+    {
+      "bytes": 174605,
+      "file": "04-after-control-stop.png",
+      "sha256": "4c70d6403dace4191626e8063bee9633d433bfe0072b9502f8b1c18d0808c89c",
+      "utc": "2026-11-29T10:14:30.811891Z"
+    }
+  ],
+  "session_summary": {
+    "assistant": [],
+    "event_count": 14,
+    "files": [
+      {
+        "chars": 5581,
+        "path": "$TMP/project/desktop-backend/sessions/--private-tmp-dsh52-double-escape-cancel-residual-runtime-workspace--/session-04e386b3-02d2-4407-9dae-f18cd1282544/session.v4.jsonl.zstd"
+      },
+      {
+        "chars": 221,
+        "path": "$TMP/project/desktop-backend/sessions/--private-tmp-dsh52-double-escape-cancel-residual-runtime-workspace--/session-386d92d4-ecfd-4cd6-8279-ea402063bcdf/session.v4.jsonl.zstd"
+      }
+    ],
+    "turn_end": [],
+    "turn_start_count": 1
+  },
+  "started_utc": "2026-11-29T10:14:06.851900Z",
+  "verdict": {
+    "after_escape_wait_ms": 1795947267498,
+    "assistant_interrupted": false,
+    "control_cancelled": false,
+    "control_end_ms": 1795947270811,
+    "control_stop_ms": 1795947267498,
+    "escape1_ms": 1795947262005,
+    "escape2_ms": 1795947262219,
+    "escape_cancelled": false,
+    "generated_at": "2026-11-29T10:14:30.818060Z",
+    "interpretation": "no positive cancellation evidence; static absence remains decisive",
+    "live_stream_chunks_before_escape": 0,
+    "provider_key_present": true,
+    "runtime_matches_oracle": false,
+    "stream_chunks_after_control": 0,
+    "stream_chunks_after_escape_deadline_before_control": 0,
+    "stream_chunks_after_escape_deadline_total": 0,
+    "submit_ms": 1795947258209,
+    "turn_end": []
+  },
+  "window": [
+    160,
+    190,
+    1280,
+    820
+  ]
+}

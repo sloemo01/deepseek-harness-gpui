@@ -1,0 +1,124 @@
+  2628	        Ok(backend)
+  2629	    }
+  2630	
+  2631	    /// Install the production Session command-plane serving adapter. When a
+  2632	    /// full command plane is present it owns the oracle command semantics;
+  2633	    /// otherwise this backend still executes prompt and cancel through the
+  2634	    /// directly composed live agent host while fork, attachment, and queued
+  2635	    /// update operations fail loudly rather than fabricating those writes.
+  2636	    pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+  2637	        *self.command_serving.lock().expect("poisoned") = Some(serving);
+  2638	    }
+  2639	
+  2640	    /// Bind the authoritative profile plugin manager before dispatcher
+  2641	    /// composition. Replacing the cell is bounded to one Arc and is intended for
+  2642	    /// the desktop Host, whose booted Cordis profile owns the real manager.
+  2643	    pub fn install_plugin_manager(&self, manager: Arc<PluginManager>) {
+  2644	        *self.plugin_manager.lock().expect("poisoned") = Some(manager);
+  2645	    }
+  2646	
+  2647	    fn plugin_manager(&self) -> Option<Arc<PluginManager>> {
+  2648	        self.plugin_manager.lock().expect("poisoned").clone()
+  2649	    }
+  2650	
+  2651	    /// Oracle `pluginInventory/list`: project the manager's live Loader-derived
+  2652	    /// rows on every call. No inventory cache is retained by this backend.
+  2653	    async fn plugin_inventory_list(&self) -> Result<Value, RemoteFailure> {
+  2654	        let manager = self.plugin_manager().ok_or_else(|| {
+  2655	            failure(
+  2656	                "plugin-inventory/unavailable",
+  2657	                "plugin inventory is unavailable",
+  2658	            )
+  2659	        })?;
+  2660	        let entries = manager
+  2661	            .inventory_entries()
+  2662	            .into_iter()
+  2663	            .map(
+  2664	                |row| dsh_host_plugin_inventory::units::u008c::PluginInventoryEntry {
+  2665	                    entry_id: dsh_host_plugin_inventory::units::u008c::plugin_entry_id(
+  4665	    home.join(".dsh").join("web-backend")
+  4666	}
+  4667	
+  4668	/// Strict wire codec for the branded oracle SessionId lookup identity.
+  4669	#[derive(Debug)]
+  4670	struct SessionIdWireCodec;
+  4671	
+  4672	impl StrictCodec for SessionIdWireCodec {
+  4673	    fn parse(&self, value: Value) -> Result<Value, String> {
+  4674	        if value.is_string() {
+  4675	            Ok(value)
+  4676	        } else {
+  4677	            Err("SessionId must be a string".to_owned())
+  4678	        }
+  4679	    }
+  4680	
+  4681	    fn encode(&self, value: Value) -> Result<Value, String> {
+  4682	        self.parse(value)
+  4683	    }
+  4684	
+  4685	    fn type_symbol(&self) -> &str {
+  4686	        "@deepseek-ai/dsh-session/types#SessionId"
+  4687	    }
+  4688	}
+  4689	
+  4690	/// Typert lookup provider wired exactly like the oracle `workspaceFileScope`
+  4691	/// registration (`workspaceFileScopeId`, resource `session`).
+  4692	struct WorkspaceFileScopeLookup {
+  4693	    backend: Arc<BrowserBackend>,
+  4694	}
+  4695	
+  4696	impl std::fmt::Debug for WorkspaceFileScopeLookup {
+  4697	    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+  4698	        formatter.write_str("WorkspaceFileScopeLookup")
+  4699	    }
+  4700	}
+  4701	
+  4702	#[async_trait]
+  4703	impl LookupProvider for WorkspaceFileScopeLookup {
+  4704	    fn key(&self) -> &str {
+  4705	        "workspaceFileScope"
+  4706	    }
+  4707	
+  4708	    fn wire(&self) -> &str {
+  4709	        "workspaceFileScopeId"
+  4710	    }
+  4711	
+  4712	    fn wire_type_symbol(&self) -> Option<&str> {
+  4713	        Some("@deepseek-ai/dsh-session/types#SessionId")
+  4714	    }
+  4715	
+  4716	    async fn resolve(&self, identity: Value) -> Result<Option<Value>, RemoteFailure> {
+  4717	        let Some(session_id) = identity.as_str() else {
+  4718	            return Ok(None);
+  4719	        };
+  4720	        Ok(self
+  4721	            .backend
+  4722	            .workspace_file_scope(session_id)
+  4723	            .await?
+  4724	            .map(|scope| serde_json::to_value(scope).unwrap_or(Value::Null)))
+  4725	    }
+  4726	}
+  4727	
+  4728	struct RuntimeLlmRegistryFacade {
+  4729	    runtime: Arc<LlmRuntime>,
+  4730	}
+  4731	
+  4732	#[async_trait]
+  4733	impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+  4734	    fn list_providers(
+  4735	        &self,
+  4736	    ) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
+  4737	        self.runtime
+  4738	            .list_providers()
+  4739	            .into_iter()
+  4740	            .map(
+  4741	                |provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
+  4742	                    id: provider.id,
+  4743	                    name: provider.name,
+  4744	                },
+  4745	            )
+  4746	            .collect()
+  4747	    }
+  4748	
+  4749	    async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelListEntry>, String> {
+  4750	        self.runtime

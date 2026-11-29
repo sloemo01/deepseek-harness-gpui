@@ -1,0 +1,14 @@
+{
+  "baseline": "fleet45-central028-94dca89 composer-submit-draft-paste D1-D3",
+  "classification": {
+    "D1_in_flight_mutable": "residual",
+    "D2_accepted_clear_exact_equality": "residual for ordinary messages; command-side mechanism stale/changed into D4",
+    "D3_paste_placeholder_sanitization": "residual",
+    "D4_command_premature_clear": "stale/changed replacement of fleet45 command aspect; still present at exact candidate",
+    "D5_clipboard_file_image_drop": "new relative to fleet45 evidence; still present at exact candidate",
+    "D6_per_session_draft_persistence_absent": "newly classified after fleet45; still present at exact candidate"
+  },
+  "fixed_fleet45_defects": [],
+  "generated_utc": "2026-11-29T10:06:48.478005Z",
+  "mechanical_basis": "Every lane-critical live file is byte-identical between prior central candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 and exact candidate c9ff5b7565c004d124b2c523119c712b01256938: main.rs, input_bar.rs, composer_view.rs, draft_state.rs, input_facade.rs, rich runtime, stores.rs, and session.rs all have unchanged sha256 values. Broader c9ff changes do not intersect these files. See static-analysis.json."
+}

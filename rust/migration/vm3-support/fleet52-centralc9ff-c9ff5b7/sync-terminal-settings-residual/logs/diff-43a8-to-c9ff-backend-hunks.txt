@@ -1,0 +1,14 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+@@ -85 +85,9 @@ use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlemen
+@@ -118 +126 @@ use futures::stream::{BoxStream, StreamExt};
+@@ -254,0 +263,43 @@ fn principal_of(
+@@ -2232 +2283,3 @@ pub struct BrowserBackend {
+@@ -2301,0 +2355 @@ impl Drop for BrowserBackend {
+@@ -2552,0 +2607,2 @@ impl BrowserBackend {
+@@ -2563,0 +2620,8 @@ impl BrowserBackend {
+@@ -2793,0 +2858,5 @@ impl BrowserBackend {
+@@ -2796 +2865 @@ impl BrowserBackend {
+@@ -2804 +2873,48 @@ impl BrowserBackend {
+@@ -2813,0 +2930,77 @@ impl BrowserBackend {
+@@ -5061,0 +5255,42 @@ pub fn compose_dispatcher_with_backend_and_llm(
+@@ -5895,0 +6131,74 @@ mod tests {

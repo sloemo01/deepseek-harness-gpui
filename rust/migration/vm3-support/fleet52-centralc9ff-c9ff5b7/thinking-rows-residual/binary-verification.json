@@ -1,0 +1,29 @@
+{
+  "files": {
+    "dsh": {
+      "expected_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+      "expected_size": 58411904,
+      "manifest_mtime": "2026-11-29T09:59:45.547286+00:00",
+      "mtime_epoch": 1795946345.9296405,
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+      "size": 58411904,
+      "verified": true
+    },
+    "dsh-gpui": {
+      "expected_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+      "expected_size": 59335840,
+      "manifest_mtime": "2026-11-29T09:59:45.675407+00:00",
+      "mtime_epoch": 1795946339.2828712,
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+      "size": 59335840,
+      "verified": true
+    }
+  },
+  "generated_at": "2026-11-29T10:21:42.540223Z",
+  "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+  "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "verified": true
+}

@@ -1,0 +1,2 @@
+gpui 0.2.2 exact candidate lockfile; API excerpts inherited mechanically from identical dependency source
+version = "0.2.2"

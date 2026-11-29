@@ -1,0 +1,6 @@
+runtime_validate_invoked_at=2026-11-29T10:08:57Z
+runtime_validate_exit=143 finished_at=2026-11-29T10:14:35Z
+runtime_validate_reinvoked_at=2026-11-29T10:14:50Z poll_interval=0.01 timeout=1200
+runtime_validate_exit=0 finished_at=2026-11-29T10:15:45Z
+runtime_validate_reinvoked_after_macgui_pointer_fix_at=2026-11-29T10:16:57Z
+runtime_validate_exit=143 finished_at=2026-11-29T10:17:51Z

@@ -1,0 +1,22 @@
+ rust/apps/dsh-gpui/Cargo.toml                      |   13 +-
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ rust/apps/dsh-gpui/src/models_host.rs              |    3 +-
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ rust/apps/dsh-gpui/src/settings_integrations.rs    |    9 +-
+ rust/apps/dsh-gpui/src/stop_sequence.rs            |  202 -
+ rust/apps/dsh-gpui/src/workspace_files.rs          |  336 +-
+ rust/apps/dsh/src/desktop.rs                       |   58 +-
+ rust/apps/dsh/src/desktop_remote.rs                |  467 +-
+ rust/apps/dsh/src/runtime_boot.rs                  |  287 +-
+ rust/crates/boot/app-boot/Cargo.toml               |    3 +-
+ .../src/units/u093a/authentication_token.rs        |    5 +-
+ .../boot/app-boot/src/units/u093a/desktop_plane.rs |  121 -
+ .../boot/app-boot/src/units/u093a/factories.rs     |  640 +--
+ .../app-boot/src/units/u093a/host_factories.rs     |    8 +-
+ .../boot/app-boot/src/units/u093a/inventory.rs     |  174 +
+ .../app-boot/src/units/u093a/jobs_factories.rs     |   50 +-
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |   96 +-
+ .../boot/app-boot/src/units/u093a/presets.rs       |    5 +-
+ .../app-boot/src/units/u093a/sandbox_factories.rs  |   42 +-
+ .../boot/plugin-manager/src/units/u094b/manager.rs |  732 ++-
+ 21 files changed, 4959 insertions(+), 3960 deletions(-)

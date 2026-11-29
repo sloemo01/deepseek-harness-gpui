@@ -1,0 +1,9 @@
+artifact_created_before=2026-11-29T10:00:00Z
+binary_verified_at=2026-11-29T10:00:49Z
+manifest_built_at=2026-11-29T09:59:45.796335+00:00
+static_extraction_completed_at=2026-11-29T10:04:30Z
+matrix_written_at=2026-11-29T10:06:10Z
+final_lock_observation_at=2026-11-29T10:06:44Z
+evidence_written_at=2026-11-29T10:07:18Z
+result_written_at=2026-11-29T10:08:31.741495Z
+final_lock_attempt_at=2026-11-29T10:08:12Z

@@ -1,0 +1,2 @@
+ORACLE working tree packages/client/text-search/src/index.ts
+cat: packages/client/text-search/src/index.ts: No such file or directory

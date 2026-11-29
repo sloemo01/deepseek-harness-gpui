@@ -1,0 +1,42 @@
+# git grep failed/self.failed at exact candidate
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:45:        format!("Host transport failed: {error}"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:129:                    "Host unary {endpoint} failed with HTTP {}",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:573:    workspace_transport_failure(format!("Host transport failed: {error}"))
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:652:                            Err(_) => workspace_transport_failure("Remote workspace stream failed"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:687:    failed: StreamFailureListener,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:698:        failed: StreamFailureListener,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:705:            failed,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:841:                                failure("gateway/internal", "Remote stream failed")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:953:        failed: StreamFailureListener,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:955:        NativeSessionEventStream::new(self.client.clone(), address, publish, failed)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1074:            .map_err(|error| format!("gateway/internal: Remote stream request failed: {error}"))?;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1078:                format!("gateway/carrier-lost: Remote stream connect failed: {error}")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1101:                "gateway/carrier-lost: Remote stream open failed: {error}"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1119:                        let _ = output.send(Err(format!("gateway/carrier-lost: Remote stream read failed: {error}"))).await;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1150:                                let _ = output.send(Err(format!("gateway/result-invalid: Remote stream item failed to decode: {error}"))).await;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1158:                        let text = error.get("message").and_then(Value::as_str).unwrap_or("Remote stream failed");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1172:                                let _ = output.send(Err(format!("gateway/input-invalid: Remote uplink item failed to encode: {error}"))).await;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1178:                            let _ = output.send(Err(format!("gateway/carrier-lost: Remote uplink write failed: {error}"))).await;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1490:                        | "failed"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1774:                            failure("gateway/internal", "Remote control stream failed")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:1798:        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+
+# git grep title projection registration symbols
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:105:pub fn title_projection_definition() -> ProjectionDefinition {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:131:pub fn title_input_projection_definition() -> ProjectionDefinition {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:504:        .register(title_projection_definition())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:507:        .register(title_input_projection_definition())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:620:        let definition = title_projection_definition();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/title_plane.rs:641:        let definition = title_input_projection_definition();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session/session-projection/src/integration.rs:63:fn title_definition() -> ProjectionDefinition {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session/session-projection/src/integration.rs:243:            title_definition(),
+
+# git grep rename call chain
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:4253:    async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:5360:                backend.session_rename(request).await
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:6071:        let first = backend.session_rename(SessionRenameRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:6075:        let second = backend.session_rename(SessionRenameRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:6209:            .session_rename(SessionRenameRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:7375:            .session_rename(SessionRenameRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:7853:            .session_rename(SessionRenameRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u002/commands.rs:403:        match titles.rename(&agent.id(), &request.title) {

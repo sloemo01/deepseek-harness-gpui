@@ -1,0 +1,38 @@
+{
+  "endpoint": "session/events",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef52-session-events",
+    "method": "session/events",
+    "payload": {
+      "args": {
+        "request": {
+          "address": {
+            "sessionId": "session-9057205f-1682-4bad-8679-5eed7fcaa847"
+          },
+          "maxMessages": 256
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T10:16:24.330168Z",
+  "finished_at": "2026-11-29T10:16:24.330442Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "101",
+    "date": "Sun, 29 Nov 2026 10:16:24 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef52-session-events\",\"result\":{\"ok\":true,\"value\":{\"records\":[]}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef52-session-events",
+    "result": {
+      "ok": true,
+      "value": {
+        "records": []
+      }
+    }
+  }
+}

@@ -1,0 +1,167 @@
+--- rust/crates/api/session-controller/src/units/u003/session.rs:363-407 ---
+   363	    /// Build the current immutable Session snapshot.
+   364	    pub fn snapshot(&self) -> SessionSnapshot {
+   365	        let state = self.lock();
+   366	        let identity = self.projections.values().get("subagent").cloned();
+   367	        let subagent = state.address.clone().map(|address| {
+   368	            if address.mode == SubagentMode::Unknown {
+   369	                if let Some(mode) = identity
+   370	                    .as_ref()
+   371	                    .and_then(|value| value.get("mode"))
+   372	                    .and_then(Value::as_str)
+   373	                    .and_then(|mode| match mode {
+   374	                        "one-shot" => Some(SubagentMode::OneShot),
+   375	                        "continuable" => Some(SubagentMode::Continuable),
+   376	                        "unknown" => Some(SubagentMode::Unknown),
+   377	                        "external" => Some(SubagentMode::External),
+   378	                        _ => None,
+   379	                    })
+   380	                {
+   381	                    SubagentAddress { mode, ..address }
+   382	                } else {
+   383	                    address
+   384	                }
+   385	            } else {
+   386	                address
+   387	            }
+   388	        });
+   389	        SessionSnapshot {
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+   407	    }
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:608-633 ---
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:1007-1028 ---
+  1007	    /// Running-bit relay from the host stream.
+  1008	    pub fn handle_running(&self, running: bool) {
+  1009	        let changed = {
+  1010	            let mut state = self.lock();
+  1011	            let mut changed = false;
+  1012	            if running && state.blank {
+  1013	                state.blank = false;
+  1014	                changed = true;
+  1015	            }
+  1016	            if running {
+  1017	                state.first_prompt_pending_turn = false;
+  1018	            }
+  1019	            if state.running != running {
+  1020	                state.running = running;
+  1021	                changed = true;
+  1022	            }
+  1023	            changed
+  1024	        };
+  1025	        if changed {
+  1026	            self.mark_dirty();
+  1027	        }
+  1028	    }
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:1371-1381 ---
+  1371	    /// Append one stream-validated live event.
+  1372	    fn append_live(self: &Arc<Self>, entry: SessionWireEvent) -> bool {
+  1373	        let awaiting_first_turn = self.lock().first_prompt_pending_turn;
+  1374	        if entry.event_type == "turn/start" {
+  1375	            self.lock().first_prompt_pending_turn = false;
+  1376	        }
+  1377	        self.event_source
+  1378	            .append(SessionEventLikeEntry::Event(entry.clone()));
+  1379	        self.observe_submission_event(&entry);
+  1380	        awaiting_first_turn != self.lock().first_prompt_pending_turn
+  1381	    }
+
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:289-299 ---
+   289	        if let Some(summary) = summary {
+   290	            let engaged = self.lock().engaged_sessions.contains(&session_id);
+   291	            session.handle_blank(summary.blank && !engaged);
+   292	            session.handle_running(summary.running);
+   293	        } else if catalogued_child.is_some() {
+   294	            session.handle_blank(false);
+   295	            session.handle_running(false);
+   296	        } else {
+   297	            session.handle_blank(true);
+   298	        }
+   299	        session
+
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:846-861 ---
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+
+--- rust/crates/api/session-controller/src/units/u003/service.rs:618-640 ---
+   618	    /// Apply one Session Controller live-control frame.
+   619	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   620	        self.manager.handle_control_frame(frame)
+   621	    }
+   622	    pub fn handle_session_added(self: &Arc<Self>, summary: SessionSummary) {
+   623	        self.manager.handle_session_added(summary)
+   624	    }
+   625	    pub fn handle_session_removed(&self, session_id: &SessionId) {
+   626	        self.manager.handle_session_removed(session_id)
+   627	    }
+   628	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   629	        self.manager.handle_session_status(session_id, running)
+   630	    }
+   631	    pub fn handle_session_activity(&self, session_id: &SessionId, updated_at: i64) {
+   632	        self.manager.handle_session_activity(session_id, updated_at)
+   633	    }
+   634	    pub fn handle_session_error(&self, session_id: &SessionId, message: impl Into<String>) {
+   635	        self.manager.handle_session_error(session_id, message)
+   636	    }
+   637	    pub fn handle_connected(self: &Arc<Self>) {
+   638	        self.manager.handle_connected()
+   639	    }
+   640	

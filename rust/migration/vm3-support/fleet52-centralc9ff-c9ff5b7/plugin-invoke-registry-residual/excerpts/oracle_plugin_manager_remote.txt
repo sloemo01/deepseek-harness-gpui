@@ -1,0 +1,65 @@
+oracle:packages/boot/plugin-manager/src/index.ts:417-480
+   417	  @Remote
+   418	  async readBundleDetail(name: string, language: string, options?: { npmFileSources?: NpmFileSource[] }): Promise<BundleDetail> {
+   419	    return await readBundleDocument(await this.listedBundle(name), language, options?.npmFileSources ?? [], this.detail)
+   420	  }
+   421	
+   422	  private async listedBundle(name: string): Promise<BundleInfo> {
+   423	    const bundle = (await this.listBundles()).find(candidate => candidate.name === name)
+   424	    if (bundle === undefined) throw new RemoteError('plugin-manager/unknown-bundle', `No such bundle: ${name}`, { name })
+   425	    return bundle
+   426	  }
+   427	
+   428	  /**
+   429	   * Answer `GET ${DETAIL_FILE_PATH}?bundle=<name>&document=<path>&path=<destination>[&sources=<cdn>,...]` with one image
+   430	   * beside a bundle document; `sources` names npm file CDNs to ask first for an offered bundle, as `readBundleDetail` does.
+   431	   */
+   432	  private async serveDetailFile(request: Request): Promise<Response> {
+   433	    const params = new URL(request.url).searchParams
+   434	    const [bundle, document, path] = [params.get('bundle'), params.get('document'), params.get('path')]
+   435	    // Images are read again on every request, so a reinstalled bundle shows its own.
+   436	    const cache = 'no-store'
+   437	    if (bundle === null || document === null || path === null) return detailImageResponse('invalid', cache)
+   438	    try {
+   439	      const image = await readBundleImage(await this.listedBundle(bundle), document, path, params.get('sources')?.split(',') ?? [], this.detail)
+   440	      return detailImageResponse(image, cache)
+   441	    } catch (error) {
+   442	      const failure = remoteErrorOf(error)
+   443	      if (failure?.code === 'plugin-manager/unknown-bundle') return detailImageResponse(undefined, cache)
+   444	      if (failure?.code === 'plugin-manager/detail-unavailable') return detailImageResponse(failure.details.reason, cache)
+   445	      throw error
+   446	    }
+   447	  }
+   448	
+   449	  /** Read exact plugin-version exemptions saved in this profile.
+   450	   * @returns Accepted package-name@version keys with the runtime versions they may run on, and any
+   451	   * record or file problem the reader rejected, which the caller reports instead of failing.
+   452	   */
+   453	  @Remote
+   454	  listVersionExemptions(): { exemptions: Record<string, string[]>; warnings: string[] } {
+   455	    const { exemptions, warnings } = readProfileCompatibility(this.profile.dir)
+   456	    return { exemptions, warnings }
+   457	  }
+   458	
+   459	  /** Grant or revoke one exact plugin/runtime exemption and reevaluate live plugins.
+   460	   * @param packageVersion Exact manifest package name followed by @ and its version; never an installation spec or alias.
+   461	   * @param runtimeVersion Exact current DSH version for grants; revocation may name a previous runtime.
+   462	   * @param enabled Whether to grant rather than revoke the exemption.
+   463	   * @param acceptRisk Required true for grants after the user accepts possible crashes and data loss.
+   464	   * @returns Saved and runtime outcomes. Startup-only profiles require restart.
+   465	   */
+   466	  @Remote
+   467	  setVersionExemption(packageVersion: string, runtimeVersion: string, enabled: boolean, acceptRisk?: boolean): Promise<ChangeResult> {
+   468	    return this.change(result => this.configure(async () => {
+   469	      await setProfileVersionExemption(this.profile.dir, packageVersion, runtimeVersion, enabled, acceptRisk === true)
+   470	      Object.assign(result, await this.reload())
+   471	    }), { stage: 'enable', target: packageVersion, enabled }, 'bundle', exemptionOperationIdentity(packageVersion, runtimeVersion))
+   472	  }
+   473	
+   474	  /** Read current plugins, including why a row cannot be changed through the profile patch.
+   475	   * @returns Current runtime entries with persistent patch targets.
+   476	   * @throws {PluginManagerError} `PLUGIN_MANAGER_PROFILE_READ_FAILED` to in-process callers when the profile patches
+   477	   *   cannot be read; Remote callers receive `gateway/internal`.
+   478	   */
+   479	  @Remote
+   480	  async listPlugins(): Promise<PluginInfo[]> {

@@ -1,0 +1,37 @@
+oracle:packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx:23-58
+    23	export const CommandStatusRow = memo(function CommandStatusRow({ title, state, summary, body, t }: CommandStatusRowProps) {
+    24	  const [expanded, setExpanded] = useState(false)
+    25	  const running = state === 'running'
+    26	  const open = expanded && body !== null
+    27	  const toggle = useCallback(() => { setExpanded(value => !value) }, [])
+    28	  const collapsedContent = useMemo(() => (
+    29	    <>
+    30	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    31	      <span className={css.summary} data-error={state === 'error' || undefined}>
+    32	        <TextShimmer>{summary}</TextShimmer>
+    33	      </span>
+    34	    </>
+    35	  ), [state, summary])
+    36	  const content = useMemo(() => open
+    37	    ? <pre className={css.body} data-error={state === 'error' || undefined}>{body}</pre>
+    38	    : undefined, [body, open, state])
+    39	  return (
+    40	    <div className={css.root} data-variant="others" data-state={state}>
+    41	      {state === 'running' && <span className={a11yCss.visuallyHidden}>{t('row.running')}</span>}
+    42	      {state === 'error' && <span className={a11yCss.visuallyHidden}>{t('row.failed')}</span>}
+    43	      <DisclosureRow
+    44	        leadingClassName={css.leading}
+    45	        titleClassName={css.title}
+    46	        icon={COMMAND_ICON}
+    47	        title={title}
+    48	        running={running}
+    49	        open={open}
+    50	        expandable={body !== null}
+    51	        expandOnRowClick
+    52	        keepContentWhenOpen
+    53	        onToggle={toggle}
+    54	        collapsedContent={collapsedContent}
+    55	      >
+    56	        {content}
+    57	      </DisclosureRow>
+    58	    </div>

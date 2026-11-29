@@ -1,0 +1,60 @@
+{
+ "total_diffs": 0,
+ "locales": {
+  "en": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "zh": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ja": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "es": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "fr": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "de": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ru": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "pt": {
+   "oracle_count": 5,
+   "rust_count": 5,
+   "diff_count": 0,
+   "diffs": []
+  }
+ },
+ "oracle_path": "packages/client/ui-action-cards/src/client/locales.ts",
+ "rust_path": "rust/crates/client/ui-action-cards/src/units/u142a/copy.rs",
+ "prefix": "settings.",
+ "oracle_sha256": "24dbaaacd5df7172ae2602d546140f86f2de294b4581722e5cab624d9a647a53",
+ "rust_sha256": "3e022cdffc7d705cd1a33c56c5d4269c221fc4bc9589f042b2280061a683c561",
+ "oracle_blob": "2a2cd4a49f5a87d585cac51422b9a97940011324",
+ "rust_blob": "ede92263154609f18c5efe243cefc4827f0c2a93"
+}

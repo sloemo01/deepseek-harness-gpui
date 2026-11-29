@@ -1,0 +1,45 @@
+{
+  "captured_at": "2026-11-29T10:18:30.593154Z",
+  "files": [
+    {
+      "path": "sessions/--private-tmp-dsh52-workspace-relaunch-autoselect-runtime-workspace--/session-710bac03-d35e-4312-a8df-45a7ef90228f/session.lock",
+      "size": 0
+    },
+    {
+      "path": "settings.json",
+      "size": 1646
+    },
+    {
+      "path": "workspace/global.json",
+      "size": 211
+    },
+    {
+      "path": "workspace/records/52c9ff52-52c9-452c-952c-52c9ff52c9ff.json",
+      "size": 295
+    }
+  ],
+  "round": "round2-before-quit",
+  "selection": {
+    "exists": true,
+    "parsed": {
+      "sessionId": "session-710bac03-d35e-4312-a8df-45a7ef90228f"
+    },
+    "path": "/tmp/dsh52-workspace-relaunch-autoselect-runtime/instance/client-local-storage.json",
+    "raw": {
+      "dsh.sessions.current": "{\"sessionId\":\"session-710bac03-d35e-4312-a8df-45a7ef90228f\"}"
+    }
+  },
+  "sessions": [
+    {
+      "contains_probe": false,
+      "event_lines": 1,
+      "first_event_prefixes": [
+        "{\"type\":\"session\",\"version\":4,\"id\":\"session-710bac03-d35e-4312-a8df-45a7ef90228f\",\"createdAt\":179594"
+      ],
+      "path": "--private-tmp-dsh52-workspace-relaunch-autoselect-runtime-workspace--/session-710bac03-d35e-4312-a8df-45a7ef90228f/session.v4.jsonl.zstd",
+      "session_id": "session-710bac03-d35e-4312-a8df-45a7ef90228f",
+      "sha256": "27ffdc8b86d2a1605d847101aaf5fb48dcc2ed9ef10d93ce83a668195c94320e",
+      "size": 184
+    }
+  ]
+}

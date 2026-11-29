@@ -1,0 +1,75 @@
+rust:rust/crates/cordis/src/js_bridge/node_worker.rs:2905-2978
+  2905	  const descriptor = (definition) => ({
+  2906	    ...(definition.definitionId === undefined ? {} : { definitionId: definition.definitionId }),
+  2907	    name: definition.name,
+  2908	    description: definition.description,
+  2909	    ...(definition.input === undefined ? {} : { input: sanitizeJson(definition.input) }),
+  2910	  });
+  2911	  return {
+  2912	    __bridgeProjection: 'commands',
+  2913	    register(definition) {
+  2914	      if (!definition || typeof definition !== 'object') {
+  2915	        throw new TypeError('commands.register expects a command definition object');
+  2916	      }
+  2917	      if (typeof definition.name !== 'string' || !/^[a-z][a-z0-9_-]*$/u.test(definition.name)) {
+  2918	        throw new TypeError(`command name "${String(definition.name)}" must match /^[a-z][a-z0-9_-]*$/u`);
+  2919	      }
+  2920	      if (typeof definition.description !== 'string') {
+  2921	        throw new TypeError(`command "${definition.name}" description must be a string`);
+  2922	      }
+  2923	      if (definition.description.trim().length === 0) {
+  2924	        throw new TypeError(`command "${definition.name}" description must not be empty`);
+  2925	      }
+  2926	      if (definition.input !== undefined) {
+  2927	        const input = definition.input;
+  2928	        if (typeof input !== 'object' || input === null || typeof input.hint !== 'string') {
+  2929	          throw new TypeError(`command "${definition.name}" input hint must be a string`);
+  2930	        }
+  2931	        if (input.hint.trim().length === 0) {
+  2932	          throw new TypeError(`command "${definition.name}" input hint must not be empty`);
+  2933	        }
+  2934	        if (input.attachments !== undefined && typeof input.attachments !== 'boolean') {
+  2935	          throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`);
+  2936	        }
+  2937	      }
+  2938	      if (typeof definition.handler !== 'function') {
+  2939	        throw new TypeError(`command "${definition.name}" handler must be a function`);
+  2940	      }
+  2941	      const activation = activationContext.getStore();
+  2942	      const routingKey = activation?.commandScope;
+  2943	      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();
+  2944	      if (registrations.has(definition.name)) {
+  2945	        if (routingKey !== undefined) throw new Error(`command "${definition.name}" is already registered in this scope`);
+  2946	        throw new Error(`command "${definition.name}" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \`agent.ctx\`)`);
+  2947	      }
+  2948	      const callbackId = `command-cb-${nextCallbackId++}`;
+  2949	      commandCallbacks.set(callbackId, definition);
+  2950	      registrations.set(definition.name, { definition, callbackId });
+  2951	      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+  2952	      const dispose = () => {
+  2953	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  2954	        commandCallbacks.delete(callbackId);
+  2955	        registrations.delete(definition.name);
+  2956	        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+  2957	      };
+  2958	      if (activation) {
+  2959	        activation.commandCaptures.push({
+  2960	          callbackId,
+  2961	          routingKey,
+  2962	          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+  2963	          name: definition.name,
+  2964	          description: definition.description,
+  2965	          input: sanitizeJson(definition.input),
+  2966	          recordInput: definition.recordInput === false ? false : undefined,
+  2967	        });
+  2968	        activation.disposers.push(dispose);
+  2969	      }
+  2970	      return dispose;
+  2971	    },
+  2972	    registerFileReceiptResolver(resolver) {
+  2973	      if (typeof resolver !== 'function') {
+  2974	        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+  2975	      }
+  2976	      if (fileReceiptResolver !== undefined) {
+  2977	        throw new Error('commands: a file receipt resolver is already registered');
+  2978	      }

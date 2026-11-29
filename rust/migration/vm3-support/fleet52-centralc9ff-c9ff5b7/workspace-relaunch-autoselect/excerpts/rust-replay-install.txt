@@ -1,0 +1,99 @@
+rust/apps/dsh-gpui/src/main.rs:1941-2038
+1941:     let weak = entity.downgrade();
+1942:     let ready_reference = Arc::clone(&reference);
+1943:     let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+1944:         Ok(binding) => {
+1945:             let source = binding.event_source.clone();
+1946:             let initial_window = source.snapshot();
+1947:             let initial_revision = initial_window.revision;
+1948:             let initial_entries = initial_window.entries;
+1949:             let initial_projections = composer_projection_values(&binding.session);
+1950:             let Some(entity) = weak.upgrade() else {
+1951:                 return;
+1952:             };
+1953:             let published = entity
+1954:                 .update(cx, |runtime, cx| {
+1955:                     if !runtime.owns_session_generation(generation) {
+1956:                         return false;
+1957:                     }
+1958:                     runtime.session = Some(binding.session.clone());
+1959:                     runtime.sessions = Some(sessions.clone());
+1960:                     runtime.terminals = Some(terminals.clone());
+1961:                     runtime.replace_window(initial_entries, initial_projections.clone());
+1962:                     cx.notify();
+1963:                     true
+1964:                 })
+1965:                 .unwrap_or(false);
+1966:             if !published {
+1967:                 return;
+1968:             }
+1969:             drop(entity);
+1970: 
+1971:             let session = binding.session.clone();
+1972:             let watched_session_id = session_id.clone();
+1973:             cx.spawn(async move |cx| {
+1974:                 // Coalesce synchronous event/projection publication into one
+1975:                 // bounded notification. The latest window is reread once per
+1976:                 // generation instead of cloning it on a fixed polling timer.
+1977:                 let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+1978:                 let event_notice = notice_tx.clone();
+1979:                 let unsubscribe_events = source.subscribe(Arc::new(move || {
+1980:                     let _ = event_notice.try_send(());
+1981:                 }));
+1982:                 let projection_notice = notice_tx.clone();
+1983:                 let unsubscribe_projections =
+1984:                     session.projections.subscribe_any(Arc::new(move || {
+1985:                         let _ = projection_notice.try_send(());
+1986:                     }));
+1987:                 let _ = notice_tx.try_send(());
+1988:                 drop(notice_tx);
+1989:                 let mut revision = initial_revision;
+1990:                 let mut last_projections = Some(initial_projections);
+1991:                 loop {
+1992:                     tokio::select! {
+1993:                         notice = notice_rx.recv() => {
+1994:                             if notice.is_none() {
+1995:                                 break;
+1996:                             }
+1997:                         }
+1998:                         _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+1999:                     }
+2000:                     while notice_rx.try_recv().is_ok() {}
+2001:                     let Some(entity) = weak.upgrade() else {
+2002:                         break;
+2003:                     };
+2004:                     let session_still_active = entity
+2005:                         .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+2006:                         .unwrap_or(false);
+2007:                     if !session_still_active {
+2008:                         break;
+2009:                     }
+2010:                     let window = source.snapshot();
+2011:                     let projections = composer_projection_values(&session);
+2012:                     let events_changed = window.revision != revision;
+2013:                     let projections_changed = last_projections.as_ref() != Some(&projections);
+2014:                     if !events_changed && !projections_changed {
+2015:                         continue;
+2016:                     }
+2017:                     revision = window.revision;
+2018:                     last_projections = Some(projections.clone());
+2019:                     let entries = window.entries;
+2020:                     let keep_watching = entity
+2021:                         .update(cx, |runtime, cx| {
+2022:                             if !runtime.owns_session_generation(generation) {
+2023:                                 return false;
+2024:                             }
+2025:                             runtime.replace_window(entries, projections);
+2026:                             cx.notify();
+2027:                             true
+2028:                         })
+2029:                         .unwrap_or(false);
+2030:                     if !keep_watching {
+2031:                         break;
+2032:                     }
+2033:                 }
+2034:                 unsubscribe_events();
+2035:                 unsubscribe_projections();
+2036:             })
+2037:             .detach();
+2038:         }

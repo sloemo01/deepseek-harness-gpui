@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-11-29T10:07:46.339240Z",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "items": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+        "bytes": 335153
+      },
+      "candidate": {
+        "exists": true,
+        "sha256": "22e0cff5b51b5ef50480da94a5aeff3d67901bea79b5f40d3e57851522702163",
+        "bytes": 389651
+      },
+      "byte_identical": false
+    },
+    "rust/apps/web/src/command_handlers.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "4d25ba7bc26d9af7b05727adc392515af2ac8456e03ac1d7ae900df76378cc79",
+        "bytes": 32589
+      },
+      "candidate": {
+        "exists": false
+      },
+      "byte_identical": false
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+        "bytes": 80981
+      },
+      "candidate": {
+        "exists": true,
+        "sha256": "7e1f7d58af36943be7afcf45bd498eead4a0a59dc788a6181e44392dc6c53cca",
+        "bytes": 92346
+      },
+      "byte_identical": false
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645",
+        "bytes": 42477
+      },
+      "candidate": {
+        "exists": true,
+        "sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+        "bytes": 41850
+      },
+      "byte_identical": false
+    },
+    "rust/crates/interaction/commands/src/units/u007c/types.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+        "bytes": 10257
+      },
+      "candidate": {
+        "exists": true,
+        "sha256": "612963bd1857f332cf6373973b44d44d8d22f5b1fc818fa17445cd9988882940",
+        "bytes": 10257
+      },
+      "byte_identical": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45": {
+        "exists": true,
+        "sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+        "bytes": 945861
+      },
+      "candidate": {
+        "exists": true,
+        "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+        "bytes": 946737
+      },
+      "byte_identical": false
+    }
+  }
+}

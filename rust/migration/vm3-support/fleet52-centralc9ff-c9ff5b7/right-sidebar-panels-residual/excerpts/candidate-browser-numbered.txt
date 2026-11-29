@@ -1,0 +1,460 @@
+### ui-sidebar-browser frame.rs
+     1	//! Carrier-neutral browser frame state and an in-memory navigation provider.
+     2	//!
+     3	//! The native web-rendering carrier attaches behind `MemoryBrowserFrame`'s
+     4	//! request stream: every controlled load is generation-tagged, and load events
+     5	//! are accepted only for the generation rendered by the carrier. This keeps the
+     6	//! sidebar browser's externally visible navigation, persistence, sandbox and
+     7	//! failure semantics independent of any WebView or browser toolkit.
+     8	
+     9	use super::model::{
+    10	    BrowserLoadRequest, BrowserNavigationStatus, BrowserTabState, BrowserTarget,
+    11	    current_browser_target,
+    12	};
+    13	use super::navigation::BrowserNavigation;
+    14	
+    15	/// A loading failure, optionally carrying the underlying browser's diagnostic.
+    16	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+    17	pub struct BrowserLoadError {
+    18	    pub code: Option<i32>,
+    19	    pub description: Option<String>,
+    20	}
+    21	
+    22	/// State consumed by common browser chrome, without carrier identifiers.
+    23	#[derive(Clone, Debug, PartialEq, Eq)]
+    24	pub struct BrowserFrameState {
+    25	    pub target: Option<BrowserTarget>,
+    26	    pub address: BrowserAddressState,
+    27	    pub loading: bool,
+    28	    pub can_go_back: bool,
+    29	    pub can_go_forward: bool,
+    30	    pub error: Option<BrowserLoadError>,
+    31	    pub sandbox_enabled: Option<bool>,
+    32	}
+    33	
+    34	#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    35	pub enum BrowserAddressState {
+    36	    #[default]
+    37	    Empty,
+    38	    Requested,
+    39	    Observed,
+    40	    Unknown,
+    41	}
+    42	
+    43	/// Create idle navigation state without a page target.
+    44	pub fn empty_browser_frame() -> BrowserFrameState {
+    45	    BrowserFrameState {
+    46	        target: None,
+    47	        address: BrowserAddressState::Empty,
+    48	        loading: false,
+    49	        can_go_back: false,
+    50	        can_go_forward: false,
+    51	        error: None,
+    52	        sandbox_enabled: None,
+    53	    }
+    54	}
+    55	
+    56	/// One generation-tagged request the carrier must render.
+    57	#[derive(Clone, Debug, PartialEq, Eq)]
+    58	pub struct BrowserRenderRequest {
+    59	    pub target: BrowserTarget,
+    60	    pub revision: u64,
+    61	    pub sandboxed: bool,
+    62	}
+    63	
+    64	/// In-memory implementation of the iframe provider semantics.
+    65	///
+    66	/// It deliberately does not render web content. Native carrier integrations
+    67	/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+    68	/// with the generation they actually committed. All history, retry, sandbox
+    69	/// and unknown-address behavior is implemented here and testable without a DOM.
+    70	#[derive(Clone, Debug)]
+    71	pub struct MemoryBrowserFrame {
+    72	    navigation: BrowserNavigation,
+    73	    sandboxed: bool,
+    74	    error: Option<BrowserLoadError>,
+    75	    disposed: bool,
+    76	    started: bool,
+    77	    pending_requests: Vec<BrowserRenderRequest>,
+    78	}
+    79	
+    80	impl MemoryBrowserFrame {
+    81	    pub fn new(initial: Option<BrowserTabState>) -> Self {
+    82	        Self {
+    83	            navigation: BrowserNavigation::new(initial.unwrap_or_default()),
+    84	            sandboxed: true,
+    85	            error: None,
+    86	            disposed: false,
+    87	            started: false,
+    88	            pending_requests: Vec::new(),
+    89	        }
+    90	    }
+    91	
+    92	    pub fn state(&self) -> BrowserFrameState {
+    93	        let state = self.navigation.snapshot();
+    94	        let target = if self.started {
+    95	            current_browser_target(Some(state)).cloned()
+    96	        } else {
+    97	            None
+    98	        };
+    99	        BrowserFrameState {
+   100	            address: if target.is_none() {
+   101	                BrowserAddressState::Empty
+   102	            } else if matches!(state.navigation, BrowserNavigationStatus::Unknown { .. }) {
+   103	                BrowserAddressState::Unknown
+   104	            } else {
+   105	                BrowserAddressState::Requested
+   106	            },
+   107	            loading: matches!(state.navigation, BrowserNavigationStatus::Loading { .. })
+   108	                && self.error.is_none(),
+   109	            can_go_back: self.navigation.can_go_back(),
+   110	            can_go_forward: self.navigation.can_go_forward(),
+   111	            error: self.error.clone(),
+   112	            sandbox_enabled: Some(self.sandboxed),
+   113	            target,
+   114	        }
+   115	    }
+   116	
+   117	    pub fn navigation_state(&self) -> BrowserTabState {
+   118	        self.navigation.snapshot().clone()
+   119	    }
+   120	
+   121	    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+   122	        &self.pending_requests
+   123	    }
+   124	
+   125	    pub fn load_url(&mut self, target: BrowserTarget) {
+   126	        if self.disposed {
+   127	            return;
+   128	        }
+   129	        let request = if current_browser_target(Some(self.navigation.snapshot()))
+   130	            .map(|current| current.url.as_str())
+   131	            == Some(target.url.as_str())
+   132	        {
+   133	            self.navigation.reload()
+   134	        } else {
+   135	            Some(self.navigation.navigate(target))
+   136	        };
+   137	        if let Some(request) = request {
+   138	            self.load(request);
+   139	        }
+   140	    }
+   141	
+   142	    pub fn go_back(&mut self) {
+   143	        if !self.disposed {
+   144	            if let Some(request) = self.navigation.back() {
+   145	                self.load(request);
+   146	            }
+   147	        }
+   148	    }
+   149	
+   150	    pub fn go_forward(&mut self) {
+   151	        if !self.disposed {
+   152	            if let Some(request) = self.navigation.forward() {
+   153	                self.load(request);
+   154	            }
+   155	        }
+   156	    }
+   157	
+   158	    pub fn reload(&mut self) {
+   159	        if !self.disposed {
+   160	            if let Some(request) = self.navigation.reload() {
+   161	                self.load(request);
+   162	            }
+   163	        }
+   164	    }
+   165	
+   166	    pub fn set_sandbox(&mut self, enabled: bool) {
+   167	        if self.disposed || enabled == self.sandboxed {
+   168	            return;
+   169	        }
+   170	        self.sandboxed = enabled;
+   171	        if self.state().target.is_some() {
+   172	            self.reload();
+   173	        }
+   174	    }
+   175	
+   176	    /// Record a controlled load or a later navigation to an unreadable address.
+   177	    pub fn handle_loaded(&mut self, revision: u64) {
+   178	        if self.disposed {
+   179	            return;
+   180	        }
+   181	        self.navigation.frame_loaded(revision);
+   182	    }
+   183	
+   184	    /// Publish a failure only for the current document generation.
+   185	    pub fn handle_load_failed(
+   186	        &mut self,
+   187	        revision: u64,
+   188	        code: Option<i32>,
+   189	        description: Option<String>,
+   190	    ) {
+   191	        if self.disposed
+   192	            || self
+   193	                .navigation
+   194	                .snapshot()
+   195	                .request
+   196	                .as_ref()
+   197	                .map(|request| request.revision)
+   198	                != Some(revision)
+   199	        {
+   200	            return;
+   201	        }
+   202	        self.error = Some(BrowserLoadError { code, description });
+   203	    }
+   204	
+   205	    pub fn dispose(&mut self) {
+   206	        self.disposed = true;
+   207	        self.pending_requests.clear();
+   208	    }
+   209	
+   210	    pub fn disposed(&self) -> bool {
+   211	        self.disposed
+   212	    }
+   213	
+   214	    fn load(&mut self, request: BrowserLoadRequest) {
+   215	        self.error = None;
+   216	        self.started = true;
+   217	        self.pending_requests.push(BrowserRenderRequest {
+   218	            target: request.target,
+   219	            revision: request.revision,
+   220	            sandboxed: self.sandboxed,
+   221	        });
+   222	    }
+   223	}
+   224	
+   225	#[cfg(test)]
+### ui-sidebar-browser view.rs
+   250	        toolbar = toolbar.child(
+   251	            Self::tool_button("browser-go", "link-outline", true, cx)
+   252	                .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+   253	        );
+   254	        toolbar = toolbar.child(
+   255	            Self::tool_button(
+   256	                "browser-external",
+   257	                "right-up-outline",
+   258	                external_url.is_some(),
+   259	                cx,
+   260	            )
+   261	            .on_click(cx.listener(move |_, _, _, _| {
+   262	                if let Some(url) = &external_url {
+   263	                    Self::open_external(url);
+   264	                }
+   265	            })),
+   266	        );
+   267	        if let Some(sandboxed) = frame.sandbox_enabled {
+   268	            toolbar = toolbar.child(
+   269	                Self::tool_button("browser-sandbox", "shield-outline", true, cx)
+   270	                    .when(!sandboxed, |element| {
+   271	                        element.text_color(p.alias_state_warn_primary)
+   272	                    })
+   273	                    .on_click(cx.listener(move |this, _, _, cx| {
+   274	                        this.controller.set_sandbox(!sandboxed);
+   275	                        cx.notify();
+   276	                    })),
+   277	            );
+   278	        }
+   279	
+   280	        let mut content = div()
+   281	            .relative()
+   282	            .flex_1()
+   283	            .min_h_0()
+   284	            .bg(p.alias_bg_base)
+   285	            .child(
+   286	                div()
+   287	                    .id("browser-native-viewport")
+   288	                    .size_full()
+   289	                    .bg(p.alias_bg_layer_1)
+   290	                    .child(
+   291	                        div()
+   292	                            .flex()
+   293	                            .size_full()
+   294	                            .items_center()
+   295	                            .justify_center()
+   296	                            .text_color(p.alias_label_secondary)
+   297	                            .child(if frame.loading {
+   298	                                text(cx, "loading")
+   299	                            } else {
+   300	                                "".into()
+   301	                            }),
+   302	                    ),
+   303	            );
+   304	        if let Some(restore) = state.restore_target.clone() {
+   305	            content = content.child(
+   306	                div()
+   307	                    .absolute()
+   308	                    .inset_0()
+   309	                    .flex()
+   310	                    .items_center()
+   311	                    .justify_center()
+   312	                    .child(
+   313	                        div()
+   314	                            .flex()
+   315	                            .flex_col()
+   316	                            .items_center()
+   317	                            .gap(px(8.0))
+   318	                            .max_w(px(420.0))
+   319	                            .p(px(20.0))
+   320	                            .rounded(px(12.0))
+   321	                            .bg(p.alias_bg_layer_1)
+   322	                            .border(px(0.5))
+   323	                            .border_color(p.alias_border_l2)
+   324	                            .child(
+   325	                                div()
+   326	                                    .text_color(p.alias_label_secondary)
+   327	                                    .text_size(px(12.0))
+   328	                                    .child(text(cx, "restore.previous")),
+   329	                            )
+   330	                            .child(
+   331	                                div()
+   332	                                    .text_color(p.alias_label_primary)
+   333	                                    .text_size(px(15.0))
+   334	                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+   335	                                    .child(restore.title),
+   336	                            )
+   337	                            .child(
+   338	                                div()
+   339	                                    .text_color(p.alias_label_tertiary)
+   340	                                    .text_size(px(12.0))
+   341	                                    .child(restore.url),
+   342	                            )
+   343	                            .child(
+   344	                                div()
+   345	                                    .id("browser-restore")
+   346	                                    .px(px(12.0))
+   347	                                    .h(px(28.0))
+   348	                                    .flex()
+   349	                                    .items_center()
+   350	                                    .rounded(px(6.0))
+   351	                                    .cursor_pointer()
+   352	                                    .bg(p.alias_state_business_primary)
+   353	                                    .text_color(p.alias_label_on_color)
+   354	                                    .hover(move |style| style.bg(p.alias_button_primary_hover))
+   355	                                    .on_click(cx.listener(|this, _, _, cx| {
+   356	                                        this.controller.restore();
+   357	                                        cx.notify();
+   358	                                    }))
+   359	                                    .child(text(cx, "restore.action")),
+   360	                            ),
+   361	                    ),
+   362	            );
+   363	        } else if target.is_none() {
+   364	            content = content.child(
+   365	                div()
+   366	                    .absolute()
+   367	                    .inset_0()
+   368	                    .flex()
+   369	                    .items_center()
+   370	                    .justify_center()
+   371	                    .text_color(p.alias_label_secondary)
+   372	                    .text_size(px(14.0))
+   373	                    .child(text(cx, "start")),
+   374	            );
+   375	        }
+   376	
+   377	        let mut root = div()
+   378	            .flex()
+   379	            .flex_col()
+   380	            .size_full()
+   381	            .bg(p.alias_bg_base)
+   382	            .font_family(cx.theme().typography.text_family.clone())
+   383	            .text_color(p.alias_label_primary)
+   384	            .child(toolbar);
+   385	        if frame.sandbox_enabled == Some(false) {
+   386	            root = root.child(
+   387	                div()
+   388	                    .px(px(12.0))
+   389	                    .py(px(6.0))
+   390	                    .bg(p.alias_state_warn_tertiary)
+   391	                    .text_color(p.alias_state_warn_primary)
+   392	                    .text_size(px(12.0))
+   393	                    .child(text(cx, "sandbox.warning")),
+   394	            );
+   395	        }
+   396	        if let Some(error) = &frame.error {
+   397	            let detail = match (error.code, error.description.as_deref()) {
+   398	                (Some(code), Some(description)) => text_with(
+   399	                    cx,
+   400	                    "load.failed.detail",
+   401	                    &[("code", &code.to_string()), ("description", description)],
+   402	                ),
+   403	                _ => text(cx, "load.failed"),
+   404	            };
+   405	            root = root.child(
+   406	                div()
+   407	                    .px(px(12.0))
+   408	                    .py(px(6.0))
+   409	                    .text_color(p.alias_state_error_primary)
+   410	                    .text_size(px(12.0))
+   411	                    .child(detail),
+   412	            );
+   413	        }
+   414	        if let Some(failure) = state.address_failure {
+   415	            root = root.child(
+   416	                div()
+   417	                    .px(px(12.0))
+   418	                    .py(px(6.0))
+   419	                    .text_color(p.alias_state_error_primary)
+   420	                    .text_size(px(12.0))
+   421	                    .child(text(cx, failure.locale_key())),
+   422	            );
+   423	        }
+   424	        root = root.child(content);
+   425	        if unknown {
+   426	            root = root.child(
+   427	                div()
+   428	                    .px(px(12.0))
+   429	                    .py(px(5.0))
+   430	                    .border_t(px(0.5))
+   431	                    .border_color(p.alias_border_l2)
+   432	                    .text_color(p.alias_label_tertiary)
+   433	                    .text_size(px(12.0))
+   434	                    .child(text(cx, "address.unknown")),
+   435	            );
+   436	        }
+   437	        let _ = language;
+   438	        root
+   439	    }
+   440	}
+### ui-sidebar-browser mod.rs
+     1	//! Migration unit `u169b`: native sidebar Browser.
+     2	//!
+     3	//! This unit implements the browser package's navigation contract in native
+     4	//! Rust: strict HTTP(S) address parsing, bounded restorable history,
+     5	//! generation-tagged carrier loads, sandbox policy state, explicit restore,
+     6	//! persisted per-tab checkpoints, localized chrome and a GPUI toolbar/body.
+     7	//! The actual web rendering engine is intentionally behind the carrier seam in
+     8	//! `frame::MemoryBrowserFrame`; no WebView or browser toolkit is hardwired into
+     9	//! the product shell.
+    10	
+    11	pub mod controller;
+    12	pub mod frame;
+    13	pub mod locales;
+    14	pub mod model;
+    15	pub mod navigation;
+    16	pub mod view;
+    17	
+    18	pub use controller::{
+    19	    BrowserController, BrowserControllerState, BrowserControllers, BrowserState, SharedBrowserStore,
+    20	};
+    21	pub use frame::{
+    22	    BrowserAddressState, BrowserFrameState, BrowserLoadError, BrowserRenderRequest,
+    23	    MemoryBrowserFrame,
+    24	};
+    25	pub use model::{
+    26	    BrowserAddressFailure, BrowserFailure, BrowserHistoryEntry, BrowserLoadRequest,
+    27	    BrowserNavigationStatus, BrowserTabState, BrowserTarget, BrowserTargetKind,
+    28	    MAX_BROWSER_URL_LENGTH, browser_address_checkpoint, current_browser_target,
+    29	    parse_browser_address,
+    30	};
+    31	pub use navigation::{BrowserNavigation, MAX_BROWSER_HISTORY};
+    32	pub use view::BrowserTabView;
+    33	
+    34	/// The tab kind this package owns.
+    35	pub const BROWSER_KIND: &str = "browser";
+    36	/// This implementation's identity in the right-sidebar tab system.
+    37	pub const BROWSER_ID: &str = "@deepseek-ai/dsh-client-ui-sidebar-browser";
+    38	/// Fixed iframe policy retained as the security contract for a carrier that
+    39	/// embeds legacy web content through the compatibility bridge.
+    40	pub const WEB_BROWSER_SANDBOX: &str =
+    41	    "allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox";

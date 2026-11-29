@@ -1,0 +1,66 @@
+  1150	  /** Unload and remove a profile-owned bundle dependency through dsh plugin's pnpm path; a selected name no
+  1151	   * dependency holds is only deselected.
+  1152	   * @param name Installed dependency or selected bundle name.
+  1153	   * @returns Removal diagnostics and the remaining profile state.
+  1154	   */
+  1155	  @Remote
+  1156	  removeBundle(name: string): Promise<ChangeResult> {
+  1157	    return this.change(async (result) => {
+  1158	      const installed = await this.configure(async () => {
+  1159	        const bundle = (await this.listBundles()).find(item => item.name === name)
+  1160	        if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+  1161	        if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
+  1162	          || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
+  1163	            .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
+  1164	          throw new ManagementFailure('stop-profile')
+  1165	        }
+  1166	        const contributions = bundle.error === undefined ? this.bundleRows(name) : []
+  1167	        if (bundle.enabled) {
+  1168	          await this.selectBundle(name, false)
+  1169	          Object.assign(result, await this.reload())
+  1170	        }
+  1171	        if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
+  1172	          && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
+  1173	          throw new ManagementFailure('bundle-in-use')
+  1174	        }
+  1175	        return bundle.installed
+  1176	      })
+  1177	      if (!installed) return
+  1178	      // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
+  1179	      // installed before this process started is removed with the registry an installation asks first.
+  1180	      const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
+  1181	      result.packageResult = await this.runPnpm(['remove', name, ...typeof registry === 'string' ? [`--config.registry=${registry}`] : []])
+  1182	      if (result.packageResult.exitCode !== 0 || result.packageResult.timedOut === true) {
+  1183	        throw new Error(result.packageResult.output)
+  1184	      }
+  1185	      this.installedFrom.delete(name)
+  1186	      Object.assign(result, await this.configure(() => this.publishAndReload()))
+  1187	    }, { stage: 'remove', target: name }, 'remove')
+  1188	  }
+  1189	
+  1190	  /** The rows a bundle's patch inserts and the existing rows it changes; an unreadable patch throws. */
+  1191	  private declaredRows(name: string, info: ProfileManifest): Pick<BundleInfo, 'rows' | 'overrides'> {
+  1192	    const bundle = info.dsh?.bundle
+  1193	    /* v8 ignore next -- bundleManifest answers only manifests that declare a patch */
+  1194	    if (bundle === undefined) return { rows: [], overrides: [] }
+  1195	    const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+  1196	    const patches: PatchOptions[] = bundlePatchPaths(dir, bundle).flatMap(file => loadOverlayPatches('dsh', file))
+  1197	    // One entry per row id: the Loader keeps a single entry for an id, whichever layer declared it last.
+  1198	    const live = new Map<string, { entryId: PluginEntryId; baseUrl: string | undefined }>()
+  1199	    for (const entry of this.ctx.loader.entries()) {
+  1200	      /* v8 ignore next -- the Loader gives every entry an id before it is listed */
+  1201	      if (typeof entry.options.id === 'string') live.set(entry.options.id, {
+  1202	        entryId: pluginEntryId(entry.id), baseUrl: entry.parent.tree.ctx.baseUrl,
+  1203	      })
+  1204	    }
+  1205	    const rows: BundleRowInfo[] = []
+  1206	    const packages = this.ctx.get('pluginPackages')
+  1207	    for (const row of flatten(composeEntries([patches.filter(item => item.insert !== undefined)]))) {
+  1208	      // Group rows are containers without a plugin inventory entry; their children carry the switches.
+  1209	      if (typeof row.id !== 'string' || typeof row.name !== 'string' || row.group === true) continue
+  1210	      const active = live.get(row.id)
+  1211	      const entryId = active?.entryId
+  1212	      const base = active?.baseUrl ?? pathToFileURL(join(dir, 'package.json')).href
+  1213	      const meta = packages?.metaOf(row.name, base)
+  1214	      rows.push({ rowId: row.id, moduleName: row.name,
+  1215	        ...entryId === undefined ? {} : { entryId }, ...meta === undefined ? {} : { meta } })

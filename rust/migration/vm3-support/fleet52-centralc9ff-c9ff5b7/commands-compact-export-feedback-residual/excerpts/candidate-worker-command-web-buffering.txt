@@ -1,0 +1,89 @@
+  4318	          const headers = new Headers();
+  4319	          for (const [name, raw] of Object.entries(req.headers ?? {})) {
+  4320	            for (const value of Array.isArray(raw) ? raw : [raw]) {
+  4321	              try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+  4322	            }
+  4323	          }
+  4324	          const chunks = [];
+  4325	          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  4326	          const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+  4327	          const target = (() => {
+  4328	            try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+  4329	          })();
+  4330	          const init = { method: req.method, headers };
+  4331	          if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+  4332	          const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+  4333	          const response = await route.fetch(request);
+  4334	          const outHeaders = {};
+  4335	          response.headers.forEach((value, name) => { outHeaders[name] = value; });
+  4336	          res.writeHead(response.status, outHeaders);
+  4337	          const bytes = Buffer.from(await response.arrayBuffer());
+  4338	          res.end(bytes);
+  4339	        };
+  4340	        const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+  4341	        return async () => {
+  4342	          dispose();
+  4343	        };
+  4344	      },
+  4345	    },
+  4346	  };
+  4347	}
+  4348	
+  6068	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6069	  try {
+  6070	    const commandFacts = facts ?? {};
+  6071	    const invocation = {
+  6072	      commandId: commandFacts.commandId,
+  6073	      agent: commandFacts.agent,
+  6074	      rawInput: commandFacts.rawInput ?? '',
+  6075	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6076	      signal: controller.signal,
+  6077	    };
+  6078	    const result = await definition.handler(invocation);
+  6079	    return sanitizeJson(result);
+  6080	  } finally {
+  6081	    if (invocationId) activeInvocations.delete(invocationId);
+  6082	  }
+  6083	}
+  6084	
+  6085	// ---------------------------------------------------------------------------
+  6086	// Web route invocation (Rust -> JS direction).
+  6087	//
+  6088	// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+  6089	// `Request` whose URL is the request target resolved against a placeholder
+  6090	// origin, and the resource's Fetch `Response` is serialized back. Raw handler
+  6091	// routes run against a synthetic node request/response pair whose buffered
+  6092	// completion is the exchange outcome; streaming responses never finish and
+  6093	// therefore cannot cross the bridge, exactly the migration host facade's
+  6094	// buffered-response shape.
+  6095	// ---------------------------------------------------------------------------
+  6096	
+  6097	async function serializeWebRouteResponse(response) {
+  6098	  const headers = [];
+  6099	  if (response.headers && typeof response.headers.forEach === 'function') {
+  6100	    response.headers.forEach((value, name) => {
+  6101	      // Fetch Headers join set-cookie; the oracle keeps each line separate.
+  6102	      if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+  6103	      headers.push([name, value]);
+  6104	    });
+  6105	    if (typeof response.headers.getSetCookie === 'function') {
+  6106	      for (const cookie of response.headers.getSetCookie()) {
+  6107	        headers.push(['set-cookie', cookie]);
+  6108	      }
+  6109	    }
+  6110	  }
+  6111	  let bodyBase64;
+  6112	  if (response.body !== null && response.body !== undefined) {
+  6113	    const buffer = Buffer.from(await response.arrayBuffer());
+  6114	    if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+  6115	  }
+  6116	  return {
+  6117	    status: response.status ?? 200,
+  6118	    statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+  6119	    headers,
+  6120	    bodyBase64,
+  6121	  };
+  6122	}
+  6123	
+  6124	// The oracle default bind is loopback and the host rejects wildcard binds;
+  6125	// an explicit --host always arrives in the webStartup scope and overrides

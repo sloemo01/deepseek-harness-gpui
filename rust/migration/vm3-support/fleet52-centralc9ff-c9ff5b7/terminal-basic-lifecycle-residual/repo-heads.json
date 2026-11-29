@@ -1,0 +1,10 @@
+{
+  "generated_at": "2026-11-29T10:14:49.706064Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_commit_exists": true,
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "parent_checkout_head_not_used_as_evidence": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "static_method": "git show c9ff5b7565c004d124b2c523119c712b01256938:path only; no branch switch or product edit"
+}

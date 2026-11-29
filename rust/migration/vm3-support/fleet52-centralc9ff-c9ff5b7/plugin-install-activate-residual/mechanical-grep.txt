@@ -1,0 +1,143 @@
+$ git grep at c9ff HmrPlugin/dsh-hmr relevant
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:435:        name: "@deepseek-ai/dsh-hmr",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/mod.rs:71:    ProfilePluginReconciliation, read_profile_plugins, reconcile_profile_plugins,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/profile_plugins.rs:118:pub fn reconcile_profile_plugins(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093b/profile_plugins.rs:15:    ProfilePluginReconciliation, node_platform, read_profile_plugins, reconcile_profile_plugins,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093d/service.rs:198:        ctx.provide("pluginPackages", service.clone())?;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093d/service.rs:368:        "pluginPackages"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/config-editor/src/units/u099a/mod.rs:3:use dsh_boot_hmr::units::u100a::{HMR_SERVICE, Hmr};
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/README.md:5:Mount `HmrPlugin` after the launcher provides `appReady`. Set watch roots and the polling interval in the application’s profile configuration. Profile, home, and command-line patches use exact paths, including paths whose parent directories do not exist at launch.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/README.zh.md:5:启动器提供 `appReady` 后，挂载 `HmrPlugin`。在应用的配置档中设置监听根目录和轮询间隔。配置档补丁、主目录补丁和命令行补丁均按确切路径监听，包括启动时父目录尚不存在的路径。
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:207:    pub async fn reconcile_profile(&self, required: &[String]) -> Result<Reconciliation> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:401:pub struct HmrPlugin {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:407:impl Plugin for HmrPlugin {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:475:        tree.mount(&HmrPlugin {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:504:            let nested = hmr.reconcile_profile(&required).await.unwrap_err();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/mod.rs:515:        let result = hmr.reconcile_profile(&required).await.unwrap_err();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/hmr/src/units/u100a/modules.rs:153:        "dsh-hmr-clock-{}-{}",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:358:            match hmr.reconcile_profile(required_ids).await {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2018:/// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2023:    async fn reconcile_profile(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2030:impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2031:    async fn reconcile_profile(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2035:        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2041:                dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2044:                dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2050:                    dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2053:                    dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2056:                    dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2287:            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2305:                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2749:        async fn reconcile_profile(
+
+$ market composition
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2062:/// returns an unreasonable discovery result.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3837:        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13807:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:22932:    fn shell_discovery_is_count_bounded() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:22940:    fn shell_discovery_is_byte_bounded_without_splitting_entries() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:5://! credential set and endpoint-discovery requests; no read path retains one.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:227:    async fn discover_models(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:232:        self.rpc("llm/discoverModels", vec![json!(ns), json!(request)])
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:439:    fn discover(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:453:            match <Self as ModelsWriteHost>::discover_models(&host, &namespace, request).await {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:471:    fn discover_models(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs:479:            match <Self as ModelsWriteHost>::discover_models(&host, &settings_ns, request).await {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:598:fn discovered_to_native(model: projection::DiscoveredModel) -> deepseek_editor::DiscoveredModel {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:699:    fn discover(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:715:                    "llm/discoverModels",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:722:            Ok(models.into_iter().map(discovered_to_native).collect())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:740:    fn discover_models(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:750:                    "llm/discoverModels",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:759:                Err(error) if error.code == "llm/model-discovery-rejected" => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_settings.rs:780:            .map(discovered_to_native)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/settings_integrations.rs:692:    async fn discover_models(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/settings_integrations.rs:699:            "llm/discoverModels",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/terminal.rs:27:/// Conservative Host-limit fallback used before environment discovery completes.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/terminal.rs:29:/// Conservative row-limit fallback used before environment discovery completes.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u151b/view.rs:97:    /// `renderSlot('plugins.tab', { install, update, openPackage }, { only: tab })`.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u153a/integration.rs:38:    ("plugins.tab", SlotKind::List),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:66:        nav.set_tab("discover".into());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:71:                return_tab: Some("discover".into()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u153b/navigation.rs:74:        assert_eq!(nav.tab, "discover");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:8:    ("plugins.tab", SlotKind::List),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/Cargo.toml:2:name = "dsh-client-ui-plugin-market"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:6:(`packages/client/ui-plugin-market/src/client/`): the `DiscoverController`
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:17:2. Build one `DiscoverController` per Discover registration. It is `Rc`-bound
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/README.md:32:3. Build one `DiscoverView` entity per tab with `LocaleSeams`:
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/mod.rs:11://! - [`store`] owns the `DiscoverController` reads and source edits
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:352:pub struct DiscoverController<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/store.rs:374:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverController<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:30:        DetailRequest, DiscoverController, DiscoverStatus, ListingStatus, NpmFileSource,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:582:    Rc<DiscoverController<FakeRemote, FakeProbe>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/tests.rs:588:    let controller = DiscoverController::new(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:9://!   state machine of [`crate::units::u157a::store::DiscoverController`].
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:45:        DetailRequest, DetailState, DetailsState, DiscoverController, DiscoverState,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:416:pub struct DiscoverView<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:418:    pub controller: Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:429:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:432:        controller: Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:681:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> Render for DiscoverView<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:715:    view: &DiscoverView<R, P>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:716:    cx: &mut Context<DiscoverView<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:736:            "discover-reload",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:747:    view: &DiscoverView<R, P>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:748:    cx: &mut Context<DiscoverView<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:785:                    "discover-add-first",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:868:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:978:                        "discover-more",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1048:            .id("discover-market-button")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1086:                "discover-market-menu",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1132:                .id("discover-filter-button")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1157:                    "discover-filter-menu",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1193:            .id("discover-sort-button")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1238:                "discover-sort-menu",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1294:            .id("discover-refresh")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1338:            .id("discover-search")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1411:            "discover-category-all",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1428:                ElementId::Name(SharedString::from(format!("discover-category-{}", item.id))),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1677:    view: &DiscoverView<R, P>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1679:    cx: &mut Context<DiscoverView<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1699:            "discover-listing-retry",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1713:impl<R: PluginMarketRemote + 'static, P: RegistryProbe + 'static> DiscoverView<R, P> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:1745:                .id("discover-back")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2171:    controller: &Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2467:    view: &DiscoverView<R, P>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2470:    cx: &mut Context<DiscoverView<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2715:    view: &DiscoverView<R, P>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157a/view.rs:2717:    cx: &mut Context<DiscoverView<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157b/detail_section.rs:42:        DetailRequest, DetailState, DetailsState, DiscoverController, PluginMarketRemote,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157b/detail_section.rs:565:    controller: &Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:10://! 2. The `DiscoverController` is constructed beside the registration and
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:16://! 4. `ctx.slots.register({ name: 'plugins.tab', id: 'discover', label, locale,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:28:    store::{DiscoverController, PluginMarketRemote, RegistryProbe},
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:47:    pub const PLUGINS_TAB: &str = "plugins.tab";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:49:    pub const DISCOVER_ID: &str = "discover";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:130:    pub controller: Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs:147:        controller: Rc<DiscoverController<R, P>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:19:    store::{DiscoverController, DiscoverStatus, NpmFileSource, PluginMarketRemote, RegistryProbe},
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:186:    Rc<DiscoverController<FakeRemote, FakeProbe>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:195:    let controller = DiscoverController::new(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:235:    assert_eq!(integration::slots::PLUGINS_TAB, "plugins.tab");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:236:    assert_eq!(integration::slots::DISCOVER_ID, "discover");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:270:fn contributes_discover_and_follows_host_changes_until_withdrawn() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:288:        assert_eq!(entry.slot, "plugins.tab");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-plugin-market/src/units/u157c/tests.rs:289:        assert_eq!(entry.id, "discover");
+
+$ manager semantic tokens
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094a/types.rs:34:    AlreadyInstalled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094a/types.rs:280:    AlreadyInstalled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:110:    applying: bool,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:875:                        PluginInspectProblem::AlreadyInstalled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:905:                        PluginInspectProblem::AlreadyInstalled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1097:                        applying: false,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1442:            package_options.activate_new_bundles = Some(false);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:92:    pub activate_new_bundles: Option<bool>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:113:            activate_new_bundles: None,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:1079:    } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:31:        ManagementErrorCode::AlreadyInstalled => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:113:        ChangeApplication::Overridden => Some("Saved, but a higher-priority layer such as the agent preset overrides it; tell the user it is not in effect.".to_owned()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:42:    AlreadyInstalled,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/types.rs:395:    AlreadyInstalled,

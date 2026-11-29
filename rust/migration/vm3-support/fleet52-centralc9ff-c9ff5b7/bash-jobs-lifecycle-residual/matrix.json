@@ -1,0 +1,107 @@
+[
+  {
+    "row": "BG-PROD-01",
+    "surface": "production job tool composition",
+    "result": "fail",
+    "classification": "new",
+    "defect": "GPUI-JOBS-COMPOSITION-ABSENT"
+  },
+  {
+    "row": "BG-SCHEMA-01",
+    "surface": "run_in_background schema/output schema",
+    "result": "fail",
+    "classification": "changed",
+    "defect": "BASH-SCHEMA-BACKGROUND"
+  },
+  {
+    "row": "BG-ACK-01",
+    "surface": "background start acknowledgement",
+    "result": "fail",
+    "classification": "changed",
+    "defect": "BASH-BG-ACK-TEXT"
+  },
+  {
+    "row": "BG-CWD-01",
+    "surface": "working-directory projection/ensure",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "BASH-CWD-PROJECTION"
+  },
+  {
+    "row": "BG-ENV-01",
+    "surface": "managed DSH environment",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "BASH-ENV-BUILTINS"
+  },
+  {
+    "row": "BG-SPILL-01",
+    "surface": "durable complete-output spill paths",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "BASH-SPILL-LOSS"
+  },
+  {
+    "row": "OUT-01",
+    "surface": "job_output concurrency safety",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "JOBS-OUTPUT-CONCURRENCY"
+  },
+  {
+    "row": "WAIT-01",
+    "surface": "user-steer/abort waiter cleanup",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "JOBS-WAITER-LEAK"
+  },
+  {
+    "row": "ERR-01",
+    "surface": "coded job error identity",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "JOBS-ERROR-IDENTITY"
+  },
+  {
+    "row": "KILL-01",
+    "surface": "SIGTERM grace escalation",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "PROC-KILL-ESCALATION"
+  },
+  {
+    "row": "NOTICE-01",
+    "surface": "jobs prompt/completion notices in production",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "JOBS-PRODUCTION-NOTICE-WIRING"
+  },
+  {
+    "row": "PROMOTE-01",
+    "surface": "foreground timeout promotion",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "BASH-TIMEOUT-PROMOTION-MISSING"
+  },
+  {
+    "row": "TREE-01",
+    "surface": "process-group/tree termination",
+    "result": "fail",
+    "classification": "residual",
+    "defect": "PROC-PROCESS-GROUP-ESCAPE"
+  },
+  {
+    "row": "KILLLOCK-01",
+    "surface": "fleet45 child mutex lockout mechanism",
+    "result": "pass-static-stale",
+    "classification": "stale/replaced, production unreachable",
+    "defect": "JOBS-KILL-LOCKOUT"
+  },
+  {
+    "row": "OUTCOME-01",
+    "surface": "zero-exit/signal terminal detail",
+    "result": "pass-static-stale",
+    "classification": "stale/replaced, production unreachable",
+    "defect": "JOBS-BASH-OUTCOME-DETAIL"
+  }
+]

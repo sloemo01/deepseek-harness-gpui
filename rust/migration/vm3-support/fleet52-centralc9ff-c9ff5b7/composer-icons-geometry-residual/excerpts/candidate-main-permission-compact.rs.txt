@@ -1,0 +1,18 @@
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs lines 6075-6090
+
+6075:         });
+6076:         let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+6077:             this.select_permission_preset(mutation.clone(), cx);
+6078:         });
+6079:         let permission_session_picker = cx.new(|cx| {
+6080:             PermissionPicker::new(
+6081:                 PermissionSurface::Session {
+6082:                     current: String::new(),
+6083:                     locked: true,
+6084:                     compact: false,
+6085:                 },
+6086:                 locale,
+6087:                 cx,
+6088:             )
+6089:         });
+6090:         let permission_session_events =

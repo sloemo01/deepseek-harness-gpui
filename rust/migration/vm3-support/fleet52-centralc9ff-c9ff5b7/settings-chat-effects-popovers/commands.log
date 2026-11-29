@@ -1,0 +1,25 @@
+# Exact validation commands / command shapes used for fleet52 settings-chat-effects-popovers
+# All candidate source reads used the immutable commit object; neither checkout was mutated.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation rust/crates/client/ui-theme rust/crates/client/ui-settings-general
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers/generate_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers/generate_additional_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers/write_static_results.py
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'popupSelect|command\.decorate|ChatPresentationPolicy|presentation_policy|markdown_document\(text, None|compact: false|expectedRevision' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation rust/crates/interaction/commands
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-theme/src/units/u138a/rows.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-permission-presets/src/units/u147b/view.rs
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/apply.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/presentation-policy.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/settings/PreferenceRow.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/Menu.tsx
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/settings-chat-effects-popovers/runtime/validate_runtime.py

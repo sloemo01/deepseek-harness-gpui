@@ -1,0 +1,7 @@
+# exact negative greps at c9ff5b7565c004d124b2c523119c712b01256938
+$ git grep -n -F "(self.failed)" c9ff5b75 -- rust/apps/dsh-gpui/src/remote.rs
+exit=1
+$ git grep -n -E "failed\\.clone\\(\\)|failed\\)\\(" c9ff5b75 -- rust/apps/dsh-gpui/src/remote.rs
+exit=1
+$ git grep -n -E "waterfall|RemoteEventDownlink|events/result|parse_remote_event_downlink" c9ff5b75 -- rust/apps/dsh-gpui/src
+exit=1

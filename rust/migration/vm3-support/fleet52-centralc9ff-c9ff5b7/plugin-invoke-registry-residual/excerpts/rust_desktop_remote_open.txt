@@ -1,0 +1,78 @@
+rust:rust/apps/dsh/src/desktop_remote.rs:748-824
+   748	/// Compose the native browser/desktop command plane and register its unary
+   749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   750	/// installed as the `/api/remote.mux` stream owner.
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   781	
+   782	    if let Some(registry) = agent_presets {
+   783	        register(
+   784	            router,
+   785	            "agentPresets/list",
+   786	            Arc::new(AgentPresetListEndpoint {
+   787	                registry: registry.clone(),
+   788	            }),
+   789	        )?;
+   790	        register(
+   791	            router,
+   792	            "agentPresets/read",
+   793	            Arc::new(AgentPresetReadEndpoint { registry }),
+   794	        )?;
+   795	    }
+   796	    if let Some(composition) = permission_presets {
+   797	        register(
+   798	            router,
+   799	            "permissionPresets/catalog",
+   800	            Arc::new(PermissionCatalogEndpoint {
+   801	                service: permission_service(composition, backend)?,
+   802	            }),
+   803	        )?;
+   804	    }
+   805	
+   806	    // The desktop owner client may name every unary endpoint the composed
+   807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   808	    // full gateway surface to the owner. Deriving the route set from the
+   809	    // dispatcher inventory — instead of a second handwritten copy — is the
+   810	    // durable fix for the missing-route defect class (`commands/list`,
+   811	    // `terminal/create` 404s): an implemented endpoint can never again be
+   812	    // left unregistered. The inventory is bounded by the dispatcher's
+   813	    // registered method set, and each registration is an Arc-owned endpoint
+   814	    // dropped with the router.
+   815	    for endpoint in dispatcher_unary_endpoints {
+   816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   817	            endpoint: endpoint.clone(),
+   818	            gateway: gateway.clone(),
+   819	        });
+   820	        register(router, &endpoint, target)?;
+   821	    }
+   822	
+   823	    Ok(gateway)
+   824	}

@@ -1,0 +1,60 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/file-upload/src/units/u167a/client.rs:147-205
+  147	    pub async fn upload(
+  148	        &self,
+  149	        session_id: SessionId,
+  150	        data: UploadData,
+  151	        name: Option<String>,
+  152	        signal: Option<CancellationToken>,
+  153	        on_progress: Option<ProgressCallback>,
+  154	    ) -> ClientUploadResult<FileUploadValue> {
+  155	        let body = match data {
+  156	            UploadData::ExactBytes(bytes) => {
+  157	                let result = self
+  158	                    .remote
+  159	                    .upload(
+  160	                        session_id,
+  161	                        EncodedFileUploadRequest {
+  162	                            data: BASE64.encode(bytes),
+  163	                            name,
+  164	                        },
+  165	                        signal,
+  166	                    )
+  167	                    .await;
+  168	                return Ok(result);
+  169	            }
+  170	            UploadData::Blob(bytes) => FileUploadBody::Blob(bytes),
+  171	            UploadData::Stream(stream) => FileUploadBody::Stream(stream),
+  172	        };
+  173	        let mut query = vec![("sessionId".to_owned(), session_id.to_string())];
+  174	        if let Some(name) = name {
+  175	            query.push(("name".to_owned(), name));
+  176	        }
+  177	        let body = self
+  178	            .post_raw(&encode_query(&query), body, signal, on_progress)
+  179	            .await?;
+  180	        parse_upload_result::<FileUploadValue>(&body)
+  181	    }
+  182	
+  183	    /// Store one prompt image for a Session through the raw background carrier.
+  184	    pub async fn upload_image(
+  185	        &self,
+  186	        session_id: SessionId,
+  187	        data: Bytes,
+  188	        media_type: ImageMediaType,
+  189	        name: Option<String>,
+  190	        signal: Option<CancellationToken>,
+  191	        on_progress: Option<ProgressCallback>,
+  192	    ) -> ClientUploadResult<ImageUploadValue> {
+  193	        let mut query = vec![
+  194	            ("sessionId".to_owned(), session_id.to_string()),
+  195	            ("mediaType".to_owned(), media_type.as_str().to_owned()),
+  196	        ];
+  197	        if let Some(name) = name {
+  198	            query.push(("name".to_owned(), name));
+  199	        }
+  200	        let body = self
+  201	            .post_raw(
+  202	                &encode_query(&query),
+  203	                FileUploadBody::Blob(data),
+  204	                signal,
+  205	                on_progress,

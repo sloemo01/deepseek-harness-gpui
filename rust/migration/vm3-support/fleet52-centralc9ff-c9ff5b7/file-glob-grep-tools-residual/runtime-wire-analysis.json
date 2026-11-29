@@ -1,0 +1,69 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "targeted_run": {
+    "lock_acquired_at": "2026-11-29T10:27:13.893431Z",
+    "launch_at": "2026-11-29T10:27:13.894595Z",
+    "ready_at": "2026-11-29T10:27:25.132875Z",
+    "finished_at": "2026-11-29T10:27:27.269768Z",
+    "screenshot_at": null,
+    "screenshot_reason": "headless desktop-host fd-3 wire probe; no GUI screenshot applicable",
+    "profile": "validation project using exact shipped @deepseek-ai/dsh-base bundle; desktop-host itself still unconditionally contributes native bash",
+    "tools_in_initial_request_header": [
+      "bash"
+    ],
+    "tool_calls": [
+      {
+        "name": "glob",
+        "arguments": "{\"pattern\":\"*.txt\"}",
+        "callId": "call-51415bc9-914a-4f6b-ae31-8175cad1e3ca"
+      }
+    ],
+    "tool_errors": [
+      {
+        "toolCallId": "call-51415bc9-914a-4f6b-ae31-8175cad1e3ca",
+        "isError": true,
+        "wire_error": {
+          "name": "ToolNotFoundError",
+          "code": "UNKNOWN_TOOL"
+        },
+        "text": "Error: unknown tool \"glob\"",
+        "meta": null
+      }
+    ],
+    "user_prompt": "Call the tool/function literally named glob exactly once now with arguments pattern=\"*.txt\" in the current workspace. Do not use bash or any other tool. After the glob tool result, reply with only DONE.",
+    "terminal": true,
+    "tool_fs_search_legacy_launch_line": "dsh: plugin tool-fs-search (@deepseek-ai/dsh-tool-fs-search) has no native implementation; running legacy module /tmp/dsh52-globgrep-jdik2p12/dsh-home/legacy-plugin-payload/ab41f01d107fdd2690cc7179/node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js",
+    "activation_diff_line": "2026-11-29T10:27:25.111098Z  INFO dsh::runtime_boot: profile composition activation diff composed_rows=101 native=34 groups=0 intentional_legacy=55 unexpected_legacy=0 inactive=12",
+    "interpretation": "Although tool-fs-search was launched as an intentional legacy plugin without an apply warning, the initial model request exposed only native bash. The model nevertheless followed the explicit prompt and emitted a call named glob; the runtime emitted UNKNOWN_TOOL. No oracle glob execution, result metadata, or post-execute recovery can occur in this production path."
+  },
+  "preset_profile_control_run": {
+    "lock_acquired_at": "2026-11-29T10:19:39.355438Z",
+    "launch_at": "2026-11-29T10:19:39.356493Z",
+    "ready_at": "2026-11-29T10:19:49.293316Z",
+    "finished_at": "2026-11-29T10:19:51.426985Z",
+    "profile": "shipped @deepseek-ai/dsh-base + @deepseek-ai/dsh-web-app bundles",
+    "tools_in_initial_request_header": [
+      "bash"
+    ],
+    "tool_calls": [
+      {
+        "name": "bash",
+        "arguments": "{\"command\":\"glob \\\"*.txt\\\"\",\"description\":\"Finds all files ending with .txt in current directory\"}",
+        "callId": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99"
+      }
+    ],
+    "tool_errors": [
+      {
+        "toolCallId": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+        "isError": false,
+        "wire_error": null,
+        "text": "[stderr]\n/var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-bash-7476290e-e336-4457-927d-bcd5b7ea3f8f.sh: line 1: glob: command not found\n[exit code: 127]",
+        "meta": null
+      }
+    ],
+    "user_prompt": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.",
+    "terminal": true,
+    "interpretation": "In the shipped web-app preset composition, the initial model request likewise exposed only bash. Because glob was not model-visible, the model used bash instead; this control is consistent with the targeted UNKNOWN_TOOL result."
+  }
+}

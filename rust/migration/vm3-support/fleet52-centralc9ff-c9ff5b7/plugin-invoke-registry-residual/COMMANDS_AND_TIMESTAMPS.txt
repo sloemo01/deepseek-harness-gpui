@@ -1,0 +1,8 @@
+generated_at=2026-11-29T10:09:59Z
+candidate=c9ff5b7565c004d124b2c523119c712b01256938
+static extraction: git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path> (no checkout switch)
+oracle extraction: direct read of /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+binary verification: shasum -a256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui; stat; manifest comparison
+lock attempts: mkdir /tmp/dsh52-runtime-lock at approximately 2026-11-29T10:00Z, 10:04Z, 10:08:30Z; all busy
+no cargo/test/build/install commands run
+additional lock attempt: 2026-11-29T10:10:56Z busy double-escape-cancel-residual pid 33269

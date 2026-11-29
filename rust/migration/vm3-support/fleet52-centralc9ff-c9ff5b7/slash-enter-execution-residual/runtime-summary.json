@@ -1,0 +1,34 @@
+{
+  "runtime_status": "inconclusive-input-path-not-behavior-evidence",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_sha256_verified": true,
+  "candidate_commit_matches": true,
+  "probes": [
+    {
+      "id": "probe1-appleevents-no-text",
+      "launch_pid": 39066,
+      "launch_utc": "2026-11-29T10:11:09.343394Z",
+      "lock_acquired_utc": "2026-11-29T10:11:09.342784Z",
+      "lock_released_utc": "2026-11-29T10:11:28.098165Z",
+      "backend_ready": true,
+      "input_method": "System Events keystroke",
+      "screenshots": "screenshots/probe1-appleevents-no-text/",
+      "result_copy": "runtime-results-probe1-appleevents-no-text.json",
+      "visual_outcome": "placeholder remained visible; no typed slash text and no menu rows; session log had only the session event and no user text"
+    },
+    {
+      "id": "probe2-coregraphics-no-text",
+      "launch_pid": 69215,
+      "launch_utc": "2026-11-29T10:15:07.211283Z",
+      "lock_acquired_utc": "2026-11-29T10:15:07.209770Z",
+      "lock_released_utc": "2026-11-29T10:15:26.5Z",
+      "backend_ready": true,
+      "input_method": "CoreGraphics keycode events",
+      "screenshots": "screenshots/probe2-coregraphics-no-text/",
+      "result_copy": "runtime-results-probe2-coregraphics-no-text.json",
+      "visual_outcome": "caret/focus ring changed but slash text still did not enter the composer; screenshots before/after Enter hash-identical in pairs; session log had only the session event and no user text"
+    }
+  ],
+  "conclusion": "The exact binary launches and reaches backend Ready under serialized lock, but synthetic text entry did not reach the composer in either probe. Runtime GUI behavior is therefore inconclusive and is not used to create or clear any defect. Static exact-control-flow evidence is decisive.",
+  "temp_cleanup": "/tmp/dsh52-slash-enter-runtime removed after both probes; lane-owned process trees terminated; /tmp/dsh52-runtime-lock released without stealing"
+}

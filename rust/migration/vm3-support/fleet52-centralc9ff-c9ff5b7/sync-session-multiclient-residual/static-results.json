@@ -1,0 +1,88 @@
+{
+  "created_at": "2026-11-29T10:16:32.074803+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "mechanical_diff": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45_blob": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "candidate_blob": "fa0cd0255db169b19a537786c69cf267db39a531",
+      "unchanged_since_fleet45": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "fleet45_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "candidate_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "unchanged_since_fleet45": false
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "fleet45_blob": "6af03d530d48981d6ece57955ade0fb78735581e",
+      "candidate_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a",
+      "unchanged_since_fleet45": false
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "fleet45_blob": "967b396876b11776f4b28af6c727dae551068299",
+      "candidate_blob": "58ccbcaf77a2c6a03706e12617cd7aa70d1215b6",
+      "unchanged_since_fleet45": false
+    },
+    "rust/crates/api/session-controller/src/units/u003/service.rs": {
+      "fleet45_blob": "caf9ceaa49bf5f3dc91d0fb41306ba86fc1bdb00",
+      "candidate_blob": "caf9ceaa49bf5f3dc91d0fb41306ba86fc1bdb00",
+      "unchanged_since_fleet45": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "fleet45_blob": "248b01b00adee168acc91c29b19262647ad2f63d",
+      "candidate_blob": "2f9ea38dd39c472facf93a2a0f6b4ef58f31028c",
+      "unchanged_since_fleet45": false
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "fleet45_blob": null,
+      "candidate_blob": "41fe6ce0828410fb346af0ea736fac384e9b20f3",
+      "unchanged_since_fleet45": false
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "fleet45_blob": "e11f9b2bfdd14150c9cb2d774ca7cc8ec5b2c71e",
+      "candidate_blob": "0adad3fc8edf1212dd7beec15c45c3b6987bf2b7",
+      "unchanged_since_fleet45": false
+    },
+    "rust/crates/session/session-title/src/units/u037c/normalize.rs": {
+      "fleet45_blob": "d68b2474d60822483ff138607102cd5ce4ae354c",
+      "candidate_blob": "d68b2474d60822483ff138607102cd5ce4ae354c",
+      "unchanged_since_fleet45": true
+    }
+  },
+  "facts": {
+    "follow_exactly_once": {
+      "single_publication_path": "backend.rs:3146-3151 explicitly forbids caller-input echo; live observer is backend.rs:2861-2875; core append observers run committed envelopes in order at core/session u023a/mod.rs:753-763",
+      "runtime_confirmation": "one rename produced one seq-0 event on each of two follow clients",
+      "gap_policy": "broadcast overflow yields gateway/internal session follow stream lagged at backend.rs:4647-4650; committed observer publication is ordered and synchronous, so no silent skipped-seq producer path exists in this carrier design"
+    },
+    "projection_identity": {
+      "ordinary_same_process_control_fixed": "backend.rs:2705-2722 stable per-session backend token; backend.rs:2739-2755 prefers projections.facade_of; integration.rs:336-348 reverse live token identity; runtime ordinary prompt frames are correct-A",
+      "independent_token_spaces_residual": "backend.rs:2596 initializes backend next_projection_token at 1 and backend.rs:2713 fetch_adds it; integration.rs:181 initializes live next_token at 1 and integration.rs:260 fetch_adds it; u038a/mod.rs:1302 keys projection cells only by token().to_string()",
+      "restart_alias_mechanism": "session-persistence/runtime.rs:593-619 resume_session materializes a session and calls attach_projections; runtime.rs:404-412 attach_projections invokes projections.attach_retained. After process restart the first live attachment and first cold backend facade can both use numeric token 1, so they share every projection cell despite distinct Session ids.",
+      "runtime_confirmation": "ordinary same-process runtime completed; restart-specific runtime probe not launched because fleet lock stayed owned by other lanes"
+    },
+    "native_follow_reconnect": {
+      "single_task": "remote.rs:870-889 open spawns one task; restart at 900-928 only replaces it when explicitly invoked",
+      "carrier_lost_terminal": "remote.rs:857-861 turns carrier disconnect into task error; no outer supervisor loop or failed-listener invocation exists",
+      "failed_listener": "field stored remote.rs:687/698/705; exact grep has no invocation after construction",
+      "restart_regression": "remote.rs:900-928 restart sends true on the immutable shared stop channel, never aborts/takes the old task, creates a fresh watch channel but discards it, and passes self.stop.subscribe() to the replacement; the replacement still sees stop=true. fleet45 commit 94dca89 aborted the old task and rotated the channel, so this part regressed at c9ff5b75."
+    },
+    "native_control_deadlock": {
+      "lock_held_over_clear": "manager.rs:880-906 holds state guard while store.clear at 884",
+      "clear_publishes_synchronously": "projections.rs:222-243 invokes listeners after rows clear",
+      "listener_chain": "manager.rs:396-417 store any-listener calls manager.mark_dirty; manager.rs:150-162 synchronously invokes manager listeners; service.rs:310-315 ClientSessions subscribes project_list; service.rs:768-770 calls manager.list_snapshot; manager.rs:717-731 rebuilds through build_list_snapshot, which reenters the same state mutex at manager.rs:909-910",
+      "conclusion": "deadlock chain remains in shipped composition once any projection key exists"
+    },
+    "title_projection": {
+      "registered": "backend.rs:2534-2538 installs title plane; title_plane.rs:503-508 registers title and titleInput",
+      "runtime_confirmation": "rename emitted title projection frame on both control clients"
+    },
+    "rename_owner_bypass": {
+      "normalization_fixed": "backend.rs:4253-4282 uses normalize_session_title and runtime returned oracle normalized evil title",
+      "service_bypass_residual": "dispatcher backend.rs:5355-5366 still calls backend.session_rename; backend.rs:4253-4282 directly append_events instead of ServiceTitleFacade/SessionTitleService",
+      "supersession_missing": "service rename at u037c/mod.rs:432-458 calls supersede; direct path does not, so active provider revision remains current and may append after user rename",
+      "oracle": "commands.ts:197-221 delegates through sessionTitle; index.ts:410-429 checks exact live object, normalizes, supersedes, appends"
+    }
+  }
+}

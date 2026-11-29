@@ -1,0 +1,698 @@
+## input_bar.rs exact candidate excerpt
+--- lines 45-92 ---
+    45	    pub attachment_count: usize,
+    46	    pub queue_len: usize,
+    47	    pub phase: InputPhase,
+    48	    pub claim: Option<CommandClaim>,
+    49	    pub inert: bool,
+    50	    pub blocked: bool,
+    51	    pub removed: bool,
+    52	    pub running: bool,
+    53	    pub retryable_failure: bool,
+    54	    /// Whether the owner can execute the retry continuation. The oracle tests
+    55	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    56	    pub retry_available: bool,
+    57	    pub pending_human_input: bool,
+    58	    pub history_open: bool,
+    59	    pub submission_pending: bool,
+    60	    pub subagent: bool,
+    61	    pub continuable_subagent: bool,
+    62	    pub plan_active: bool,
+    63	    pub has_goal: bool,
+    64	    pub command_menu_open: bool,
+    65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    67	    pub enter_claimed: bool,
+    68	    pub busy_enter: InputSubmitMode,
+    69	    pub workspace_trigger_available: bool,
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    76	    /// not enough to accept files.
+    77	    pub file_intake_available: bool,
+    78	    pub uploads_pending: bool,
+    79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    80	    pub uploads_held_text: SharedString,
+    81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    82	    pub toast: Option<(SharedString, u64)>,
+    83	    pub owner_placeholder: Option<SharedString>,
+    84	    pub session_present: bool,
+    85	    pub column_width: f32,
+    86	    pub user_width: Option<f32>,
+    87	    pub activity_expanded: bool,
+    88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    92	}
+--- lines 165-247 ---
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   168	    let can_steer_queue = !locked
+   169	        && !machine_busy
+   170	        && !facts.command_menu_open
+   171	        && empty
+   172	        && facts.running
+   173	        && steering_available
+   174	        && facts.queue_len > 0;
+   175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   176	    let primary_retries = !facts.running
+   177	        && !facts.subagent
+   178	        && empty
+   179	        && facts.retryable_failure
+   180	        && facts.retry_available
+   181	        && !facts.pending_human_input
+   182	        && facts.history_open
+   183	        && !facts.submission_pending
+   184	        && !disabled
+   185	        && facts.queue_len == 0
+   186	        && facts.phase == InputPhase::Plain;
+   187	    let primary_disabled = if primary_stops {
+   188	        facts.cancel_denied
+   189	    } else {
+   190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   191	    };
+   192	    let interruptible =
+   193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   194	    let primary_submit_mode =
+   195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   196	    let plain_message_draft =
+   197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   198	    let primary_label_key = if primary_stops {
+   199	        "input.stop"
+   200	    } else if sending {
+   201	        "input.sending"
+   202	    } else if primary_retries {
+   203	        "input.continue"
+   204	    } else if facts.running
+   205	        && steering_available
+   206	        && !disabled
+   207	        && !facts.uploads_pending
+   208	        && plain_message_draft
+   209	    {
+   210	        match primary_submit_mode {
+   211	            InputSubmitMode::Steer => "input.send.steer",
+   212	            InputSubmitMode::Queue => "input.send.queue",
+   213	        }
+   214	    } else {
+   215	        "input.send"
+   216	    };
+   217	    InputBarDecision {
+   218	        live,
+   219	        empty,
+   220	        disabled,
+   221	        locked,
+   222	        model_seat_locked,
+   223	        machine_busy,
+   224	        sending,
+   225	        workspace_trigger,
+   226	        editor_disabled,
+   227	        editable,
+   228	        steering_available,
+   229	        can_steer_queue,
+   230	        primary_stops,
+   231	        primary_retries,
+   232	        primary_disabled,
+   233	        interruptible,
+   234	        primary_submit_mode,
+   235	        plain_message_draft,
+   236	        primary_label_key,
+   237	        show_primary: !(if primary_stops {
+   238	            facts.cancel_denied
+   239	        } else {
+   240	            facts.prompt_denied
+   241	        }),
+   242	        can_accept_drop: !facts.upload_denied
+   243	            && facts.file_intake_available
+   244	            && (!facts.subagent || facts.continuable_subagent)
+   245	            && !locked
+   246	            && !machine_busy,
+   247	    }
+--- lines 520-535 ---
+   520	struct ComposerTooltip(SharedString);
+   521	
+   522	impl Render for ComposerTooltip {
+   523	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   524	        let palette = cx.theme().palette;
+   525	        div()
+   526	            .px(px(8.0))
+   527	            .py(px(4.0))
+   528	            .rounded(px(radius::SM))
+   529	            .bg(palette.alias_tooltip_bg)
+   530	            .text_color(palette.alias_tooltip_label)
+   531	            .text_size(px(12.0))
+   532	            .line_height(px(18.0))
+   533	            .whitespace_nowrap()
+   534	            .child(self.0.clone())
+   535	    }
+--- lines 635-704 ---
+   635	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   636	        let decision = derive_input_bar(&self.props.facts);
+   637	        if decision.primary_disabled {
+   638	            return;
+   639	        }
+   640	        if decision.primary_stops {
+   641	            cx.emit(InputBarEvent::Stop);
+   642	        } else if decision.primary_retries {
+   643	            cx.emit(InputBarEvent::RetryContinuation);
+   644	        } else {
+   645	            let draft = self.editor.read(cx).draft().text().to_owned();
+   646	            cx.emit(InputBarEvent::Submit {
+   647	                draft,
+   648	                mode: decision.primary_submit_mode,
+   649	                source: SubmissionSource::Click,
+   650	            });
+   651	        }
+   652	    }
+   653	
+   654	    fn circular_button(
+   655	        id: &'static str,
+   656	        label: String,
+   657	        disabled: bool,
+   658	        primary: bool,
+   659	        sending: bool,
+   660	        cx: &mut Context<Self>,
+   661	    ) -> Stateful<Div> {
+   662	        let palette = cx.theme().palette;
+   663	        let tooltip_label: SharedString = label.clone().into();
+   664	        let mut button = div()
+   665	            .id(id)
+   666	            .flex()
+   667	            .flex_none()
+   668	            .w(px(composer_metrics::ROUND_BUTTON))
+   669	            .h(px(composer_metrics::ROUND_BUTTON))
+   670	            .items_center()
+   671	            .justify_center()
+   672	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+   673	            .bg(if primary {
+   674	                palette.alias_button_info_fill
+   675	            } else {
+   676	                palette.specific_selector
+   677	            })
+   678	            .text_color(if primary {
+   679	                palette.alias_label_on_color
+   680	            } else {
+   681	                palette.alias_label_primary
+   682	            })
+   683	            .when(disabled, |button| {
+   684	                button.opacity(if primary {
+   685	                    if sending { 1.0 } else { 0.4 }
+   686	                } else {
+   687	                    0.5
+   688	                })
+   689	            })
+   690	            .when(!disabled, |button| {
+   691	                button.cursor_pointer().hover(move |style| {
+   692	                    style.bg(if primary {
+   693	                        palette.alias_button_info_hover
+   694	                    } else {
+   695	                        palette.alias_interactive_bg_hover_solid
+   696	                    })
+   697	                })
+   698	            });
+   699	        if !disabled {
+   700	            button = button
+   701	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+   702	        }
+   703	        button.child(div().hidden().child(label))
+   704	    }
+--- lines 850-879 ---
+   850	
+   851	        let mut input = div()
+   852	            .w_full()
+   853	            .min_h(px(if hero {
+   854	                composer_metrics::INPUT_MIN_HERO
+   855	            } else {
+   856	                composer_metrics::INPUT_MIN_DOCKED
+   857	            }))
+   858	            .pt(px(4.0))
+   859	            .pr(px(8.0))
+   860	            .pl(px(14.0))
+   861	            .text_color(if decision.editor_disabled {
+   862	                palette.alias_label_tertiary
+   863	            } else {
+   864	                palette.alias_label_primary
+   865	            });
+   866	        if decision.workspace_trigger {
+   867	            input = input
+   868	                .track_focus(&self.workspace_focus)
+   869	                .cursor_pointer()
+   870	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   871	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   872	                        window.prevent_default();
+   873	                        cx.stop_propagation();
+   874	                        cx.emit(InputBarEvent::RequestWorkspace);
+   875	                    }
+   876	                }));
+   877	        } else {
+   878	            input = input.child(self.editor.clone());
+   879	        }
+--- lines 901-943 ---
+   901	        let input_surface = div()
+   902	            .id("composer-input-surface")
+   903	            .debug_selector(|| "composer-input-surface".into())
+   904	            .w_full()
+   905	            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+   906	            .overflow_y_scroll()
+   907	            .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+   908	            .child(grow);
+   909	
+   910	        let mut card = div()
+   911	            .id("composer-card")
+   912	            .group("composer-card")
+   913	            .w_full()
+   914	            .max_w(px(axis.composer_card_max_width))
+   915	            .mx_auto()
+   916	            .flex()
+   917	            .flex_col()
+   918	            .gap(px(composer_metrics::CARD_GAP))
+   919	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+   920	            .rounded(px(composer_metrics::CARD_RADIUS))
+   921	            .bg(palette.specific_input_major)
+   922	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+   923	                dsh_ui_prelude::gpui::rgba(0x00000000)
+   924	            } else {
+   925	                palette.alias_border_l2
+   926	            }))
+   927	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+   928	            .when(!decision.workspace_trigger, |card| {
+   929	                card.on_mouse_down(
+   930	                    dsh_ui_prelude::gpui::MouseButton::Left,
+   931	                    cx.listener(|this, _, window, _cx| {
+   932	                        if derive_input_bar(&this.props.facts).editable {
+   933	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+   934	                        }
+   935	                    }),
+   936	                )
+   937	            })
+   938	            .when(decision.workspace_trigger, |card| {
+   939	                card.on_click(cx.listener(|this, _, window, cx| {
+   940	                    window.focus(&this.workspace_focus);
+   941	                    cx.emit(InputBarEvent::RequestWorkspace);
+   942	                }))
+   943	            });
+--- lines 1072-1157 ---
+  1072	        let mut trailing = if facts.activity_expanded {
+  1073	            div().flex().flex_1()
+  1074	        } else {
+  1075	            div().flex().flex_none().ml_auto()
+  1076	        }
+  1077	        .min_w_0()
+  1078	        .items_center()
+  1079	        .gap(px(control_gap));
+  1080	        let mut standard_controls = div().flex().min_w_0().items_center().gap(px(control_gap));
+  1081	        if let Some(right) = right {
+  1082	            standard_controls = standard_controls.child(right);
+  1083	        }
+  1084	        if let Some(model) = model {
+  1085	            standard_controls = standard_controls.child(model);
+  1086	        }
+  1087	        if facts.activity_expanded {
+  1088	            standard_controls = standard_controls.hidden();
+  1089	        }
+  1090	        trailing = trailing.child(standard_controls);
+  1091	        if input_present && let Some(activity) = activity {
+  1092	            let seat = if facts.activity_expanded {
+  1093	                div().flex().flex_1().min_w_0()
+  1094	            } else {
+  1095	                div().flex().flex_none().items_center()
+  1096	            };
+  1097	            trailing = trailing.child(seat.child(activity));
+  1098	        }
+  1099	
+  1100	        if decision.interruptible && !facts.cancel_denied {
+  1101	            let mut stop = Self::circular_button(
+  1102	                "composer-independent-stop",
+  1103	                stop_label.clone(),
+  1104	                false,
+  1105	                true,
+  1106	                false,
+  1107	                cx,
+  1108	            )
+  1109	            .child(icon("stop-fill").size(16.0));
+  1110	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1111	            trailing = trailing.child(stop);
+  1112	        }
+  1113	
+  1114	        if decision.show_primary {
+  1115	            let icon_element: AnyElement = if decision.primary_stops {
+  1116	                icon("stop-fill").size(16.0).into_any_element()
+  1117	            } else if decision.sending {
+  1118	                svg()
+  1119	                    .path(icon_asset_path(
+  1120	                        "composer-sending-exact",
+  1121	                        IconWeight::Regular,
+  1122	                    ))
+  1123	                    .size(px(16.0))
+  1124	                    .with_animation(
+  1125	                        "composer-send-spin",
+  1126	                        Animation::new(Duration::from_millis(800)).repeat(),
+  1127	                        |element, progress| {
+  1128	                            element.with_transformation(Transformation::rotate(radians(
+  1129	                                progress * std::f32::consts::TAU,
+  1130	                            )))
+  1131	                        },
+  1132	                    )
+  1133	                    .into_any_element()
+  1134	            } else if decision.primary_retries {
+  1135	                svg()
+  1136	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+  1137	                    .size(px(16.0))
+  1138	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+  1139	                        1.5, 1.5,
+  1140	                    )))
+  1141	                    .into_any_element()
+  1142	            } else {
+  1143	                icon("composer-send-exact").size(16.0).into_any_element()
+  1144	            };
+  1145	            let mut primary = Self::circular_button(
+  1146	                "composer-primary",
+  1147	                primary_label,
+  1148	                decision.primary_disabled,
+  1149	                true,
+  1150	                decision.sending,
+  1151	                cx,
+  1152	            )
+  1153	            .child(icon_element);
+  1154	            if !decision.primary_disabled {
+  1155	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+  1156	            }
+  1157	            trailing = trailing.child(primary);
+
+## generated/icons.rs exact candidate excerpt
+--- lines 336-342 ---
+   336	    IconArtwork {
+   337	        glyph: "stop-fill",
+   338	        size: 16,
+   339	        aspect: None,
+   340	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+   341	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+   342	    },
+--- lines 784-790 ---
+   784	    IconArtwork {
+   785	        glyph: "composer-stop-exact",
+   786	        size: 16,
+   787	        aspect: None,
+   788	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+   789	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+   790	    },
+
+## dsh-gpui main.rs exact candidate excerpt
+--- lines 5228-5238 ---
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+  5231	                    });
+  5232	                }
+  5233	                InputBarEvent::Stop => this.stop_composer(cx),
+  5234	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5235	                InputBarEvent::ToggleCommandMenu => {
+  5236	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5237	                    window.focus(&focus);
+  5238	                    this.toggle_composer_command_menu(cx);
+--- lines 5919-5972 ---
+  5919	        let (shortcut_registry, shortcut_copy) =
+  5920	            shortcuts::create_registry(locale, host_events.clone());
+  5921	        let shortcut_persistence =
+  5922	            shortcuts::create_persistence(Arc::clone(&shortcut_registry), host_events.clone());
+  5923	        let registry_events = host_events.clone();
+  5924	        let shortcut_registry_unsubscribe = shortcut_registry.subscribe(Box::new(move || {
+  5925	            let _ = registry_events.send(HostEvent {
+  5926	                method: "shortcuts/changed",
+  5927	                result: Ok(Value::Null),
+  5928	            });
+  5929	        }));
+  5930	        let shortcut_platform = shortcut_registry.platform;
+  5931	        let describe = Rc::new(move |chord: &shortcut_ui::Chord| {
+  5932	            shortcuts::describe_chord(chord, shortcut_platform)
+  5933	        });
+  5934	        let validate_registry = Arc::clone(&shortcut_registry);
+  5935	        let validate = Rc::new(move |id: &str, chord: &shortcut_ui::Chord| {
+  5936	            let (issue, mut conflicts) = shortcuts::validate_chord(&validate_registry, chord);
+  5937	            conflicts.retain(|conflict| conflict != id);
+  5938	            (issue, conflicts)
+  5939	        });
+  5940	        let recording_events = host_events.clone();
+  5941	        let recording_hook: Rc<dyn Fn(bool)> = Rc::new(move |active| {
+  5942	            let _ = recording_events.send(HostEvent {
+  5943	                method: "shortcuts/recording",
+  5944	                result: Ok(Value::Bool(active)),
+  5945	            });
+  5946	        });
+  5947	        let shortcut_reference = cx.new(|cx| {
+  5948	            let mut reference = ReferenceView::new(
+  5949	                locale,
+  5950	                shortcuts::ui_platform(shortcut_registry.platform),
+  5951	                Rc::new(gpui_key_identity),
+  5952	                describe,
+  5953	                validate,
+  5954	                cx,
+  5955	            );
+  5956	            reference.set_recording_hook(recording_hook);
+  5957	            reference
+  5958	        });
+  5959	        let shortcut_write_events = cx.subscribe(&shortcut_reference, |this, _, event, cx| {
+  5960	            this.handle_shortcut_write(event.write.clone(), cx);
+  5961	        });
+  5962	        {
+  5963	            let persistence = Arc::clone(&shortcut_persistence);
+  5964	            runtime_handle.spawn(async move {
+  5965	                persistence.read_current().await;
+  5966	            });
+  5967	        }
+  5968	        let shortcut_system = shortcuts::ShortcutSystem {
+  5969	            registry: shortcut_registry,
+  5970	            persistence: shortcut_persistence,
+  5971	            copy: shortcut_copy,
+  5972	        };
+--- lines 19042-19091 ---
+ 19042	        let facts = InputBarFacts {
+ 19043	            live_input: session_present,
+ 19044	            live_keyboard: session_present,
+ 19045	            live_actions: session_present,
+ 19046	            draft: draft.clone(),
+ 19047	            draft_rev: 0,
+ 19048	            attachment_count: composer_attachment_count,
+ 19049	            queue_len,
+ 19050	            phase: if self.composer_submitting {
+ 19051	                InputPhase::Sending
+ 19052	            } else if command_claim.is_some() {
+ 19053	                InputPhase::Claimed
+ 19054	            } else {
+ 19055	                InputPhase::Plain
+ 19056	            },
+ 19057	            claim: command_claim,
+ 19058	            inert: !session_present,
+ 19059	            blocked: false,
+ 19060	            removed,
+ 19061	            running,
+ 19062	            retryable_failure,
+ 19063	            retry_available: false,
+ 19064	            pending_human_input,
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+--- lines 20690-20696 ---
+ 20690	                this.theme_runtime.adjust_font_sizes(delta);
+ 20691	                this.theme_rows_changed(cx);
+ 20692	                cx.stop_propagation();
+ 20693	            }))
+ 20694	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20695	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20696	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+--- lines 21274-21285 ---
+ 21274	        cx.bind_keys([
+ 21275	            KeyBinding::new("secondary-b", ToggleSidebar, None),
+ 21276	            KeyBinding::new("secondary-n", NewSession, None),
+ 21277	            KeyBinding::new("tab", FocusNext, None),
+ 21278	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21279	            KeyBinding::new("escape", CloseDrawer, None),
+ 21280	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21281	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21282	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21283	            KeyBinding::new("cmd-q", Quit, None),
+ 21284	        ]);
+ 21285	        cx.bind_keys(shell_key_bindings(true));
+
+## remote.rs exact candidate excerpt
+--- lines 193-219 ---
+   193	#[async_trait]
+   194	impl SessionNamespace for NativeSessionNamespace {
+   195	    async fn prompt(
+   196	        &self,
+   197	        request: SessionPromptRequest,
+   198	        signal: Option<CancelToken>,
+   199	    ) -> RemoteResult<SessionPromptValue> {
+   200	        self.call("session/prompt", &request, signal).await
+   201	    }
+   202	
+   203	    async fn attachment(
+   204	        &self,
+   205	        request: SessionAttachmentRequest,
+   206	    ) -> RemoteResult<SessionAttachmentValue> {
+   207	        self.call("session/attachment", &request, None).await
+   208	    }
+   209	
+   210	    async fn update_queue(
+   211	        &self,
+   212	        request: SessionUpdateQueueRequest,
+   213	    ) -> RemoteResult<SessionUpdateQueueValue> {
+   214	        self.call("session/updateQueue", &request, None).await
+   215	    }
+   216	
+   217	    async fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+   218	        self.call("session/cancel", &request, None).await
+   219	    }
+
+## remote-access u009a exact candidate excerpt
+--- lines 534-578 ---
+   534	/// Snapshot owner for one Client generation. Sources are cached per triple so
+   535	/// GPUI bindings keep identity.
+   536	pub struct ClientAccessState {
+   537	    inner: Arc<Mutex<ClientAccessStateInner>>,
+   538	    sources: Mutex<HashMap<String, Arc<AccessSource>>>,
+   539	}
+   540	
+   541	impl ClientAccessState {
+   542	    pub fn new(initial: Option<RemoteAccessFrame>) -> Arc<Self> {
+   543	        let state = Arc::new(Self {
+   544	            inner: Arc::new(Mutex::new(ClientAccessStateInner {
+   545	                snapshot: AccessSnapshot::Closed,
+   546	                listeners: Vec::new(),
+   547	            })),
+   548	            sources: Mutex::new(HashMap::new()),
+   549	        });
+   550	        if let Some(initial) = initial {
+   551	            state.replace(initial);
+   552	        }
+   553	        state
+   554	    }
+   555	
+   556	    pub fn global(self: &Arc<Self>, action: &str) -> Arc<AccessSource> {
+   557	        self.cached("\0global", "", action)
+   558	    }
+   559	
+   560	    pub fn resource(self: &Arc<Self>, kind: &str, id: &str, action: &str) -> Arc<AccessSource> {
+   561	        self.cached(kind, id, action)
+   562	    }
+   563	
+   564	    fn cached(self: &Arc<Self>, kind: &str, id: &str, action: &str) -> Arc<AccessSource> {
+   565	        let key = format!("{kind}\0{id}\0{action}");
+   566	        let mut sources = self.sources.lock().expect("client access sources poisoned");
+   567	        sources
+   568	            .entry(key)
+   569	            .or_insert_with(|| {
+   570	                Arc::new(AccessSource {
+   571	                    state: Arc::downgrade(&self.inner),
+   572	                    kind: kind.into(),
+   573	                    id: id.into(),
+   574	                    action: action.into(),
+   575	                })
+   576	            })
+   577	            .clone()
+   578	    }
+
+## ui-conversation apply fixed stop exact candidate excerpt
+--- lines 394-405 ---
+   394	/// The fixed stop reference published after shortcut registration.
+   395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+   396	    FixedShortcutSpec {
+   397	        id: "response.stop",
+   398	        label_key: "input.stop",
+   399	        keys: vec!["Esc".into(), "Esc".into()],
+   400	        bindings: vec![PhysicalKeyBinding {
+   401	            code: "Escape",
+   402	            modifiers: vec![],
+   403	        }],
+   404	        group: "input",
+   405	    }
+
+## ui-shortcuts fixed exact candidate excerpt
+--- lines 27-52 ---
+    27	/// Describe shared menu actions for display and conflict checking.
+    28	pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+    29	    [
+    30	        (
+    31	            "move",
+    32	            vec!["↑", "↓"],
+    33	            vec![binding("ArrowUp"), binding("ArrowDown")],
+    34	        ),
+    35	        ("select", vec!["Enter"], vec![binding("Enter")]),
+    36	        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+    37	    ]
+    38	    .into_iter()
+    39	    .map(|(key, keys, bindings)| FixedCommand {
+    40	        id: match key {
+    41	            "move" => "fixed.move",
+    42	            "select" => "fixed.select",
+    43	            _ => "fixed.dismiss",
+    44	        },
+    45	        label_key: key,
+    46	        label: message(locale, key),
+    47	        keys,
+    48	        bindings,
+    49	        group: Group::Menus,
+    50	    })
+    51	    .collect()
+    52	}
+
+## dsh-gpui shortcuts exact candidate excerpt
+--- lines 238-267 ---
+   238	/// Register settings.open plus fixed menu reservations used for conflict metadata.
+   239	pub fn create_registry(
+   240	    locale: Locale,
+   241	    events: mpsc::Sender<HostEvent>,
+   242	) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+   243	    let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+   244	    let registry = Arc::new(service::ShortcutRegistry::new(
+   245	        ShortcutRuntime::Desktop,
+   246	        ShortcutPlatform::current(),
+   247	        Some(service::initial_shortcut_config()),
+   248	    ));
+   249	    for fixed in ui::fixed_commands(locale) {
+   250	        let label_catalog = Arc::clone(&copy);
+   251	        let label_key = fixed.label_key;
+   252	        let command = ShortcutFixedCommand {
+   253	            id: ShortcutCommandId::from(fixed.id),
+   254	            label: Arc::new(move || message(&label_catalog, label_key)),
+   255	            keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+   256	            bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+   257	            group: match fixed.group {
+   258	                ui::Group::Application => ShortcutFixedGroup::Application,
+   259	                ui::Group::Input => ShortcutFixedGroup::Input,
+   260	                ui::Group::Menus => ShortcutFixedGroup::Menus,
+   261	                ui::Group::Approval => ShortcutFixedGroup::Approval,
+   262	            },
+   263	        };
+   264	        let _ = registry
+   265	            .register_fixed(command)
+   266	            .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+   267	    }

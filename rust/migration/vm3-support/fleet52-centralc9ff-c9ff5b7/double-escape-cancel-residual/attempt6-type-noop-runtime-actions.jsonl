@@ -1,0 +1,16 @@
+{"action": "binary_verified", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "candidate_commit_matches": true, "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938", "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "mtime_epoch": 1795946385.6754072, "mtime_utc": "2026-11-29T09:59:45.675407Z", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "sha256_matches": true, "utc": "2026-11-29T10:19:58.623200Z", "verified_at": "2026-11-29T10:19:58.623135Z"}
+{"action": "runtime_lock_acquired", "pid": 80144, "utc": "2026-11-29T10:19:58.624573Z"}
+{"action": "provider_key_presence", "nvidia_nim_api_key_present": true, "utc": "2026-11-29T10:19:58.624761Z"}
+{"action": "launch", "launch_utc": "2026-11-29T10:19:58.624900Z", "pid": 80146, "utc": "2026-11-29T10:19:58.626228Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:19:58.928424Z"}
+{"action": "screenshot", "bytes": 170937, "epoch_ms": 1795947601287, "file": "01-initial.png", "screenshot_utc": "2026-11-29T10:20:01.287731Z", "sha256": "fd00470434a6271326adc411b053b7373d02d87b8435e3d1ac91aafbe5be3ab7", "utc": "2026-11-29T10:20:01.287794Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 45, "epoch_ms": 1795947601287, "mods": ["command down"], "utc": "2026-11-29T10:20:01.288020Z"}
+{"action": "click", "epoch_ms": 1795947602893, "label": "hero-composer-focus-activation", "utc": "2026-11-29T10:20:02.893444Z", "x": 800, "y": 633}
+{"action": "click", "epoch_ms": 1795947603328, "label": "hero-composer-focus-second", "utc": "2026-11-29T10:20:03.329195Z", "x": 800, "y": 633}
+{"action": "type", "chars": 150, "epoch_ms": 1795947604205, "label": "streaming-prompt", "utc": "2026-11-29T10:20:04.205727Z"}
+{"action": "screenshot", "bytes": 169676, "epoch_ms": 1795947604902, "file": "02-draft-before-submit.png", "screenshot_utc": "2026-11-29T10:20:04.902745Z", "sha256": "38b0a0fcd5cdca0e04c6293af1f3d024d3be0577bafa496bc692f2b3341c29e8", "utc": "2026-11-29T10:20:04.902798Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 36, "epoch_ms": 1795947604902, "mods": [], "utc": "2026-11-29T10:20:04.902991Z"}
+{"action": "submitted", "epoch_ms": 1795947604902, "utc": "2026-11-29T10:20:04.982547Z"}
+{"action": "turn_start_wait", "epoch_ms": 1795947617162, "turn_started": false, "utc": "2026-11-29T10:20:17.162944Z"}
+{"action": "runtime_exception", "error": "RuntimeError('streaming prompt did not create a turn')", "utc": "2026-11-29T10:20:17.163115Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:20:18.187249Z"}

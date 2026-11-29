@@ -1,0 +1,57 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1790-1845
+ 1790	    generation: u64,
+ 1791	    mode: PromptMode,
+ 1792	    text: String,
+ 1793	    attachment_parts: Vec<NativePromptAttachmentPart>,
+ 1794	}
+ 1795	
+ 1796	/// Admit one registered composer echo through the same Session object operation
+ 1797	/// as the browser oracle: local echo first, Host prompt round-trip second.
+ 1798	async fn submit_composer_prompt(
+ 1799	    submission: &ComposerPromptSubmission,
+ 1800	) -> api::RemoteResult<api::SessionPromptValue> {
+ 1801	    let mut content = Vec::new();
+ 1802	    for attachment in &submission.attachment_parts {
+ 1803	        match attachment {
+ 1804	            NativePromptAttachmentPart::Receipt(receipt_id) => {
+ 1805	                content.push(api::PromptContentPart::File {
+ 1806	                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+ 1807	                });
+ 1808	            }
+ 1809	            NativePromptAttachmentPart::InlineImage {
+ 1810	                path,
+ 1811	                media_type,
+ 1812	                name,
+ 1813	            } => {
+ 1814	                let bytes = tokio::fs::read(path).await.map_err(|error| {
+ 1815	                    api::RemoteFailure::internal(format!("File read failed: {error}"))
+ 1816	                })?;
+ 1817	                use base64::Engine as _;
+ 1818	                content.push(api::PromptContentPart::Image {
+ 1819	                    media_type: media_type.clone(),
+ 1820	                    data: base64::engine::general_purpose::STANDARD.encode(bytes),
+ 1821	                    name: name.clone(),
+ 1822	                });
+ 1823	            }
+ 1824	        }
+ 1825	    }
+ 1826	    if !submission.text.is_empty() {
+ 1827	        content.push(api::PromptContentPart::Text {
+ 1828	            text: submission.text.clone(),
+ 1829	        });
+ 1830	    }
+ 1831	    submission
+ 1832	        .session
+ 1833	        .prompt(
+ 1834	            content,
+ 1835	            submission.mode,
+ 1836	            None,
+ 1837	            Some(submission.request_id.clone()),
+ 1838	        )
+ 1839	        .await
+ 1840	}
+ 1841	
+ 1842	fn retain_recent_session_view(
+ 1843	    sessions: &Arc<ClientSessions>,
+ 1844	    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+ 1845	    session_id: &api::SessionId,

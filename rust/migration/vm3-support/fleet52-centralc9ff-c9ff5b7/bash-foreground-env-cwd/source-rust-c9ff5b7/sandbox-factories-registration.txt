@@ -1,0 +1,47 @@
+# rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+--- lines 692,718
+   692	    registry.register_default(
+   693	        "@deepseek-ai/dsh-tool-bash",
+   694	        Arc::new(ShellToolFactory {
+   695	            kind: ShellToolKind::Bash,
+   696	            required: [
+   697	                "tools".into(),
+   698	                "shell".into(),
+   699	                "systemPrompt".into(),
+   700	                "shellEnv".into(),
+   701	                "sandboxPolicy".into(),
+   702	            ],
+   703	        }),
+   704	    );
+   705	    registry.register_default(
+   706	        "@deepseek-ai/dsh-tool-pwsh",
+   707	        Arc::new(ShellToolFactory {
+   708	            kind: ShellToolKind::Pwsh,
+   709	            required: [
+   710	                "tools".into(),
+   711	                "shell".into(),
+   712	                "systemPrompt".into(),
+   713	                "shellEnv".into(),
+   714	                "sandboxPolicy".into(),
+   715	            ],
+   716	        }),
+   717	    );
+   718	}
+--- lines 2278,2294
+  2278	struct ShellToolFactory {
+  2279	    kind: ShellToolKind,
+  2280	    required: [String; 5],
+  2281	}
+  2282	
+  2283	impl NativeFactory for ShellToolFactory {
+  2284	    fn required_services(&self) -> &[String] {
+  2285	        &self.required
+  2286	    }
+  2287	
+  2288	    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+  2289	        Ok(Arc::new(ShellToolPlugin {
+  2290	            kind: self.kind,
+  2291	            config: parse_shell_tool_config(config)?,
+  2292	        }))
+  2293	    }
+  2294	}

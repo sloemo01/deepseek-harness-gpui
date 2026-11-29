@@ -1,0 +1,103 @@
+{
+  "fleet51_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "comparisons": [
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": false,
+      "fleet51_sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+      "candidate_sha256": "7e1f7d58af36943be7afcf45bd498eead4a0a59dc788a6181e44392dc6c53cca"
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": false,
+      "fleet51_sha256": "692c37bfa313994e59f35e7898060f2bbc1ad3a91220309f66685335bc418808",
+      "candidate_sha256": "22e0cff5b51b5ef50480da94a5aeff3d67901bea79b5f40d3e57851522702163"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": false,
+      "fleet51_sha256": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+      "candidate_sha256": "65221e7471bd78b11b06752e43c9b4e1f4e7a5855064e0c23bebcd037fab333b"
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": false,
+      "fleet51_sha256": "5881b0a712dbb11c5d3777f900ef9e1075e1ff567761e4830a2eeeccea2c845f",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6"
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": false,
+      "fleet51_sha256": "cf93fda383f84d11ffb29bb329a5d5ed93a3a0cfc4202b85a793a698c08e846c",
+      "candidate_sha256": "6b41a849844a159ca25b7d1d325e433b13848e346c8a55091b6fcd84571e9c43"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31"
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d",
+      "candidate_sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d"
+    },
+    {
+      "path": "rust/migration/validation/gpui-desktop-backend-contract.md",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "candidate_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459"
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "candidate_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f"
+    },
+    {
+      "path": "rust/crates/host/webserver/src/units/u007c/js_mirror.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "ef682ec43d8a013ee08c6495835a63ff77e80ca61e08504080ac64a98af4e1e1",
+      "candidate_sha256": "ef682ec43d8a013ee08c6495835a63ff77e80ca61e08504080ac64a98af4e1e1"
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/authentication_token.rs",
+      "fleet51_exists": true,
+      "candidate_exists": true,
+      "identical_to_fleet51": true,
+      "fleet51_sha256": "b2315ccd3d5444530211df36661db000a5b4af84defcecc4dc628ebcfe98739f",
+      "candidate_sha256": "b2315ccd3d5444530211df36661db000a5b4af84defcecc4dc628ebcfe98739f"
+    }
+  ],
+  "note": "Hash equality is mechanical evidence only; changed files were re-inspected at exact candidate source. The decisive GPUI, desktop-auth, web-auth-projection, native-archive, and backend-contract files are byte-identical to fleet51."
+}

@@ -1,0 +1,11 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ rust/apps/dsh-gpui/src/models_host.rs              |    3 +-
+ rust/apps/dsh-gpui/src/remote.rs                   |  255 +-
+ rust/apps/web/src/backend.rs                       | 5296 +++++++++++--------
+ .../session-controller/src/units/u003/manager.rs   |  201 +-
+ .../session-controller/src/units/u003/session.rs   |  221 +-
+ .../api/session-controller/src/units/u003/wire.rs  |   28 +
+ .../src/units/u004b/terminal.rs                    |  273 +-
+ .../terminal-controller/src/units/u004c/model.rs   |    4 +
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 10 files changed, 6618 insertions(+), 5081 deletions(-)

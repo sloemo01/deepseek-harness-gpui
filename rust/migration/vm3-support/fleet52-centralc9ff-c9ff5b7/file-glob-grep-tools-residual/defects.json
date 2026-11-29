@@ -1,0 +1,107 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:35:04.589655+00:00",
+  "defect_count": 11,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "Mirror erases presentationMeta/presenters/concurrency semantics",
+      "candidate_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:270-286",
+      "oracle_or_evidence_ref": "oracle packages/fs/tool-fs-search/src/glob.ts:349-352; grep.ts:323-324,342-343",
+      "reproduction": "see evidence.md section D1 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "Oracle tools/post-execute listeners are worker-local and absent from native post-execute waterfall",
+      "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:1958,2196-2213,5705-5707",
+      "oracle_or_evidence_ref": "oracle glob.ts:373-385; grep.ts:347-370",
+      "reproduction": "see evidence.md section D2 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "classification": "residual/changed",
+      "title": "Production still legacy-admits tool-fs-search with no native factory; c9ff removes stale narrow hand-registration but replaces it with still-broken legacy activation",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:622-625; rust/apps/web/src/backend.rs:2166-2244",
+      "oracle_or_evidence_ref": "oracle packages/fs/tool-fs-search/src/index.ts",
+      "reproduction": "see evidence.md section D3 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Native over-cap glob sample order interleaves paths rather than oracle grouped output",
+      "candidate_ref": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:204-242",
+      "oracle_or_evidence_ref": "oracle glob.ts:185-216; mechanical-comparison.json",
+      "reproduction": "see evidence.md section D4 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "Native ripgrep execution uses host rg, blocking unbounded output, no cancellation/grace/SEARCH_ABORTED",
+      "candidate_ref": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:597-655",
+      "oracle_or_evidence_ref": "oracle search-core.ts:194-259; util/ripgrep/src/index.ts:38-40",
+      "reproduction": "see evidence.md section D5 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "title": "Unicode literal pruning predicate differs from ASCII JavaScript oracle",
+      "candidate_ref": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:118-125",
+      "oracle_or_evidence_ref": "oracle glob.ts:93-103; mechanical-comparison.json",
+      "reproduction": "see evidence.md section D6 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "title": "Malformed rg --json scalar/number edge behavior differs",
+      "candidate_ref": "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:374-430",
+      "oracle_or_evidence_ref": "oracle grep.ts:136-179; mechanical-comparison.json",
+      "reproduction": "see evidence.md section D7 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "GPUI search card lacks oracle copy/summary/collapse/head-tail interactions and reports grep shown count as files rather than matched lines",
+      "candidate_ref": "rust/crates/client/ui-tool/src/units/u127a/render.rs:769-912",
+      "oracle_or_evidence_ref": "oracle packages/client/ui-primitives/src/SearchBlock.tsx:91-275",
+      "reproduction": "see evidence.md section D8 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D9",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "No subprocess bridge projection exists, so oracle ctx.subprocess is methodless and spawnRipgrep cannot execute",
+      "candidate_ref": "rust/crates/cordis/src/js_bridge/node_worker.rs:4795-4900",
+      "oracle_or_evidence_ref": "oracle util/ripgrep/src/index.ts:38-40",
+      "reproduction": "see evidence.md section D9 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D10",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Mirror working-directory service is private, drops caller cancellation, and bypasses worktree checkout-access serialization",
+      "candidate_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:45-64,80-110",
+      "oracle_or_evidence_ref": "oracle packages/experimental/worktree/src/archive.ts:85-93; session/working-directory/src/index.ts:168-210",
+      "reproduction": "see evidence.md section D10 and mechanical/runtime artifacts; no implementation change made"
+    },
+    {
+      "id": "D11",
+      "severity": "critical",
+      "classification": "new/changed",
+      "title": "Desktop command plane discards the booted profile tool registry; glob/grep are absent even when tool-fs-search launches as legacy",
+      "candidate_ref": "rust/apps/dsh/src/desktop.rs:166-193; rust/apps/dsh/src/desktop_remote.rs:751-768; rust/apps/web/src/backend.rs:2523-2530",
+      "oracle_or_evidence_ref": "runtime-wire-analysis.json; session-events-final-response.json; oracle packages/fs/tool-fs-search/src/index.ts:129-160",
+      "reproduction": "Launch exact dsh desktop-host under runtime lock with @deepseek-ai/dsh-base profile; observe tool-fs-search legacy launch in host.stderr.log, then prompt for literal glob. Initial request header exposes only bash and the literal glob call returns ToolNotFoundError/UNKNOWN_TOOL with no meta."
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+rust:rust/crates/api/session-controller/src/units/u002/composer.rs:2189-2292
+  2189	/// Shared production services needed to compose turns for every live agent.
+  2190	#[derive(Clone)]
+  2191	pub struct TurnCompositionServices {
+  2192	    pub model: Arc<dyn ModelAdapter>,
+  2193	    pub tool_registry: Arc<ToolRegistry>,
+  2194	    pub system_prompt: Arc<SystemPrompt>,
+  2195	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2196	    js_bridge: Option<Arc<dyn JsBridge>>,
+  2197	}
+  2198	
+  2199	impl TurnCompositionServices {
+  2200	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+  2201	        let default_executor =
+  2202	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+  2203	                .ok()
+  2204	                .map(Arc::new);
+  2205	        Self {
+  2206	            model,
+  2207	            tool_registry,
+  2208	            system_prompt: Arc::new(SystemPrompt::new()),
+  2209	            default_executor,
+  2210	            js_bridge: None,
+  2211	        }
+  2212	    }
+  2213	
+  2214	    /// Attach the production JavaScript compatibility plane. Legacy oracle
+  2215	    /// plugins own context-injection listeners until their native factories
+  2216	    /// are complete; this seam invokes those listeners without letting the
+  2217	    /// worker own turn control or durable writes.
+  2218	    pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+  2219	        self.js_bridge = Some(bridge);
+  2220	        self
+  2221	    }
+  2222	
+  2223	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+  2224	        self.system_prompt = system_prompt;
+  2225	        self
+  2226	    }
+  2227	
+  2228	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2229	        Self::new(
+  2230	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+  2231	            tool_registry,
+  2232	        )
+  2233	    }
+  2234	
+  2235	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2236	    /// credential service, with process-environment fallback inside the client.
+  2237	    pub fn nvidia_nim_with_api_key_resolver(
+  2238	        tool_registry: Arc<ToolRegistry>,
+  2239	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2240	    ) -> Self {
+  2241	        Self::new(
+  2242	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2243	            tool_registry,
+  2244	        )
+  2245	    }
+  2246	}
+  2247	
+  2248	/// Whether this exact turn reached its durable terminal record. The oracle
+  2249	/// reports a live `agent/error` before attempting the terminal append; a later
+  2250	/// committed `turn/end` therefore supersedes the live failure, while a missing
+  2251	/// terminal means the driver failure is still the authoritative outcome.
+  2252	fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+  2253	    // No secondary per-turn cache is retained for this rare error path; the
+  2254	    // temporary event snapshot is dropped before the composer returns.
+  2255	    agent.events().iter().rev().any(|event| {
+  2256	        event.kind.as_str() == "turn/end"
+  2257	            && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+  2258	    })
+  2259	}
+  2260	
+  2261	/// React-loop-equivalent turn composer attached to one live Agent. It consumes
+  2262	/// the durable inbox, opens the live phase seam, drives `AgentLoop`, and loops
+  2263	/// honestly while queued input remains.
+  2264	pub struct AgentTurnComposer {
+  2265	    agent: Arc<Agent>,
+  2266	    driver: Arc<AgentLoop>,
+  2267	    session: Arc<LiveAgentTurnSession>,
+  2268	    hooks: Arc<AgentHookDispatcher>,
+  2269	    _retry_registration: HookRegistration,
+  2270	    _js_pre_step_registration: Option<HookRegistration>,
+  2271	    _default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2272	    driving: AtomicBool,
+  2273	    last_error: Mutex<Option<String>>,
+  2274	}
+  2275	
+  2276	impl AgentTurnComposer {
+  2277	    pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
+  2278	        let frames = Arc::new(AssistantFrameHub::default());
+  2279	        let mut session = LiveAgentTurnSession::with_system_prompt(
+  2280	            agent.clone(),
+  2281	            frames,
+  2282	            services.system_prompt.clone(),
+  2283	        );
+  2284	        session.js_runtime_context = services.js_bridge.is_some();
+  2285	        let session = Arc::new(session);
+  2286	        let tools = Arc::new(CanonicalToolResolver::new(
+  2287	            agent.clone(),
+  2288	            services.tool_registry,
+  2289	        ));
+  2290	        let hooks = Arc::new(AgentHookDispatcher::new(
+  2291	            Some(agent.scope_key()),
+  2292	            services.system_prompt.scope_graph(),

@@ -1,0 +1,16 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "summary": "Exact-candidate static revalidation at c9ff5b7565c004d124b2c523119c712b01256938 finds all five fleet45 foreground bash defects residual: no workingDirectory ensure/current-projection integration, missing profile/install/Node managed environment facts, no production complete-stream spill path for truncated bash output, contradictory/non-oracle timeout/background/output schema text, and null exitCode rendered as exit code 0. The direct bash implementation files are unchanged or changed only in unrelated escalation-validation details; central c9ff5b75 working-directory service code exists but is not connected to native bash. Runtime was blocked by the mandated cross-lane lock and no dsh process was launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "",
+  "generated_at": "2026-11-29T10:08:31.741495Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "runtime_status": "blocked/not-run: /tmp/dsh52-runtime-lock remained owned by other fleet52 lanes at atomic mkdir attempts/observations from 2026-11-29T10:00:49Z through final attempt 2026-11-29T10:08:12Z (slash-catalog-residual, right-sidebar-start-cards-residual, memory-payload-node-attribution, memory-base-light). No lock steal, no dsh/dsh-gpui/app launch, no process tree. Static exact-candidate evidence is decisive.",
+  "runtime_freshness": "manifest candidate_commit exact; dsh sha256 696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40 and dsh-gpui sha256 a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746 verified at 2026-11-29T10:00:49Z",
+  "pass_fail_matrix": "matrix.json",
+  "defects": "defects.json"
+}

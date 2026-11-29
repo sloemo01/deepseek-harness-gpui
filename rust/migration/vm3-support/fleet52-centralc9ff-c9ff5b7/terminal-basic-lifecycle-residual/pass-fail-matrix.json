@@ -1,0 +1,176 @@
+{
+  "generated_at": "2026-11-29T10:18:15.464537Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "rows": [
+    {
+      "surface": "binary freshness",
+      "result": "pass",
+      "evidence": "binary-verification.json: manifest candidate_commit exact; sha256/size verified 2026-11-29T10:09:34Z"
+    },
+    {
+      "surface": "exact-candidate static source method",
+      "result": "pass",
+      "evidence": "extract_static.py used git show c9ff5b7565c004d124b2c523119c712b01256938:path; mutable checkout not evidence"
+    },
+    {
+      "surface": "terminal/controller + GPUI terminal delta since fleet51",
+      "result": "pass",
+      "evidence": "terminal-file-stability.json: 13/13 terminal implementation files byte-identical; backend terminal blocks byte-identical despite unrelated backend growth"
+    },
+    {
+      "surface": "shell discovery content and default-first order",
+      "result": "fail-runtime+static",
+      "defect": "T52-12",
+      "evidence": "runtime shell order ['bash', 'zsh'] while host default/created shell is zsh; static BTreeMap cause T52-12"
+    },
+    {
+      "surface": "terminal/create and same-id idempotency",
+      "result": "pass-runtime",
+      "evidence": "create id lane-e2e-terminal; idempotent_equal=True"
+    },
+    {
+      "surface": "attach baseline ordering and initial writability",
+      "result": "pass-runtime",
+      "evidence": "snapshot_writable=True; static ordering fixed"
+    },
+    {
+      "surface": "typed input ack and end-to-end output",
+      "result": "pass-runtime",
+      "evidence": "input_ack_sequence=1; output_marker_seen=True seq=7"
+    },
+    {
+      "surface": "resize ack and sequence-gap rejection",
+      "result": "pass-runtime",
+      "evidence": "resize_ack_sequence=2; gap_error_frame_count=1"
+    },
+    {
+      "surface": "explicit close/idempotent close/list cleanup",
+      "result": "pass-runtime",
+      "evidence": "list_after_close_count=0; explicit close ids_after=['order-a', 'order-c']"
+    },
+    {
+      "surface": "exited terminal close cleanup",
+      "result": "pass-runtime",
+      "evidence": "remaining_ids=['order-a', 'order-c'] (exited-close-probe absent)"
+    },
+    {
+      "surface": "host restart inventory cleanup/process cleanup",
+      "result": "pass-runtime",
+      "evidence": "postrestart_count=0; direct_child_survivor_count=0 after 3000ms grace"
+    },
+    {
+      "surface": "direct Host close/create overlap cleanup",
+      "result": "pass-runtime",
+      "evidence": "race_iterations=16; leak_count=0; close_before_create=4"
+    },
+    {
+      "surface": "deterministic insertion-ordered terminal list/watch",
+      "result": "fail-static/runtime-inconclusive",
+      "defect": "T52-2",
+      "evidence": "single runtime sample matched ['order-a', 'order-b', 'order-c'], but implementation is unordered HashMap so contract still fails"
+    },
+    {
+      "surface": "terminal/watch listener cleanup after cancellation",
+      "result": "fail-static",
+      "defect": "T52-13",
+      "evidence": "controller.rs:648-690 no removal/finally; oracle index.ts:297-300 deletes listener and empty roster"
+    },
+    {
+      "surface": "attachment drop release broadcast",
+      "result": "fail-runtime+static",
+      "defect": "T52-1",
+      "evidence": "runtime state_broadcast=False frame_count=0 after abrupt TCP close"
+    },
+    {
+      "surface": "agent creation total-capacity accounting",
+      "result": "fail-static",
+      "defect": "T52-3",
+      "evidence": "open_for_agent check/pending not atomic and no allocation_lock; require_capacity now reads pending but race remains"
+    },
+    {
+      "surface": "retry after terminal-list failure",
+      "result": "fail-static",
+      "defect": "T52-4",
+      "evidence": "model.rs:224-239 inventory.read(false); inventory.rs:75-80 cached failure; oracle model.ts:128-134 retry=true"
+    },
+    {
+      "surface": "ended terminal replacement action",
+      "result": "fail-static",
+      "defect": "T52-5",
+      "evidence": "main.rs:16042-16059 calls open_terminal fresh UUID; oracle terminal.tsx:31-34 replaceTab:true"
+    },
+    {
+      "surface": "missing terminal empty state/recovery action",
+      "result": "fail-static",
+      "defect": "T52-6",
+      "evidence": "no missingTerminal/terminal-new-missing in integrated main.rs; oracle terminal.tsx:36-45 dedicated empty state"
+    },
+    {
+      "surface": "agent roster removal cleanup",
+      "result": "fail-static",
+      "defect": "T52-7",
+      "evidence": "main.rs:14312-14344 removes presentations without unmount/service close; oracle closeIn invokes close handler"
+    },
+    {
+      "surface": "fresh terminal startup coalescing/writability",
+      "result": "fail-static",
+      "defect": "T52-8",
+      "evidence": "client.rs:149-162 and model.rs:171-190 spawn independent refresh operations serialized by lock rather than joining one promise as oracle"
+    },
+    {
+      "surface": "client close/create ordering",
+      "result": "pass-static",
+      "evidence": "fixed check F52-1: model.rs:705-710 joins operation_lock before remote.close; fleet45 T45-9 fixed"
+    },
+    {
+      "surface": "dispose cleanup quiescence",
+      "result": "fail-static",
+      "defect": "T52-9",
+      "evidence": "model.rs:734-766 aborts without joining; inventory.rs:266-275 and roster.rs:257-277 clear/abort without oracle quiescence"
+    },
+    {
+      "surface": "keyboard/paste xterm encoding",
+      "result": "fail-static",
+      "defect": "T52-10",
+      "evidence": "main.rs:14213-14260 manual key table/raw paste; evaluate_terminal_key/terminal_paste_data unused"
+    },
+    {
+      "surface": "terminal output selection/copy",
+      "result": "fail-static",
+      "defect": "T52-11",
+      "evidence": "main.rs static styled rows/no mouse-drag selection; terminal_selection_text/cell_in_selection unused outside helper crate"
+    },
+    {
+      "surface": "sidebar English copy keys",
+      "result": "pass-static",
+      "evidence": "terminal copy keys observed through typed terminal_copy/localization path; no new copy regression found in terminal blocks"
+    },
+    {
+      "surface": "single scaled cursor presentation",
+      "result": "pass-static",
+      "evidence": "cursor_fill only main.rs:16081 and 16146; one cursor rendered"
+    }
+  ],
+  "static_checks": {
+    "T52-1_drop_lacks_control_release_broadcast": true,
+    "T52-2_terminal_list_hashmap_unordered": true,
+    "T52-3_agent_capacity_check_not_atomic": true,
+    "T52-4_retry_after_list_failure_uses_cached_failure": true,
+    "T52-5_ended_new_terminal_opens_additional_tab": true,
+    "T52-6_missing_terminal_recovery_absent": true,
+    "T52-7_agent_roster_removal_bypasses_unmount": true,
+    "T52-8_refresh_starts_in_factory_and_mount_without_joined_operation": true,
+    "T52-9_dispose_lacks_cleanup_quiescence": true,
+    "T52-10_keyboard_paste_not_xterm_parity": true,
+    "T52-11_output_selection_copy_absent": true,
+    "T52-12_shell_discovery_btreemap_alphabetic": true,
+    "T52-13_host_watch_listener_not_removed_on_cancellation": true
+  },
+  "fixed_checks": {
+    "F52-1_client_close_waits_create_operation": true,
+    "F52-2_attach_baseline_broadcast_before_snapshot": true,
+    "F52-3_explicit_close_unmounts_presentation": true
+  },
+  "runtime_summary": "runtime-summary.json",
+  "runtime_completed_at": "2026-11-29T10:17:19.802752Z"
+}

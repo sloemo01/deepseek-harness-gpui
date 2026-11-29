@@ -1,0 +1,6 @@
+# exact commands / read-only validation commands
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938
+python3 collect_static.py
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+python3 runtime_validate.py

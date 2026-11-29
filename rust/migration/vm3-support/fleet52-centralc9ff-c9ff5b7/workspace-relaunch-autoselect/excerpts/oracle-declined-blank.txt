@@ -1,0 +1,20 @@
+packages/client/ui-workspace/src/client/navigation.ts:261-279
+261:   /**
+262:    * Create through the Host. A named blank the Host declined may still read as
+263:    * blank from stale cached list metadata, which hides it from the Session tree;
+264:    * its projections are reloaded so the row reflects its log.
+265:    */
+266:   private async createNamed(request: {
+267:     readonly workspaceId: WorkspaceId
+268:     readonly sessionId?: SessionId
+269:     readonly agentPreset?: string
+270:   }): Promise<SessionId> {
+271:     const sessionId = await this.sessions.create(request)
+272:     const named = request.sessionId
+273:     if (named !== undefined && named !== sessionId) {
+274:       void this.sessions.refreshProjections(named).catch((reason: unknown) => {
+275:         console.warn('declined blank Session projection reload failed:', reason)
+276:       })
+277:     }
+278:     return sessionId
+279:   }

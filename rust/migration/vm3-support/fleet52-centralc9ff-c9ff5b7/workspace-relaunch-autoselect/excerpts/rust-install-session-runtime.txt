@@ -1,0 +1,67 @@
+rust/apps/dsh-gpui/src/main.rs:1872-1937
+1872: fn install_session_runtime(
+1873:     runtime_entity: Entity<ChatRuntime>,
+1874:     sessions: std::sync::Arc<ClientSessions>,
+1875:     terminals: Arc<ClientTerminals>,
+1876:     session_id: api::SessionId,
+1877:     workspace_hint: Option<WorkspaceSessionHint>,
+1878:     cx: &mut App,
+1879: ) {
+1880:     let Ok(reference) = sessions.retain(
+1881:         SessionTarget::Session(session_id.clone()),
+1882:         "mainView",
+1883:         vec!["conversation".into()],
+1884:         Some(true),
+1885:         None,
+1886:     ) else {
+1887:         let _ = runtime_entity.update(cx, |runtime, cx| {
+1888:             runtime.error = Some("Unable to retain session".into());
+1889:             cx.notify();
+1890:         });
+1891:         return;
+1892:     };
+1893:     let reference = Arc::new(reference);
+1894:     let entity = runtime_entity.clone();
+1895:     let generation = entity.update(cx, |runtime, cx| {
+1896:         let generation = runtime.session_generation.wrapping_add(1);
+1897:         runtime.session_generation = generation;
+1898:         let previous_session = runtime.active_session_id.clone();
+1899:         if previous_session.as_ref() != Some(&session_id) {
+1900:             // One bounded native recent view: evict the prior holder (or drop
+1901:             // the current target's helper reference because mainView owns it now).
+1902:             runtime.recent_session_view = None;
+1903:             runtime.recent_session_view = previous_session.and_then(|previous| {
+1904:                 retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+1905:                     .map(|reference| (previous, reference))
+1906:             });
+1907:         }
+1908:         if let Some(previous) = runtime.session_runtime.take() {
+1909:             drop(previous);
+1910:         }
+1911:         runtime.session_runtime =
+1912:             Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+1913:         runtime.active_session_id = Some(session_id.clone());
+1914:         runtime.active_session_blank = if workspace_hint.is_some() {
+1915:             Some(true)
+1916:         } else {
+1917:             sessions
+1918:                 .list_snapshot()
+1919:                 .by_id
+1920:                 .get(&session_id)
+1921:                 .map(|summary| summary.blank)
+1922:         };
+1923:         runtime.session = None;
+1924:         runtime.sessions = Some(sessions.clone());
+1925:         runtime.terminals = Some(terminals.clone());
+1926:         let replace_hint = workspace_hint.is_some()
+1927:             || runtime
+1928:                 .active_workspace_hint
+1929:                 .as_ref()
+1930:                 .map(|hint| &hint.session_id)
+1931:                 != Some(&session_id);
+1932:         if replace_hint {
+1933:             runtime.active_workspace_hint = workspace_hint;
+1934:         }
+1935:         runtime.error = None;
+1936:         runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+1937:         cx.notify();

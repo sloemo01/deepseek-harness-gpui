@@ -1,0 +1,20 @@
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/width.rs lines 45-62
+
+45: pub fn read_width_preference(raw: Option<&str>) -> Option<f32> {
+46:     let value: f32 = raw?.trim().parse().ok()?;
+47:     (value.is_finite() && value > 0.0).then_some(value)
+48: }
+49: 
+50: /// Resolve the width displayed for one measured Conversation column.
+51: pub fn resolve_content_width(column_width: f32, preference: Option<f32>) -> f32 {
+52:     let max = CONTENT_MIN.max(column_width - CONTENT_EDGE_BUDGET);
+53:     if let Some(preference) = preference {
+54:         return preference.max(CONTENT_MIN).min(max);
+55:     }
+56:     (column_width * 0.64).min(880.0).max(680.0)
+57: }
+58: 
+59: /// Width change per outward pointer pixel: 1 while the scrollport has an end reserve, otherwise 2.
+60: pub fn width_per_pixel(scrollport_padding_inline_end: Option<f32>) -> f32 {
+61:     if scrollport_padding_inline_end.unwrap_or(0.0) > 0.0 {
+62:         1.0

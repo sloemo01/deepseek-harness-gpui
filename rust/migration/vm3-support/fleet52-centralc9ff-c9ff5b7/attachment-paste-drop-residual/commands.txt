@@ -1,0 +1,10 @@
+# Commands/evidence collection (exact candidate only; no checkout mutation)
+mkdir -p <artifact_dir>
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2af33fae...c9ff5b75 -- <relevant paths>
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <symbol> c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+mkdir /tmp/dsh52-runtime-lock  # failed: owned by slash-catalog-residual pid 16669; not stolen

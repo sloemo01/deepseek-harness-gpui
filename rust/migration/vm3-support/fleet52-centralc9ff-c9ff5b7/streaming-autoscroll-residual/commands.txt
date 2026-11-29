@@ -1,0 +1,30 @@
+# Exact validation/reproduction commands (run or embedded in generate-evidence.py; repository paths absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/streaming-autoscroll-residual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+date -u +%Y-%m-%dT%H:%M:%SZ
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui /Users/devin/dsh-fleet52-runtime/build-manifest.json
+if [ -d /tmp/dsh52-runtime-lock ]; then cat /tmp/dsh52-runtime-lock/owner; else echo lock=free; fi
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/transcript.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/view.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs | nl -ba
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-scroll.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-reading.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-scroll-follow.ts
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/ChatView.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-primitives/src/markdown/MarkdownText.tsx
+cd /Users/devin/repos/deepseek-harness && nl -ba apps/web/tests/chat-scroll-contract.e2e.ts
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\(|ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|FOLLOW_THRESHOLD|follow_tail|returnToBottom' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcript_scrolled_up|conversation-scroll-to-bottom|transcript_list.reset|scroll_to_reveal_item' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'StreamingMarkdownRenderer' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\(|render_chat_node_with_state|ChatChrome::' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/streaming-autoscroll-residual/generate-evidence.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/streaming-autoscroll-residual/result.json >/dev/null

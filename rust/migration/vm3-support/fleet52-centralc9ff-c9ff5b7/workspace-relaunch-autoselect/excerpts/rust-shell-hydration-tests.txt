@@ -1,0 +1,161 @@
+rust/apps/dsh-gpui/src/main.rs:22761-22920
+22761: #[cfg(test)]
+22762: mod conversation_shell_phase_tests {
+22763:     use super::*;
+22764: 
+22765:     #[test]
+22766:     fn completed_session_reselection_is_active_before_replay_rows_arrive() {
+22767:         assert_eq!(
+22768:             conversation_shell_phase(
+22769:                 true,
+22770:                 None,
+22771:                 None,
+22772:                 None,
+22773:                 false,
+22774:                 None,
+22775:                 true,
+22776:                 Some(false),
+22777:                 false
+22778:             ),
+22779:             ConversationShellPhase::Active
+22780:         );
+22781:     }
+22782: 
+22783:     #[test]
+22784:     fn loading_session_with_unknown_blankness_is_settling_not_hero() {
+22785:         assert_eq!(
+22786:             conversation_shell_phase(
+22787:                 true,
+22788:                 Some(true),
+22789:                 None,
+22790:                 None,
+22791:                 false,
+22792:                 Some(api::OpenState::Loading),
+22793:                 false,
+22794:                 None,
+22795:                 false,
+22796:             ),
+22797:             ConversationShellPhase::Settling
+22798:         );
+22799:         assert_eq!(
+22800:             conversation_shell_phase(true, None, None, None, false, None, true, None, false),
+22801:             ConversationShellPhase::Settling
+22802:         );
+22803:     }
+22804: 
+22805:     #[test]
+22806:     fn genuinely_blank_session_and_absent_session_are_the_only_hero_states() {
+22807:         assert_eq!(
+22808:             conversation_shell_phase(
+22809:                 true,
+22810:                 Some(true),
+22811:                 None,
+22812:                 None,
+22813:                 false,
+22814:                 Some(api::OpenState::Open),
+22815:                 false,
+22816:                 Some(true),
+22817:                 false,
+22818:             ),
+22819:             ConversationShellPhase::Hero
+22820:         );
+22821:         assert_eq!(
+22822:             conversation_shell_phase(false, None, None, None, false, None, false, None, false),
+22823:             ConversationShellPhase::Hero
+22824:         );
+22825:     }
+22826: 
+22827:     #[test]
+22828:     fn restored_rows_prompt_attempt_and_running_state_preclude_hero() {
+22829:         for (prompt_attempted, running, rows) in [
+22830:             (true, false, false),
+22831:             (false, true, false),
+22832:             (false, false, true),
+22833:         ] {
+22834:             assert_eq!(
+22835:                 conversation_shell_phase(
+22836:                     true,
+22837:                     Some(true),
+22838:                     None,
+22839:                     Some(prompt_attempted),
+22840:                     running,
+22841:                     Some(api::OpenState::Open),
+22842:                     false,
+22843:                     Some(true),
+22844:                     rows,
+22845:                 ),
+22846:                 ConversationShellPhase::Active
+22847:             );
+22848:         }
+22849:     }
+22850: }
+22851: 
+22852: #[cfg(test)]
+22853: mod composer_placeholder_tests {
+22854:     use super::*;
+22855: 
+22856:     #[test]
+22857:     fn completed_session_reselection_uses_session_placeholder_before_replay() {
+22858:         assert_eq!(
+22859:             composer_placeholder_mode(true, None, None, Some(false), false),
+22860:             ComposerPlaceholderMode::Session
+22861:         );
+22862:     }
+22863: 
+22864:     #[test]
+22865:     fn loading_session_with_unknown_blankness_does_not_use_hero_copy() {
+22866:         assert_eq!(
+22867:             composer_placeholder_mode(true, Some(true), Some(api::OpenState::Loading), None, false,),
+22868:             ComposerPlaceholderMode::Session
+22869:         );
+22870:     }
+22871: 
+22872:     #[test]
+22873:     fn restored_rows_keep_session_placeholder_even_if_blank_state_is_stale() {
+22874:         assert_eq!(
+22875:             composer_placeholder_mode(
+22876:                 true,
+22877:                 Some(true),
+22878:                 Some(api::OpenState::Open),
+22879:                 Some(true),
+22880:                 true,
+22881:             ),
+22882:             ComposerPlaceholderMode::Session
+22883:         );
+22884:     }
+22885: 
+22886:     #[test]
+22887:     fn genuinely_blank_new_session_keeps_hero_placeholder() {
+22888:         assert_eq!(
+22889:             composer_placeholder_mode(
+22890:                 true,
+22891:                 Some(true),
+22892:                 Some(api::OpenState::Open),
+22893:                 Some(true),
+22894:                 false,
+22895:             ),
+22896:             ComposerPlaceholderMode::Hero
+22897:         );
+22898:         assert_eq!(
+22899:             composer_placeholder_mode(false, None, None, None, false),
+22900:             ComposerPlaceholderMode::Hero
+22901:         );
+22902:     }
+22903: 
+22904:     #[test]
+22905:     fn live_nonblank_session_wins_during_reselection() {
+22906:         assert_eq!(
+22907:             composer_placeholder_mode(
+22908:                 true,
+22909:                 Some(false),
+22910:                 Some(api::OpenState::Open),
+22911:                 Some(true),
+22912:                 false,
+22913:             ),
+22914:             ComposerPlaceholderMode::Session
+22915:         );
+22916:     }
+22917: }
+22918: 
+22919: #[cfg(test)]
+22920: mod terminal_shell_bounds_tests {

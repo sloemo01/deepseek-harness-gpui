@@ -1,0 +1,3 @@
+{"pid": 72070, "launch_at": "2026-11-29T10:15:45Z"}
+{"events": [{"type": "starting", "runId": "2c882e2c-8626-47cf-b4fd-50b446b10172"}, {"type": "ready", "url": "http://127.0.0.1:55237"}], "url": "http://127.0.0.1:55237", "poll": null}
+{"done": true, "pid": 72070, "poll": 0}

@@ -1,0 +1,59 @@
+rust/apps/dsh-gpui/src/main.rs:22653-22710
+22653:     #[tokio::test]
+22654:     async fn recent_view_retention_keeps_replayed_history_available_for_reselection() {
+22655:         let disposed = Arc::new(AtomicU64::new(0));
+22656:         let sessions = ClientSessions::new(api::SessionRemotes {
+22657:             session: Arc::new(RecordingSessionNamespace::default()),
+22658:             subagents: Arc::new(UnusedSubagents),
+22659:             commands: Arc::new(UnusedCommands),
+22660:             event_streams: Arc::new(ReplayEventStreams {
+22661:                 entry: replay_wire_event(),
+22662:                 disposed: Arc::clone(&disposed),
+22663:             }),
+22664:         });
+22665:         let session_id = api::SessionId::new("session-a");
+22666:         sessions.handle_session_added(api::SessionSummary {
+22667:             agent_available: true,
+22668:             format_status: None,
+22669:             session_id: session_id.clone(),
+22670:             updated_at: 1,
+22671:             running: false,
+22672:             blank: false,
+22673:             parent_session_id: None,
+22674:             origin: None,
+22675:             cwd: Some("/workspace-a".to_owned()),
+22676:             projections: None,
+22677:         });
+22678:         let main = sessions
+22679:             .retain(
+22680:                 SessionTarget::Session(session_id.clone()),
+22681:                 "mainView",
+22682:                 vec!["conversation".to_owned()],
+22683:                 Some(true),
+22684:                 None,
+22685:             )
+22686:             .expect("main reference is retained");
+22687:         let binding = main.ready().await.expect("history replay opens");
+22688:         assert_eq!(binding.event_source.snapshot().entries.len(), 1);
+22689:         let recent = retain_recent_session_view(&sessions, None, &session_id)
+22690:             .expect("nonblank Session receives a recent-view reference");
+22691: 
+22692:         main.release();
+22693:         tokio::time::sleep(Duration::from_millis(20)).await;
+22694: 
+22695:         assert_eq!(
+22696:             binding.event_source.snapshot().entries.len(),
+22697:             1,
+22698:             "recentViews must preserve the replayed window for reselection"
+22699:         );
+22700:         assert_eq!(disposed.load(Ordering::SeqCst), 0);
+22701: 
+22702:         drop(recent);
+22703:         for _ in 0..20 {
+22704:             if disposed.load(Ordering::SeqCst) != 0 {
+22705:                 break;
+22706:             }
+22707:             tokio::time::sleep(Duration::from_millis(5)).await;
+22708:         }
+22709:         assert_eq!(disposed.load(Ordering::SeqCst), 1);
+22710:     }

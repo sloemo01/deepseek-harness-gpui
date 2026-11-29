@@ -1,0 +1,9 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "summary": "Exact c9ff5b75 validation completed. Runtime reconfirmed fixes for duplicate follow events, ordinary same-process projection labels, title projection registration, unary session/events, duplicate prompt admission, and rename normalization. Four residual/changed defects remain: cold/live projection token aliasing (SMC-002), native follow reconnect supervision/restart poisoning (SMC-003), native control mutex reentry deadlock (SMC-004), and rename bypass of the title service supersession owner (SMC-008).",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/sync-session-multiclient-residual",
+  "defect_count": 4,
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00"
+}

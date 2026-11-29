@@ -1,0 +1,35 @@
+## exact commit
+c9ff5b7565c004d124b2c523119c712b01256938 2026-11-29 01:55:39 -0800 Reuse shared Agent presets cards in the browser
+## rust/apps prompt_error|PromptError|promptError
+NO_MATCHES
+## rust/crates/client prompt_error_toast_text usages
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+## rust/crates/client ui-conversation prompt_error exports/definition
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:20:pub struct PromptErrorSurface {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:28:impl PromptErrorSurface {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:    error: &PromptErrorSurface,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:82:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:91:        let error = PromptErrorSurface::send(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:104:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:109:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+## main.rs focused lines
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12191:                        runtime.error = Some(error.to_string());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12229:                            runtime.error = Some(error.to_string());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12310:                    runtime.error = Some(error.to_string());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13691:    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13697:            if let Err(error) = session.cancel().await {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13699:                    runtime.error = Some(error.to_string());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19083:            toast: None,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19956:            if let Some(error) = runtime_error {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19957:                transcript_rows.push(Row::Error {
+## input_bar toast/timer hits
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:82:    pub toast: Option<(SharedString, u64)>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787:        if let Some((text, seq)) = &facts.toast {

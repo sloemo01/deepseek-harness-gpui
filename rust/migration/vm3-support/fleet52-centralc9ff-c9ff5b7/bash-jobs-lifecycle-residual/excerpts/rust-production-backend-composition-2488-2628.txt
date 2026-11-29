@@ -1,0 +1,141 @@
+2488:         let home = std::env::var_os("HOME")
+2489:             .map(PathBuf::from)
+2490:             .unwrap_or_else(std::env::temp_dir)
+2491:             .display()
+2492:             .to_string();
+2493:         let cwd = std::env::current_dir()
+2494:             .map(|path| path.display().to_string())
+2495:             .unwrap_or_else(|_| "/".to_owned());
+2496:         let settings = SettingsBackend::open(state_root).await?;
+2497:         let shortcuts = BrowserShortcutsBackend::new(settings.clone());
+2498:         let credentials = CredentialsBackend::open(state_root).await?;
+2499:         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+2500:         let terminals = TerminalController::new(
+2501:             LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+2502:             TerminalControllerConfig::default(),
+2503:         );
+2504:         let directory_picker = match options.directory_picker {
+2505:             DirectoryPickerBackendKind::Native => {
+2506:                 ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+2507:             }
+2508:             DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+2509:                 BrowseDirectoryPicker::default().browse_capability(),
+2510:             ),
+2511:         };
+2512:         let default_model = AgentModelSelection {
+2513:             provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+2514:                 .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+2515:             model: std::env::var("DSH_BROWSER_MODEL")
+2516:                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+2517:             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+2518:         };
+2519:         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+2520:             credentials.provider.clone(),
+2521:         ));
+2522:         let attachments = crate::command_plane::open_attachment_store(state_root);
+2523:         let tool_registry = Arc::new(ToolRegistry::new());
+2524:         let bash_registration = register_native_bash_tool(&tool_registry)?;
+2525:         let legacy_runtime = match &options.legacy_tools {
+2526:             Some(tooling) => {
+2527:                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+2528:             }
+2529:             None => None,
+2530:         };
+2531:         // The session-title plane composes over the same live-agent registry
+2532:         // the persistence runtime hands to the session host, so titles
+2533:         // generate and stream for every agent the composition activates.
+2534:         let title_plane = crate::title_plane::install_title_plane(
+2535:             projections.as_ref(),
+2536:             runtime.agents(),
+2537:             api_key_resolver.clone(),
+2538:         )?;
+2539:         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+2540:             title_plane.service(),
+2541:             runtime.agents(),
+2542:         ));
+2543:         let (services, shared) = crate::command_plane::command_plane_services(
+2544:             workspace.clone(),
+2545:             projections.clone(),
+2546:             settings.clone(),
+2547:             api_key_resolver.clone(),
+2548:             attachments,
+2549:             runtime.clone(),
+2550:             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+2551:                 tool_registry,
+2552:                 api_key_resolver,
+2553:             ),
+2554:             crate::command_plane::ComposedModelRoute {
+2555:                 provider: default_model.provider.clone(),
+2556:                 model: default_model.model.clone(),
+2557:             },
+2558:             cwd.clone(),
+2559:             Some(titles),
+2560:         );
+2561:         runtime.install_projection_runtime(projections.clone());
+2562:         let model_registry = services.llm.clone();
+2563:         let composition =
+2564:             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+2565:                 services,
+2566:             );
+2567:         // The fork-query and upload facades late-bind exactly this one host;
+2568:         // composition is fully assembled before any command can execute.
+2569:         let _ = shared.host.set(composition.host.clone());
+2570:         let default_model_service = shared.default_model.clone();
+2571:         let agent_host = composition.host.clone();
+2572:         let command_port = composition.command_port.clone();
+2573:         let plugin_manager = if options.compose_plugin_manager {
+2574:             Some(open_web_plugin_manager(state_root)?)
+2575:         } else {
+2576:             None
+2577:         };
+2578:         let backend = Arc::new(Self {
+2579:             workspace,
+2580:             persistence,
+2581:             runtime,
+2582:             catalog,
+2583:             session_cwds,
+2584:             terminals,
+2585:             workspace_events,
+2586:             session_events,
+2587:             control_events,
+2588:             workspace_mutations: Mutex::new(()),
+2589:             directory_picker,
+2590:             documents_directory: options.documents_directory,
+2591:             documents_lookup_timeout: options.documents_lookup_timeout,
+2592:             workspace_file_max_entries: options.workspace_file_max_entries,
+2593:             projections,
+2594:             projection_tokens: SyncMutex::new(HashMap::new()),
+2595:             projection_session_ids,
+2596:             next_projection_token: AtomicU64::new(1),
+2597:             session_create_lock: AsyncMutex::new(()),
+2598:             command_serving: SyncMutex::new(None),
+2599:             skills: crate::skills::BrowserSkills::new()?,
+2600:             command_runtime: Arc::new(CommandRuntime::new()),
+2601:             plugin_manager: SyncMutex::new(plugin_manager),
+2602:             agent_host,
+2603:             default_model,
+2604:             default_model_service,
+2605:             model_registry,
+2606:             session_event_objects: SyncMutex::new(HashMap::new()),
+2607:             reading: SessionStatusService::new(),
+2608:             feedback_mutations: AsyncMutex::new(()),
+2609:             account,
+2610:             settings,
+2611:             shortcuts,
+2612:             credentials,
+2613:             home,
+2614:             cwd,
+2615:             _builtin_tool_registrations: vec![bash_registration],
+2616:             _legacy_runtime: legacy_runtime,
+2617:             _title_plane: title_plane,
+2618:         });
+2619:         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+2620:         let weak = Arc::downgrade(&backend);
+2621:         backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+2622:             if edge == dsh_core_agent::AgentLifecycleEdge::Created
+2623:                 && let Some(backend) = weak.upgrade()
+2624:             {
+2625:                 backend.observe_live_session(agent.session());
+2626:             }
+2627:         });
+2628:         Ok(backend)

@@ -1,0 +1,79 @@
+  3568	      };
+  3569	      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+  3570	      changed();
+  3571	      return dispose;
+  3572	    },
+  3573	  };
+  3574	  return registry;
+  3575	}
+  3576	
+  3577	function makeWorkingDirectoryProjection(scope) {
+  3578	  const defaultDirectory = scope?.cwd ?? process.cwd();
+  3579	  return {
+  3580	    __bridgeProjection: 'workingDirectory',
+  3581	    defaultDirectory,
+  3582	    get(session) {
+  3583	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+  3584	    },
+  3585	    async ensure(agent, signal) {
+  3586	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3587	      if (agent === undefined || agent === null) {
+  3588	        throw new TypeError('workingDirectory.ensure requires an agent');
+  3589	      }
+  3590	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+  3591	    },
+  3592	    async set(agent, path, signal) {
+  3593	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+  3594	      if (agent === undefined || agent === null) {
+  3595	        throw new TypeError('workingDirectory.set requires an agent');
+  3596	      }
+  3597	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+  3598	    },
+  3599	  };
+  3600	}
+  3601	
+  3602	function captureWebRoute(kind, path, route, resourceStyle, auth) {
+  3603	  const callbackId = `web-route-cb-${nextCallbackId++}`;
+  3604	  webRouteCallbacks.set(callbackId, route);
+  3605	  // Oracle authPolicy: a missing rule defaults to 'required'. A function
+  3606	  // selector cannot cross the bridge synchronously at admission time; the
+  3607	  // conservative projection is 'required' so admission never widens beyond
+  3608	  // what the selector could have decided.
+  3609	  const capturedAuth = typeof auth === 'string' ? auth : 'required';
+  3610	  const activation = activationContext.getStore();
+  3611	  const capture = {
+  3612	    callbackId,
+  3613	    kind,
+  3614	    path,
+  3615	    auth: capturedAuth,
+  3616	    resourceStyle,
+  3617	  };
+  3618	  // Initial activation captures are mirrored atomically by the host. After
+  3619	  // the activation frame has committed, oracle registration still commits
+  3620	  // immediately, so the worker pushes the same capture through the topology
+  3621	  // service instead of waiting for a snapshot that will never be retaken.
+  3622	  let mirroredLive = false;
+  3623	  if (activation && !activation.committed) {
+  3624	    activation.webRouteCaptures.push(capture);
+  3625	  } else {
+  4885	  const lookup = (name) => {
+  4886	    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+  4887	      const label = scope.isolationRealms[name];
+  4888	      return scopedServiceRegistry.get(label)?.get(name)?.value;
+  4889	    }
+  4890	    // Every projected service is method-based in the oracle; a sanitized
+  4891	    // scope copy is methodless transport data (loader entry hydration, child
+  4892	    // scope snapshots) and can never be the oracle service value. Live worker
+  4893	    // provisions and bridge projections therefore always win over it; the
+  4894	    // scope copy remains the fallback for data-only services, which have no
+  4895	    // bridge projection. Deliberate shadows still win through own properties
+  4896	    // on injected child contexts, never through this lookup.
+  4897	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4898	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4899	    if (serviceNames.has(name)) return {};
+  4900	    return undefined;
+  4901	  };
+  4902	  ctxObj.get = (name) => lookup(name);
+  4903	  // Oracle service reads are proxy-resolved context properties, never own
+  4904	  // data/accessor properties on the context target. Keeping them own here
+  4905	  // would both shadow live worker provisions and break scoped service-boundary

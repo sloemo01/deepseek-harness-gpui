@@ -1,0 +1,174 @@
+   679	  /** Read the published versions newer than an installed registry package's version, from the first registry that answers.
+   680	   * Official bundles follow the DSH version and are not listed.
+   681	   * @param name Installed profile dependency name.
+   682	   * @param options The registry asked first; absent, the one the package was installed from in this process, else the configured one.
+   683	   * @param signal Ends the lookups early.
+   684	   * @returns At most `versionListLimit` newer versions, newest first, with their tags, deprecation, bundle declaration,
+   685	   * and DSH compatibility, and the registry that answered; or why no list could be read, with every registry asked.
+   686	   */
+   687	  @Remote
+   688	  async listVersions(name: string, options?: ListVersionsOptions, signal?: AbortSignal): Promise<PluginVersionList> {
+   689	    const target = updateRefusal((await this.listBundles()).find(bundle => bundle.name === name), name)
+   690	    if (typeof target === 'string') return { status: 'refused', problem: 'not-updatable', reason: target, attempts: [] }
+   691	    if (target.kind === 'git') return { status: 'refused', problem: 'not-updatable', reason: `${name} is installed from Git, which lists no versions`, attempts: [] }
+   692	    const plan = registryPlan(this.registryFor(name, options?.registry), await this.registries())
+   693	    const listing = await this.askRegistries(name, VERSION_LIST_FIELDS, plan, target.parsed, signal)
+   694	    if (listing.status === 'refused') return listing
+   695	    let newer
+   696	    try { newer = newerVersions(listing.answer, target.installed) }
+   697	    catch (error) { return { status: 'refused', problem: 'unknown', reason: messageOf(error), attempts: listing.attempts } }
+   698	    const listed = newer.slice(0, this.versionListLimit)
+   699	    const exemptions = readProfileVersionExemptions(this.profile.dir)
+   700	    const looked = await mapConcurrent(listed, this.versionLookupConcurrency, async (published) => {
+   701	      const spec = `${name}@${published.version}`
+   702	      const answer = await this.askRegistries(spec, VERSION_FIELDS, [listing.registry], { kind: 'registry', spec, name }, signal)
+   703	      if (answer.status === 'refused') return answer
+   704	      const facts = versionFacts(answer.answer, name, published.version)
+   705	      let compatibility
+   706	      try { compatibility = evaluatePluginCompatibility(facts.manifest, exemptions) }
+   707	      catch (error) { return { status: 'refused' as const, problem: 'unknown' as const, reason: messageOf(error), attempts: answer.attempts } }
+   708	      const version: PluginVersion = {
+   709	        ...published, bundle: facts.bundle, ...facts.deprecated === undefined ? {} : { deprecated: facts.deprecated },
+   710	        ...compatibility === undefined || compatibility.exempted ? {} : { incompatible: incompatiblePlugin(compatibility) },
+   711	      }
+   712	      return { status: 'read' as const, version }
+   713	    }, answer => answer.status === 'refused')
+   714	    const versions: PluginVersion[] = []
+   715	    for (const answer of looked) {
+   716	      /* v8 ignore next -- a lookup stops the rest only by refusing, which returns below */
+   717	      if (answer === undefined) continue
+   718	      if (answer.status === 'refused') return { ...answer, attempts: [...listing.attempts.slice(0, -1), ...answer.attempts] }
+   719	      versions.push(answer.version)
+   720	    }
+   721	    return {
+   722	      status: 'listed', installed: target.installed, registry: listing.registry, attempts: listing.attempts,
+   723	      versions, omitted: newer.length - listed.length,
+   724	    }
+   725	  }
+   726	
+   727	  /**
+   728	   * Replace an installed bundle with a newer version. A registry copy updates to `name@version`, checked on the registry
+   729	   * first: it must exist, declare a bundle, and accept the running DSH version, or nothing changes. A Git copy updates
+   730	   * to the Git spec `options.spec` names, which must pin a full commit of the repository directory the copy came from;
+   731	   * with HMR, a network failure or timeout reaching its repository stops the update before anything changes. pnpm reads
+   732	   * a Git package only while installing it, so its bundle and compatibility are checked then. Either target
+   733	   * installation is undone, profile files and modules included, before its bundle loads unless it installs `name` at
+   734	   * `version`. With HMR the installed version is removed, so its plugins stop, and the target is installed with the same
+   735	   * selection; when that installation fails or is cancelled, the removed version is installed again: a registry copy
+   736	   * from the registry it came from, a Git copy from its saved spec. Without HMR the target is installed over the running
+   737	   * version and the result reports the restart.
+   738	   * @param name Installed profile dependency name.
+   739	   * @param version Exact version newer than the installed one.
+   740	   * @param options The registry asked first, as for `listVersions`; the Git spec of `version`, required for and accepted
+   741	   * only by a bundle `listBundles` lists with `update: 'git'`; and the request id naming the progress and the target
+   742	   * installation's logs and cancellation.
+   743	   * @returns The versions, the last step that ran with its result, and the reinstallation when one ran.
+   744	   */
+   745	  @Remote
+   746	  async updateBundle(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult> {
+   747	    const requestId = options?.requestId
+   748	    const announce = (step: PluginUpdateStep): void => {
+   749	      if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })
+   750	    }
+   751	    announce('checking')
+   752	    const target = updateRefusal((await this.listBundles()).find(item => item.name === name), name)
+   753	    const from = typeof target === 'string' ? '' : target.installed
+   754	    const refusedBefore = (error: ManagementError): PluginUpdateResult => ({
+   755	      from, to: version, step: 'check',
+   756	      result: { changed: false, application: 'failed', stage: 'install', target: name, error },
+   757	    })
+   758	    if (typeof target === 'string') return refusedBefore({ code: 'invalid-spec', diagnostic: target })
+   759	    const { bundle } = target
+   760	    if (semver.valid(version) === null || !semver.gt(version, from)) {
+   761	      return refusedBefore({ code: 'invalid-spec', diagnostic: `${version} is not a version newer than the installed ${from}` })
+   762	    }
+   763	    const planned = target.kind === 'git'
+   764	      ? this.planGitUpdate(name, target.origin, options)
+   765	      : await this.checkRegistryUpdate(name, version, options)
+   766	    if ('code' in planned) return refusedBefore(planned)
+   767	    const { spec, registry, saveExact } = planned
+   768	    const { enabled } = bundle
+   769	    // A lock timeout or disposal rejects instead of reporting; it reads as the failed step it is.
+   770	    const settled = (stage: ChangeResult['stage'], target: string, operation: Promise<ChangeResult>): Promise<ChangeResult> =>
+   771	      operation.catch((error: unknown) => ({ changed: false, application: 'failed', stage, target, error: managementError(error) }))
+   772	    const installTarget = (): Promise<ChangeResult> => settled('install', spec, this.installBundle(spec, {
+   773	      saveExact, enabled, expected: { name, version },
+   774	      ...registry === undefined ? {} : { registry }, ...requestId === undefined ? {} : { requestId },
+   775	    }))
+   776	    if (this.ownerContext.get('hmr') === undefined) {
+   777	      announce('installing')
+   778	      return { from, to: version, step: 'install', result: await installTarget() }
+   779	    }
+   780	    // A Git host that cannot be reached would fail the target and the reinstallation alike, so nothing is removed.
+   781	    const unreachable = target.kind === 'git' ? await this.gitHostUnreachable(spec) : undefined
+   782	    if (unreachable !== undefined) {
+   783	      return {
+   784	        from, to: version, step: 'check',
+   785	        result: {
+   786	          changed: false, application: 'failed', stage: 'install', target: name, failedAt: 'spec-host', packageResult: unreachable,
+   787	          error: { code: 'operation-error', diagnostic: unreachable.output },
+   788	        },
+   789	      }
+   790	    }
+   791	    // The removed version is installed again where it came from, else over the configured plan, as its removal asks.
+   792	    const previousRegistry = this.installedFrom.get(name)
+   793	    announce('removing')
+   794	    const removal = await settled('remove', name, this.removeBundle(name))
+   795	    if (removal.application === 'failed' || removal.application === 'cancelled') return { from, to: version, step: 'remove', result: removal }
+   796	    announce('installing')
+   797	    const result = await installTarget()
+   798	    if (result.application !== 'failed' && result.application !== 'cancelled') return { from, to: version, step: 'install', result }
+   799	    announce('restoring')
+   800	    // A target that installed but failed to start is still a dependency; it goes before the removed version returns.
+   801	    if (result.stage === 'enable') await settled('remove', name, this.removeBundle(name))
+   802	    // The reinstallation carries no request id, so cancelling the update cannot leave the package removed.
+   803	    const previous = target.kind === 'git' ? target.source : `${name}@${from}`
+   804	    const restore = await settled('install', previous, this.installBundle(previous, {
+   805	      saveExact, enabled, ...previousRegistry === undefined ? {} : { registry: previousRegistry },
+   806	    }))
+   807	    return { from, to: version, step: 'install', result, restore }
+   808	  }
+   809	
+   810	  /**
+   811	   * The target of a Git copy's update: the caller's Git spec, pinned to a full commit of the copy's repository directory.
+   812	   * @param name The package name.
+   813	   * @param origin The repository directory the installed copy pins.
+   814	   * @param options The caller's spec and registry.
+   815	   * @returns The spec and the registry its dependencies are asked from first, or why the update is refused.
+   816	   */
+   817	  private planGitUpdate(name: string, origin: string, options: UpdateBundleOptions | undefined): UpdatePlan | ManagementError {
+   818	    const spec = options?.spec
+   819	    const pinned = spec === undefined ? undefined : pinnedGitOrigin(spec)
+   820	    if (spec === undefined || pinned === undefined) {
+   821	      return { code: 'invalid-spec', diagnostic: `${name} is installed from Git and updates only to a Git spec pinned to a full commit` }
+   822	    }
+   823	    if (pinned !== origin) {
+   824	      return { code: 'invalid-spec', diagnostic: `${spec} is not in the repository directory ${name} is installed from, ${origin}` }
+   825	    }
+   826	    return { spec, registry: this.registryFor(name, options?.registry), saveExact: false }
+   827	  }
+   828	
+   829	  /**
+   830	   * Check that the network reaches the repository of a Git update's target. Only a network failure or a timeout
+   831	   * counts: a check Git cannot run, or one the repository refuses without credentials, leaves the answer to pnpm.
+   832	   * @param spec The target's pinned Git spec.
+   833	   * @returns The failed check, or undefined when the host answered or the check could not tell.
+   834	   */
+   835	  private async gitHostUnreachable(spec: string): Promise<PackageResult | undefined> {
+   836	    const parsed = parseInstallSpec(spec)
+   837	    /* v8 ignore next -- planGitUpdate accepts only a pinned Git spec */
+   838	    if (parsed.kind !== 'git') return undefined
+   839	    const env = this.profile.packageManager?.env === undefined ? {} : { env: this.profile.packageManager.env }
+   840	    const check = checkGitConnection(parsed, this.profile.dir, {
+   841	      timeoutMs: this.githubConnectionTimeoutMs, outputBytes: this.outputBytes, signal: this.abort.signal, ...env,
+   842	    })
+   843	    this.packageOperations.add(check)
+   844	    let failure: GithubConnectionFailure | undefined
+   845	    try { failure = await check } finally { this.packageOperations.delete(check) }
+   846	    this.abort.signal.throwIfAborted()
+   847	    if (failure?.kind !== 'network' && failure?.kind !== 'timeout') return undefined
+   848	    // The answer keeps a plain PackageResult; the check's command line stays out of the wire fields.
+   849	    const { argv: _argv, ...packageResult } = failure
+   850	    return packageResult
+   851	  }
+   852	

@@ -1,0 +1,10 @@
+candidate:
+commit=c9ff5b7565c004d124b2c523119c712b01256938
+committer_date=2026-11-29T01:55:39-08:00
+subject=Reuse shared Agent presets cards in the browser
+oracle:
+commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+committer_date=2026-11-22T16:50:28+08:00
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+extraction_time_utc=2026-11-29T10:05:43Z
+containing_branch=remotes/origin/gpui-rust-rewrite

@@ -1,0 +1,53 @@
+market dependency in gpui Cargo: count=0 needle='dsh-client-ui-plugin-market' file=rust/apps/dsh-gpui/Cargo.toml
+market symbols in gpui app: count=0 needle='DiscoverView' file=rust/apps/dsh-gpui/src/plugin_manager.rs
+market integration in gpui app: count=0 needle='plugins.tab' file=rust/apps/dsh-gpui/src/plugin_manager.rs
+install-log constant total in manager: count=1 needle='PLUGIN_MANAGER_INSTALL_LOG_EVENT' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+install-log emit in manager: count=0 needle='emit_event(\n                PLUGIN_MANAGER_INSTALL_LOG_EVENT' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+update-state constant total in manager: count=1 needle='PLUGIN_MANAGER_UPDATE_STATE_EVENT' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+on_output token in manager: count=0 needle='on_output' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+applying assignment false: count=1 needle='applying: false' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+applying assignment true: count=0 needle='applying: true' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+Overridden assignment in manager: count=0 needle='ChangeApplication::Overridden' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+AlreadyInstalled in install section or manager: count=2 needle='AlreadyInstalled' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+activate_new_bundles assignments in manager: count=1 needle='activate_new_bundles' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+refresh calls in manager: count=0 needle='.refresh' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+management-required token in manager: count=1 needle='ManagementErrorCode::ManagementRequired' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+assert_bundle_platform in manager: count=3 needle='assert_bundle_platform' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+evaluate_plugin_compatibility in manager: count=3 needle='evaluate_plugin_compatibility' file=rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+hmr in built-in factories: count=0 needle='Hmr' file=rust/crates/boot/app-boot/src/units/u093a/factories.rs
+hmr in factory root mod: count=0 needle='Hmr' file=rust/crates/boot/app-boot/src/units/u093a/mod.rs
+hmr in runtime_boot: count=0 needle='Hmr' file=rust/apps/dsh/src/runtime_boot.rs
+ledger bundles assignment in gpui: count=0 needle='ledger.bundles' file=rust/apps/dsh-gpui/src/plugin_manager.rs
+ledger rows assignment in gpui: count=0 needle='ledger.rows' file=rust/apps/dsh-gpui/src/plugin_manager.rs
+ledger sections assignment in gpui: count=0 needle='ledger.sections' file=rust/apps/dsh-gpui/src/plugin_manager.rs
+
+install state emissions
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1089: PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1330: PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1907: pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+
+install log constant/use
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906: pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+
+update state constant/use
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908: pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+
+applying lines
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:110: applying: bool,
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1097: applying: false,
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1321: .map(|control| (control.cancellation.clone(), control.applying))
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1323: let Some((cancellation, applying)) = control else {
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1326: if applying {
+
+activate_new_bundles lines
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1442: package_options.activate_new_bundles = Some(false);
+
+registry error continue lines
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:929: let Ok(answer) = answer else { continue };
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1550: let Ok(answer) = answer else { continue };
+
+detail failure break lines
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1603: let Ok(detail) = detail else { break };
+
+last-key fallback
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1200: .or_else(|| dependencies.keys().last().cloned());

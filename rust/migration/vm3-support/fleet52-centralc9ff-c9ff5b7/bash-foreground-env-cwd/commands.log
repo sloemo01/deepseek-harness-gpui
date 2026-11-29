@@ -1,0 +1,21 @@
+Exact command families used (all read-only with respect to product source; no cargo/build/test/install):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+mkdir /tmp/dsh52-runtime-lock   # atomic attempts only; never succeeded, never removed another lane's lock
+cat /tmp/dsh52-runtime-lock/owner*
+
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 94dca89161d346718661593dcac0d0b06be36273^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- <relevant rust files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path> | nl -ba | sed -n '<line-ranges>'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n '<patterns>' c9ff5b7565c004d124b2c523119c712b01256938 -- <paths>
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<line-ranges>'
+
+python3 - <<'PY' ... PY   # wrote matrix.json and defects.json only under this lane artifact directory
+cp /Users/devin/dsh-fleet52-runtime/build-manifest.json <artifact>/build-manifest.json

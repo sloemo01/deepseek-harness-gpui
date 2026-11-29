@@ -1,0 +1,69 @@
+# Exact commands/probes used by lane attachment-picker-chips (fleet52, candidate c9ff5b7565c004d124b2c523119c712b01256938)
+# All times UTC. No product source was edited; no branch was switched; no commit/push/PR occurred.
+
+# 2026-11-29T10:00Z — create artifact scope and inspect runtime manifest
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+
+# 2026-11-29T10:00Z — verify exact candidate commit exists without checkout/branch switching
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# 2026-11-29T10:00Z / 10:03Z — verify runtime binary freshness and hashes
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+python3 - <<'PY'
+# hashed both binaries and compared size/sha256/mtime against /Users/devin/dsh-fleet52-runtime/build-manifest.json;
+# wrote binary-verification-full.json. Both matched. Manifest built_at: 2026-11-29T09:59:45.796335+00:00.
+PY
+
+# 2026-11-29T10:00Z — exact-candidate symbol inspection (no checkout)
+cd /Users/devin/repos/deepseek-harness-gpui
+git grep -n intake_composer_paths c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n upload_composer_path c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n prompt_for_path c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n composer-attachment/progress c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n on_retire c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n prompt_denied c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n file_intake_available c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -n projection.refusal c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n fileUploads/upload c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates rust/apps
+
+# 2026-11-29T10:01Z — exact candidate excerpts used for line-numbered evidence
+python3 - <<'PY'
+# git show c9ff5b7565c004d124b2c523119c712b01256938:<path> for:
+# rust/apps/dsh-gpui/src/main.rs ranges 1443-1507, 1500-1575, 1740-1770, 1790-1845,
+# 5148-5162, 6630-6665, 7318-7378, 12195-12245, 12380-12475, 12915-13055,
+# 13130-13499, 13550-13675, 19060-19090, 19750-19766, 20285-20302;
+# rust/crates/client/ui-attachment/src/units/u146a/view.rs ranges 35-122, 313-336, 695-716, 1390-1465;
+# rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs ranges 230-250, 320-380;
+# rust/crates/client/file-upload/src/units/u167a/client.rs range 147-205.
+PY
+
+# 2026-11-29T10:01Z — oracle excerpts (read-only, oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+python3 - <<'PY'
+# extracted line-numbered oracle snippets from packages/client/ui-conversation/src/client/apply.ts,
+# packages/client/ui-conversation/src/client/service.ts,
+# packages/client/ui-conversation/src/client/skeleton/InputBar.tsx,
+# packages/client/ui-attachment/src/client/ComposerAttachments.tsx,
+# packages/client/ui-primitives/src/ImageLightbox.tsx
+PY
+
+# 2026-11-29T10:01Z — mechanical staleness check against fleet51 exact blobs
+cd /Users/devin/repos/deepseek-harness-gpui
+git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/client/file-upload rust/crates/client/ui-conversation rust/crates/client/ui-attachment rust/apps/dsh/src/desktop_remote.rs rust/apps/web/src/backend.rs rust/crates/client/ui-commands
+# Result: three GPUI/attachment/input files byte-identical; broader numstat only desktop_remote.rs +4/-3 and backend.rs +314/-5 for session reading/message feedback owner enforcement.
+
+# 2026-11-29T10:03:35Z — serialized runtime attempt using exact verified binary only
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips/run_runtime.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips/logs/runtime-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips/logs/runtime-driver.stderr.log
+# exit 3 at 2026-11-29T10:08Z: blocked-shared-runtime-lock-active after 300 seconds.
+# Lock never stolen; no lane process launched; screenshots none. Owners recorded in runtime-results.json.
+
+# 2026-11-29T10:10Z — assigned temp cleanup
+rm -rf /tmp/dsh52-attachment-picker-runtime
+
+# 2026-11-29T10:12Z — remove Python bytecode cache accidentally produced by py_compile; not evidence
+rm -rf /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips/__pycache__

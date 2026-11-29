@@ -1,0 +1,10 @@
+parent_repo_cat_file_type:
+commit
+parent_repo_commit_header:
+c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29 01:55:39 -0800
+Reuse shared Agent presets cards in the browser
+manifest_source_worktree_head:
+c9ff5b7565c004d124b2c523119c712b01256938
+verified_at:
+2026-11-29T10:09:48Z

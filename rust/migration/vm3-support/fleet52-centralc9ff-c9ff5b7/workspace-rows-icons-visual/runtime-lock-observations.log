@@ -1,0 +1,8 @@
+Initial runtime serialization probe started at 2026-11-29T10:03:08Z. The lock was continuously occupied; observed owners included:
+2026-11-29T10:03:08Z lane=composer-icons-geometry-residual pid=36343 acquired=2026-11-29T10:02:58.401642Z
+2026-11-29T10:03:39Z lane=runtime-smoke-version-preview pid=27685 acquired=2026-11-29T10:03:36.463585Z
+2026-11-29T10:04:09Z lane=sync-session-multiclient-residual pid=20994 acquired=2026-11-29T10:03:52Z
+2026-11-29T10:04:39Z lane=memory-payload-node-attribution pid=34099 acquired=2026-11-29T10:04:17Z
+2026-11-29T10:06:44Z lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z
+2026-11-29T10:09:28Z lane=stop-click-cancel-residual pid=90636 acquired=2026-11-29T10:09:28.987786Z
+The first 8-minute polling shell was replaced at 2026-11-29T10:10:04Z with a longer serialized poll; see logs/runtime-orchestrator.log for subsequent exact owners. No lock was stolen or removed while owned by another lane.

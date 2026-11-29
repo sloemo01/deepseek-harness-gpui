@@ -1,0 +1,102 @@
+43: /**
+44:  * Map a settled background process onto the generic job-outcome vocabulary:
+45:  * `killed` stays `killed` (detail: the signal when one is known), everything
+46:  * else is `completed` with the exit code as detail. A nonzero command exit is
+47:  * reported, not failed, exactly like the foreground rendering. Sandbox facts
+48:  * join the detail, since a job's terminal reason is the one line every
+49:  * reader — the model's status line, the roster row — shows.
+50:  * @param proc - the settled process handle.
+51:  * @param escalationModes - escalation targets advertised by this composition.
+52:  * @returns the outcome for the `ctx.jobs` registration.
+53:  */
+54: export function processOutcome(proc: ShellProcess, escalationModes: readonly SandboxMode[] = []): JobOutcome {
+55:   // TODO(background-infrastructure-outcome): widen ShellProcess with an explicit
+56:   // infrastructure-failure outcome, then map it to job `failed`. Restricted
+57:   // runner failures expose sandbox.runnerFailed, but unconfined spawn failures
+58:   // still alias a signal-less kill; real nonzero command exits must remain
+59:   // `completed`.
+60:   const base: JobOutcome = proc.status === 'killed'
+61:     ? { status: 'killed', detail: proc.signal !== null ? `signal: ${proc.signal}` : 'killed before exit' }
+62:     : { status: 'completed', detail: `exit code: ${proc.exitCode ?? 0}`, exitCode: proc.exitCode ?? 0 }
+63:   const notes = sandboxNotes(proc.sandbox, escalationModes)
+64:   return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
+65: }
+66: 
+67: /**
+68:  * The process's non-consuming stream readers as registry pull sources. They
+69:  * bind lazily because the process is spawned inside the starter, after the
+70:  * registry admitted the job; a read before the spawn yields nothing, and the
+71:  * pump keeps the model's consuming cursor untouched. A rejected spawn's
+72:  * stderr reader carries the provider's `subprocess failed before reporting an
+73:  * outcome: …` note.
+74:  * @param proc - the started process's observed streams, once the starter has spawned it.
+75:  * @returns one source per stream, stdout first.
+76:  */
+77: export function processSources(proc: () => Pick<ShellProcess, 'observed'> | undefined): JobOutputSource[] {
+78:   const source = (channel: 'stdout' | 'stderr'): JobOutputSource => ({
+79:     channel,
+80:     read: (fromByte) => {
+81:       const live = proc()
+82:       return live === undefined ? { text: '', nextOffset: fromByte, lossy: false } : live.observed[channel].readFrom(fromByte)
+83:     },
+84:   })
+85:   return [source('stdout'), source('stderr')]
+86: }
+87: 
+88: /**
+89:  * The ring chunks of one consuming registry read as the shell tools render a
+90:  * process read: stdout chunks in order, then every stderr chunk in one
+91:  * `[stderr]` section, so the output a foreground call hands over when it
+92:  * stops waiting reads exactly like the `job_output` reads that follow it.
+93:  * @param chunks - the chunks since the model cursor, in offset order.
+94:  * @returns the delta text, possibly empty.
+95:  */
+96: export function ringDelta(chunks: readonly JobChunk[]): string {
+97:   const out = chunks.filter(chunk => chunk.channel !== 'stderr').map(chunk => chunk.text).join('')
+98:   const err = chunks.filter(chunk => chunk.channel === 'stderr').map(chunk => chunk.text).join('')
+99:   const separator = out.length > 0 && !out.endsWith('\n') ? '\n' : ''
+100:   return out + (err.length > 0 ? `${separator}[stderr]\n${err}` : '')
+101: }
+102: 
+103: /**
+104:  * Adapt asynchronous shell preparation after job admission without exposing a partial process.
+105:  * @param start - starts the process with job-owned cancellation.
+106:  * @param outcome - projects the settled process into the job outcome.
+107:  * @returns synchronous job hooks whose completion includes preparation and process settlement,
+108:  *   and the original error of a failed preparation for a caller that reports it.
+109:  */
+110: export function processJob(
+111:   start: (signal: AbortSignal) => Promise<ShellProcess>,
+112:   outcome: (process: ShellProcess) => JobOutcome,
+113: ): ProcessJobHooks {
+114:   const controller = new AbortController()
+115:   let process: ShellProcess | undefined
+116:   let failure: { error: unknown } | undefined
+117:   const done: Promise<JobOutcome> = (async () => {
+118:     try {
+119:       process = await start(controller.signal)
+120:       try {
+121:         if (controller.signal.aborted) process.kill()
+122:       } finally {
+123:         await process.done
+124:       }
+125:       return outcome(process)
+126:     } catch (error: unknown) {
+127:       const killed = controller.signal.aborted && process === undefined
+128:       if (!killed) failure = { error }
+129:       return {
+130:         status: killed ? 'killed' : 'failed',
+131:         detail: error instanceof Error ? error.message : String(error),
+132:       }
+133:     }
+134:   })()
+135:   return {
+136:     cancel: (reason) => {
+137:       if (controller.signal.aborted) return
+138:       controller.abort(reason)
+139:       process?.kill()
+140:     },
+141:     done,
+142:     failure: () => failure,
+143:   }
+144: }

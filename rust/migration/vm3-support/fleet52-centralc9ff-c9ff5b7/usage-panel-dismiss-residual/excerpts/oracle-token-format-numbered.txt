@@ -1,0 +1,98 @@
+     1	import type { ChatViewSlotProps } from '../contract/slots.ts'
+     2	
+     3	/**
+     4	 * Compact token count: 517 / 12.2K / 517K / 1.2M.
+     5	 * @param value - non-negative token count.
+     6	 * @param t - Chat locale seat.
+     7	 * @returns locale-owned compact display string.
+     8	 */
+     9	export function formatTokens(value: number, t: ChatViewSlotProps['t']): string {
+    10	  const scaled = (candidate: number): string =>
+    11	    candidate >= 100 ? String(Math.round(candidate)) : String(Math.round(candidate * 10) / 10)
+    12	  if (value < 1_000) return String(value)
+    13	  if (value < 1_000_000) return t('number.thousand', { value: scaled(value / 1_000) })
+    14	  return t('number.million', { value: scaled(value / 1_000_000) })
+    15	}
+    16	
+    17	/**
+    18	 * Exact integer token count with locale-owned digit grouping.
+    19	 * @param value - non-negative safe integer token count.
+    20	 * @param t - Chat locale seat.
+    21	 * @returns an unrounded display string.
+    22	 */
+    23	export function formatExactTokens(value: number, t: ChatViewSlotProps['t']): string {
+    24	  const digits = String(value)
+    25	  const groups: string[] = []
+    26	  for (let end = digits.length; end > 0; end -= 3) {
+    27	    groups.unshift(digits.slice(Math.max(0, end - 3), end))
+    28	  }
+    29	  return groups.join(t('number.groupSeparator'))
+    30	}
+    31	
+    32	/** Round a cache-read ratio to exact percentage units, with positive ties rounded up. */
+    33	function roundedPercentUnits(cacheReadTokens: number, denominator: number, decimalPlaces: 0 | 1): number {
+    34	  const unitsPerPercent = decimalPlaces === 0 ? 1 : 10
+    35	  const scale = unitsPerPercent * 100
+    36	  const doubledScale = scale * 2
+    37	  const denominatorQuotient = Math.floor(denominator / doubledScale)
+    38	  const denominatorRemainder = denominator % doubledScale
+    39	  let lower = 0
+    40	  let upper = scale
+    41	  while (lower < upper) {
+    42	    const candidate = Math.floor((lower + upper + 1) / 2)
+    43	    const factor = candidate * 2 - 1
+    44	    const threshold = factor * denominatorQuotient
+    45	      + Math.ceil(factor * denominatorRemainder / doubledScale)
+    46	    if (cacheReadTokens >= threshold) lower = candidate
+    47	    else upper = candidate - 1
+    48	  }
+    49	  return lower
+    50	}
+    51	
+    52	function displayPercentUnits(units: number, decimalPlaces: 0 | 1): string {
+    53	  if (decimalPlaces === 0) return String(units)
+    54	  const whole = Math.floor(units / 10)
+    55	  const tenths = units % 10
+    56	  return tenths === 0 ? String(whole) : `${whole}.${tenths}`
+    57	}
+    58	
+    59	/**
+    60	 * Display-ready cache-hit share without rounding a partial hit to 100%.
+    61	 * @param cacheReadTokens - exact prompt tokens served from cache.
+    62	 * @param promptTokens - exact aggregate prompt tokens.
+    63	 * @param decimalPlaces - ordinary-ratio precision; partial hits that would
+    64	 * round to 100 automatically use enough additional precision to stay honest.
+    65	 * @returns percentage text, or null when there was no prompt input.
+    66	 */
+    67	export function formatCacheHitPercent(
+    68	  cacheReadTokens: number,
+    69	  promptTokens: number,
+    70	  decimalPlaces: 0 | 1 = 0,
+    71	): string | null {
+    72	  if (promptTokens === 0) return null
+    73	  const missedInputTokens = promptTokens - cacheReadTokens
+    74	  if (missedInputTokens === 0) return '100'
+    75	
+    76	  const roundedUnits = roundedPercentUnits(cacheReadTokens, promptTokens, decimalPlaces)
+    77	  const fullHitUnits = decimalPlaces === 0 ? 100 : 1_000
+    78	  if (roundedUnits < fullHitUnits) return displayPercentUnits(roundedUnits, decimalPlaces)
+    79	
+    80	  let distinguishingPlaces = 1
+    81	  let scaledDoubleGap = missedInputTokens * 200
+    82	  const denominatorTens = Math.floor(promptTokens / 10)
+    83	  while (scaledDoubleGap <= denominatorTens) {
+    84	    scaledDoubleGap *= 10
+    85	    distinguishingPlaces += 1
+    86	  }
+    87	  const denominatorOnes = promptTokens % 10
+    88	  let roundedLoss = 5
+    89	  for (let loss = 1; loss < 5; loss += 1) {
+    90	    const factor = loss * 2 + 1
+    91	    const threshold = factor * denominatorTens + Math.floor(factor * denominatorOnes / 10)
+    92	    if (scaledDoubleGap <= threshold) {
+    93	      roundedLoss = loss
+    94	      break
+    95	    }
+    96	  }
+    97	  return `99.${'9'.repeat(distinguishingPlaces - 1)}${10 - roundedLoss}`
+    98	}

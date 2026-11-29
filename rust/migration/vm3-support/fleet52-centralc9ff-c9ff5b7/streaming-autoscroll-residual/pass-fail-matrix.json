@@ -1,0 +1,195 @@
+{
+  "artifacts": {
+    "binary_verification": "binary-verification.txt",
+    "candidate_excerpts": [
+      "rust-transcript-exacts.txt",
+      "rust-markdown-view-exacts.txt",
+      "rust-reasoning-model-exacts.txt",
+      "rust-main-scroll-exacts.txt",
+      "rust-unintegrated-view-exacts.txt",
+      "rust-streaming-renderer-definition.txt",
+      "gpui-list-semantics.txt"
+    ],
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "manifest": "build-manifest.snapshot.json",
+    "matrix": "pass-fail-matrix.json",
+    "oracle_excerpts": [
+      "oracle-use-chat-scroll.txt",
+      "oracle-use-chat-reading.txt",
+      "oracle-use-scroll-follow.txt",
+      "oracle-chatview-back-bottom.txt",
+      "oracle-assistant-reasoning-streaming.txt",
+      "oracle-reasoning-row.txt",
+      "oracle-markdown-streaming-renderer.txt",
+      "oracle-scroll-e2e.txt"
+    ],
+    "result": "result.json",
+    "snippet_compare": "fleet45-relevant-snippet-compare.json",
+    "static_checks": "static-checks.log"
+  },
+  "binary_verification": {
+    "dsh_gpui_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "matches_manifest": true,
+    "verified_at": "2026-11-29T10:04:31Z"
+  },
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "classification_summary": {
+    "SA-1": "residual",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual"
+  },
+  "constraints": {
+    "artifact_total_size": "144K",
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "commit_push_pr": false,
+    "files_over_1M": 0,
+    "product_source_edited": false,
+    "runtime_lock_stolen": false,
+    "runtime_process_launched": false,
+    "secret_written_to_artifacts": false,
+    "temporary_runtime_state_created": false
+  },
+  "defect_count": 6,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:92-96",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:555-560",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1629",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:108-124"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-1",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72"
+      ],
+      "reproduction": "Start a turn whose assistant emits reasoning while row.status is running. The browser projection creates Row::Reasoning without status; the production adapter hard-codes running=false; the summary uses settled first-line chrome instead of the running latest-completed-paragraph/shimmer behavior.",
+      "severity": "major",
+      "title": "streaming reasoning running state is dropped"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:87-91",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:549-553",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1918-1927",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-411",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1221-1265"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-2",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-90,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:63-90,189-217"
+      ],
+      "reproduction": "Stream Markdown text. Row::Assistant carries streaming=true, but render_row_impl discards it and reparses the complete source through markdown_document; no production consumer uses StreamingMarkdownRenderer, so incremental frozen-block cache and streaming chrome differ from oracle.",
+      "severity": "major",
+      "title": "assistant streaming state is ignored in production rendering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19967-19975",
+        "rust/apps/dsh-gpui/src/main.rs:6380",
+        "gpui-0.2.2/src/elements/list.rs:241-255,539-550"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-3",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:100-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726"
+      ],
+      "reproduction": "Scroll up during streaming, then wait for a reasoning-to-text transition, tool/result row, or running-status row. The shell calls ListState::reset; gpui clears logical_scroll_top to None, which bottom-aligned lists interpret as bottom pinned.",
+      "severity": "major",
+      "title": "row-count reset destroys released reader anchor and re-pins bottom"
+    },
+    {
+      "candidate_refs": [
+        "gpui-0.2.2/src/elements/list.rs:502-520",
+        "rust/apps/dsh-gpui/src/main.rs:19998-20007"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-5",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:63-67"
+      ],
+      "reproduction": "From exact bottom, scroll upward by less than or equal to the oracle tolerance (25 px including the +1 conversion) but not exactly zero. Oracle remains followingTail; gpui writes Some(ListOffset) because new_scroll_top != scroll_max, permanently releasing bottom ownership.",
+      "severity": "major",
+      "title": "pin release lacks oracle 25 px tolerance"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19998-20007",
+        "rust/apps/dsh-gpui/src/main.rs:20247-20278"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-6",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ],
+      "reproduction": "Scroll beyond the oracle release threshold while the final row remains partly visible. Tail ownership is released in gpui, but visible_range.end still equals count, so transcript_scrolled_up stays false and no affordance appears; oracle shows it for every !followingTail.",
+      "severity": "major",
+      "title": "Back-to-bottom visibility underreports release"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20263-20270",
+        "gpui-0.2.2/src/elements/list.rs:359-389"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-7",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:83-88",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1958-1989"
+      ],
+      "reproduction": "Click the affordance during streaming, then allow the same row to grow. The click calls scroll_to_reveal_item, which always stores Some(offset), then hides the button; it never restores gpui\u2019s bottom-pin sentinel None, so continued growth can strand the reader again.",
+      "severity": "major",
+      "title": "Back-to-bottom click does not restore bottom-owned following"
+    }
+  ],
+  "generated_at": "2026-11-29T10:04:31.318289Z",
+  "lane": "streaming-autoscroll-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary_hashes_match_manifest": true,
+    "launch_at": "",
+    "lock_owner": "lane=memory-payload-node-attribution\npid=34099\nacquired=2026-11-29T10:04:17Z",
+    "lock_present": true,
+    "screenshot_times": [],
+    "screenshots": [],
+    "status": "not-launched-static-decisive-lock-contended"
+  },
+  "stale_or_changed_notes": [
+    "rust/apps/dsh-gpui/src/main.rs and ui-chat files differ from fleet45 at file level, but every decisive operation snippet for SA-1/2/3/5/6/7 is byte-identical after mechanical extraction; see fleet45-relevant-snippet-compare.json.",
+    "The richer ChatReading/ScrollFollow/render_chat and StreamingMarkdownRenderer code present in the tree remains unintegrated in the production shell at exact candidate c9ff5b75."
+  ],
+  "static_passes": [
+    {
+      "id": "SA-4",
+      "status": "fixed-presence-only",
+      "summary": "A circular chevron Back-to-bottom control exists in the production shell at main.rs:20247-20278, but SA-6/SA-7 mean its state semantics are not oracle parity."
+    },
+    {
+      "id": "P1",
+      "status": "pass-negative-space",
+      "summary": "Exact production-shell grep finds no integration of the richer ChatReading/ScrollFollow/render_chat architecture; main.rs still uses transcript_scrolled_up plus raw gpui ListState."
+    }
+  ],
+  "status": "fail"
+}

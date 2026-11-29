@@ -1,0 +1,35 @@
+derive refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:90:pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:882:        let decision = derive_workspace_picker(&pending);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:892:        let decision = derive_workspace_picker(&one);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:902:        assert!(derive_workspace_picker(&empty).menu_is_empty);
+set_add_busy refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+folder error refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u163a/view.rs:765:pub fn workspace_folder_error(
+render hero row refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/hero.rs:162:pub fn render_hero_workspace_row(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/mod.rs:24:    render_hero_workspace_row, render_workspace_chip,
+workspaceDisplayTitle-ish
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:22234:            title: "default-workspace".to_owned(),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/mod.rs:32:    split_visible_views, view_action_entries, visible_view_limit, workspace_display_title,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/session.rs:419:pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/session.rs:421:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/session.rs:501:    Some(workspace_display_title(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/session.rs:611:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:15:pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:19:pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:215:        .map(|stored| workspace_display_title(&stored, localized_default))
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:928:            workspace_display_title(DEFAULT_WORKSPACE_DIRECTORY, "Default workspace"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/states.rs:932:            workspace_display_title("typed", "Default workspace"),
+
+replace_choices refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u163a/view.rs:612:    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+
+workspace picker mouse-down-out refs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14940:                    .on_mouse_down_out(move |_, window, cx| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:15808:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16498:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16757:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+
+workspace display title in gpui main

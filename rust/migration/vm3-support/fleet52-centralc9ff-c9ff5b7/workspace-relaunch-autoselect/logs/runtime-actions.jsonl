@@ -1,0 +1,40 @@
+{"action": "binary_verification", "actual": {"dsh": {"expected": {"mtime": "2026-11-29T09:59:45.547286+00:00", "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40", "size": 58411904}, "matches": true, "mtime_epoch": 1795946385.5472858, "path": "/Users/devin/dsh-fleet52-runtime/dsh", "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40", "size": 58411904}, "dsh-gpui": {"expected": {"mtime": "2026-11-29T09:59:45.675407+00:00", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "size": 59335840}, "matches": true, "mtime_epoch": 1795946385.6754072, "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "size": 59335840}}, "expected": {"mtime": "2026-11-29T09:59:45.675407+00:00", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "size": 59335840}, "utc": "2026-11-29T10:17:32.739243Z", "verified": true}
+{"action": "runtime_lock_wait", "owner": "lane=double-escape-cancel-residual; pid=75286; acquired=2026-11-29T10:17:24.472662Z; ", "utc": "2026-11-29T10:17:32.739894Z"}
+{"action": "runtime_lock_wait", "owner": "lane=double-escape-cancel-residual; pid=75286; acquired=2026-11-29T10:17:24.472662Z; ", "utc": "2026-11-29T10:17:42.741513Z"}
+{"action": "runtime_lock_wait", "owner": "lane=double-escape-cancel-residual; pid=75286; acquired=2026-11-29T10:17:24.472662Z; ", "utc": "2026-11-29T10:17:52.741771Z"}
+{"action": "runtime_lock_wait", "owner": "lane=double-escape-cancel-residual; pid=75286; acquired=2026-11-29T10:17:24.472662Z; ", "utc": "2026-11-29T10:18:02.743893Z"}
+{"action": "runtime_lock_acquired", "pid": 77047, "utc": "2026-11-29T10:18:09.791117Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "cwd": "/tmp/dsh52-workspace-relaunch-autoselect-runtime/workspace", "pid": 78729, "round": "round1", "utc": "2026-11-29T10:18:09.797348Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "round": "round1", "utc": "2026-11-29T10:18:10.018951Z"}
+{"action": "screenshot", "bytes": 78142, "captured_at": "2026-11-29T10:18:10.303391Z", "file": "screenshots/01-round1-ready.png", "raw": "1424|78729|dsh-gpui|160|190|1280|820", "sha256": "46f1e12eb6b32cafc6e3d4e80e556e86f8d816af300ead965b9c237893d35661", "utc": "2026-11-29T10:18:10.303490Z", "window_id": "1424"}
+{"action": "gui_command", "args": ["activate", "78729"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:10.404965Z"}
+{"action": "gui_command", "args": ["metrics", "78729"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:10.565962Z"}
+{"action": "window_metrics", "h": 820, "round": "round1", "utc": "2026-11-29T10:18:10.566109Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui_command", "args": ["click", "633", "632"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:10.698629Z"}
+{"action": "gui_command", "args": ["click", "633", "632"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:11.096887Z"}
+{"action": "gui_command", "args": ["type", "fleet52 relaunch hydration probe alpha"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:11.456555Z"}
+{"action": "screenshot", "bytes": 78142, "captured_at": "2026-11-29T10:18:12.334205Z", "file": "screenshots/02-round1-after-paste.png", "raw": "1424|78729|dsh-gpui|160|190|1280|820", "sha256": "46f1e12eb6b32cafc6e3d4e80e556e86f8d816af300ead965b9c237893d35661", "utc": "2026-11-29T10:18:12.334333Z", "window_id": "1424"}
+{"action": "gui_command", "args": ["key", "36"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:12.427296Z"}
+{"action": "submit_key", "round": "round1", "utc": "2026-11-29T10:18:12.427452Z"}
+{"action": "screenshot", "bytes": 80628, "captured_at": "2026-11-29T10:18:17.703070Z", "file": "screenshots/03-round1-after-submit.png", "raw": "1424|78729|dsh-gpui|160|190|1280|820", "sha256": "82b9b64cf32c763b7ab4958289957bbdab6baad490bc772b5cc6553b82fb61ac", "utc": "2026-11-29T10:18:17.703176Z", "window_id": "1424"}
+{"action": "gui_command", "args": ["activate", "78729"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:17.817705Z"}
+{"action": "gui_command", "args": ["key", "12", "command down"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:17.911850Z"}
+{"action": "quit_requested", "pid": 78729, "round": "round1", "utc": "2026-11-29T10:18:17.912033Z"}
+{"action": "process_finished", "exit": 0, "round": "round1", "utc": "2026-11-29T10:18:18.118538Z"}
+{"action": "seed_oracle_selection", "format": "oracle client-local-storage dsh.sessions.current", "overwrote": false, "path": "/tmp/dsh52-workspace-relaunch-autoselect-runtime/instance/client-local-storage.json", "seeded": true, "target_session_id": "session-710bac03-d35e-4312-a8df-45a7ef90228f", "utc": "2026-11-29T10:18:18.124322Z", "written_at": "2026-11-29T10:18:18.124274Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "cwd": "/tmp/dsh52-workspace-relaunch-autoselect-runtime/workspace", "pid": 79113, "round": "round2", "utc": "2026-11-29T10:18:18.124611Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "round": "round2", "utc": "2026-11-29T10:18:18.339860Z"}
+{"action": "screenshot", "bytes": 76605, "captured_at": "2026-11-29T10:18:18.625465Z", "file": "screenshots/04-round2-at-backend-ready.png", "raw": "1430|79113|dsh-gpui|160|190|1280|820", "sha256": "77c0acaae41300b124ce44c74b949d93cc79b25eafec713564cd997b072dfcc7", "utc": "2026-11-29T10:18:18.625605Z", "window_id": "1430"}
+{"action": "screenshot", "bytes": 76605, "captured_at": "2026-11-29T10:18:20.112199Z", "file": "screenshots/05-round2-hydrated-early.png", "raw": "1430|79113|dsh-gpui|160|190|1280|820", "sha256": "77c0acaae41300b124ce44c74b949d93cc79b25eafec713564cd997b072dfcc7", "utc": "2026-11-29T10:18:20.112323Z", "window_id": "1430"}
+{"action": "screenshot", "bytes": 76605, "captured_at": "2026-11-29T10:18:27.386834Z", "file": "screenshots/06-round2-hydrated-settled.png", "raw": "1430|79113|dsh-gpui|160|190|1280|820", "sha256": "77c0acaae41300b124ce44c74b949d93cc79b25eafec713564cd997b072dfcc7", "utc": "2026-11-29T10:18:27.386984Z", "window_id": "1430"}
+{"action": "gui_command", "args": ["activate", "79113"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:27.502656Z"}
+{"action": "gui_command", "args": ["metrics", "79113"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:27.677973Z"}
+{"action": "gui_command", "args": ["click", "285", "566"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:27.817043Z"}
+{"action": "manual_session_row_click", "utc": "2026-11-29T10:18:27.817193Z", "x": 285, "y": 566}
+{"action": "screenshot", "bytes": 76605, "captured_at": "2026-11-29T10:18:30.592818Z", "file": "screenshots/07-round2-after-manual-session-click.png", "raw": "1430|79113|dsh-gpui|160|190|1280|820", "sha256": "77c0acaae41300b124ce44c74b949d93cc79b25eafec713564cd997b072dfcc7", "utc": "2026-11-29T10:18:30.592932Z", "window_id": "1430"}
+{"action": "gui_command", "args": ["activate", "79113"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:30.703484Z"}
+{"action": "gui_command", "args": ["key", "12", "command down"], "exit": 0, "stderr": "", "utc": "2026-11-29T10:18:30.795731Z"}
+{"action": "quit_requested", "pid": 79113, "round": "round2", "utc": "2026-11-29T10:18:30.795890Z"}
+{"action": "process_finished", "exit": 0, "round": "round2", "utc": "2026-11-29T10:18:31.001250Z"}
+{"action": "finish", "runtime_state_removed": true, "status": "runtime-complete", "utc": "2026-11-29T10:18:31.359444Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:18:31.359607Z"}

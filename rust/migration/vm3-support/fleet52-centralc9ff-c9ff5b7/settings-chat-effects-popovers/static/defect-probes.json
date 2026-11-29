@@ -1,0 +1,18 @@
+{
+ "generated_at": "2026-11-29T10:02:01Z",
+ "candidate": "c9ff5b7565c004d124b2c523119c712b01256938",
+ "probes": {
+  "presentation_policy_not_referenced_by_shell": true,
+  "transcript_user_fixed_14": true,
+  "primitive_markdown_no_theme_font_sizes": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "compact_false_count": 2,
+  "permission_error_appended": true
+ },
+ "permission_error_appended_correction": "the inherited whitespace-sensitive source-pattern probe was false, but exact immutable lines rust/apps/dsh-gpui/src/main.rs:18028-18063 directly show display.child(permission_picker) followed by a separate error div child; see excerpts/rust-main-general-settings-composition.txt",
+ "corrected_at": "2026-11-29T10:10:49Z"
+}

@@ -1,0 +1,14 @@
+{
+  "apng": {
+    "acTL": [
+      60,
+      0
+    ],
+    "frames": 60
+  },
+  "byte_identical": true,
+  "bytes": 21631,
+  "candidate_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "generated_at": "2026-11-29T10:21:42.539926Z",
+  "oracle_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3"
+}

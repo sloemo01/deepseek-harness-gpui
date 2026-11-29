@@ -1,0 +1,70 @@
+# Commands and acquisition observations for fleet52 lane sync-terminal-settings-residual
+# Candidate: c9ff5b7565c004d124b2c523119c712b01256938
+# All Rust source inspection used the exact git object; the parent checkout was not switched.
+
+## Identity/oracle
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t 94dca89161d346718661593dcac0d0b06be36273
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+# output: commit, commit, 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+## Freshness, checked before deciding not to launch
+ls -la "/tmp/dshcentralrel-target/release/dsh" "/tmp/dshcentralrel-target/release/dsh-gpui"
+shasum -a 256 "/tmp/dshcentralrel-target/release/dsh" "/tmp/dshcentralrel-target/release/dsh-gpui"
+stat -f '%N %m %Sm %z' "/tmp/dshcentralrel-target/release/dsh" "/tmp/dshcentralrel-target/release/dsh-gpui"
+# sha256 outputs matched build-manifest.json exactly:
+# dsh      696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40
+# dsh-gpui a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746
+
+## Serialized runtime lock attempts; no lock was stolen and no process was launched
+# 2026-11-29T10:03:52Z observation: owner lane=sync-session-multiclient-residual pid=20994 acquired=2026-11-29T10:03:52Z
+# 2026-11-29T10:06:24Z observation: owner lane=stop-click-cancel-residual (concurrent rewrite; pid file unreadable)
+# 2026-11-29T10:07:54Z command:
+mkdir /tmp/dsh52-runtime-lock
+# result: mkdir failed because the directory existed; owner file: lane=memory-base-light;pid=61369;acquired=2026-11-29T10:06:44Z
+# 2026-11-29T10:09:18Z command repeated with same owner/result.
+
+## Exact-source mechanical drift checks
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/apps/dsh-gpui/src/model_picker.rs rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller/src/units/u004b rust/crates/api/terminal-controller/src/units/u004c rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/apps/web/src/backend.rs
+
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff -U0 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/web/src/backend.rs | grep '^@@'
+
+for p in rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/api/session-controller/src/units/u003/assistant_stream.rs rust/crates/api/terminal-controller/src/units/u004c/model.rs rust/crates/api/terminal-controller/src/units/u004c/reconnect.rs rust/crates/api/terminal-controller/src/units/u004b/terminal.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/apps/web/src/backend.rs; do git -C "/Users/devin/repos/deepseek-harness-gpui" rev-parse "c9ff5b7565c004d124b2c523119c712b01256938:$p"; done
+# object IDs and same/different comparison are preserved in source-object-hashes.json.
+
+## Exact-source inspections used for excerpts (representative; complete excerpt ranges are named in each excerpt file)
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '620,980p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs | nl -ba | sed -n '1665,1815p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '660,850p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/session.rs | nl -ba | sed -n '1173,1385p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs | nl -ba | sed -n '1,270p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '3289,3398p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '6990,7075p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '7240,7335p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/models_host.rs | nl -ba | sed -n '220,350p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba | sed -n '680,770p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs | nl -ba | sed -n '770,850p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs | nl -ba | sed -n '3380,3465p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs | nl -ba | sed -n '675,705p;2105,2135p'
+
+## Negative exact greps
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -F '(self.failed)' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/remote.rs
+# exit 1, no matches
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'failed\.clone\(\)|failed\)\(' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/remote.rs
+# exit 1, no matches
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'waterfall|RemoteEventDownlink|events/result|parse_remote_event_downlink' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src
+# exit 1, no matches
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'assistantRevision|revision !=|revision !==|skipped revision|assistant_stream.*revision' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003
+# exit 1, no matches
+
+## Oracle reads (read-only)
+# packages/api/gateway/src/client/remote-stream.ts lines 34-160
+# packages/api/gateway/src/client/journal-stream.ts lines 77-90,166-241,243-344
+# packages/api/session-controller/src/client/transport.ts lines 199-284
+# packages/api/gateway/src/client/remote-events.ts lines 130-228
+# packages/api/terminal-controller/src/client/model.ts lines 304-343
+# packages/api/terminal-controller/src/terminal.ts lines 93-121
+# packages/client/ui-model-selection/src/client/service.ts lines 46-59
+# packages/client/ui-model-selection/src/client/catalog.ts lines 47-106
+# packages/client/ui-model-selection/src/client/directory.ts lines 92-143
+# packages/llm/llm/src/index.ts lines 901-921

@@ -1,0 +1,146 @@
+fleet45 94dca891 exact excerpt (for change classification; stale baseline evidence only)
+ 19738	            let latest_completed_turn_start = turn_statuses
+ 19739	                .iter()
+ 19740	                .filter_map(|turn| turn.process_seq.or(turn.start_seq))
+ 19741	                .max()
+ 19742	                .map(|start| start.saturating_mul(1024).saturating_sub(1));
+ 19743	            for turn in &turn_statuses {
+ 19744	                if let Some(start) = turn.start_seq {
+ 19745	                    let control = turn.process_seq.unwrap_or(start);
+ 19746	                    turn_ranges.push((
+ 19747	                        start.saturating_mul(1024),
+ 19748	                        turn.seq.saturating_mul(1024),
+ 19749	                        control.saturating_mul(1024).saturating_sub(1),
+ 19750	                    ));
+ 19751	                }
+ 19752	            }
+ 19753	            let browser_rows = browser_rows_tail_within(
+ 19754	                &snapshot,
+ 19755	                chat_language,
+ 19756	                self.transcript_limits.max_item_bytes,
+ 19757	                self.transcript_limits.max_items,
+ 19758	                self.transcript_limits.max_bytes,
+ 19759	            );
+ 19760	            let mut base_rows = browser_rows;
+ 19761	            base_rows.extend(terminal_rows);
+ 19762	            base_rows.sort_by_key(Row::seq);
+ 19763	            if !turn_ranges.is_empty() {
+ 19764	                let session_prefix = compaction_session
+ 19765	                    .as_ref()
+ 19766	                    .map(|session| session.as_str().to_owned())
+ 19767	                    .unwrap_or_else(|| "offline".to_owned());
+ 19768	                let open_rows = self.process_open_rows.borrow();
+ 19769	                base_rows.retain(|row| {
+ 19770	                    let process = matches!(
+ 19771	                        row,
+ 19772	                        Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }
+ 19773	                    );
+ 19774	                    if !process {
+ 19775	                        return true;
+ 19776	                    }
+ 19777	                    let seq = row.seq();
+ 19778	                    turn_ranges.iter().all(|(start, end, control)| {
+ 19779	                        if seq < *start || seq >= *end {
+ 19780	                            return true;
+ 19781	                        }
+ 19782	                        {
+ 19783	                            let key = format!("{session_prefix}:turn:{control}");
+ 19784	                            let manually_toggled = open_rows.contains(&key);
+ 19785	                            let default_open = latest_completed_turn_start == Some(*control);
+ 19786	                            if manually_toggled {
+ 19787	                                !default_open
+ 19788	                            } else {
+ 19789	                                default_open
+ 19790	                            }
+ 19791	                        }
+ 19792	                    })
+ 19793	                });
+ 20039	                        let manually_toggled = shell_entity
+ 20040	                            .read(cx)
+ 20041	                            .process_open_rows
+ 20042	                            .borrow()
+ 20043	                            .contains(&key);
+ 20044	                        let default_open = matches!(&transcript_rows[index], Row::TurnStatus { seq, .. } if latest_completed_turn_start == Some(*seq));
+ 20045	                        let open = if matches!(&transcript_rows[index], Row::TurnStatus { .. }) {
+ 20046	                            if manually_toggled {
+ 20047	                                !default_open
+ 20048	                            } else {
+ 20049	                                default_open
+ 20050	                            }
+ 20051	                        } else {
+ 20052	                            manually_toggled
+ 20053	                        };
+
+candidate c9ff5b75 exact excerpt
+ 19776	            let width = conv::chat_content_width(column);
+ 19777	            let mut terminal_rows =
+ 19778	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19779	            for row in &mut terminal_rows {
+ 19780	                if let Row::TurnStatus { seq, .. } = row {
+ 19781	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19782	                }
+ 19783	            }
+ 19784	            let browser_rows = browser_rows_tail_within(
+ 19785	                &snapshot,
+ 19786	                chat_language,
+ 19787	                self.transcript_limits.max_item_bytes,
+ 19788	                self.transcript_limits.max_items,
+ 19789	                self.transcript_limits.max_bytes,
+ 19790	            );
+ 19791	            let mut base_rows = browser_rows;
+ 19792	            base_rows.extend(terminal_rows);
+ 19793	            base_rows.sort_by_key(Row::seq);
+ 19794	            if !turn_statuses.is_empty() {
+ 19795	                let session = compaction_session
+ 19796	                    .as_ref()
+ 19797	                    .map_or("offline", |session| session.as_str());
+ 19798	                base_rows = completed_process_rows(
+ 19799	                    base_rows,
+ 19800	                    &turn_statuses,
+ 19801	                    session,
+ 19802	                    &self.process_open_rows.borrow(),
+ 19803	                    chat_locale,
+ 19804	                );
+ 19805	            }
+ 19806	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19807	            if live_open_state == Some(api::OpenState::Loading)
+ 19808	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19809	            {
+ 19810	                transcript_rows.insert(
+ 19811	                    0,
+ 19812	                    Row::Notice {
+ 19813	                        seq: 0,
+ 19814	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19815	                    },
+ 19816	                );
+ 19817	            }
+ 19818	            if session_running || running_turn_start_ms.is_some() {
+ 19819	                transcript_rows.push(Row::RunningStatus {
+ 19820	                    start_time_ms: running_turn_start_ms,
+ 19821	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19822	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19823	                });
+ 19824	            }
+ 20049	                    if let Some(identity) = process_key {
+ 20050	                        let key = format!("{transcript_session_key}:{identity}");
+ 20051	                        let open = shell_entity
+ 20052	                            .read(cx)
+ 20053	                            .process_open_rows
+ 20054	                            .borrow()
+ 20055	                            .contains(&key);
+ 20056	                        let entity = shell_entity.clone();
+ 20057	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20058	                            let _ = entity.update(cx, |this, cx| {
+ 20059	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20060	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20061	                                    rows.remove(index);
+ 20062	                                } else {
+ 20063	                                    rows.push_back(key.clone());
+ 20064	                                }
+ 20065	                                while rows.len() > 128 {
+ 20066	                                    rows.pop_front();
+ 20067	                                }
+ 20068	                                drop(rows);
+ 20069	                                cx.notify();
+ 20070	                            });
+ 20071	                        })

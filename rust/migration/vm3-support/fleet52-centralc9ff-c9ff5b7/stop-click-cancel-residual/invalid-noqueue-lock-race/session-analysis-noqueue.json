@@ -1,0 +1,22 @@
+{
+  "assistant_interrupted": false,
+  "collected_at": "2026-11-29T10:06:52.315101Z",
+  "collected_files": [],
+  "files": [
+    {
+      "bytes": 212,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-c532dc3c-c6e1-4262-91ba-bce4d42d49ed/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": null,
+  "primary_inserted": false,
+  "queue_insert_seq": null,
+  "queue_remove_seq": null,
+  "queued_inserted": false,
+  "queued_removed": false,
+  "queued_user_message": false,
+  "turn1_end_before_queue_insert": null,
+  "turn2_start": false,
+  "turn_end_reasons": [],
+  "turn_start": 0
+}

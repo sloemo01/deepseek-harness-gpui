@@ -1,0 +1,74 @@
+packages/client/ui-workspace/src/client/navigation.ts:440-512
+440:   private watchNavigation(): () => void {
+441:     let initial: 'waiting' | 'connecting' | 'done' = 'waiting'
+442:     const reconcile = (): void => {
+443:       if (this.lifetime.signal.aborted) return
+444:       if (this.clearArchivedCurrent()) return
+445:       if (initial !== 'waiting' || this.restorationNavigation?.aborted === true) return
+446:       const workspace = this.workspaces.list.getSnapshot()
+447:       const sessions = this.sessions.list.getSnapshot()
+448:       if (workspace.phase !== 'ready' || sessions.phase !== 'ready') return
+449:       if (this.mainReference !== undefined) {
+450:         initial = 'done'
+451:         return
+452:       }
+453:       initial = 'connecting'
+454:       void this.restoreSelection(workspace, sessions).then(
+455:         () => { initial = 'done' },
+456:         (reason: unknown) => {
+457:           if (this.lifetime.signal.aborted) return
+458:           initial = 'waiting'
+459:           console.warn('initial Session restoration failed:', reason)
+460:         },
+461:       )
+462:     }
+463: 
+464:     const disposeWorkspaces = this.workspaces.list.subscribe(reconcile)
+465:     const disposeSessions = this.sessions.list.subscribe(reconcile)
+466:     reconcile()
+467:     return () => {
+468:       this.lifetime.abort()
+469:       disposeSessions()
+470:       disposeWorkspaces()
+471:     }
+472:   }
+473: 
+474:   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
+475:     const saved = this.selection.getSnapshot()
+476:     if (saved.subagentAddress !== undefined) {
+477:       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
+478:       return
+479:     }
+480:     const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
+481:     const workspace = summary === undefined ? undefined
+482:       : workspaces.items.find(item => item.sessionIds.includes(summary.id))
+483:     if (summary !== undefined && (!summary.blank || workspace === undefined)) {
+484:       this.replaceMain(summary.id, this.lifetime.signal, 'preserve')
+485:       return
+486:     }
+487:     const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
+488:     this.restorationNavigation = navigation
+489:     let sessionId: SessionId | undefined
+490:     if (summary !== undefined && workspace !== undefined && summary.cwd === workspace.path
+491:       && !workspaces.archivedSessionIds.includes(summary.id)) {
+492:       sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
+493:     }
+494:     let target = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
+495:     if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
+496:       const prepared = await this.initializeDefaultWorkspace(navigation)
+497:       if (navigation.aborted) return
+498:       target = prepared?.workspaceId
+499:     }
+500:     if (sessionId === undefined && target !== undefined) sessionId = await this.connectWorkspace(target)
+501:     if (sessionId !== undefined && !navigation.aborted) {
+502:       this.replaceMain(sessionId, navigation, 'preserve')
+503:     }
+504:   }
+505: 
+506:   private async initializeDefaultWorkspace(signal: AbortSignal): Promise<WorkspaceView | undefined> {
+507:     try {
+508:       return await this.workspaces.initializeDefault(signal)
+509:     } catch (_error: unknown) {
+510:       if (!signal.aborted) this.notify({ kind: 'defaultWorkspaceFailed' })
+511:       return undefined
+512:     }

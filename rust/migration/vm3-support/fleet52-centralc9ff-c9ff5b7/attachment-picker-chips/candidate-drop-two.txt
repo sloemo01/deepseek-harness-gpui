@@ -1,0 +1,19 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20285-20302
+20285	                        .child({
+20286	                            let shell = cx.weak_entity();
+20287	                            div()
+20288	                                .size_full()
+20289	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20290	                                    style.bg(gpui::blue().opacity(0.08))
+20291	                                })
+20292	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20293	                                    let paths = paths.paths().to_vec();
+20294	                                    let _ = shell.update(cx, |this, cx| {
+20295	                                        this.intake_composer_paths(&paths, cx);
+20296	                                    });
+20297	                                })
+20298	                                .child(self.composer(false, column, &snapshot, window, cx))
+20299	                        }),
+20300	                )
+20301	                .into_any_element()
+20302	        };

@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-11-29T10:09:59Z",
+  "matrix": [
+    {
+      "surface": "commands/list route registration",
+      "result": "pass",
+      "classification": "still fixed as a route only",
+      "evidence": "rust_backend_commands_list.txt; desktop_remote inventory derives routes"
+    },
+    {
+      "surface": "commands/list first-party catalog content",
+      "result": "fail",
+      "classification": "new regression PIR-D6",
+      "evidence": "rust_backend_command_runtime_empty.txt; rust_command_runtime_constructor.txt; mechanical-grep.txt command_runtime_references; fleet45-to-c9-command-plane-diff-grep.txt"
+    },
+    {
+      "surface": "commands/execute route registration",
+      "result": "fail",
+      "classification": "new regression PIR-D6",
+      "evidence": "mechanical-grep.txt commands_execute_backend; rust_backend_contract_commands_gap.txt"
+    },
+    {
+      "surface": "JS ctx.commands.register capture and native mirror seam",
+      "result": "partial pass",
+      "classification": "PIR-D1 fixed in isolation, still failing end to end",
+      "evidence": "rust_node_worker_command_capture.txt; rust_js_bridge_activation_mirror.txt; rust_command_js_mirror.txt; rust_boot_command_mirror_mount.txt"
+    },
+    {
+      "surface": "installed-plugin commands visible/executable in production GPUI",
+      "result": "fail",
+      "classification": "changed residual PIR-D1",
+      "evidence": "rust_backend_command_runtime_empty.txt; mechanical-grep.txt command_runtime_references/commands_execute_backend"
+    },
+    {
+      "surface": "legacy/installed plugin ctx.tools.register production model visibility",
+      "result": "fail",
+      "classification": "residual PIR-D2",
+      "evidence": "rust_backend_tool_registry.txt; rust_backend_options.txt; rust_desktop_composition.txt; rust_turn_composer.txt"
+    },
+    {
+      "surface": "plugin_manager in active GPUI model registry",
+      "result": "fail",
+      "classification": "residual PIR-D3",
+      "evidence": "mechanical-grep.txt plugin_manager_active_backend_refs; rust_backend_tool_registry.txt; rust_runtime_boot_plugin_manager.txt; oracle_standard_patch.txt"
+    },
+    {
+      "surface": "plugin_manager authorization adapter",
+      "result": "fail",
+      "classification": "residual PIR-D4",
+      "evidence": "mechanical-grep.txt plugin_manager_authorization_refs; rust_plugin_manager_tools.txt; oracle_plugin_manager_tool.txt"
+    },
+    {
+      "surface": "pluginManager Remote method namespace",
+      "result": "pass",
+      "classification": "still fixed; all 15 methods exact-order equal",
+      "evidence": "static-analysis.json plugin_manager_remote_method_comparison"
+    },
+    {
+      "surface": "command running/ok/error projection",
+      "result": "partial pass",
+      "classification": "state folding remains correct in model helpers",
+      "evidence": "rust_chat_command_correct_unused.txt"
+    },
+    {
+      "surface": "chat-visible multiline disclosure behavior",
+      "result": "fail",
+      "classification": "residual PIR-D5",
+      "evidence": "oracle_chat_generic_command.txt; oracle_chat_command_status.txt; rust_chat_command_live.txt; rust_chat_command_dispatch.txt; rust_gpui_live_row_wiring.txt"
+    }
+  ]
+}

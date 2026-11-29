@@ -1,0 +1,78 @@
+# rust/crates/session/working-directory/src/units/u030c/projection.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+    68	/// - each `workspace-root/change` replaces the state wholesale;
+    69	/// - every other event, including deprecated `working-directory/change`,
+    70	///   leaves the state untouched.
+    71	///
+    72	/// Returns `None` when nothing is recorded, which callers distinguish from
+    73	/// every real directory because the schema forbids empty and relative values.
+    74	pub fn fold_working_directory(
+    75	    header_cwd: Option<&str>,
+    76	    events: &[SessionEventSnapshot],
+    77	) -> Option<String> {
+    78	    let mut state = header_cwd.map(str::to_string);
+    79	    for event in events {
+    80	        state = apply_working_directory_event(state, &event.type_, &event.data);
+    81	    }
+    82	    state
+    83	}
+    84	
+    85	/// Apply one durable event to the projection state. Only the Host-owned
+    86	/// `workspace-root/change` discriminant moves the directory; malformed or
+    87	/// foreign payloads are no-ops at this total fold boundary.
+    88	pub fn apply_working_directory_event(
+    89	    state: Option<String>,
+    90	    event_type: &str,
+    91	    data: &Value,
+    92	) -> Option<String> {
+    93	    if event_type != "workspace-root/change" {
+    94	        return state;
+    95	    }
+    96	    data.get("cwd")
+    97	        .and_then(Value::as_str)
+    98	        .map(str::to_owned)
+    99	        .or(state)
+   100	}
+
+# rust/crates/session/working-directory/src/units/u030c/service.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+   360	            })
+   361	        })
+   362	        .await
+   363	    }
+   364	
+   365	    /// Terminal validation of `ensure` inside the access waterfall.
+   366	    async fn ensure_validated(
+   367	        &self,
+   368	        agent: Arc<dyn AgentFacade>,
+   369	        control: CancellationToken,
+   370	    ) -> Result<String, HarnessError> {
+   371	        let session = agent.session();
+   372	        let current = self.get(&session);
+   373	        let target = self.fs.resolve(&current, None, &control).await?;
+   374	        let info = self.fs.stat(&target, &control).await?;
+   375	        control.check()?;
+   376	        agent.assert_active()?;
+   377	        if info.map(|i| i.file_type) == Some(FsFileType::Directory) {
+   378	            if self.projection_state(&session).is_none() {
+   379	                session.append("workspace-root/change", json!({ "cwd": current }))?;
+   380	            }
+   381	            return Ok(current);
+   382	        }
+   383	        let original = session
+   384	            .header_cwd()
+   385	            .unwrap_or_else(|| self.default_directory.clone());
+   450	        agent: &Arc<dyn AgentFacade>,
+   451	        directory: &str,
+   452	        recovered: bool,
+   453	        control: &CancellationToken,
+   454	    ) -> Result<(), HarnessError> {
+   455	        control.check()?;
+   456	        agent.assert_active()?;
+   457	        let session = agent.session();
+   458	        let previous = self.get(&session);
+   459	        if previous == directory {
+   460	            return Ok(());
+   461	        }
+   462	        session.append("workspace-root/change", json!({ "cwd": directory }))?;
+   463	        let text = if recovered {
+   464	            format!(
+   465	                "The working directory {} is unavailable. The working directory is now {}.",

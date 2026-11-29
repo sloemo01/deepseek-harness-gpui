@@ -1,0 +1,110 @@
+{
+  "files": [
+    {
+      "bytes": 1120,
+      "path": "binary-verification.json",
+      "sha256": "d4adc7c1544b76197b3a1e3a453bf657e5a0f57cb7ca2736234025817e7feb79"
+    },
+    {
+      "bytes": 2898,
+      "path": "commands.log",
+      "sha256": "6017dc4eeac3c4d5ce2791f179ef5c8be540a85f6a9498ed69fe70ec5d26223b"
+    },
+    {
+      "bytes": 10726,
+      "path": "evidence.md",
+      "sha256": "8449e20880a1fb7892bdcbfe409d7169f6f5546249afbe4ec655841c6c7f74bd"
+    },
+    {
+      "bytes": 19755,
+      "path": "excerpts/oracle.txt",
+      "sha256": "3b263200388f76ea90d6d49ada17307b0a299aa5321b9b833633de660be44855"
+    },
+    {
+      "bytes": 27550,
+      "path": "excerpts/rust-candidate.txt",
+      "sha256": "d55d02b639104ec2cf25280b5e1e2db6cef275266c3d19348f62b4c277c16548"
+    },
+    {
+      "bytes": 734,
+      "path": "find-window.swift",
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+    },
+    {
+      "bytes": 1293,
+      "path": "logs/binary-verification.json",
+      "sha256": "e18cf4362360ddcfefc0172a58724621f4f51feda1ba46a390ed1d5bba7fd9a9"
+    },
+    {
+      "bytes": 715,
+      "path": "logs/build-manifest.snapshot.json",
+      "sha256": "599e15191003236ec76e1420f97bc3ca22e565a46356f3e58c3d34090d01768d"
+    },
+    {
+      "bytes": 4480,
+      "path": "logs/component-wiring-grep.log",
+      "sha256": "ee840ea7c9a8feec037baa4866dcb90382b95f032a0119f6431ca78a37e3689d"
+    },
+    {
+      "bytes": 1112,
+      "path": "logs/fleet51-to-candidate-focused-diff.log",
+      "sha256": "736a857e0a8b17700a9df056ceb5311054f294e85a5d44dff50a1acdbc873b1d"
+    },
+    {
+      "bytes": 1190,
+      "path": "logs/runtime-lock.log",
+      "sha256": "33a70016a26849d7ca819e4440b66c866194fe78d817af59508b8d50b4f09053"
+    },
+    {
+      "bytes": 3085,
+      "path": "macgui.py",
+      "sha256": "b1172c58c662efd28f16864d3a9ac99da3d750808a0f6ce0109901674e6d0390"
+    },
+    {
+      "bytes": 4393,
+      "path": "pass-fail-matrix.json",
+      "sha256": "72773ed55254f5aefa93336810599408ecc822575de7762dc029e3b878208b8e"
+    },
+    {
+      "bytes": 7466,
+      "path": "result.json",
+      "sha256": "39fee2ea2f968e94a59e38e2b904f7567d86c42a6e8230cbbdd8c2e6edfe1035"
+    },
+    {
+      "bytes": 18163,
+      "path": "run-runtime.py",
+      "sha256": "2958462fc3566f5c4f569020be90f49379d14117959cf7a3a40276259e71cba9"
+    },
+    {
+      "bytes": 381,
+      "path": "runtime-actions.jsonl",
+      "sha256": "28d0f00f3f0dc1903f1fab57cdeab279cef6643061b1c5dde5a6bf5eabcb7b5f"
+    },
+    {
+      "bytes": 4,
+      "path": "runtime-driver.exitcode",
+      "sha256": "9d9b18720961e9b4689fd763b85e7b6f36160ccd3a8a1c9ddc5103bb0f66c396"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-driver.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-driver.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 2787,
+      "path": "static-analysis.json",
+      "sha256": "3a945ffa6efe5b0dfe7db76f8830031ca2043ec7c840778ad75ee914ce9ea8fc"
+    },
+    {
+      "bytes": 4480,
+      "path": "static-grep.log",
+      "sha256": "ee840ea7c9a8feec037baa4866dcb90382b95f032a0119f6431ca78a37e3689d"
+    }
+  ],
+  "generated_at": "2026-11-29T10:11:04.468790Z"
+}

@@ -1,0 +1,108 @@
+{
+  "generated_at": "2026-11-29T10:17:04.529064+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "matrix": [
+    {
+      "surface": "owner/principal access: session/prompt + session/cancel + fileUploads/upload",
+      "fleet45": "fail-residual D1 / upload access pass",
+      "candidate_c9ff5b7": "pass-owner-semantics; fleet45 defect classification stale",
+      "evidence": "dsh-gpui launches local dsh desktop-host launch.rs:159-207; desktop_remote.rs:106-114 constructs PrincipalKind::Owner for gateway invocation; owner bypass remote-access u009a/mod.rs:269/309. Therefore hardcoded denied:false at main.rs:19076-19078 is correct owner behavior. Browser oracle useAccess remains necessary for non-owner peers."
+    },
+    {
+      "surface": "composer drop intake, image limits, non-continuable subagent refusal",
+      "fleet45": "fail-residual D7",
+      "candidate_c9ff5b7": "pass-static-for-noncontinuable/image-limit half; fail-residual UPG52-01 for locked/machineBusy",
+      "evidence": "main.rs:13235-13249 refuses non-continuable child; 13275-13290 intake_rejection; input_bar.rs:331-378 mirrors oracle batch rules; outer drop lines 19757-19761/20292-20296 always intake and never consult locked/machineBusy"
+    },
+    {
+      "surface": "continuable subagent image inline semantics",
+      "fleet45": "fail-residual D6",
+      "candidate_c9ff5b7": "pass-fixed in native drop path",
+      "evidence": "main.rs:13292-13310 computes ordinary_session and inline=image&&!ordinary; oracle apply.ts:527-528"
+    },
+    {
+      "surface": "/file picker action and picker intake gates",
+      "fleet45": "fail-residual D7 (picker existed but bypassed gates)",
+      "candidate_c9ff5b7": "fail-new-regression UPG52-02",
+      "evidence": "commands/list+session.command only at main.rs:12216,12308; zero prompt_for_paths/bindFilePicker; oracle apply.ts:309 and facade.ts:738-760"
+    },
+    {
+      "surface": "maxConcurrentFileUploads/FIFO queue",
+      "fleet45": "pass-static-through-controller",
+      "candidate_c9ff5b7": "fail-new-native-bypass UPG52-03",
+      "evidence": "main.rs:13324-13333 starts every upload immediately; zero concurrency markers; reusable service.rs:771-798 and oracle service.ts:448-460 pump queue"
+    },
+    {
+      "surface": "non-ready image upload service rejection",
+      "fleet45": "fail-residual D2",
+      "candidate_c9ff5b7": "fail-residual-library UPG52-10; native shell click path mitigated",
+      "evidence": "service.rs:483-494 ready_receipt else encode_image, consumed through u121b hub 517-520; oracle service.ts:252-264 throws; native main.rs:13449 filters ready only"
+    },
+    {
+      "surface": "retry/stale progress isolation and supersession",
+      "fleet45": "fail-residual D3",
+      "candidate_c9ff5b7": "fail-residual-expanded UPG52-04",
+      "evidence": "native progress/settled id-only main.rs:7327-7369; retry same id no cancellation/error-state guard 13388-13423; cancellation None 1547/1558; oracle controller identity service.ts:395"
+    },
+    {
+      "surface": "upload removal/session-switch cancellation and disposal quiescence",
+      "fleet45": "fail-residual D5",
+      "candidate_c9ff5b7": "fail-residual-expanded UPG52-05",
+      "evidence": "remove only retain main.rs:13381-13386; session switch clears 13141-13144; upload calls pass cancellation None 1547/1558; reusable dispose service.rs:687-701 no await vs oracle service.ts:197"
+    },
+    {
+      "surface": "prompt acceptance race",
+      "fleet45": "pass-static-still-fixed",
+      "candidate_c9ff5b7": "pass-static-still-present",
+      "evidence": "main.rs:13602-13646 races on_accept channel against prompt completion; generation guard 13665-13670"
+    },
+    {
+      "surface": "echo-retirement attachment ownership",
+      "fleet45": "fail-residual D4",
+      "candidate_c9ff5b7": "fail-residual UPG52-06",
+      "evidence": "main.rs:1762 on_retire None and 13677 clear_ready after admission; oracle service.ts:297-318"
+    },
+    {
+      "surface": "inline-image serialization failure echo abandonment",
+      "fleet45": "not observed",
+      "candidate_c9ff5b7": "fail-residual-new-native UPG52-07",
+      "evidence": "main.rs:1814-1816 serialization/read error returns before prompt; no submission abandon in this path; oracle service.ts:303-310 calls submission.abandon()"
+    },
+    {
+      "surface": "prompt acceptance attachment capture/supersession",
+      "fleet45": "pass/fixed in controller path",
+      "candidate_c9ff5b7": "fail-new-native UPG52-08",
+      "evidence": "main.rs:13428-13435 clear every ready attachment and 13677 invoke it after admission, not only captured submitted ids; oracle service.ts:285-319/536-538 releases only submitted attachments"
+    },
+    {
+      "surface": "cross-session draft movement/rebind",
+      "fleet45": "pass-static in reusable apply",
+      "candidate_c9ff5b7": "fail-new-native-regression UPG52-09",
+      "evidence": "active native shell main.rs:13141-13144 clears attachments on session switch; oracle apply.ts:367-389 moves ids and rebinds; reusable apply.rs:464-510 remains correct but unused here"
+    },
+    {
+      "surface": "upload-held send gate",
+      "fleet45": "pass-static-still-fixed",
+      "candidate_c9ff5b7": "pass-static-still-present",
+      "evidence": "main.rs:13563-13570 composer_uploads_pending blocks admission; main.rs:13437-13444 treats uploading or failed non-inline rows pending"
+    },
+    {
+      "surface": "file-upload host exact-Session/rollback/subagent/byte-limit gates",
+      "fleet45": "pass-static",
+      "candidate_c9ff5b7": "pass-static-unchanged",
+      "evidence": "host.rs byte-identical to fleet45/fleet51 sha256 fcf5f778be93...; SessionKey 31-46, exact-key tables/rollback 160-225, byte limit 350-362, subagent refusal 570-585"
+    },
+    {
+      "surface": "raw upload HTTP POST/content-type/sessionId/no-store gates",
+      "fleet45": "pass-static",
+      "candidate_c9ff5b7": "pass-static-unchanged",
+      "evidence": "http.rs byte-identical sha256 5ef08533c6...; gates 75-110 and no-store 160-170"
+    },
+    {
+      "surface": "runtime GUI probe",
+      "fleet45": "blocked-lock-contention",
+      "candidate_c9ff5b7": "completed-limited-smoke",
+      "evidence": "runtime-summary.json: exact sha256-verified dsh-gpui launched 2026-11-29T10:15:47Z under lock, backend Ready, /file visibly typed into hero composer, no panic, process alive until cleanup; controlled upload states not runtime-drivable"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "generated_at": "2026-11-29T10:08:07Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "plugin_manager_remote_method_comparison": {
+    "oracle": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "rust": [
+      "readBundleDetail",
+      "listVersionExemptions",
+      "setVersionExemption",
+      "listPlugins",
+      "listBundles",
+      "registries",
+      "inspect",
+      "listVersions",
+      "updateBundle",
+      "setPluginEnabled",
+      "setBundleEnabled",
+      "installBundle",
+      "waitForInstall",
+      "cancelInstall",
+      "removeBundle"
+    ],
+    "exact_order_equal": true
+  },
+  "negative_and_composition_facts": {
+    "backend_command_runtime_getter_references": 1,
+    "backend_commands_execute_registration_count": 0,
+    "render_command_node_view_reference_count_including_declaration": 1,
+    "plugin_manager_authorization_refs_confined_to_tools_rs": true,
+    "browser_backend_constructs_empty_command_runtime_line": 2600,
+    "browser_backend_constructs_fresh_tool_registry_line": 2523,
+    "desktop_extracts_no_tools_registry": true,
+    "desktop_options_legacy_tools_default_none": true
+  },
+  "positive_remediation_facts": {
+    "js_worker_captures_ctx_commands_register": true,
+    "js_activation_mirrors_command_captures_when_service_present": true,
+    "boot_commands_plugin_mounts_js_command_mirror": true,
+    "boot_tools_plugin_mounts_js_tool_mirror": true
+  }
+}

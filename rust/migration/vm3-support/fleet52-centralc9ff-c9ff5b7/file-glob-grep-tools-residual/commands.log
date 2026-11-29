@@ -1,0 +1,19 @@
+# Exact command/evidence log (paths shortened only in comments; no secret values recorded)
+date -u; git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD; git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+# Exact candidate source was read only through `git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>`; no checkout or branch switch.
+# Mechanical source searches used `git grep <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- <paths>` exactly as recorded in candidate-grep-evidence.txt.
+(cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx $ART/probe-oracle.ts > $ART/oracle-probe-output.json 2> $ART/oracle-probe-stderr.txt)
+python3 $ART/probe-rust-static-model.py > $ART/rust-static-model-output.json 2> $ART/rust-static-model-stderr.txt
+python3 -m py_compile $ART/runtime_probe.py $ART/probe-rust-static-model.py  # syntax check only; __pycache__ removed
+# Runtime probe runner started in background with DEEPSEEK_API_KEY supplied by secret injection to the process environment only:
+$ART/runtime_lock_runner.sh
+# Runtime execution actually completed through the serialized atomic lock:
+# control run: lock 2026-11-29T10:19:39.355438Z, launch 10:19:39.356493Z, ready 10:19:49.293316Z, finished 10:19:51.426985Z.
+# targeted run: lock 2026-11-29T10:27:13.893431Z, launch 10:27:13.894595Z, ready 10:27:25.132875Z, finished 10:27:27.269768Z, lock released 10:27:29.411941Z.
+# Targeted runtime argv recorded in runtime-evidence.jsonl:
+/Users/devin/dsh-fleet52-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh52-globgrep-jdik2p12/project
+# The temporary project/workspace no longer exists; the exact profile construction is in runtime_probe.py lines writing package.json/cordis.patch.yml.
+# Post-processing evidence normalization was local Python JSON parsing only; no product source or broad test/build command was run.

@@ -1,0 +1,121 @@
+  4790	  root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+  4791	  workerRootContext = root;
+  4792	  return root;
+  4793	}
+  4794	
+  4795	function installBridgeProjections(scope, scopeServices) {
+  4796	  const startupHost = scope?.services?.webStartup?.host;
+  4797	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4798	    bridgeBindHost = startupHost;
+  4799	  }
+  4800	  const names = scope?.serviceNames ?? [];
+  4801	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4802	    serviceRegistry.tools = makeToolsProjection();
+  4803	    serviceOwners.set('tools', 'bridge-projection');
+  4804	  }
+  4805	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4806	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4807	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4808	  }
+  4809	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4810	    serviceRegistry.commands = makeCommandsProjection();
+  4811	    serviceOwners.set('commands', 'bridge-projection');
+  4812	  }
+  4813	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4814	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4815	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4816	  }
+  4817	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4818	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4819	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4820	  }
+  4821	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4822	    serviceRegistry.connection = makeConnectionProjection();
+  4823	    serviceOwners.set('connection', 'bridge-projection');
+  4824	  }
+  4825	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4826	    serviceRegistry['connection.authentication'] = {};
+  4827	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4828	  }
+  4829	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4830	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4831	    serviceOwners.set('webServer', 'bridge-projection');
+  4832	  }
+  4833	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4834	    serviceRegistry.connection = makeConnectionProjection();
+  4835	    serviceOwners.set('connection', 'bridge-projection');
+  4836	  }
+  4837	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4838	    serviceRegistry.llm = makeLlmProjection();
+  4839	    serviceOwners.set('llm', 'bridge-projection');
+  4840	  }
+  4841	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4842	    serviceRegistry.approval = makeApprovalProjection();
+  4843	    serviceOwners.set('approval', 'bridge-projection');
+  4844	  }
+  4845	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  4846	    serviceRegistry.credentials = makeCredentialsProjection();
+  4847	    serviceOwners.set('credentials', 'bridge-projection');
+  4848	  }
+  4849	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4850	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4851	    serviceOwners.set('loader', 'bridge-projection');
+  4852	  }
+  4853	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4854	    serviceRegistry.agents = makeAgentsProjection();
+  4855	    serviceOwners.set('agents', 'bridge-projection');
+  4856	  }
+  4857	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4858	    serviceRegistry.subagents = makeSubagentsProjection();
+  4859	    serviceOwners.set('subagents', 'bridge-projection');
+  4860	  }
+  4861	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4862	  // host pushes afterwards; this pull covers everything admitted before the
+  4863	  // worker spawned.
+  4864	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4865	    mirrorHydrationRequested = true;
+  4866	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4867	      if (snapshot && typeof snapshot === 'object') {
+  4868	        applyAgentSnapshot(snapshot.agents);
+  4869	        applySubagentSnapshot(snapshot.subagents);
+  4870	      }
+  4871	    }).catch(() => undefined);
+  4872	  }
+  4873	}
+  4874	
+  4875	let mirrorHydrationRequested = false;
+  4876	
+  4877	function makeContextView(scope, effectiveEnv) {
+  4878	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  4879	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  4880	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4881	  const ctxObj = Object.create(null);
+  4882	  ctxObj.dshHomePath = dshHomePath;
+  4883	  ctxObj.dshPath = dshPath;
+  4884	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4885	  const lookup = (name) => {
+  4886	    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+  4887	      const label = scope.isolationRealms[name];
+  4888	      return scopedServiceRegistry.get(label)?.get(name)?.value;
+  4889	    }
+  4890	    // Every projected service is method-based in the oracle; a sanitized
+  4891	    // scope copy is methodless transport data (loader entry hydration, child
+  4892	    // scope snapshots) and can never be the oracle service value. Live worker
+  4893	    // provisions and bridge projections therefore always win over it; the
+  4894	    // scope copy remains the fallback for data-only services, which have no
+  4895	    // bridge projection. Deliberate shadows still win through own properties
+  4896	    // on injected child contexts, never through this lookup.
+  4897	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4898	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4899	    if (serviceNames.has(name)) return {};
+  4900	    return undefined;
+  4901	  };
+  4902	  ctxObj.get = (name) => lookup(name);
+  4903	  // Oracle service reads are proxy-resolved context properties, never own
+  4904	  // data/accessor properties on the context target. Keeping them own here
+  4905	  // would both shadow live worker provisions and break scoped service-boundary
+  4906	  // code that legitimately inspects and temporarily shadows a service on its
+  4907	  // injected child context (the oracle permits exactly that ownership rule).
+  4908	  ctxObj.ctx = ctxObj;
+  4909	  return { ctxObj, dshHomePath, dshPath, services, serviceNames, lookup };
+  4910	}

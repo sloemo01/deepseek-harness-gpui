@@ -1,0 +1,39 @@
+12200:     fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12201:         let (client, session_id) = {
+12202:             let runtime = self.runtime.read(cx);
+12203:             match (&runtime.session_client, &runtime.active_session_id) {
+12204:                 (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12205:                 _ => return,
+12206:             }
+12207:         };
+12208:         let key = session_id.as_str().to_owned();
+12209:         if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12210:             return;
+12211:         }
+12212:         self.command_catalog_loading.insert(key.clone());
+12213:         cx.spawn(async move |this, cx| {
+12214:             let result = client
+12215:                 .unary_args::<Vec<NativeCommandDescriptor>>(
+12216:                     "commands/list",
+12217:                     json!({ "agentId": session_id }),
+12218:                 )
+12219:                 .await;
+12220:             let _ = this.update(cx, |this, cx| {
+12221:                 this.command_catalog_loading.remove(&key);
+12222:                 match result {
+12223:                     Ok(commands) => {
+12224:                         this.command_catalog.insert(key, commands);
+12225:                     }
+12226:                     Err(error) => {
+12227:                         this.command_catalog.insert(key, Vec::new());
+12228:                         this.runtime.update(cx, |runtime, cx| {
+12229:                             runtime.error = Some(error.to_string());
+12230:                             cx.notify();
+12231:                         });
+12232:                     }
+12233:                 }
+12234:                 cx.notify();
+12235:             });
+12236:         })
+12237:         .detach();
+12238:     }

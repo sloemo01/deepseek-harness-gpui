@@ -1,0 +1,17 @@
+{
+  "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+  "binary_mtime_epoch": 1795946385.6754072,
+  "build_exit": 0,
+  "candidate_matches": true,
+  "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+  "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "manifest_mtime": "2026-11-29T09:59:45.675407+00:00",
+  "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "manifest_size": 59335840,
+  "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "sha256_matches": true,
+  "size_bytes": 59335840,
+  "size_matches": true,
+  "verified_at": "2026-11-29T10:06:36.098949Z"
+}

@@ -1,0 +1,11 @@
+# exact commands/operations executed for this lane (artifact-local scripts contain full implementation)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/double-escape-cancel-residual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <lane symbols> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui rust/crates/client rust/crates/api
+python3 static_validate.py > static-validate.stdout.log 2> static-validate.stderr.log
+python3 runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log   # NVIDIA_NIM_API_KEY bound only in process environment; never written
+python3 runtime_validate.py  # repeated with NVIDIA_NIM_API_KEY bound in process env; attempts are classified in runtime-summary.json
+python3 finalize.py | tee finalize.stdout.log

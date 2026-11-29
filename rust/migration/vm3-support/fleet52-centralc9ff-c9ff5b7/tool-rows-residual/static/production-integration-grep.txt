@@ -1,0 +1,28 @@
+## git grep -n 'render_chat' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'render_chat_node' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'process_group' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'ChatProjection' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+
+## git grep -n 'transcriptView' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6008:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7718:            self.setting("ui-chat", "transcriptView")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7831:            self.setting("ui-chat", "transcriptView")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:8713:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## git grep -n 'collapseTiming' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6010:                        ("collapseTiming", timing.as_str())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7723:            .setting("ui-chat", "collapseTiming")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7836:            .setting("ui-chat", "collapseTiming")
+
+## git grep -n 'foldedReplies' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6013:                        ("foldedReplies", replies.as_str())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7728:            .setting("ui-chat", "foldedReplies")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7841:            .setting("ui-chat", "foldedReplies")
+
+## git grep -n 'format!("tool:' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20044:                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+
+## git grep -n 'StepGrouping' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs

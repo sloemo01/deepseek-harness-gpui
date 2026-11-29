@@ -1,0 +1,41 @@
+# Exact read-only commands used or represented by validate_static.py
+cd /Users/devin/repos/deepseek-harness-gpui
+git show -s --format='%H %cI %s' c9ff5b7565c004d124b2c523119c712b01256938
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/ui-prelude/src/generated/icons.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/remote-access/src/units/u009a/mod.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/shortcuts.rs
+git rev-parse c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -l fixed_stop_shortcut c9ff5b7565c004d124b2c523119c712b01256938 -- rust
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/Tooltip.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/apply.ts
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/stop-render-oracle-residual/validate_static.py
+# validation-run.log records start/completion timestamps, static-only disposition, and the unacquired /tmp/dsh52-runtime-lock state.
+
+# Additional direct verification commands executed by the lane
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+ls -l /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n fixed_stop_shortcut c9ff5b7565c004d124b2c523119c712b01256938 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n ClientAccessState c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness status --short
+ls -ld /tmp/dsh52-runtime-lock
+find /tmp/dsh52-runtime-lock -maxdepth 1 -type f -print -exec cat {} \;

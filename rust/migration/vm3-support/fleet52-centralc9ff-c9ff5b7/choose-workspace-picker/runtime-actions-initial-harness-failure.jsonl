@@ -1,0 +1,9 @@
+{"action":"runtime_lock_acquired","utc":"2026-11-29T10:13:42.461506Z"}
+{"action":"seed_start","utc":"2026-11-29T10:13:42.461596Z"}
+{"action":"seed_done","utc":"2026-11-29T10:13:59.707971Z"}
+{"action":"launch","binary":"/Users/devin/dsh-fleet52-runtime/dsh-gpui","launch_timestamp":"2026-11-29T10:13:59.708615Z","pid":63828,"utc":"2026-11-29T10:13:59.710501Z"}
+{"action":"screenshot","bytes":1494224,"file":"01-initial-hero.png","sha256":"1543f38936716da2ca2e29eb70d5f7704ab9509fa142caead175c82b0df118fe","taken_at":"2026-11-29T10:14:10.696140Z","utc":"2026-11-29T10:14:10.696206Z"}
+{"action":"screenshot","bytes":27305,"file":"01z-initial-center.png","region":[0.25,0.25,0.55,0.45],"sha256":"e357753ca4f2de961c67dfe40b50ad7eed910ecf3b126e936e1a6890c6ebb3bc","taken_at":"2026-11-29T10:14:11.330305Z","utc":"2026-11-29T10:14:11.330367Z"}
+{"action":"move","label":"workspace-chip-hover","rx":0.342,"ry":0.437,"utc":"2026-11-29T10:14:11.909139Z","x":598,"y":548}
+{"action":"fatal","error":"gui move subprocess segfaulted because macgui.py lacked 64-bit ctypes signatures; harness defect fixed before rerun","utc":"2026-11-29T10:14:11.933818Z"}
+{"action":"runtime_lock_released","utc":"2026-11-29T10:14:12.759138Z"}

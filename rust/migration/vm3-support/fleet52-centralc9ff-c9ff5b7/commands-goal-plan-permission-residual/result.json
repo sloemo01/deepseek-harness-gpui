@@ -1,0 +1,285 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:20:34.608744Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-goal-plan-permission-residual",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verification": {
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "candidate_commit_matches": true,
+    "dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "dsh_gpui_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "verified_at": "2026-11-29T10:07:26Z",
+    "evidence": "logs/binary-verification.log"
+  },
+  "runtime": {
+    "probe_kind": "authenticated desktop-host unary Remote API probe; deterministic nonvisual lane, no screenshot",
+    "screenshot_at": null,
+    "screenshot_note": "not applicable: the measured surfaces are exact HTTP/JSON state transitions; machine-readable probe output is the contracted evidence",
+    "lock": "/tmp/dsh52-runtime-lock",
+    "lock_wait_started_at": "2026-11-29T10:08:39Z",
+    "lock_acquired_at": "2026-11-29T10:15:45Z",
+    "lock_released_at": "2026-11-29T10:15:47Z",
+    "binary_path": "/Users/devin/dsh-fleet52-runtime/dsh",
+    "host_pid": 72070,
+    "launch_at": "2026-11-29T10:15:45Z",
+    "host_ready_url": "http://127.0.0.1:55237",
+    "probe_finished_at": "2026-11-29T10:15:47Z",
+    "session_id": "session-4f851bc9-8c60-401d-abea-890d72aa0a4a",
+    "install_anchor": "/tmp/dsh52-gpp-runtime-install (fresh minimal package.json anchor, cleaned after use)",
+    "environmental_caveat": "The minimal install anchor intentionally contained no legacy plugin payload; desktop-host stderr therefore contains unresolved legacy-plugin warnings. That caveat is not the root cause counted here: exact candidate source proves commands/execute is not registered, permissionPresets/set is not registered, and the backend reads a disconnected empty CommandRuntime even if every command plugin activates.",
+    "raw_probe": "runtime-probe.json",
+    "analysis": "runtime-analysis.json",
+    "host_stderr": "logs/desktop-host.stderr.log"
+  },
+  "http_measurements": {
+    "session_create_status": 200,
+    "session_create_ok": true,
+    "commands_list_status": 200,
+    "commands_list_names": [],
+    "commands_execute_unique_statuses": [
+      404
+    ],
+    "commands_execute_unique_bodies": [
+      "not found"
+    ],
+    "permission_presets_catalog_status": 200,
+    "permission_presets_catalog_default": "workspace-write",
+    "permission_presets_set_status": 404,
+    "permission_presets_set_body": "not found",
+    "session_events_status": 200,
+    "session_events_record_count": 0
+  },
+  "expected_catalog": {
+    "names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ],
+    "oracle_refs": [
+      "packages/compaction/command-compact/src/index.ts:104",
+      "packages/session-query/session-log-export/src/index.ts:83",
+      "packages/feedback/command-feedback/src/index.ts:122",
+      "packages/goal/command-goal/src/index.ts:195",
+      "packages/interaction/permission-presets/src/index.ts:265",
+      "packages/plan/plan-mode/src/index.ts:252"
+    ]
+  },
+  "fleet45_overlap": [
+    {
+      "fleet45_id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "classification": "residual",
+      "candidate_evidence": "HTTP 404 body \"not found\" at 2026-11-29T10:15:47Z; exact candidate contract still lists GPUI-BC-005 as not composed."
+    },
+    {
+      "fleet45_id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "classification": "changed/superseded, not fixed",
+      "candidate_evidence": "The fleet45 private rust/apps/web/src/command_handlers.rs mechanism no longer exists, but /goal cannot execute at all because commands/execute is unregistered (HTTP 404). Correct oracle goal-service activation therefore remains absent and is now masked by the larger command-plane outage."
+    },
+    {
+      "fleet45_id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "classification": "residual-in-native-port-but-masked-at-runtime",
+      "candidate_evidence": "Direct JS/Rust witnesses still diverge for U+FEFF, but every live slash-command probe fails at HTTP 404 before parsing, so this is currently a latent migration mismatch rather than a separately reachable runtime behavior."
+    }
+  ],
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "F52-GPPR-001-commands-execute-unregistered-404",
+      "title": "commands/execute is consumed by the GPUI shell but not composed by the desktop backend",
+      "severity": "blocker",
+      "classification": "new-at-c9ff5b75-relative-to-fleet45-runtime; candidate-documented residual gap GPUI-BC-004",
+      "runtime_evidence": "All 14 /api/commands/execute probes (/goal variants, /plan variants, /permission variants, unknown command, plain text) returned HTTP 404 with plain text body \"not found\"; no command/run, command/done, goal/change, plan/mode, permission/preset, sandbox/mode, or approval/policy events were appended.",
+      "static_evidence": "Only commands/list is registered in rust/apps/web/src/backend.rs:5317; exact grep finds no production commands/execute registration. The migration contract explicitly says commands/execute is consumed but not composed at rust/migration/validation/gpui-desktop-backend-contract.md:35 and implementation requirement lines 65. rust/apps/dsh-gpui/src/remote.rs:350-390 posts to /api/commands/execute and expects a JSON envelope, while rust/crates/host/src/rpc.rs:252-255 returns plain 404 for missing unary endpoints, surfacing as a transport/internal invalid-result failure rather than an oracle command error.",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:360-430"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:5317-5325",
+        "rust/apps/dsh-gpui/src/remote.rs:350-390",
+        "rust/crates/host/src/rpc.rs:252-255",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:35,65"
+      ],
+      "reproduction": "1. Verify /Users/devin/dsh-fleet52-runtime/dsh sha256 696a3b4f... against the c9ff5b75 manifest. 2. Acquire /tmp/dsh52-runtime-lock. 3. Launch `dsh desktop-host /tmp/dsh52-gpp-runtime-install /tmp/dsh52-gpp-home/profiles/desktop` with the authenticated desktop socket. 4. POST session/create. 5. POST /api/commands/execute with `{agentId:<session>,line:\"/goal runtime probe\",submittedAttachments:[]}`. Observed HTTP 404 body `not found`; expected oracle command execution envelope plus command/run and command/done events."
+    },
+    {
+      "id": "F52-GPPR-002-backend-command-registry-disconnected-empty-catalog",
+      "title": "commands/list reads a disconnected empty backend registry rather than the assembled command registry",
+      "severity": "blocker",
+      "classification": "new-at-c9ff5b75-relative-to-fleet45; independently relevant to goal/plan/permission execution because the catalog contains no goal, plan, or permission descriptor",
+      "runtime_evidence": "/api/commands/list returned HTTP 200 with result.ok=true and value=[] for live session session-4f851bc9-8c60-401d-abea-890d72aa0a4a. Oracle-derived expected names are compact/export/feedback/goal/permission/plan.",
+      "static_evidence": "rust/apps/web/src/backend.rs:2600 constructs BrowserBackend with `Arc::new(CommandRuntime::new())`; commands/list reads that private runtime at lines 5317-5325. The boot CommandsFactory independently constructs another `CommandRuntime::new()` at rust/crates/boot/app-boot/src/units/u093a/factories.rs:1116-1119. CommandRuntime::new creates per-instance empty registry state, not a process-global registry (rust/crates/interaction/commands/src/units/u007c/runtime.rs:545-580). No exact-candidate production bridge registers plugin commands into the backend runtime.",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-320",
+        "packages/compaction/command-compact/src/index.ts:104",
+        "packages/session-query/session-log-export/src/index.ts:83",
+        "packages/feedback/command-feedback/src/index.ts:122",
+        "packages/goal/command-goal/src/index.ts:195",
+        "packages/interaction/permission-presets/src/index.ts:265",
+        "packages/plan/plan-mode/src/index.ts:252"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2600,5317-5325",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1116-1119",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:545-580,669-680"
+      ],
+      "reproduction": "After session/create in the serialized runtime probe, POST /api/commands/list with `{agentId:<session>}`. Observed HTTP 200/ok true/value `[]`; expected the six oracle descriptors. The minimal-install missing-payload warning is not causal: the exact source shows plugin command registrations cannot reach the separate backend-owned registry even when plugins activate."
+    },
+    {
+      "id": "F52-GPPR-003-permissionPresets-set-remains-unregistered-404",
+      "title": "permissionPresets/set remains absent although the GPUI shell consumes it",
+      "severity": "high",
+      "classification": "residual from fleet45 GPPR-001; candidate-documented residual gap GPUI-BC-005",
+      "runtime_evidence": "POST /api/permissionPresets/set with `{request:{sessionId,preset:\"read-only\"}}` returned HTTP 404 body `not found`. permissionPresets/catalog in the same session returned HTTP 200 with read-only/workspace-write/danger-full-access and default workspace-write, isolating the failure to set composition rather than permission service absence.",
+      "static_evidence": "rust/apps/dsh/src/desktop_remote.rs:796-803 registers only permissionPresets/catalog; CatalogLiveSessions.get returns None at lines 690-692; generic unary routes are derived only from dispatcher inventory at lines 806-820. The exact migration contract says permissionPresets/set is consumed but not composed at lines 37 and 66.",
+      "oracle_refs": [
+        "packages/interaction/permission-presets/src/index.ts:325-327"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop_remote.rs:690-692,796-820",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:37,66"
+      ],
+      "reproduction": "In the same serialized runtime probe after session/create, POST /api/permissionPresets/catalog (observed 200) and then POST /api/permissionPresets/set with the live session id and preset `read-only` (observed 404 `not found`). Expected oracle PermissionSelection plus exactly-once durable permission/sandbox/approval knob events."
+    },
+    {
+      "id": "F52-GPPR-004-u-feff-whitespace-divergence-residual-latent",
+      "title": "JavaScript U+FEFF whitespace semantics still diverge in the native goal and permission parsers",
+      "severity": "medium",
+      "classification": "residual from fleet45 GPPR-003 in the native port, but masked at runtime by F52-GPPR-001",
+      "runtime_evidence": "Dynamic reproduction is blocked before parsing because every commands/execute call returns 404. This masking is itself evidence of the larger command-plane defect.",
+      "static_evidence": "Oracle JavaScript uses rawInput.trim() and `/^edit(?=\\s)/iu` (packages/goal/command-goal/src/index.ts:36-45; packages/interaction/permission-presets/src/index.ts:271-280). Rust uses str::trim/char::is_whitespace (rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-314; rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655). Direct witness: JS U+FEFF trim length 0 and edit regex true; Rust is_whitespace false and trim length 3 (logs/js-rust-whitespace-check.log).",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:36-45",
+        "packages/interaction/permission-presets/src/index.ts:271-280"
+      ],
+      "candidate_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-314",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655"
+      ],
+      "reproduction": "Run the recorded JS/Rust witness in logs/js-rust-whitespace-check.log: JS treats U+FEFF as whitespace while Rust does not. In a correctly composed command runtime, `/goal edit\\uFEFFobjective` should parse as edit and `/permission \\uFEFF` should trim empty/status; at c9ff5b75 live reproduction is impossible because commands/execute is 404."
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "binary freshness",
+      "expected": "manifest exact candidate and sha256 match",
+      "actual": "dsh/dsh-gpui sha256 and sizes match manifest built_at 2026-11-29T09:59:45.796335+00:00",
+      "status": "pass"
+    },
+    {
+      "surface": "runtime serialization",
+      "expected": "atomic mkdir lock held for launch/probe/teardown",
+      "actual": "lock acquired 10:15:45, probe and shutdown completed, released 10:15:47; owner pid recorded",
+      "status": "pass"
+    },
+    {
+      "surface": "session/create",
+      "expected": "live session for probes",
+      "actual": "HTTP 200 result.ok=true session-4f851bc9-8c60-401d-abea-890d72aa0a4a",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list route existence",
+      "expected": "registered unary endpoint",
+      "actual": "HTTP 200 result.ok=true",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list oracle catalog",
+      "expected": "compact/export/feedback/goal/permission/plan",
+      "actual": "empty array []",
+      "status": "fail"
+    },
+    {
+      "surface": "/goal create/status/pause/resume/edit/clear execution",
+      "expected": "oracle command envelope plus command/run, goal/change, command/done ordering",
+      "actual": "every call HTTP 404 `not found`; no events",
+      "status": "fail"
+    },
+    {
+      "surface": "oracle goal activation/round-driver integration",
+      "expected": "goal service activation committed and round driver sees active+armed goal",
+      "actual": "not reachable; old fleet45 bypass mechanism removed but no correct replacement is composed because command execution endpoint is absent",
+      "status": "fail"
+    },
+    {
+      "surface": "/plan execution/state effects",
+      "expected": "plan command executes and durable plan mode state changes",
+      "actual": "HTTP 404 for /plan and /plan off; no plan/mode events",
+      "status": "fail"
+    },
+    {
+      "surface": "/permission execution/state effects",
+      "expected": "permission command executes and updates preset/approval/sandbox state",
+      "actual": "HTTP 404 for status/read-only/U+FEFF/unknown probes; no events",
+      "status": "fail"
+    },
+    {
+      "surface": "permissionPresets/catalog",
+      "expected": "oracle preset catalog",
+      "actual": "HTTP 200 options read-only/workspace-write/danger-full-access; default workspace-write",
+      "status": "pass"
+    },
+    {
+      "surface": "permissionPresets/set",
+      "expected": "registered oracle Remote endpoint",
+      "actual": "HTTP 404 `not found`",
+      "status": "fail"
+    },
+    {
+      "surface": "command error surfacing",
+      "expected": "structured command/oracle errors in execution envelope",
+      "actual": "missing route produces plain HTTP 404 body; GPUI expects JSON envelope and maps invalid result to gateway/internal",
+      "status": "fail"
+    },
+    {
+      "surface": "U+FEFF parser parity",
+      "expected": "JavaScript trim/\\s semantics",
+      "actual": "native Rust parser still uses Unicode White_Space semantics excluding U+FEFF; live path masked by 404",
+      "status": "fail"
+    },
+    {
+      "surface": "artifact/source discipline",
+      "expected": "validation only; no product edits/commits; small artifacts only; temp cleanup",
+      "actual": "no source edits; artifact contains logs/JSON/source excerpts only; /tmp probe dirs removed by trap",
+      "status": "pass"
+    }
+  ],
+  "artifact_files": [
+    "commands.txt",
+    "evidence.md",
+    "logs/acquire_and_run.sh",
+    "logs/analyze-probe.stderr.log",
+    "logs/analyze-probe.stdout.log",
+    "logs/analyze_probe.py",
+    "logs/binary-verification.log",
+    "logs/build-manifest.json",
+    "logs/desktop-host.stderr.log",
+    "logs/desktop_probe.py",
+    "logs/js-rust-whitespace-check.log",
+    "logs/lock-acquisition.log",
+    "logs/runtime-driver.log",
+    "logs/runtime-driver.stderr.log",
+    "result.json",
+    "runtime-analysis.json",
+    "runtime-probe.json",
+    "src/oracle-excerpts.txt",
+    "src/rust-excerpts.txt",
+    "src/static-grep.txt"
+  ],
+  "constraints_observed": {
+    "product_source_edited": false,
+    "committed_or_pushed": false,
+    "cargo_builds_or_dependency_installs": false,
+    "extra_worktrees": false,
+    "lock_stolen": false,
+    "large_runtime_state_copied_to_artifacts": false
+  },
+  "summary": "FAIL at exact candidate c9ff5b7565c004d124b2c523119c712b01256938. The runtime command plane regressed/changed relative to fleet45: every goal/plan/permission commands/execute probe returned plain HTTP 404, commands/list returned HTTP 200 with an empty catalog, and the session log remained empty. permissionPresets/catalog passes, but permissionPresets/set remains residual 404. Fleet45 GPPR-002 is superseded rather than fixed because /goal no longer reaches any parser or goal service; GPPR-003 remains a latent native-port whitespace divergence but is masked by the missing execute endpoint."
+}

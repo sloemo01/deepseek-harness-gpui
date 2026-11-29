@@ -1,0 +1,721 @@
+{
+  "artifact_cleanup_note": "No binaries, node_modules, isolated-home payload caches, .tmp extraction trees, target dirs, or large runtime state are in artifacts. Temporary runtime state was removed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-icons-geometry-residual",
+  "artifact_files_excluding_result_json": [
+    {
+      "bytes": 2763,
+      "path": "binary-verification.json",
+      "sha256": "0606a169556fe6029884b8a06ddcca45cbee84b547872f10eca6c349b9ccf988"
+    },
+    {
+      "bytes": 899,
+      "path": "candidate-relevant-diffstat.txt",
+      "sha256": "0f3adab3078c3633fe81bb86544b13955eb5224cd046004ecbb6971a4744592e"
+    },
+    {
+      "bytes": 3574,
+      "path": "candidate-source-hashes-vs-fleet45.json",
+      "sha256": "f03699e9073af74575609f76fc0135b79c99a37cb5bf248773118d84c9fe7f29"
+    },
+    {
+      "bytes": 3328,
+      "path": "candidate-source-hashes.json",
+      "sha256": "4218ae750e4528699e5107102e8ff5086d981176440c5194b891acc94839e78a"
+    },
+    {
+      "bytes": 6738,
+      "path": "commands.txt",
+      "sha256": "2d8bc96084963d541738f71956088b9dc1d13399a3f59fb328e622f52d77254a"
+    },
+    {
+      "bytes": 735,
+      "path": "crops/SHA256SUMS",
+      "sha256": "57212cab0d08732c6c9de5dcd285651e5aa999201f94af8acb591b0e9db0f45b"
+    },
+    {
+      "bytes": 20762,
+      "path": "crops/candidate-hero-composer-crop.png",
+      "sha256": "9f30d811345595b7f776f8ddecf6213175f9f686307bd91da6559a4d1ecfb004"
+    },
+    {
+      "bytes": 5935,
+      "path": "crops/candidate-model-trigger-crop.png",
+      "sha256": "44ddd7971b9f1fdd4ab0a59ff0a8bafb9747f9b30879f842e4d9f46a936d78bf"
+    },
+    {
+      "bytes": 12623,
+      "path": "crops/candidate-narrow-composer-crop.png",
+      "sha256": "6b26ad0483dc8e16f45b30b8ab226b86a4ea3dbb8d0703b2e297d8e296c1c194"
+    },
+    {
+      "bytes": 8023,
+      "path": "crops/candidate-workspace-row-crop.png",
+      "sha256": "aa66036320bfe59c62a2120529f4de99be49692f4f95dc3204e4ed6064865267"
+    },
+    {
+      "bytes": 2382,
+      "path": "crops/crop-manifest.json",
+      "sha256": "afea44a8bfd4479390832f55cd392fc270c38b53836025a8a49fdfbc93d9df42"
+    },
+    {
+      "bytes": 25799,
+      "path": "crops/oracle-hero-composer-crop.png",
+      "sha256": "a620f0bd30fcec75adf743b0cc68a09ba0cc7a84b9d50ba17454c18c21b606b7"
+    },
+    {
+      "bytes": 4299,
+      "path": "crops/oracle-model-trigger-crop.png",
+      "sha256": "ec3f354109172642531ef9814062e26d06729a701744a7f5f7c93e42f4a24f1e"
+    },
+    {
+      "bytes": 6712,
+      "path": "crops/oracle-workspace-preset-row-crop.png",
+      "sha256": "b6fdeb3a4764cedf0cefa76a2a27ed3a0c55116211bb6072d342516462747505"
+    },
+    {
+      "bytes": 21087,
+      "path": "evidence.md",
+      "sha256": "8422ddd6919ad81204f232d9a7a8b10ad14c17a7e4c7961d3d7e0cafed8501b4"
+    },
+    {
+      "bytes": 8495,
+      "path": "excerpt-manifest.json",
+      "sha256": "936f4df8be44f34434d0f61cf9dbc3eeeaca7f95e0d120b0ab9b24cd53614713"
+    },
+    {
+      "bytes": 1858,
+      "path": "excerpts/candidate-control-row-observer.rs.txt",
+      "sha256": "a920e0f2e835b5da95620fb7af9654429c061c2043cae59b044c262b4510dccb"
+    },
+    {
+      "bytes": 2882,
+      "path": "excerpts/candidate-input_bar-buttons-controls.rs.txt",
+      "sha256": "7adc9868e005b3b52571539219d95d156fc2b95f5f1ac4335662ec6feb8cfe35"
+    },
+    {
+      "bytes": 4720,
+      "path": "excerpts/candidate-input_bar-mode-model-row.rs.txt",
+      "sha256": "1207ab881d568fb129c641c5c31acb6d1494d6cc1b24f9403c4f7827e32b8521"
+    },
+    {
+      "bytes": 5252,
+      "path": "excerpts/candidate-input_bar-primary-dock.rs.txt",
+      "sha256": "c81f443300c6333aa419e3041b2735a14db5c7464bb0d38f5c454ec58fe37bf2"
+    },
+    {
+      "bytes": 926,
+      "path": "excerpts/candidate-layout-width.rs.txt",
+      "sha256": "7795db473ffe56bb549b0cf4de67239bfa27d694f70aaf32ee366d9803b3b9ae"
+    },
+    {
+      "bytes": 5375,
+      "path": "excerpts/candidate-main-hero-row.rs.txt",
+      "sha256": "0a3e81ef9dfa749313a5fb815c855423590910565a97064a79e4c182bbabb3f0"
+    },
+    {
+      "bytes": 751,
+      "path": "excerpts/candidate-main-permission-compact.rs.txt",
+      "sha256": "eb9449e89935765e761631bbc352cc341f66302316f759785ec8e5e4391d790a"
+    },
+    {
+      "bytes": 691,
+      "path": "excerpts/candidate-main-permission-projection.rs.txt",
+      "sha256": "d7b62e91888bbc44a8247c97406d9028f26eda1b874208976b8b4dc982fd74e3"
+    },
+    {
+      "bytes": 3080,
+      "path": "excerpts/candidate-main-render-slot.rs.txt",
+      "sha256": "2e8c0c35e6df5396847c04ac3f725a990e986d8e7d4627448a7fbc31d0e46c6b"
+    },
+    {
+      "bytes": 3197,
+      "path": "excerpts/candidate-model-domain-trigger.rs.txt",
+      "sha256": "fd6d2c39836e8e3e3ba13b89439b67919ff705dcd7f220ee70aa09306a21d293"
+    },
+    {
+      "bytes": 2176,
+      "path": "excerpts/candidate-model_picker-trigger.rs.txt",
+      "sha256": "981003a6d6d7f8d115fd739235150dd45df911dde697cf460bcf50ccadf70f2a"
+    },
+    {
+      "bytes": 987,
+      "path": "excerpts/candidate-width-floor.rs.txt",
+      "sha256": "e7f1cb54bbab944eedbdec03aab141917d5f1ba777d3f06842cb6898d08b592c"
+    },
+    {
+      "bytes": 2127,
+      "path": "excerpts/oracle-ConversationContent.tsx.txt",
+      "sha256": "037afd779efec4569c3bc0baceb6f3e62817de7c9c417d3644afde68c501f5aa"
+    },
+    {
+      "bytes": 1251,
+      "path": "excerpts/oracle-ConversationRoot.module.css.txt",
+      "sha256": "0742b6db8189308d8996347cc14019f80ade6de1a309e62d170678625ae6b5e5"
+    },
+    {
+      "bytes": 7343,
+      "path": "excerpts/oracle-InputBar-actions.tsx.txt",
+      "sha256": "2cf73fa20072e6d6a676d40e4f802d15dc131bb9a1c91a5878e41e58eb120b12"
+    },
+    {
+      "bytes": 2018,
+      "path": "excerpts/oracle-InputBar-key.module.css.txt",
+      "sha256": "ff0107c56d862cbfe321d5cb2c36c1bdb03e06e918feecdaaf58e82b4feb0a4f"
+    },
+    {
+      "bytes": 1667,
+      "path": "excerpts/oracle-InputBar-key.tsx.txt",
+      "sha256": "360eed37b0c353e3b626adc5af60c4e243ad226e3e4bca9b7b867dc48fe82a78"
+    },
+    {
+      "bytes": 6151,
+      "path": "excerpts/oracle-InputBar-row.module.css.txt",
+      "sha256": "428a61c11c8331ece41c1e65bdbef89b74ec511573d040561b6b69d6a8b3acdd"
+    },
+    {
+      "bytes": 1297,
+      "path": "excerpts/oracle-ModelSelect.module.css.txt",
+      "sha256": "89e1ae77d03262c6999347bc3eae00df1fb903a4c4911bed9b31b248d5ad7255"
+    },
+    {
+      "bytes": 1365,
+      "path": "excerpts/oracle-ModelSelect.tsx.txt",
+      "sha256": "eb565418f40c5509799028db021425d7620979fc49308c907f1e1ae0e9036f5e"
+    },
+    {
+      "bytes": 1006,
+      "path": "excerpts/oracle-PermissionSelect.module.css.txt",
+      "sha256": "c03b00a6044c586e5b64e7c5987444aa7205f9182c4561460c766b2d3cabc05a"
+    },
+    {
+      "bytes": 1905,
+      "path": "excerpts/oracle-control-row-layout.ts.txt",
+      "sha256": "6d89e0545bc3fd2d6767a5dbd62c1bab9cad9467d42442668333688a38e8e99d"
+    },
+    {
+      "bytes": 0,
+      "path": "logs/dsh-gpui.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "logs/dsh-gpui.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 4582,
+      "path": "logs/runtime-actions.jsonl",
+      "sha256": "e7baa581dbc24dbd13015d9659dd286e8bf99e5540fcf6183e1671f9fc8c6a87"
+    },
+    {
+      "bytes": 2974,
+      "path": "macgui.py",
+      "sha256": "fa42358b2c42bfccf74c78973fa9dfc9b15eb98cc031a5b21a2e8e76d76ead2d"
+    },
+    {
+      "bytes": 424,
+      "path": "oracle/SHA256SUMS",
+      "sha256": "e32cfba9b5e8ab29ad09f09163cd344f7ab89d305ca297db48072190ee7afbd1"
+    },
+    {
+      "bytes": 91304,
+      "path": "oracle/oracle-hero-composer-4b399c39.png",
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    {
+      "bytes": 14934,
+      "path": "oracle/oracle-hero-composer-crop.png",
+      "sha256": "7ae419a3c34effac951dd8d63b574435690ab33f3e3c67e039e96e565f810d11"
+    },
+    {
+      "bytes": 18290,
+      "path": "oracle/oracle-hero-control-row-crop.png",
+      "sha256": "24634a89a6f7d06b0f7ca35a7c2d72746621b92417c3ea2853dbc22b77c86446"
+    },
+    {
+      "bytes": 10975,
+      "path": "oracle/oracle-hero-workspace-row-crop.png",
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    {
+      "bytes": 1006,
+      "path": "oracle-ref-map.json",
+      "sha256": "3c2dd67f280d277d5d01f15bc0e25dab8353062d2bf987ff4cb4c33a51ad4296"
+    },
+    {
+      "bytes": 12660,
+      "path": "pass-fail-matrix.csv",
+      "sha256": "106019a823f18627fa1100ac1e270cff5e2219b7b4f4ab85ae98767db90f032f"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 0,
+      "path": "runtime-probe.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 4934,
+      "path": "runtime-results.json",
+      "sha256": "b6f5f3d59cfa6f202681271942c7b068a28845cd17d52395f04ba70b6b756d4a"
+    },
+    {
+      "bytes": 2531,
+      "path": "runtime-visual-analysis.json",
+      "sha256": "85a8b2c0f87fbf43878f25123f34bd17e2ea1cd12101b110114aec6b97d7b989"
+    },
+    {
+      "bytes": 12446,
+      "path": "runtime_probe.py",
+      "sha256": "a51c5410cf38ab0f2b6c9a6e48ab76b7d14499faaa24e2c232263ddb4ac91567"
+    },
+    {
+      "bytes": 172281,
+      "path": "screenshots/00-hero-initial-1440x900.png",
+      "sha256": "202da0edc5a1fd1737d7f789dc8df28736d254863e8cccb182bb821f591623c2"
+    },
+    {
+      "bytes": 168936,
+      "path": "screenshots/00a-hero-draft-before-submit.png",
+      "sha256": "e5ffbeee00f1f2154dab987cf41c0e9ce6b65c9719d93d191461f2bb334996ca"
+    },
+    {
+      "bytes": 165862,
+      "path": "screenshots/01-active-docked-composer.png",
+      "sha256": "9d8e12a956fda0fba29f8d1abc1323140d576e25f6f8853ab21c7ec28292f618"
+    },
+    {
+      "bytes": 167067,
+      "path": "screenshots/02-active-claim-hint.png",
+      "sha256": "44f4e3c0fdfcc5ad80e91e0e745dbf672d7c0c53b380a6b942b4c5394fd5fe48"
+    },
+    {
+      "bytes": 36140,
+      "path": "screenshots/03-active-narrow-composer.png",
+      "sha256": "5001aeada11a2804f720a7c6030ebae548a152282dd2ff0d4264d81b3cca9283"
+    },
+    {
+      "bytes": 105387,
+      "path": "screenshots/04-new-hero-after-session.png",
+      "sha256": "b1cc0fbe71c03109b03df7d26fc81dde1bb8d8c14866906dd345a215dd068659"
+    },
+    {
+      "bytes": 1646,
+      "path": "seed-settings.json",
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    },
+    {
+      "bytes": 24503,
+      "path": "static-matrix.json",
+      "sha256": "06443685d0b60d28db3d16591d6dd339cbb859ac7650eecf52ca9f267cccd7cc"
+    },
+    {
+      "bytes": 198,
+      "path": "static-validate.log",
+      "sha256": "b822554b246b9f37e70a5a9951955b50c1a75e2f55620801c884cd48e0a4c2ee"
+    },
+    {
+      "bytes": 27575,
+      "path": "validate_static.py",
+      "sha256": "833d647e6a69248a3c42585cabecc9b01dfa67244967149de9b13a7f9f6cadf9"
+    }
+  ],
+  "binary": {
+    "candidate_commit_matches": true,
+    "dsh_gpui_mtime_utc": "2026-11-29T09:59:45.675407Z",
+    "dsh_gpui_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "launched_binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "launched_binary_verified": true,
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "postlaunch_reverified_at": "2026-11-29T10:08:42.144109Z",
+    "prelaunch_verified_at": "2026-11-29T10:02:55.590434Z",
+    "stale_binaries_used": false,
+    "verification_file": "binary-verification.json"
+  },
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "constraints_observed": {
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "commit_or_push_or_pr": false,
+    "extra_worktree": false,
+    "large_runtime_state_copied": false,
+    "product_source_edited": false,
+    "runtime_lock_acquired_and_released": true,
+    "stale_runtime_used": false,
+    "temp_runtime_removed": true
+  },
+  "defect_count": 11,
+  "defect_ids": [
+    "defect-sending-progress-cursor-residual",
+    "defect-spinner-reduced-motion-residual",
+    "defect-compact-row-gap-container-residual",
+    "defect-empty-hero-dock-height",
+    "defect-claim-hint-placement",
+    "defect-plan-seat-unwired",
+    "defect-hero-agent-preset-row-split",
+    "defect-control-row-model-compaction-not-driven",
+    "defect-permission-compact-hardcoded-off",
+    "defect-model-trigger-icon-always-visible-and-uncompacted",
+    "defect-stop-glyph-wrong-asset"
+  ],
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-sending-progress-cursor-residual",
+      "impact": "Sending still lacks the oracle progress mouse affordance.",
+      "oracle_expected": "a disabled sending primary keeps opacity 1 and uses cursor: progress",
+      "oracle_ref": "InputBar.module.css:421-431",
+      "reproduction": "Enter InputPhase::Sending and hover the primary button; inspect cursor.",
+      "rust_observed": "opacity branches remain correct, but no progress cursor branch exists; only enabled controls receive cursor_pointer",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:685; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:691"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-spinner-reduced-motion-residual",
+      "impact": "Reduced-motion users still receive full-speed rotation.",
+      "oracle_expected": "spinner duration 800ms normally and 2400ms under prefers-reduced-motion",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "reproduction": "Enable reduced motion, enter InputPhase::Sending, and measure rotation cadence.",
+      "rust_observed": "normal duration remains hardcoded at 800ms; InputBar has no reduced-motion branch and shell motion facts are hardcoded false",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1126; rust/apps/dsh-gpui/src/main.rs:20482"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-compact-row-gap-container-residual",
+      "impact": "Narrow windows can retain 12px gaps exactly where the oracle switches to 8px.",
+      "oracle_expected": "the row container itself compacts tools/modes/trailing gaps to 8px at inline width <=560px",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "reproduction": "Resize a conversation so the actual card row is <=560px while resolve_content_width remains at its 680px floor; compare gaps.",
+      "rust_observed": "candidate chooses 8px from axis.composer_card_max_width <=560, but the nonembedded adaptive content width has a 680px floor, making the nominal card maximum 712px even when the actual row is narrower",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1030; rust/crates/client/ui-conversation/src/units/u119c/layout.rs:82; rust/crates/client/ui-conversation/src/units/u117c/width.rs:56"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-empty-hero-dock-height",
+      "impact": "Empty hero composers still keep an extra strip below the card and vertical centering shifts.",
+      "oracle_expected": "hero dock is display:none when empty; docked row reserves 22px plus secondary font delta",
+      "oracle_ref": "InputBar.module.css:13-33",
+      "reproduction": "Open an empty hero composer with no dock/context-meter occupant and measure space beneath the card.",
+      "rust_observed": "dock_row is unconditional, always min_h(22px), has no hero-empty suppression, and omits the font-delta term; it also uses axis.content_width rather than max-width:100%",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1179; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1188"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-claim-hint-placement",
+      "impact": "Command ghost hints align as another block/run rather than inline after the command token.",
+      "oracle_expected": "claim hint is generated inline after the last draft paragraph and hidden while composing",
+      "oracle_ref": "InputBar.tsx:489-505; InputBar.module.css:210-220",
+      "reproduction": "Type a bare claiming command such as /goal and compare ghost-hint position.",
+      "rust_observed": "candidate still appends hint as a separate sibling div after the editor inside input",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:881"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-plan-seat-unwired",
+      "impact": "Plan-mode state/control cannot appear in the composer mode row.",
+      "oracle_expected": "conversation.input.plan is rendered beside permission in the modes group when active",
+      "oracle_ref": "InputBar.tsx:530-533",
+      "reproduction": "Enable plan mode in a session and inspect mode chips beside Workspace Write.",
+      "rust_observed": "InputBar requests InputBarSlot::Plan, but production render_slot still has no Plan branch and falls through to None",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:996; rust/apps/dsh-gpui/src/main.rs:19170-19206"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-hero-agent-preset-row-split",
+      "impact": "Standard mode/agent preset drops to its own line, adding vertical space and shifting the composer down.",
+      "oracle_expected": "workspace chip/menu, agent preset, and options are children of one flex row",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700; oracle hero screenshot",
+      "reproduction": "Open the blank-session hero and compare the workspace/Standard mode row with the oracle screenshot.",
+      "rust_observed": "candidate places workspace chip/menu in one row but appends agent_preset_seat as the next vertical flex-column sibling before the composer",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19749"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-control-row-model-compaction-not-driven",
+      "impact": "Long model names cannot switch text/icon form using the oracle crowding rule and will crowd or wrap incorrectly.",
+      "oracle_expected": "expanded tools/trailing demand is measured synchronously and data-model-compact collapses model text to icon only when needed",
+      "oracle_ref": "InputBar.tsx:145-149; control-row-layout.ts:10-29; InputBar.module.css:288-291; ModelSelect.module.css:69-80",
+      "reproduction": "Use a long model name in a narrowing row and compare the text-to-icon collapse point.",
+      "rust_observed": "the observer has no production caller, InputBar exposes no compact fact, and ModelPicker has no compact text/icon branch",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1162; rust/apps/dsh-gpui/src/model_picker.rs:659"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-permission-compact-hardcoded-off",
+      "impact": "Narrow composers keep long permission labels visible, consuming row width the oracle relinquishes.",
+      "oracle_expected": "permission label collapses to its mode glyph in a narrow composer row",
+      "oracle_ref": "PermissionSelect.module.css:87-97",
+      "reproduction": "Narrow the composer row below 460px with a glyph-bearing permission mode and compare label visibility.",
+      "rust_observed": "production projects PermissionSurface::Session with compact:false even though the view implements compact:true rendering",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:6930; rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-model-trigger-icon-always-visible-and-uncompacted",
+      "impact": "Even a wide composer shows/reserves a leading icon the oracle hides, shifting model text and changing row width/alignment; compact replacement still cannot occur.",
+      "oracle_expected": "the data/model glyph is display:none in the normal trigger and replaces model/effort text only when the composer row sets compact display variables",
+      "oracle_ref": "ModelSelect.tsx:521-528; ModelSelect.module.css:69-80",
+      "reproduction": "Open a session with a model selection and compare the normal-width model trigger with oracle; inspect the leading data icon before the label.",
+      "rust_observed": "the invalid blank glyph lookup is fixed at c9ff5b75, but ModelPicker still unconditionally inserts the now-visible data-outline icon before the always-visible model label/effort",
+      "rust_ref": "rust/apps/dsh-gpui/src/model_picker.rs:659; rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2214"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-stop-glyph-wrong-asset",
+      "impact": "Stop artwork remains larger and less rounded than oracle.",
+      "oracle_expected": "both independent-stop and primary-stop use the oracle rounded rectangle x/y=3,size=10,rx=3",
+      "oracle_ref": "InputBar.tsx:548-579 (rect x=3 y=3 width=10 height=10 rx=3)",
+      "reproduction": "Put the composer in interruptible or primary-stop state and compare glyph bounding box/radius.",
+      "rust_observed": "InputBar uses generic stop-fill (an 11x11-radius-1-style rounded square) even though composer-stop-exact exists and is unused",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1109; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1116; rust/crates/ui-prelude/src/generated/icons.rs:337 versus unused rust/crates/ui-prelude/src/generated/icons.rs:785"
+    }
+  ],
+  "evidence": {
+    "candidate_diffstat": "candidate-relevant-diffstat.txt",
+    "candidate_hashes": "candidate-source-hashes.json",
+    "candidate_hashes_vs_fleet45": "candidate-source-hashes-vs-fleet45.json",
+    "commands": "commands.txt",
+    "crop_manifest": "crops/crop-manifest.json",
+    "evidence_md": "evidence.md",
+    "excerpt_manifest": "excerpt-manifest.json",
+    "oracle_ref_map": "oracle-ref-map.json",
+    "oracle_screenshot_sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+  },
+  "fixed_fleet45_components": [
+    "model trigger data-outline asset lookup resolves to existing artwork"
+  ],
+  "fleet45_overlap_counts": {
+    "fixed": 1,
+    "residual": 11,
+    "unchanged-pass": 12
+  },
+  "generated_at": "2026-11-29T10:09:38.933374Z",
+  "lane": "composer-icons-geometry-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 13,
+  "passes": [
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-round-button-diameter",
+      "impact": "Outer circular geometry matches.",
+      "oracle_ref": "InputBar.module.css:332-340,392-408",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:668; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-plus-artwork",
+      "impact": "Command glyph geometry matches.",
+      "oracle_ref": "InputBar.tsx:508-520; artwork.ts:36",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1044; rust/crates/ui-prelude/src/generated/icons.rs:99-103"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-send-and-spinner-artwork",
+      "impact": "Static send/spinner artwork parity remains.",
+      "oracle_ref": "InputBar.tsx:580-590",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1143; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1126; rust/crates/ui-prelude/src/generated/icons.rs:771-782"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-primary-fill-token",
+      "impact": "Fleet45 fill parity remains.",
+      "oracle_ref": "InputBar.module.css:392-408,415-419",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-disabled-opacity",
+      "impact": "Opacity parity remains.",
+      "oracle_ref": "InputBar.module.css:353-356,421-430",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:685"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-continue-icon-scale",
+      "impact": "Small continuation glyph defect remains fixed.",
+      "oracle_ref": "InputBar.tsx:585-587; InputBar.module.css:410-413",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1138"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-toolbar-layout-algorithm",
+      "impact": "Basic row structure matches; compact triggering is separately defective.",
+      "oracle_ref": "InputBar.module.css:273-321,458-463; InputBar.tsx:506-547",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1162"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-input-scrollport-cap",
+      "impact": "340px-cap geometry defect remains fixed.",
+      "oracle_ref": "InputBar.module.css:142-151,182-202",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:905"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-accessory-row-renderer",
+      "impact": "Component-level accessory seam remains present.",
+      "oracle_ref": "InputBar.tsx:470; InputBar.module.css:127-132",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:605"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-notice-width-alignment",
+      "impact": "Notice-width defect remains fixed.",
+      "oracle_ref": "InputBar.module.css:2-11,42-52",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:774"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-placeholder-clamp-and-color",
+      "impact": "Placeholder color/layout remains fixed in ordinary use.",
+      "oracle_ref": "InputBar.module.css:231-269",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:895"
+    },
+    {
+      "fleet45_overlap": "unchanged-pass",
+      "id": "pass-model-seat-wiring",
+      "impact": "The earlier missing-model-seat defect remains fixed. Trigger/compaction geometry is separately defective.",
+      "oracle_ref": "InputBar.tsx:538-544",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19182"
+    },
+    {
+      "fleet45_overlap": "fixed",
+      "id": "pass-model-icon-asset-resolution-partial-fix",
+      "impact": "The icon no longer renders as an empty box when shown. Visibility/compaction remains defective below.",
+      "oracle_ref": "ModelSelect.tsx:521; ui-primitives data-outline artwork",
+      "rust_ref": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2214; rust/crates/ui-prelude/src/generated/icons.rs:477-481"
+    }
+  ],
+  "runtime": {
+    "backend_ready_utc": "2026-11-29T10:02:59.314097Z",
+    "launch_time_utc": "2026-11-29T10:02:58.402137Z",
+    "lock": {
+      "acquired_utc": "2026-11-29T10:02:58.401914Z",
+      "held_for_entire_first_gui_measurement": true,
+      "owner": "composer-icons-geometry-residual",
+      "path": "/tmp/dsh52-runtime-lock",
+      "released_utc": "2026-11-29T10:03:18.059105Z"
+    },
+    "probe_reentry_incident": "Two copies of runtime_probe.py were inadvertently active because an initial background shell was not tracked correctly. The first copy completed the full measurement under the lock. The second copy acquired the lock only after the first had released it, then failed before launching any product process because the first copy had already removed the shared temp profile. The incident did not contaminate or alter the completed screenshots; it is preserved in logs/runtime-actions.jsonl.",
+    "results_file": "runtime-results.json",
+    "screenshot_times": [
+      "2026-11-29T10:03:02.363736Z",
+      "2026-11-29T10:03:05.687523Z",
+      "2026-11-29T10:03:09.277465Z",
+      "2026-11-29T10:03:12.828269Z",
+      "2026-11-29T10:03:14.596316Z",
+      "2026-11-29T10:03:17.034712Z"
+    ],
+    "screenshots": [
+      {
+        "bytes": 172281,
+        "exists": true,
+        "file": "screenshots/00-hero-initial-1440x900.png",
+        "region": "40,40,1440,900",
+        "sha256": "202da0edc5a1fd1737d7f789dc8df28736d254863e8cccb182bb821f591623c2",
+        "taken_utc": "2026-11-29T10:03:02.363736Z",
+        "window_geometry": [
+          40,
+          40,
+          1440,
+          900
+        ]
+      },
+      {
+        "bytes": 168936,
+        "exists": true,
+        "file": "screenshots/00a-hero-draft-before-submit.png",
+        "region": "40,40,1440,900",
+        "sha256": "e5ffbeee00f1f2154dab987cf41c0e9ce6b65c9719d93d191461f2bb334996ca",
+        "taken_utc": "2026-11-29T10:03:05.687523Z",
+        "window_geometry": [
+          40,
+          40,
+          1440,
+          900
+        ]
+      },
+      {
+        "bytes": 165862,
+        "exists": true,
+        "file": "screenshots/01-active-docked-composer.png",
+        "region": "40,40,1440,900",
+        "sha256": "9d8e12a956fda0fba29f8d1abc1323140d576e25f6f8853ab21c7ec28292f618",
+        "taken_utc": "2026-11-29T10:03:09.277465Z",
+        "window_geometry": [
+          40,
+          40,
+          1440,
+          900
+        ]
+      },
+      {
+        "bytes": 167067,
+        "exists": true,
+        "file": "screenshots/02-active-claim-hint.png",
+        "region": "40,40,1440,900",
+        "sha256": "44f4e3c0fdfcc5ad80e91e0e745dbf672d7c0c53b380a6b942b4c5394fd5fe48",
+        "taken_utc": "2026-11-29T10:03:12.828269Z",
+        "window_geometry": [
+          40,
+          40,
+          1440,
+          900
+        ]
+      },
+      {
+        "bytes": 36140,
+        "exists": true,
+        "file": "screenshots/03-active-narrow-composer.png",
+        "region": "120,80,640,820",
+        "sha256": "5001aeada11a2804f720a7c6030ebae548a152282dd2ff0d4264d81b3cca9283",
+        "taken_utc": "2026-11-29T10:03:14.596316Z",
+        "window_geometry": [
+          120,
+          80,
+          640,
+          820
+        ]
+      },
+      {
+        "bytes": 105387,
+        "exists": true,
+        "file": "screenshots/04-new-hero-after-session.png",
+        "region": "40,40,1440,900",
+        "sha256": "b1cc0fbe71c03109b03df7d26fc81dde1bb8d8c14866906dd345a215dd068659",
+        "taken_utc": "2026-11-29T10:03:17.034712Z",
+        "window_geometry": [
+          40,
+          40,
+          1440,
+          900
+        ]
+      }
+    ],
+    "status": "completed-first-measurement; second-probe-reentry-incident-after-completion",
+    "temp_runtime_removed": true,
+    "visual_analysis_file": "runtime-visual-analysis.json"
+  },
+  "stale_fleet45_defects": [],
+  "static_validation": {
+    "comparison_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "csv": "pass-fail-matrix.csv",
+    "facts_false": [],
+    "fleet45_comparison_note": "input_bar.rs, main.rs, and ui-model-selection changed since fleet45; all matrix facts were re-evaluated against exact c9ff objects and all 52 facts matched the declared defect/pass patterns.",
+    "log": "static-validate.log",
+    "matrix": "static-matrix.json",
+    "mechanical_fact_count": 52,
+    "relevant_files_unchanged_since_fleet51": true,
+    "rows_with_missing_evidence": {},
+    "script": "validate_static.py"
+  },
+  "status": "fail",
+  "summary": "FAIL: exact-object static validation at c9ff5b75 revalidates 11 residual composer icon/geometry/model/mode-row defects; the model data-outline asset lookup remains fixed, but the icon is still visible unconditionally and compaction is unwired. Fresh exact-binary runtime screenshots visually corroborate the leading model glyph and hero row/vertical geometry mismatch."
+}

@@ -1,0 +1,271 @@
+### rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:70-119 @ c9ff5b7565c004d124b2c523119c712b01256938
+   70	    /// Replace the durable Web window and adopt an optional reconnect baseline.
+   71	    pub fn replace(
+   72	        &mut self,
+   73	        entries: &[SessionEventLikeEntry],
+   74	        baseline: Option<&SessionAssistantStreamBaseline>,
+   75	    ) -> Vec<SessionEventLikeEntry> {
+   76	        self.pending.clear();
+   77	        self.transient_in_gap = 0;
+   78	        self.active_attempt = baseline
+   79	            .and_then(|baseline| baseline.active_attempt.as_ref())
+   80	            .map(|opening| ActiveAttempt {
+   81	                attempt_id: opening.attempt_id.clone(),
+   82	                started_after_seq: opening.started_after_seq,
+   83	                turn: opening.turn,
+   84	                step: opening.step,
+   85	                next_index: opening.next_index,
+   86	            });
+   87	        self.retained_attempt = None;
+   88	        let mut visible = entries.to_vec();
+   89	        self.published_seqs = visible
+   90	            .iter()
+   91	            .filter_map(|entry| entry.as_event().map(|event| event.seq))
+   92	            .collect();
+   93	        self.durable_cursor = visible.iter().fold(-1_i64, |cursor, entry| {
+   94	            cursor.max(entry.seq().ceil() as i64)
+   95	        });
+   96	        if let Some(opening) = baseline.and_then(|baseline| baseline.active_attempt.as_ref()) {
+   97	            for (index, member) in expand_assistant_stream(&opening.stream)
+   98	                .into_iter()
+   99	                .enumerate()
+  100	            {
+  101	                self.transient_in_gap += 1;
+  102	                visible.push(SessionEventLikeEntry::Transient(
+  103	                    AssistantLiveChunkEvent::new(
+  104	                        self.durable_cursor as f64 + 1.0
+  105	                            - 1.0 / (self.transient_in_gap as f64 + 1.0),
+  106	                        member.time,
+  107	                        opening.attempt_id.clone(),
+  108	                        opening.turn,
+  109	                        opening.step,
+  110	                        member.chunk,
+  111	                    ),
+  112	                ));
+  113	                if index as u64 + 1 >= opening.next_index {
+  114	                    break;
+  115	                }
+  116	            }
+  117	        }
+  118	        visible
+  119	    }
+
+### rust/crates/api/session-controller/src/units/u003/assistant_stream.rs:121-255 @ c9ff5b7565c004d124b2c523119c712b01256938
+  121	    /// Stage one durable v2 settlement while its matching live attempt is open.
+  122	    pub fn accept_durable(
+  123	        &mut self,
+  124	        entry: SessionWireEvent,
+  125	    ) -> Option<ClientAssistantStreamResult> {
+  126	        self.durable_cursor = self.durable_cursor.max(entry.seq);
+  127	        self.transient_in_gap = 0;
+  128	        if is_assistant_settlement(&entry) && self.attempt_for_settlement(&entry).is_some() {
+  129	            if self.pending.contains_key(&entry.seq) {
+  130	                return Some(ClientAssistantStreamResult::Rebaseline);
+  131	            }
+  132	            self.pending.insert(entry.seq, entry);
+  133	            return None;
+  134	        }
+  135	        Some(self.publish(entry))
+  136	    }
+  137	
+  138	    /// Fold one dense transient frame and release its named durable settlement.
+  139	    pub fn accept_frame(
+  140	        &mut self,
+  141	        frame: SessionAssistantStreamFrame,
+  142	    ) -> Option<ClientAssistantStreamResult> {
+  143	        match frame {
+  144	            SessionAssistantStreamFrame::Start {
+  145	                attempt_id,
+  146	                started_after_seq,
+  147	                turn,
+  148	                step,
+  149	                ..
+  150	            } => {
+  151	                if self.active_attempt.is_some()
+  152	                    || self.retained_attempt.is_some()
+  153	                    || !self.pending.is_empty()
+  154	                {
+  155	                    return Some(ClientAssistantStreamResult::Rebaseline);
+  156	                }
+  157	                self.pending.clear();
+  158	                self.active_attempt = Some(ActiveAttempt {
+  159	                    attempt_id,
+  160	                    started_after_seq,
+  161	                    turn,
+  162	                    step,
+  163	                    next_index: 0,
+  164	                });
+  165	                None
+  166	            }
+  167	            SessionAssistantStreamFrame::Chunk {
+  168	                attempt_id,
+  169	                index,
+  170	                time,
+  171	                chunk,
+  172	                ..
+  173	            } => {
+  174	                let attempt = self.active_attempt.as_mut()?;
+  175	                if attempt.attempt_id != attempt_id {
+  176	                    return None;
+  177	                }
+  178	                if index != attempt.next_index {
+  179	                    return Some(ClientAssistantStreamResult::Rebaseline);
+  180	                }
+  181	                attempt.next_index += 1;
+  182	                self.transient_in_gap += 1;
+  183	                Some(ClientAssistantStreamResult::Transient {
+  184	                    entry: SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+  185	                        self.durable_cursor as f64 + 1.0
+  186	                            - 1.0 / (self.transient_in_gap as f64 + 1.0),
+  187	                        time,
+  188	                        attempt_id,
+  189	                        attempt.turn,
+  190	                        attempt.step,
+  191	                        chunk,
+  192	                    )),
+  193	                })
+  194	            }
+  195	            SessionAssistantStreamFrame::End {
+  196	                attempt_id,
+  197	                index,
+  198	                outcome,
+  199	                ..
+  200	            } => {
+  201	                let attempt = self.active_attempt.take()?;
+  202	                if attempt.attempt_id != attempt_id {
+  203	                    self.active_attempt = Some(attempt);
+  204	                    return None;
+  205	                }
+  206	                if index != attempt.next_index {
+  207	                    return Some(ClientAssistantStreamResult::Rebaseline);
+  208	                }
+  209	                let (event_type, seq) = match outcome {
+  210	                    super::wire::AssistantStreamOutcome::Abandoned => {
+  211	                        return if self.pending.is_empty() {
+  212	                            Some(ClientAssistantStreamResult::Abandonment {
+  213	                                attempt_id: attempt.attempt_id,
+  214	                            })
+  215	                        } else {
+  216	                            Some(ClientAssistantStreamResult::Rebaseline)
+  217	                        };
+  218	                    }
+  219	                    super::wire::AssistantStreamOutcome::Committed { event_type, seq } => {
+  220	                        (event_type, seq)
+  221	                    }
+  222	                };
+  223	                if self.published_seqs.contains(&seq) {
+  224	                    return None;
+  225	                }
+  226	                let entry = self.pending.get(&seq).cloned();
+  227	                let Some(entry) = entry else {
+  228	                    return Some(ClientAssistantStreamResult::Rebaseline);
+  229	                };
+  230	                let expected_type = match event_type {
+  231	                    AssistantCommitEventType::Message => "assistant/message",
+  232	                    AssistantCommitEventType::Attempt => "assistant/attempt",
+  233	                };
+  234	                if entry.event_type != expected_type {
+  235	                    return Some(ClientAssistantStreamResult::Rebaseline);
+  236	                }
+  237	                self.pending.remove(&seq);
+  238	                if entry.event_type == "assistant/message"
+  239	                    && entry.data.get("interrupted") != Some(&Value::Bool(true))
+  240	                {
+  241	                    self.retained_attempt = Some(RetainedAttempt {
+  242	                        attempt_id: attempt.attempt_id,
+  243	                        turn: attempt.turn,
+  244	                        step: attempt.step,
+  245	                    });
+  246	                    return Some(self.publish(entry));
+  247	                }
+  248	                self.published_seqs.insert(entry.seq);
+  249	                Some(ClientAssistantStreamResult::Settlement {
+  250	                    attempt_id: attempt.attempt_id,
+  251	                    entry,
+  252	                })
+  253	            }
+  254	        }
+  255	    }
+
+### rust/crates/api/session-controller/src/units/u003/wire.rs:849-905 @ c9ff5b7565c004d124b2c523119c712b01256938
+  849	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+  850	#[serde(rename_all = "camelCase")]
+  851	pub struct SessionAssistantStreamBaseline {
+  852	    pub revision: u64,
+  853	    #[serde(default, skip_serializing_if = "Option::is_none")]
+  854	    pub active_attempt: Option<SessionAssistantStreamAttempt>,
+  855	}
+  856	
+  857	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+  858	#[serde(
+  859	    tag = "kind",
+  860	    rename_all = "camelCase",
+  861	    rename_all_fields = "camelCase"
+  862	)]
+  863	pub enum AssistantStreamOutcome {
+  864	    Committed {
+  865	        event_type: AssistantCommitEventType,
+  866	        seq: i64,
+  867	    },
+  868	    Abandoned,
+  869	}
+  870	
+  871	#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+  872	pub enum AssistantCommitEventType {
+  873	    #[serde(rename = "assistant/message")]
+  874	    Message,
+  875	    #[serde(rename = "assistant/attempt")]
+  876	    Attempt,
+  877	}
+  878	
+  879	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+  880	#[serde(
+  881	    tag = "type",
+  882	    rename_all = "camelCase",
+  883	    rename_all_fields = "camelCase"
+  884	)]
+  885	pub enum SessionAssistantStreamFrame {
+  886	    Start {
+  887	        attempt_id: LlmAttemptId,
+  888	        revision: u64,
+  889	        started_after_seq: SessionSeqCursor,
+  890	        turn: u32,
+  891	        step: u32,
+  892	    },
+  893	    Chunk {
+  894	        attempt_id: LlmAttemptId,
+  895	        revision: u64,
+  896	        index: u64,
+  897	        time: i64,
+  898	        chunk: JsonValue,
+  899	    },
+  900	    End {
+  901	        attempt_id: LlmAttemptId,
+  902	        revision: u64,
+  903	        index: u64,
+  904	        outcome: AssistantStreamOutcome,
+  905	    },
+
+### rust/crates/api/session-controller/src/units/u003/wire.rs:917-938 @ c9ff5b7565c004d124b2c523119c712b01256938
+  917	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+  918	#[serde(
+  919	    tag = "type",
+  920	    rename_all = "camelCase",
+  921	    rename_all_fields = "camelCase"
+  922	)]
+  923	pub enum SessionFollowFrame {
+  924	    Snapshot {
+  925	        header: SessionWireHeader,
+  926	        cursor: i64,
+  927	        #[serde(default)]
+  928	        records: Vec<SessionHistoryRecord>,
+  929	        has_more: bool,
+  930	        projections: SessionProjectionBaseline,
+  931	        #[serde(default, skip_serializing_if = "Option::is_none")]
+  932	        assistant_stream: Option<SessionAssistantStreamBaseline>,
+  933	    },
+  934	    #[serde(rename = "event")]
+  935	    Event { event: SessionWireEvent },
+  936	    #[serde(rename = "assistant-stream")]
+  937	    AssistantStream { frame: SessionAssistantStreamFrame },
+  938	}

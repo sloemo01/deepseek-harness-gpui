@@ -1,0 +1,12 @@
+started=2026-11-29T10:04:57.171489Z
+completed=2026-11-29T10:04:58.869965Z
+status=fail
+defect_count=4
+static_only=true
+runtime_launched=false
+runtime_lock_acquired=false
+runtime_lock_path=/tmp/dsh52-runtime-lock
+screenshot_time=none
+launch_time=none
+lock_observed_at=2026-11-29T10:06:58.431796Z
+runtime lock observation after static validation: present with owner contents 'lane=memory-base-light\npid=61369\nacquired=2026-11-29T10:06:44Z\n'; not acquired, not stolen, not removed

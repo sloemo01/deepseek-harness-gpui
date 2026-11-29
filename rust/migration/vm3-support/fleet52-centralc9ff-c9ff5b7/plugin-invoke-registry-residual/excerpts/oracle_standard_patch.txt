@@ -1,0 +1,12 @@
+oracle:packages/bundle/web-app/presets/standard.patch.yml:128-138
+   128	          - id: tool-cordis
+   129	            name: '@deepseek-ai/dsh-tool-cordis'
+   130	          - id: present
+   131	            name: '@deepseek-ai/dsh-tool-present'
+   132	          - id: tool-office
+   133	            name: '@deepseek-ai/dsh-tool-office'
+   134	          - id: tool-plugin-manager
+   135	            name: '@deepseek-ai/dsh-plugin-manager/tools'
+   136	            disabled: !!js "!ctx.get('profileContext')"
+   137	          - id: tool-plugin-market
+   138	            name: '@deepseek-ai/dsh-plugin-market/tools'

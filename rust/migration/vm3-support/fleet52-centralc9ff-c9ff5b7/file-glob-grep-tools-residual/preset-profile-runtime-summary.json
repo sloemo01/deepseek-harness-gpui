@@ -1,0 +1,59 @@
+{
+  "status": "pass-runtime-contact",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet52-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "manifest_dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_size": 58411904,
+    "actual_mtime_epoch": 1795946385.5472858,
+    "verified_exact_manifest_match": true
+  },
+  "lock_acquired_at": "2026-11-29T10:19:39.355438Z",
+  "launch_at": "2026-11-29T10:19:39.356493Z",
+  "ready_at": "2026-11-29T10:19:49.293316Z",
+  "screenshot_at": null,
+  "session_id_redacted": true,
+  "prompt_http_status": 200,
+  "prompt_result": {
+    "ok": true,
+    "value": {
+      "accepted": true
+    }
+  },
+  "analysis": {
+    "event_count": 18,
+    "event_kinds": [
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "system/message",
+      "user/message",
+      "request/header",
+      "session/title",
+      "session/title-llm-request",
+      "session/title",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "step/end",
+      "turn/end"
+    ],
+    "tool_event_count": 2,
+    "glob_event_count": 2,
+    "glob_result_meta_values": [
+      null
+    ],
+    "has_glob_presentation_meta": false,
+    "saw_terminal": true,
+    "poll_page_count": 2
+  },
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T10:19:51.426985Z"
+}

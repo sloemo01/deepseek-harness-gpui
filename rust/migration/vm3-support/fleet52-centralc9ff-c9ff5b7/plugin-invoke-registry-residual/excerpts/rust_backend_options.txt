@@ -1,0 +1,43 @@
+rust:rust/apps/web/src/backend.rs:1825-1866
+  1825	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1826	/// controller and directory-picker configuration.
+  1827	pub struct BrowserBackendOptions {
+  1828	    pub documents_directory: Option<String>,
+  1829	    pub documents_lookup_timeout: Duration,
+  1830	    pub directory_picker: DirectoryPickerBackendKind,
+  1831	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1832	    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+  1833	    /// set this false and inject the booted profile's manager instead.
+  1834	    pub compose_plugin_manager: bool,
+  1835	    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+  1836	    pub workspace_file_max_entries: usize,
+  1837	}
+  1838	
+  1839	impl Default for BrowserBackendOptions {
+  1840	    fn default() -> Self {
+  1841	        Self {
+  1842	            documents_directory: None,
+  1843	            documents_lookup_timeout: Duration::from_secs(10),
+  1844	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1845	            legacy_tools: None,
+  1846	            compose_plugin_manager: true,
+  1847	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+  1848	        }
+  1849	    }
+  1850	}
+  1851	
+  1852	/// Oracle legacy-tooling composition for the command plane.
+  1853	///
+  1854	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1855	/// against the live runtime. In the hybrid composition they execute inside
+  1856	/// the isolated Node compatibility worker; `entries` activate in order
+  1857	/// (service providers before consumers, exactly like the oracle tree) and
+  1858	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1859	/// registry. `payload_root` is a materialized legacy payload directory
+  1860	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1861	/// legacy-payload-materializer.mjs`).
+  1862	#[derive(Debug, Clone)]
+  1863	pub struct LegacyToolingConfig {
+  1864	    pub payload_root: PathBuf,
+  1865	    pub entries: Vec<LegacyToolingEntry>,
+  1866	}

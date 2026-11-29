@@ -1,0 +1,15 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "fleet51_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "method": "git show <commit>:rust/apps/dsh-gpui/src/main.rs; extract exact guide composition and open_dock_page segments; compare bytes and sha256",
+  "guide": {
+    "byte_identical": true,
+    "fleet51_sha256": "359d5b802778680a52676b824823d3a77fece67c7f920a92a434a10562d256f4",
+    "candidate_sha256": "359d5b802778680a52676b824823d3a77fece67c7f920a92a434a10562d256f4"
+  },
+  "open_dock_page": {
+    "byte_identical": true,
+    "fleet51_sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c",
+    "candidate_sha256": "7741b7ac7fd5ca489a7384482894efecfd306fdb2ce048b74f43f81af571ff0c"
+  }
+}

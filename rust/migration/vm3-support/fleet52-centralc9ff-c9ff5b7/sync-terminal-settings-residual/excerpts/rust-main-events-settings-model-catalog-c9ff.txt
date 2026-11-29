@@ -1,0 +1,515 @@
+### rust/apps/dsh-gpui/src/main.rs:3289-3390 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 3289	    /// Subscribe to the Host `$events` stream and republish each emit frame on
+ 3290	    /// the shell's local event channel. The stream reconnects with bounded
+ 3291	    /// backoff so restart/sync notices survive Host reloads.
+ 3292	    pub(crate) fn spawn_events_stream(&self, events: mpsc::Sender<HostEvent>) {
+ 3293	        let Some(backend) = self.backend.clone() else {
+ 3294	            return;
+ 3295	        };
+ 3296	        self.runtime.spawn(async move {
+ 3297	            let mut failures = 0_u32;
+ 3298	            loop {
+ 3299	                let connected: Result<(), String> = async {
+ 3300	                    let Some((_, process_backend)) = backend.host() else {
+ 3301	                        return Err("desktop backend is not ready".to_owned());
+ 3302	                    };
+ 3303	                    let process = process_backend
+ 3304	                        .process()
+ 3305	                        .ok_or_else(|| "desktop host process is not ready".to_owned())?;
+ 3306	                    let mut ready_receiver = process.ready_receiver();
+ 3307	                    let ready = ready_receiver
+ 3308	                        .wait_for(Option::is_some)
+ 3309	                        .await
+ 3310	                        .map_err(|_| "desktop host readiness channel closed".to_owned())?
+ 3311	                        .clone()
+ 3312	                        .expect("ready receiver settled")
+ 3313	                        .map_err(|error| error.to_string())?;
+ 3314	                    let request = remote::mux_request(&ready.url, &ready.authentication_cookie)
+ 3315	                        .map_err(|error| error.to_string())?;
+ 3316	                    let (socket, _) = tokio_tungstenite::connect_async(request)
+ 3317	                        .await
+ 3318	                        .map_err(|error| error.to_string())?;
+ 3319	                    let (mut writer, mut reader) = socket.split();
+ 3320	                    let open = json!({
+ 3321	                        "type": "open",
+ 3322	                        "streamId": uuid::Uuid::new_v4().to_string(),
+ 3323	                        "endpoint": "$events",
+ 3324	                        "payload": { "args": {} },
+ 3325	                    });
+ 3326	                    writer
+ 3327	                        .send(tokio_tungstenite::tungstenite::Message::Text(
+ 3328	                            open.to_string().into(),
+ 3329	                        ))
+ 3330	                        .await
+ 3331	                        .map_err(|error| error.to_string())?;
+ 3332	                    // A replacement generation cannot replay notifications missed while
+ 3333	                    // the socket was down. Ask lifecycle subscribers to reconcile their
+ 3334	                    // baseline once the new logical stream is open.
+ 3335	                    let _ = events.send(HostEvent {
+ 3336	                        method: "$events",
+ 3337	                        result: Ok(json!({
+ 3338	                            "event": "plugin-manager/changed",
+ 3339	                            "args": [{ "reason": "connection-replaced" }],
+ 3340	                        })),
+ 3341	                    });
+ 3342	                    let _ = events.send(HostEvent {
+ 3343	                        method: "$events",
+ 3344	                        result: Ok(json!({
+ 3345	                            "event": "connection/reset",
+ 3346	                            "args": [],
+ 3347	                        })),
+ 3348	                    });
+ 3349	                    while let Some(message) = reader.next().await {
+ 3350	                        let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
+ 3351	                        else {
+ 3352	                            continue;
+ 3353	                        };
+ 3354	                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+ 3355	                            continue;
+ 3356	                        };
+ 3357	                        if frame.get("type").and_then(Value::as_str) != Some("item") {
+ 3358	                            continue;
+ 3359	                        }
+ 3360	                        let value = frame.get("value").cloned().unwrap_or(Value::Null);
+ 3361	                        if value.get("type").and_then(Value::as_str) != Some("emit") {
+ 3362	                            continue;
+ 3363	                        }
+ 3364	                        if events
+ 3365	                            .send(HostEvent {
+ 3366	                                method: "$events",
+ 3367	                                result: Ok(json!({
+ 3368	                                    "event": value.get("event").cloned().unwrap_or(Value::Null),
+ 3369	                                    "args": value.get("args").cloned().unwrap_or(Value::Null),
+ 3370	                                })),
+ 3371	                            })
+ 3372	                            .is_err()
+ 3373	                        {
+ 3374	                            return Err("shell event receiver closed".to_owned());
+ 3375	                        }
+ 3376	                    }
+ 3377	                    Err("Host events stream closed".to_owned())
+ 3378	                }
+ 3379	                .await;
+ 3380	                if connected
+ 3381	                    .as_ref()
+ 3382	                    .err()
+ 3383	                    .is_some_and(|error| error == "shell event receiver closed")
+ 3384	                {
+ 3385	                    break;
+ 3386	                }
+ 3387	                failures = failures.saturating_add(1).min(6);
+ 3388	                tokio::time::sleep(Duration::from_millis(250 * u64::from(failures))).await;
+ 3389	            }
+ 3390	        });
+
+### rust/apps/dsh-gpui/src/main.rs:3520-3657 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 3520	async fn permission_event_generation(
+ 3521	    bridge: &HostBridge,
+ 3522	    events: &mpsc::Sender<HostEvent>,
+ 3523	    invalidation_pending: &Arc<AtomicBool>,
+ 3524	    settings_invalidation_pending: &Arc<AtomicBool>,
+ 3525	) -> Result<(), HostRpcError> {
+ 3526	    use tokio_tungstenite::tungstenite::Message;
+ 3527	
+ 3528	    let backend = bridge
+ 3529	        .backend
+ 3530	        .clone()
+ 3531	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+ 3532	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+ 3533	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+ 3534	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+ 3535	    })?;
+ 3536	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+ 3537	        .read_buffer_size(16 * 1024)
+ 3538	        .write_buffer_size(8 * 1024)
+ 3539	        .max_write_buffer_size(64 * 1024)
+ 3540	        .max_message_size(Some(64 * 1024))
+ 3541	        .max_frame_size(Some(16 * 1024));
+ 3542	    let (socket, _) =
+ 3543	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+ 3544	            .await
+ 3545	            .map_err(|error| {
+ 3546	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+ 3547	            })?;
+ 3548	    let (mut writer, mut reader) = socket.split();
+ 3549	    let stream_id = uuid::Uuid::new_v4().to_string();
+ 3550	    let open = json!({
+ 3551	        "type": "open",
+ 3552	        "streamId": stream_id.clone(),
+ 3553	        "endpoint": "$events",
+ 3554	        "payload": { "args": {} },
+ 3555	    });
+ 3556	    writer
+ 3557	        .send(Message::Text(open.to_string().into()))
+ 3558	        .await
+ 3559	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+ 3560	    let mut ready = false;
+ 3561	    while let Some(message) = reader.next().await {
+ 3562	        let message = message.map_err(|error| {
+ 3563	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+ 3564	        })?;
+ 3565	        let Message::Text(text) = message else {
+ 3566	            if matches!(message, Message::Close(_)) {
+ 3567	                break;
+ 3568	            }
+ 3569	            continue;
+ 3570	        };
+ 3571	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+ 3572	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+ 3573	        })?;
+ 3574	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+ 3575	            continue;
+ 3576	        }
+ 3577	        match frame.get("type").and_then(Value::as_str) {
+ 3578	            Some("item") => {
+ 3579	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+ 3580	                if !ready {
+ 3581	                    if value.get("type").and_then(Value::as_str) != Some("ready") {
+ 3582	                        return Err(HostRpcError::transport(
+ 3583	                            "Remote event stream did not begin with ready",
+ 3584	                        ));
+ 3585	                    }
+ 3586	                    ready = true;
+ 3587	                    let _ = events.send(HostEvent {
+ 3588	                        method: "permissionPresets/events-ready",
+ 3589	                        result: Ok(Value::Null),
+ 3590	                    });
+ 3591	                    continue;
+ 3592	                }
+ 3593	                if value.get("type").and_then(Value::as_str) == Some("emit") {
+ 3594	                    let (method, pending) = match value.get("event").and_then(Value::as_str) {
+ 3595	                        Some("permission-presets/catalog-changed") => {
+ 3596	                            ("permission-presets/catalog-changed", invalidation_pending)
+ 3597	                        }
+ 3598	                        Some("settings/document-updated") => {
+ 3599	                            ("settings/document-updated", settings_invalidation_pending)
+ 3600	                        }
+ 3601	                        _ => continue,
+ 3602	                    };
+ 3603	                    if !pending.swap(true, Ordering::SeqCst)
+ 3604	                        && events
+ 3605	                            .send(HostEvent {
+ 3606	                                method,
+ 3607	                                result: Ok(Value::Null),
+ 3608	                            })
+ 3609	                            .is_err()
+ 3610	                    {
+ 3611	                        pending.store(false, Ordering::SeqCst);
+ 3612	                        return Err(HostRpcError::transport(
+ 3613	                            "Remote event listener receiver is closed",
+ 3614	                        ));
+ 3615	                    }
+ 3616	                }
+ 3617	            }
+ 3618	            Some("error") => {
+ 3619	                let message = frame
+ 3620	                    .get("error")
+ 3621	                    .and_then(|error| error.get("message"))
+ 3622	                    .and_then(Value::as_str)
+ 3623	                    .unwrap_or("Remote event stream failed");
+ 3624	                return Err(HostRpcError::transport(message.to_owned()));
+ 3625	            }
+ 3626	            Some("end") => {
+ 3627	                return Err(HostRpcError::transport(
+ 3628	                    "Remote event stream ended unexpectedly",
+ 3629	                ));
+ 3630	            }
+ 3631	            _ => {}
+ 3632	        }
+ 3633	    }
+ 3634	    Err(HostRpcError::transport(
+ 3635	        "Remote event stream carrier disconnected",
+ 3636	    ))
+ 3637	}
+ 3638	
+ 3639	fn start_permission_event_listener(
+ 3640	    bridge: HostBridge,
+ 3641	    events: mpsc::Sender<HostEvent>,
+ 3642	    invalidation_pending: Arc<AtomicBool>,
+ 3643	    settings_invalidation_pending: Arc<AtomicBool>,
+ 3644	) {
+ 3645	    let runtime = bridge.runtime.clone();
+ 3646	    runtime.spawn(async move {
+ 3647	        loop {
+ 3648	            let _ = permission_event_generation(
+ 3649	                &bridge,
+ 3650	                &events,
+ 3651	                &invalidation_pending,
+ 3652	                &settings_invalidation_pending,
+ 3653	            )
+ 3654	            .await;
+ 3655	            tokio::time::sleep(Duration::from_millis(500)).await;
+ 3656	        }
+ 3657	    });
+
+### rust/apps/dsh-gpui/src/main.rs:6520-6565 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 6520	    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+ 6521	        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+ 6522	            return;
+ 6523	        }
+ 6524	        self.composer_model_catalog_loading = true;
+ 6525	        let bridge = self.host_bridge.clone();
+ 6526	        cx.spawn(async move |entity, cx| {
+ 6527	            let result = bridge
+ 6528	                .rpc_local_object("session/modelCatalog", json!({}))
+ 6529	                .await
+ 6530	                .ok()
+ 6531	                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+ 6532	            let _ = entity.update(cx, |this, cx| {
+ 6533	                this.composer_model_catalog_loading = false;
+ 6534	                if let Some(catalog) = result {
+ 6535	                    this.composer_model_catalog = Some(catalog);
+ 6536	                    cx.notify();
+ 6537	                }
+ 6538	            });
+ 6539	        })
+ 6540	        .detach();
+ 6541	    }
+ 6542	
+ 6543	    /// Backend readiness owns the first RPC. The oracle connection layer does
+ 6544	    /// not probe services before its endpoint exists; doing so produced a sticky
+ 6545	    /// transport failure and a permanent red disconnected indicator here.
+ 6546	    fn apply_backend_state(&mut self, state: Option<launch::BackendState>, cx: &mut Context<Self>) {
+ 6547	        match state {
+ 6548	            Some(launch::BackendState::Starting) => {
+ 6549	                if self.host_bridge.backend_error.is_none() {
+ 6550	                    self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+ 6551	                }
+ 6552	            }
+ 6553	            Some(launch::BackendState::Ready) => {
+ 6554	                self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+ 6555	                self.request_settings_describe(cx);
+ 6556	                self.refresh_account_data(cx);
+ 6557	                // A ready backend is a new Host generation; oracle clients
+ 6558	                // clear Host-specific catalog state before loading its replacement.
+ 6559	                self.composer_model_catalog = None;
+ 6560	                self.ensure_model_catalog(cx);
+ 6561	            }
+ 6562	            Some(launch::BackendState::Error { message }) => {
+ 6563	                self.settings_loading = false;
+ 6564	                self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+ 6565	                self.settings_error = Some(message.clone());
+
+### rust/apps/dsh-gpui/src/main.rs:6941-7073 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 6941	    fn model_current_selection(&self, cx: &App) -> Option<ModelSelection> {
+ 6942	        let projection = self
+ 6943	            .runtime
+ 6944	            .read(cx)
+ 6945	            .session
+ 6946	            .as_ref()?
+ 6947	            .projections
+ 6948	            .get("modelSelection")?;
+ 6949	        model_selection_projection_from_json(&projection)?.next
+ 6950	    }
+ 6951	
+ 6952	    fn model_directory_state(&self, cx: &App) -> ModelDirectoryState {
+ 6953	        let current = self.model_current_selection(cx).or_else(|| {
+ 6954	            self.model_catalog
+ 6955	                .as_ref()
+ 6956	                .map(|catalog| catalog.default.clone())
+ 6957	        });
+ 6958	        let routable = match (&current, &self.model_catalog) {
+ 6959	            (Some(selection), Some(catalog)) => Some(catalog.groups.iter().any(|group| {
+ 6960	                group.id == selection.provider
+ 6961	                    && group.models.iter().any(|model| model.id == selection.model)
+ 6962	            })),
+ 6963	            (Some(_), None) => None,
+ 6964	            _ => Some(false),
+ 6965	        };
+ 6966	        ModelDirectoryState {
+ 6967	            current,
+ 6968	            retained_effort: None,
+ 6969	            routable,
+ 6970	            groups: self
+ 6971	                .model_catalog
+ 6972	                .as_ref()
+ 6973	                .map_or_else(Vec::new, |catalog| catalog.groups.clone()),
+ 6974	            failures: self
+ 6975	                .model_catalog
+ 6976	                .as_ref()
+ 6977	                .map_or_else(Vec::new, |catalog| catalog.failures.clone()),
+ 6978	            status: if self.model_selection_pending.is_some() {
+ 6979	                ModelDirectoryStatus::Selecting
+ 6980	            } else {
+ 6981	                self.model_catalog_status.clone()
+ 6982	            },
+ 6983	            pending: self.model_selection_pending.clone(),
+ 6984	            error: self.model_catalog_error.clone(),
+ 6985	        }
+ 6986	    }
+ 6987	
+ 6988	    fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+ 6989	        let state = self.model_directory_state(cx);
+ 6990	        let locale = cx.global::<Catalog>().locale();
+ 6991	        self.model_picker.update(cx, |picker, cx| {
+ 6992	            picker.project(state, locked, locale, cx);
+ 6993	        });
+ 6994	    }
+ 6995	
+ 6996	    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+ 6997	        if self.model_catalog_status == ModelDirectoryStatus::Loading {
+ 6998	            return;
+ 6999	        }
+ 7000	        self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+ 7001	        let generation = self.model_catalog_generation;
+ 7002	        self.model_catalog_status = ModelDirectoryStatus::Loading;
+ 7003	        self.model_catalog_error = None;
+ 7004	        let bridge = self.host_bridge.clone();
+ 7005	        cx.spawn(async move |entity, cx| {
+ 7006	            let result = bridge
+ 7007	                .rpc_local_object("session/modelCatalog", json!({}))
+ 7008	                .await
+ 7009	                .map_err(|error| format!("{}: {}", error.code, error.message))
+ 7010	                .and_then(|value| {
+ 7011	                    serde_json::from_value::<ModelCatalog>(value)
+ 7012	                        .map_err(|error| format!("invalid model catalog: {error}"))
+ 7013	                });
+ 7014	            let _ = entity.update(cx, |this, cx| {
+ 7015	                if generation != this.model_catalog_generation {
+ 7016	                    return;
+ 7017	                }
+ 7018	                match result {
+ 7019	                    Ok(catalog) => {
+ 7020	                        this.model_catalog = Some(catalog);
+ 7021	                        this.model_catalog_status = ModelDirectoryStatus::Ready;
+ 7022	                        this.model_catalog_error = None;
+ 7023	                    }
+ 7024	                    Err(error) => {
+ 7025	                        this.model_catalog_status = ModelDirectoryStatus::Error;
+ 7026	                        this.model_catalog_error = Some(error);
+ 7027	                    }
+ 7028	                }
+ 7029	                this.project_model_picker(false, cx);
+ 7030	                cx.notify();
+ 7031	            });
+ 7032	        })
+ 7033	        .detach();
+ 7034	    }
+ 7035	
+ 7036	    fn select_model(&mut self, selection: ModelSelection, cx: &mut Context<Self>) {
+ 7037	        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+ 7038	            return;
+ 7039	        };
+ 7040	        self.model_selection_generation = self.model_selection_generation.saturating_add(1);
+ 7041	        let generation = self.model_selection_generation;
+ 7042	        self.model_selection_pending = Some(selection.clone());
+ 7043	        self.project_model_picker(false, cx);
+ 7044	        let bridge = self.host_bridge.clone();
+ 7045	        cx.spawn(async move |entity, cx| {
+ 7046	            let result = bridge
+ 7047	                .rpc_local_object(
+ 7048	                    "session/selectModel",
+ 7049	                    json!({
+ 7050	                        "sessionId": session_id.as_str(),
+ 7051	                        "provider": selection.provider,
+ 7052	                        "model": selection.model,
+ 7053	                        "reasoningEffort": selection.reasoning_effort,
+ 7054	                    }),
+ 7055	                )
+ 7056	                .await
+ 7057	                .map_err(|error| format!("{}: {}", error.code, error.message));
+ 7058	            let _ = entity.update(cx, |this, cx| {
+ 7059	                if generation != this.model_selection_generation {
+ 7060	                    return;
+ 7061	                }
+ 7062	                this.model_selection_pending = None;
+ 7063	                if let Err(error) = result {
+ 7064	                    this.model_catalog_error = Some(error);
+ 7065	                } else {
+ 7066	                    this.model_catalog_error = None;
+ 7067	                }
+ 7068	                this.project_model_picker(false, cx);
+ 7069	                cx.notify();
+ 7070	            });
+ 7071	        })
+ 7072	        .detach();
+ 7073	    }
+
+### rust/apps/dsh-gpui/src/main.rs:7253-7321 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 7253	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+ 7254	        if event.method == "$events" {
+ 7255	            if let Ok(value) = event.result {
+ 7256	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+ 7257	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+ 7258	                if matches!(
+ 7259	                    name,
+ 7260	                    "llm/adapters-updated"
+ 7261	                        | "llm/models-updated"
+ 7262	                        | "settings/document-updated"
+ 7263	                        | "credentials/record-updated"
+ 7264	                        | "credentials/reference-updated"
+ 7265	                ) {
+ 7266	                    self.model_catalog = None;
+ 7267	                    self.composer_model_catalog = None;
+ 7268	                    self.ensure_model_catalog(cx);
+ 7269	                }
+ 7270	                if name == "goal/activation-changed" {
+ 7271	                    let event = args.as_array().and_then(|args| args.first());
+ 7272	                    let session_matches = event
+ 7273	                        .and_then(|event| event.get("sessionId"))
+ 7274	                        .and_then(Value::as_str)
+ 7275	                        .is_some_and(|session_id| {
+ 7276	                            session_id == self.goal_session_id.borrow().as_str()
+ 7277	                        });
+ 7278	                    if session_matches {
+ 7279	                        let activation = event
+ 7280	                            .and_then(|event| event.get("goal"))
+ 7281	                            .filter(|goal| !goal.is_null())
+ 7282	                            .and_then(|goal| {
+ 7283	                                Some(GoalLiveActivation {
+ 7284	                                    id: goal.get("id")?.as_str()?.to_owned(),
+ 7285	                                    revision: goal.get("revision")?.as_u64()?,
+ 7286	                                    activation: serde_json::from_value(
+ 7287	                                        goal.get("activation")?.clone(),
+ 7288	                                    )
+ 7289	                                    .ok()?,
+ 7290	                                })
+ 7291	                            });
+ 7292	                        self.goal_activation_bus.notify_activation(activation);
+ 7293	                    }
+ 7294	                } else if name == "connection/reset" {
+ 7295	                    self.goal_activation_bus.notify_reset();
+ 7296	                } else if name.starts_with("plugin-manager/") {
+ 7297	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+ 7298	                        surface.host_event(name, &args, cx);
+ 7299	                    });
+ 7300	                } else if name == "web/providers-changed" {
+ 7301	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+ 7302	                        surface.web_providers_changed(cx);
+ 7303	                    });
+ 7304	                } else if name == "credentials/reference-updated" {
+ 7305	                    let reference = args
+ 7306	                        .as_array()
+ 7307	                        .and_then(|args| args.first())
+ 7308	                        .and_then(Value::as_str)
+ 7309	                        .or_else(|| args.as_str())
+ 7310	                        .unwrap_or("")
+ 7311	                        .to_owned();
+ 7312	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+ 7313	                        surface.web_credential_changed(&reference, cx);
+ 7314	                    });
+ 7315	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+ 7316	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+ 7317	                        surface.subagent_catalog_changed(cx);
+ 7318	                    });
+ 7319	                }
+ 7320	            }
+ 7321	            return;
+
+### rust/apps/dsh-gpui/src/main.rs:7423-7438 @ c9ff5b7565c004d124b2c523119c712b01256938
+ 7423	            "permissionPresets/events-ready" => {
+ 7424	                self.permission_connection_generation =
+ 7425	                    self.permission_connection_generation.saturating_add(1);
+ 7426	                self.request_permission_catalog(cx);
+ 7427	                self.request_settings_describe(cx);
+ 7428	            }
+ 7429	            "permission-presets/catalog-changed" => {
+ 7430	                self.permission_invalidation_pending
+ 7431	                    .store(false, Ordering::SeqCst);
+ 7432	                self.refresh_permission_catalog(cx);
+ 7433	            }
+ 7434	            "settings/document-updated" => {
+ 7435	                self.settings_invalidation_pending
+ 7436	                    .store(false, Ordering::SeqCst);
+ 7437	                self.request_settings_describe(cx);
+ 7438	            }

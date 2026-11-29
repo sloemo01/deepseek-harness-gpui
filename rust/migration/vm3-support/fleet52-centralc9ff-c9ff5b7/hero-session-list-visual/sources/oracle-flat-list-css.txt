@@ -1,0 +1,5 @@
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}

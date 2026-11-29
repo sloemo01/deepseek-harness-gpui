@@ -1,0 +1,88 @@
+--- rust/crates/api/session-controller/src/units/u002/commands.rs:830-865 ---
+   830	                    )
+   831	                })?;
+   832	            }
+   833	        }
+   834	        Ok(SessionUpdateQueueValue { accepted: true })
+   835	    }
+   836	
+   837	    /// Cancel one live ordinary Agent while retaining pending inbox work.
+   838	    pub fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+   839	        let Some(agent) = self.resolver.live_agent(&request.session_id) else {
+   840	            return Err(RemoteError::new(
+   841	                "session/not-found",
+   842	                format!(
+   843	                    "session \"{}\" not found (not attached)",
+   844	                    request.session_id
+   845	                ),
+   846	                json!({ "sessionId": request.session_id }),
+   847	            ));
+   848	        };
+   849	        if has_api_session_subagent_owner(&agent.header()) {
+   850	            return Err(api_session_subagent_ownership_error(&request.session_id));
+   851	        }
+   852	        agent.cancel_user_keep_inbox().map_err(|reason| {
+   853	            RemoteError::new(
+   854	                "session/agent-busy",
+   855	                "prompt rejected",
+   856	                json!({ "reason": reason }),
+   857	            )
+   858	        })?;
+   859	        Ok(SessionCancelValue { accepted: true })
+   860	    }
+   861	
+   862	    async fn resolve_agent(&self, session_id: &str) -> RemoteResult<Arc<dyn CommandAgentFacade>> {
+   863	        self.resolver.resolve_agent(session_id).await
+   864	    }
+   865	
+
+--- rust/crates/api/session-controller/src/units/u002/live.rs:260-275 ---
+   260	                .agent
+   261	                .remove_inbox_message(item_id)
+   262	                .map(|_| ())
+   263	                .map_err(|error| error.to_string());
+   264	        }
+   265	        Err(format!("inbox message \"{item_id}\" not found"))
+   266	    }
+   267	
+   268	    fn cancel_user_keep_inbox(&self) -> Result<(), String> {
+   269	        self.agent
+   270	            .cancel(CancelCause::User, true)
+   271	            .map_err(|error| error.to_string())
+   272	    }
+   273	}
+   274	
+   275	#[async_trait]
+
+--- rust/crates/core/agent/src/live.rs:995-1025 ---
+   995	    /// Clear queued and steering work — unless `keep_inbox` — and abort the
+   996	    /// active turn or between-turn task. First cause wins. Queue-write
+   997	    /// failures still abort the activity and propagate to the caller.
+   998	    pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), AgentError> {
+   999	        let mut result = Ok(());
+  1000	        if !keep_inbox {
+  1001	            result = self.clear_inbox();
+  1002	        }
+  1003	        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  1004	        match &mut guard.phase {
+  1005	            Phase::Idle { .. } => {}
+  1006	            Phase::Maintenance {
+  1007	                cancel,
+  1008	                wake_requested,
+  1009	                ..
+  1010	            }
+  1011	            | Phase::Running {
+  1012	                cancel,
+  1013	                wake_requested,
+  1014	                ..
+  1015	            } => {
+  1016	                if !keep_inbox {
+  1017	                    *wake_requested = false;
+  1018	                }
+  1019	                cancel.cancel(cause);
+  1020	            }
+  1021	        }
+  1022	        result
+  1023	    }
+  1024	
+  1025	    /// Resolve after the current whole-agent activity reaches quiescence.

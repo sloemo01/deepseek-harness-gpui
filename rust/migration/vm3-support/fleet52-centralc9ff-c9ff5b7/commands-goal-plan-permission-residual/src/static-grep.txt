@@ -1,0 +1,23 @@
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+candidate commit:
+c9ff5b7565c004d124b2c523119c712b01256938 2026-11-29 01:55:39 -0800 Reuse shared Agent presets cards in the browser
+
+candidate endpoint grep:
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:3839:        "permissionPresets/set" => named(method, args, &["request"]),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:350:        let endpoint = "commands/execute";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/remote.rs:390:                "commands/execute returned an invalid result",
+
+backend command registration grep:
+5317:    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+
+command_runtime uses:
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2274:    command_runtime: Arc<CommandRuntime>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2600:            command_runtime: Arc::new(CommandRuntime::new()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2700:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2701:        self.command_runtime.clone()
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:5324:                encode(backend.command_runtime().list(Some(&scope)))
+
+goal execution use outside unit:
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/goal/command-goal/src/units/u035b/mod.rs:418:pub fn execute_goal_command(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/goal/command-goal/src/units/u035b/mod.rs:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/goal/command-goal/src/units/u035b/mod.rs:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));

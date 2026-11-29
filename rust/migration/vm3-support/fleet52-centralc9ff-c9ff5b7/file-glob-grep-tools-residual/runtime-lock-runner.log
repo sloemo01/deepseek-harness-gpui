@@ -1,0 +1,7 @@
+restarted-after-adding-nvidia-key
+2026-11-29T10:19:39Z attempt=1 lock-free-invoking
+restarted-tight-runner pid=80014
+2026-11-29T10:23:54.760929+00:00 tight-attempt=1 mkdir-acquired spawning-probe
+started-python-tight-runner pid=82073 at=2026-11-29T10:27:01Z
+2026-11-29T10:27:13.823149+00:00 tight-attempt=487 mkdir-acquired spawning-probe
+2026-11-29T10:27:29.416075+00:00 tight-attempt=487 probe-exit=0

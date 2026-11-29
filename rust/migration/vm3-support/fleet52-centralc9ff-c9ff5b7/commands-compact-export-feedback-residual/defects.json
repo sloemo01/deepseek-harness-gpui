@@ -1,0 +1,211 @@
+{
+  "generated_at": "2026-11-29T10:18:50.600908Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 8,
+  "defects": [
+    {
+      "id": "CEF52-01",
+      "title": "Production desktop backend does not compose `commands/execute`; every compact/export/feedback/unmatched submission is HTTP 404",
+      "fleet45_overlap_classification": "residual",
+      "severity": "critical",
+      "status_at_candidate": "present",
+      "evidence": [
+        "runtime-summary.json command_cases: compact-bare, export-bare, export-args, feedback-empty, feedback-text, and unmatched all have http_status 404 and null result",
+        "cef52-compact-bare-response.json body_text exactly `not found`",
+        "runtime-command-analysis.json event_kinds, command_run_events, and command_done_events are empty"
+      ],
+      "oracle_refs": [
+        "packages/api/remotes/src/client/index.ts:208 mounts commandsRemote in the oracle client remote assembly",
+        "packages/interaction/commands/src/index.ts:263 declares CommandRuntime as TypertRemoteService; Remote methods at lines 314 and 360"
+      ],
+      "candidate_refs": [
+        "rust/migration/validation/gpui-desktop-backend-contract.md:65 explicitly records `commands/execute` as consumed but not composed (GPUI-BC-004)",
+        "candidate-fleet51-file-comparisons.json: backend-contract, GPUI main, session command client, desktop auth, web-route mirror, and native archive are byte-identical to fleet51"
+      ],
+      "reproduction_steps": [
+        "Verify /tmp/dshcentralrel-target/release/dsh sha256 equals build-manifest.json for candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire mkdir lock /tmp/dsh52-runtime-lock, launch the binary as `dsh desktop-host /Users/devin/dsh-central-baea <temp-project>` with fd-3 desktop authentication and a private Harness home, then POST `session/create`.",
+        "Send the GPUI-shaped unary request `POST /api/commands/execute` with `{type:\"client-request\",rpcId,method:\"commands/execute\",payload:{args:{agentId:<sessionId>,line:<line>,submittedAttachments:[]}}}`."
+      ],
+      "impact": "No slash command can be submitted through the GPUI production unary path, so compact, export, feedback, and unmatched admission behavior is completely unavailable."
+    },
+    {
+      "id": "CEF52-02",
+      "title": "`/compact` hybrid invocation would receive a hollow agent and cannot meet the oracle compaction contract",
+      "fleet45_overlap_classification": "residual-changed",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "candidate-command-js-mirror.txt lines 72-89 constructs `agent` only as id/sessionId plus `session:{id}`",
+        "commands/execute is absent at runtime, so this remains a latent composition defect rather than an independently executable HTTP behavior"
+      ],
+      "oracle_refs": [
+        "packages/compaction/command-compact/src/index.ts:68 calls `ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)`; line 69 expects exact fresh-session success text `No compactable history yet.`"
+      ],
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:72-98 builds the hollow agent projection before invoking the JS callback"
+      ],
+      "reproduction_steps": [
+        "Inspect exact candidate source with `git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs`.",
+        "If commands/execute is later composed, register/run `/compact` and compare the resulting agent-dependent behavior and exact result text with the oracle."
+      ],
+      "impact": "The exact legacy compact closure does not receive the oracle full Agent/session object, so even composing the route would not establish oracle parity.",
+      "mechanism_changed_since_fleet45": true
+    },
+    {
+      "id": "CEF52-03",
+      "title": "`/feedback` cannot durably append `feedback/record` through the hollow mirror projection",
+      "fleet45_overlap_classification": "residual-changed",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "runtime-command-analysis.json feedback_text durable_feedback_kinds and feedback_events are empty because no command executed",
+        "candidate-command-js-mirror.txt lines 83-88 gives `agent.session` only an `id` property and no append-capable Session object"
+      ],
+      "oracle_refs": [
+        "packages/feedback/command-feedback/src/index.ts:59-64 appends `feedback/record`; lines 78-81 require that append plus exact acknowledgement including anonymous user id"
+      ],
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:72-98"
+      ],
+      "reproduction_steps": [
+        "Verify /tmp/dshcentralrel-target/release/dsh sha256 equals build-manifest.json for candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire mkdir lock /tmp/dsh52-runtime-lock, launch the binary as `dsh desktop-host /Users/devin/dsh-central-baea <temp-project>` with fd-3 desktop authentication and a private Harness home, then POST `session/create`.",
+        "Submit `/feedback validation text` through commands/execute. At candidate the request is HTTP 404 before the mirror can run; exact-source inspection shows the mirror session object lacks append."
+      ],
+      "impact": "User feedback is neither acknowledged nor persisted in the oracle `feedback/record` event format.",
+      "mechanism_changed_since_fleet45": true
+    },
+    {
+      "id": "CEF52-04",
+      "title": "GPUI drops unmatched-command admission (`Ok(false)`) instead of surfacing `unknown or malformed command`",
+      "fleet45_overlap_classification": "residual",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "cef52-unmatched-response.json is HTTP 404 because the endpoint is absent, so the runtime cannot reach unmatched admission",
+        "candidate-gpui-execute-command.txt lines 12307-12314 handles only Err and ignores the returned bool on success",
+        "candidate-session-command.txt lines 652-669 maps missing host execution to false",
+        "candidate-ui-admission-mapper.txt lines 607-616 contains the correct mapper but GPUI does not use it"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:425-428 converts an undefined command result to `unknown or malformed command: <line>`; lines 438-443 publish command/executed only for admitted commands"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12295-12314",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:652-669",
+        "rust/crates/client/ui-commands/src/units/u144b/surface.rs:607-620"
+      ],
+      "reproduction_steps": [
+        "Verify /tmp/dshcentralrel-target/release/dsh sha256 equals build-manifest.json for candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire mkdir lock /tmp/dsh52-runtime-lock, launch the binary as `dsh desktop-host /Users/devin/dsh-central-baea <temp-project>` with fd-3 desktop authentication and a private Harness home, then POST `session/create`.",
+        "Submit `/definitely-not-a-real-command` through commands/execute. Candidate currently returns HTTP 404. Inspect GPUI: after any future route composition, `session.command(...).await` success is discarded when false."
+      ],
+      "impact": "Malformed or unknown slash input receives no oracle admission feedback in the composer."
+    },
+    {
+      "id": "CEF52-05",
+      "title": "GPUI has no `/export` success download hook (`command/executed` -> controller.download)",
+      "fleet45_overlap_classification": "residual",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "static-analysis.json records zero `command/executed` and zero `session.export` matches under rust/apps/dsh-gpui",
+        "commands/execute runtime response is 404, so no command result can trigger any hook"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/client/index.ts:82-84 triggers `controller.download(sessionId)` on successful export command execution",
+        "packages/session-query/session-log-export/src/client/controller.ts:113-126 performs HEAD then saves the ZIP filename"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs (no matching command/executed/session.export integration at exact candidate)"
+      ],
+      "reproduction_steps": [
+        "Inspect exact candidate source for `command/executed` and `session.export` under rust/apps/dsh-gpui.",
+        "Run `/export` through the oracle-shaped command path. At candidate it is HTTP 404; even a future successful result has no GPUI hook."
+      ],
+      "impact": "The `/export` command cannot initiate the oracle ZIP download flow from the desktop shell."
+    },
+    {
+      "id": "CEF52-06",
+      "title": "GPUI “Download session log” menu writes a fixed overwritten JSON file instead of the oracle ZIP download flow",
+      "fleet45_overlap_classification": "residual",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "candidate-gpui-session-menu.txt lines 20355-20364 serializes the in-memory snapshot as pretty JSON and writes `$HOME/Downloads/dsh-session-log.json` with no uniqueness, no ZIP, no descendants/attachments, and no error surface"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/client/index.ts:62-70 registers a download menu action whose run calls `controller.download(sessionId)`",
+        "packages/session-query/session-log-export/src/client/controller.ts:116-126 HEADs `/api/session.export` and then saves `sessionLogZipFilename(sessionId)`"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20355-20364"
+      ],
+      "reproduction_steps": [
+        "Open the GPUI session header menu and choose “Download session log” (or inspect exact candidate source). The implementation directly writes the fixed JSON path; it never calls the export route or ZIP filename flow."
+      ],
+      "impact": "The menu artifact is format- and semantics-incompatible with the oracle archive and can overwrite prior downloads silently."
+    },
+    {
+      "id": "CEF52-07",
+      "title": "Authenticated `/api/session.export` archive generation fails with HTTP 500 and the bridge buffers archive responses instead of bounded streaming",
+      "fleet45_overlap_classification": "residual-changed",
+      "severity": "critical",
+      "status_at_candidate": "present",
+      "evidence": [
+        "authenticated-export-archive-observation.json: token sign-in minted a cookie, but HEAD and GET `/api/session.export` both returned HTTP 500; GET body prefix exactly `session log export failed to read the stored log`",
+        "export-route-observation.json zip_valid false and zip_entries empty",
+        "candidate-worker-command-web-buffering.txt lines 4333-4338 and node_worker.rs lines 6111-6115 buffer `response.arrayBuffer()` before bridging",
+        "candidate-native-archive.txt lines 6-8 hard-code v2 filenames/constants and lines 246-250 write an in-memory uncompressed zip",
+        "host.stderr.log line 361 reports `this.ctx.sessionPersistence.list is not a function` during legacy workspace activation, independently corroborating methodless sessionPersistence projection"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/index.ts:89-101 registers GET/HEAD `/api/session.export`",
+        "packages/session-query/session-log-export/src/archive.ts:347-415 yields root and descendant logs, attachment entries/streams, and missing reports incrementally",
+        "packages/session-query/session-log-export/src/archive.ts:496-502 bounded memory constants; 635-698 streamSessionLogZip; packages/session-query/session-log-export/src/index.ts:218-228 serves application/zip stream",
+        "packages/session-query/session-log-export/src/index.ts:187-213 requires those services and emits exactly `session log export failed to read the stored log` on root flush/open/read failure"
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4333-4338 and 6111-6115",
+        "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:6-8,246-250",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4795-4845 lacks faithful sessionPersistence/sessionQuery/attachments/sessions projections; 4890-4900 falls back to methodless transport data or `{}`"
+      ],
+      "reproduction_steps": [
+        "Verify /tmp/dshcentralrel-target/release/dsh sha256 equals build-manifest.json for candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire mkdir lock /tmp/dsh52-runtime-lock, launch the binary as `dsh desktop-host /Users/devin/dsh-central-baea <temp-project>` with fd-3 desktop authentication and a private Harness home, then POST `session/create`.",
+        "Redeem the process-local `?token=` URL once to mint the normal web auth cookie.",
+        "HEAD and GET `/api/session.export?sessionId=<session>&includeDescendants=true` with that cookie. Candidate returns 500 rather than a ZIP."
+      ],
+      "impact": "No usable oracle ZIP archive is produced; even if the read failure is fixed, full-response buffering violates bounded streaming/backpressure for large archives.",
+      "mechanism_changed_since_fleet45": true
+    },
+    {
+      "id": "CEF52-08",
+      "title": "Private desktop-credential cookie is rejected by the web export route",
+      "fleet45_overlap_classification": "residual",
+      "severity": "high",
+      "status_at_candidate": "present",
+      "evidence": [
+        "runtime-summary.json export_head_status and export_get_status are both 401",
+        "runtime-command-analysis.json export_route GET body prefix hex decodes to `unauthorized`",
+        "authenticated-export-archive-observation.json proves this is not a global route absence: a minted browser auth cookie reaches the handler and fails later with 500"
+      ],
+      "oracle_refs": [
+        "packages/host/authentication-desktop/src/index.ts registers the desktop credential provider with `connection.authentication`; oracle web required-auth routes accept the resulting owner peer"
+      ],
+      "candidate_refs": [
+        "rust/crates/host/webserver/src/units/u007c/js_mirror.rs:60-66 correctly projects omitted route auth as required",
+        "rust/apps/dsh/src/desktop.rs:166-167 creates only the RPC DesktopAdmission/router credential",
+        "exact candidate grep finds no production composition of `host-authentication-desktop` in rust/apps/dsh or rust/crates/boot"
+      ],
+      "reproduction_steps": [
+        "Verify /tmp/dshcentralrel-target/release/dsh sha256 equals build-manifest.json for candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+        "Acquire mkdir lock /tmp/dsh52-runtime-lock, launch the binary as `dsh desktop-host /Users/devin/dsh-central-baea <temp-project>` with fd-3 desktop authentication and a private Harness home, then POST `session/create`.",
+        "HEAD and GET `/api/session.export?sessionId=<session>&includeDescendants=true` using `Cookie: dsh-desktop-session=<private-control-secret>`. Candidate returns 401."
+      ],
+      "impact": "The desktop shell/private owner credential cannot authorize the oracle export route, blocking ZIP download even where RPC unary access succeeds."
+    }
+  ]
+}

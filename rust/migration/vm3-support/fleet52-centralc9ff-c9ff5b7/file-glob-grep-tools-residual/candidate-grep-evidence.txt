@@ -1,0 +1,160 @@
+# Exact-candidate mechanical grep evidence
+commit=c9ff5b7565c004d124b2c523119c712b01256938
+
+## tool-fs-search references in production boot/bundle (inventory/patches only expected)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:623:        name: "@deepseek-ai/dsh-tool-fs-search",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/base/oracle/cordis.patch.yml:308:    - id: tool-fs-search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/base/oracle/cordis.patch.yml:309:      name: '@deepseek-ai/dsh-tool-fs-search'
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/cordis.patch.yml:576:- id: tool-fs-search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:35:          - id: tool-fs-search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:36:            name: '@deepseek-ai/dsh-tool-fs-search'
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:32:          - id: tool-fs-search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:33:            name: '@deepseek-ai/dsh-tool-fs-search'
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:32:          - id: tool-fs-search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:33:            name: '@deepseek-ai/dsh-tool-fs-search'
+
+## subprocess inside JS bridge projection files (expected: no service projection hits other than backend process comments)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/node_worker.rs:601:        "node-subprocess-v1"
+
+## installBridgeProjections region
+  4795	function installBridgeProjections(scope, scopeServices) {
+  4796	  const startupHost = scope?.services?.webStartup?.host;
+  4797	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4798	    bridgeBindHost = startupHost;
+  4799	  }
+  4800	  const names = scope?.serviceNames ?? [];
+  4801	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4802	    serviceRegistry.tools = makeToolsProjection();
+  4803	    serviceOwners.set('tools', 'bridge-projection');
+  4804	  }
+  4805	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4806	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4807	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4808	  }
+  4809	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4810	    serviceRegistry.commands = makeCommandsProjection();
+  4811	    serviceOwners.set('commands', 'bridge-projection');
+  4812	  }
+  4813	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4814	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4815	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4816	  }
+  4817	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4818	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4819	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4820	  }
+  4821	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4822	    serviceRegistry.connection = makeConnectionProjection();
+  4823	    serviceOwners.set('connection', 'bridge-projection');
+  4824	  }
+  4825	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4826	    serviceRegistry['connection.authentication'] = {};
+  4827	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4828	  }
+  4829	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4830	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4831	    serviceOwners.set('webServer', 'bridge-projection');
+  4832	  }
+  4833	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4834	    serviceRegistry.connection = makeConnectionProjection();
+  4835	    serviceOwners.set('connection', 'bridge-projection');
+  4836	  }
+  4837	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4838	    serviceRegistry.llm = makeLlmProjection();
+  4839	    serviceOwners.set('llm', 'bridge-projection');
+  4840	  }
+  4841	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4842	    serviceRegistry.approval = makeApprovalProjection();
+  4843	    serviceOwners.set('approval', 'bridge-projection');
+  4844	  }
+  4845	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  4846	    serviceRegistry.credentials = makeCredentialsProjection();
+  4847	    serviceOwners.set('credentials', 'bridge-projection');
+  4848	  }
+  4849	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4850	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4851	    serviceOwners.set('loader', 'bridge-projection');
+  4852	  }
+  4853	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4854	    serviceRegistry.agents = makeAgentsProjection();
+  4855	    serviceOwners.set('agents', 'bridge-projection');
+  4856	  }
+  4857	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4858	    serviceRegistry.subagents = makeSubagentsProjection();
+  4859	    serviceOwners.set('subagents', 'bridge-projection');
+  4860	  }
+  4861	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4862	  // host pushes afterwards; this pull covers everything admitted before the
+  4863	  // worker spawned.
+  4864	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4865	    mirrorHydrationRequested = true;
+  4866	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4867	      if (snapshot && typeof snapshot === 'object') {
+  4868	        applyAgentSnapshot(snapshot.agents);
+  4869	        applySubagentSnapshot(snapshot.subagents);
+  4870	      }
+  4871	    }).catch(() => undefined);
+  4872	  }
+  4873	}
+
+## tools/post-execute in JS bridge/core integration search
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/core/tools/src/units/u022b/contracts.rs:663:/// Post-dispatch decision produced by the `tools/post-execute` waterfall.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+
+## invoke_agent_pre_step versus no post-execute bridge
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/mod.rs:882:    async fn invoke_agent_pre_step(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/mod.rs:888:            operation: "invoke_agent_pre_step",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/node_worker.rs:877:    async fn invoke_agent_pre_step(
+
+## native execute_glob/execute_grep references
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+
+## native worktree/access registrations outside working-directory service
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2239:    let session_access = session_list
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:2287:        session_access,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1438:                &self.snapshot.session_access,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1491:                    &self.snapshot.session_access,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1546:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2478:            .session_access
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10631:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also unavailable or the service is disposed, or the rejection of a `working-directory/access` listener."
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10653:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a `working-directory/access` listener."
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12540:      "name": "working-directory/access",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12542:      "signature": "'working-directory/access'( request: { agent: Agent; path: string | null; signal: AbortSignal }, next: () => Promise<string>, ): Promise<string>",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+
+## sha256 exact relevant files old fleet45 candidate vs c9ff
+rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+  94dca89161d346718661593dcac0d0b06be36273 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+  c9ff5b7565c004d124b2c523119c712b01256938 1fd502c523d80bed1108e505a33b746fee25888ecc9bc8081e109fe578c71ace
+rust/crates/core/tools/src/units/u022a/js_mirror.rs
+  94dca89161d346718661593dcac0d0b06be36273 c77c0d9b18deccee4687a9db76d7d0e39dde6a12d0c30e4d4d98e573424d6113
+  c9ff5b7565c004d124b2c523119c712b01256938 587e95e13bad5069e902044e03ed571ce8285b5d56c38b90ddd731fb9bd69bb0
+rust/crates/cordis/src/js_bridge/node_worker.rs
+  94dca89161d346718661593dcac0d0b06be36273 5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347
+  c9ff5b7565c004d124b2c523119c712b01256938 6b41a849844a159ca25b7d1d325e433b13848e346c8a55091b6fcd84571e9c43
+rust/crates/client/ui-tool/src/units/u127a/render.rs
+  94dca89161d346718661593dcac0d0b06be36273 39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca
+  c9ff5b7565c004d124b2c523119c712b01256938 74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7
+rust/crates/client/ui-tool/src/units/u127a/cards.rs
+  94dca89161d346718661593dcac0d0b06be36273 f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+  c9ff5b7565c004d124b2c523119c712b01256938 f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded
+rust/apps/web/src/backend.rs
+  94dca89161d346718661593dcac0d0b06be36273 bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800
+  c9ff5b7565c004d124b2c523119c712b01256938 22e0cff5b51b5ef50480da94a5aeff3d67901bea79b5f40d3e57851522702163
+rust/crates/session/working-directory/src/units/u030c/service.rs
+  94dca89161d346718661593dcac0d0b06be36273 a29bc43f761ea5c50e95bb020d39d680b82e88223b15e00aab60c97a83f888ff
+  c9ff5b7565c004d124b2c523119c712b01256938 a29bc43f761ea5c50e95bb020d39d680b82e88223b15e00aab60c97a83f888ff

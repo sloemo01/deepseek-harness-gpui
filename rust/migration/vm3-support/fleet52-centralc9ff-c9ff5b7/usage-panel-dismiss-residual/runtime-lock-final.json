@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T10:04:12.823726Z",
+  "decision": "runtime GUI probe not launched; never steal another lane lock",
+  "owner": "lane=sync-session-multiclient-residual\npid=20994\nacquired=2026-11-29T10:03:52Z\n",
+  "path": "/tmp/dsh52-runtime-lock",
+  "pid": "20994\n",
+  "present": true
+}

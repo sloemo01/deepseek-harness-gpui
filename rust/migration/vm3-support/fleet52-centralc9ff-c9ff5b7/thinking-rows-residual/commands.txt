@@ -1,0 +1,34 @@
+# Exact validation commands (run from the validation lane shell unless noted)
+# Times are UTC; artifact generation began 2026-11-29T10:05Z.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual"
+cat "/Users/devin/dsh-fleet52-runtime/build-manifest.json"
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+
+# Exact candidate source reads used by static_validate.py; no mutable checkout source was authoritative.
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u126a/running.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/browser.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+# (static_validate.py extracts the cited numbered ranges mechanically from those exact bytes.)
+
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/static_validate.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/mechanical_compare.py"
+
+# Prior-candidate change classification evidence (read-only git show; no branch switch):
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+
+# Serialized runtime probe; it uses mkdir lock /tmp/dsh52-runtime-lock before any process launch.
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime.py"
+
+# Runtime script correction and rerun after the first probe exposed a lane-script-only manifest key bug:
+# `central_commit` is absent in the fleet52 manifest; the script now falls back to candidate_commit.
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime-second.stdout.log" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime-second.stderr.log"
+
+# Third driver iteration replaced Cmd+V with System Events text keystrokes because the second run focused the composer but paste did not insert text.
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime-third.stdout.log" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/thinking-rows-residual/run-runtime-third.stderr.log"

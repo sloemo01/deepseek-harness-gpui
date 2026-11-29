@@ -1,0 +1,68 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/file-glob-grep-tools-residual",
+  "defect_count": 11,
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verification": {
+    "checked_at": "2026-11-29T10:10:51.970840+00:00",
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh",
+        "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "expected_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "sha256_match": true,
+        "size": 58411904,
+        "expected_size": 58411904,
+        "size_match": true,
+        "mtime_epoch": 1795946385.5472858
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+        "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "expected_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "sha256_match": true,
+        "size": 59335840,
+        "expected_size": 59335840,
+        "size_match": true,
+        "mtime_epoch": 1795946385.6754072
+      }
+    },
+    "all_match": true
+  },
+  "runtime": {
+    "status": "fail-runtime-wire",
+    "lock_acquired_at": "2026-11-29T10:27:13.893431Z",
+    "launch_at": "2026-11-29T10:27:13.894595Z",
+    "ready_at": "2026-11-29T10:27:25.132875Z",
+    "finished_at": "2026-11-29T10:27:27.269768Z",
+    "screenshot_at": null,
+    "screenshot_reason": "headless desktop-host fd-3 wire probe; no GUI screenshot applicable",
+    "initial_request_tools": [
+      "bash"
+    ],
+    "prompted_tool": "glob",
+    "observed_tool_result": "Error: unknown tool \"glob\"",
+    "wire_error": {
+      "name": "ToolNotFoundError",
+      "code": "UNKNOWN_TOOL"
+    },
+    "glob_result_meta": null,
+    "evidence_files": [
+      "runtime-wire-analysis.json",
+      "runtime-summary.json",
+      "runtime-evidence.jsonl",
+      "session-events-final-response.json",
+      "host.stderr.log"
+    ]
+  },
+  "headline": "FAIL: exact c9ff5b75 does not expose or execute oracle glob/grep in the desktop command plane; a literal glob call returns UNKNOWN_TOOL. Even if registration were repaired, mirrored tools still erase presentationMeta/presenters, post-execute spill remains worker-local, subprocess is unprojected, native fallback algorithms diverge, GPUI cards are not oracle-equivalent, and worktree access coordination is bypassed.",
+  "defects_file": "defects.json",
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "commands_file": "commands.log",
+  "created_at": "2026-11-29T10:36:50.997769+00:00"
+}

@@ -1,0 +1,23 @@
+-- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:63-84 at c9ff5b7565c004d124b2c523119c712b01256938
+    63	    /// Mirror a preference snapshot after the owning service notifies.
+    64	    pub fn sync(&mut self, behavior: InputSubmitMode, cx: &mut Context<Self>) {
+    65	        if self.behavior != behavior {
+    66	            self.behavior = behavior;
+    67	            cx.notify();
+    68	        }
+    69	    }
+    70	
+    71	    pub fn behavior(&self) -> InputSubmitMode {
+    72	        self.behavior
+    73	    }
+    74	
+    75	    pub fn is_open(&self) -> bool {
+    76	        self.open
+    77	    }
+    78	
+    79	    fn choose(&mut self, behavior: InputSubmitMode, cx: &mut Context<Self>) {
+    80	        self.open = false;
+    81	        (self.set_behavior)(behavior);
+    82	        self.behavior = behavior;
+    83	        cx.notify();
+    84	    }

@@ -1,0 +1,9 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "summary": "Static exact-source validation at c9ff5b75 confirms 8 synchronization defects: STS-001 session/follow stale-client reconnect absent; STS-002R restart repair regression; STS-003 journal/assistant continuity and buffering gaps; STS-004 missing $events waterfall/cancel/result handling; STS-006 terminal dispose non-quiescence; STS-007 attachment Drop missing controller-state broadcast; STS-101 incomplete model catalog invalidation/reconnect fencing; STS-102 reasoningEffort:null wire-shape mismatch. STS-005 close/create ordering remains fixed; settings invalidation and terminal carrier reconnect pass static caveated checks. Runtime was not launched because /tmp/dsh52-runtime-lock remained owned by other lanes; binary sha256/size matched but manifest mtime metadata differed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/sync-terminal-settings-residual",
+  "defect_count": 8,
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": ""
+}

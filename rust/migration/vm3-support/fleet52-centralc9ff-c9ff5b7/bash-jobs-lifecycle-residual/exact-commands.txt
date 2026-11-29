@@ -1,0 +1,42 @@
+# Exact validation commands and probes
+
+All exact-candidate Rust reads were read-only `git show c9ff5b7565c004d124b2c523119c712b01256938:path` operations in `/Users/devin/repos/deepseek-harness-gpui`. No branch was switched and no product source was edited.
+
+Primary commands/probes run by this lane:
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/{logs,excerpts}
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/static_validate.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/logs/static-validate.stdout.json \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/logs/static-validate.stderr
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/generate_results.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/logs/generate-results.stdout
+```
+
+Binary verification was performed by reading `/Users/devin/dsh-fleet52-runtime/build-manifest.json`, then hashing/sizing `/Users/devin/dsh-fleet52-runtime/dsh` and `/Users/devin/dsh-fleet52-runtime/dsh-gpui`; output is `binary-verification.json`.
+
+The serialized runtime probe command was prepared and started:
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/runtime_validate.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/logs/runtime-driver.stdout \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual/logs/runtime-driver.stderr
+```
+
+It never acquired `/tmp/dsh52-runtime-lock` because other fleet lanes continuously owned the lock (examples observed: `memory-payload-node-attribution`, `memory-base-light`, `stop-click-cancel-residual`, `right-sidebar-panels-residual`). The waiting probe was terminated before lock acquisition. It therefore launched no dsh/dsh-gpui/app process and held no lock. See `runtime-lock-status.txt`.
+
+Representative exact-source inspection commands:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/subprocess/subprocess-local/src/local.rs
+```
+
+TypeScript oracle files were read directly from `/Users/devin/repos/deepseek-harness` at checkout `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`.

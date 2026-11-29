@@ -1,0 +1,39 @@
+# Exact commands used by lane right-sidebar-panels-residual
+# All candidate source reads use exact commit c9ff5b7565c004d124b2c523119c712b01256938.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-panels-residual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet52-runtime
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-terminal rust/crates/api/terminal-controller
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | awk/nl/sed excerpts
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004c/client.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004c/model.rs | nl -ba
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-terminal rust/crates/api/terminal-controller
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/api/terminal-controller/src/units/u004c/model.rs
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline --all --grep=terminal -30
+git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor <remediation-commit> c9ff5b7565c004d124b2c523119c712b01256938
+
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-browser/src/client/definition.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-browser/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/terminal.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/client/model.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/terminal.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-layout/src/client/columns.ts
+
+# Runtime freshness: manifest copied/verified through logs/binary-verification-crosslane.json;
+# candidate binary hash and size are verified again inside driver/right_sidebar_runtime.py before launch.
+python3 driver/right_sidebar_runtime.py > logs/runtime-driver.stdout.json 2> logs/runtime-driver.stderr.log
+
+# Screenshot evidence copied with provenance from serialized sibling lane right-sidebar-start-cards-residual:
+# its runtime/actions2.jsonl records lock acquisition 2026-11-29T10:02:05Z, launch 10:02:05Z, screenshot 10:02:55Z, lock release 10:02:58Z.
+ffmpeg -y -loglevel error -i screenshots/crosslane-11-start-guide.png -vf crop=500:560:930:180 screenshots/crosslane-11-start-guide-rightcrop.png

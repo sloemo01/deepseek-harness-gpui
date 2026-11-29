@@ -1,0 +1,34 @@
+{
+  "status": "fail",
+  "defects": 1,
+  "matrix": [
+    {
+      "check": "oracle catalog exactly six first-party rows mechanically derived",
+      "status": "pass"
+    },
+    {
+      "check": "oracle ordering compact/export/feedback/goal/permission/plan from name sort",
+      "status": "pass"
+    },
+    {
+      "check": "candidate runtime sorting implementation name-sorts descriptors",
+      "status": "pass"
+    },
+    {
+      "check": "candidate wire shape omits absent optional metadata and camelCases definitionId",
+      "status": "pass"
+    },
+    {
+      "check": "candidate commands/list endpoint implemented and desktop router registers dispatcher inventory",
+      "status": "pass"
+    },
+    {
+      "check": "candidate commands/list backend registry can receive exact six registrations",
+      "status": "fail"
+    },
+    {
+      "check": "static catalog prediction matches oracle exact six",
+      "status": "fail"
+    }
+  ]
+}

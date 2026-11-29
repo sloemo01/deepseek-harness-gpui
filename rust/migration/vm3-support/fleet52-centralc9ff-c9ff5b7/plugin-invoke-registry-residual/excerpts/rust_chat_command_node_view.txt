@@ -1,0 +1,32 @@
+rust:rust/crates/client/ui-chat/src/units/u126a/commands.rs:360-390
+   360	/// Narrow keyed-slot facade. The slots lane supplies command-name keyed
+   361	/// specializations; absence uses the generic card exactly like the oracle fallback.
+   362	pub trait CommandViewRegistry {
+   363	    fn render_specialized(
+   364	        &self,
+   365	        entry_key: &str,
+   366	        node: &CommandNode,
+   367	        cx: &App,
+   368	    ) -> Option<AnyElement>;
+   369	}
+   370	
+   371	/// Ordinary command lifecycle renderer with command-name keyed specialization.
+   372	pub fn render_command_node_view(
+   373	    node: &ChatNode,
+   374	    registry: Option<&dyn CommandViewRegistry>,
+   375	    expanded: bool,
+   376	    on_toggle: Option<UiAction>,
+   377	    locale: Locale,
+   378	    cx: &App,
+   379	) -> AnyElement {
+   380	    let ChatNodeData::Command(command) = &node.data else {
+   381	        return div().into_any_element();
+   382	    };
+   383	    let entry_key = command.name.as_deref().unwrap_or("");
+   384	    let content = registry
+   385	        .and_then(|registry| registry.render_specialized(entry_key, command, cx))
+   386	        .unwrap_or_else(|| {
+   387	            render_generic_command_card(command, None, expanded, on_toggle, locale, cx)
+   388	        });
+   389	    div().rounded(px(6.0)).child(content).into_any_element()
+   390	}

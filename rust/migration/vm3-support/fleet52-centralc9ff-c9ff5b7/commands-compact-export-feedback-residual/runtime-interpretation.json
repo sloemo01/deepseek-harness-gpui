@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-11-29T10:19:29.572614Z",
+  "runtime_status": "fail",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "launch_at": "2026-11-29T10:16:09.877505Z",
+  "ready_at": "2026-11-29T10:16:24.317082Z",
+  "finished_at": "2026-11-29T10:16:24.450303Z",
+  "fresh_session_create_http_status": 200,
+  "commands_execute_observation": "all six GPUI-shaped commands/execute requests returned HTTP 404 `not found`; no command/run, command/done, feedback, or feedback/record events were observed",
+  "desktop_cookie_export_observation": "HEAD and GET /api/session.export returned HTTP 401 unauthorized with the private desktop credential cookie",
+  "browser_auth_cookie_export_observation": "the startup token minted a normal web auth cookie (303 + one Set-Cookie), but HEAD and GET export returned HTTP 500; GET body prefix was exactly `session log export failed to read the stored log`; no ZIP magic or entries",
+  "zip_entries": [],
+  "process_cleanup": "child returned 0 after controlled shutdown; temporary lane-private Harness home was deleted; host stdout token redacted in artifact copy",
+  "screenshots": "not applicable: this lane validated the GPUI backend contract and HTTP route behavior without launching/driving the GUI; screenshots/ intentionally empty"
+}

@@ -1,0 +1,10 @@
+Runtime serialization lock observations for /tmp/dsh52-runtime-lock (UTC)
+
+10:01:48.765944 lane validation driver started; helper compiled at 10:01:49.051559 before any dsh process launch.
+10:01:57 lock owner: slash-catalog-residual pid 16669 acquired 10:00:15Z.
+10:02:05-10:02:37 lock owner: right-sidebar-start-cards-residual pid 23766 acquired 10:02:05Z.
+10:02:58-10:03:13 lock owner: composer-icons-geometry-residual pid 36343 acquired 10:02:58.401642Z.
+10:03:36.463585 lock owner became lane=runtime-smoke-version-preview pid=27685; the driver held it through CLI probe, GUI launch, measurement, interaction, process termination, and temp cleanup.
+10:03:52.054137 runtime-summary lock_released_at; immediately afterward a different lane owned the lock (sync-session-multiclient-residual pid 20994), confirming this lane did not steal or retain it.
+
+The implementation uses atomic os.mkdir polling in run_validation.py acquire_lock(); it never removes or overwrites another lane's owner. release happens only after kill_tree and removal of /tmp/dsh52-runtime-smoke-version-preview.

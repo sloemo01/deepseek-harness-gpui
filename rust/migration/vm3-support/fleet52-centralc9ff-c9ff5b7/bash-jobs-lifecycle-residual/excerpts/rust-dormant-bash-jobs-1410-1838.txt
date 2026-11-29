@@ -1,0 +1,429 @@
+1410: fn bash_job_owner(exec: &ToolRunContext) -> Option<JobSessionId> {
+1411:     exec.agent
+1412:         .as_ref()
+1413:         .map(|agent| JobSessionId::from(agent.session().id().as_str()))
+1414: }
+1415: 
+1416: fn job_error_harness(error: dsh_jobs_jobs_local::units::u039c::JobError) -> HarnessError {
+1417:     HarnessError {
+1418:         message: error.message,
+1419:         code: error.code.map(|code| code.as_str().to_owned()),
+1420:         name: Some(error.name.to_owned()),
+1421:         reason: None,
+1422:     }
+1423: }
+1424: 
+1425: fn bash_job_source(
+1426:     shared: Arc<BashJobShared>,
+1427:     stream: OutputStream,
+1428:     channel: JobChannel,
+1429: ) -> JobOutputSource {
+1430:     JobOutputSource::new(Some(channel), move |from_byte| {
+1431:         let read = shared
+1432:             .process
+1433:             .lock()
+1434:             .expect("bash job process poisoned")
+1435:             .as_ref()
+1436:             .map(|process| process.observed_output(stream, from_byte))
+1437:             .unwrap_or_default();
+1438:         Ok(JobSourceRead {
+1439:             text: String::from_utf8_lossy(&read.bytes).into_owned(),
+1440:             next_offset: read.next_offset,
+1441:             lossy: read.lossy,
+1442:             spill_path: None,
+1443:         })
+1444:     })
+1445: }
+1446: 
+1447: fn bash_job_outcome(result: &BashRunResult) -> JobOutcome {
+1448:     let killed = result.signal.is_some() || result.aborted || result.timed_out;
+1449:     let mut detail = if killed {
+1450:         result.signal.map_or_else(
+1451:             || "killed before exit".to_owned(),
+1452:             |signal| format!("signal: {}", signal_name(signal)),
+1453:         )
+1454:     } else {
+1455:         format!("exit code: {}", result.exit_code.unwrap_or(0))
+1456:     };
+1457:     let mut notes = Vec::new();
+1458:     if let Some(sandbox) = &result.sandbox {
+1459:         if sandbox.runner_failed {
+1460:             notes.push(format!(
+1461:                 "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+1462:                 sandbox.mode.as_str()
+1463:             ));
+1464:         } else if sandbox.denied {
+1465:             notes.push(sandbox_denial_marker(sandbox.mode));
+1466:             notes.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+1467:                 "command",
+1468:             ));
+1469:         }
+1470:     }
+1471:     if !notes.is_empty() {
+1472:         detail.push_str("; ");
+1473:         detail.push_str(&notes.join(" "));
+1474:     }
+1475:     JobOutcome {
+1476:         status: if killed {
+1477:             JobOutcomeStatus::Killed
+1478:         } else {
+1479:             JobOutcomeStatus::Completed
+1480:         },
+1481:         detail: Some(detail),
+1482:         exit_code: if killed {
+1483:             None
+1484:         } else {
+1485:             Some(result.exit_code.unwrap_or(0) as f64)
+1486:         },
+1487:         result: None,
+1488:     }
+1489: }
+1490: 
+1491: fn start_bash_job(
+1492:     jobs: Arc<JobsService>,
+1493:     executor: Arc<SandboxBashExecutor>,
+1494:     mut spec: BashExecSpec,
+1495:     exec: &ToolRunContext,
+1496: ) -> std::result::Result<StartedBashJob, dsh_jobs_jobs_local::units::u039c::JobError> {
+1497:     let cancellation = CancellationToken::default();
+1498:     spec.cancellation = cancellation.clone();
+1499:     let shared = Arc::new(BashJobShared {
+1500:         process: Mutex::new(None),
+1501:         stopped: Mutex::new(None),
+1502:         failure: Mutex::new(None),
+1503:         result: Mutex::new(None),
+1504:     });
+1505:     let starter_shared = shared.clone();
+1506:     let mut job_spec = LocalJobSpec::new("bash", spec.command.clone(), move |_handle| {
+1507:         let done_shared = starter_shared.clone();
+1508:         let cancel_shared = starter_shared.clone();
+1509:         let done_executor = executor.clone();
+1510:         let done_cancellation = cancellation.clone();
+1511:         let cancel_token = done_cancellation.clone();
+1512:         let done = async move {
+1513:             match done_executor.execute(spec).await {
+1514:                 Ok(execution) => {
+1515:                     *done_shared
+1516:                         .process
+1517:                         .lock()
+1518:                         .expect("bash job process poisoned") = Some(execution.clone());
+1519:                     if done_cancellation.cancelled_at().is_some() {
+1520:                         execution.kill();
+1521:                     }
+1522:                     match execution.result().await {
+1523:                         Ok(result) => {
+1524:                             *done_shared.result.lock().expect("bash job result poisoned") =
+1525:                                 Some(Ok(result.clone()));
+1526:                             Ok(bash_job_outcome(&result))
+1527:                         }
+1528:                         Err(error) => {
+1529:                             let harness = bash_execution_error(&error);
+1530:                             let killed = done_cancellation.cancelled_at().is_some();
+1531:                             if !killed {
+1532:                                 *done_shared
+1533:                                     .failure
+1534:                                     .lock()
+1535:                                     .expect("bash job failure poisoned") = Some(harness.clone());
+1536:                             }
+1537:                             *done_shared.result.lock().expect("bash job result poisoned") =
+1538:                                 Some(Err(harness));
+1539:                             Ok(JobOutcome {
+1540:                                 status: if killed {
+1541:                                     JobOutcomeStatus::Killed
+1542:                                 } else {
+1543:                                     JobOutcomeStatus::Failed
+1544:                                 },
+1545:                                 detail: Some(error.to_string()),
+1546:                                 exit_code: None,
+1547:                                 result: None,
+1548:                             })
+1549:                         }
+1550:                     }
+1551:                 }
+1552:                 Err(error) => {
+1553:                     let harness = bash_execution_error(&error);
+1554:                     let killed = done_cancellation.cancelled_at().is_some();
+1555:                     if !killed {
+1556:                         *done_shared
+1557:                             .failure
+1558:                             .lock()
+1559:                             .expect("bash job failure poisoned") = Some(harness.clone());
+1560:                     }
+1561:                     *done_shared.result.lock().expect("bash job result poisoned") =
+1562:                         Some(Err(harness));
+1563:                     Ok(JobOutcome {
+1564:                         status: if killed {
+1565:                             JobOutcomeStatus::Killed
+1566:                         } else {
+1567:                             JobOutcomeStatus::Failed
+1568:                         },
+1569:                         detail: Some(error.to_string()),
+1570:                         exit_code: None,
+1571:                         result: None,
+1572:                     })
+1573:                 }
+1574:             }
+1575:         };
+1576:         Ok(JobHooks::new(
+1577:             move |reason| {
+1578:                 *cancel_shared
+1579:                     .stopped
+1580:                     .lock()
+1581:                     .expect("bash job stopped poisoned") = reason;
+1582:                 cancel_token.cancel();
+1583:                 if let Some(process) = cancel_shared
+1584:                     .process
+1585:                     .lock()
+1586:                     .expect("bash job process poisoned")
+1587:                     .as_ref()
+1588:                 {
+1589:                     process.kill();
+1590:                 }
+1591:                 Ok(())
+1592:             },
+1593:             done,
+1594:         ))
+1595:     });
+1596:     job_spec.owner = bash_job_owner(exec);
+1597:     job_spec.tool_call = Some(JobToolCall {
+1598:         call_id: exec.call_id.clone(),
+1599:         root_call_id: exec.root_call_id.clone(),
+1600:     });
+1601:     job_spec.output = vec![
+1602:         bash_job_source(shared.clone(), OutputStream::Stdout, JobChannel::Stdout),
+1603:         bash_job_source(shared.clone(), OutputStream::Stderr, JobChannel::Stderr),
+1604:     ];
+1605:     let id = jobs.start(job_spec)?;
+1606:     Ok(StartedBashJob { id, shared })
+1607: }
+1608: 
+1609: fn ring_delta(chunks: &[dsh_jobs_jobs_local::units::u039c::JobChunk]) -> String {
+1610:     let out = chunks
+1611:         .iter()
+1612:         .filter(|chunk| chunk.channel != Some(JobChannel::Stderr))
+1613:         .map(|chunk| chunk.text.as_str())
+1614:         .collect::<String>();
+1615:     let err = chunks
+1616:         .iter()
+1617:         .filter(|chunk| chunk.channel == Some(JobChannel::Stderr))
+1618:         .map(|chunk| chunk.text.as_str())
+1619:         .collect::<String>();
+1620:     let separator = if !out.is_empty() && !out.ends_with('\n') {
+1621:         "\n"
+1622:     } else {
+1623:         ""
+1624:     };
+1625:     if err.is_empty() {
+1626:         out
+1627:     } else {
+1628:         format!("{out}{separator}[stderr]\n{err}")
+1629:     }
+1630: }
+1631: 
+1632: fn render_bash_job_read(
+1633:     delta: String,
+1634:     lossy: bool,
+1635:     spill_paths: &[String],
+1636:     sandbox: Option<&dsh_shell_bash_sandbox::units::u112b::ShellSandboxInfo>,
+1637: ) -> String {
+1638:     let mut notices = Vec::new();
+1639:     if lossy {
+1640:         notices.push(format!(
+1641:             "[some output was dropped from memory; full output: {}]",
+1642:             if spill_paths.is_empty() {
+1643:                 "(unavailable)".to_owned()
+1644:             } else {
+1645:                 spill_paths.join(", ")
+1646:             }
+1647:         ));
+1648:     }
+1649:     if let Some(sandbox) = sandbox {
+1650:         if sandbox.runner_failed {
+1651:             notices.push(format!(
+1652:                 "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+1653:                 sandbox.mode.as_str()
+1654:             ));
+1655:         } else if sandbox.denied {
+1656:             notices.push(sandbox_denial_marker(sandbox.mode));
+1657:             notices.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+1658:                 "command",
+1659:             ));
+1660:         }
+1661:     }
+1662:     if notices.is_empty() {
+1663:         return delta;
+1664:     }
+1665:     format!(
+1666:         "{}{}{}",
+1667:         delta,
+1668:         if !delta.is_empty() && !delta.ends_with('\n') {
+1669:             "\n"
+1670:         } else {
+1671:             ""
+1672:         },
+1673:         notices.join("\n")
+1674:     )
+1675: }
+1676: 
+1677: async fn stop_bash_job(
+1678:     jobs: &JobsService,
+1679:     id: &LocalJobId,
+1680:     owner: Option<&JobSessionId>,
+1681:     timeout_ms: f64,
+1682:     reason: &str,
+1683: ) -> Result<LocalJobView, HarnessError> {
+1684:     jobs.registry()
+1685:         .kill(id, owner, Some(reason.to_owned()))
+1686:         .map_err(job_error_harness)?;
+1687:     let settled = jobs
+1688:         .registry()
+1689:         .wait(id, timeout_ms, owner)
+1690:         .await
+1691:         .map_err(job_error_harness)?;
+1692:     if settled.status.is_terminal() {
+1693:         let _ = jobs.registry().remove(id, owner);
+1694:     }
+1695:     Ok(settled)
+1696: }
+1697: 
+1698: fn timeout_milliseconds(timeout: Duration) -> f64 {
+1699:     timeout.as_secs_f64() * 1000.0
+1700: }
+1701: 
+1702: async fn wait_on_bash_job(
+1703:     jobs: Arc<JobsService>,
+1704:     attached: StartedBashJob,
+1705:     exec: &ToolRunContext,
+1706:     cwd: PathBuf,
+1707:     timeout: Duration,
+1708:     sandbox_mode: SandboxMode,
+1709: ) -> Result<Value, HarnessError> {
+1710:     let owner = bash_job_owner(exec);
+1711:     let timeout_ms = timeout_milliseconds(timeout);
+1712:     let signal = exec.signal();
+1713:     let wait_cancellation = async move {
+1714:         signal.wait().await;
+1715:     };
+1716:     let view = match jobs
+1717:         .registry()
+1718:         .wait_with_cancellation(&attached.id, timeout_ms, owner.as_ref(), wait_cancellation)
+1719:         .await
+1720:     {
+1721:         Ok(view) => view,
+1722:         Err(error) => {
+1723:             if error.name == "AbortError" {
+1724:                 let _ = stop_bash_job(
+1725:                     &jobs,
+1726:                     &attached.id,
+1727:                     owner.as_ref(),
+1728:                     timeout_ms,
+1729:                     "tool call aborted",
+1730:                 )
+1731:                 .await;
+1732:                 return Err(HarnessError::abort(
+1733:                     "tool call aborted",
+1734:                     dsh_core_tools::units::u022b::TOOL_ABORTED,
+1735:                 ));
+1736:             }
+1737:             return Err(job_error_harness(error));
+1738:         }
+1739:     };
+1740:     let process = attached
+1741:         .shared
+1742:         .process
+1743:         .lock()
+1744:         .expect("bash job process poisoned")
+1745:         .clone();
+1746:     if matches!(
+1747:         view.status,
+1748:         LocalJobStatus::Running | LocalJobStatus::Stopping
+1749:     ) {
+1750:         if process.is_none() {
+1751:             let _ = stop_bash_job(
+1752:                 &jobs,
+1753:                 &attached.id,
+1754:                 owner.as_ref(),
+1755:                 timeout_ms,
+1756:                 "timed out during preparation",
+1757:             )
+1758:             .await;
+1759:             return Ok(json!({
+1760:                 "kind":"foreground",
+1761:                 "cwd":cwd.to_string_lossy(),
+1762:                 "exitCode":Value::Null,
+1763:                 "signal":Value::Null,
+1764:                 "timedOut":true,
+1765:                 "aborted":false,
+1766:                 "timeoutMs":timeout_ms,
+1767:                 "stdout":{"text":"","truncated":false},
+1768:                 "stderr":{"text":"","truncated":false},
+1769:                 "sandbox":{"mode":sandbox_mode.as_str(),"denied":false}
+1770:             }));
+1771:         }
+1772:         let read = jobs
+1773:             .registry()
+1774:             .read(&attached.id, owner.as_ref())
+1775:             .map_err(job_error_harness)?;
+1776:         let output = render_bash_job_read(
+1777:             ring_delta(&read.chunks),
+1778:             read.lossy,
+1779:             read.job.output.spill_paths.as_deref().unwrap_or(&[]),
+1780:             process
+1781:                 .as_ref()
+1782:                 .and_then(|process| process.sandbox())
+1783:                 .as_ref(),
+1784:         );
+1785:         return Ok(json!({
+1786:             "kind":"promoted",
+1787:             "cwd":cwd.to_string_lossy(),
+1788:             "jobId":attached.id.as_str(),
+1789:             "timeoutMs":timeout_ms,
+1790:             "output":output,
+1791:         }));
+1792:     }
+1793:     let _ = jobs.registry().remove(&attached.id, owner.as_ref());
+1794:     let result = attached
+1795:         .shared
+1796:         .result
+1797:         .lock()
+1798:         .expect("bash job result poisoned")
+1799:         .clone();
+1800:     let result = match result {
+1801:         Some(result) => result?,
+1802:         None => {
+1803:             if let Some(error) = attached
+1804:                 .shared
+1805:                 .failure
+1806:                 .lock()
+1807:                 .expect("bash job failure poisoned")
+1808:                 .clone()
+1809:             {
+1810:                 return Err(error);
+1811:             }
+1812:             return Err(HarnessError::harness(
+1813:                 view.detail
+1814:                     .unwrap_or_else(|| "bash job ended before producing a result".into()),
+1815:                 "SHELL_EXECUTION_FAILED",
+1816:             ));
+1817:         }
+1818:     };
+1819:     let normalized = NormalizedShellResult::from_bash(cwd, result);
+1820:     let mut value = normalized.to_value();
+1821:     if let Some(stopped) = attached
+1822:         .shared
+1823:         .stopped
+1824:         .lock()
+1825:         .expect("bash job stopped poisoned")
+1826:         .clone()
+1827:     {
+1828:         value["stopped"] = json!(stopped);
+1829:     }
+1830:     Ok(value)
+1831: }
+1832: 
+1833: async fn execute_composed_shell(
+1834:     kind: ShellToolKind,
+1835:     shell: Arc<ComposedShell>,
+1836:     sandbox_policy: Arc<SandboxPolicyService>,
+1837:     shell_env: Arc<ShellEnvironment>,
+1838:     services: WeakServices,

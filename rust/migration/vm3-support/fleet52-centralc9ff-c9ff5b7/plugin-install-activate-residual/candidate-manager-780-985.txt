@@ -1,0 +1,206 @@
+   780	        };
+   781	        let Ok((selected, dependencies)) = self.selected_and_dependencies() else {
+   782	            return PluginSpecInspection::refused(
+   783	                PluginInspectProblem::Unknown,
+   784	                "the profile manifest cannot be read",
+   785	            );
+   786	        };
+   787	        let installation_dependencies = fs::read_to_string(&self.config.install_anchor)
+   788	            .ok()
+   789	            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+   790	            .and_then(|value| {
+   791	                value
+   792	                    .get("dependencies")
+   793	                    .and_then(Value::as_object)
+   794	                    .cloned()
+   795	            })
+   796	            .unwrap_or_default();
+   797	        let known: BTreeSet<String> = selected
+   798	            .into_iter()
+   799	            .chain(dependencies.keys().cloned())
+   800	            .chain(installation_dependencies.keys().cloned())
+   801	            .collect();
+   802	        let configured = PluginRegistries {
+   803	            registry: self.config.registry.clone(),
+   804	            fallback_registries: self.config.fallback_registries.clone(),
+   805	            resolved: None,
+   806	        };
+   807	        let requested = options.and_then(|options| options.registry);
+   808	        let plan = registry_plan(requested.as_ref(), &configured)
+   809	            .unwrap_or_else(|_| vec![configured.registry.clone()]);
+   810	        let registry = plan.first().cloned().unwrap_or(None);
+   811	        match parsed {
+   812	            ParsedInstallSpec::Git { host, .. } => PluginSpecInspection::Accepted {
+   813	                kind: InstallSpecKind::Git,
+   814	                name: None,
+   815	                version: None,
+   816	                description: None,
+   817	                bundle: None,
+   818	                registry,
+   819	                host: Some(host),
+   820	            },
+   821	            ParsedInstallSpec::Tarball { path, host, .. } => {
+   822	                if path
+   823	                    .as_ref()
+   824	                    .is_some_and(|path| !PathBuf::from(path).exists())
+   825	                {
+   826	                    return PluginSpecInspection::refused(
+   827	                        PluginInspectProblem::NotAPackage,
+   828	                        "the tarball does not exist",
+   829	                    );
+   830	                }
+   831	                PluginSpecInspection::Accepted {
+   832	                    kind: InstallSpecKind::Tarball,
+   833	                    name: None,
+   834	                    version: None,
+   835	                    description: None,
+   836	                    bundle: None,
+   837	                    registry,
+   838	                    host,
+   839	                }
+   840	            }
+   841	            ParsedInstallSpec::Path { path, .. } => {
+   842	                if !PathBuf::from(&path).exists() {
+   843	                    return PluginSpecInspection::refused(
+   844	                        PluginInspectProblem::NotAPackage,
+   845	                        "the path does not exist",
+   846	                    );
+   847	                }
+   848	                let text = match fs::read_to_string(PathBuf::from(&path).join("package.json")) {
+   849	                    Ok(text) => text,
+   850	                    Err(error) => {
+   851	                        return PluginSpecInspection::refused(
+   852	                            PluginInspectProblem::NotAPackage,
+   853	                            format!("no readable package.json at the path: {error}"),
+   854	                        );
+   855	                    }
+   856	                };
+   857	                let value: Value = match serde_json::from_str(&text) {
+   858	                    Ok(value) => value,
+   859	                    Err(error) => {
+   860	                        return PluginSpecInspection::refused(
+   861	                            PluginInspectProblem::NotAPackage,
+   862	                            format!("no readable package.json at the path: {error}"),
+   863	                        );
+   864	                    }
+   865	                };
+   866	                let name = value.get("name").and_then(Value::as_str).map(str::to_owned);
+   867	                let Some(name) = name else {
+   868	                    return PluginSpecInspection::refused(
+   869	                        PluginInspectProblem::NotAPackage,
+   870	                        "the package.json names no package",
+   871	                    );
+   872	                };
+   873	                if known.contains(&name) {
+   874	                    return PluginSpecInspection::refused(
+   875	                        PluginInspectProblem::AlreadyInstalled,
+   876	                        format!("{name} is already installed"),
+   877	                    );
+   878	                }
+   879	                let bundle = value.pointer("/dsh/bundle").is_some();
+   880	                if !bundle {
+   881	                    return PluginSpecInspection::refused(
+   882	                        PluginInspectProblem::NotABundle,
+   883	                        format!("{name} declares no dsh.bundle"),
+   884	                    );
+   885	                }
+   886	                PluginSpecInspection::Accepted {
+   887	                    kind: InstallSpecKind::Path,
+   888	                    name: Some(name),
+   889	                    version: value
+   890	                        .get("version")
+   891	                        .and_then(Value::as_str)
+   892	                        .map(str::to_owned),
+   893	                    description: value
+   894	                        .get("description")
+   895	                        .and_then(Value::as_str)
+   896	                        .map(str::to_owned),
+   897	                    bundle: Some(true),
+   898	                    registry,
+   899	                    host: None,
+   900	                }
+   901	            }
+   902	            ParsedInstallSpec::Registry { spec, name, .. } => {
+   903	                if known.contains(&name) {
+   904	                    return PluginSpecInspection::refused(
+   905	                        PluginInspectProblem::AlreadyInstalled,
+   906	                        format!("{name} is already installed"),
+   907	                    );
+   908	                }
+   909	                let fields: Vec<String> = ["name", "version", "description", "dsh"]
+   910	                    .iter()
+   911	                    .map(|s| s.to_string())
+   912	                    .collect();
+   913	                let mut attempts = Vec::new();
+   914	                for registry in plan.clone() {
+   915	                    let answer = view_profile_package(
+   916	                        &self.config.profile_dir,
+   917	                        &spec,
+   918	                        &PackageViewOptions {
+   919	                            command: Some(self.config.pnpm_command.clone()),
+   920	                            args: vec![],
+   921	                            env: BTreeMap::new(),
+   922	                            cancellation: None,
+   923	                            timeout_ms: self.config.inspect_timeout_ms,
+   924	                            registry: Some(registry.clone()),
+   925	                            fields: fields.clone(),
+   926	                        },
+   927	                    )
+   928	                    .await;
+   929	                    let Ok(answer) = answer else { continue };
+   930	                    if answer.exit_code == Some(0) {
+   931	                        if let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) {
+   932	                            let value = match value {
+   933	                                Value::Array(mut rows) => rows.pop().unwrap_or(Value::Null),
+   934	                                value => value,
+   935	                            };
+   936	                            let facts = version_facts(
+   937	                                &value,
+   938	                                &name,
+   939	                                value.get("version").and_then(Value::as_str).unwrap_or(""),
+   940	                            );
+   941	                            if !facts.bundle {
+   942	                                return PluginSpecInspection::Refused {
+   943	                                    problem: PluginInspectProblem::NotABundle,
+   944	                                    reason: format!("{name} declares no dsh.bundle"),
+   945	                                    registries: Some(plan),
+   946	                                };
+   947	                            }
+   948	                            let answer_name = value
+   949	                                .get("name")
+   950	                                .and_then(Value::as_str)
+   951	                                .unwrap_or(&name)
+   952	                                .to_owned();
+   953	                            let answer_version = value
+   954	                                .get("version")
+   955	                                .and_then(Value::as_str)
+   956	                                .map(str::to_owned);
+   957	                            let answer_description = value
+   958	                                .get("description")
+   959	                                .and_then(Value::as_str)
+   960	                                .map(str::to_owned);
+   961	                            return PluginSpecInspection::Accepted {
+   962	                                kind: InstallSpecKind::Registry,
+   963	                                name: Some(answer_name),
+   964	                                version: answer_version,
+   965	                                description: answer_description,
+   966	                                bundle: Some(true),
+   967	                                registry,
+   968	                                host: None,
+   969	                            };
+   970	                        }
+   971	                    }
+   972	                    attempts.push(registry);
+   973	                }
+   974	                PluginSpecInspection::Refused {
+   975	                    problem: PluginInspectProblem::NotFound,
+   976	                    reason: format!("no registry names {spec}"),
+   977	                    registries: Some(attempts),
+   978	                }
+   979	            }
+   980	        }
+   981	    }
+   982	
+   983	    /// Run a persistent bundle/profile enablement change.
+   984	    pub async fn set_bundle_enabled(
+   985	        &self,

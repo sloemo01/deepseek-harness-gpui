@@ -1,0 +1,146 @@
+# oracle packages/shell/tool-bash/src/index.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- lines 35,64
+    35	export const name = 'tool-bash'
+    36	export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
+    37	
+    38	/** Configuration for the bash tool. */
+    39	export interface Config {
+    40	  /**
+    41	   * Expose `run_in_background` while a job registry is composed (default
+    42	   * true); disabled calls are also rejected. Without a registry the tool is
+    43	   * foreground-only regardless.
+    44	   */
+    45	  enableRunInBackground?: boolean
+    46	  /**
+    47	   * Keep a foreground command that reaches its timeout running as a
+    48	   * background job instead of killing it (default true). Applies only while
+    49	   * background execution is available: with `enableRunInBackground` false or
+    50	   * no job registry, the executor's deadline kills the command. A foreground
+    51	   * command the registry refuses at its start (admission or a missing
+    52	   * controller) also runs under the deadline kill.
+    53	   */
+    54	  promoteOnTimeout?: boolean
+    55	}
+    56	
+    57	/** Runtime configuration schema for the bash tool plugin. */
+    58	export const Config: z<Config> = z.object({
+    59	  enableRunInBackground: z.boolean().default(true),
+    60	  promoteOnTimeout: z.boolean().default(true),
+    61	})
+    62	
+    63	/** Parsed tool args; execute validates value constraints absent from ParameterSchemaSpec. */
+    64	interface BashToolArgs {
+--- lines 176,200
+   176	/** Resolve a relative per-call override against the Session's current directory. */
+   177	function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+   178	  if (modelWorkdir === undefined) return sessionCwd
+   179	  if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
+   180	    return `${sessionCwd}${sep}${modelWorkdir}`
+   181	  }
+   182	  return modelWorkdir
+   183	}
+   184	
+   185	/** Detach the executor DTO from readonly Service Definition types into plain JSON data. */
+   186	function canonicalBashResult(result: ShellRunResult, cwd: string) {
+   187	  const output = (stream: ShellRunResult['stdout']) => ({
+   188	    text: stream.text,
+   189	    truncated: stream.truncated,
+   190	    ...stream.spillPath !== undefined ? { spillPath: stream.spillPath } : {},
+   191	  })
+   192	  return {
+   193	    cwd,
+   194	    exitCode: result.exitCode,
+   195	    signal: result.signal,
+   196	    timedOut: result.timedOut,
+   197	    aborted: result.aborted,
+   198	    timeoutMs: result.timeoutMs,
+   199	    stdout: output(result.stdout),
+   200	    stderr: output(result.stderr),
+--- lines 365,381
+   365	      if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+   366	        // The wait expired while preparation still ran: nothing is running
+   367	        // to keep, so this is the deadline's preparation timeout, with the
+   368	        // settled empty result the executor's own deadline would have given.
+   369	        await stop('timed out during preparation')
+   370	        return {
+   371	          kind: 'foreground' as const,
+   372	          cwd: spec.workdir,
+   373	          exitCode: null,
+   374	          signal: null,
+   375	          timedOut: true,
+   376	          aborted: false,
+   377	          timeoutMs,
+   378	          stdout: { text: '', truncated: false },
+   379	          stderr: { text: '', truncated: false },
+   380	          ...spec.sandboxPolicy !== undefined ? { sandbox: { mode: spec.sandboxPolicy.mode, denied: false } } : {},
+   381	        }
+--- lines 426,435
+   426	        timeoutMs: {
+   427	          type: 'number',
+   428	          description: promote
+   429	            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+   430	            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
+   431	        },
+   432	        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
+   433	        ...background ? {
+   434	          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
+   435	        } : {},
+--- lines 471,475
+   471	              properties: {
+   472	                kind: { type: 'string', required: true, const: 'foreground' },
+   473	                cwd: { type: 'string', required: true },
+   474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+   475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+--- lines 524,575
+   524	      async execute(args: BashToolArgs, exec) {
+   525	        // Description is display metadata; workdir defaults to the caller's session.
+   526	        const standingPolicy = resolveSandboxPolicy(exec)
+   527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+   528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+   529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+   530	          : undefined
+   531	        const policy = approvedMode === undefined
+   532	          ? standingPolicy
+   533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+   534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+   535	        const workdir = resolveWorkdir(args.workdir, cwd)
+   536	        const dshEnv = ctx.shellEnv.collect(exec)
+   537	        const request: ShellExecRequest = {
+   538	          command: args.command,
+   539	          ...workdir !== undefined ? { workdir } : {},
+   540	          ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
+   541	          dshEnv,
+   542	          ...policy !== undefined ? { sandboxPolicy: policy } : {},
+   543	        }
+   544	        if (args.run_in_background === true) {
+   545	          if (jobs === undefined) {
+   546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+   547	          }
+   548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+   549	          if (exec.signal.aborted) throw toolAborted()
+   550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+   552	        }
+   553	        // A foreground call is a job the tool waits on, so the command is
+   554	        // visible and killable from the moment it starts and outlives the wait
+   555	        // when the timeout passes. Admission refused at the start (the owner's
+   556	        // job limit, no controller) runs the command under the deadline kill
+   557	        // instead, exactly as a composition without a registry does.
+   558	        if (jobs !== undefined && promote) {
+   559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+   560	          let attached: StartedJob | undefined
+   561	          try {
+   562	            attached = startJob(jobs, args, exec, spec)
+   563	          } catch (error) {
+   564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+   565	          }
+   566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+   567	        }
+   568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+   569	        let result: ShellRunResult
+   570	        try {
+   571	          result = await (await ctx.shell.execute(spec)).result()
+   572	        } catch (error) {
+   573	          throw launchFailure(error, exec.signal)
+   574	        }
+   575	        if (result.aborted) throw toolAborted()

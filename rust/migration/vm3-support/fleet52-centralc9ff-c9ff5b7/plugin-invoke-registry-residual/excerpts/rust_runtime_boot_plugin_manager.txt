@@ -1,0 +1,12 @@
+rust:rust/apps/dsh/src/runtime_boot.rs:1056-1066
+  1056	    let mut registry = Registry::default();
+  1057	    app_boot::register_builtin_factories(&mut registry);
+  1058	    registry.register_default(
+  1059	        "@deepseek-ai/dsh-plugin-manager",
+  1060	        Arc::new(PluginManagerNativeFactory::default()),
+  1061	    );
+  1062	    registry.register_default(
+  1063	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1064	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1065	    );
+  1066	    let inventory = app_boot::inventory_composition(&composition, &registry);

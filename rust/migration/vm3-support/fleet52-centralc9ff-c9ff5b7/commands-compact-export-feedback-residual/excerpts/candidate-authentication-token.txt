@@ -1,0 +1,69 @@
+   244	#[async_trait]
+   245	impl Plugin for AuthenticationTokenPlugin {
+   246	    fn name(&self) -> &'static str {
+   247	        "authentication-token"
+   248	    }
+   249	
+   250	    async fn apply(&self, ctx: &Context) -> Result<()> {
+   251	        let connection = ctx
+   252	            .get::<HostConnectionService>("connection")
+   253	            .ok_or_else(|| anyhow!("authentication-token: missing required service connection"))?;
+   254	        let authentication = ctx
+   255	            .get::<ConnectionAuthentication>("connection.authentication")
+   256	            .ok_or_else(|| {
+   257	                anyhow!("authentication-token: missing required service connection.authentication")
+   258	            })?;
+   259	        let process_owner = ctx
+   260	            .get::<ProcessOwner>("authentication.processOwner")
+   261	            .unwrap_or_else(|| Arc::new(ProcessOwner::new()));
+   262	        let credentials = ctx
+   263	            .get::<HarnessCredentialService>("credentials")
+   264	            .ok_or_else(|| anyhow!("authentication-token: missing required service credentials"))?;
+   265	        let webserver = ctx.get::<WebServer>("webServer");
+   266	        let secure = webserver
+   267	            .as_deref()
+   268	            .is_some_and(|server| server.protocol() == "https:");
+   269	        let adapter = CredentialAdapter {
+   270	            provider: credentials.0.clone(),
+   271	        };
+   272	        let runtime =
+   273	            AuthenticationTokenRuntime::create(process_owner.as_ref(), &adapter, self.config)
+   274	                .await
+   275	                .map_err(|error| anyhow!(error.to_string()))?;
+   276	        let runtime = Arc::new(Mutex::new(runtime));
+   277	        let owner_peer = connection
+   278	            .create_peer(dsh_client_connection::units::u139b::ConnectionInteractions::Answer)
+   279	            .map_err(dsh_prelude::anyhow::Error::msg)?;
+   280	        let api_peers = Arc::new(Mutex::new(HashMap::<String, Arc<HostPeer>>::new()));
+   281	
+   282	        let provider = Arc::new(TokenProvider {
+   283	            runtime: runtime.clone(),
+   284	            owner_peer: owner_peer.clone(),
+   285	            api_peers: api_peers.clone(),
+   286	            secure,
+   287	        });
+   288	        let registration = authentication.register(provider);
+   289	        ctx.effect(move || async move {
+   290	            drop(registration);
+   291	        })?;
+   292	
+   293	        if let Some(webserver) = webserver {
+   294	            let connect_runtime = runtime.clone();
+   295	            let connect_peers = api_peers.clone();
+   381	            let entry_runtime = runtime.clone();
+   382	            let entry_guard = webserver.on_entry_url(Arc::new(move |base_url, entries| {
+   383	                if let Ok(entry) = entry_runtime
+   384	                    .lock()
+   385	                    .expect("authentication-token runtime poisoned")
+   386	                    .entry_url(base_url)
+   387	                {
+   388	                    entries.push(WebEntryUrl {
+   389	                        label: entry.label,
+   390	                        url: entry.url,
+   391	                        open: entry.open,
+   392	                    });
+   393	                }
+   394	            }));
+   395	            ctx.effect(move || async move {
+   396	                entry_guard.dispose();
+   397	            })?;

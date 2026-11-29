@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/attachment-picker-chips",
+  "binary_built_at": "",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 9,
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "summary": "Exact-candidate c9ff5b75 static revalidation plus serialized runtime attempt. Relevant GPUI attachment/input files are byte-identical to fleet51, and c9ff backend movement is unrelated session-reading/feedback enforcement, so conclusions were rechecked against exact source rather than copied. Fleet45 overlap classification: 4 fixed, 9 residual, 0 stale, 0 new. Fixed: APC-003 inline subagent images, APC-004 upload wake/notify, APC-006 no non-ready inline fallback, APC-013 non-continuable subagent refusal. Open: APC-001 pathful non-images upload as chips instead of @/path references and directories silently vanish; APC-002 File slash row/native picker absent and intake drag-drop-only; APC-005 no cancellation/operation token so stale upload events can clobber retry; APC-007 no next-paint/onRetire settlement; APC-008 prompt/cancel denial hardcoded false; APC-009 latent file-row label/icon mismatch; APC-010 refusal/failure copy never reaches chips, all failures retryable, no click-pin; APC-011 no lightbox close-focus/Tab trap; APC-012 no fileUploads/upload Session access gate. Runtime binary matched the fresh c9ff manifest but GUI launch was blocked for 300s by the shared runtime lock; no lock stolen, no process launched, no screenshots. Temp state cleaned."
+}

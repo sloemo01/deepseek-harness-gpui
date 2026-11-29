@@ -1,0 +1,3 @@
+$ git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-core/src/composer/draft_state.rs rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs rust/crates/client/ui-conversation/src/units/u121b/runtime.rs rust/crates/client/ui-conversation/src/units/u125a/stores.rs rust/crates/api/session-controller/src/units/u003/session.rs
+
+$ git log --oneline --ancestry-path 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0..c9ff5b7565c004d124b2c523119c712b01256938 -- <same lane-critical paths>

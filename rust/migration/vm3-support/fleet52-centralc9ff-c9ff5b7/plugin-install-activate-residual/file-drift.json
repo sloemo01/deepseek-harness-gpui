@@ -1,0 +1,214 @@
+{
+  "_comparison": {
+    "rust/apps/dsh-gpui/Cargo.toml": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/apps/dsh-gpui/src/plugin_manager.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/apps/dsh/src/desktop.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "fleet50_to_candidate_identical": false,
+      "fleet51_to_candidate_identical": false
+    },
+    "rust/apps/dsh/src/runtime_boot.rs": {
+      "fleet50_to_candidate_identical": false,
+      "fleet51_to_candidate_identical": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/mod.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    },
+    "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs": {
+      "fleet50_to_candidate_identical": true,
+      "fleet51_to_candidate_identical": true
+    }
+  },
+  "rust/apps/dsh-gpui/Cargo.toml": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 5452,
+      "present": true,
+      "sha256": "ae483e15e1d167d5e876d2f5d2d76fe82a15acd3d9a83008634a410561331f75"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 5452,
+      "present": true,
+      "sha256": "ae483e15e1d167d5e876d2f5d2d76fe82a15acd3d9a83008634a410561331f75"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 5452,
+      "present": true,
+      "sha256": "ae483e15e1d167d5e876d2f5d2d76fe82a15acd3d9a83008634a410561331f75"
+    }
+  },
+  "rust/apps/dsh-gpui/src/plugin_manager.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 88262,
+      "present": true,
+      "sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 88262,
+      "present": true,
+      "sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 88262,
+      "present": true,
+      "sha256": "e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c"
+    }
+  },
+  "rust/apps/dsh/src/desktop.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 16397,
+      "present": true,
+      "sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 16397,
+      "present": true,
+      "sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 16397,
+      "present": true,
+      "sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d"
+    }
+  },
+  "rust/apps/dsh/src/desktop_remote.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 92320,
+      "present": true,
+      "sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 92320,
+      "present": true,
+      "sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 92346,
+      "present": true,
+      "sha256": "7e1f7d58af36943be7afcf45bd498eead4a0a59dc788a6181e44392dc6c53cca"
+    }
+  },
+  "rust/apps/dsh/src/runtime_boot.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 74872,
+      "present": true,
+      "sha256": "afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 74872,
+      "present": true,
+      "sha256": "afb3d66de45c13e4717637ef7e28f727ba3c2307eb14033d4a30b79659f45d4e"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 77265,
+      "present": true,
+      "sha256": "67b1e675e78129f81dca0ff837bee964ab91cde286993755913f667a398404bf"
+    }
+  },
+  "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 41363,
+      "present": true,
+      "sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 41363,
+      "present": true,
+      "sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 41363,
+      "present": true,
+      "sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032"
+    }
+  },
+  "rust/crates/boot/app-boot/src/units/u093a/mod.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 61087,
+      "present": true,
+      "sha256": "94d862f73336f2cbe7b84076888691204e324a5e0d3e311239bc7a32cf26ba8d"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 61087,
+      "present": true,
+      "sha256": "94d862f73336f2cbe7b84076888691204e324a5e0d3e311239bc7a32cf26ba8d"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 61087,
+      "present": true,
+      "sha256": "94d862f73336f2cbe7b84076888691204e324a5e0d3e311239bc7a32cf26ba8d"
+    }
+  },
+  "rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 2945,
+      "present": true,
+      "sha256": "51ea7074196b8726dc9ae7207d7d6de15250c5635b5814b2ba14b2bdd56ccda7"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 2945,
+      "present": true,
+      "sha256": "51ea7074196b8726dc9ae7207d7d6de15250c5635b5814b2ba14b2bdd56ccda7"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 2945,
+      "present": true,
+      "sha256": "51ea7074196b8726dc9ae7207d7d6de15250c5635b5814b2ba14b2bdd56ccda7"
+    }
+  },
+  "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 122964,
+      "present": true,
+      "sha256": "e8beeed61584b3b76d74c8efc80a8fac836fd24e4b2289968913d56c792b6367"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 122964,
+      "present": true,
+      "sha256": "e8beeed61584b3b76d74c8efc80a8fac836fd24e4b2289968913d56c792b6367"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 122964,
+      "present": true,
+      "sha256": "e8beeed61584b3b76d74c8efc80a8fac836fd24e4b2289968913d56c792b6367"
+    }
+  },
+  "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs": {
+    "2af33fae601a4cfcadca2582fa313f4737286564": {
+      "bytes": 45288,
+      "present": true,
+      "sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c"
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "bytes": 45288,
+      "present": true,
+      "sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c"
+    },
+    "c9ff5b7565c004d124b2c523119c712b01256938": {
+      "bytes": 45288,
+      "present": true,
+      "sha256": "31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c"
+    }
+  }
+}

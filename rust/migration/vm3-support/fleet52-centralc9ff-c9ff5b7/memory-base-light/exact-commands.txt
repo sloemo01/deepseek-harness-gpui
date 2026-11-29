@@ -1,0 +1,12 @@
+# Exact validation commands (run from artifact directory unless noted)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/memory-base-light
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+swiftc -O ui-driver.swift -o /tmp/dsh52-memlight-ui-driver
+bash acquire-and-run.sh
+python3 analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/memory-base-light

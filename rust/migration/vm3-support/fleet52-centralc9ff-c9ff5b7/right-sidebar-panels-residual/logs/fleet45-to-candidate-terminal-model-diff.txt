@@ -1,0 +1,19 @@
+diff --git a/rust/crates/api/terminal-controller/src/units/u004c/model.rs b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+index 073f0c280..2386c0e1c 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004c/model.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004c/model.rs
+@@ -701,10 +701,14 @@ impl TerminalView {
+             error: None,
+             issue: None,
+             ..self.state.get_snapshot()
+         });
+         self.detach();
++        // Even a refused or lost creation response may leave an allocation to
++        // close. Join the refresh/create critical section before issuing close,
++        // matching the oracle's `await this.creation` ordering.
++        let _creation = self.operation_lock.lock().await;
+         match self.remote.close(&self.session_id, &self.id).await {
+             Ok(()) => {
+                 self.inventory.remove(&self.id);
+                 self.patch(TerminalViewState {
+                     phase: TerminalViewPhase::Closed,

@@ -1,0 +1,26 @@
+  2741	    fn render_flat_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
+  2742	        let flat_ids = self.ordered_flat();
+  2743	        let rows = derive_flat(
+  2744	            &self.snapshot.list,
+  2745	            &flat_ids,
+  2746	            &self.row_state(),
+  2747	            &self.snapshot.statuses,
+  2748	        );
+  2749	        let current = self.current_session();
+  2750	        let reveal = self.chrome.reveal_session_id().cloned();
+  2751	        let mut list = div().flex().flex_col().flex_1().min_h_0().pb(px(16.0));
+  2752	        if rows.is_empty() {
+  2753	            list = list.child(self.render_empty_state(cx));
+  2754	        }
+  2755	        for node in rows {
+  2756	            list = list.child(self.render_session_row(
+  2757	                &node,
+  2758	                0,
+  2759	                current.as_ref(),
+  2760	                reveal.as_ref().filter(|id| **id == node.id),
+  2761	                FLAT_SESSION_ORDER_KEY,
+  2762	                cx,
+  2763	            ));
+  2764	        }
+  2765	        list.into_any_element()
+  2766	    }

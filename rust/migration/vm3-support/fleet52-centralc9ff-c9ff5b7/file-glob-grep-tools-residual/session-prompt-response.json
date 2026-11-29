@@ -1,0 +1,44 @@
+{
+  "endpoint": "session/prompt",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "globgrep-prompt-1",
+    "method": "session/prompt",
+    "payload": {
+      "args": {
+        "request": {
+          "requestId": "fleet52-globgrep-prompt-1",
+          "sessionId": "session-24342d5e-41b6-4b31-8280-6923418506b4",
+          "mode": "queue",
+          "content": [
+            {
+              "type": "text",
+              "text": "Call the tool/function literally named glob exactly once now with arguments pattern=\"*.txt\" in the current workspace. Do not use bash or any other tool. After the glob tool result, reply with only DONE."
+            }
+          ],
+          "clientTimeZone": "UTC"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T10:27:25.139057Z",
+  "finished_at": "2026-11-29T10:27:25.139523Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "101",
+    "date": "Sun, 29 Nov 2026 10:27:25 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-prompt-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "globgrep-prompt-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+   194	function ProjectRow({
+   195	  group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
+   196	  renderFactorySlot, useContextMenuTarget, useContextMenu,
+   197	}: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
+   198	  const { getTriggerProps } = useContextMenu()
+   199	  const drag = actions.reorder ? offeredDrag : undefined
+   200	  const create = actions.create
+   201	  const row = group
+   202	  // The ungrouped bucket has no workspace title: its label is dictionary copy.
+   203	  const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+   204	  const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
+   205	  const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)

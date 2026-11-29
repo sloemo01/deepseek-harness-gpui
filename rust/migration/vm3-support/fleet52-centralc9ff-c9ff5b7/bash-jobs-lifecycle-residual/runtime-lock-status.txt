@@ -1,0 +1,5 @@
+runtime probe terminated before lock acquisition at 2026-11-29T10:10:43Z
+observed owner at termination:
+lane=right-sidebar-panels-residual
+pid=93732
+acquired=2026-11-29T10:10:06.707109Z

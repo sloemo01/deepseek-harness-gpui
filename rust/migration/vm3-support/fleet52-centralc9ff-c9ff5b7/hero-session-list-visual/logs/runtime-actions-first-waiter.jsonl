@@ -1,0 +1,17 @@
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=61369; acquired=2026-11-29T10:06:44Z", "utc": "2026-11-29T10:09:00.076888Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=61369; acquired=2026-11-29T10:06:44Z", "utc": "2026-11-29T10:09:20.170710Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=90636; acquired_at=2026-11-29T10:09:28.987786Z", "utc": "2026-11-29T10:09:40.277424Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=90636; acquired_at=2026-11-29T10:09:28.987786Z", "utc": "2026-11-29T10:10:00.066334Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual; pid=93732; acquired=2026-11-29T10:10:06.707109Z", "utc": "2026-11-29T10:10:20.213135Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual; pid=93732; acquired=2026-11-29T10:10:06.707109Z", "utc": "2026-11-29T10:10:40.383940Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual; pid=33269; acquired=2026-11-29T10:10:49.584358Z", "utc": "2026-11-29T10:11:00.460185Z"}
+{"action": "runtime_lock_observed", "owner": "lane=slash-enter-execution-residual; pid=38251; acquired=2026-11-29T10:11:09.342784Z", "utc": "2026-11-29T10:11:20.551075Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual; pid=39272; acquired=2026-11-29T10:11:28.100166Z", "utc": "2026-11-29T10:11:40.635903Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual; pid=39272; acquired=2026-11-29T10:11:28.100166Z", "utc": "2026-11-29T10:12:00.704854Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual; pid=46584; acquired=2026-11-29T10:12:15.508808Z", "utc": "2026-11-29T10:12:20.775394Z"}
+{"action": "runtime_lock_observed", "owner": "lane=choose-workspace-picker pid=54919 token=1795947141845646000; acquired=2026-11-29T10:12:36.968337Z", "utc": "2026-11-29T10:12:40.860633Z"}
+{"action": "runtime_lock_observed", "owner": "lane=choose-workspace-picker pid=54919 token=1795947141845646000; acquired=2026-11-29T10:12:36.968337Z", "utc": "2026-11-29T10:13:00.939183Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=56916; acquired_at=2026-11-29T10:13:04.676758Z", "utc": "2026-11-29T10:13:20.014744Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=56916; acquired_at=2026-11-29T10:13:04.676758Z", "utc": "2026-11-29T10:13:40.077380Z"}
+{"action": "runtime_lock_observed", "owner": "lane=choose-workspace-picker pid=58167 token=1795947187076220000; acquired=2026-11-29T10:13:42.461284Z", "utc": "2026-11-29T10:14:00.142283Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual; pid=64749; acquired=2026-11-29T10:14:12.759272Z", "utc": "2026-11-29T10:14:20.231821Z"}

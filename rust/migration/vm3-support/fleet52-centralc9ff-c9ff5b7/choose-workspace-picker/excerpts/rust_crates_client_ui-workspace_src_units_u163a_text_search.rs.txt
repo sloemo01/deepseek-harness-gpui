@@ -1,0 +1,4 @@
+EXACT git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u163a/text_search.rs
+//! Re-export of the platform-neutral workspace implementation.
+
+pub use dsh_client_ui_core::workspace::text_search::*;

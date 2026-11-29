@@ -1,0 +1,495 @@
+{
+  "generated_at": "2026-11-29T10:04:53.177608+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "baseline_commits": {
+    "fleet45": "94dca89161d346718661593dcac0d0b06be36273",
+    "fleet48": "95f4830e7a686e3877023d3e25579d64674e42f2",
+    "fleet50": "2af33fae601a4cfcadca2582fa313f4737286564",
+    "fleet51": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "source_method": "git show exact candidate; no mutable parent checkout source used",
+  "line_refs": {
+    "composition_compose": 2564,
+    "command_serving_install": 2619,
+    "projection_token_fn": 2708,
+    "next_projection_token_init": 2596,
+    "append_events_fn": 3084,
+    "resolve_create_fn": 4016,
+    "create_fn": 4110,
+    "create_writer": 4216,
+    "create_flush": 4220,
+    "rename_fn": 4253,
+    "register_create": 5328,
+    "register_rename": 5354
+  },
+  "file_comparison": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "fleet48_sha256": "0a92f41ed39492dab3ff0af9a26eb676fbf938556e19657cdc1df8e0d18500f9",
+      "fleet50_sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+      "fleet51_sha256": "692c37bfa313994e59f35e7898060f2bbc1ad3a91220309f66685335bc418808",
+      "candidate_sha256": "22e0cff5b51b5ef50480da94a5aeff3d67901bea79b5f40d3e57851522702163",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": false
+    },
+    "rust/crates/api/session-controller/src/units/u002/agent.rs": {
+      "fleet45_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f",
+      "fleet48_sha256": "372b9b93566ab914af1311cb1906f20ca0639f54155f5835fbeaa86509d3190f",
+      "fleet50_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "fleet51_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "candidate_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "fleet45_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet48_sha256": "c27d38ef4a95c48640e13533dcad5ffc6dc8b32a8f18faf84e5993cf0e9c3f9e",
+      "fleet50_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet51_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/composition.rs": {
+      "fleet45_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d",
+      "fleet48_sha256": "6267ce40a8014d5a27279297b4995e6d640bf15e373dbe5f9976cab77c9fde0d",
+      "fleet50_sha256": "dcc97f0bde33d0b2ed45869e4ee6bd5af73d8e554492690956340b5724321a67",
+      "fleet51_sha256": "5ddf5191a917d7808be311adb16b73bb8c837c78a77645da89e2d031a4f4ae13",
+      "candidate_sha256": "5ddf5191a917d7808be311adb16b73bb8c837c78a77645da89e2d031a4f4ae13",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/live.rs": {
+      "fleet45_sha256": "ef2f7f618d844b23c1642fb2dc9a2e5c0d01d1db248979515ee19c7cab8446b5",
+      "fleet48_sha256": "c3d044af2899cf866183efb37c17edf65b67133354514ed02c6baff2fa7a329d",
+      "fleet50_sha256": "ad50e483a3259ca9176f2905fc305f9d6113057a08a2edbdda6fce35277d63b3",
+      "fleet51_sha256": "ad50e483a3259ca9176f2905fc305f9d6113057a08a2edbdda6fce35277d63b3",
+      "candidate_sha256": "ad50e483a3259ca9176f2905fc305f9d6113057a08a2edbdda6fce35277d63b3",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs": {
+      "fleet45_sha256": "da2108c95217d2b9df22820281bbf40ddad4a398ea69b1a2d7a1ff204e36778a",
+      "fleet48_sha256": "d5930f55a3c568be50a51608e641d3c49da067b69bb10f75f466fcab6897d746",
+      "fleet50_sha256": "e89f47ee771128c30f9949dfb509fea6f8196d5931d86cdd934a596085b904e6",
+      "fleet51_sha256": "e89f47ee771128c30f9949dfb509fea6f8196d5931d86cdd934a596085b904e6",
+      "candidate_sha256": "e89f47ee771128c30f9949dfb509fea6f8196d5931d86cdd934a596085b904e6",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "fleet45_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet48_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet50_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet51_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "fleet45_sha256": "0a2db1891e3d52475f778d80fd2a39130826699e1a3a865306f7145d3c93a9ab",
+      "fleet48_sha256": "98ae923cba23c320818deab4b065d5fb53bc3adc2d68985a7ba5476ee582e1ac",
+      "fleet50_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "fleet51_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "candidate_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "fleet45_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet48_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet50_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet51_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet51": true
+    }
+  },
+  "targeted_block_comparison": {
+    "backend resolve_session_create": {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45": {
+        "sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+        "lines": 93,
+        "start_line": 4324
+      },
+      "fleet48": {
+        "sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+        "lines": 93,
+        "start_line": 4580
+      },
+      "fleet50": {
+        "sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+        "lines": 93,
+        "start_line": 3804
+      },
+      "fleet51": {
+        "sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+        "lines": 93,
+        "start_line": 3823
+      },
+      "candidate": {
+        "sha256": "00b9b1ccbc0efb36801a3a2d218bfeb47c6963dc69e08811b0d5f93925f298f3",
+        "lines": 93,
+        "start_line": 4016
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "backend session_create": {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45": {
+        "sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+        "lines": 142,
+        "start_line": 4418
+      },
+      "fleet48": {
+        "sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+        "lines": 142,
+        "start_line": 4674
+      },
+      "fleet50": {
+        "sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+        "lines": 142,
+        "start_line": 3898
+      },
+      "fleet51": {
+        "sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+        "lines": 142,
+        "start_line": 3917
+      },
+      "candidate": {
+        "sha256": "24eceba6bfb788827911482846f32e54a7893f78a84d2971adba0455f29e206e",
+        "lines": 142,
+        "start_line": 4110
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "backend session_rename": {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45": {
+        "sha256": "c3255ba91509631b2989df02f17512da313c74e8da089066b5ee4e574042c280",
+        "lines": 18,
+        "start_line": 4561
+      },
+      "fleet48": {
+        "sha256": "c3255ba91509631b2989df02f17512da313c74e8da089066b5ee4e574042c280",
+        "lines": 18,
+        "start_line": 4817
+      },
+      "fleet50": {
+        "sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+        "lines": 33,
+        "start_line": 4041
+      },
+      "fleet51": {
+        "sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+        "lines": 33,
+        "start_line": 4060
+      },
+      "candidate": {
+        "sha256": "81551edabac81130f207fca2bcfc99455b096ce9b172a4d267818c06f7bfe8b9",
+        "lines": 33,
+        "start_line": 4253
+      },
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet48": false,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "backend append_events": {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45": {
+        "sha256": "971af9b5e2fc4e8fdbbe295f513ac47e421911b01ea987726cbaaac0bed661ac",
+        "lines": 58,
+        "start_line": 3467
+      },
+      "fleet48": {
+        "sha256": "971af9b5e2fc4e8fdbbe295f513ac47e421911b01ea987726cbaaac0bed661ac",
+        "lines": 58,
+        "start_line": 3706
+      },
+      "fleet50": {
+        "sha256": "5e40aefa39432a0625ddbc6f32fdbe44b76f21cca8b272e10b33fe5321078c5d",
+        "lines": 67,
+        "start_line": 2889
+      },
+      "fleet51": {
+        "sha256": "5e40aefa39432a0625ddbc6f32fdbe44b76f21cca8b272e10b33fe5321078c5d",
+        "lines": 67,
+        "start_line": 2891
+      },
+      "candidate": {
+        "sha256": "5e40aefa39432a0625ddbc6f32fdbe44b76f21cca8b272e10b33fe5321078c5d",
+        "lines": 67,
+        "start_line": 3084
+      },
+      "candidate_byte_identical_to_fleet45": false,
+      "candidate_byte_identical_to_fleet48": false,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "backend projection_token": {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45": {
+        "sha256": "c16dd7aa37deac643d3a64ce0d0b511b8299de2896616643be9a761eceb35715",
+        "lines": 13,
+        "start_line": 3313
+      },
+      "fleet48": {
+        "sha256": "c16dd7aa37deac643d3a64ce0d0b511b8299de2896616643be9a761eceb35715",
+        "lines": 13,
+        "start_line": 3491
+      },
+      "fleet50": {
+        "sha256": "c16dd7aa37deac643d3a64ce0d0b511b8299de2896616643be9a761eceb35715",
+        "lines": 13,
+        "start_line": 2642
+      },
+      "fleet51": {
+        "sha256": "c16dd7aa37deac643d3a64ce0d0b511b8299de2896616643be9a761eceb35715",
+        "lines": 13,
+        "start_line": 2644
+      },
+      "candidate": {
+        "sha256": "c16dd7aa37deac643d3a64ce0d0b511b8299de2896616643be9a761eceb35715",
+        "lines": 13,
+        "start_line": 2708
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "u002 agent claim": {
+      "path": "rust/crates/api/session-controller/src/units/u002/agent.rs",
+      "fleet45": {
+        "sha256": "238768ff1cd62fd7649bf5c1dfd3298e4b4bdfef2232151ea579ebe34a946f2b",
+        "lines": 135,
+        "start_line": 535
+      },
+      "fleet48": {
+        "sha256": "238768ff1cd62fd7649bf5c1dfd3298e4b4bdfef2232151ea579ebe34a946f2b",
+        "lines": 135,
+        "start_line": 535
+      },
+      "fleet50": {
+        "sha256": "238768ff1cd62fd7649bf5c1dfd3298e4b4bdfef2232151ea579ebe34a946f2b",
+        "lines": 135,
+        "start_line": 497
+      },
+      "fleet51": {
+        "sha256": "238768ff1cd62fd7649bf5c1dfd3298e4b4bdfef2232151ea579ebe34a946f2b",
+        "lines": 135,
+        "start_line": 497
+      },
+      "candidate": {
+        "sha256": "238768ff1cd62fd7649bf5c1dfd3298e4b4bdfef2232151ea579ebe34a946f2b",
+        "lines": 135,
+        "start_line": 497
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "u002 live activate_session": {
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "fleet45": {
+        "sha256": "68bed6d42d80eddd6cc08b3d101b07c6d0c29dd65c4d0cc654edf5e58f327dec",
+        "lines": 50,
+        "start_line": 880
+      },
+      "fleet48": {
+        "sha256": "68bed6d42d80eddd6cc08b3d101b07c6d0c29dd65c4d0cc654edf5e58f327dec",
+        "lines": 50,
+        "start_line": 886
+      },
+      "fleet50": {
+        "sha256": "68bed6d42d80eddd6cc08b3d101b07c6d0c29dd65c4d0cc654edf5e58f327dec",
+        "lines": 50,
+        "start_line": 852
+      },
+      "fleet51": {
+        "sha256": "68bed6d42d80eddd6cc08b3d101b07c6d0c29dd65c4d0cc654edf5e58f327dec",
+        "lines": 50,
+        "start_line": 852
+      },
+      "candidate": {
+        "sha256": "68bed6d42d80eddd6cc08b3d101b07c6d0c29dd65c4d0cc654edf5e58f327dec",
+        "lines": 50,
+        "start_line": 852
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "u002 live resume_agent": {
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "fleet45": {
+        "sha256": "79591f09e2703964c8b2b7fae6292e7eba5514b1ebd903d997974456b641fafa",
+        "lines": 47,
+        "start_line": 1121
+      },
+      "fleet48": {
+        "sha256": "79591f09e2703964c8b2b7fae6292e7eba5514b1ebd903d997974456b641fafa",
+        "lines": 47,
+        "start_line": 1127
+      },
+      "fleet50": {
+        "sha256": "79591f09e2703964c8b2b7fae6292e7eba5514b1ebd903d997974456b641fafa",
+        "lines": 47,
+        "start_line": 1093
+      },
+      "fleet51": {
+        "sha256": "79591f09e2703964c8b2b7fae6292e7eba5514b1ebd903d997974456b641fafa",
+        "lines": 47,
+        "start_line": 1093
+      },
+      "candidate": {
+        "sha256": "79591f09e2703964c8b2b7fae6292e7eba5514b1ebd903d997974456b641fafa",
+        "lines": 47,
+        "start_line": 1093
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "runtime detach_without_close": {
+      "path": "rust/crates/session/session-persistence/src/runtime.rs",
+      "fleet45": {
+        "sha256": "5a057d06c81c03de07a9661062b555bc04a5fe8fa9eec5d89c09104e7ae2f0d8",
+        "lines": 10,
+        "start_line": 482
+      },
+      "fleet48": {
+        "sha256": "5a057d06c81c03de07a9661062b555bc04a5fe8fa9eec5d89c09104e7ae2f0d8",
+        "lines": 10,
+        "start_line": 482
+      },
+      "fleet50": {
+        "sha256": "5a057d06c81c03de07a9661062b555bc04a5fe8fa9eec5d89c09104e7ae2f0d8",
+        "lines": 10,
+        "start_line": 482
+      },
+      "fleet51": {
+        "sha256": "5a057d06c81c03de07a9661062b555bc04a5fe8fa9eec5d89c09104e7ae2f0d8",
+        "lines": 10,
+        "start_line": 482
+      },
+      "candidate": {
+        "sha256": "5a057d06c81c03de07a9661062b555bc04a5fe8fa9eec5d89c09104e7ae2f0d8",
+        "lines": 10,
+        "start_line": 482
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "runtime create_session_with_seed": {
+      "path": "rust/crates/session/session-persistence/src/runtime.rs",
+      "fleet45": {
+        "sha256": "0db2959209f8bc59fd4f268a40bd2d2e0b6c37fe623016b4152822ae0bdc6953",
+        "lines": 40,
+        "start_line": 503
+      },
+      "fleet48": {
+        "sha256": "0db2959209f8bc59fd4f268a40bd2d2e0b6c37fe623016b4152822ae0bdc6953",
+        "lines": 40,
+        "start_line": 503
+      },
+      "fleet50": {
+        "sha256": "0db2959209f8bc59fd4f268a40bd2d2e0b6c37fe623016b4152822ae0bdc6953",
+        "lines": 40,
+        "start_line": 503
+      },
+      "fleet51": {
+        "sha256": "0db2959209f8bc59fd4f268a40bd2d2e0b6c37fe623016b4152822ae0bdc6953",
+        "lines": 40,
+        "start_line": 503
+      },
+      "candidate": {
+        "sha256": "0db2959209f8bc59fd4f268a40bd2d2e0b6c37fe623016b4152822ae0bdc6953",
+        "lines": 40,
+        "start_line": 503
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    },
+    "runtime resume_session": {
+      "path": "rust/crates/session/session-persistence/src/runtime.rs",
+      "fleet45": {
+        "sha256": "2e2beafab549e6b07e026260892b0a50b7c1131110ade2b81d0625defa75a839",
+        "lines": 35,
+        "start_line": 593
+      },
+      "fleet48": {
+        "sha256": "2e2beafab549e6b07e026260892b0a50b7c1131110ade2b81d0625defa75a839",
+        "lines": 35,
+        "start_line": 593
+      },
+      "fleet50": {
+        "sha256": "2e2beafab549e6b07e026260892b0a50b7c1131110ade2b81d0625defa75a839",
+        "lines": 35,
+        "start_line": 593
+      },
+      "fleet51": {
+        "sha256": "2e2beafab549e6b07e026260892b0a50b7c1131110ade2b81d0625defa75a839",
+        "lines": 35,
+        "start_line": 593
+      },
+      "candidate": {
+        "sha256": "2e2beafab549e6b07e026260892b0a50b7c1131110ade2b81d0625defa75a839",
+        "lines": 35,
+        "start_line": 593
+      },
+      "candidate_byte_identical_to_fleet45": true,
+      "candidate_byte_identical_to_fleet48": true,
+      "candidate_byte_identical_to_fleet50": true,
+      "candidate_byte_identical_to_fleet51": true
+    }
+  },
+  "static_findings": [
+    {
+      "id": "WOR-CAND-001",
+      "status": "residual",
+      "evidence": "Unary session/create remains registered directly to BrowserBackend::session_create at backend.rs:5328-5337. The implementation uses runtime.create_session/flush_session at backend.rs:4214-4222, not composition.agents/SessionCommandController. The correct command plane is assembled at backend.rs:2563-2572, installed at 2619, composed at composition.rs:236-292, and u002/commands.rs:281-337 delegates create to agents.create_session."
+    },
+    {
+      "id": "WOR-CAND-002",
+      "status": "residual",
+      "evidence": "Unary session/rename remains registered directly at backend.rs:5354-5363 and implemented through direct append_events at backend.rs:4253-4285. append_events cold-resumes directly and maps any resume failure to session/unavailable at backend.rs:3095-3099. The oracle-equivalent command rename resolves an owning Agent first at u002/commands.rs:396-418; AlreadyOwned maps to session/writer-held with sessionId at u002/agent.rs:758-762."
+    },
+    {
+      "id": "WOR-CAND-003",
+      "status": "residual",
+      "evidence": "create/resume registration failure calls detach_without_close at runtime.rs:538/582/623; detach_without_close at 482-490 unobserves/removes state but does not close the write handle. activate_session failure removes host/projection state at live.rs:869-898 without completing persistence writer close/lease rollback. Direct create explicit flush failure at backend.rs:4219-4222 propagates after runtime.create_session publication without rollback close."
+    },
+    {
+      "id": "WOR-CAND-004",
+      "status": "residual",
+      "evidence": "u002 claim calls host.resume_agent at agent.rs:584-594 and only then checks host.is_blank at 597-603; live resume activates/publishes before returning at live.rs:1093-1139 via activate_session at 852-900. Production direct resolve_session_create resumes at backend.rs:4076-4078 and mints at 4084/4089/4096 on post-acquisition turn/start rereads without closing the writer. Oracle blankness is rechecked in pre-publication reuseSetup at oracle agent.ts:404-412."
+    },
+    {
+      "id": "WOR-CAND-005",
+      "status": "residual",
+      "evidence": "Backend cold projection tokens allocate from backend.rs:2596/2708-2719 starting at one; live attachment tokens allocate independently from integration.rs:170/181/260-264 also starting at one. u038a/mod.rs:1184-1199 keys projection cells by session.token().to_string() constructed at 1298-1304, so equal numeric tokens from distinct cold/live sessions alias one watermark cell. Oracle cells are WeakMap-keyed by Session object identity at oracle session-projection/index.ts:238-253 and 838-854."
+    },
+    {
+      "id": "KERNEL-LEASE",
+      "status": "pass-static",
+      "evidence": "u020b/mod.rs:1105-1164 classifies nonblocking flock contention as AlreadyOwned, verifies inode/dev at acquisition, and Drop unlocks/closes the descriptor; because kernel flock is process/fd-owned, process death permits relaunch. This closely matches oracle lease.ts:90-134."
+    }
+  ]
+}

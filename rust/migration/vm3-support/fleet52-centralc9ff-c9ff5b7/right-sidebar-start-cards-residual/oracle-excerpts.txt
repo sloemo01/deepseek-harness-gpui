@@ -1,0 +1,287 @@
+--- packages/client/ui-sidebar-right/src/client/tab-registry.ts:407-412
+407:   private refresh(): void {
+408:     this.cached = this.active().map(entry => entry.definition)
+409:     this.guideEntries = this.cached
+410:       .flatMap(definition => (definition.guide ?? []).map(entry => ({ ...entry, kind: definition.kind, providerId: definition.id })))
+411:       .sort((left, right) => left.order - right.order)
+412:     notifySubscribers(this.listeners, '[ui-sidebar-right] tab registry')
+
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:62-93
+62: /** Entry count past which the guide drops the capsules' descriptions to stay light. */
+63: const MAX_DESCRIBED_ENTRIES = 4
+64: 
+65: /** One entry capsule: the contributing type's glyph and title, and its description while the guide is short. */
+66: function EntryBox({ entry, described, onPick, shortcut }: {
+67:   shortcut: ShortcutCatalogEntry | undefined
+68:   entry: SidebarRightGuideBox
+69:   described: boolean
+70:   onPick: (entry: SidebarRightGuideBox) => void
+71: }): ReactNode {
+72:   const Icon = entry.icon ?? CubeGlyph
+73:   const description = described ? entry.description?.() : undefined
+74:   return (
+75:     <button
+76:       type="button"
+77:       className={css.entry}
+78:       data-sidebar-right-guide-entry={entry.kind}
+79:       aria-keyshortcuts={shortcut?.aria}
+80:       onClick={() => { onPick(entry) }}
+81:     >
+82:       {/* The glyph rides the capsule's height: 22 beside a bare title, 26 beside two lines. */}
+83:       <span className={css.entryIcon}>
+84:         <Icon size={description === undefined ? 22 : 26} className={entry.icon === undefined ? css.placeholderInk : undefined} />
+85:       </span>
+86:       <span className={css.entryText}>
+87:         <span className={css.entryTitle}>{entry.title()}</span>
+88:         {description !== undefined && <span className={css.entryDescription}>{description}</span>}
+89:       </span>
+90:       {shortcut !== undefined && shortcut.keys.length > 0 && <ShortcutKeys keys={shortcut.keys} />}
+91:     </button>
+92:   )
+93: }
+
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133-173
+133:   const shortcuts = useShortcuts(entries => entries)
+134:   const { tab } = useTabInfo()
+135:   const entries = useGuideEntries(entries => entries)
+136:   const unpinned = useEntryPins(ids => ids)
+137:   const hasEntryActions = useEntryActions(registered => registered)
+138:   // A new page replaces the guide; a page already in its pane is revealed, and the guide then closes itself.
+139:   const open = (kind: string): void => {
+140:     tab.actions.openTab(kind, { replaceTab: true })
+141:     tab.actions.close()
+142:   }
+143:   const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+144:   const options = {
+145:     hookContext: useTabInfo,
+146:     fallback: (
+147:       <ShippedGuide>{visibleEntries.map((entry) => {
+148:         const described = visibleEntries.length <= MAX_DESCRIBED_ENTRIES
+149:         const description = described ? entry.description?.() : undefined
+150:         return <div key={JSON.stringify([entry.providerId, entry.id])} className={css.entryCell}>
+151:           {renderSlot('sidebar.right.tab.guide.entry', {
+152:             entryId: entry.id, kind: entry.kind, title: entry.title(),
+153:             ...description === undefined ? {} : { description },
+154:           }, {
+155:             entryKey: entry.providerId, hookContext: useTabInfo,
+156:             fallback: <EntryBox entry={entry} described={described} shortcut={shortcuts.find(shortcut => shortcut.id === entry.commandId)}
+157:               onPick={(selected) => { open(selected.kind) }} />,
+158:           })}
+159:         </div>
+160:       })}
+161:       {hasEntryActions && (
+162:         <GuideMoreMenu
+163:           label={t('tab.guide.more')}
+164:           entries={entries.filter(entry => entry.kind !== FIXED_GUIDE_KIND)
+165:             .map(entry => ({ id: guideEntryId(entry), label: entry.title(), pinned: !unpinned.includes(guideEntryId(entry)) }))}
+166:           onOpen={(id) => {
+167:             const entry = entries.find(candidate => guideEntryId(candidate) === id)
+168:             if (entry !== undefined) open(entry.kind)
+169:           }}
+170:           onPinnedChange={setPinned}
+171:           renderSlot={renderSlot}
+172:         />
+173:       )}
+
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28
+4: /* The capsules form one centred column at the column's own 14px gap, lifted
+5:    above the body's middle by the spacer below. The guide fills the tab body,
+6:    which clips, and scrolls itself; `safe` centring starts a guide taller than
+7:    the pane at its top so every capsule stays reachable. The block padding
+8:    keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+9: .guide {
+10:   --dsl-guide-entry-radius: var(--dsw-radius-xl);
+11:   display: flex;
+12:   flex: 1 1 auto;
+13:   flex-direction: column;
+14:   gap: 14px;
+15:   align-items: center;
+16:   justify-content: safe center;
+17:   box-sizing: border-box;
+18:   padding: 14px 24px;
+19:   overflow-y: auto;
+20: }
+21: 
+22: /* The lift, as a share of the pane's height (a column flex basis resolves
+23:    against it): the centred column rises 5% of the pane, and a short pane
+24:    gives it up before the column overflows. */
+25: .guide::after {
+26:   content: '';
+27:   flex: 0 1 10%;
+28: }
+
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-84
+41: /* A filled pill, 380px wide by default, its icon and text anchored at the
+42:    left inset; `max-width: 100%` shrinks it inside the column's own 24px
+43:    insets, so a narrow pane still keeps that gutter. The 56px minimum is the
+44:    title-only height; a capsule with a description grows on its vertical
+45:    padding. Long text ellipsizes inside rather than widening it. */
+46: .entry {
+47:   display: flex;
+48:   gap: 14px;
+49:   align-items: center;
+50:   box-sizing: border-box;
+51:   width: 380px;
+52:   max-width: 100%;
+53:   min-height: 56px;
+54:   padding: 14px 20px;
+55:   color: var(--dsw-alias-label-primary);
+56:   font: inherit;
+57:   text-align: left;
+58:   background: var(--dsw-alias-bg-layer-1);
+59:   border: 0.5px solid var(--dsw-alias-border-l3);
+60:   border-radius: var(--dsl-guide-entry-radius);
+61:   cursor: pointer;
+62: }
+63: 
+64: @media (hover: hover) {
+65:   .entry:hover {
+66:     background: var(--dsw-alias-interactive-bg-hover);
+67:   }
+68: }
+69: 
+70: /* A fixed 26px box — the described glyph's size — so an entry's glyph sits
+71:    centred and every capsule's words start at the same left edge while glyph
+72:    sizes differ. */
+73: .entryIcon {
+74:   display: flex;
+75:   flex: none;
+76:   align-items: center;
+77:   justify-content: center;
+78:   width: 26px;
+79:   height: 26px;
+80:   color: var(--dsw-alias-label-secondary);
+81: }
+82: 
+83: /* The capsule's placeholder cube on ink one step quieter than a registered
+84:    glyph's, marking the unclaimed slot. */
+
+--- packages/client/ui-sidebar-files/src/client/definition.tsx:27-39
+27:     id: FILES_ID,
+28:     kind: FILES_KIND,
+29:     priority: 'builtin',
+30:     title: () => t('type.label'),
+31:     guide: [{
+32:       id: 'workspace',
+33:       commandId: 'workspace.files' as ShortcutCommandId,
+34:       order: 10,
+35:       title: () => t('guide.title'),
+36:       description: () => t('guide.description'),
+37:       icon: GuideArtworkFiles,
+38:     }],
+39:   }
+
+--- packages/client/ui-sidebar-terminal/src/client/index.ts:55-75
+55:   ctx.effect(() => ctx.shortcuts.register({
+56:     id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],
+57:     defaults: {
+58:       'desktop:macos': { code: 'Backquote', modifiers: ['control'] },
+59:       'desktop:windows': { code: 'Backquote', modifiers: ['control'] },
+60:       'desktop:linux': { code: 'Backquote', modifiers: ['control'] },
+61:       'web:macos': { code: 'Backquote', modifiers: ['control'] },
+62:       'web:windows': { code: 'Backquote', modifiers: ['control'] },
+63:     },
+64:     regions: ['page', 'editable', 'terminal'], modals: [],
+65:     resolve: ({ target: element }) => {
+66:       const target = ctx.sidebarRight.commandTarget(element)
+67:       if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+68:       return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }
+69:     },
+70:   }), 'ui-sidebar-terminal: shortcut')
+71:   ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-terminal.copy')
+72:   ctx.effect(() => ctx.sidebarRightTabs.register({
+73:     id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
+74:     guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
+75:   }), 'ui-sidebar-terminal.type')
+
+--- packages/client/ui-sidebar-browser/src/client/definition.tsx:14-26
+14: /** Build the Browser type with locale-live copy. */
+15: export function browserDefinition(t: TranslateNS<'sidebarBrowser'>): SidebarRightTabDefinition {
+16:   return {
+17:     id: BROWSER_ID,
+18:     kind: BROWSER_KIND,
+19:     multiple: true,
+20:     priority: 'builtin',
+21:     title: () => t('type.label'),
+22:     guide: [{
+23:       id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+24:       description: () => t('guide.description'), icon: GuideArtworkBrowser,
+25:     }],
+26:   }
+
+--- packages/client/ui-sidebar-files/src/client/index.ts:130-139
+130:   ctx.inject(['shortcuts'], (ctx) => {
+131:     ctx.effect(() => ctx.shortcuts.register({
+132:       id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+133:       defaults: {
+134:         'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+135:         'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+136:         'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+137:         'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+138:         'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+139:       },
+
+--- packages/client/ui-sidebar-files/src/client/locales.ts:82-87
+82: export const en = {
+83:   'shortcut.noSession': 'Select a session first',
+84:   'type.label': 'Files',
+85:   'guide.title': 'Workspace files',
+86:   'guide.description': 'Browse files in this session\'s workspace',
+87:   loading: 'Reading…',
+
+--- packages/client/ui-sidebar-browser/src/client/locales.ts:35-39
+35: export const en = {
+36:   'type.label': 'Browser',
+37:   'guide.title': 'Browser',
+38:   'guide.description': 'Browse web pages',
+39:   'shortcut.noSession': 'Open a session first',
+
+--- packages/client/ui-sidebar-terminal/src/client/locales.ts:33-38
+33: export const en = {
+34:   'shortcut.noSession': 'Select a session first',
+35:   recoveryFailed: 'Terminal recovery failed: {message}', retryRecovery: 'Retry terminal recovery',
+36:   shell: 'Choose shell', shellLoading: 'Loading shells…', shellEmpty: 'No shells available', description: 'Run commands in the Session workspace',
+37:   title: 'Terminal', new: 'New terminal', loading: 'Reading terminal environment…', creating: 'Starting…',
+38:   connecting: 'Connecting…', disconnected: 'Disconnected.', reconnect: 'Reconnect',
+
+--- packages/client/ui-sidebar-right/src/client/locales.ts:91-93
+91:   'tab.guide.title': 'Start',
+92:   'tab.guide.more': 'More tools',
+93:   'tab.unavailable': 'Nothing here can view this kind of content yet.',
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/guide-pins.ts:35-42
+    35	export function createGuidePins(): GuidePins {
+    36	  const store = createSnapshotStore<{ readonly unpinned: readonly string[] }>({ unpinned: NO_CARDS })
+    37	  return {
+    38	    unpinned: { getSnapshot: () => store.getSnapshot().unpinned, subscribe: listener => store.subscribe(listener) },
+    39	    setPinned: (id, pinned) => {
+    40	      const current = store.getSnapshot().unpinned
+    41	      if (id.startsWith(`${FIXED_GUIDE_KIND}:`) || pinned !== current.includes(id)) return
+    42	      store.set({ unpinned: pinned ? current.filter(entry => entry !== id) : [...current, id] })
+
+--- packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx:31-56
+    31	 * Render unpinned sidebar entries or folded Conversation Views, followed by discovery and Creator actions.
+    32	 * @param props - Owner dismissal callback, injected actions, and localized copy.
+    33	 * @returns Menu rows for the region's More menu.
+    34	 */
+    35	export function EntryMenuContent({
+    36	  entries, onOpen, onPinnedChange, region, onDismiss, usePluginNavigation, browsePlugins, createPlugin, t, renderFactorySlot,
+    37	}: EntryMenuContentProps) {
+    38	  const moreEntries = region === 'sidebar' ? entries.filter(entry => !entry.pinned) : region === 'conversation' ? entries : []
+    39	  const browsable = usePluginNavigation(present => present)
+    40	  return <>
+    41	    {moreEntries.map(entry => <div key={entry.id} className={region === 'sidebar' ? css.sidebarEntry : undefined}>
+    42	      <MenuItemButton current={entry.active === true} icon={region === 'sidebar' ? (
+    43	        <span className={css.entryIcon} aria-hidden="true">
+    44	          {renderFactorySlot('sidebar.panel.icon', { id: entry.id, size: 16, active: entry.active === true })}
+    45	        </span>
+    46	      ) : undefined}
+    47	      onSelect={() => { onDismiss(); onOpen(entry.id) }}>
+    48	        <span className={css.entryName}>
+    49	          <span className={css.entryTitle}>{entry.label}</span>
+    50	          {entry.active === true && <IconCheckOutlineRegular size={16} className={css.activeMark} />}
+    51	        </span>
+    52	      </MenuItemButton>
+    53	      {region === 'sidebar' && <span className={css.pinAnchor}>
+    54	        <Tooltip label={t('pinTooltip')} side="bottom" align="end" delayMs={500} portal>
+    55	          <Button size="sm" role="menuitem" className={css.pinButton} aria-label={t('pin', { name: entry.label })}
+    56	            onClick={() => { onDismiss(); onPinnedChange(entry.id, true) }}>

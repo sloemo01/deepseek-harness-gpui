@@ -1,0 +1,113 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/choose-workspace-picker",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 16,
+  "fleet45_overlap": {
+    "new": 2,
+    "residual": 14,
+    "unchanged_pass": 6
+  },
+  "generated_at": "2026-11-29T10:31:00Z",
+  "key_files": [
+    "evidence.md",
+    "pass-fail-matrix.json",
+    "runtime-analysis.json",
+    "runtime-actions.jsonl",
+    "binary-verification.json"
+  ],
+  "lane": "choose-workspace-picker",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_counts": {
+    "fail": 16,
+    "pass": 6
+  },
+  "runtime": {
+    "additional_unscored_anomaly": "In pass3 the chip reads Shared while the visible alpha row appears checked; because the composer occludes upper rows and draft/session representation is ambiguous, this was recorded as an anomaly rather than counted as a defect.",
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "binary_sha256": {
+      "dsh": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+      "dsh-gpui": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+      "manifest_matches": true
+    },
+    "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "launch": {
+      "launched_at": "2026-11-29T10:26:47.223917Z",
+      "pid": 82020,
+      "quit_exit_status": 0,
+      "temp_removed": true
+    },
+    "limitations": [
+      "The first harness attempt failed before interaction because macgui.py lacked 64-bit ctypes signatures; archived harness failure is not a product defect.",
+      "Runtime screenshots corroborate but do not replace exact-source oracle comparison for busy/error/loading/live-update states."
+    ],
+    "lock": {
+      "acquired_at": "2026-11-29T10:26:26.202253Z",
+      "owner_pid": 81741,
+      "path": "/tmp/dsh52-runtime-lock",
+      "released_at": "2026-11-29T10:27:13.817963Z",
+      "stolen": false
+    },
+    "observations": [
+      {
+        "evidence": "01z-initial-center.png",
+        "id": "blank-composer-placeholder-wrong",
+        "result": "sessionless blank hero shows \u201cDescribe what you want to build, / commands, @ files or sessions\u201d, not oracle \u201cChoose a workspace to start\u201d"
+      },
+      {
+        "evidence": "02-chip-hover.png",
+        "id": "hover-fill-absent",
+        "result": "workspace chip remains transparent while hovered; open state separately uses fill"
+      },
+      {
+        "evidence": "03-picker-open-click.png and 03z-picker-open.png",
+        "id": "picker-opens-on-chip",
+        "result": "picker opens after chip click"
+      },
+      {
+        "evidence": "03z-picker-open.png",
+        "id": "popover-occluded-by-composer",
+        "result": "composer card paints over the upper/search portion of the popover; only lower alpha row and Add workspace footer remain visible"
+      },
+      {
+        "evidence": "03z-picker-open.png and 04-after-escape.png",
+        "id": "escape-does-not-close",
+        "result": "identical sha256 0797493a758af363dd03a53e66cc1ca35c7855dfb9eb4839062ba012587e9d71 after Escape"
+      },
+      {
+        "evidence": "03z-picker-open.png and 05-after-outside-click.png",
+        "id": "outside-click-does-not-close",
+        "result": "identical sha256 after neutral outside click at window-relative (0.78,0.79)"
+      },
+      {
+        "evidence": "05z-after-chip-toggle-close.png",
+        "id": "chip-toggle-close-control",
+        "result": "clicking the chip again closes the popover, proving the coordinate/gesture path"
+      },
+      {
+        "evidence": "05z-after-chip-toggle-close.png and 06-after-composer-click.png",
+        "id": "blank-composer-click-does-not-open",
+        "result": "after a verified closed baseline, clicking inside the composer capsule leaves the picker closed; oracle sessionless inert composer opens it"
+      },
+      {
+        "evidence": "07-after-search-sha.png, 08-after-search-enter.png, 09-after-search-escape.png",
+        "id": "search-enter-escape-no-visible-effect",
+        "result": "all three have identical sha256 38fb24f3424fd27b4ccee2b016d4f5eb943e29cd4253a961f7012f905746cb33 after typing sha, Enter, and Escape"
+      }
+    ],
+    "runtime_pass": "pass3-sessionless-completed",
+    "screenshot_window_utc": [
+      "2026-11-29T10:26:58.220136Z",
+      "2026-11-29T10:27:13.463892Z"
+    ],
+    "seeded_sessions": "none; session/create deliberately skipped so the blank New Session posture could be tested",
+    "seeded_workspaces": [
+      "alpha",
+      "beta",
+      "one/Shared",
+      "two/Shared"
+    ]
+  },
+  "status": "fail",
+  "summary": "16 user-visible defects at exact c9ff5b7565c004d124b2c523119c712b01256938; 6 narrower cells pass. 14 fleet45 failures remain residual; live-update and blank-composer workspace-trigger posture failures are new/confirmed. Runtime directly corroborates missing outside-click/Escape close, missing hover fill, composer occlusion, search-key failure, and blank composer capsule failure."
+}

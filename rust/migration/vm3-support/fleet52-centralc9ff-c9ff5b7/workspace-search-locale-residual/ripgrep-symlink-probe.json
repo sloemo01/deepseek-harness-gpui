@@ -1,0 +1,10 @@
+{
+  "probe": "rg --files --sort=path --null --path-separator=/ in directory containing real.txt and symlink link.txt",
+  "output": [
+    "out.txt",
+    "real.txt"
+  ],
+  "real_txt_present": true,
+  "link_txt_present": false,
+  "candidate_behavior_source": "rust/apps/dsh-gpui/src/workspace_files.rs maps FsEntryKind::Symlink to NavigatorEntryKind::File"
+}

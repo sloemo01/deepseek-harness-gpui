@@ -1,0 +1,93 @@
+[
+  {
+    "file": "crops/candidate-hero-composer-crop.png",
+    "source": "screenshots/00-hero-initial-1440x900.png",
+    "crop_xywh": [
+      450,
+      370,
+      815,
+      205
+    ],
+    "sha256": "9f30d811345595b7f776f8ddecf6213175f9f686307bd91da6559a4d1ecfb004",
+    "bytes": 20762,
+    "created_utc": "2026-11-29T10:04:47.119912Z"
+  },
+  {
+    "file": "crops/candidate-model-trigger-crop.png",
+    "source": "screenshots/00-hero-initial-1440x900.png",
+    "crop_xywh": [
+      1025,
+      500,
+      200,
+      55
+    ],
+    "sha256": "44ddd7971b9f1fdd4ab0a59ff0a8bafb9747f9b30879f842e4d9f46a936d78bf",
+    "bytes": 5935,
+    "created_utc": "2026-11-29T10:04:47.159502Z"
+  },
+  {
+    "file": "crops/candidate-workspace-row-crop.png",
+    "source": "screenshots/00-hero-initial-1440x900.png",
+    "crop_xywh": [
+      455,
+      375,
+      395,
+      55
+    ],
+    "sha256": "aa66036320bfe59c62a2120529f4de99be49692f4f95dc3204e4ed6064865267",
+    "bytes": 8023,
+    "created_utc": "2026-11-29T10:04:47.198997Z"
+  },
+  {
+    "file": "crops/candidate-narrow-composer-crop.png",
+    "source": "screenshots/03-active-narrow-composer.png",
+    "crop_xywh": [
+      0,
+      660,
+      640,
+      160
+    ],
+    "sha256": "6b26ad0483dc8e16f45b30b8ab226b86a4ea3dbb8d0703b2e297d8e296c1c194",
+    "bytes": 12623,
+    "created_utc": "2026-11-29T10:04:47.229937Z"
+  },
+  {
+    "file": "crops/oracle-hero-composer-crop.png",
+    "source": "oracle/oracle-hero-composer-4b399c39.png",
+    "crop_xywh": [
+      450,
+      390,
+      815,
+      190
+    ],
+    "sha256": "a620f0bd30fcec75adf743b0cc68a09ba0cc7a84b9d50ba17454c18c21b606b7",
+    "bytes": 25799,
+    "created_utc": "2026-11-29T10:04:47.262464Z"
+  },
+  {
+    "file": "crops/oracle-model-trigger-crop.png",
+    "source": "oracle/oracle-hero-composer-4b399c39.png",
+    "crop_xywh": [
+      965,
+      510,
+      250,
+      50
+    ],
+    "sha256": "ec3f354109172642531ef9814062e26d06729a701744a7f5f7c93e42f4a24f1e",
+    "bytes": 4299,
+    "created_utc": "2026-11-29T10:04:47.292801Z"
+  },
+  {
+    "file": "crops/oracle-workspace-preset-row-crop.png",
+    "source": "oracle/oracle-hero-composer-4b399c39.png",
+    "crop_xywh": [
+      455,
+      400,
+      375,
+      50
+    ],
+    "sha256": "b6fdeb3a4764cedf0cefa76a2a27ed3a0c55116211bb6072d342516462747505",
+    "bytes": 6712,
+    "created_utc": "2026-11-29T10:04:47.322124Z"
+  }
+]

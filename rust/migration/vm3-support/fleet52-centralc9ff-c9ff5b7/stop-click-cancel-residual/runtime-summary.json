@@ -1,0 +1,56 @@
+{
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verified_at": "2026-11-29T10:13:45.870797Z",
+  "noqueue_run": {
+    "backend_ready_at": "2026-11-29T10:13:23.618376Z",
+    "binary_verified_at": "2026-11-29T10:12:55.026358Z",
+    "blue_detection_before_stop": {
+      "circular": [],
+      "components": []
+    },
+    "final_collection_at": "2026-11-29T10:13:42.459420Z",
+    "launch_time": "2026-11-29T10:13:04.934911Z",
+    "lock_acquired_at": "2026-11-29T10:13:04.677015Z",
+    "lock_release_at": "2026-11-29T10:13:42.459814Z",
+    "outcome": "visible streamed numerals 18-40, no stop-fill control, click produced no cancellation evidence",
+    "process_id": 57900,
+    "screenshot_times": {
+      "nq-01-initial.png": "2026-11-29T10:13:26.935883Z",
+      "nq-02-streaming-before-stop.png": "2026-11-29T10:13:31.501689Z",
+      "nq-03-immediately-after-stop-click.png": "2026-11-29T10:13:33.027927Z",
+      "nq-04-after-cancel-settle.png": "2026-11-29T10:13:37.723231Z",
+      "nq-05-after-second-stop-or-inert-click.png": "2026-11-29T10:13:38.463742Z",
+      "nq-06-final-ui-reset.png": "2026-11-29T10:13:40.768112Z"
+    },
+    "stop_click": {
+      "label": "primary-square-stop-fallback",
+      "utc": "2026-11-29T10:13:31.931731Z",
+      "x": 1258,
+      "y": 960
+    },
+    "streaming_screenshot_time": "2026-11-29T10:13:31.501689Z",
+    "turn1_start_event_time": "2026-11-29T10:13:27.618000Z"
+  },
+  "queue_runs": {
+    "latest_mock_configured_attempt": {
+      "backend_ready_at": "2026-11-29T10:14:48.242464Z",
+      "binary_verified_at": "2026-11-29T10:13:45.870797Z",
+      "launch_time": "2026-11-29T10:14:32.106628Z",
+      "outcome": "visible streamed numerals and no stop control; second-prompt typing/admission did not occur in this harness attempt, so queue-preservation runtime judgment uses the earlier successful admission plus static backend proof",
+      "stop_click_utc": "2026-11-29T10:14:57.545228Z",
+      "streaming_screenshot_time": "2026-11-29T10:14:55.724777Z",
+      "turn1_start_event_time": "2026-11-29T10:14:52.357000Z"
+    },
+    "mock_fixture_note": "mock-server.log contains only server-start lines; session request/header shows nvidia-nim, so mock configuration was inert at c9ff and no claim relies on it",
+    "nim_run1_queue_admission_negative_control": {
+      "backend_ready_at": "2026-11-29T10:09:49.666140Z",
+      "launch_time": "2026-11-29T10:09:28.988813Z",
+      "outcome": "queued prompt inserted during unfinished turn1; no stop control/cancellation/queue consumption; insufficient streaming visual evidence, retained as negative control",
+      "queue_insert_seq": 7,
+      "queued_insert_event_time": "2026-11-29T10:09:55.903000Z",
+      "stop_click_utc": "2026-11-29T10:09:56.671344Z",
+      "turn1_start_event_time": "2026-11-29T10:09:54.979000Z"
+    }
+  },
+  "serialization": "valid runs used mkdir lock /tmp/dsh52-runtime-lock, wrote owner/pid, killed their process trees, released the lock, and removed lane temp dirs; one earlier lock-owner race is documented and not used as product evidence"
+}

@@ -1,0 +1,7 @@
+Exact validation commands (run from the artifact directory):
+
+python3 collect-static.py
+python3 run-runtime-noqueue.py
+python3 run-runtime.py
+
+The two runtime scripts verified /Users/devin/dsh-fleet52-runtime/build-manifest.json and binary sha256/size before launch, atomically acquired /tmp/dsh52-runtime-lock, copied settings/patch into a lane-local isolated home, launched a lane-local mock helper on 127.0.0.1:49352, launched /tmp/dshcentralrel-target/release/dsh-gpui, drove the exact GUI with macgui.py/find-window.swift, collected screenshots/session events, killed their process trees, and released the lock. Run evidence shows the mock helper was inert because c9ff5b75 routed requests through nvidia-nim; no conclusion relies on the mock.

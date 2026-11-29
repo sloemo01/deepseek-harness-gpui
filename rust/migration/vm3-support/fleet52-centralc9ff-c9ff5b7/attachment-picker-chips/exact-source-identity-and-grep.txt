@@ -1,0 +1,42 @@
+# exact-candidate relevant file identity
+rust/apps/dsh-gpui/src/main.rs candidate_blob=ce7f4304788b92e42ad23317d8f9a3a52360ff9d fleet51_blob=ce7f4304788b92e42ad23317d8f9a3a52360ff9d identical=yes
+rust/crates/client/ui-attachment/src/units/u146a/view.rs candidate_blob=8b04ab44b44a5c838bb02fdd8bd04e6603f4426a fleet51_blob=8b04ab44b44a5c838bb02fdd8bd04e6603f4426a identical=yes
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs candidate_blob=a3e09020d2877d028e9ae078e1d9ee4ad473c92f fleet51_blob=a3e09020d2877d028e9ae078e1d9ee4ad473c92f identical=yes
+
+# mechanical diffstat fleet51..candidate
+
+# grep exact candidate
+== intake_composer_paths
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13213:    fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19760:                                        this.intake_composer_paths(&paths, cx);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20295:                                        this.intake_composer_paths(&paths, cx);
+== upload_composer_path
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1509:async fn upload_composer_path(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13365:                upload_composer_path(backend, session_id, path, name, media, progress).await;
+== prompt_for_path
+== rfd
+== composer-attachment/progress
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:7327:            "composer-attachment/progress" => {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13359:                    method: "composer-attachment/progress",
+== on_retire
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1762:            on_retire: None,
+== prompt_denied
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19076:            prompt_denied: false,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:71:    pub prompt_denied: bool,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:240:            facts.prompt_denied
+== file_intake_available
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19079:            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:77:    pub file_intake_available: bool,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:243:            && facts.file_intake_available
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1430:        f.file_intake_available = true;
+== projection.refusal
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13167:                    projection.refusal = None;
+== composer_uploads_pending
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13437:    fn composer_uploads_pending(&self) -> bool {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13563:        if self.composer_uploads_pending() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:18848:        let composer_uploads_pending = self.composer_uploads_pending();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19080:            uploads_pending: composer_uploads_pending,
+== begin_text_submission
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1745:    fn begin_text_submission(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13607:            runtime.begin_text_submission(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:22577:            .begin_text_submission(

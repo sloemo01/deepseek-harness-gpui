@@ -1,0 +1,12 @@
+rust:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2015-2025
+  2015	            cx,
+  2016	        ),
+  2017	        Row::Command {
+  2018	            title,
+  2019	            summary,
+  2020	            state,
+  2021	            body,
+  2022	            ..
+  2023	        } => render_command_status_row(title, summary, state, body.as_deref(), cx),
+  2024	        Row::Compaction { .. } => render_compaction_row(row, None, cx),
+  2025	        Row::SystemPrompt { text, update, .. } => {

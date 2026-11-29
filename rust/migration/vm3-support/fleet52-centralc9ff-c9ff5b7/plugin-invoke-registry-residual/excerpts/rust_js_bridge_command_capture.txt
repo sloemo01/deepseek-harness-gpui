@@ -1,0 +1,39 @@
+rust:rust/crates/cordis/src/js_bridge/mod.rs:444-481
+   444	/// One human-command registration captured from a JS plugin's
+   445	/// `ctx.commands.register` call.
+   446	///
+   447	/// The handler closure stays live inside the bridge backend under
+   448	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+   449	/// projection the oracle registry validates before committing the registration.
+   450	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   451	#[serde(rename_all = "camelCase")]
+   452	pub struct JsCommandCapture {
+   453	    pub callback_id: String,
+   454	    #[serde(default)]
+   455	    pub routing_key: Option<u64>,
+   456	    #[serde(default)]
+   457	    pub definition_id: Option<String>,
+   458	    pub name: String,
+   459	    pub description: String,
+   460	    #[serde(default)]
+   461	    pub input: Option<Value>,
+   462	    #[serde(default)]
+   463	    pub record_input: Option<bool>,
+   464	}
+   465	
+   466	/// Serializable invocation facts passed to one captured command handler.
+   467	///
+   468	/// The oracle invocation carries the exact live Agent, its admitted attachment
+   469	/// blocks, and an AbortSignal. Live session authority remains native; the
+   470	/// worker receives the identity/header projection plugins read, while the
+   471	/// signal crosses as the invocation correlation id used by `abort_invocation`.
+   472	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+   473	#[serde(rename_all = "camelCase")]
+   474	pub struct JsCommandInvocationFacts {
+   475	    pub command_id: String,
+   476	    pub raw_input: String,
+   477	    #[serde(default)]
+   478	    pub attachments: Value,
+   479	    #[serde(default)]
+   480	    pub agent: Value,
+   481	}

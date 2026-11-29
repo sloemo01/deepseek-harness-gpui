@@ -1,0 +1,9 @@
+{
+  "lane": "workspace-ownership-race",
+  "status": "fail",
+  "summary": "Exact c9ff5b75 revalidation found 5 residual ownership/projection defects: production create/rename bypass the oracle Agent command plane, rename returns session/unavailable instead of session/writer-held, write-handle rollback and blankness recheck remain unsafe, and cold/live projection token aliasing was dynamically reproduced. Duplicate prevention, foreign-write rejection, and SIGKILL/relaunch blank-session recovery passed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race",
+  "defect_count": 5,
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00"
+}

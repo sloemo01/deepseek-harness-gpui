@@ -1,0 +1,534 @@
+  5165	            window,
+  5166	            |this, _input, event, window, cx| match event {
+  5167	                InputBarEvent::DraftChanged(_) => {
+  5168	                    this.command_menu_highlight = 0;
+  5169	                    cx.notify();
+  5170	                }
+  5171	                InputBarEvent::Submit { draft, mode, .. } => {
+  5172	                    let trimmed = draft.trim();
+  5173	                    let command = trimmed
+  5174	                        .strip_prefix('/')
+  5175	                        .and_then(|line| line.split_whitespace().next())
+  5176	                        .and_then(|name| {
+  5177	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  5178	                            this.command_catalog
+  5179	                                .get(session_id.as_str())
+  5180	                                .and_then(|commands| {
+  5181	                                    commands.iter().find(|command| {
+  5182	                                        command.name == name
+  5183	                                            || (matches!(
+  5184	                                                command.name.as_str(),
+  5185	                                                "goal"
+  5186	                                                    | "plan"
+  5187	                                                    | "feedback"
+  5188	                                                    | "compact"
+  5189	                                                    | "permission"
+  5190	                                                    | "export"
+  5191	                                            ) && cx
+  5192	                                                .t("command", &format!("token.{}", command.name))
+  5193	                                                == name)
+  5194	                                    })
+  5195	                                })
+  5196	                                .cloned()
+  5197	                        });
+  5198	                    if let Some(command) = command {
+  5199	                        let canonical = format!("/{}", command.name);
+  5200	                        let bare = trimmed == canonical
+  5201	                            || (matches!(
+  5202	                                command.name.as_str(),
+  5203	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+  5204	                            ) && trimmed
+  5205	                                == format!(
+  5206	                                    "/{}",
+  5207	                                    cx.t("command", &format!("token.{}", command.name))
+  5208	                                ));
+  5209	                        if bare || command.input.is_some() {
+  5210	                            let separator = trimmed.find(char::is_whitespace);
+  5211	                            let args = separator
+  5212	                                .map(|index| trimmed[index..].trim_start())
+  5213	                                .unwrap_or("");
+  5214	                            let line = if args.is_empty() {
+  5215	                                canonical
+  5216	                            } else {
+  5217	                                format!("{canonical} {args}")
+  5218	                            };
+  5219	                            this.execute_command_line(line, true, cx);
+  5220	                            return;
+  5221	                        }
+  5222	                    }
+  5223	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5224	                }
+  5225	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5226	                InputBarEvent::UploadsHeld(text) => {
+  5227	                    let text = text.to_string();
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+ 12198	    }
+ 12199	
+ 12200	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 12201	        let (client, session_id) = {
+ 12202	            let runtime = self.runtime.read(cx);
+ 12203	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12204	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12205	                _ => return,
+ 12206	            }
+ 12207	        };
+ 12208	        let key = session_id.as_str().to_owned();
+ 12209	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 12210	            return;
+ 12211	        }
+ 12212	        self.command_catalog_loading.insert(key.clone());
+ 12213	        cx.spawn(async move |this, cx| {
+ 12214	            let result = client
+ 12215	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 12216	                    "commands/list",
+ 12217	                    json!({ "agentId": session_id }),
+ 12218	                )
+ 12219	                .await;
+ 12220	            let _ = this.update(cx, |this, cx| {
+ 12221	                this.command_catalog_loading.remove(&key);
+ 12222	                match result {
+ 12223	                    Ok(commands) => {
+ 12224	                        this.command_catalog.insert(key, commands);
+ 12225	                    }
+ 12226	                    Err(error) => {
+ 12227	                        this.command_catalog.insert(key, Vec::new());
+ 12228	                        this.runtime.update(cx, |runtime, cx| {
+ 12229	                            runtime.error = Some(error.to_string());
+ 12230	                            cx.notify();
+ 12231	                        });
+ 12232	                    }
+ 12233	                }
+ 12234	                cx.notify();
+ 12235	            });
+ 12236	        })
+ 12237	        .detach();
+ 12238	    }
+ 12239	
+ 12240	    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+ 12241	        let (client, session_id) = {
+ 12242	            let runtime = self.runtime.read(cx);
+ 12243	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12244	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12245	                _ => return,
+ 12246	            }
+ 12247	        };
+ 12248	        let key = session_id.as_str().to_owned();
+ 12249	        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+ 12250	            return;
+ 12251	        }
+ 12252	        self.skill_catalog_loading.insert(key.clone());
+ 12253	        cx.spawn(async move |this, cx| {
+ 12254	            let result = client
+ 12255	                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+ 12256	                .await;
+ 12257	            let _ = this.update(cx, |this, cx| {
+ 12258	                this.skill_catalog_loading.remove(&key);
+ 12259	                this.skill_catalog.insert(
+ 12260	                    key,
+ 12261	                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+ 12262	                );
+ 12263	                cx.notify();
+ 12264	            });
+ 12265	        })
+ 12266	        .detach();
+ 12267	    }
+ 12268	
+ 12269	    fn replace_composer_span(
+ 12270	        &mut self,
+ 12271	        start: usize,
+ 12272	        end: usize,
+ 12273	        replacement: &str,
+ 12274	        cx: &mut Context<Self>,
+ 12275	    ) {
+ 12276	        let mut draft = self.composer_draft_text(cx);
+ 12277	        if start > end
+ 12278	            || end > draft.len()
+ 12279	            || !draft.is_char_boundary(start)
+ 12280	            || !draft.is_char_boundary(end)
+ 12281	        {
+ 12282	            return;
+ 12283	        }
+ 12284	        draft.replace_range(start..end, replacement);
+ 12285	        let caret = start + replacement.len();
+ 12286	        self.composer.update(cx, |bar, cx| {
+ 12287	            bar.editor().update(cx, |input, cx| {
+ 12288	                let mut next = Draft::new(&draft);
+ 12289	                next.select_to(caret, false);
+ 12290	                input.set_draft(next, cx);
+ 12291	            });
+ 12292	        });
+ 12293	    }
+ 12294	
+ 12295	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+ 12296	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 12297	            return;
+ 12298	        };
+ 12299	        if clear_draft {
+ 12300	            self.composer.update(cx, |bar, cx| {
+ 12301	                bar.editor().update(cx, |input, cx| {
+ 12302	                    input.set_draft(Draft::new(""), cx);
+ 12303	                });
+ 12304	            });
+ 12305	        }
+ 12306	        let runtime_entity = self.runtime.clone();
+ 12307	        cx.spawn(async move |_, cx| {
+ 12308	            if let Err(error) = session.command(line).await {
+ 12309	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 12310	                    runtime.error = Some(error.to_string());
+ 12311	                    cx.notify();
+ 12312	                });
+ 12313	            }
+ 12314	        })
+ 12315	        .detach();
+ 12316	    }
+ 12317	
+ 12318	    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+ 12319	        let reference_menu = self.reference_menu.borrow().clone();
+ 12320	        if let Some(menu) = reference_menu {
+ 12321	            match key {
+ 12322	                "escape" => {
+ 12323	                    self.reference_menu_dismissed =
+ 12324	                        Some((menu.hit.span.start, menu.hit.query.clone()));
+ 12325	                    self.reference_menu.replace(None);
+ 12340	                }
+ 12341	                "enter" | "tab" => {
+ 12342	                    let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+ 12343	                    let row = menu.rows[index].clone();
+ 12344	                    self.pick_reference_candidate(
+ 12345	                        row.clone(),
+ 12346	                        menu.hit.clone(),
+ 12347	                        key == "tab" && row.drill,
+ 12348	                        cx,
+ 12349	                    );
+ 12350	                }
+ 12351	                _ => {}
+ 12352	            }
+ 12353	            return;
+ 12354	        }
+ 12355	        let candidates = self.command_menu_candidates.borrow().clone();
+ 12356	        if candidates.is_empty() {
+ 12357	            return;
+ 12358	        }
+ 12359	        match key {
+ 12360	            "up" | "down" | "home" | "end" => {
+ 12361	                let len = candidates.len();
+ 12362	                let current = self.command_menu_highlight.min(len - 1);
+ 12363	                self.command_menu_highlight = match key {
+ 12364	                    "home" => 0,
+ 12365	                    "end" => len - 1,
+ 12366	                    "up" => (current + len - 1) % len,
+ 12367	                    _ => (current + 1) % len,
+ 12368	                };
+ 12369	                cx.notify();
+ 12370	            }
+ 12371	            "enter" | "tab" => {
+ 12372	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12373	                let (command, hit) = candidates[index].clone();
+ 12374	                self.pick_command_candidate(command, hit, cx);
+ 12375	                self.command_menu_highlight = 0;
+ 12376	            }
+ 12377	            "escape" => {
+ 12378	                let index = self.command_menu_highlight.min(candidates.len() - 1);
+ 12379	                let hit = candidates[index].1.clone();
+ 12380	                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+ 12950	                    )
+ 12951	                } else {
+ 12952	                    None
+ 12953	                };
+ 12954	                (command, label, description, section)
+ 12955	            })
+ 12956	            .collect();
+ 12957	        if !hit.query.is_empty() {
+ 12958	            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+ 12959	                rows,
+ 12960	                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+ 12961	                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+ 12962	                    substring: Vec::new(),
+ 12963	                },
+ 12964	            );
+ 12965	            rows = index.search(&hit.query).into_iter().cloned().collect();
+ 12966	        }
+ 12967	        rows.sort_by_key(|(command, _, _, _)| {
+ 12968	            if hit.query.is_empty() {
+ 12969	                match command.name.as_str() {
+ 12970	                    "file" => 0,
+ 12971	                    "goal" => 1,
+ 12972	                    "plan" => 2,
+ 12973	                    "feedback" => 3,
+ 12974	                    "compact" => 10,
+ 12975	                    "permission" => 11,
+ 12976	                    "model" => 12,
+ 12977	                    "export" => 13,
+ 12978	                    _ => 20,
+ 12979	                }
+ 12980	            } else {
+ 12981	                0
+ 12982	            }
+ 12983	        });
+ 12984	        *self.command_menu_candidates.borrow_mut() = rows
+ 12985	            .iter()
+ 12986	            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+ 12987	            .collect();
+ 12988	        if self.command_menu_highlight >= rows.len() {
+ 12989	            // Rendering is immutable here; the next key/render normalizes this
+ 12990	            // value. Keeping the stored index monotonic mirrors the oracle's
+ 12991	            // clamped active row without mutating during layout.
+ 12992	        }
+ 12993	        let mut list = div()
+ 12994	            .flex()
+ 12995	            .flex_col()
+ 13655	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+ 13656	                }
+ 13657	                ComposerAdmission::TransportDropped => {
+ 13658	                    failure = Some("Host prompt admission ended without a result".to_owned());
+ 13659	                }
+ 13660	                ComposerAdmission::Accepted => {}
+ 13661	            }
+ 13662	            if !admitted && failure.is_none() {
+ 13663	                failure = Some("Host prompt admission was not accepted".to_owned());
+ 13664	            }
+ 13665	            if let Some(message) = failure {
+ 13666	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13667	                    if runtime.owns_session_generation(generation) {
+ 13668	                        runtime.error = Some(message);
+ 13669	                        cx.notify();
+ 13670	                    }
+ 13671	                });
+ 13672	            }
+ 13673	            let _ = this.update(cx, |this, cx| {
+ 13674	                this.composer_submitting = false;
+ 13675	                this.composer_submit_gate.set(true);
+ 13676	                if admitted && this.composer_draft_text(cx) == draft_text {
+ 13677	                    this.clear_ready_composer_attachments(cx);
+ 13678	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+ 13679	                    composer.update(cx, |bar, cx| {
+ 13680	                        bar.editor().update(cx, |input, cx| {
+ 13681	                            input.set_draft(Draft::new(""), cx);
+ 13682	                        });
+ 13683	                    });
+ 13684	                }
+ 13685	                cx.notify();
+ 13686	            });
+ 13687	        })
+ 13688	        .detach();
+ 13689	    }
+ 13690	
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+ 13706	
+ 13707	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13708	        // Exact retry is owned by the input object model's empty submission path.
+ 13709	        // Until that shell is installed the native bar does not advertise retry
+ 13710	        // (`retry_available` remains false), so this event is unreachable.
+ 13711	    }
+ 13712	
+ 13713	    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+ 13714	        let draft = self.composer_draft_text(cx);
+ 13715	        if detect_trigger(
+ 13716	            &draft,
+ 13717	            draft.len(),
+ 13718	            TriggerGuard {
+ 13719	                tier: GuardTier::Plain,
+ 13720	            },
+ 13721	        )
+ 13722	        .is_some()
+ 13723	        {
+ 13724	            cx.notify();
+ 13725	            return;
+ 13726	        }
+ 13727	        let mut next = draft;
+ 13728	        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+ 13729	            next.push(' ');
+ 13730	        }
+ 18845	        self.reconcile_composer_attachment_session(cx);
+ 18846	        self.sync_goal_surface(column, cx);
+ 18847	        let composer_attachment_count = self.composer_attachments.len();
+ 18848	        let composer_uploads_pending = self.composer_uploads_pending();
+ 18849	        let draft = self.composer_draft_text(cx);
+ 18850	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+ 18851	        let trigger_hit = detect_trigger(
+ 18852	            &draft,
+ 18853	            caret,
+ 18854	            TriggerGuard {
+ 18855	                tier: GuardTier::Plain,
+ 18856	            },
+ 18857	        );
+ 18858	        if let Some(hit) = &trigger_hit {
+ 18859	            self.ensure_reference_menu(hit, cx);
+ 18860	        } else {
+ 18861	            self.reference_menu.replace(None);
+ 18862	            self.reference_menu_highlight = 0;
+ 18863	            self.reference_menu_dismissed = None;
+ 18864	            self.reference_menu_drilled = None;
+ 18865	            self.command_menu_dismissed = None;
+ 18866	        }
+ 18867	        let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+ 18868	            hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+ 18869	        }) && self.reference_menu.borrow().is_some();
+ 18870	        let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+ 18871	            self.command_menu_dismissed
+ 18872	                .as_ref()
+ 18873	                .is_some_and(|(start, query)| {
+ 18874	                    *start == hit.span.start && hit.query.starts_with(query)
+ 18875	                })
+ 18876	        });
+ 18877	        let slash_trigger_open = !command_menu_dismissed
+ 18878	            && trigger_hit.as_ref().is_some_and(|hit| {
+ 18879	                hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 18880	            })
+ 18881	            && self
+ 18882	                .runtime
+ 18883	                .read(cx)
+ 18884	                .active_session_id
+ 18885	                .as_ref()
+ 18886	                .is_some_and(|session_id| {
+ 18887	                    let key = session_id.as_str();
+ 18888	                    self.command_catalog_loading.contains(key)
+ 18889	                        || self.skill_catalog_loading.contains(key)
+ 18890	                        || self
+ 18891	                            .command_catalog
+ 18892	                            .get(key)
+ 18893	                            .is_some_and(|commands| !commands.is_empty())
+ 18894	                        || self
+ 18895	                            .skill_catalog
+ 18896	                            .get(key)
+ 18897	                            .is_some_and(|skills| !skills.is_empty())
+ 18898	                });
+ 18899	        let (
+ 18900	            projections,
+ 18901	            session_present,
+ 18902	            running,
+ 18903	            subagent,
+ 18904	            removed,
+ 18905	            open_state,
+ 19000	            .map(Into::into)
+ 19001	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 19002	        let activity = (!hero && session_present)
+ 19003	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 19004	            .flatten();
+ 19005	        let usage = (!hero && session_present)
+ 19006	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 19007	            .flatten();
+ 19008	        let placeholder_key = match self.composer_placeholder_mode {
+ 19009	            ComposerPlaceholderMode::Hero => "placeholder.hero",
+ 19010	            ComposerPlaceholderMode::Session => "placeholder.default",
+ 19011	        };
+ 19012	        let command_claim = if draft.starts_with('/') {
+ 19013	            self.runtime
+ 19014	                .read(cx)
+ 19015	                .active_session_id
+ 19016	                .as_ref()
+ 19017	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+ 19018	                .and_then(|commands| {
+ 19019	                    commands.iter().find_map(|command| {
+ 19020	                        let input = command.input.as_ref()?;
+ 19021	                        let shown = if matches!(
+ 19022	                            command.name.as_str(),
+ 19023	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 19024	                        ) {
+ 19025	                            cx.t("command", &format!("token.{}", command.name))
+ 19026	                                .to_string()
+ 19027	                        } else {
+ 19028	                            command.name.clone()
+ 19029	                        };
+ 19030	                        let token = format!("/{shown} ");
+ 19031	                        draft.starts_with(&token).then(|| CommandClaim {
+ 19032	                            name: command.name.clone(),
+ 19033	                            token,
+ 19034	                            hint: Some(input.hint.clone()),
+ 19035	                            attachments: input.attachments.then_some(true),
+ 19036	                        })
+ 19037	                    })
+ 19038	                })
+ 19039	        } else {
+ 19040	            None
+ 19041	        };
+ 19042	        let facts = InputBarFacts {
+ 19043	            live_input: session_present,
+ 19044	            live_keyboard: session_present,
+ 19045	            live_actions: session_present,
+ 19046	            draft: draft.clone(),
+ 19047	            draft_rev: 0,
+ 19048	            attachment_count: composer_attachment_count,
+ 19049	            queue_len,
+ 19050	            phase: if self.composer_submitting {
+ 19051	                InputPhase::Sending
+ 19052	            } else if command_claim.is_some() {
+ 19053	                InputPhase::Claimed
+ 19054	            } else {
+ 19055	                InputPhase::Plain
+ 19056	            },
+ 19057	            claim: command_claim,
+ 19058	            inert: !session_present,
+ 19059	            blocked: false,
+ 19060	            removed,
+ 19061	            running,
+ 19062	            retryable_failure,
+ 19063	            retry_available: false,
+ 19064	            pending_human_input,
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+ 19092	        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+ 19093	            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+ 19094	        let permission_current = self.permission_session_current(cx);
+ 19095	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 19096	        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+ 19097	        let permission_seat = self.permission_session_picker.clone();
+ 19098	        let model_seat = self.model_picker.clone();
+ 19099	        let attachment_seat = self.composer_attachment_view.clone();
+ 19100	        let command_menu = if reference_trigger_open {
+ 19101	            self.reference_menu
+ 19102	                .borrow()
+ 19103	                .clone()
+ 19104	                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+ 19105	        } else if !command_menu_dismissed {
+ 19106	            trigger_hit
+ 19107	                .filter(|hit| {
+ 19108	                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+ 19109	                })
+ 19110	                .and_then(|hit| {
+ 19111	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 19112	                    let key = session_id.as_str();
+ 19113	                    let loading = self.command_catalog_loading.contains(key)
+ 19114	                        || self.skill_catalog_loading.contains(key);
+ 19115	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();

@@ -1,0 +1,32 @@
+   614	    async fn apply(&self, ctx: &Context) -> Result<()> {
+   615	        let connection =
+   616	            dsh_client_connection::HostConnectionService::new(self.config.trusted_hosts.clone());
+   617	        ctx.provide("connection", connection.clone())?;
+   618	        ctx.provide("connection.authentication", connection.authentication())?;
+   619	        if let Some(webserver) = ctx.get::<dsh_host_webserver::units::u007c::WebServer>("webServer")
+   620	        {
+   621	            let guard = connection.install_webserver_admission(&webserver);
+   622	            ctx.effect(move || async move {
+   623	                guard.dispose();
+   624	            })?;
+   625	        }
+  1087	struct CommandsPlugin {
+  1088	    runtime: Arc<CommandRuntime>,
+  1089	}
+  1090	
+  1091	#[async_trait]
+  1092	impl Plugin for CommandsPlugin {
+  1093	    fn name(&self) -> &'static str {
+  1094	        "commands"
+  1095	    }
+  1096	
+  1097	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  1098	        ctx.provide("commands", self.runtime.clone())?;
+  1099	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+  1100	            CommandRuntimeMirror::new(self.runtime.clone());
+  1101	        ctx.provide(
+  1102	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+  1103	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+  1104	        )?;
+  1105	        Ok(())
+  1106	    }

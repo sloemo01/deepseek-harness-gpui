@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-11-29T10:30:04.599761Z",
+  "round": "seeded",
+  "selection": {
+    "exists": false,
+    "path": "/tmp/dsh52-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+  },
+  "sessions": [
+    {
+      "contains_probe": true,
+      "event_lines": 12,
+      "session_id": "session-c5f89c6b-2dcb-41ce-91a6-5247e25b2319",
+      "sha256": "52f0934c9adb252143b6fe2058faedbc6871a99b83eed64e43e070aac2551945",
+      "size": 1390
+    }
+  ]
+}

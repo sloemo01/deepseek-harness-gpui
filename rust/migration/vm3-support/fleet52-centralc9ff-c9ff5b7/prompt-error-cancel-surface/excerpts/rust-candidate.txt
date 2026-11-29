@@ -1,0 +1,609 @@
+### rust/crates/api/session-controller/src/units/u003/session.rs 100-145
+   100	    pub attachments: Vec<PendingSubmissionAttachment>,
+   101	}
+   102	
+   103	#[derive(Clone, Debug, PartialEq)]
+   104	pub enum PendingSubmissionRetirement {
+   105	    Observed {
+   106	        attachments: Vec<ObservedAttachmentRef>,
+   107	    },
+   108	    Failed,
+   109	}
+   110	
+   111	#[derive(Clone, Debug, PartialEq)]
+   112	pub struct PromptError {
+   113	    pub op: PromptOperation,
+   114	    pub error: RemoteFailure,
+   115	}
+   116	
+   117	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   118	pub enum PromptOperation {
+   119	    Send,
+   120	    Stop,
+   121	}
+   122	
+   123	/// Immutable Session lifecycle and control snapshot.
+   124	#[derive(Clone, Debug, PartialEq)]
+   125	pub struct SessionSnapshot {
+   126	    pub session_id: SessionId,
+   127	    pub pending_submissions: Vec<PendingSubmission>,
+   128	    pub running: bool,
+   129	    pub subagent: Option<SubagentAddress>,
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+   141	    pub awaiting_first_turn: bool,
+   142	}
+   143	
+   144	pub type AcceptCallback = Arc<dyn Fn() + Send + Sync + 'static>;
+   145	pub type RetireCallback = Arc<dyn Fn(PendingSubmissionRetirement) + Send + Sync + 'static>;
+### session.rs 380-410
+   380	                {
+   381	                    SubagentAddress { mode, ..address }
+   382	                } else {
+   383	                    address
+   384	                }
+   385	            } else {
+   386	                address
+   387	            }
+   388	        });
+   389	        SessionSnapshot {
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+   407	    }
+   408	
+   409	    /// Register one local submission echo before serializing its prompt.
+   410	    pub fn begin_submission(self: &Arc<Self>, input: BeginSubmissionInput) -> SubmissionHandle {
+### session.rs 600-640
+   600	            .update_queue(SessionUpdateQueueRequest {
+   601	                session_id: self.session_id.clone(),
+   602	                item_id,
+   603	                action,
+   604	            })
+   605	            .await
+   606	    }
+   607	
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+   634	
+   635	    /// Rename and settle the title projection under higher-seq-wins.
+   636	    pub async fn rename(&self, title: impl Into<String>) -> RemoteResult<SessionRenameValue> {
+   637	        let value = self
+   638	            .remote
+   639	            .session
+   640	            .rename(SessionRenameRequest {
+### rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs 1-135
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+     9	use crate::units::u117a::l10n;
+    10	
+    11	/// Operation whose failure the Session retained.
+    12	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    13	pub enum PromptOperation {
+    14	    Send,
+    15	    Stop,
+    16	}
+    17	
+    18	/// Neutral shape of the wire failure facts consumed by the composer.
+    19	#[derive(Clone, Debug, PartialEq, Eq)]
+    20	pub struct PromptErrorSurface {
+    21	    pub operation: PromptOperation,
+    22	    pub code: String,
+    23	    pub message: String,
+    24	    /// `details.reason` for session/subagent attachment-invalid failures.
+    25	    pub attachment_reason: Option<String>,
+    26	}
+    27	
+    28	impl PromptErrorSurface {
+    29	    pub fn send(
+    30	        code: impl Into<String>,
+    31	        message: impl Into<String>,
+    32	        attachment_reason: Option<String>,
+    33	    ) -> Self {
+    34	        Self {
+    35	            operation: PromptOperation::Send,
+    36	            code: code.into(),
+    37	            message: message.into(),
+    38	            attachment_reason,
+    39	        }
+    40	    }
+    41	
+    42	    pub fn stop(code: impl Into<String>, message: impl Into<String>) -> Self {
+    43	        Self {
+    44	            operation: PromptOperation::Stop,
+    45	            code: code.into(),
+    46	            message: message.into(),
+    47	            attachment_reason: None,
+    48	        }
+    49	    }
+    50	}
+    51	
+    52	/// Exact InputBar promptError toast text. Operation identity deliberately
+    53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    54	/// for the caller.
+    55	pub fn prompt_error_text(
+    56	    language: &str,
+    57	    error: &PromptErrorSurface,
+    58	    limits: Option<ImageAttachmentLimits>,
+    59	) -> String {
+    60	    if error.code == "session/writer-held" {
+    61	        return l10n::t(language, "error.sessionInUse", &[]);
+    62	    }
+    63	    if matches!(
+    64	        error.code.as_str(),
+    65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    66	    ) {
+    67	        return attachment_error_text(
+    68	            language,
+    69	            error.attachment_reason.as_deref().unwrap_or(""),
+    70	            limits,
+    71	        );
+    72	    }
+    73	    format!("{} ({})", error.message, error.code)
+    74	}
+    75	
+    76	#[cfg(test)]
+    77	mod tests {
+    78	    use super::*;
+    79	
+    80	    #[test]
+    81	    fn writer_held_uses_recovery_copy() {
+    82	        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+    83	        assert_eq!(
+    84	            prompt_error_text("en", &error, None),
+    85	            "This session is already in use, possibly by another running DSH instance (such as dsh web or the desktop app). Quit other running DSH instances and try again."
+    86	        );
+    87	    }
+    88	
+    89	    #[test]
+    90	    fn attachment_refusal_uses_product_reason_copy() {
+    91	        let error = PromptErrorSurface::send(
+    92	            "session/attachment-invalid",
+    93	            "bad attachment",
+    94	            Some("MODEL_DOES_NOT_SUPPORT_IMAGES".into()),
+    95	        );
+    96	        assert_eq!(
+    97	            prompt_error_text("en", &error, None),
+    98	            "The current model does not support images; switch to a model that does"
+    99	        );
+   100	    }
+   101	
+   102	    #[test]
+   103	    fn ordinary_failures_keep_message_and_code() {
+   104	        let error = PromptErrorSurface::send("session/internal", "boom", None);
+   105	        assert_eq!(
+   106	            prompt_error_text("en", &error, None),
+   107	            "boom (session/internal)"
+   108	        );
+   109	        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+   110	        assert_eq!(
+   111	            prompt_error_text("en", &stop, None),
+   112	            "nothing running (session/not-running)"
+   113	        );
+   114	    }
+   115	}
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs 70-100
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    76	    /// not enough to accept files.
+    77	    pub file_intake_available: bool,
+    78	    pub uploads_pending: bool,
+    79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    80	    pub uploads_held_text: SharedString,
+    81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    82	    pub toast: Option<(SharedString, u64)>,
+    83	    pub owner_placeholder: Option<SharedString>,
+    84	    pub session_present: bool,
+    85	    pub column_width: f32,
+    86	    pub user_width: Option<f32>,
+    87	    pub activity_expanded: bool,
+    88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    92	}
+    93	
+    94	/// Notice level of the input machine.
+    95	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    96	pub enum NoticeKind {
+    97	    Info,
+    98	    Error,
+    99	}
+   100	
+### input_bar.rs 850-910
+   850	
+   851	        let mut input = div()
+   852	            .w_full()
+   853	            .min_h(px(if hero {
+   854	                composer_metrics::INPUT_MIN_HERO
+   855	            } else {
+   856	                composer_metrics::INPUT_MIN_DOCKED
+   857	            }))
+   858	            .pt(px(4.0))
+   859	            .pr(px(8.0))
+   860	            .pl(px(14.0))
+   861	            .text_color(if decision.editor_disabled {
+   862	                palette.alias_label_tertiary
+   863	            } else {
+   864	                palette.alias_label_primary
+   865	            });
+   866	        if decision.workspace_trigger {
+   867	            input = input
+   868	                .track_focus(&self.workspace_focus)
+   869	                .cursor_pointer()
+   870	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   871	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   872	                        window.prevent_default();
+   873	                        cx.stop_propagation();
+   874	                        cx.emit(InputBarEvent::RequestWorkspace);
+   875	                    }
+   876	                }));
+   877	        } else {
+   878	            input = input.child(self.editor.clone());
+   879	        }
+   880	        if let Some(hint) = hint {
+   881	            input = input.child(div().text_color(palette.alias_label_caption).child(hint));
+   882	        }
+   883	
+   884	        let mut grow = div().relative().child(input);
+   885	        if let Some(placeholder_element) = placeholder_element {
+   886	            let mut placeholder_box = div()
+   887	                .absolute()
+   888	                .top(px(4.0))
+   889	                .right(px(8.0))
+   890	                .left(px(14.0))
+   891	                .text_color(palette.alias_label_caption)
+   892	                .overflow_hidden()
+   893	                .child(placeholder_element);
+   894	            placeholder_box = if hero {
+   895	                placeholder_box.max_h(px(composer_text.line_height * 2.0))
+   896	            } else {
+   897	                placeholder_box.whitespace_nowrap().text_ellipsis()
+   898	            };
+   899	            grow = grow.child(placeholder_box);
+   900	        }
+   901	        let input_surface = div()
+   902	            .id("composer-input-surface")
+   903	            .debug_selector(|| "composer-input-surface".into())
+   904	            .w_full()
+   905	            .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+   906	            .overflow_y_scroll()
+   907	            .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+   908	            .child(grow);
+   909	
+   910	        let mut card = div()
+### rust/apps/dsh-gpui/src/main.rs 13680-13712
+ 13680	                        bar.editor().update(cx, |input, cx| {
+ 13681	                            input.set_draft(Draft::new(""), cx);
+ 13682	                        });
+ 13683	                    });
+ 13684	                }
+ 13685	                cx.notify();
+ 13686	            });
+ 13687	        })
+ 13688	        .detach();
+ 13689	    }
+ 13690	
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+ 13706	
+ 13707	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13708	        // Exact retry is owned by the input object model's empty submission path.
+ 13709	        // Until that shell is installed the native bar does not advertise retry
+ 13710	        // (`retry_available` remains false), so this event is unreachable.
+ 13711	    }
+ 13712	
+### main.rs 19070-19095
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+ 19092	        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+ 19093	            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+ 19094	        let permission_current = self.permission_session_current(cx);
+ 19095	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+### main.rs runtime error transcript
+ 20780	            )
+ 20781	            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+ 20782	                if !event.dragging() {
+ 20783	                    this.sidebar_drag = None;
+ 20784	                    this.right_split_drag = None;
+ 20785	                    this.right_float_drag = None;
+ 20786	                    this.right_tab_drag = None;
+ 20787	                    return;
+ 20788	                }
+ 20789	                let x = f32::from(event.position.x);
+ 20790	                let y = f32::from(event.position.y);
+ 20791	                if let Some(drag) = this.right_tab_drag.as_mut() {
+ 20792	                    drag.x = x;
+ 20793	                    drag.y = y;
+ 20794	                    cx.notify();
+ 20795	                }
+ 20796	                if let Some((origin, width)) = this.sidebar_drag {
+ 20797	                    this.sidebar_width = layout::clamp_width(
+ 20798	                        width + x - origin,
+ 20799	                        layout::SIDEBAR_MIN,
+ 20800	                        layout::SIDEBAR_MAX,
+ 20801	                    );
+ 20802	                    cx.notify();
+ 20803	                }
+ 20804	                if let Some((origin, start_ratio)) = this.right_split_drag {
+ 20805	                    let width = this.terminal_sidebar.layout.width.max(1.0);
+ 20806	                    this.terminal_sidebar
+ 20807	                        .resize_split(start_ratio + (x - origin) / width);
+ 20808	                    cx.notify();
+ 20809	                }
+ 20810	                if let Some(drag) = this.right_float_drag.clone() {
+ 20811	                    let viewport_width = f32::from(window.viewport_size().width);
+ 20812	                    let viewport_height = f32::from(window.viewport_size().height);
+ 20813	                    if drag.resize {
+ 20814	                        let width = drag.width + x - drag.origin_x;
+ 20815	                        let height = drag.height + y - drag.origin_y;
+ 20816	                        this.terminal_sidebar
+ 20817	                            .resize_floating(&drag.pane_id, width, height);
+ 20818	                    } else {
+ 20819	                        let width = drag.width;
+ 20820	                        let height = drag.height;
+ 20821	                        let (next_x, next_y) = clamp_floating_position(
+ 20822	                            drag.x + x - drag.origin_x,
+ 20823	                            drag.y + y - drag.origin_y,
+ 20824	                            width,
+ 20825	                            height,
+ 20826	                            viewport_width,
+ 20827	                            viewport_height,
+ 20828	                        );
+ 20829	                        this.terminal_sidebar
+ 20830	                            .move_floating(&drag.pane_id, next_x, next_y);
+ 20831	                    }
+ 20832	                    cx.notify();
+ 20833	                }
+ 20834	            }));
+ 20835	        if columns.sidebar > 0.0 {
+ 20836	            root = root.child(self.sidebar(columns.sidebar, false, window, cx));
+ 20837	        }
+ 20838	        if let Some(panel_id) = self.sidebar_state.active_panel_id.clone()
+ 20839	            && let Some(panel) = self.main_panel(&panel_id, cx)
+ 20840	        {
+### main.rs Row::Error exact grep contexts
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19951-                    available,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19952-                    interaction,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19953-                    open,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19954-                }));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19955-            }
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19956-            if let Some(error) = runtime_error {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19957:                transcript_rows.push(Row::Error {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19958-                    seq: 0,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19959-                    text: error,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19960-                });
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19961-                compaction_bindings.push(None);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19962-            }
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs-19963-            let workflow_rows: Vec<_> = workflow_nodes
+### wire.rs 115-140
+   115	    }
+   116	
+   117	    pub fn cancelled(message: impl Into<String>) -> Self {
+   118	        Self::new(
+   119	            "gateway/cancelled",
+   120	            message,
+   121	            Value::Object(Default::default()),
+   122	        )
+   123	    }
+   124	}
+   125	
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+   131	
+   132	impl std::error::Error for RemoteFailure {}
+   133	
+   134	/// Rust-native form of TypeScript's `RemoteResult<T>` union.
+   135	pub type RemoteResult<T> = Result<T, RemoteFailure>;
+   136	
+   137	/// Image media types accepted by the prompt endpoint.  Additional values are
+   138	/// preserved because attachment providers own the exact closed set.
+   139	pub type ImageMediaType = String;
+   140	
+### input_bar.rs exact toast render 775-810
+   775	                    .mb(px(6.0))
+   776	                    .px(px(8.0))
+   777	                    .py(px(4.0))
+   778	                    .rounded(px(radius::MD))
+   779	                    .bg(palette.alias_interactive_bg_hover)
+   780	                    .text_size(px(12.0))
+   781	                    .line_height(px(18.0))
+   782	                    .text_color(palette.alias_label_secondary)
+   783	                    .child(text.clone()),
+   784	            );
+   785	        }
+   786	
+   787	        if let Some((text, seq)) = &facts.toast {
+   788	            root = root.child(
+   789	                div()
+   790	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   791	                    .mb(px(6.0))
+   792	                    .flex()
+   793	                    .items_center()
+   794	                    .gap(px(6.0))
+   795	                    .px(px(10.0))
+   796	                    .py(px(5.0))
+   797	                    .rounded(px(radius::MD))
+   798	                    .bg(palette.alias_state_error_secondary)
+   799	                    .text_size(px(12.0))
+   800	                    .line_height(px(18.0))
+   801	                    .text_color(palette.alias_state_error_primary)
+   802	                    .child(icon("warning-outline").size(14.0))
+   803	                    .child(text.clone()),
+   804	            );
+   805	        }
+   806	
+   807	        let input_present = facts.live_input && facts.session_present;
+   808	        let overlay = if facts.session_present {
+   809	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   810	        } else {
+### input_bar.rs timer/fade/dismiss grep
+### main.rs runtime_error projection source 19273-19333
+ 19273	    fn conversation(
+ 19274	        &mut self,
+ 19275	        column: f32,
+ 19276	        window: &mut Window,
+ 19277	        cx: &mut Context<Self>,
+ 19278	    ) -> impl IntoElement {
+ 19279	        let theme = cx.theme();
+ 19280	        let p = theme.palette;
+ 19281	        let platform = theme.platform;
+ 19282	        let typography = theme.typography.clone();
+ 19283	        let terminal_header_button = self.terminal_header_button(cx);
+ 19284	        let (
+ 19285	            snapshot,
+ 19286	            runtime_error,
+ 19287	            turn_statuses,
+ 19288	            turn_tail_rows,
+ 19289	            session_running,
+ 19290	            running_turn_start_ms,
+ 19291	            compaction_session,
+ 19292	            session_connected,
+ 19293	            session_present,
+ 19294	            live_session_blank,
+ 19295	            live_awaiting_first_turn,
+ 19296	            live_prompt_attempted,
+ 19297	            live_open_state,
+ 19298	            selected_session_blank,
+ 19299	        ) = {
+ 19300	            let runtime_state = self.runtime.read(cx);
+ 19301	            (
+ 19302	                runtime_state.snapshot(),
+ 19303	                runtime_state.error.clone(),
+ 19304	                runtime_state.turn_statuses.clone(),
+ 19305	                runtime_state.turn_tail_rows.clone(),
+ 19306	                runtime_state
+ 19307	                    .session
+ 19308	                    .as_ref()
+ 19309	                    .map(|session| session.snapshot().running)
+ 19310	                    .unwrap_or(false),
+ 19311	                runtime_state.running_turn_start_ms,
+ 19312	                runtime_state.active_session_id.clone(),
+ 19313	                runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
+ 19314	                runtime_state.active_session_id.is_some(),
+ 19315	                runtime_state
+ 19316	                    .session
+ 19317	                    .as_ref()
+ 19318	                    .map(|session| session.snapshot().blank),
+ 19319	                runtime_state
+ 19320	                    .session
+ 19321	                    .as_ref()
+ 19322	                    .map(|session| session.snapshot().awaiting_first_turn),
+ 19323	                runtime_state
+ 19324	                    .session
+ 19325	                    .as_ref()
+ 19326	                    .map(|session| session.snapshot().prompt_attempted),
+ 19327	                runtime_state
+ 19328	                    .session
+ 19329	                    .as_ref()
+ 19330	                    .map(|session| session.snapshot().open_state),
+ 19331	                runtime_state.active_session_blank,
+ 19332	            )
+ 19333	        };
+### main.rs transcript row append 19950-19962
+ 19950	                compaction_bindings.push(Some(CompactionRowBinding {
+ 19951	                    available,
+ 19952	                    interaction,
+ 19953	                    open,
+ 19954	                }));
+ 19955	            }
+ 19956	            if let Some(error) = runtime_error {
+ 19957	                transcript_rows.push(Row::Error {
+ 19958	                    seq: 0,
+ 19959	                    text: error,
+ 19960	                });
+ 19961	                compaction_bindings.push(None);
+ 19962	            }

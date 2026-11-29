@@ -1,0 +1,161 @@
+--- candidate backend commands/list registration ---
+5309:                 let request = decode(&args, 0, "session/search request")?;
+5310:                 backend.session_search(request).await
+5311:             })
+5312:         })
+5313:     });
+5314:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5315:     // name-sorted effective descriptors of the receiving agent's scope after
+5316:     // scoped shadowing, read live from the one backend-owned registry.
+5317:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5318:         let backend = backend.clone();
+5319:         Arc::new(move |args, _invocation| {
+5320:             let backend = backend.clone();
+5321:             Box::pin(async move {
+5322:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5323:                 let scope = ScopeKey::new(agent_id);
+5324:                 encode(backend.command_runtime().list(Some(&scope)))
+5325:             })
+5326:         })
+5327:     });
+5328:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+5329:         let backend = backend.clone();
+5330:         Arc::new(move |args, _invocation| {
+5331:             let backend = backend.clone();
+5332:             Box::pin(async move {
+5333:                 let request = decode(&args, 0, "session/create request")?;
+
+--- candidate backend empty registry construction ---
+2592:             workspace_file_max_entries: options.workspace_file_max_entries,
+2593:             projections,
+2594:             projection_tokens: SyncMutex::new(HashMap::new()),
+2595:             projection_session_ids,
+2596:             next_projection_token: AtomicU64::new(1),
+2597:             session_create_lock: AsyncMutex::new(()),
+2598:             command_serving: SyncMutex::new(None),
+2599:             skills: crate::skills::BrowserSkills::new()?,
+2600:             command_runtime: Arc::new(CommandRuntime::new()),
+2601:             plugin_manager: SyncMutex::new(plugin_manager),
+2602:             agent_host,
+2603:             default_model,
+2604:             default_model_service,
+2605:             model_registry,
+2606:             session_event_objects: SyncMutex::new(HashMap::new()),
+2607:             reading: SessionStatusService::new(),
+2608:             feedback_mutations: AsyncMutex::new(()),
+2609:             account,
+2610:             settings,
+2611:             shortcuts,
+2612:             credentials,
+2613:             home,
+2614:             cwd,
+2615:             _builtin_tool_registrations: vec![bash_registration],
+2616:             _legacy_runtime: legacy_runtime,
+
+--- candidate commands factory separate registry ---
+1110: 
+1111: impl NativeFactory for CommandsFactory {
+1112:     fn required_services(&self) -> &[String] {
+1113:         &[]
+1114:     }
+1115: 
+1116:     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+1117:         Ok(Arc::new(CommandsPlugin {
+1118:             runtime: Arc::new(CommandRuntime::new()),
+1119:         }))
+1120:     }
+1121: }
+1122: 
+1123: /// Native execution plugin for the mounting scope, ported from
+1124: /// `packages/core/tool-executor-native`. The oracle `apply` selects the native
+1125: /// executor on the `tools` service; the Rust `ToolRegistry` owns execution
+1126: /// through `execution_pipeline` directly, so the scope-selection indirection
+1127: /// has no slot to reproduce. The plugin still requires `tools` so activation
+1128: /// ordering matches the oracle inject contract, and verifies the service is
+1129: /// the canonical registry before mounting.
+1130: struct NativeToolExecutorPlugin;
+1131: 
+1132: #[async_trait]
+1133: impl Plugin for NativeToolExecutorPlugin {
+1134:     fn name(&self) -> &'static str {
+
+--- candidate desktop dispatcher inventory router ---
+807:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+808:     // full gateway surface to the owner. Deriving the route set from the
+809:     // dispatcher inventory — instead of a second handwritten copy — is the
+810:     // durable fix for the missing-route defect class (`commands/list`,
+811:     // `terminal/create` 404s): an implemented endpoint can never again be
+812:     // left unregistered. The inventory is bounded by the dispatcher's
+813:     // registered method set, and each registration is an Arc-owned endpoint
+814:     // dropped with the router.
+815:     for endpoint in dispatcher_unary_endpoints {
+816:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+817:             endpoint: endpoint.clone(),
+818:             gateway: gateway.clone(),
+819:         });
+820:         register(router, &endpoint, target)?;
+821:     }
+822: 
+823:     Ok(gateway)
+824: }
+825: 
+826: #[cfg(test)]
+827: mod tests {
+828:     use super::*;
+829:     use axum::body::{Body, to_bytes};
+830:     use axum::http::{Method, Request, StatusCode, header};
+831:     use dsh_core::PeerId;
+
+--- candidate runtime name sorting ---
+668:     /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+669:     pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+670:         let view = self.view(scope);
+671:         let mut descriptors: Vec<CommandDescriptor> = view
+672:             .values()
+673:             .map(|command| command.descriptor.clone())
+674:             .collect();
+675:         // Names are unique in the effective view, so equality is impossible.
+676:         descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+677:         descriptors
+678:     }
+679: 
+680:     /// Resolve one effective command definition's handler-free descriptor and
+681:     /// registration by exact name. Mirrors `find`.
+682:     pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+683:         self.view(scope).get(name).map(|c| c.descriptor.clone())
+684:     }
+685: 
+686:     /// Effective name-keyed view: global definitions overlaid by exact scoped
+687:     /// shadows. Mirrors `ScopedLayers.merge`.
+688:     fn view(&self, scope: Option<&ScopeKey>) -> HashMap<String, Arc<RegisteredCommand>> {
+689:         let state = self.state.read().expect("commands registry poisoned");
+690:         let mut view = state.global.commands.clone();
+691:         if let Some(key) = scope
+692:             && let Some(layer) = state.scoped.get(key)
+
+--- candidate wire descriptor shape ---
+171:     pub command_id: CommandId,
+172:     /// The handler's normalized outcome.
+173:     pub result: CommandResult,
+174: }
+175: 
+176: /// Handler-free immutable command view returned to UI adapters.
+177: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+178: #[serde(rename_all = "camelCase")]
+179: pub struct CommandDescriptor {
+180:     /// Stable plugin-owned identity; absent for definitions without
+181:     /// identity-based client behavior.
+182:     #[serde(skip_serializing_if = "Option::is_none", default)]
+183:     pub definition_id: Option<CommandDefinitionId>,
+184:     /// Lowercase command name without the leading slash.
+185:     pub name: String,
+186:     /// Human-readable summary used in discovery UI.
+187:     pub description: String,
+188:     /// Optional free-form input hint advertised to capable clients.
+189:     #[serde(skip_serializing_if = "Option::is_none", default)]
+190:     pub input: Option<CommandInputDescriptor>,
+191: }
+192: 
+193: /// Producer record for one command invocation (the `command/run` event's
+194: /// source slot). Every executor caller is a human-facing UI surface
+195: /// dispatching a human-typed line, so the sole variant is `user`; the wire

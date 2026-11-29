@@ -1,0 +1,73 @@
+{
+  "lane": "right-sidebar-panels-residual",
+  "generated_at": "2026-11-29T10:08:45Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "exact_source_method": "git show c9ff5b7565c004d124b2c523119c712b01256938:<path>; no mutable parent checkout source was used for candidate facts",
+  "source_hashes": {
+    "rust/apps/dsh-gpui/src/main.rs": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs": "f1b96535f5ff2fa83a19b75f12af97b6e9c75cd5e8ca63de674e183b1c0c1bf7",
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3"
+  },
+  "mechanical_positions": {
+    "open_dock_page_start": 14057,
+    "existing_page_early_return": 14069,
+    "guide_close_after_create": 14083,
+    "open_browser_page_definition": 14096,
+    "open_browser_page_only_call": 16707,
+    "browser_tab_icon": 15753,
+    "terminal_error_footer": [16159, 16171],
+    "text_unavailable_fallback": 16317,
+    "browser_body_branch": 16320,
+    "browser_unavailable_fallback": 16329,
+    "guide_catchall_else": 16332,
+    "guide_justify_center": 16340,
+    "guide_scroll_id": 16344,
+    "files_card_id": 16553,
+    "files_mac_hardcoded_keys": 16543,
+    "terminal_card_id": 16612,
+    "more_card_id": 16644,
+    "empty_more_entries": 16696,
+    "trailing_tenth_spacer": 16766,
+    "new_terminal_keybinding_secondary_t": 21224,
+    "ctrl_backquote_keybinding": 21281,
+    "files_effective_keybinding": [21225, 21282]
+  },
+  "negative_grep_results": {
+    "guide_entry_browser_in_integrated_main": false,
+    "browser_new_binding_in_integrated_main": false,
+    "NewBrowser_action_in_integrated_main": false,
+    "TerminalBodyView_reference_in_integrated_main": false,
+    "terminal_new_missing_reference_in_integrated_main": false,
+    "production_webview_or_wry_in_sidebar_browser_or_gpui": false,
+    "production_pending_requests_consumer_outside_frame_and_tests": false
+  },
+  "fleet45_to_candidate_relevant_diff": {
+    "main_rs_lines_changed_stat": 5413,
+    "terminal_u004b_controller_lines_changed_stat": 1267,
+    "terminal_u004c_client_lines_changed_stat": 81,
+    "terminal_u004c_model_lines_changed_stat": 4,
+    "browser_view_lines_changed_stat": 76,
+    "u004c_model_only_change_summary": "close() now joins operation_lock before remote close; refresh creation/mount startup lines are unchanged",
+    "browser_change_summary": "browser tab type/body/view integration exists in main.rs, but fresh access paths and carrier integration remain absent",
+    "guide_segment_change_summary": "artwork construction changed and files click now syncs workspace watch; card set/order, hardcoded keys, unsafe centering, More placement, and open_dock_page early return are unchanged"
+  },
+  "oracle_references": {
+    "browser_guide_entry": "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+    "browser_shortcut": "packages/client/ui-sidebar-browser/src/client/index.ts:47-63",
+    "browser_carrier_mount": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129",
+    "browser_iframe_carrier": "packages/client/ui-sidebar-browser/src/client/view/IframeImpl.ts:84-98",
+    "guide_open_close": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142",
+    "guide_render_entries": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173",
+    "guide_safe_center": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:14-28",
+    "guide_card_geometry": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:41-80",
+    "unknown_tab_fallback": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248",
+    "files_shortcut": "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+    "terminal_missing_state": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45",
+    "terminal_guide_shell_menu": "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:50-76",
+    "terminal_creation_join": "packages/api/terminal-controller/src/client/model.ts:124-134",
+    "terminal_input_control": "packages/api/terminal-controller/src/terminal.ts:93-121",
+    "layout_columns": "packages/client/ui-layout/src/client/columns.ts:27-33,55-63"
+  }
+}

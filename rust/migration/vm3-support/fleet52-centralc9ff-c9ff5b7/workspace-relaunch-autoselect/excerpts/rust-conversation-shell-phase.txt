@@ -1,0 +1,60 @@
+rust/apps/dsh-gpui/src/main.rs:1052-1110
+1052: /// Composer placeholder posture. `Hero` is only the new/blank-session home
+1053: /// posture; any evidence that the active conversation already exists uses the
+1054: /// ordinary session prompt even if transcript replay is still catching up.
+1055: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+1056: enum ComposerPlaceholderMode {
+1057:     #[default]
+1058:     Hero,
+1059:     Session,
+1060: }
+1061: 
+1062: /// Oracle Conversation shell phase. `Hero` is the only state that may show
+1063: /// home copy; `Settling` keeps the existing-session composer mounted but
+1064: /// invisible while history replay makes blankness unknowable.
+1065: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+1066: enum ConversationShellPhase {
+1067:     Hero,
+1068:     Settling,
+1069:     Active,
+1070: }
+1071: 
+1072: /// Port of `conversationPhase` plus the hero/settling decision in the
+1073: /// TypeScript `ConversationMainPanel`. Catalog blank evidence stands in for
+1074: /// the blank state the oracle's lazily materialized Session object already
+1075: /// carries before its open round-trip settles.
+1076: #[allow(clippy::too_many_arguments)]
+1077: fn conversation_shell_phase(
+1078:     session_present: bool,
+1079:     live_session_blank: Option<bool>,
+1080:     live_awaiting_first_turn: Option<bool>,
+1081:     live_prompt_attempted: Option<bool>,
+1082:     live_running: bool,
+1083:     live_open_state: Option<api::OpenState>,
+1084:     binding_pending: bool,
+1085:     selected_session_blank: Option<bool>,
+1086:     conversation_active: bool,
+1087: ) -> ConversationShellPhase {
+1088:     if !session_present {
+1089:         return ConversationShellPhase::Hero;
+1090:     }
+1091:     let blank = live_session_blank.or(selected_session_blank);
+1092:     let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+1093:     let active = conversation_active || live_running || nonblank_active;
+1094:     let shell_blank = !active && live_prompt_attempted != Some(true);
+1095:     if !shell_blank {
+1096:         return ConversationShellPhase::Active;
+1097:     }
+1098:     // A reference starts opening as soon as it is retained. Before the native
+1099:     // binding is installed there is no live open state, which is the same
+1100:     // replay-settling window rather than evidence of a blank home session.
+1101:     let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+1102:     if loading && selected_session_blank != Some(true) {
+1103:         return ConversationShellPhase::Settling;
+1104:     }
+1105:     if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+1106:         ConversationShellPhase::Hero
+1107:     } else {
+1108:         ConversationShellPhase::Active
+1109:     }
+1110: }

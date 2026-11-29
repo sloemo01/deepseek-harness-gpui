@@ -1,0 +1,110 @@
+{
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "manifest_size": 59335840,
+    "mtime_epoch": 1795946385.6754072,
+    "mtime_local": "2026-11-29T01:59:45.675407",
+    "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "sha256_matches": true,
+    "size": 59335840,
+    "size_matches": true,
+    "verified_at": "2026-11-29T10:14:00.843153Z"
+  },
+  "finished_utc": "2026-11-29T10:15:26.529309Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T10:15:07.211283Z",
+    "pid": 69215
+  },
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T10:14:00.844707Z",
+      "owner": "lane=choose-workspace-picker pid=58167 token=1795947187076220000\nacquired=2026-11-29T10:13:42.461284Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh52-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T10:14:12.769996Z",
+      "owner": "lane=double-escape-cancel-residual\npid=64749\nacquired=2026-11-29T10:14:12.759272Z\n",
+      "pid": "64749"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T10:14:31.853963Z",
+      "owner": "lane=stop-click-cancel-residual\npid=62382\nacquired_at=2026-11-29T10:14:31.847733Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh52-runtime-lock/pid'"
+    }
+  ],
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 1495545,
+      "file": "screenshots/00-boot.png",
+      "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d",
+      "taken_utc": "2026-11-29T10:15:09.370685Z"
+    },
+    {
+      "bytes": 1495237,
+      "file": "screenshots/00a-hero.png",
+      "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b",
+      "taken_utc": "2026-11-29T10:15:12.130117Z"
+    },
+    {
+      "bytes": 1495545,
+      "file": "screenshots/01-fresh-goal-menu.png",
+      "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d",
+      "taken_utc": "2026-11-29T10:15:14.923236Z"
+    },
+    {
+      "bytes": 1495237,
+      "file": "screenshots/02-after-fresh-goal-enter.png",
+      "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b",
+      "taken_utc": "2026-11-29T10:15:16.144279Z"
+    },
+    {
+      "bytes": 1495545,
+      "file": "screenshots/03-empty-refinement.png",
+      "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d",
+      "taken_utc": "2026-11-29T10:15:19.214298Z"
+    },
+    {
+      "bytes": 1495237,
+      "file": "screenshots/04-after-empty-enter.png",
+      "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b",
+      "taken_utc": "2026-11-29T10:15:20.374692Z"
+    },
+    {
+      "bytes": 1495545,
+      "file": "screenshots/05-claimed-argument-menu.png",
+      "sha256": "84623095a0d08df3d946dd28354cd7f5e9fca5562411450c34c90d259867399d",
+      "taken_utc": "2026-11-29T10:15:24.163587Z"
+    },
+    {
+      "bytes": 1495237,
+      "file": "screenshots/06-after-claimed-argument-enter.png",
+      "sha256": "0c37ce7aabeee9f8a8d2d6df5aca258ab9aafc0e5ee6e6da7865ed1403c5462b",
+      "taken_utc": "2026-11-29T10:15:25.474007Z"
+    }
+  ],
+  "session_summary": {
+    "command_events": [],
+    "copied_raw": true,
+    "error_events": [],
+    "event_count": 1,
+    "event_counts": {
+      "session": 1
+    },
+    "source_in_temporary_profile": "/tmp/dsh52-slash-enter-runtime/project/desktop-backend/sessions/--private-tmp-dsh52-slash-enter-runtime-workspace--/session-0c114c00-35a4-47a4-a715-32cc1bdd7f1f/session.v4.jsonl.zstd",
+    "user_texts": []
+  },
+  "started_utc": "2026-11-29T10:14:00.818214Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_actions": true
+  }
+}

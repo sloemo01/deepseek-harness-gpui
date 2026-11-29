@@ -1,0 +1,109 @@
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:580-590 at c9ff5b7565c004d124b2c523119c712b01256938
+   580	fn text_size_for_heading(
+   581	    level: dsh_ui_prelude::markdown::HeadingLevel,
+   582	    compact: bool,
+   583	) -> (f32, f32) {
+   584	    if compact {
+   585	        return (13.0, 20.0);
+   586	    }
+   587	    match level {
+   588	        dsh_ui_prelude::markdown::HeadingLevel::H1 => (24.0, 32.0),
+   589	        dsh_ui_prelude::markdown::HeadingLevel::H2 => (20.0, 28.0),
+   590	        dsh_ui_prelude::markdown::HeadingLevel::H3 => (17.0, 24.0),
+
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:680-690 at c9ff5b7565c004d124b2c523119c712b01256938
+   680	) -> Option<AnyElement> {
+   681	    let lines = highlighter(text, language)?;
+   682	    let p = cx.theme().palette;
+   683	    let mut body = div()
+   684	        .px(px(16.0))
+   685	        .py(px(if compact { 8.0 } else { 16.0 }))
+   686	        .font_family("monospace")
+   687	        .text_size(px(if compact { 12.0 } else { 13.0 }))
+   688	        .line_height(px(if compact { 18.0 } else { 20.0 }))
+   689	        .text_color(p.alias_label_primary);
+   690	    for line in lines {
+
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:735-745 at c9ff5b7565c004d124b2c523119c712b01256938
+   735	    {
+   736	        body
+   737	    } else {
+   738	        div()
+   739	            .px(px(16.0))
+   740	            .py(px(if compact { 8.0 } else { 16.0 }))
+   741	            .font_family("monospace")
+   742	            .text_size(px(if compact { 12.0 } else { 13.0 }))
+   743	            .line_height(px(if compact { 18.0 } else { 20.0 }))
+   744	            .text_color(p.alias_label_primary)
+   745	            .whitespace_nowrap()
+
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:800-810 at c9ff5b7565c004d124b2c523119c712b01256938
+   800	        .items_start()
+   801	        .gap(px(8.0))
+   802	        .child(
+   803	            div()
+   804	                .flex_none()
+   805	                .w(px(18.0))
+   806	                .text_size(px(if compact { 13.0 } else { 14.0 }))
+   807	                .line_height(px(if compact { 20.0 } else { 24.0 }))
+   808	                .text_color(cx.theme().palette.alias_label_secondary)
+   809	                .child(marker),
+   810	        )
+
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:860-882 at c9ff5b7565c004d124b2c523119c712b01256938
+   860	                        return markdown_image(&destination, alt, path_images, compact, cx);
+   861	                    }
+   862	                    div()
+   863	                        .my(px(if compact { 4.0 } else { 16.0 }))
+   864	                        .text_size(px(if compact { 13.0 } else { 14.0 }))
+   865	                        .line_height(px(if compact { 20.0 } else { 24.0 }))
+   866	                        .child(styled_inline(
+   867	                            inline,
+   868	                            ElementId::named_usize("markdown-paragraph", node.source.start),
+   869	                            handler,
+   870	                        ))
+   871	                        .into_any_element()
+   872	                }
+   873	                Tag::Heading { level, .. } => {
+   874	                    let (size, line) = text_size_for_heading(*level, compact);
+   875	                    div()
+   876	                        .mt(px(if compact { 8.0 } else { 32.0 }))
+   877	                        .mb(px(if compact { 4.0 } else { 16.0 }))
+   878	                        .font_weight(FontWeight::SEMIBOLD)
+   879	                        .text_size(px(size))
+   880	                        .line_height(px(line))
+   881	                        .text_color(if compact {
+   882	                            p.alias_label_tertiary
+
+-- rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1015-1045 at c9ff5b7565c004d124b2c523119c712b01256938
+  1015	                    .flex_1()
+  1016	                    .min_w_0()
+  1017	                    .px(px(if compact { 8.0 } else { 16.0 }))
+  1018	                    .py(px(if compact { 4.0 } else { 10.0 }))
+  1019	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+  1020	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+  1021	                    .child(styled_inline(
+  1022	                        inline,
+  1023	                        ElementId::named_usize("markdown-table-cell", node.source.start),
+  1024	                        handler,
+  1025	                    ))
+  1026	                    .into_any_element(),
+  1027	                Tag::FootnoteDefinition(_) => div().into_any_element(),
+  1028	                _ => div()
+  1029	                    .text_size(px(if compact { 13.0 } else { 14.0 }))
+  1030	                    .line_height(px(if compact { 20.0 } else { 24.0 }))
+  1031	                    .child(styled_inline(
+  1032	                        inline,
+  1033	                        ElementId::named_usize("markdown-inline", node.source.start),
+  1034	                        handler,
+  1035	                    ))
+  1036	                    .into_any_element(),
+  1037	            }
+  1038	        }
+  1039	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+  1040	        MarkdownKind::InlineCode(code) => div()
+  1041	            .font_family("monospace")
+  1042	            .bg(p.alias_markdown_inline_code)
+  1043	            .border(px(0.5))
+  1044	            .border_color(p.alias_border_l1)
+  1045	            .rounded(px(4.0))

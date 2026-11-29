@@ -1,0 +1,80 @@
+{
+  "checked_at": "2026-11-29T10:08:15.494991Z",
+  "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "required_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_matches": true,
+  "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "build_exit": 0,
+  "files": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+      "size": 58411904,
+      "mtime_epoch": 1795946345.9296405,
+      "mtime_local": "2026-11-29T01:59:05.929641",
+      "manifest": {
+        "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "size": 58411904,
+        "mtime": "2026-11-29T09:59:45.547286+00:00"
+      },
+      "hash_matches_manifest": true,
+      "size_matches_manifest": true,
+      "mtime_utc": "2026-11-29T09:59:05.929641Z",
+      "manifest_mtime_utc": "2026-11-29T09:59:45.547286Z",
+      "manifest_minus_actual_mtime_seconds": 39.617645,
+      "mtime_matches_manifest": false
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+      "size": 59335840,
+      "mtime_epoch": 1795946339.2828712,
+      "mtime_local": "2026-11-29T01:58:59.282871",
+      "manifest": {
+        "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "size": 59335840,
+        "mtime": "2026-11-29T09:59:45.675407+00:00"
+      },
+      "hash_matches_manifest": true,
+      "size_matches_manifest": true,
+      "mtime_utc": "2026-11-29T09:58:59.282871Z",
+      "manifest_mtime_utc": "2026-11-29T09:59:45.675407Z",
+      "manifest_minus_actual_mtime_seconds": 46.392536,
+      "mtime_matches_manifest": false
+    }
+  },
+  "runtime_launch": null,
+  "runtime_evidence": false,
+  "runtime_lock": {
+    "path": "/tmp/dsh52-runtime-lock",
+    "exists": true,
+    "acquired_by_this_lane": false,
+    "owner": "lane=memory-base-light\npid=61369\nacquired=2026-11-29T10:06:44Z\n",
+    "pid": "61369\n"
+  },
+  "runtime_lock_observations": [
+    {
+      "at": "2026-11-29T10:03:52Z+window",
+      "owner": "lane=sync-session-multiclient-residual pid=20994 acquired=2026-11-29T10:03:52Z",
+      "action": "mkdir acquisition refused; lock not stolen"
+    },
+    {
+      "at": "2026-11-29T10:06:24Z",
+      "owner": "lane=stop-click-cancel-residual (transient owner file; pid file concurrently rewritten/unreadable)",
+      "action": "mkdir acquisition refused; lock not stolen"
+    },
+    {
+      "at": "2026-11-29T10:07:54Z",
+      "owner": "lane=memory-base-light;pid=61369;acquired=2026-11-29T10:06:44Z",
+      "action": "mkdir acquisition refused; lock not stolen"
+    },
+    {
+      "at": "2026-11-29T10:09:18Z",
+      "owner": "lane=memory-base-light;pid=61369;acquired=2026-11-29T10:06:44Z",
+      "action": "mkdir acquisition refused; lock not stolen"
+    }
+  ],
+  "runtime_not_run_reason": "serialized /tmp/dsh52-runtime-lock was continuously owned by other fleet52 lanes at each acquisition attempt; static exact-source oracle mismatches are decisive. Additionally, binary sha256/size match but mtime metadata does not exactly match the manifest, so runtime evidence would have required escalation/polling rather than launch.",
+  "mtime_verification": "sha256 and size match exactly for both binaries, but filesystem mtimes are earlier than manifest mtimes (dsh by 39.6176445s, dsh-gpui by 46.392536s); because no runtime was needed for decisive static defects and the serialized lock was unavailable, no binary was launched"
+}

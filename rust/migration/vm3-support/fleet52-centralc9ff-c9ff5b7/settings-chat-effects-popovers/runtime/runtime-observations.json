@@ -1,0 +1,31 @@
+{
+ "generated_at": "2026-11-29T10:16:20Z",
+ "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+ "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+ "binary_verification": "pass: exact sha256/size/mtime matched fleet52 manifest before any launch attempt",
+ "binary_verified_at": "2026-11-29T10:11:19Z",
+ "runtime_status": "blocked",
+ "blocked_reason": "/tmp/dsh52-runtime-lock remained continuously owned by other fleet52 lanes; this lane never acquired it and never launched dsh/dsh-gpui",
+ "lock_wait_evidence": {
+  "first_wait_log": {
+   "action": "runtime_lock_wait",
+   "at": "2026-11-29T10:11:19Z",
+   "poll": 1,
+   "utc": "2026-11-29T10:11:19Z"
+  },
+  "last_wait_log": {
+   "action": "runtime_lock_wait",
+   "at": "2026-11-29T10:15:29Z",
+   "poll": 2400,
+   "utc": "2026-11-29T10:15:29Z"
+  },
+  "sparse_wait_records": 5,
+  "note": "initial waiter began 2026-11-29T10:03:43Z; replacement fast-sparse waiter began 2026-11-29T10:11:19Z and was stopped at about 2026-11-29T10:15:30Z without acquiring"
+ },
+ "launch_at": "",
+ "screenshot_time": "",
+ "lock_window": "not acquired",
+ "product_process_launched_by_lane": false,
+ "runtime_behavior_claims": "none; all pass/fail defect conclusions in this lane are exact-candidate static/oracle evidence",
+ "other_process_note": "a concurrent dsh-gpui process visible during teardown belonged to the hero-session-list-visual lane that owned the lock; it was not touched"
+}

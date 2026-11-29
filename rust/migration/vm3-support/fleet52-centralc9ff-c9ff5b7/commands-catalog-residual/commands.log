@@ -1,0 +1,37 @@
+# Exact validation commands/shapes for fleet52 commands-catalog-residual
+# All times UTC; candidate c9ff5b7565c004d124b2c523119c712b01256938.
+
+1. Artifact initialization:
+   mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-catalog-residual
+
+2. Binary freshness inspection:
+   shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+   stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+
+3. Runtime source freshness:
+   cd /Users/devin/dsh-central-baea && git rev-parse HEAD && git status --porcelain=v1
+
+4. Static exact-candidate inspection (blobs only, never mutable checkout state):
+   python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-catalog-residual/static_validate.py
+   # internally uses: git show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+
+5. Exact-candidate greps used for wiring absence/presence:
+   git grep -n command_runtime c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+   git grep -n -F install_command_runtime c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+   git grep -n -F set_command_runtime c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+   git grep -n -F 'command_runtime().register' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+   git grep -n -F command_runtime.register c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+
+6. Runtime validation command (script internally wins /tmp/dsh52-runtime-lock by mkdir before launching, writes owner/pid, and removes only its own lock):
+   python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-catalog-residual/validate_runtime.py
+
+7. Runtime child argv after lock acquisition (constructed by validate_runtime.py):
+   /Users/devin/dsh-fleet52-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh52-commands-catalog-<run>/project
+   fd 3: socketpair control channel; first host frame is answered with {"type":"desktop-auth","secret":"<redacted>"}
+
+8. Runtime HTTP request shapes:
+   POST /api/session/create
+   {"type":"client-request","rpcId":"commands-catalog-create-1","method":"session/create","payload":{"args":{"request":{"cwd":"/tmp/dsh52-commands-catalog-<run>/workspace"}}}}
+
+   POST /api/commands/list
+   {"type":"client-request","rpcId":"commands-catalog-list-1","method":"commands/list","payload":{"args":{"agentId":"<sessionId>"}}}

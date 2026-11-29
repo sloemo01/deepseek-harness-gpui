@@ -1,0 +1,57 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "checks": {
+    "cancellation-retry-default-failure": {
+      "candidate_default_workspace_failed_notification": false,
+      "candidate_error_terminal": true,
+      "candidate_startup_has_cancellation_token": false,
+      "oracle_begin_navigation": "packages/client/ui-workspace/src/client/navigation.ts:487-503",
+      "oracle_default_failed": "packages/client/ui-workspace/src/client/navigation.ts:506-512",
+      "oracle_retry": "packages/client/ui-workspace/src/client/navigation.ts:454-460"
+    },
+    "forced-blank-hint": {
+      "candidate_exact_branch": true,
+      "candidate_forces_true_line": "rust/apps/dsh-gpui/src/main.rs:1914-1922",
+      "oracle_panel_summary_blank": "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx:21-35"
+    },
+    "persisted-selection-write-read": {
+      "candidate_any_rs_client_local_storage_matches": [],
+      "candidate_any_rs_persist_key_matches": [],
+      "candidate_main_contains_persist_key": false,
+      "candidate_ui_core_selection_is_memory_only": true,
+      "oracle_write_lines": [
+        "packages/client/ui-workspace/src/client/navigation.ts:175-176",
+        "packages/client/ui-workspace/src/client/navigation.ts:551-554"
+      ]
+    },
+    "startup-history-guard": {
+      "candidate_creates_workspace_none_when_no_recent_workspace": true,
+      "candidate_initializes_default_only_when_both_empty": true,
+      "oracle_line": "packages/client/ui-workspace/src/client/navigation.ts:495"
+    },
+    "startup-restore-integration": {
+      "candidate_main_has_saved_selection": false,
+      "candidate_main_has_subagent_startup": false,
+      "candidate_restoration_plan_references": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan("
+      ],
+      "candidate_startup_lines": [
+        "rust/apps/dsh-gpui/src/main.rs:21394-21427",
+        "rust/apps/dsh-gpui/src/main.rs:21512-21520"
+      ],
+      "candidate_ui_core_navigator_references": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank("
+      ],
+      "candidate_uses_recent_workspace_at_startup": true,
+      "oracle_restore_lines": [
+        "packages/client/ui-workspace/src/client/navigation.ts:440-512"
+      ]
+    }
+  },
+  "generated_at": "2026-11-29T10:04:35.958409Z",
+  "method": "exact candidate git show plus exact-tree git grep; oracle pinned checkout",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

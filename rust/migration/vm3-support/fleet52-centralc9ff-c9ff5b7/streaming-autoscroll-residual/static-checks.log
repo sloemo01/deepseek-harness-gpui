@@ -1,0 +1,36 @@
+== production_main_richer_scroll_integration
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\\(|ChatChrome|following_tail|ChatReading|ScrollFollow|decide_content_scroll|FOLLOW_THRESHOLD|follow_tail|returnToBottom' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+exit=1
+<no matches>
+
+== production_main_local_scroll_state
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcript_scrolled_up|conversation-scroll-to-bottom|transcript_list.reset|scroll_to_reveal_item' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:4755:    transcript_scrolled_up: bool,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6381:            transcript_scrolled_up: false,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19974:                self.transcript_list.reset(row_count);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20002:                        if this.transcript_scrolled_up != scrolled_up {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20003:                            this.transcript_scrolled_up = scrolled_up;
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20247:                        .when(self.transcript_scrolled_up, |container| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20250:                                    .id("conversation-scroll-to-bottom")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20266:                                                .scroll_to_reveal_item(row_count - 1);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20268:                                        this.transcript_scrolled_up = false;
+
+== streaming_renderer_consumers
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'StreamingMarkdownRenderer' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/**/*.rs
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1223:pub struct StreamingMarkdownRenderer {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1232:impl StreamingMarkdownRenderer {
+
+== render_chat_consumers
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_chat\\(|render_chat_node_with_state|ChatChrome::' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/**/*.rs
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/view.rs:1445:pub fn render_chat_node_with_state(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/view.rs:1458:    render_chat_node_with_state(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/view.rs:1803:pub fn render_chat(
+
+== gpui dependency selection
+name = "gpui"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"

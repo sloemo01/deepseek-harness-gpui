@@ -1,0 +1,185 @@
+diff --git a/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs b/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+index e2d001ce8..7d42be1df 100644
+--- a/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
++++ b/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+@@ -3,8 +3,8 @@
+ use std::process::Command;
+ 
+ use dsh_ui_prelude::gpui::{
+-    self, App, Context, FocusHandle, KeyDownEvent, MouseButton, Render, SharedString, Visibility,
+-    Window, div, prelude::*, px,
++    self, App, Context, FocusHandle, KeyDownEvent, MouseButton, Render, SharedString, Window, div,
++    prelude::*, px,
+ };
+ use dsh_ui_prelude::locale::Catalog;
+ use dsh_ui_prelude::{ActiveTheme, icon};
+@@ -164,12 +164,11 @@ impl Render for BrowserTabView {
+             .flex()
+             .items_center()
+             .gap(px(4.0))
+-            .h(px(38.0))
+-            .px(px(6.0))
+-            .py(px(5.0))
++            .h(px(40.0))
++            .px(px(8.0))
+             .border_b(px(0.5))
+-            .border_color(p.alias_border_l3)
+-            .bg(p.alias_bg_base);
++            .border_color(p.alias_border_l2)
++            .bg(p.alias_bg_layer_1);
+ 
+         let back = Self::tool_button(
+             "browser-back",
+@@ -218,19 +217,15 @@ impl Render for BrowserTabView {
+             .border_color(if state.address_failure.is_some() {
+                 p.alias_state_error_primary
+             } else {
+-                p.alias_border_l2
+-            })
+-            .bg(if unknown {
+-                p.alias_bg_layer_2
+-            } else {
+-                p.alias_bg_layer_1
++                p.alias_border_l3
+             })
++            .bg(p.alias_bg_layer_2)
+             .text_color(if self.draft.is_empty() {
+                 p.alias_label_tertiary
+             } else {
+                 p.alias_label_primary
+             })
+-            .text_size(px(12.0))
++            .text_size(px(13.0))
+             .cursor_text()
+             .overflow_hidden()
+             .whitespace_nowrap()
+@@ -247,24 +242,13 @@ impl Render for BrowserTabView {
+                     div()
+                         .ml(px(6.0))
+                         .flex_none()
+-                        .track_focus(&self.focus)
+-                        .text_color(p.alias_label_tertiary)
+-                        .in_focus(|mut style| {
+-                            style.opacity = Some(0.0);
+-                            style
+-                        })
++                        .text_color(p.alias_state_warn_primary)
+                         .child(text(cx, "address.changed")),
+                 )
+             });
+         toolbar = toolbar.child(address);
+         toolbar = toolbar.child(
+             Self::tool_button("browser-go", "link-outline", true, cx)
+-                .track_focus(&self.focus)
+-                .invisible()
+-                .in_focus(|mut style| {
+-                    style.visibility = Some(Visibility::Visible);
+-                    style
+-                })
+                 .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+         );
+         toolbar = toolbar.child(
+@@ -284,7 +268,7 @@ impl Render for BrowserTabView {
+             toolbar = toolbar.child(
+                 Self::tool_button("browser-sandbox", "shield-outline", true, cx)
+                     .when(!sandboxed, |element| {
+-                        element.text_color(p.alias_state_error_primary)
++                        element.text_color(p.alias_state_warn_primary)
+                     })
+                     .on_click(cx.listener(move |this, _, _, cx| {
+                         this.controller.set_sandbox(!sandboxed);
+@@ -330,9 +314,13 @@ impl Render for BrowserTabView {
+                             .flex()
+                             .flex_col()
+                             .items_center()
+-                            .gap(px(10.0))
+-                            .max_w_full()
+-                            .p(px(24.0))
++                            .gap(px(8.0))
++                            .max_w(px(420.0))
++                            .p(px(20.0))
++                            .rounded(px(12.0))
++                            .bg(p.alias_bg_layer_1)
++                            .border(px(0.5))
++                            .border_color(p.alias_border_l2)
+                             .child(
+                                 div()
+                                     .text_color(p.alias_label_secondary)
+@@ -342,13 +330,13 @@ impl Render for BrowserTabView {
+                             .child(
+                                 div()
+                                     .text_color(p.alias_label_primary)
+-                                    .text_size(px(13.0))
+-                                    .font_weight(gpui::FontWeight::MEDIUM)
++                                    .text_size(px(15.0))
++                                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                                     .child(restore.title),
+                             )
+                             .child(
+                                 div()
+-                                    .text_color(p.alias_label_secondary)
++                                    .text_color(p.alias_label_tertiary)
+                                     .text_size(px(12.0))
+                                     .child(restore.url),
+                             )
+@@ -380,8 +368,8 @@ impl Render for BrowserTabView {
+                     .flex()
+                     .items_center()
+                     .justify_center()
+-                    .text_color(p.alias_label_tertiary)
+-                    .text_size(px(13.0))
++                    .text_color(p.alias_label_secondary)
++                    .text_size(px(14.0))
+                     .child(text(cx, "start")),
+             );
+         }
+@@ -400,8 +388,8 @@ impl Render for BrowserTabView {
+                     .px(px(12.0))
+                     .py(px(6.0))
+                     .bg(p.alias_state_warn_tertiary)
+-                    .text_color(p.alias_label_secondary)
+-                    .text_size(px(11.0))
++                    .text_color(p.alias_state_warn_primary)
++                    .text_size(px(12.0))
+                     .child(text(cx, "sandbox.warning")),
+             );
+         }
+@@ -418,9 +406,8 @@ impl Render for BrowserTabView {
+                 div()
+                     .px(px(12.0))
+                     .py(px(6.0))
+-                    .bg(gpui::Hsla::from(p.alias_state_error_primary).opacity(0.08))
+                     .text_color(p.alias_state_error_primary)
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .child(detail),
+             );
+         }
+@@ -429,9 +416,8 @@ impl Render for BrowserTabView {
+                 div()
+                     .px(px(12.0))
+                     .py(px(6.0))
+-                    .bg(gpui::Hsla::from(p.alias_state_error_primary).opacity(0.08))
+                     .text_color(p.alias_state_error_primary)
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .child(text(cx, failure.locale_key())),
+             );
+         }
+@@ -439,12 +425,12 @@ impl Render for BrowserTabView {
+         if unknown {
+             root = root.child(
+                 div()
+-                    .px(px(10.0))
+-                    .py(px(4.0))
++                    .px(px(12.0))
++                    .py(px(5.0))
+                     .border_t(px(0.5))
+-                    .border_color(p.alias_border_l3)
++                    .border_color(p.alias_border_l2)
+                     .text_color(p.alias_label_tertiary)
+-                    .text_size(px(11.0))
++                    .text_size(px(12.0))
+                     .child(text(cx, "address.unknown")),
+             );
+         }

@@ -1,0 +1,10 @@
+oracle:packages/client/ui-primitives/src/DisclosureRow.tsx:114-122
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+   121	      {open && children}
+   122	    </div>

@@ -1,0 +1,137 @@
+{
+  "backend_ready": {
+    "action": "backend_ready",
+    "exit": null,
+    "ready": true,
+    "utc": "2026-11-29T10:02:59.314097Z"
+  },
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "mtime_epoch": 1795946385.6754072,
+    "mtime_utc": "2026-11-29T09:59:45.675407Z",
+    "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T10:02:55.590434Z"
+  },
+  "caveats": [
+    "Seeded profile intentionally has no model providers or default permission preset; absence of a permission chip is not counted as a defect.",
+    "The first active-session prompt fails because no provider is configured; composer geometry and icon visibility remain observable.",
+    "macOS notification overlays in the upper-right do not intersect the composer or hero rows."
+  ],
+  "finished_utc": "2026-11-29T10:03:18.059105Z",
+  "launch": {
+    "action": "launch",
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T10:02:58.402137Z",
+    "pid": 45717,
+    "utc": "2026-11-29T10:02:58.404539Z"
+  },
+  "probe_reentry_incident": "Two copies of runtime_probe.py were inadvertently active because an initial background shell was not tracked correctly. The first copy completed the full measurement under the lock. The second copy acquired the lock only after the first had released it, then failed before launching any product process because the first copy had already removed the shared temp profile. The incident did not contaminate or alter the completed screenshots; it is preserved in logs/runtime-actions.jsonl.",
+  "process_tree_cleanup": "first measurement process tree was terminated by runtime_probe.py; /tmp/dsh52-composer-icons-geometry-runtime removed; no lane-owned dsh-gpui process remains",
+  "runtime_lock": {
+    "acquired_utc": "2026-11-29T10:02:58.401914Z",
+    "held_for_entire_first_gui_measurement": true,
+    "owner": "composer-icons-geometry-residual",
+    "path": "/tmp/dsh52-runtime-lock",
+    "released_utc": "2026-11-29T10:03:18.059105Z"
+  },
+  "runtime_status": "completed-first-measurement; second-probe-reentry-incident-after-completion",
+  "screenshot_times": [
+    "2026-11-29T10:03:02.363736Z",
+    "2026-11-29T10:03:05.687523Z",
+    "2026-11-29T10:03:09.277465Z",
+    "2026-11-29T10:03:12.828269Z",
+    "2026-11-29T10:03:14.596316Z",
+    "2026-11-29T10:03:17.034712Z"
+  ],
+  "screenshots": [
+    {
+      "bytes": 172281,
+      "exists": true,
+      "file": "screenshots/00-hero-initial-1440x900.png",
+      "region": "40,40,1440,900",
+      "sha256": "202da0edc5a1fd1737d7f789dc8df28736d254863e8cccb182bb821f591623c2",
+      "taken_utc": "2026-11-29T10:03:02.363736Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 168936,
+      "exists": true,
+      "file": "screenshots/00a-hero-draft-before-submit.png",
+      "region": "40,40,1440,900",
+      "sha256": "e5ffbeee00f1f2154dab987cf41c0e9ce6b65c9719d93d191461f2bb334996ca",
+      "taken_utc": "2026-11-29T10:03:05.687523Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 165862,
+      "exists": true,
+      "file": "screenshots/01-active-docked-composer.png",
+      "region": "40,40,1440,900",
+      "sha256": "9d8e12a956fda0fba29f8d1abc1323140d576e25f6f8853ab21c7ec28292f618",
+      "taken_utc": "2026-11-29T10:03:09.277465Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 167067,
+      "exists": true,
+      "file": "screenshots/02-active-claim-hint.png",
+      "region": "40,40,1440,900",
+      "sha256": "44f4e3c0fdfcc5ad80e91e0e745dbf672d7c0c53b380a6b942b4c5394fd5fe48",
+      "taken_utc": "2026-11-29T10:03:12.828269Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 36140,
+      "exists": true,
+      "file": "screenshots/03-active-narrow-composer.png",
+      "region": "120,80,640,820",
+      "sha256": "5001aeada11a2804f720a7c6030ebae548a152282dd2ff0d4264d81b3cca9283",
+      "taken_utc": "2026-11-29T10:03:14.596316Z",
+      "window_geometry": [
+        120,
+        80,
+        640,
+        820
+      ]
+    },
+    {
+      "bytes": 105387,
+      "exists": true,
+      "file": "screenshots/04-new-hero-after-session.png",
+      "region": "40,40,1440,900",
+      "sha256": "b1cc0fbe71c03109b03df7d26fc81dde1bb8d8c14866906dd345a215dd068659",
+      "taken_utc": "2026-11-29T10:03:17.034712Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    }
+  ],
+  "started_utc": "2026-11-29T10:02:55.539201Z"
+}

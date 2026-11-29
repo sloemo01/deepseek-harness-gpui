@@ -1,0 +1,285 @@
+{
+  "generated_at": "2026-11-29T10:11:15.552635+00:00",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "UPG52-01",
+      "fleet45_overlap": "D7 residual/changed; non-continuable-subagent half fixed. The upload-access half of older reports is stale for owner-local GPUI; locked/machineBusy remains.",
+      "severity": "major",
+      "surface": "outer drop intake gates for locked composer and machine-busy composer",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13213-13338",
+        "rust/apps/dsh-gpui/src/main.rs:19757-19761",
+        "rust/apps/dsh-gpui/src/main.rs:20292-20296"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:248-249",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:277"
+      ],
+      "reproduction_steps": [
+        "Make the composer locked or machineBusy (for example while admission/input-machine state freezes attachment mutation).",
+        "Drop a file onto the GPUI composer surface.",
+        "Oracle intakeFiles returns before insertion for locked/machineBusy through the live canAcceptDrop/intake gate. GPUI outer drop handlers always call intake_composer_paths; intake checks only session/backend/non-continuable-subagent and image batch limits, never locked or machineBusy."
+      ],
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13213-13338.txt",
+        "excerpts/rust-main-hero-external-drop-19748-19765.txt",
+        "excerpts/rust-main-session-external-drop-20284-20300.txt",
+        "excerpts/oracle-inputbar-intake-gates-240-305.tsx",
+        "excerpts/rust-dsh-desktop-remote-owner-principal-95-118.txt",
+        "excerpts/rust-gpui-launch-local-desktop-host-159-207.txt"
+      ]
+    },
+    {
+      "id": "UPG52-02",
+      "fleet45_overlap": "D7 changed/new native regression; fleet45 picker existed but was under-gated",
+      "severity": "major",
+      "surface": "/file picker action and picker intake lifecycle",
+      "status": "new-native-shell-regression",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12200-12238",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12316"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-conversation/src/client/input/facade.ts:738-760",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529"
+      ],
+      "reproduction_steps": [
+        "Open slash commands and choose /file in the oracle: the client contribution runs inputHub.pickFiles, whose availability is the live canAcceptDrop gate, then a native file input supplies intakeFiles.",
+        "In GPUI, slash rows come only from commands/list and an inputless command executes session.command(line). There is no prompt_for_paths, no bindFilePicker equivalent, and no local file-dialog action."
+      ],
+      "evidence": [
+        "excerpts/rust-main-command-catalog-12200-12238.txt",
+        "excerpts/rust-main-command-file-execution-12295-12316.txt",
+        "excerpts/oracle-apply-file-action-296-315.ts",
+        "excerpts/oracle-input-facade-picker-730-765.ts",
+        "excerpts/oracle-inputbar-picker-button-515-532.tsx",
+        "static-mechanical-checks.json"
+      ]
+    },
+    {
+      "id": "UPG52-03",
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "severity": "major",
+      "surface": "FIFO upload queue and Host-projected maxConcurrentFileUploads",
+      "status": "new-native-shell-bypass",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13298-13333",
+        "rust/apps/dsh-gpui/src/main.rs:13339-13378",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:771-798"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:448-460",
+        "packages/client/ui-conversation/src/client/service.ts:186-193"
+      ],
+      "reproduction_steps": [
+        "Set or project maxConcurrentFileUploads=1, then add several non-image files to one composer.",
+        "Oracle and reusable Rust controller enqueue FIFO upload tasks and keep only the configured number active.",
+        "Native GPUI calls start_composer_attachment_upload for every accepted path immediately and spawns one unbounded task per path; main.rs contains no maxConcurrentFileUploads marker."
+      ],
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13213-13338.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/rust-service-upload-queue-concurrency-704-798.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts",
+        "static-mechanical-checks.json"
+      ]
+    },
+    {
+      "id": "UPG52-04",
+      "fleet45_overlap": "D3 residual and expanded in native shell",
+      "severity": "major",
+      "surface": "retry supersession and stale upload progress/settlement identity",
+      "status": "residual-expanded",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:7327-7369",
+        "rust/apps/dsh-gpui/src/main.rs:13388-13423",
+        "rust/apps/dsh-gpui/src/main.rs:1540-1560",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:827-839"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:382-396",
+        "packages/client/ui-conversation/src/client/service.ts:405-441"
+      ],
+      "reproduction_steps": [
+        "Start an upload, then retry it while the old request is still in flight or can still emit a late callback.",
+        "Oracle aborts the old controller and drops progress/settlement unless the current operation controller identity matches; retry is also refused unless the row is error.",
+        "Native GPUI starts a second upload for the same attachment id without cancellation token, operation generation, or error-state guard; progress/settled events are matched only by attachment id. Late progress can overwrite the retry percentage and late settlement can incorrectly mark the retry failed or ready. The reusable Rust service still has the id-only progress hole even though final settlement is token-guarded."
+      ],
+      "evidence": [
+        "excerpts/rust-main-progress-settled-id-only-7323-7370.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/rust-service-upload-progress-settlement-800-905.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts"
+      ]
+    },
+    {
+      "id": "UPG52-05",
+      "fleet45_overlap": "D5 residual in reusable service and expanded by native shell",
+      "severity": "major",
+      "surface": "upload cancellation/removal/session-switch/disposal quiescence",
+      "status": "residual-expanded",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1536-1560",
+        "rust/apps/dsh-gpui/src/main.rs:13131-13146",
+        "rust/apps/dsh-gpui/src/main.rs:13381-13386",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:687-701"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205",
+        "packages/client/ui-conversation/src/client/service.ts:517-541"
+      ],
+      "reproduction_steps": [
+        "Drop a large file, then remove its row, retry it, switch Session, or dispose the controller while upload is active.",
+        "Oracle removing/dropping a draft aborts its controller and disposal awaits pending uploads before clearing state.",
+        "GPUI remove/reconcile only drops rows; upload_composer_path passes None instead of a cancellation token, retry does not cancel old work, and no abort/join exists. The reusable Rust controller aborts but never awaits spawned tasks during dispose."
+      ],
+      "evidence": [
+        "excerpts/rust-main-upload-cancellation-none-1536-1562.txt",
+        "excerpts/rust-main-reconcile-session-clears-attachments-13131-13146.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/rust-service-create-drafts-dispose-680-705.txt",
+        "excerpts/oracle-service-dispose-185-205.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts"
+      ]
+    },
+    {
+      "id": "UPG52-06",
+      "fleet45_overlap": "D4 residual",
+      "severity": "minor-major",
+      "surface": "echo-retirement attachment ownership after prompt acceptance",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1757-1763",
+        "rust/apps/dsh-gpui/src/main.rs:13673-13678"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319"
+      ],
+      "reproduction_steps": [
+        "Submit a prompt with attachments and let the Host accept it.",
+        "Oracle keeps draft ownership until the pending echo retires, using onRetire to distinguish observed and unobserved retirement before release.",
+        "GPUI passes on_retire: None and clear_ready_composer_attachments immediately after admission, so no observed/unobserved retirement transaction exists."
+      ],
+      "evidence": [
+        "excerpts/rust-main-submission-on-retire-none-1750-1765.txt",
+        "excerpts/rust-main-submit-acceptance-13554-13692.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ]
+    },
+    {
+      "id": "UPG52-07",
+      "fleet45_overlap": "not observed in fleet45; new in native shell and still present",
+      "severity": "major",
+      "surface": "prompt acceptance lifecycle when inline-image serialization fails",
+      "status": "residual-new-native-shell",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1757-1763",
+        "rust/apps/dsh-gpui/src/main.rs:1796-1840"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:303-310"
+      ],
+      "reproduction_steps": [
+        "In a continuable subagent session, drop an image, then move/delete the source file before pressing Send.",
+        "begin_text_submission registers a local echo; submit_composer_prompt later fails tokio::fs::read(path) before session.prompt is invoked.",
+        "Oracle catches serialization failure and calls submission.abandon(), retiring the echo. GPUI has no submission.abandon() call on this failure path, so the pending echo can remain phantom state even though the composer reports failure."
+      ],
+      "evidence": [
+        "excerpts/rust-main-submission-registration-serialization-1745-1840.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ]
+    },
+    {
+      "id": "UPG52-08",
+      "fleet45_overlap": "not observed in fleet45; new in native shell and still present",
+      "severity": "major",
+      "surface": "prompt acceptance attachment capture/supersession",
+      "status": "residual-new-native-shell",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13571-13600",
+        "rust/apps/dsh-gpui/src/main.rs:13428-13435",
+        "rust/apps/dsh-gpui/src/main.rs:13673-13678"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:240-319",
+        "packages/client/ui-conversation/src/client/service.ts:536-538"
+      ],
+      "reproduction_steps": [
+        "Upload attachment A, type a prompt, and press Send.",
+        "While Host admission is still pending, drop small attachment B (possible because outer drop bypasses locked/busy gates) and let B become ready before the original prompt is accepted.",
+        "Oracle captures submitted attachment ids/content and releases only those attachments after acceptance. GPUI stores no submitted attachment id set; on acceptance clear_ready_composer_attachments deletes every ready row, including B, even though B was never part of the accepted prompt."
+      ],
+      "evidence": [
+        "excerpts/rust-main-submit-acceptance-13554-13692.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts"
+      ]
+    },
+    {
+      "id": "UPG52-09",
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "severity": "major",
+      "surface": "cross-session draft attachment movement/rebind",
+      "status": "new-native-shell-regression",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13131-13146"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:367-389",
+        "packages/client/ui-conversation/src/client/service.ts:326-329",
+        "packages/client/ui-conversation/src/client/service.ts:373-379"
+      ],
+      "reproduction_steps": [
+        "In Session A, attach a file or image without starting submission.",
+        "Navigate to Session B.",
+        "Oracle moveDraft transfers idle draft attachment ids to the next input shell and rebinds upload ownership to the destination Session. GPUI reconcile_composer_attachment_session compares the active Session id and simply clears composer_attachments, losing the attachment and upload state rather than moving/rebinding it."
+      ],
+      "evidence": [
+        "excerpts/rust-main-reconcile-session-clears-attachments-13131-13146.txt",
+        "excerpts/oracle-apply-move-draft-365-392.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts"
+      ],
+      "notes": "The reusable u121a apply.rs move/rebind implementation remains byte-identical and correct, but the active native GPUI shell no longer uses it."
+    },
+    {
+      "id": "UPG52-10",
+      "fleet45_overlap": "D2 residual; native shell duplicate is mitigated but reusable service remains divergent",
+      "severity": "major",
+      "surface": "image draft failure/uploading state must reject service submission, not inline",
+      "status": "residual-in-library-mitigated-in-native-shell",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-494",
+        "rust/crates/client/ui-conversation/src/units/u121b/hub.rs:496-520",
+        "rust/apps/dsh-gpui/src/main.rs:13446-13466"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264",
+        "packages/client/ui-conversation/src/client/service.ts:276-283"
+      ],
+      "reproduction_steps": [
+        "Call ConversationController send_session directly or through the reusable u121b hub with an ordinary-session image draft whose upload row exists and is Uploading or Error.",
+        "Oracle uploadFor throws whenever an existing image upload row is absent from the ready set; only an image with no upload row may inline.",
+        "Rust service treats missing or non-ready identically and falls through to encode_image, sending bytes inline. The native GPUI shell separately filters only ready attachments, so the GPUI click path is mitigated, but the public/reusable controller path remains divergent."
+      ],
+      "evidence": [
+        "excerpts/rust-service-send-nonready-image-455-507.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts"
+      ]
+    }
+  ],
+  "owner_permission_reclassification": {
+    "fleet45_D1": "stale/invalid for owner-local GPUI at exact candidate",
+    "reason": "dsh-gpui launches a local sibling dsh desktop-host (launch.rs:159-207); desktop_remote wraps every gateway invocation in PrincipalKind::Owner (desktop_remote.rs:106-114); remote-access owner bypass means session/prompt, session/cancel, and fileUploads/upload are allowed for this product path. Hardcoded denied:false facts are semantically correct for the owner principal even though the browser oracle must read useAccess for non-owner peers.",
+    "evidence": [
+      "excerpts/rust-dsh-desktop-remote-owner-principal-95-118.txt",
+      "excerpts/rust-gpui-launch-local-desktop-host-159-207.txt",
+      "excerpts/rust-remote-access-owner-bypass-264-314.txt"
+    ]
+  }
+}

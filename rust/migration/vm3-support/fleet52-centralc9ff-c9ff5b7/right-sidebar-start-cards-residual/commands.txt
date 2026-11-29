@@ -1,0 +1,87 @@
+# exact material command record; timestamps and outputs are in JSON/evidence files
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual"
+ls -la "/Users/devin/dsh-fleet52-runtime/build-manifest.json" "/Users/devin/dsh-fleet52-runtime"
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+
+# binary manifest/sha/mtime verification, as executed through python3 stdin:
+python3 - <<'PY'
+import json,hashlib,pathlib,time,os
+art=pathlib.Path('/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual')
+mp=pathlib.Path('/Users/devin/dsh-fleet52-runtime/build-manifest.json')
+man=json.loads(mp.read_text())
+out={'verified_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'manifest':str(mp),'candidate_commit':man.get('candidate_commit'),'built_at':man.get('built_at'),'binaries':{},'mismatches':[],'fresh':man.get('candidate_commit')=='c9ff5b7565c004d124b2c523119c712b01256938'}
+for name,meta in man.get('files',{}).items():
+ p=pathlib.Path('/Users/devin/dsh-fleet52-runtime')/name
+ b=p.read_bytes()
+ st=p.stat()
+ rec={'path':str(p),'sha256':hashlib.sha256(b).hexdigest(),'size':len(b),'mtime_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(st.st_mtime)),'manifest_sha256':meta.get('sha256'),'manifest_size':meta.get('size'),'manifest_mtime':meta.get('mtime')}
+ for k in ['sha256','size']:
+  if rec[k]!=rec['manifest_'+k]: out['mismatches'].append({'binary':name,'field':k,'actual':rec[k],'manifest':rec['manifest_'+k]})
+ out['binaries'][name]=rec
+out['fresh']=out['fresh'] and not out['mismatches']
+(art/'runtime'/'binary-verification.json').write_text(json.dumps(out,indent=2,sort_keys=True)+'\n')
+print(json.dumps({'fresh':out['fresh'],'mismatches':out['mismatches'],'built_at':out['built_at']}))
+PY
+
+# exact immutable candidate/oracle inspection
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse --verify c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'guide-entry\|terminal-guide-entry\|browser_copy\|files_shortcut_keys\|justify_center\|fn open_dock_page\|close(&guide_key' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'Browser\|Browse web pages' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/client/ui-sidebar-browser rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | sed -n '16535,16772p' | nl -ba -v16535
+cd /Users/devin/repos/deepseek-harness-gpui && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs | sed -n '15740,15760p' | nl -ba -v15740
+
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && sed -n '400,415p' packages/client/ui-sidebar-right/src/client/tab-registry.ts | nl -ba -v400
+cd /Users/devin/repos/deepseek-harness && sed -n '27,40p' packages/client/ui-sidebar-files/src/client/definition.tsx | nl -ba -v27
+cd /Users/devin/repos/deepseek-harness && sed -n '68,78p' packages/client/ui-sidebar-terminal/src/client/index.ts | nl -ba -v68
+cd /Users/devin/repos/deepseek-harness && sed -n '14,28p' packages/client/ui-sidebar-browser/src/client/definition.tsx | nl -ba -v14
+cd /Users/devin/repos/deepseek-harness && sed -n '133,175p' packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx | nl -ba -v133
+cd /Users/devin/repos/deepseek-harness && sed -n '1,90p' packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css | nl -ba
+cd /Users/devin/repos/deepseek-harness && sed -n '126,142p' packages/client/ui-sidebar-files/src/client/index.ts | nl -ba -v126
+cd /Users/devin/repos/deepseek-harness && sed -n '1,90p' packages/client/ui-sidebar-right/src/client/tabs/guide/guide-pins.ts | nl -ba
+cd /Users/devin/repos/deepseek-harness && sed -n '31,56p' packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx | nl -ba -v31
+
+# mechanical fleet51 comparison, as executed through python3 stdin:
+python3 - <<'PY'
+import subprocess,hashlib,difflib,pathlib,json
+repo='/Users/devin/repos/deepseek-harness-gpui'
+new='c9ff5b7565c004d124b2c523119c712b01256938'; old='43a8b500b647d1f89bd4100fd6a8a2da04bec9a0'
+def show(c): return subprocess.check_output(['git','-C',repo,'show',c+':rust/apps/dsh-gpui/src/main.rs'],text=True)
+def seg(text,a,b):
+ s=text.find(a); e=text.find(b,s); return text[s:e]
+def oseg(text): return seg(text,'    fn open_dock_page(','\n    fn open_files_page')
+def gseg(text): return seg(text,'            let mut guide = div()','            body = body.child(guide);')
+nt=show(new); ot=show(old)
+out={}
+for name,fn in [('guide',gseg),('open_dock_page',oseg)]:
+ a=fn(ot); b=fn(nt)
+ out[name]={'fleet51_sha256':hashlib.sha256(a.encode()).hexdigest(),'candidate_sha256':hashlib.sha256(b.encode()).hexdigest(),'byte_identical':a==b}
+ if a!=b:
+  diff='\n'.join(difflib.unified_diff(a.splitlines(),b.splitlines(),fromfile=old[:7],tofile=new[:7],lineterm=''))
+  pathlib.Path('/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual/fleet51-to-candidate-'+name+'-diff.txt').write_text(diff+'\n')
+print(json.dumps(out,indent=2))
+PY
+
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual" && python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.txt
+
+# runtime lock state inspection and stale-dead-owner cleanup (no live lock stolen)
+if [ -d /tmp/dsh52-runtime-lock ]; then ls -la /tmp/dsh52-runtime-lock; cat /tmp/dsh52-runtime-lock/owner; fi
+ps -p 16669 -o pid,stat,etime,command
+ps aux | grep -E 'dsh-gpui|dsh ' | grep -v grep | head -30
+rm -f /tmp/dsh52-runtime-lock/owner
+rmdir /tmp/dsh52-runtime-lock
+
+# runtime validation; script source is runtime_validate.py in this artifact
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual" && python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err
+# runtime_validate.py acquired /tmp/dsh52-runtime-lock by mkdir, wrote owner, launched /Users/devin/dsh-fleet52-runtime/dsh-gpui with DSH_DESKTOP_HOST=/Users/devin/dsh-fleet52-runtime/dsh and isolated state, drove clicks/keys/command-J through runtime/macgui.py, captured screens, ended app, released lock, removed isolated state
+
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual/runtime" && ffmpeg -y -loglevel error -i 11-start-guide.png -vf crop=540:820:900:190 11-start-guide-rightcrop540.png
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual/runtime" && ffmpeg -y -loglevel error -i 11-start-guide-rightcrop540.png -vf crop=110:48:330:335,scale=440:192:flags=neighbor 11-files-chip-zoom.png
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual/runtime" && ffmpeg -y -loglevel error -i 11-start-guide-rightcrop540.png -vf crop=540:360:0:200,scale=1080:720 11-cards-zoom.png
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual/runtime" && shasum -a 256 *.png
+
+# final validation/inspection commands
+cd "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/right-sidebar-start-cards-residual" && python3 -m json.tool result.json >/dev/null && python3 -m json.tool runtime/runtime-summary.json >/dev/null && python3 -m json.tool runtime/binary-verification.json >/dev/null
+ps -p 23766,31395 -o pid,stat,command
+git -C /Users/devin/repos/deepseek-harness-gpui status --short | head -20
+git -C /Users/devin/repos/deepseek-harness status --short | head -20

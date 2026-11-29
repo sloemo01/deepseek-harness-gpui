@@ -1,0 +1,14 @@
+$ git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- <lane-relevant rust files>
+
+$ git show --stat --oneline c9ff5b7565c004d124b2c523119c712b01256938
+c9ff5b756 Reuse shared Agent presets cards in the browser
+ rust/Cargo.lock                                    |   1 +
+ rust/apps/web/src/bin/dsh-web-build.rs             |   3 +-
+ rust/crates/client/ui-agent-preset/src/browser.css |  75 +++++++
+ rust/crates/client/ui-agent-preset/src/browser.rs  |  89 +-------
+ rust/crates/client/web/Cargo.toml                  |   1 +
+ rust/crates/client/web/src/browser_app.rs          | 236 +++++++--------------
+ rust/crates/client/web/src/browser_shell.css       | 147 +------------
+ rust/crates/client/web/src/webclient/memory.rs     |   4 +-
+ rust/crates/client/web/src/webclient/styling.rs    |   7 +
+ 9 files changed, 181 insertions(+), 382 deletions(-)

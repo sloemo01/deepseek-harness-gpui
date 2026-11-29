@@ -1,0 +1,106 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-search-locale-residual",
+  "artifact_files": [
+    "binary-verification.json",
+    "binary-verification.txt",
+    "candidate-object-verification.txt",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "extracted-files.txt",
+    "integration-wiring-scan.json",
+    "integration_wiring_scan.py",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "result.json",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-contention.json",
+    "runtime-lock-status.txt",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json"
+  ],
+  "binary_built_at": "",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "cleanup": {
+    "completed_at": "2026-11-29T10:07:56Z",
+    "removed_temp": [
+      "/tmp/dsh52-wsl-src",
+      "/tmp/dsh52-wsl-oracle",
+      "/tmp/dsh52-rgprobe",
+      "/tmp/dsh52-scan.py",
+      "/tmp/dsh52-lock-err",
+      "/tmp/dsh52-lock-err2"
+    ]
+  },
+  "constraints": {
+    "branch_switch": false,
+    "cargo_builds": false,
+    "commits": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false,
+    "product_source_modified": false,
+    "prs": false,
+    "pushes": false
+  },
+  "defect_count": 15,
+  "fixed_fleet45_defects": [],
+  "lane": "workspace-search-locale-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection using git show; no mutable checkout used",
+    "All six behavior-bearing files in this seam are byte-identical to fleet51 candidate 43a8b500, but fleet52 scans/probes were rerun against exact c9ff extraction",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs)",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys",
+    "fleet45 two-second polling trigger remains removed"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "runtime": {
+    "binary_mtime_verified_at": "2026-11-29T10:03:41.640356+00:00",
+    "launch_timestamp": "",
+    "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "manifest_candidate_exact": true,
+    "mtime_discrepancy": "filesystem mtimes are 40-46 seconds earlier than manifest mtime fields; recorded in binary-verification artifacts",
+    "reason": "/tmp/dsh52-runtime-lock owned by other fleet52 lanes at observations at 10:00Z, 10:03:12Z, and 10:06:52Z; lock never stolen and no process launched",
+    "screenshot_timestamp": "",
+    "sha256_and_size_match": true,
+    "static_failure_independent_of_runtime": true,
+    "status": "blocked_before_launch"
+  },
+  "stale_fleet45_evidence": [
+    "fleet45 hardcoded mutation-menu literals remain absent because the menu shape changed; this is stale evidence, while active hardcoded Files/file-operation copy keeps D5 residual"
+  ],
+  "status": "fail",
+  "summary": "Exact c9ff5b75 static/mechanical revalidation confirms 15 workspace file-search defects residual or changed-residual: Unicode/IME input rejection, unwired empty/incomplete/failure/pending states, raw error surface, active hardcoded copy, missing per-directory/noWorkspace states, file-only result counts, latent locale fallback divergence, wrong nested row fill geometry, non-Intl collation, manual non-ripgrep backend semantics, unsafe Unicode highlight ranges, and refresh replacing settled rows. Dictionary parity and currently renderable raw-key coverage pass; the fleet45 two-second polling trigger remains fixed. GUI runtime was blocked by the shared lock, but all reported failures are deterministic exact-source/oracle mismatches.",
+  "validated_at": "2026-11-29T10:07:56Z"
+}

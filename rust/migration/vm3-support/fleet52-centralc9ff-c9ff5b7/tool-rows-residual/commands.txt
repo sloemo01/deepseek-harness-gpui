@@ -1,0 +1,8 @@
+# Principal exact commands (run from artifact script unless noted)
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 95f4830e7a686e3877023d3e25579d64674e42f2 c9ff5b7565c004d124b2c523119c712b01256938 -- <lane paths>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh-gpui /Users/devin/dsh-fleet52-runtime/dsh
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh-gpui /Users/devin/dsh-fleet52-runtime/dsh
+python3 extract_validate.py

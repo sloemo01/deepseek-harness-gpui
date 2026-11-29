@@ -1,0 +1,232 @@
+{
+  "lane": "hero-session-list-visual",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "status": "fail",
+  "defect_count": 8,
+  "defects": [
+    {
+      "id": "HSLG-001",
+      "classification": "residual",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Agent preset seat remains outside horizontal hero workspace row",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:19732-19749",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700"
+    },
+    {
+      "id": "HSLG-002",
+      "classification": "residual",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Session hover action strip cannot reveal because hidden/display-none plus visibility-only hover; More trigger 16px vs effective 14px",
+      "candidate_ref": "view.rs:1386-1399,1435",
+      "oracle_ref": "Rows.tsx:650-678; Rows.module.css:253-324,438-458"
+    },
+    {
+      "id": "HSLG-003",
+      "classification": "residual",
+      "severity": "major",
+      "status": "fail",
+      "title": "Running marker remains 10px loading-outline instead of 14px StateDot track+arc",
+      "candidate_ref": "view.rs:3005-3040",
+      "oracle_ref": "StateDot.tsx:36-77; StateDot.module.css:34-83"
+    },
+    {
+      "id": "HSLG-004",
+      "classification": "residual_broadened",
+      "severity": "minor",
+      "status": "fail",
+      "title": "Workspace expand triangle is 16px/caption-colored/raw-radians(90)/untransitioned versus oracle 14px/tertiary/90deg/150ms",
+      "candidate_ref": "view.rs:2001-2013",
+      "oracle_ref": "Rows.tsx:228-233; Rows.module.css:132-171; artwork.ts:42"
+    },
+    {
+      "id": "HSLG-005",
+      "classification": "residual",
+      "severity": "major",
+      "status": "fail",
+      "title": "Transparent 3px paint-inset/background-clip geometry absent; candidate incorrectly uses 2px focus-ring width",
+      "candidate_ref": "view.rs:1306-1312,3122-3126; metrics.rs:51-69",
+      "oracle_ref": "Rows.module.css:1-16; SidebarRoot.module.css:9-13"
+    },
+    {
+      "id": "HSLG-006",
+      "classification": "residual",
+      "severity": "minor",
+      "status": "fail",
+      "title": "First flat-list row receives unconditional 2px margin unlike oracle sibling-only spacing",
+      "candidate_ref": "view.rs:1306-1312,2741-2765",
+      "oracle_ref": "WorkspaceBrowser.module.css:396-400"
+    },
+    {
+      "id": "HSLG-007",
+      "classification": "new_changed_regression",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Workspace hover chevron and quick actions cannot reveal after direct-central hidden/display-none rewrite",
+      "candidate_ref": "view.rs:1995-2014,2038-2044",
+      "oracle_ref": "Rows.module.css:156-162,253-270"
+    },
+    {
+      "id": "HSLG-008",
+      "classification": "newly_identified",
+      "severity": "minor",
+      "status": "fail",
+      "title": "Collapsed workspace folder active color ignores oracle expanded gate",
+      "candidate_ref": "view.rs:1975-1979",
+      "oracle_ref": "Rows.tsx:194-205"
+    }
+  ],
+  "passes": [
+    {
+      "surface": "scoped_svg_artwork",
+      "status": "pass",
+      "detail": "10/10 exact SVG string matches"
+    },
+    {
+      "surface": "compact_timestamps",
+      "status": "pass",
+      "detail": "same buckets and English compact copy as oracle"
+    },
+    {
+      "surface": "resting_timestamp_pin",
+      "status": "pass",
+      "detail": "compact timestamp plus one passive 14px pin; runtime resting capture shows now"
+    },
+    {
+      "surface": "activity_priority",
+      "status": "pass",
+      "detail": "pending/running/subagent precede unread completion"
+    },
+    {
+      "surface": "session_row_height_radius",
+      "status": "pass",
+      "detail": "32px height and 12px radius match oracle"
+    },
+    {
+      "surface": "context_menu_model",
+      "status": "pass",
+      "detail": "secondary-click session/workspace menus exist; session pin/unpin entries present"
+    },
+    {
+      "surface": "workspace_chip_and_preset_chip_internal_geometry",
+      "status": "partial_pass",
+      "detail": "chip internals match resting oracle metrics, but composition/placement fails HSLG-001"
+    }
+  ],
+  "summary": "All six fleet45 defects remain residual at exact candidate c9ff5b75; workspace hover reveal regressed/changed, and a collapsed-folder active-color mismatch was newly identified. Icons, timestamps, activity priority, resting pin composition, and context-menu data model pass mechanically.",
+  "runtime": {
+    "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_candidate_matches": true,
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "binaries": {
+      "dsh": {
+        "manifest_mtime": "2026-11-29T09:59:45.547286+00:00",
+        "mtime_epoch": 1795946385.5472858,
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh",
+        "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "sha256_matches": true,
+        "size": 58411904
+      },
+      "dsh-gpui": {
+        "manifest_mtime": "2026-11-29T09:59:45.675407+00:00",
+        "mtime_epoch": 1795946385.6754072,
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+        "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "sha256_matches": true,
+        "size": 59335840
+      }
+    },
+    "seed_status": "ok",
+    "seeded_workspace_id": "9cb7a43e-c7ac-4e9a-a6ab-faa5060a9b65",
+    "seeded_nonblank_session_id": "session-13b5f9db-d785-452d-97b2-452167137112",
+    "launch_timestamp": "2026-11-29T10:15:30.927213Z",
+    "finished_utc": "2026-11-29T10:15:45.366475Z",
+    "window_metrics": [
+      160,
+      190,
+      1280,
+      820
+    ],
+    "screenshot_timestamps": {
+      "01-full-initial-hero.png": "2026-11-29T10:15:42.597467Z",
+      "01z-hero-center.png": "2026-11-29T10:15:43.246454Z",
+      "01z-sidebar-resting.png": "2026-11-29T10:15:43.916763Z"
+    },
+    "screenshot_hashes": {
+      "01-full-initial-hero.png": "5e01ffcf0217a69df25d266a1f9c91e8d858d933641ddbf2a377cbf2da22663c",
+      "01z-hero-center.png": "53e177ab165ee982775a2a3e937e0eb52100af72d0b62632d7d3c6fec3d46d22",
+      "01z-sidebar-resting.png": "194b957ad37c199047f764a64730b6228c810df43316b6d96aef77da12f37388"
+    },
+    "interaction_limitation": "Hover/click capture did not complete because the first lane-local ctypes mouse helper lacked a 64-bit restype; defect conclusions use exact gpui display semantics and exact source comparison. A corrected second waiter never acquired the serialized lock before termination.",
+    "temp_removed": true
+  },
+  "artifacts": {
+    "evidence_md": "evidence.md",
+    "static_checks": "logs/static-checks.json",
+    "icon_comparison": "logs/icon-comparison.json",
+    "binary_verification": "logs/binary-verification.log",
+    "runtime_results": "logs/runtime-results.json",
+    "runtime_actions": "logs/runtime-actions-first-incomplete.jsonl",
+    "commands": "commands.log",
+    "screenshots": [
+      "screenshots/01-full-initial-hero.png",
+      "screenshots/01z-hero-center.png",
+      "screenshots/01z-sidebar-resting.png",
+      "screenshots/oracle-reference-workspace-row.png"
+    ],
+    "sources": [
+      "sources/gpui-0.2.2-api-semantics.txt",
+      "sources/gpui-0.2.2-hidden-semantics.txt",
+      "sources/oracle-agent-preset-seat-css.txt",
+      "sources/oracle-en-time-status-copy.txt",
+      "sources/oracle-flat-list-css.txt",
+      "sources/oracle-hero-composition.txt",
+      "sources/oracle-hero-row-css.txt",
+      "sources/oracle-icon-artwork-sizes.txt",
+      "sources/oracle-icon-button-css.txt",
+      "sources/oracle-project-row-active.txt",
+      "sources/oracle-project-row-icon-css.txt",
+      "sources/oracle-relative-time.txt",
+      "sources/oracle-rows-actions-css.txt",
+      "sources/oracle-rows-composition.txt",
+      "sources/oracle-rows-geometry-css.txt",
+      "sources/oracle-sidebar-root-vars.txt",
+      "sources/oracle-statedot-css.txt",
+      "sources/oracle-statedot.txt",
+      "sources/oracle-workspace-chip-css.txt",
+      "sources/prior94-workspace-hover-state.txt",
+      "sources/rust-agent-preset-seat-style.txt",
+      "sources/rust-agent-preset-seat-view.txt",
+      "sources/rust-core-metrics.txt",
+      "sources/rust-en-time-status-copy.txt",
+      "sources/rust-flat-list.txt",
+      "sources/rust-gpui-version.txt",
+      "sources/rust-hero-row-helper.txt",
+      "sources/rust-hero-style-constants.txt",
+      "sources/rust-main-hero-placement.txt",
+      "sources/rust-session-row.txt",
+      "sources/rust-time-and-activity.txt",
+      "sources/rust-workspace-row-actions.txt"
+    ],
+    "runtime_second_waiter_actions": "logs/runtime-actions-second-waiter-never-acquired.jsonl"
+  },
+  "artifact_hashes": {
+    "evidence.md": "022f892c831aa2217547451077c5bb70d0f1ff3872ab6b0b29496451be7a3bac",
+    "logs/static-checks.json": "910dee74c4361c048759d033fa35ed5a9bd23e862555e08dfe463c2f8d8af60f",
+    "logs/icon-comparison.json": "0ccd505d99259ef6751caa32cda796451c1a65bbc15ed8ae365cda37f37b5962",
+    "logs/runtime-results.json": "8ba76976319081b02b1d86a0038c4ddb6ccf458515a66b58f8ab2d6818e645a2"
+  },
+  "constraints": {
+    "product_source_edited": false,
+    "branch_switched": false,
+    "committed_or_pushed": false,
+    "cargo_build_or_dependency_install": false,
+    "temp_state_cleaned": true
+  },
+  "recorded_at": "2026-11-29T10:20:56.599710Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/hero-session-list-visual",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00"
+}

@@ -1,0 +1,76 @@
+rust:rust/crates/interaction/commands/src/units/u007c/runtime.rs:543-617
+   543	/// Human-command registry. Plain-context definitions are global; definitions
+   544	/// registered with a scope shadow globals for that agent.
+   545	pub struct CommandRuntime {
+   546	    state: Arc<RwLock<RegistryState>>,
+   547	    /// Monotonic per-instance counter behind `mint_command_id`.
+   548	    command_seq: AtomicU64,
+   549	    /// Instance token keeping minted ids unique across process restarts over
+   550	    /// one resumed log.
+   551	    instance_token: String,
+   552	    listeners: Arc<Mutex<Vec<(u64, ChangeCallback)>>>,
+   553	    next_listener_id: AtomicU64,
+   554	}
+   555	
+   556	impl Default for CommandRuntime {
+   557	    fn default() -> Self {
+   558	        Self::new()
+   559	    }
+   560	}
+   561	
+   562	impl CommandRuntime {
+   563	    pub fn new() -> Self {
+   564	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+   565	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+   566	            .to_string()
+   567	            .chars()
+   568	            .take(8)
+   569	            .collect();
+   570	        Self {
+   571	            state: Arc::new(RwLock::new(RegistryState {
+   572	                global: Layer {
+   573	                    commands: HashMap::new(),
+   574	                },
+   575	                scoped: HashMap::new(),
+   576	                file_receipt_resolver: None,
+   577	                attachment_store: None,
+   578	            })),
+   579	            command_seq: AtomicU64::new(0),
+   580	            instance_token,
+   581	            listeners: Arc::new(Mutex::new(Vec::new())),
+   582	            next_listener_id: AtomicU64::new(0),
+   583	        }
+   584	    }
+   585	
+   586	    /// Install or remove the deployment attachment store, mirroring the
+   587	    /// optional `attachments` service composition.
+   588	    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+   589	        self.state
+   590	            .write()
+   591	            .expect("commands registry poisoned")
+   592	            .attachment_store = store;
+   593	    }
+   594	
+   595	    /// Observe registry mutations. Observer failures are contained and cannot
+   596	    /// veto the mutation. Returns the exact disposer.
+   597	    pub fn on_change(&self, callback: ChangeCallback) -> ChangeListenerRegistration {
+   598	        let id = self.next_listener_id.fetch_add(1, Ordering::Relaxed);
+   599	        self.listeners
+   600	            .lock()
+   601	            .expect("commands listeners poisoned")
+   602	            .push((id, callback));
+   603	        ChangeListenerRegistration {
+   604	            listeners: Arc::downgrade(&self.listeners),
+   605	            id,
+   606	        }
+   607	    }
+   608	
+   609	    /// Register a global (`scope: None`) or agent-scoped command.
+   610	    ///
+   611	    /// Returns the exact effect disposer that unregisters this definition.
+   612	    pub fn register(
+   613	        self: &Arc<Self>,
+   614	        definition: CommandDefinition,
+   615	        scope: Option<ScopeKey>,
+   616	    ) -> Result<CommandRegistration, CommandDefinitionError> {
+   617	        let registered = Arc::new(normalize_definition(definition)?);

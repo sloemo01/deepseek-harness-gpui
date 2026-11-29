@@ -1,0 +1,43 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "mtime_epoch": 1795946385.6754072,
+    "mtime_utc": "2026-11-29T09:59:45.675407Z",
+    "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T10:21:09.645796Z"
+  },
+  "error": "RuntimeError('streaming prompt did not create a turn')",
+  "finished_utc": "2026-11-29T10:21:38.027660Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T10:21:16.538473Z",
+    "pid": 80765
+  },
+  "oracle_expected_escape_cancelled": true,
+  "runtime_status": "error",
+  "screenshots": [
+    {
+      "bytes": 170937,
+      "file": "01-initial.png",
+      "sha256": "fd00470434a6271326adc411b053b7373d02d87b8435e3d1ac91aafbe5be3ab7",
+      "utc": "2026-11-29T10:21:19.203283Z"
+    },
+    {
+      "bytes": 169676,
+      "file": "03-draft-before-submit.png",
+      "sha256": "38b0a0fcd5cdca0e04c6293af1f3d024d3be0577bafa496bc692f2b3341c29e8",
+      "utc": "2026-11-29T10:21:24.741014Z"
+    }
+  ],
+  "started_utc": "2026-11-29T10:21:09.622561Z",
+  "window": [
+    160,
+    190,
+    1280,
+    820
+  ]
+}

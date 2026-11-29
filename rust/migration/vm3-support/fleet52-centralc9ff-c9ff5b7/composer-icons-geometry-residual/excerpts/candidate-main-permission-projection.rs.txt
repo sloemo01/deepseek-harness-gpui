@@ -1,0 +1,18 @@
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs lines 6920-6935
+
+6920:             return;
+6921:         };
+6922:         let catalog = self.permission_directory.value().cloned();
+6923:         let locale = cx.global::<Catalog>().locale();
+6924:         self.permission_session_picker.update(cx, |picker, cx| {
+6925:             picker.project(
+6926:                 catalog,
+6927:                 PermissionSurface::Session {
+6928:                     current,
+6929:                     locked,
+6930:                     compact: false,
+6931:                 },
+6932:                 locale,
+6933:                 cx,
+6934:             );
+6935:         });

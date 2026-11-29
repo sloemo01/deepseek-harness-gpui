@@ -1,0 +1,196 @@
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css lines 270-465
+
+270: 
+271: /* Toolbar: attach + Plan + Read-only on the left; model + send on the right
+272:    (figma Input_Bottom chrome). */
+273: .row {
+274:   display: flex;
+275:   flex-wrap: wrap;
+276:   align-items: center;
+277:   justify-content: space-between;
+278:   gap: 12px;
+279:   padding: 4px 8px 8px;
+280:   min-width: 0;
+281:   /* Size container so the chips inside can collapse to icon-only when the
+282:      card runs out of row width (PermissionSelect @container rule). Anonymous
+283:      on purpose: CSS modules hash container-name per module, so a name declared
+284:      here can never match a query in another module's sheet. */
+285:   container-type: inline-size;
+286: }
+287: 
+288: .row[data-model-compact] {
+289:   --dsh-composer-model-text-display: none;
+290:   --dsh-composer-model-icon-display: block;
+291: }
+292: 
+293: .tools,
+294: .modes,
+295: .trailing {
+296:   display: flex;
+297:   align-items: center;
+298:   min-width: 0;
+299: }
+300: 
+301: /* figma 75:8208 drew 16 between + and the mode chips and 4 between Plan /
+302:    Read-only; both gaps settled on 12 so the pill chips read as separate
+303:    controls without drifting from the + control. */
+304: .tools {
+305:   gap: 12px;
+306: }
+307: 
+308: .modes {
+309:   gap: 12px;
+310: }
+311: 
+312: .trailing {
+313:   flex: none;
+314:   /* Wrap keeps the left mode chips and the right controls apart when the card
+315:      runs out of row width: the trailing group (model + send) moves to its own
+316:      line instead of the left group shrinking until its chip overlaps the
+317:      model trigger (external:107). The auto margin re-anchors it right on the
+318:      wrapped line; on a single line space-between already pins it right. */
+319:   margin-left: auto;
+320:   gap: 12px;
+321: }
+322: 
+323: /* Compact spacing preserves room for the fixed-width controls in narrow cards. */
+324: @container (max-width: 560px) {
+325:   .tools,
+326:   .modes,
+327:   .trailing {
+328:     gap: 8px;
+329:   }
+330: }
+331: 
+332: /* The attachment and send controls share a diameter and vertical center. */
+333: .add {
+334:   display: grid;
+335:   place-items: center;
+336:   flex: none;
+337:   width: 32px;
+338:   height: 32px;
+339:   border: none;
+340:   border-radius: 999px;
+341:   corner-shape: round;
+342:   background: var(--dsw-specific-selector);
+343:   color: var(--dsw-alias-label-primary);
+344:   cursor: pointer;
+345: }
+346: 
+347: @media (hover: hover) {
+348:   .add:hover:not(:disabled) {
+349:     background: var(--dsw-alias-interactive-bg-hover-solid);
+350:   }
+351: }
+352: 
+353: .add:disabled {
+354:   opacity: 0.5;
+355:   cursor: default;
+356: }
+357: 
+358: /* Plan / Read-only / model — native <select>, chip-like closed chrome
+359:    (figma ToggleButton: 13/20 medium secondary, 12px chevron). */
+360: .select {
+361:   max-width: 220px;
+362:   height: 28px;
+363:   padding: 0 20px 0 8px;
+364:   border: none;
+365:   border-radius: var(--dsw-radius-sm);
+366:   outline: none;
+367:   background-color: transparent;
+368:   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+369:   background-repeat: no-repeat;
+370:   background-position: right 4px center;
+371:   background-size: 12px 12px;
+372:   color: var(--dsw-alias-label-secondary);
+373:   font-size: 13px;
+374:   line-height: 20px;
+375:   font-weight: 500;
+376:   white-space: nowrap;
+377:   cursor: pointer;
+378:   appearance: none;
+379: }
+380: 
+381: @media (hover: hover) {
+382:   .select:hover:not(:disabled) {
+383:     background-color: var(--dsw-alias-interactive-bg-hover);
+384:   }
+385: }
+386: 
+387: .select:disabled {
+388:   opacity: 0.5;
+389:   cursor: default;
+390: }
+391: 
+392: /* The send control keeps its semantic primary fill in both palettes. */
+393: .primary {
+394:   display: grid;
+395:   place-items: center;
+396:   flex: none;
+397:   width: 32px;
+398:   height: 32px;
+399:   border: none;
+400:   border-radius: 999px;
+401:   corner-shape: round;
+402:   background: var(--dsw-alias-button-info-fill);
+403:   /* On-color ink, not the foreground token: the arrow stays white on the blue
+404:      fill in both themes (design 34:10465). */
+405:   color: var(--dsw-alias-label-on-color);
+406:   cursor: pointer;
+407:   transition: background-color 100ms ease;
+408: }
+409: 
+410: /* Solid artwork uses a smaller footprint than the thin send arrow. */
+411: .continueIcon {
+412:   transform: scale(1.5);
+413: }
+414: 
+415: @media (hover: hover) {
+416:   .primary:hover:not(:disabled) {
+417:     background: var(--dsw-alias-button-info-hover);
+418:   }
+419: }
+420: 
+421: .primary:disabled {
+422:   opacity: 0.4;
+423:   cursor: default;
+424: }
+425: 
+426: /* Sending: the message waits for the Host to accept it. The circle keeps its
+427:    full fill rather than the disabled fade, and an arc turns where the arrow was. */
+428: .primary[data-sending]:disabled {
+429:   opacity: 1;
+430:   cursor: progress;
+431: }
+432: 
+433: .sendingSpinner {
+434:   animation: input-sending 800ms linear infinite;
+435: }
+436: 
+437: @media (prefers-reduced-motion: reduce) {
+438:   .sendingSpinner {
+439:     animation-duration: 2400ms;
+440:   }
+441: }
+442: 
+443: @keyframes input-sending {
+444:   to { transform: rotate(360deg); }
+445: }
+446: 
+447: .retry {
+448:   margin-left: 8px;
+449:   padding: 1px 8px;
+450:   border: 1px solid currentColor;
+451:   border-radius: var(--dsw-radius-sm);
+452:   background: transparent;
+453:   color: inherit;
+454:   font-size: 12px;
+455:   cursor: pointer;
+456: }
+457: 
+458: .standardControls { display: flex; align-items: center; gap: 12px; min-width: 0; }
+459: .tools[hidden], .standardControls[hidden] { display: none; }
+460: .trailingActive { flex: 1; margin-left: 0; }
+461: .activity { display: flex; align-items: center; flex: none; }
+462: .activity:empty { display: none; }
+463: .activityExpanded { flex: 1; min-width: 0; }

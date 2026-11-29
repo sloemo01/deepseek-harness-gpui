@@ -1,0 +1,46 @@
+rust/crates/client/ui-core/src/workspace/navigation.rs:326-370
+326:     /// Selection restoration decision for one ready pair of snapshots.
+327:     pub fn restoration_plan(
+328:         &self,
+329:         workspaces: &WorkspaceSnapshot,
+330:         sessions: &SessionListState,
+331:     ) -> RestorationPlan {
+332:         if let Some(address) = &self.selection.subagent_address {
+333:             return RestorationPlan::RestoreSubagent(address.clone());
+334:         }
+335:         let summary = self
+336:             .selection
+337:             .session_id
+338:             .as_ref()
+339:             .and_then(|id| sessions.by_id.get(id));
+340:         let workspace = summary.and_then(|summary| {
+341:             workspaces
+342:                 .items
+343:                 .iter()
+344:                 .find(|item| item.session_ids.contains(&summary.id))
+345:         });
+346:         if let Some(summary) = summary {
+347:             if !summary.blank || workspace.is_none() {
+348:                 return RestorationPlan::RestoreSession(summary.id.clone());
+349:             }
+350:         }
+351:         let blank = match (summary, workspace) {
+352:             (Some(summary), Some(workspace))
+353:                 if summary.cwd.as_deref() == Some(workspace.path.as_str())
+354:                     && !workspaces.archived_session_ids.contains(&summary.id) =>
+355:             {
+356:                 Some((workspace.workspace_id.clone(), summary.id.clone()))
+357:             }
+358:             _ => None,
+359:         };
+360:         let target_workspace = workspace
+361:             .map(|w| w.workspace_id.clone())
+362:             .or_else(|| recent_workspace(&workspaces.items, sessions));
+363:         let initialize_default =
+364:             target_workspace.is_none() && workspaces.items.is_empty() && sessions.ids.is_empty();
+365:         RestorationPlan::ConnectWorkspace {
+366:             blank,
+367:             target_workspace,
+368:             initialize_default,
+369:         }
+370:     }

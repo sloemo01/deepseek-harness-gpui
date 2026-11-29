@@ -1,0 +1,52 @@
+# Exact command log (validation lane plugin-install-activate-residual)
+
+All candidate-source reads used exact commit c9ff5b7565c004d124b2c523119c712b01256938 through `git show`/`git grep`; the mutable parent checkout was not switched or edited.
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/plugin-install-activate-residual
+ls -la /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot/plugin-manager rust/crates/boot/app-boot rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager rust/crates/client/ui-plugin-market rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot/plugin-manager
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot/plugin-manager rust/crates/boot/app-boot rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager rust/crates/client/ui-plugin-market rust/apps/dsh/src/runtime_boot.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs
+```
+
+Focused exact-source extraction commands (all of the form below; output files are named in this artifact directory):
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n '1,430p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n '780,985p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n '880,1260p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n '1260,1935p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs | nl -ba | sed -n '2200,2345p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs | nl -ba | sed -n '900,1120p'
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/plugin_manager.rs | nl -ba | sed -n '1,80p;460,565p;760,840p;1390,1525p'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'HmrPlugin|dsh_boot_hmr|dsh-hmr|reconcile_profile|refresh_packages|pluginPackages' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot rust/apps/dsh rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-client-ui-plugin-market|DiscoverView|DiscoverController|plugins\.tab|discover' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager rust/crates/client/ui-plugin-market
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_INSTALL_LOG_EVENT|PLUGIN_MANAGER_UPDATE_STATE_EVENT|applying\s*[:=]|activate_new_bundles|AlreadyInstalled|ChangeApplication::Overridden|refresh\(' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/boot/plugin-manager/src
+```
+
+Oracle excerpts were numbered with:
+
+```sh
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/index.ts | sed -n '679,852p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/index.ts | sed -n '1150,1215p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/index.ts | sed -n '650,770p;850,950p;970,1160p;1215,1375p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-plugin-market/src/client/index.ts | sed -n '1,90p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-plugin-manager/src/client/config-ledger.ts | sed -n '1,115p'
+```
+
+Runtime probe command:
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/plugin-install-activate-residual/runtime_probe.py
+```
+
+The probe itself executes the exact binary-verification, serialized-lock, CLI, GUI, screenshot, kill-tree, and cleanup subprocesses recorded in `runtime-actions.jsonl`. No cargo build, dependency install, product-source edit, commit, push, branch switch, or PR command was run.

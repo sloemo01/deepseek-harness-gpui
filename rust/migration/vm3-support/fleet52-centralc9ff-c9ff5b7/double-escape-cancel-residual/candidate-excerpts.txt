@@ -1,0 +1,677 @@
+===== rust/apps/dsh-gpui/src/main.rs:5163-5244 — composer event subscription: Stop exists, no Escape input event =====
+  5163	        let composer_events = cx.subscribe_in(
+  5164	            &composer,
+  5165	            window,
+  5166	            |this, _input, event, window, cx| match event {
+  5167	                InputBarEvent::DraftChanged(_) => {
+  5168	                    this.command_menu_highlight = 0;
+  5169	                    cx.notify();
+  5170	                }
+  5171	                InputBarEvent::Submit { draft, mode, .. } => {
+  5172	                    let trimmed = draft.trim();
+  5173	                    let command = trimmed
+  5174	                        .strip_prefix('/')
+  5175	                        .and_then(|line| line.split_whitespace().next())
+  5176	                        .and_then(|name| {
+  5177	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+  5178	                            this.command_catalog
+  5179	                                .get(session_id.as_str())
+  5180	                                .and_then(|commands| {
+  5181	                                    commands.iter().find(|command| {
+  5182	                                        command.name == name
+  5183	                                            || (matches!(
+  5184	                                                command.name.as_str(),
+  5185	                                                "goal"
+  5186	                                                    | "plan"
+  5187	                                                    | "feedback"
+  5188	                                                    | "compact"
+  5189	                                                    | "permission"
+  5190	                                                    | "export"
+  5191	                                            ) && cx
+  5192	                                                .t("command", &format!("token.{}", command.name))
+  5193	                                                == name)
+  5194	                                    })
+  5195	                                })
+  5196	                                .cloned()
+  5197	                        });
+  5198	                    if let Some(command) = command {
+  5199	                        let canonical = format!("/{}", command.name);
+  5200	                        let bare = trimmed == canonical
+  5201	                            || (matches!(
+  5202	                                command.name.as_str(),
+  5203	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+  5204	                            ) && trimmed
+  5205	                                == format!(
+  5206	                                    "/{}",
+  5207	                                    cx.t("command", &format!("token.{}", command.name))
+  5208	                                ));
+  5209	                        if bare || command.input.is_some() {
+  5210	                            let separator = trimmed.find(char::is_whitespace);
+  5211	                            let args = separator
+  5212	                                .map(|index| trimmed[index..].trim_start())
+  5213	                                .unwrap_or("");
+  5214	                            let line = if args.is_empty() {
+  5215	                                canonical
+  5216	                            } else {
+  5217	                                format!("{canonical} {args}")
+  5218	                            };
+  5219	                            this.execute_command_line(line, true, cx);
+  5220	                            return;
+  5221	                        }
+  5222	                    }
+  5223	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5224	                }
+  5225	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5226	                InputBarEvent::UploadsHeld(text) => {
+  5227	                    let text = text.to_string();
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+  5231	                    });
+  5232	                }
+  5233	                InputBarEvent::Stop => this.stop_composer(cx),
+  5234	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5235	                InputBarEvent::ToggleCommandMenu => {
+  5236	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5237	                    window.focus(&focus);
+  5238	                    this.toggle_composer_command_menu(cx);
+  5239	                }
+  5240	                InputBarEvent::CommandMenuKey(key) => {
+  5241	                    this.handle_command_menu_key(key, cx);
+  5242	                }
+  5243	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  5244	            },
+
+
+===== rust/apps/dsh-gpui/src/main.rs:9540-9594 — shortcut_key_down: generic fixed/configurable shortcut dispatch; no Escape stop path =====
+  9540	    fn shortcut_key_down(
+  9541	        &mut self,
+  9542	        event: &KeyDownEvent,
+  9543	        window: &mut Window,
+  9544	        cx: &mut Context<Self>,
+  9545	    ) {
+  9546	        let identity = gpui_key_identity(&event.keystroke);
+  9547	        if self.shortcut_recording_active
+  9548	            || identity.code.is_empty()
+  9549	            || identity.composition
+  9550	            || identity.alt_graph
+  9551	        {
+  9552	            return;
+  9553	        }
+  9554	        if matches!(
+  9555	            identity.code.as_str(),
+  9556	            "ControlLeft"
+  9557	                | "ControlRight"
+  9558	                | "AltLeft"
+  9559	                | "AltRight"
+  9560	                | "ShiftLeft"
+  9561	                | "ShiftRight"
+  9562	                | "MetaLeft"
+  9563	                | "MetaRight"
+  9564	        ) {
+  9565	            return;
+  9566	        }
+  9567	        if !event.is_held {
+  9568	            self.shortcut_held.insert(identity.code.clone());
+  9569	        }
+  9570	        let second_code = self
+  9571	            .shortcut_held
+  9572	            .iter()
+  9573	            .find(|code| code.as_str() != identity.code)
+  9574	            .cloned();
+  9575	        let modifiers = event.keystroke.modifiers;
+  9576	        let gesture = gesture_from_native_input(
+  9577	            identity.code,
+  9578	            second_code,
+  9579	            modifiers.control,
+  9580	            modifiers.alt,
+  9581	            modifiers.shift,
+  9582	            modifiers.platform,
+  9583	            event.is_held,
+  9584	        );
+  9585	        let context = self.shortcut_context(ShortcutSource::Keyboard, window, cx);
+  9586	        let mut consumed = false;
+  9587	        let dispatch = self
+  9588	            .shortcut_system
+  9589	            .registry
+  9590	            .dispatch(&gesture, &context, || consumed = true);
+  9591	        if consumed || !matches!(dispatch, ShortcutDispatch::Pass) {
+  9592	            cx.stop_propagation();
+  9593	        }
+  9594	    }
+
+
+===== rust/apps/dsh-gpui/src/main.rs:9727-9737 — escape_key_down: only closes drawer surface =====
+  9727	    fn escape_key_down(
+  9728	        &mut self,
+  9729	        event: &KeyDownEvent,
+  9730	        window: &mut Window,
+  9731	        cx: &mut Context<Self>,
+  9732	    ) {
+  9733	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9734	            self.close_drawer_surface(window, cx);
+  9735	            cx.stop_propagation();
+  9736	        }
+  9737	    }
+
+
+===== rust/apps/dsh-gpui/src/main.rs:13691-13705 — stop_composer: Stop-button session.cancel and runtime.error failure =====
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+
+
+===== rust/apps/dsh-gpui/src/main.rs:19042-19091 — InputBarFacts projection: toast hardcoded None =====
+ 19042	        let facts = InputBarFacts {
+ 19043	            live_input: session_present,
+ 19044	            live_keyboard: session_present,
+ 19045	            live_actions: session_present,
+ 19046	            draft: draft.clone(),
+ 19047	            draft_rev: 0,
+ 19048	            attachment_count: composer_attachment_count,
+ 19049	            queue_len,
+ 19050	            phase: if self.composer_submitting {
+ 19051	                InputPhase::Sending
+ 19052	            } else if command_claim.is_some() {
+ 19053	                InputPhase::Claimed
+ 19054	            } else {
+ 19055	                InputPhase::Plain
+ 19056	            },
+ 19057	            claim: command_claim,
+ 19058	            inert: !session_present,
+ 19059	            blocked: false,
+ 19060	            removed,
+ 19061	            running,
+ 19062	            retryable_failure,
+ 19063	            retry_available: false,
+ 19064	            pending_human_input,
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+
+
+===== rust/apps/dsh-gpui/src/main.rs:20660-20714 — root event registration: capture shortcut dispatch, bubble escape fallback, pointer modality only =====
+ 20660	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20661	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20662	                    cx.notify();
+ 20663	                }
+ 20664	                if !this.settings_writable {
+ 20665	                    return;
+ 20666	                }
+ 20667	                let modifiers = event.keystroke.modifiers;
+ 20668	                if modifiers.function {
+ 20669	                    return;
+ 20670	                }
+ 20671	                let code = match event.keystroke.key.as_str() {
+ 20672	                    "=" => "Equal",
+ 20673	                    "-" => "Minus",
+ 20674	                    _ => return,
+ 20675	                };
+ 20676	                let gesture = FontSizeGesture {
+ 20677	                    code,
+ 20678	                    control: modifiers.control,
+ 20679	                    alt: modifiers.alt,
+ 20680	                    shift: modifiers.shift,
+ 20681	                    meta: modifiers.platform,
+ 20682	                    repeat: event.is_held,
+ 20683	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20684	                    ..FontSizeGesture::default()
+ 20685	                };
+ 20686	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20687	                else {
+ 20688	                    return;
+ 20689	                };
+ 20690	                this.theme_runtime.adjust_font_sizes(delta);
+ 20691	                this.theme_rows_changed(cx);
+ 20692	                cx.stop_propagation();
+ 20693	            }))
+ 20694	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20695	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20696	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20697	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20698	                if InputModality::set(cx, InputModality::Pointer) {
+ 20699	                    cx.notify();
+ 20700	                }
+ 20701	            }))
+ 20702	            .on_mouse_down(
+ 20703	                MouseButton::Left,
+ 20704	                cx.listener(|this, _, _, cx| {
+ 20705	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20706	                        cx.notify();
+ 20707	                    }
+ 20708	                    if this.language_menu_open {
+ 20709	                        this.language_menu_open = false;
+ 20710	                        cx.notify();
+ 20711	                    }
+ 20712	                }),
+ 20713	            )
+ 20714	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+
+
+===== rust/apps/dsh-gpui/src/shortcuts.rs:238-267 — production fixed shortcut registration =====
+   238	/// Register settings.open plus fixed menu reservations used for conflict metadata.
+   239	pub fn create_registry(
+   240	    locale: Locale,
+   241	    events: mpsc::Sender<HostEvent>,
+   242	) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+   243	    let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+   244	    let registry = Arc::new(service::ShortcutRegistry::new(
+   245	        ShortcutRuntime::Desktop,
+   246	        ShortcutPlatform::current(),
+   247	        Some(service::initial_shortcut_config()),
+   248	    ));
+   249	    for fixed in ui::fixed_commands(locale) {
+   250	        let label_catalog = Arc::clone(&copy);
+   251	        let label_key = fixed.label_key;
+   252	        let command = ShortcutFixedCommand {
+   253	            id: ShortcutCommandId::from(fixed.id),
+   254	            label: Arc::new(move || message(&label_catalog, label_key)),
+   255	            keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+   256	            bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+   257	            group: match fixed.group {
+   258	                ui::Group::Application => ShortcutFixedGroup::Application,
+   259	                ui::Group::Input => ShortcutFixedGroup::Input,
+   260	                ui::Group::Menus => ShortcutFixedGroup::Menus,
+   261	                ui::Group::Approval => ShortcutFixedGroup::Approval,
+   262	            },
+   263	        };
+   264	        let _ = registry
+   265	            .register_fixed(command)
+   266	            .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+   267	    }
+
+
+===== rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-52 — production fixed command list =====
+    27	/// Describe shared menu actions for display and conflict checking.
+    28	pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+    29	    [
+    30	        (
+    31	            "move",
+    32	            vec!["↑", "↓"],
+    33	            vec![binding("ArrowUp"), binding("ArrowDown")],
+    34	        ),
+    35	        ("select", vec!["Enter"], vec![binding("Enter")]),
+    36	        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+    37	    ]
+    38	    .into_iter()
+    39	    .map(|(key, keys, bindings)| FixedCommand {
+    40	        id: match key {
+    41	            "move" => "fixed.move",
+    42	            "select" => "fixed.select",
+    43	            _ => "fixed.dismiss",
+    44	        },
+    45	        label_key: key,
+    46	        label: message(locale, key),
+    47	        keys,
+    48	        bindings,
+    49	        group: Group::Menus,
+    50	    })
+    51	    .collect()
+    52	}
+
+
+===== rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-10 — u121c exports only contracts; stop/shortcut modules are not compiled =====
+     1	//! `u121c` — context-meter projection wire contracts and selectors.
+     2	
+     3	pub mod contracts;
+     4	
+     5	pub use contracts::*;
+
+
+===== rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75-132 — orphan EscapeShortcut implementation =====
+    75	pub struct EscapeShortcut {
+    76	    sequence: StopSequence,
+    77	    binding: Arc<dyn EscapeSessionBinding>,
+    78	}
+    79	
+    80	impl EscapeShortcut {
+    81	    pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+    82	        let interval_ms = interval.as_millis() as u64;
+    83	        Self {
+    84	            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+    85	            binding,
+    86	        }
+    87	    }
+    88	
+    89	    /// Handle one Escape keydown. Returns true when the native adapter must
+    90	    /// consume input. Cancellation is requested only on a same-identity second
+    91	    /// press inside the inclusive interval.
+    92	    pub fn keydown(
+    93	        &mut self,
+    94	        key: EscapeKeyEvent,
+    95	        target: &EscapeTargetFacts,
+    96	        cancel: Arc<dyn Fn() + Send + Sync>,
+    97	    ) -> bool {
+    98	        if !key.acceptable() {
+    99	            return false;
+   100	        }
+   101	        let Some((session_id, region)) = target.coordinates() else {
+   102	            return false;
+   103	        };
+   104	        if !self.binding.running(&session_id)
+   105	            || self.binding.removed(&session_id)
+   106	            || !self.binding.subagent_continuable(&session_id)
+   107	            || self.binding.has_pending_interaction(&session_id)
+   108	        {
+   109	            self.sequence.reset();
+   110	            return false;
+   111	        }
+   112	        let Some(turn) = self.binding.current_turn(&session_id) else {
+   113	            self.sequence.reset();
+   114	            return false;
+   115	        };
+   116	        let target = StopTarget {
+   117	            session_id,
+   118	            turn,
+   119	            generation: 0,
+   120	            region,
+   121	            cancel,
+   122	        };
+   123	        // Consume every valid first/second Escape in an active conversation,
+   124	        // not merely the cancelling second press.
+   125	        let _ = self.sequence.press(target);
+   126	        true
+   127	    }
+   128	
+   129	    /// Session/binding invalidation observed between the two presses.
+   130	    pub fn invalidate(&mut self) {
+   131	        self.sequence.reset();
+   132	    }
+
+
+===== rust/crates/client/ui-conversation/src/units/u121c/stop.rs:36-128 — orphan StopSequence implementation =====
+    36	impl StopSequence {
+    37	    pub fn new(
+    38	        interval_ms: Arc<dyn Fn() -> u64 + Send + Sync>,
+    39	        release: Arc<dyn Fn() + Send + Sync>,
+    40	    ) -> Self {
+    41	        Self {
+    42	            interval_ms,
+    43	            release,
+    44	            state: Arc::new(Mutex::new(State {
+    45	                first: None,
+    46	                timer_generation: 0,
+    47	            })),
+    48	        }
+    49	    }
+    50	
+    51	    /// Clear the first press and invalidate its expiry timer.
+    52	    pub fn reset(&self) {
+    53	        {
+    54	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    55	            state.first = None;
+    56	            state.timer_generation += 1;
+    57	        }
+    58	        (self.release)();
+    59	    }
+    60	
+    61	    fn reset_if_current(
+    62	        weak: Weak<Mutex<State>>,
+    63	        generation: u64,
+    64	        release: Arc<dyn Fn() + Send + Sync>,
+    65	    ) {
+    66	        let Some(state) = weak.upgrade() else { return };
+    67	        let expired = {
+    68	            let mut state = state.lock().expect("stop sequence poisoned");
+    69	            if state.timer_generation == generation && state.first.is_some() {
+    70	                state.first = None;
+    71	                state.timer_generation += 1;
+    72	                true
+    73	            } else {
+    74	                false
+    75	            }
+    76	        };
+    77	        if expired {
+    78	            release();
+    79	        }
+    80	    }
+    81	
+    82	    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+    83	    pub fn press(&self, target: StopTarget) -> bool {
+    84	        let interval_ms = (self.interval_ms)();
+    85	        let now = Instant::now();
+    86	        let first = {
+    87	            let mut state = self.state.lock().expect("stop sequence poisoned");
+    88	            let first = state.first.take();
+    89	            state.timer_generation += 1;
+    90	            first
+    91	        };
+    92	        // The oracle clears the pending press before either cancellation or
+    93	        // installation of the next first press, releasing watches in both paths.
+    94	        (self.release)();
+    95	
+    96	        if let Some(first) = first {
+    97	            let same = first.target_identity.0 == target.session_id
+    98	                && first.target_identity.1 == target.turn
+    99	                && first.target_identity.2 == target.generation
+   100	                && first.target_identity.3 == target.region;
+   101	            if same && now <= first.deadline {
+   102	                (target.cancel)();
+   103	                return true;
+   104	            }
+   105	        }
+   106	
+   107	        let generation = {
+   108	            let mut state = self.state.lock().expect("stop sequence poisoned");
+   109	            let generation = state.timer_generation;
+   110	            state.first = Some(Pending {
+   111	                target_identity: (
+   112	                    target.session_id,
+   113	                    target.turn,
+   114	                    target.generation,
+   115	                    target.region,
+   116	                ),
+   117	                deadline: now + Duration::from_millis(interval_ms),
+   118	            });
+   119	            generation
+   120	        };
+   121	        let weak = Arc::downgrade(&self.state);
+   122	        let release = Arc::clone(&self.release);
+   123	        thread::spawn(move || {
+   124	            thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+   125	            Self::reset_if_current(weak, generation, release);
+   126	        });
+   127	        false
+   128	    }
+
+
+===== rust/crates/client/shortcuts/src/units/u144a/mod.rs:22-35 — stop_sequence_ms data definition =====
+    22	/// Fixed shortcut sequence timing synced from Host configuration.
+    23	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    24	pub struct ShortcutsConfig {
+    25	    /// Maximum interval between independent Escape presses for stopping a reply.
+    26	    /// Host schema default: 500 ms; upper bound remains the browser timer limit.
+    27	    pub stop_sequence_ms: u32,
+    28	}
+    29	
+    30	impl Default for ShortcutsConfig {
+    31	    fn default() -> Self {
+    32	        Self {
+    33	            stop_sequence_ms: 500,
+    34	        }
+    35	    }
+
+
+===== rust/crates/client/ui-conversation/src/units/u121a/apply.rs:328-406 — dead fixed input/response.stop helper definitions =====
+   328	/// The five fixed input commands in oracle order. Ctrl and Cmd are separate
+   329	/// physical complementary bindings even though display collapses to `primary`.
+   330	pub fn fixed_input_shortcuts(
+   331	    primary_enter_keys: Vec<String>,
+   332	    shift_enter_keys: Vec<String>,
+   333	) -> Vec<FixedShortcutSpec> {
+   334	    vec![
+   335	        FixedShortcutSpec {
+   336	            id: "fixed.send",
+   337	            label_key: "input.send",
+   338	            keys: vec!["Enter".into()],
+   339	            bindings: vec![PhysicalKeyBinding {
+   340	                code: "Enter",
+   341	                modifiers: vec![],
+   342	            }],
+   343	            group: "input",
+   344	        },
+   345	        FixedShortcutSpec {
+   346	            id: "fixed.newline",
+   347	            label_key: "shortcut.newline",
+   348	            keys: shift_enter_keys,
+   349	            bindings: vec![PhysicalKeyBinding {
+   350	                code: "Enter",
+   351	                modifiers: vec!["shift"],
+   352	            }],
+   353	            group: "input",
+   354	        },
+   355	        FixedShortcutSpec {
+   356	            id: "fixed.complementary",
+   357	            label_key: "shortcut.complementary",
+   358	            keys: primary_enter_keys,
+   359	            bindings: vec![
+   360	                PhysicalKeyBinding {
+   361	                    code: "Enter",
+   362	                    modifiers: vec!["control"],
+   363	                },
+   364	                PhysicalKeyBinding {
+   365	                    code: "Enter",
+   366	                    modifiers: vec!["meta"],
+   367	                },
+   368	            ],
+   369	            group: "input",
+   370	        },
+   371	        FixedShortcutSpec {
+   372	            id: "fixed.slash",
+   373	            label_key: "shortcut.slash",
+   374	            keys: vec!["/".into()],
+   375	            bindings: vec![PhysicalKeyBinding {
+   376	                code: "Slash",
+   377	                modifiers: vec![],
+   378	            }],
+   379	            group: "input",
+   380	        },
+   381	        FixedShortcutSpec {
+   382	            id: "fixed.mention",
+   383	            label_key: "shortcut.mention",
+   384	            keys: vec!["@".into()],
+   385	            bindings: vec![PhysicalKeyBinding {
+   386	                code: "Digit2",
+   387	                modifiers: vec!["shift"],
+   388	            }],
+   389	            group: "input",
+   390	        },
+   391	    ]
+   392	}
+   393	
+   394	/// The fixed stop reference published after shortcut registration.
+   395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+   396	    FixedShortcutSpec {
+   397	        id: "response.stop",
+   398	        label_key: "input.stop",
+   399	        keys: vec!["Esc".into(), "Esc".into()],
+   400	        bindings: vec![PhysicalKeyBinding {
+   401	            code: "Escape",
+   402	            modifiers: vec![],
+   403	        }],
+   404	        group: "input",
+   405	    }
+   406	}
+
+
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:479-496 — InputBarEvent enum has no Escape event =====
+   479	pub enum InputBarEvent {
+   480	    DraftChanged(String),
+   481	    Submit {
+   482	        draft: String,
+   483	        mode: InputSubmitMode,
+   484	        source: SubmissionSource,
+   485	    },
+   486	    /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+   487	    SteerQueue,
+   488	    /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+   489	    UploadsHeld(SharedString),
+   490	    Stop,
+   491	    RetryContinuation,
+   492	    ToggleCommandMenu,
+   493	    /// Keyboard navigation while a trigger menu owns the composer.
+   494	    CommandMenuKey(String),
+   495	    RequestWorkspace,
+   496	}
+
+
+===== rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:752-764 — composer menu child consumes Escape when menu open =====
+   752	            .text_color(palette.alias_label_primary)
+   753	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   754	                if !this.props.facts.command_menu_open {
+   755	                    return;
+   756	                }
+   757	                let key = event.keystroke.key.as_str();
+   758	                if matches!(
+   759	                    key,
+   760	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+   761	                ) {
+   762	                    cx.stop_propagation();
+   763	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   764	                }
+
+
+===== rust/crates/api/session-controller/src/units/u003/session.rs:608-633 — lower session.cancel stores prompt_error on failure =====
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+

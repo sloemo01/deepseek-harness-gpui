@@ -1,0 +1,13 @@
+oracle:packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-28
+    17	export const GenericCommandCard = memo(function GenericCommandCard({ node, t, runningSummary }: GenericCommandCardProps) {
+    18	  const text = node.outcome?.text
+    19	  const summary = node.outcome === null
+    20	    ? runningSummary ?? t('command.running')
+    21	    : text ?? (node.outcome.kind === 'error' ? t('command.failed') : t('command.done'))
+    22	  // The summary already carries the settlement text, so the title is the bare
+    23	  // command name.
+    24	  const title = node.name ?? t('command.title')
+    25	  const state = node.outcome === null ? 'running' : node.outcome.kind === 'error' ? 'error' : 'ok'
+    26	  const body = text !== undefined && text.includes('\n') ? text : null
+    27	  return <CommandStatusRow title={title} state={state} summary={summary} body={body} t={t} />
+    28	})

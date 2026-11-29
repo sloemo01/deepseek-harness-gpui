@@ -1,0 +1,188 @@
+126: /**
+127:  * Signal a detached process tree with platform-correct semantics: POSIX
+128:  * signals the negative process-group id and falls back to the direct child
+129:  * when the group is gone; Windows terminates the tree via taskkill (any
+130:  * signal value force-terminates — Node maps signals to TerminateProcess).
+131:  */
+132: function signalTree(
+133:   platform: NodeJS.Platform,
+134:   pid: number | undefined,
+135:   sig: NodeJS.Signals,
+136:   child: ChildProcess,
+137:   taskkill: (pid: number) => void,
+138: ): void {
+139:   /* v8 ignore next -- kill/terminate gate on treeAlive(), which is false without a pid; this guard protects direct callers only. */
+140:   if (pid === undefined) return
+141:   if (platform === 'win32') {
+142:     taskkill(pid)
+143:     return
+144:   }
+145:   try {
+146:     process.kill(-pid, sig)
+147:   } catch {
+148:     /* v8 ignore start -- the fallback needs a live child whose group signal fails
+149:        (EPERM-style), which POSIX CI cannot stage; the swallow keeps teardown idempotent. */
+150:     try {
+151:       child.kill(sig)
+
+340:    * cleanup, retain a failed observation because removing its private evidence
+341:    * must not turn a later wait into a false success. The first confirmed
+342:    * absence is the permanent no-more-signals boundary and cancels pending
+343:    * escalation before stale identity can be used.
+344:    */
+345:   const observeRangeExit = (): Promise<void> => {
+346:     rangeExitObservation ??= (async () => {
+347:       await launch.owner.waitForExit()
+348:       rangeExitObserved = true
+349:       if (graceTimer !== undefined) clearTimeout(graceTimer)
+350:       graceTimer = undefined
+351:       spec.signal?.removeEventListener('abort', onAbort)
+352:       scheduleOwnerCleanup()
+353:     })().catch((error: unknown) => {
+354:       if (!settled || !scheduleOwnerCleanup()) rangeExitObservation = undefined
+355:       throw error
+356:     })
+357:     return rangeExitObservation
+358:   }
+359: 
+360:   const kill = (sig: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void => {
+361:     if (rangeExitObserved) return
+362:     launch.owner.signal(sig, cancellationReason)
+363:   }
+364: 
+365:   const terminateWithReason = (cancellationReason: unknown): void => {
+366:     if (rangeExitObserved || terminationStarted) return
+367:     terminationStarted = true
+368:     // Keep the shared observation rejection available to waitForExit() without
+369:     // leaking an unhandled rejection when a caller only invokes terminate().
+370:     void observeRangeExit().catch(() => {})
+371:     kill('SIGTERM', cancellationReason)
+372:     graceTimer = setTimeout(() => {
+373:       graceTimer = undefined
+374:       kill('SIGKILL')
+375:     }, spec.graceMs)
+376:   }
+377: 
+378:   const terminate = (): void => {
+379:     terminateWithReason(new Error('subprocess terminated before target start'))
+380:   }
+381: 
+382:   const terminateForHostExit = (): void => {
+383:     launch.owner.terminateForHostExit()
+384:   }
+385: 
+386:   // The caller owns timeout classification; this layer only reacts to abort.
+387:   const onAbort = (): void => { terminateWithReason(spec.signal?.reason) }
+388:   spec.signal?.addEventListener('abort', onAbort, { once: true })
+389: 
+390:   // Batch stdin is written and closed up front; process exit and captured
+391:   // output remain authoritative, so write errors (EPIPE) are best-effort.
+392:   if (typeof stdinMode === 'object' && stdin !== null) {
+393:     stdin.on('error', () => { /* stdin write is best-effort; outcome rides on exit/output. */ })
+394:     stdin.end(stdinMode.data)
+395:   }
+396: 
+397:   const done = new Promise<SubprocessOutcome>((resolve, reject) => {
+398:     let pipeDrainTimer: ReturnType<typeof setTimeout> | undefined
+399:     const settle = (outcome: SubprocessOutcome): void => {
+400:       if (settled) return
+401:       settled = true
+402:       // Only harness-collected pipes are force-closed at the drain boundary;
+403:       // a 'pipe'-mode stream belongs to the caller and closes with the child.
+404:       stopCollectors()
+405:       cleanup()
+406:       resolve(outcome)
+407:     }
+408:     const fail = (error: unknown): void => {
+409:       settled = true
+410:       terminate()
+411:       stopCollectors()
+412:       cleanup()
+413:       // Preserve the exact parent-local AbortSignal reason, including null or undefined.
+414:       // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Exact cancellation reason is the contract.
+415:       reject(error)
+416:     }
+417:     launch.direct.then((outcome) => {
+418:       if (stdoutClosed === undefined && stderrClosed === undefined) {
+419:         settle(outcome)
+420:         return
+421:       }
+422:       pipeDrainTimer = setTimeout(() => { settle(outcome) }, spec.graceMs)
+423:       void outputStreamsClosed.then(() => { settle(outcome) })
+424:     }, fail)
+425:     function cleanup(): void {
+426:       // graceTimer deliberately NOT cleared: forced termination must still
+427:       // reach range survivors after the spawned command settles.
+428:       if (pipeDrainTimer !== undefined) clearTimeout(pipeDrainTimer)
+429:     }
+430:   })
+431: 
+432:   const waitForExit = async (signal?: AbortSignal): Promise<boolean> => {
+433:     if (rangeExitObserved) return true
+434:     return waitWithAbort(observeRangeExit(), signal)
+435:   }
+436: 
+437:   return {
+438:     /* v8 ignore start -- pipe-mode streams exist on every conforming launch;
+439:        the null-coalesces guard an internal adapter defect only. */
+440:     stdin: stdinMode === 'pipe' ? stdin ?? undefined : undefined,
+441:     stdout: outMode === 'pipe' ? stdout ?? undefined : undefined,
+442:     stderr: errMode === 'pipe' ? stderr ?? undefined : undefined,
+443:     control: launch.control,
+444:     /* v8 ignore stop */
+445:     collected: {
+446:       ...stdoutCollector !== undefined ? { stdout: stdoutCollector } : {},
+447:       ...stderrCollector !== undefined ? { stderr: stderrCollector } : {},
+448:     },
+449:     done,
+450:     terminate,
+451:     terminateForHostExit,
+452:     waitForExit,
+453:   }
+454: }
+455: 
+456: /**
+457:  * Spawn one detached PGID/taskkill fallback and bind the common lifecycle.
+458:  * @param spec - fully resolved argv, cwd, stdio, grace, cancellation, environment.
+459:  * @param internals - test-only spill-directory, platform, and taskkill overrides.
+460:  * @returns live subprocess handle.
+461:  */
+462: export function spawnSubprocess(spec: SubprocessSpawnSpec, internals: SpawnInternals = {}): LocalSubprocessHandle {
+463:   const binding = prepareManagedProcessBinding(internals)
+464:   const platform = internals.platform ?? process.platform
+465:   const [program, ...args] = spec.argv
+466:   const stdio: import('node:child_process').StdioOptions = [
+467:     spec.stdio.stdin === 'ignore' ? 'ignore' : 'pipe',
+468:     spec.stdio.stdout === 'inherit' ? 'inherit' : 'pipe',
+469:     spec.stdio.stderr === 'inherit' ? 'inherit' : 'pipe',
+470:   ]
+471:   if (spec.stdio.control === 'pipe') {
+472:     while (stdio.length < SUBPROCESS_CONTROL_FD) stdio.push('ignore')
+473:     stdio.push('overlapped')
+474:   }
+475:   const child = (internals.spawn ?? spawn)(program as string, args, {
+476:     cwd: spec.cwd,
+477:     env: controlEnvironment(childEnv(spec.env), spec.stdio.control),
+478:     stdio,
+479:     detached: platform !== 'win32',
+480:     windowsHide: platform === 'win32',
+481:   })
+482:   const direct = directChildResult(child)
+483:   const pid = child.pid
+484:   const owner = fallbackOwner(
+485:     platform,
+486:     pid,
+487:     child,
+488:     internals.taskkill ?? taskkillProcessTree,
+489:     internals.linuxProcessGroupLiveMember ?? linuxProcessGroupLiveMember,
+490:     direct,
+491:   )
+492:   return bindManagedProcess(spec, {
+493:     stdin: child.stdin,
+494:     stdout: child.stdout,
+495:     stderr: child.stderr,
+496:     control: controlPipe(child, spec.stdio.control),
+497:     direct,
+498:     owner,
+499:   }, binding)
+500: }

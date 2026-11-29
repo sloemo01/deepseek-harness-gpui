@@ -1,0 +1,120 @@
+     1	//! Host-side Session-log export entries and deterministic ZIP serialization.
+     2	
+     3	use serde_json::{Value, json};
+     4	
+     5	pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+     6	pub const SESSION_FORMAT_VERSION: u64 = 2;
+     7	pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+     8	pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+     9	
+    10	/// One exported file: a serialized log or a referenced attachment object.
+    11	#[derive(Clone, Debug, PartialEq, Eq)]
+    12	pub struct SessionLogZipEntry {
+    13	    pub path: String,
+    14	    pub data: Vec<u8>,
+    15	}
+    16	
+    17	/// Serialize one logical log as canonical JSONL: header then events, ending in newline.
+    18	pub fn serialize_session_log(header: &Value, events: &[Value]) -> String {
+    19	    let line = json!({
+    20	        "type": "session",
+    21	        "version": header.get("version").cloned().unwrap_or(json!(SESSION_FORMAT_VERSION)),
+    22	        "id": header.get("id").cloned().unwrap_or(Value::Null),
+    23	        "createdAt": header.get("createdAt").cloned().unwrap_or(Value::Null),
+    24	        "cwd": header.get("cwd").cloned().unwrap_or(Value::Null),
+    25	        "parentSession": header.get("parentSession").cloned().unwrap_or(Value::Null),
+    26	        "isSeeded": header.get("isSeeded").cloned().unwrap_or(Value::Bool(false)),
+    27	        "origin": header.get("origin").cloned().unwrap_or(Value::Null),
+    28	        "delegationDepth": header.get("delegationDepth").cloned().unwrap_or(json!(0)),
+    29	        "agentPreset": header.get("agentPreset").cloned().unwrap_or(Value::Null),
+    30	    });
+    31	    let mut object = line.as_object().unwrap().clone();
+    32	    for key in ["cwd", "parentSession", "origin", "agentPreset"] {
+    33	        if object.get(key).is_some_and(Value::is_null) {
+    34	            object.remove(key);
+    35	        }
+   240	    out.extend(value.to_le_bytes());
+   241	}
+   242	fn le32(out: &mut Vec<u8>, value: u32) {
+   243	    out.extend(value.to_le_bytes());
+   244	}
+   245	
+   246	/// Write a valid seekable ZIP archive incrementally in memory order. Entries
+   247	/// are stored uncompressed because correctness and stream boundaries are the
+   248	/// export contract; integration lanes can layer DEFLATE while preserving this
+   249	/// entry ordering and names.
+   250	pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {
+   251	    let mut out = Vec::new();
+   252	    let mut central = Vec::new();
+   253	    for entry in entries {
+   254	        if entry.path.len() > u16::MAX as usize || entry.data.len() > u32::MAX as usize {
+   255	            return Err(format!("zip entry \"{}\" is too large", entry.path));
+   256	        }
+   257	        let offset = out.len() as u32;
+   258	        let crc = crc32(&entry.data);
+   259	        let size = entry.data.len() as u32;
+   260	        let name = entry.path.as_bytes();
+   261	        le32(&mut out, 0x04034b50);
+   262	        le16(&mut out, 20);
+   263	        le16(&mut out, 0x0800);
+   264	        le16(&mut out, 0);
+   265	        le16(&mut out, 0);
+   266	        le16(&mut out, 0);
+   267	        le32(&mut out, crc);
+   268	        le32(&mut out, size);
+   269	        le32(&mut out, size);
+   270	        le16(&mut out, name.len() as u16);
+   271	        le16(&mut out, 0);
+   272	        out.extend(name);
+   273	        out.extend(&entry.data);
+   274	
+   275	        le32(&mut central, 0x02014b50);
+   276	        le16(&mut central, 20);
+   277	        le16(&mut central, 20);
+   278	        le16(&mut central, 0x0800);
+   279	        le16(&mut central, 0);
+   280	        le16(&mut central, 0);
+   281	        le16(&mut central, 0);
+   282	        le32(&mut central, crc);
+   283	        le32(&mut central, size);
+   284	        le32(&mut central, size);
+   285	        le16(&mut central, name.len() as u16);
+   286	        le16(&mut central, 0);
+   287	        le16(&mut central, 0);
+   288	        le16(&mut central, 0);
+   289	        le16(&mut central, 0);
+   290	        le32(&mut central, 0);
+   291	        le32(&mut central, offset);
+   292	        central.extend(name);
+   293	    }
+   294	    let central_offset = out.len() as u32;
+   295	    let central_size = central.len() as u32;
+   296	    out.extend(central);
+   297	    le32(&mut out, 0x06054b50);
+   298	    le16(&mut out, 0);
+   299	    le16(&mut out, 0);
+   300	    le16(&mut out, entries.len() as u16);
+   301	    le16(&mut out, entries.len() as u16);
+   302	    le32(&mut out, central_size);
+   303	    le32(&mut out, central_offset);
+   304	    le16(&mut out, 0);
+   305	    Ok(out)
+   306	}
+   307	
+   308	/// Build entries in zip order for a root log plus optional already-read descendant logs.
+   309	pub fn session_log_zip_entries(
+   310	    root_content: String,
+   311	    descendants: Vec<(String, String)>,
+   312	) -> Vec<SessionLogZipEntry> {
+   313	    let mut out = vec![SessionLogZipEntry {
+   314	        path: SESSION_LOG_FILENAME.into(),
+   315	        data: root_content.into_bytes(),
+   316	    }];
+   317	    for (id, content) in descendants {
+   318	        out.push(SessionLogZipEntry {
+   319	            path: descendant_log_path(&id),
+   320	            data: content.into_bytes(),
+   321	        });
+   322	    }
+   323	    out
+   324	}

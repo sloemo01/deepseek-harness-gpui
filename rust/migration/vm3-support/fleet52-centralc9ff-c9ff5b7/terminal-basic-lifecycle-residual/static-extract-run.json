@@ -1,0 +1,23 @@
+{
+  "defects": 13,
+  "checks": {
+    "T52-1_drop_lacks_control_release_broadcast": true,
+    "T52-2_terminal_list_hashmap_unordered": true,
+    "T52-3_agent_capacity_check_not_atomic": true,
+    "T52-4_retry_after_list_failure_uses_cached_failure": true,
+    "T52-5_ended_new_terminal_opens_additional_tab": true,
+    "T52-6_missing_terminal_recovery_absent": true,
+    "T52-7_agent_roster_removal_bypasses_unmount": true,
+    "T52-8_refresh_starts_in_factory_and_mount_without_joined_operation": true,
+    "T52-9_dispose_lacks_cleanup_quiescence": true,
+    "T52-10_keyboard_paste_not_xterm_parity": true,
+    "T52-11_output_selection_copy_absent": true,
+    "T52-12_shell_discovery_btreemap_alphabetic": true,
+    "T52-13_host_watch_listener_not_removed_on_cancellation": true
+  },
+  "fixed_checks": {
+    "F52-1_client_close_waits_create_operation": true,
+    "F52-2_attach_baseline_broadcast_before_snapshot": true,
+    "F52-3_explicit_close_unmounts_presentation": true
+  }
+}

@@ -1,0 +1,20 @@
+# Exact commands / operations — lane prompt-error-cancel-surface, fleet52 candidate c9ff5b7565c004d124b2c523119c712b01256938
+# All candidate source inspection used `git show`/`git grep` at the exact commit in /Users/devin/repos/deepseek-harness-gpui; the mutable checkout was not switched or edited.
+
+2026-11-29T10:01:59Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/prompt-error-cancel-surface
+2026-11-29T10:02:00Z  cat /Users/devin/dsh-fleet52-runtime/build-manifest.json; shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui; stat -f '%N %Sm %z' ...
+2026-11-29T10:02:00Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29T10:02:00Z  git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%P%n%s' c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29T10:02:00Z  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD; git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+2026-11-29T10:02:01Z  git grep -n -E 'prompt_error|PromptError|promptError' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust
+2026-11-29T10:02:01Z  git grep -n -E 'session\.cancel|runtime\.error|toast: None|toast:' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs
+2026-11-29T10:02:05Z  git show c9ff5b7565c004d124b2c523119c712b01256938:<focused Rust paths> | nl -ba | sed -n <focused ranges>  # excerpts/rust-candidate.txt
+2026-11-29T10:02:06Z  nl -ba /Users/devin/repos/deepseek-harness/<focused oracle paths> | sed -n <focused ranges>  # excerpts/oracle.txt
+2026-11-29T10:02:21Z  python3 <binary verification hasher>  # logs/binary-verification.json
+2026-11-29T10:03:00Z  git diff --stat/-U5 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- <focused Rust paths>  # logs/fleet51-to-candidate-focused-diff.log
+2026-11-29T10:03:30Z  git grep -n -E 'pub toast|facts\.toast|timer|fade|dismiss|on_done|Toast' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+2026-11-29T10:04:47Z  python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log  # exact-fresh binary, serialized mkdir lock /tmp/dsh52-runtime-lock; NVIDIA_NIM_API_KEY supplied through environment, never written
+2026-11-29T10:07:51Z  kill 65940  # terminate only this lane waiter before acquisition; no app had launched
+2026-11-29T10:08:59Z  python3 <pass-fail matrix generator>  # pass-fail-matrix.json
+2026-11-29T10:09:20Z  python3 <result generator>; python3 -m json.tool result.json pass-fail-matrix.json static-analysis.json  # validation
+2026-11-29T10:10:40Z  find artifact -type f -maxdepth 2; du -sh artifact; ps -p 65940,65933; test -e /tmp/dsh52-prompt-error-cancel-surface  # cleanup/discipline verification

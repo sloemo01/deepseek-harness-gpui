@@ -1,0 +1,35 @@
+===== command_runtime_references =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n "command_runtime()" c9ff5b7565c004d124b2c523119c712b01256938 -- rust || true
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:5324:                encode(backend.command_runtime().list(Some(&scope)))
+
+
+===== commands_execute_backend =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "\"commands\", \"execute\"|commands/execute" c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs || true
+exit=0
+
+
+===== render_command_node_view_references =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n "render_command_node_view" c9ff5b7565c004d124b2c523119c712b01256938 -- rust || true
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+
+
+===== plugin_manager_authorization_refs =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization" c9ff5b7565c004d124b2c523119c712b01256938 -- rust || true
+exit=0
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+===== plugin_manager_active_backend_refs =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "PluginManagerToolPlugin|tool-plugin-manager" c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller rust/crates/core/tools || true
+exit=0
+
+
+===== legacy_tools_desktop_refs =====
+$ cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E "legacy_tools|ToolRegistry" c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs || true
+exit=0

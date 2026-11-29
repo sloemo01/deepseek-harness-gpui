@@ -1,0 +1,767 @@
+## rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+    75	        }
+    76	    }
+    77	}
+    78	
+    79	fn usage_output_tokens(usage: Option<&Value>) -> Option<u64> {
+    80	    let value = usage?.get("outputTokens")?.as_f64()?;
+    81	    (value.is_finite() && value >= 0.0).then_some(value as u64)
+    82	}
+    83	
+    84	/// Fold assistant and tool-result nodes into window-scoped display totals.
+    85	/// This is only the fallback for assemblies without the durable projection.
+    86	pub fn derive_stats<'a>(nodes: impl IntoIterator<Item = &'a ChatNode>) -> WindowStats {
+    87	    let mut turns = BTreeSet::new();
+    88	    let mut stats = WindowStats::default();
+    89	    for node in nodes {
+    90	        match &node.data {
+    91	            ChatNodeData::ToolCall(tool) => {
+    92	                if let ToolCallBlock::Result(result) = &tool.root
+    93	                    && let Some(call_time) = result.call_time
+    94	                {
+    95	                    stats.tool_ms += result.time.saturating_sub(call_time);
+    96	                }
+    97	            }
+    98	            ChatNodeData::AssistantStep(step) => {
+    99	                let Some(final_node) = &step.final_node else {
+   100	                    continue;
+   101	                };
+   102	                turns.insert(final_node.turn);
+   103	                stats.steps += 1;
+   104	                if let Some(timing) = final_node.timing
+   105	                    && let Some(start) = timing.step_start_time
+   106	                {
+   107	                    stats.llm_ms += timing.completed_time.saturating_sub(start);
+   108	                }
+   109	                let reading = assistant_step_reading(final_node);
+   110	                if let Some(ttft) = reading.ttft_ms {
+   111	                    stats.ttft_ms += ttft;
+   112	                    stats.ttft_steps += 1;
+   113	                }
+   114	                if let (Some(decode_ms), Some(output_tokens)) =
+   115	                    (reading.decode_ms, reading.output_tokens)
+   116	                {
+   117	                    stats.decode_ms += decode_ms;
+   118	                    stats.decode_tokens += output_tokens;
+   119	                }
+   120	            }
+   121	            _ => {}
+   122	        }
+   123	    }
+   124	    stats.turns = turns.len() as u64;
+   125	    stats
+   190	    }
+   191	}
+   192	
+   193	/// Browser-shell fallback over the same settled window rows the shell renders.
+   194	/// Live rows are excluded because the oracle fold reads the settled legacy
+   195	/// node window; durable whole-log values still come from `sessionStats`.
+   196	pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+   197	    fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+   198	        let mut total = 0u64;
+   199	        if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+   200	            total += nonnegative_ms(result_time - call_time);
+   201	        }
+   202	        for child in &call.sub_calls {
+   203	            total += tool_wall_ms(child);
+   204	        }
+   205	        total
+   206	    }
+   207	
+   208	    let mut turns = BTreeSet::new();
+   209	    let mut stats = WindowStats::default();
+   210	    for row in rows {
+   211	        match row {
+   212	            BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+   213	                turns.insert(row.turn);
+   214	                stats.steps += 1;
+   215	                if let Some(timing) = row.timing {
+   216	                    if let Some(start) = timing.step_start_time {
+   217	                        stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+   218	                    }
+   219	                    if let (Some(start), Some(first)) =
+   220	                        (timing.step_start_time, timing.first_token_time)
+   221	                    {
+   222	                        stats.ttft_ms += nonnegative_ms(first - start);
+   223	                        stats.ttft_steps += 1;
+   224	                        if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+   225	                            stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+   226	                            stats.decode_tokens += output_tokens;
+   227	                        }
+   228	                    }
+   229	                }
+   230	            }
+   231	            BrowserTranscriptRow::Tool(row) => {
+   232	                stats.tool_ms += tool_wall_ms(&row.call);
+   233	            }
+   234	            _ => {}
+   235	        }
+   236	    }
+   237	    stats.turns = turns.len() as u64;
+   238	    stats
+   239	}
+   240	
+   241	/// Decode the canonical whole-log `sessionStats` wire value.
+   242	pub fn decode_session_stats(value: &Value) -> Option<SessionStatsProjection> {
+   243	    serde_json::from_value(value.clone()).ok()
+   244	}
+   245	
+   265	/// Sum the three disjoint prompt-side billing buckets.
+   266	pub fn billed_input_tokens(usage: &TokenUsageProjection) -> u64 {
+   267	    usage
+   268	        .uncached_input_tokens
+   269	        .saturating_add(usage.cache_read_tokens)
+   270	        .saturating_add(usage.cache_write_tokens)
+   271	}
+   272	
+   273	/// Display-ready cache-hit share of prompt-side input over the durable log.
+   274	pub fn cache_hit_percent(usage: &TokenUsageProjection) -> Option<String> {
+   275	    format_cache_hit_percent(usage.cache_read_tokens, billed_input_tokens(usage), 0)
+   276	}
+   277	
+   278	/// Compact duration: 45.2s under a minute, 2m42s from there on.
+   279	pub fn format_compact_duration(ms: f64, locale: Locale) -> String {
+   280	    let seconds = ms / 1000.0;
+   281	    if seconds < 60.0 {
+   282	        let rounded = (seconds * 10.0).round() / 10.0;
+   283	        let text = if rounded.fract() == 0.0 {
+   284	            format!("{}", rounded as u64)
+   285	        } else {
+   286	            format!("{rounded:.1}")
+   287	        };
+   288	        t_with(locale, "duration.compactSeconds", &[("seconds", text)])
+   289	    } else {
+   290	        let whole = seconds.round() as u64;
+   291	        t_with(
+   292	            locale,
+   293	            "duration.compactMinutes",
+   294	            &[
+   295	                ("minutes", (whole / 60).to_string()),
+   296	                ("seconds", (whole % 60).to_string()),
+   297	            ],
+   298	        )
+   299	    }
+   300	}
+   301	
+   302	pub fn decode_speed(stats: WindowStats, locale: Locale) -> Option<String> {
+   303	    if stats.decode_ms == 0 {
+   304	        return None;
+   305	    }
+   306	    let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+   307	    Some(t_with(
+   308	        locale,
+   309	        "message.tokensPerSecond",
+   310	        &[("tps", format_tokens_per_second(tps))],
+   311	    ))
+   312	}
+   313	
+   314	fn exact_count(value: u64, locale: Locale) -> String {
+   315	    t_with(
+   316	        locale,
+   317	        "message.turnUsage.count",
+   318	        &[("count", format_exact_tokens(value, locale))],
+   319	    )
+   320	}
+   321	
+   322	/// Dock entry id carried by each pill.
+   323	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   324	pub enum StatId {
+   325	    Activity,
+   326	    Usage,
+   327	}
+   328	
+   329	impl StatId {
+   330	    pub const fn as_str(self) -> &'static str {
+   331	        match self {
+   332	            Self::Activity => "activity",
+   333	            Self::Usage => "usage",
+   334	        }
+   335	    }
+   336	
+   337	    const fn icon(self) -> &'static str {
+   338	        match self {
+   339	            Self::Activity => "gauge-outline",
+   340	            Self::Usage => "database-outline",
+   341	        }
+   342	    }
+   343	}
+   344	
+   345	#[derive(Clone, Debug, PartialEq, Eq)]
+   346	pub struct StatDialogRow {
+   347	    pub label: String,
+   348	    pub value: String,
+   349	}
+   350	
+   351	/// Display derivation for one pill. `interactive` is the oracle's button /
+   352	/// dialog distinction: static compact readings never invite a click.
+   353	#[derive(Clone, Debug, PartialEq, Eq)]
+   354	pub struct StatPillModel {
+   355	    pub stat: StatId,
+   356	    pub segments: Vec<String>,
+   357	    pub text: String,
+   358	    pub interactive: bool,
+   359	    pub title: String,
+   360	    pub title_value: Option<String>,
+   361	    pub rows: Vec<StatDialogRow>,
+   362	}
+   363	
+   364	fn pill_model(
+   365	    stat: StatId,
+   366	    first: String,
+   367	    second: Option<String>,
+   368	    interactive: bool,
+   369	    title: String,
+   370	    title_value: Option<String>,
+   371	    rows: Vec<StatDialogRow>,
+   372	) -> StatPillModel {
+   373	    let mut segments = vec![first];
+   374	    if let Some(second) = second {
+   375	        segments.push(second);
+   376	    }
+   377	    StatPillModel {
+   378	        stat,
+   379	        text: segments.join(" · "),
+   380	        segments,
+   550	    pub activity: bool,
+   551	    pub usage: bool,
+   552	}
+   553	
+   554	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   555	pub enum StatsPillGesture {
+   556	    Toggle(StatId),
+   557	    Close(StatId),
+   558	    CloseAll,
+   559	}
+   560	
+   561	/// Shell reducer for click, outside-pointer, Escape, and mode transitions.
+   562	pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+   563	    match gesture {
+   564	        StatsPillGesture::Toggle(stat) => {
+   565	            let next = !match stat {
+   566	                StatId::Activity => state.activity,
+   567	                StatId::Usage => state.usage,
+   568	            };
+   569	            state.activity = false;
+   570	            state.usage = false;
+   571	            match stat {
+   572	                StatId::Activity => state.activity = next,
+   573	                StatId::Usage => state.usage = next,
+   574	            }
+   575	        }
+   576	        StatsPillGesture::Close(StatId::Activity) => state.activity = false,
+   577	        StatsPillGesture::Close(StatId::Usage) => state.usage = false,
+   578	        StatsPillGesture::CloseAll => *state = ComposerStatsOpen::default(),
+   579	    }
+   580	}
+   581	
+   582	pub type StatsPillDispatch = Rc<dyn Fn(StatsPillGesture, &mut Window, &mut App)>;
+   583	
+   584	struct StatPillTooltip(SharedString);
+   585	
+   586	impl Render for StatPillTooltip {
+   587	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   588	        let p = cx.theme().palette;
+   589	        div()
+   590	            .px(px(7.0))
+   591	            .py(px(3.0))
+   592	            .rounded(px(6.0))
+   593	            .bg(p.alias_tooltip_bg)
+   594	            .text_color(p.alias_tooltip_label)
+   595	            .text_size(px(13.0))
+   596	            .line_height(px(20.0))
+   597	            .child(self.0.clone())
+   598	    }
+   599	}
+   600	
+   601	fn pill_label(model: &StatPillModel) -> AnyElement {
+   602	    let mut row = div()
+   603	        .flex()
+   604	        .items_center()
+   605	        .min_w_0()
+   606	        .overflow_hidden()
+   607	        .whitespace_nowrap()
+   608	        .text_ellipsis();
+   609	    for (index, segment) in model.segments.iter().enumerate() {
+   610	        if index > 0 {
+   690	        .overflow_y_scroll()
+   691	        .p(px(16.0))
+   692	        .rounded(px(16.0))
+   693	        .border(px(0.5))
+   694	        .border_color(p.alias_border_l2)
+   695	        .bg(p.specific_menu)
+   696	        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+   697	        .text_size(px(12.0))
+   698	        .line_height(px(18.0))
+   699	        .text_color(p.alias_label_secondary)
+   700	        .child(title)
+   701	        .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
+   702	        .child(div().flex().flex_col().children(rows))
+   703	        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+   704	        .into_any_element();
+   705	    deferred(panel).into_any_element()
+   706	}
+   707	
+   708	fn pinned_stat_tooltip(
+   709	    text: &str,
+   710	    stat: StatId,
+   711	    dispatch: &StatsPillDispatch,
+   712	    cx: &App,
+   713	) -> AnyElement {
+   714	    let palette = cx.theme().palette;
+   715	    let close = dispatch.clone();
+   716	    let tip = div()
+   717	        .id(SharedString::from(format!(
+   718	            "composer-stat-tooltip-{}",
+   719	            stat.as_str()
+   720	        )))
+   721	        .absolute()
+   722	        .bottom(relative(1.0))
+   723	        .left_0()
+   724	        .mb(px(6.0))
+   725	        .px(px(7.0))
+   726	        .py(px(3.0))
+   727	        .rounded(px(6.0))
+   728	        .bg(palette.alias_tooltip_bg)
+   729	        .text_color(palette.alias_tooltip_label)
+   730	        .text_size(px(13.0))
+   731	        .line_height(px(20.0))
+   732	        .whitespace_nowrap()
+   733	        .child(text.to_owned())
+   734	        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx));
+   735	    deferred(tip).into_any_element()
+   736	}
+   737	
+   738	/// Render one replacement-compatible dock pill component.
+   739	pub fn render_stat_pill(
+   740	    model: &StatPillModel,
+   741	    open: bool,
+   742	    dispatch: &StatsPillDispatch,
+   743	    viewport: PopoverViewport,
+   744	    cx: &App,
+   745	) -> AnyElement {
+   746	    let p = cx.theme().palette;
+   747	    let stat = model.stat;
+   748	    let click = dispatch.clone();
+   749	    let pin = dispatch.clone();
+   750	    let escape = dispatch.clone();
+   751	    let visual_open = open && model.interactive;
+   752	    let mut pill = div()
+   753	        .id(SharedString::from(format!(
+   754	            "composer-stat-{}",
+   755	            stat.as_str()
+   756	        )))
+   757	        .flex()
+   758	        .items_center()
+   759	        .gap(px(6.0))
+   760	        .max_w_full()
+   761	        .px(px(8.0))
+   762	        .py(px(1.0))
+   763	        .rounded(px(6.0))
+   764	        .text_color(if visual_open {
+   765	            p.alias_label_secondary
+   766	        } else {
+   767	            p.alias_label_tertiary
+   768	        })
+   769	        .when(visual_open, |style| style.bg(p.alias_interactive_bg_hover))
+   770	        .text_size(px(12.0))
+   771	        .line_height(px(20.0))
+   772	        .whitespace_nowrap()
+   773	        .child(icon(stat.icon()).size(14.0))
+   774	        .child(pill_label(model));
+   775	    if model.interactive {
+   776	        pill = pill
+   777	            .cursor_pointer()
+   778	            .focusable()
+   779	            .tab_index(0)
+   780	            .focus_ring(cx)
+   781	            .hover(move |style| {
+   782	                style
+   783	                    .bg(p.alias_interactive_bg_hover)
+   784	                    .text_color(p.alias_label_secondary)
+   785	            })
+   786	            .on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))
+   787	            .on_key_down(move |event, window, cx| {
+   788	                if event.keystroke.key == "escape" {
+   789	                    escape(StatsPillGesture::Close(stat), window, cx);
+   790	                }
+   791	            });
+   792	    } else {
+   793	        pill = pill
+   794	            .cursor_pointer()
+   795	            .on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));
+   796	    }
+   797	    let label = SharedString::from(model.text.clone());
+   798	    let pill = if open {
+   799	        pill
+   800	    } else {
+   801	        pill.tooltip(move |_, cx| cx.new(|_| StatPillTooltip(label.clone())).into())
+   802	    };
+   803	    let mut root = div().relative().flex().flex_none().min_w_0().child(pill);
+   804	    if open && model.interactive {
+   805	        root = root.child(stat_dialog(model, dispatch, viewport, cx));
+   806	    } else if open {
+   807	        root = root.child(pinned_stat_tooltip(&model.text, stat, dispatch, cx));
+   808	    }
+   809	    root.into_any_element()
+   810	}
+## rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+    32	/// Resolve bounded display occupancy from independently updated pressure fields.
+    33	pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<ContextOccupancy> {
+    34	    let pressure = pressure?;
+    35	    let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+    36	    let context_window = pressure.context_window?;
+    37	    let percent = if context_window == 0 {
+    38	        100
+    39	    } else {
+    40	        ((used_tokens as f64 / context_window as f64) * 100.0).round() as u64
+    41	    };
+    42	    Some(ContextOccupancy {
+    43	        percent: percent.min(100),
+    44	        used_tokens,
+    45	        context_window,
+    46	    })
+    47	}
+   189	#[derive(Clone, Debug, PartialEq)]
+   190	pub enum ContextMeterGesture {
+   191	    Toggle,
+   192	    Close,
+   193	}
+   194	
+   195	pub type ContextMeterDispatch = Rc<dyn Fn(ContextMeterGesture, &mut Window, &mut App)>;
+   281	/// Render the compact occupancy trigger and, while open, its trigger-anchored
+   282	/// deferred breakdown panel. Outside-pointer and Escape gestures are routed
+   283	/// through the shell-owned close reducer.
+   284	pub fn render_context_meter(
+   285	    state: &ContextMeterState,
+   286	    language: &str,
+   287	    dispatch: &ContextMeterDispatch,
+   288	    viewport: PopoverViewport,
+   289	    cx: &App,
+   290	) -> Option<AnyElement> {
+   291	    let occupancy = state.occupancy()?;
+   292	    let reading = format!("{}%", occupancy.percent);
+   293	    let aria = translate(language, "context.aria", &[("percent", &reading)]);
+   294	    let palette = &cx.theme().palette;
+   295	    let toggle = dispatch.clone();
+   296	    let close = dispatch.clone();
+   297	    let tooltip_label = SharedString::from(aria.clone());
+   298	    let hover_bg = palette.alias_interactive_bg_hover;
+   299	    let hover_label = palette.alias_label_secondary;
+   300	    let trigger = div()
+   301	        .id("context-meter-trigger")
+   302	        .flex()
+   303	        .items_center()
+   304	        .gap(px(metrics::TRIGGER_GAP))
+   305	        .px(px(metrics::TRIGGER_PADDING_X))
+   306	        .py(px(metrics::TRIGGER_PADDING_Y))
+   307	        .rounded(px(dsh_ui_prelude::metrics::radius::SM))
+   308	        .cursor_pointer()
+   309	        .hover(move |style| style.bg(hover_bg).text_color(hover_label))
+   310	        .focusable()
+   311	        .tab_index(0)
+   312	        .focus_ring(cx)
+   313	        .text_color(if state.open {
+   314	            palette.alias_label_secondary
+   315	        } else {
+   316	            palette.alias_label_tertiary
+   317	        })
+   318	        .when(state.open, |style| {
+   319	            style.bg(palette.alias_interactive_bg_hover)
+   320	        })
+   321	        .text_size(px(metrics::TRIGGER_FONT_SIZE))
+   322	        .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+   323	        .whitespace_nowrap()
+   324	        .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+   325	        .on_key_down(move |event, window, cx| {
+   326	            if event.keystroke.key == "escape" {
+   327	                close(ContextMeterGesture::Close, window, cx);
+   328	            }
+   329	        })
+   330	        .child(occupancy_ring(
+   331	            occupancy.percent,
+   332	            palette.alias_border_l3.into(),
+   333	            palette.alias_label_tertiary.into(),
+   334	        ))
+   335	        .child(reading.clone());
+   336	    let trigger = if state.open {
+   337	        trigger
+   338	    } else {
+   339	        trigger.tooltip(move |_, cx| {
+   340	            cx.new(|_| ContextMeterTooltip(tooltip_label.clone()))
+   341	                .into()
+   342	        })
+   343	    };
+   344	
+   345	    let mut root = div().relative().flex().flex_none().child(trigger);
+   451	        let close = dispatch.clone();
+   452	        let panel = div()
+   453	            .id("context-meter-panel")
+   454	            .absolute()
+   455	            .bottom(relative(1.0))
+   456	            .left_0()
+   457	            .mb(px(10.0))
+   458	            .w(px(popover::clamped_width(
+   459	                metrics::PANEL_WIDTH,
+   460	                viewport.width,
+   461	            )))
+   462	            .max_w(px(popover::clamped_width(
+   463	                metrics::PANEL_WIDTH,
+   464	                viewport.width,
+   465	            )))
+   466	            .max_h(px(popover::max_height(viewport)))
+   467	            .overflow_x_hidden()
+   468	            .overflow_y_scroll()
+   469	            .p(px(metrics::PANEL_PADDING))
+   470	            .rounded(px(metrics::PANEL_RADIUS))
+   471	            .border(px(0.5))
+   472	            .border_color(palette.alias_border_l2)
+   473	            .bg(palette.specific_menu)
+   474	            .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+   475	            .text_size(px(metrics::PANEL_FONT_SIZE))
+   476	            .line_height(px(metrics::PANEL_LINE_HEIGHT))
+   477	            .text_color(palette.alias_label_secondary)
+   478	            .children(panel_children)
+   479	            .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+   480	        root = root.child(deferred(panel));
+   481	    }
+   482	    Some(root.into_any_element())
+## rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+  1192	        if !facts.activity_expanded {
+  1193	            let entity = cx.entity();
+  1194	            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+  1195	                let _ = entity.update(cx, |this, cx| {
+  1196	                    match gesture {
+  1197	                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+  1198	                        ContextMeterGesture::Close => this.context_meter.close(),
+  1199	                    }
+  1200	                    cx.notify();
+  1201	                });
+  1202	            });
+  1203	            if let Some(meter) = render_context_meter(
+  1204	                &self.context_meter,
+  1205	                &language,
+  1206	                &dispatch,
+  1207	                popover_viewport,
+  1208	                cx,
+  1209	            ) {
+  1210	                dock_row = dock_row.child(meter);
+  1211	            }
+  1212	        }
+## rust/apps/dsh-gpui/src/main.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+  4658	    goal_activation_bus: Rc<GoalActivationBus>,
+  4659	    goal_activation_source: goal_ui::GoalActivationSource,
+  4660	    _goal_activation_subscription: Box<dyn FnOnce()>,
+  4661	    composer_placeholder_mode: ComposerPlaceholderMode,
+  4662	    composer_submitting: bool,
+  4663	    composer_submit_gate: Rc<Cell<bool>>,
+  4664	    composer_stats_open: ComposerStatsOpen,
+  4665	    composer_stats_mode: PerformanceUsageMode,
+  4666	    composer_stats_dispatch: StatsPillDispatch,
+  4667	    composer_attachments: Vec<NativeComposerAttachment>,
+  4668	    composer_attachment_view: Entity<AttachmentView>,
+  4669	    composer_attachment_session: Option<String>,
+  4670	    command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+  4671	    command_catalog_loading: BTreeSet<String>,
+  4672	    skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+  4673	    skill_catalog_loading: BTreeSet<String>,
+  4674	    command_menu_candidates: Rc<
+  4675	        RefCell<
+  4676	            Vec<(
+  4677	                NativeCommandDescriptor,
+  4678	                dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+  4679	            )>,
+  4680	        >,
+  4681	    >,
+  4682	    command_menu_highlight: usize,
+  4683	    command_menu_dismissed: Option<(usize, String)>,
+  4684	    reference_menu: Rc<RefCell<Option<NativeReferenceMenu>>>,
+  4685	    reference_menu_highlight: usize,
+  4686	    reference_menu_dismissed: Option<(usize, String)>,
+  4687	    reference_menu_drilled: Option<(usize, String)>,
+  4688	    reference_menu_generation: u64,
+  4689	    context_meter: ContextMeterState,
+  4690	    context_meter_dispatch: ContextMeterDispatch,
+  4691	    running_clock_active: Cell<bool>,
+  4692	    workspace_browser: Entity<WorkspaceBrowser>,
+  4693	    workspace_picker: Option<Entity<WorkspacePicker>>,
+  4694	    workspace_picker_subscription: Option<Subscription>,
+  4695	    workspace_picker_open: bool,
+  5428	                this.handle_sidebar_action(action, window, cx)
+  5429	            });
+  5430	        });
+  5431	        let stats_entity = entity.clone();
+  5432	        let composer_stats_dispatch: StatsPillDispatch = Rc::new(move |gesture, _window, cx| {
+  5433	            let _ = stats_entity.update(cx, |this, cx| {
+  5434	                stats_pills::apply_stats_pill_gesture(&mut this.composer_stats_open, gesture);
+  5435	                cx.notify();
+  5436	            });
+  5437	        });
+  5438	        let meter_entity = entity.clone();
+  5439	        let context_meter_dispatch: ContextMeterDispatch = Rc::new(move |gesture, _window, cx| {
+  5440	            let _ = meter_entity.update(cx, |this, cx| {
+  5441	                match gesture {
+  5442	                    ContextMeterGesture::Toggle => this.context_meter.toggle(),
+  5443	                    ContextMeterGesture::Close => this.context_meter.close(),
+  5444	                }
+  5445	                cx.notify();
+  5446	            });
+  5447	        });
+  5448	        let hero_entity = entity.clone();
+  5449	        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+  5450	            Rc::new(move |gesture, window, cx| {
+  7800	        self.sync_chat_preference_rows(cx);
+  7801	    }
+  7802	
+  7803	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7804	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7805	    }
+  7806	
+  7807	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7808	        if event.keystroke.key == "escape"
+  7809	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7810	        {
+  7811	            self.composer_stats_open = ComposerStatsOpen::default();
+  7812	            cx.notify();
+  7813	        }
+  7814	    }
+  7815	
+  7816	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7817	        match self
+  7818	            .setting("ui-chat", "performanceUsage")
+  7819	            .and_then(Value::as_str)
+  7820	        {
+  9540	    fn shortcut_key_down(
+  9541	        &mut self,
+  9542	        event: &KeyDownEvent,
+  9543	        window: &mut Window,
+  9544	        cx: &mut Context<Self>,
+  9545	    ) {
+  9546	        let identity = gpui_key_identity(&event.keystroke);
+  9547	        if self.shortcut_recording_active
+  9548	            || identity.code.is_empty()
+  9549	            || identity.composition
+  9550	            || identity.alt_graph
+  9551	        {
+  9552	            return;
+  9553	        }
+  9554	        if matches!(
+  9555	            identity.code.as_str(),
+  9556	            "ControlLeft"
+  9557	                | "ControlRight"
+  9558	                | "AltLeft"
+  9559	                | "AltRight"
+  9560	                | "ShiftLeft"
+  9561	                | "ShiftRight"
+  9562	                | "MetaLeft"
+  9563	                | "MetaRight"
+  9564	        ) {
+  9565	            return;
+  9566	        }
+  9567	        if !event.is_held {
+  9568	            self.shortcut_held.insert(identity.code.clone());
+  9569	        }
+  9570	        let second_code = self
+  9571	            .shortcut_held
+  9572	            .iter()
+  9573	            .find(|code| code.as_str() != identity.code)
+  9574	            .cloned();
+  9575	        let modifiers = event.keystroke.modifiers;
+  9576	        let gesture = gesture_from_native_input(
+  9577	            identity.code,
+  9578	            second_code,
+  9579	            modifiers.control,
+  9580	            modifiers.alt,
+  9581	            modifiers.shift,
+  9582	            modifiers.platform,
+  9583	            event.is_held,
+  9584	        );
+  9585	        let context = self.shortcut_context(ShortcutSource::Keyboard, window, cx);
+  9586	        let mut consumed = false;
+  9587	        let dispatch = self
+  9588	            .shortcut_system
+  9589	            .registry
+  9590	            .dispatch(&gesture, &context, || consumed = true);
+  9591	        if consumed || !matches!(dispatch, ShortcutDispatch::Pass) {
+  9592	            cx.stop_propagation();
+  9593	        }
+  9594	    }
+  9595	
+  9596	    fn shortcut_key_up(&mut self, event: &KeyUpEvent, _: &mut Window, _: &mut Context<Self>) {
+  9597	        let identity = gpui_key_identity(&event.keystroke);
+  9598	        self.shortcut_held.remove(&identity.code);
+  9599	        if identity.code == "MetaLeft" || identity.code == "MetaRight" {
+  9600	            self.shortcut_held.clear();
+ 18995	        let continuable_subagent = subagent
+ 18996	            .as_ref()
+ 18997	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 18998	        let stats: WindowStats = projections
+ 18999	            .session_stats
+ 19000	            .map(Into::into)
+ 19001	            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+ 19002	        let activity = (!hero && session_present)
+ 19003	            .then(|| activity_pill_model(stats, performance_mode, locale))
+ 19004	            .flatten();
+ 19005	        let usage = (!hero && session_present)
+ 19006	            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+ 19007	            .flatten();
+ 19008	        let placeholder_key = match self.composer_placeholder_mode {
+ 19145	        } else {
+ 19146	            None
+ 19147	        };
+ 19148	        let command_menu = Rc::new(RefCell::new(command_menu));
+ 19149	        let stats_renderer = stats_pills_dock_slot_renderer(
+ 19150	            activity,
+ 19151	            usage,
+ 19152	            self.composer_stats_open,
+ 19153	            self.composer_stats_dispatch.clone(),
+ 19154	        );
+ 19155	        let goal_seat = self.goal_strip.clone();
+ 19156	        let goal_visible = matches!(
+ 19157	            self.goal_projection_slot.borrow().clone(),
+ 19158	            SlotSnapshot::Ready(projection) if projection.goal.phase != goal_ui::Phase::Complete
+ 20655	            .on_action(cx.listener(Self::new_terminal))
+ 20656	            .on_action(cx.listener(Self::toggle_files))
+ 20657	            .on_action(cx.listener(Self::open_settings))
+ 20658	            .on_action(cx.listener(|_, _: &FocusNext, window, _| window.focus_next()))
+ 20659	            .on_action(cx.listener(|_, _: &FocusPrevious, window, _| window.focus_prev()))
+ 20660	            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+ 20661	                if InputModality::set(cx, InputModality::Keyboard) {
+ 20662	                    cx.notify();
+ 20663	                }
+ 20664	                if !this.settings_writable {
+ 20665	                    return;
+ 20666	                }
+ 20667	                let modifiers = event.keystroke.modifiers;
+ 20668	                if modifiers.function {
+ 20669	                    return;
+ 20670	                }
+ 20671	                let code = match event.keystroke.key.as_str() {
+ 20672	                    "=" => "Equal",
+ 20673	                    "-" => "Minus",
+ 20674	                    _ => return,
+ 20675	                };
+ 20676	                let gesture = FontSizeGesture {
+ 20677	                    code,
+ 20678	                    control: modifiers.control,
+ 20679	                    alt: modifiers.alt,
+ 20680	                    shift: modifiers.shift,
+ 20681	                    meta: modifiers.platform,
+ 20682	                    repeat: event.is_held,
+ 20683	                    region_terminal: this.terminal_focus.is_focused(window),
+ 20684	                    ..FontSizeGesture::default()
+ 20685	                };
+ 20686	                let Some(delta) = match_font_size_gesture(&gesture, cfg!(target_os = "macos"))
+ 20687	                else {
+ 20688	                    return;
+ 20689	                };
+ 20690	                this.theme_runtime.adjust_font_sizes(delta);
+ 20691	                this.theme_rows_changed(cx);
+ 20692	                cx.stop_propagation();
+ 20693	            }))
+ 20694	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20695	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20696	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20697	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20698	                if InputModality::set(cx, InputModality::Pointer) {
+ 20699	                    cx.notify();
+ 20700	                }

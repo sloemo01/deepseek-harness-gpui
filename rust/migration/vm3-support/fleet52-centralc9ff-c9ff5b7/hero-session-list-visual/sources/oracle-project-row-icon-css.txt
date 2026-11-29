@@ -1,0 +1,61 @@
+   111	/* Compact one-line Workspace row after removing the session-count subtitle. */
+   112	.projectRow {
+   113	  height: 32px;
+   114	  align-items: center;
+   115	  box-sizing: border-box;
+   116	}
+   117	
+   118	.projectRow .rowActions {
+   119	  height: 20px;
+   120	}
+   121	
+   122	/* Session titles share the workspace icon slot and compact label gap. */
+   123	.sessionRow {
+   124	  height: 32px;
+   125	  gap: 0;
+   126	}
+   127	
+   128	.sessionRow .title {
+   129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+   130	}
+   131	
+   132	.slot {
+   133	  flex: none;
+   134	  width: 16px;
+   135	  height: 20px;
+   136	  display: inline-flex;
+   137	  align-items: center;
+   138	  justify-content: center;
+   139	  color: var(--dsw-alias-label-tertiary);
+   140	}
+   141	
+   142	.visuallyHidden {
+   143	  position: absolute;
+   144	  width: 1px;
+   145	  height: 1px;
+   146	  overflow: hidden;
+   147	  clip: rect(0 0 0 0);
+   148	  white-space: nowrap;
+   149	}
+   150	
+   151	.folderActive {
+   152	  color: var(--dsw-alias-state-business-primary);
+   153	}
+   154	
+   155	
+   156	/* Project leading slot: folder by default, expand arrow on row hover. */
+   157	.projectRow .chevron { display: none; }
+   158	@media (hover: hover) {
+   159	  .projectRow:hover .chevron { display: inline-flex; }
+   160	
+   161	  .projectRow:hover .folder { display: none; }
+   162	}
+   163	
+   164	/* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+   165	.arrow {
+   166	  transition: transform 150ms var(--ds-ease-in-out);
+   167	}
+   168	
+   169	.arrowOpen {
+   170	  transform: rotate(90deg);
+   171	}

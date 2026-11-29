@@ -1,0 +1,89 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-attachment/src/units/u146a/view.rs:35-122
+   35	    pub image: bool,
+   36	    pub thumbnail: Option<ImageSource>,
+   37	    pub original: Option<ImageSource>,
+   38	    pub upload: Upload,
+   39	    pub bytes: Option<f64>,
+   40	    pub width: Option<u32>,
+   41	    pub height: Option<u32>,
+   42	    /// Localized Host refusal text. A refusal is not retryable and does not open a preview.
+   43	    pub refusal: Option<String>,
+   44	}
+   45	
+   46	impl Attachment {
+   47	    pub fn file(
+   48	        id: impl Into<String>,
+   49	        name: impl Into<String>,
+   50	        bytes: f64,
+   51	        upload: Upload,
+   52	    ) -> Self {
+   53	        Self {
+   54	            id: id.into(),
+   55	            name: name.into(),
+   56	            detail: String::new(),
+   57	            image: false,
+   58	            thumbnail: None,
+   59	            original: None,
+   60	            upload,
+   61	            bytes: Some(bytes),
+   62	            width: None,
+   63	            height: None,
+   64	            refusal: None,
+   65	        }
+   66	    }
+   67	
+   68	    /// Project one message-gallery entry after its authorized URL has resolved.
+   69	    /// Durable history uses that same original URL for the thumbnail and lightbox,
+   70	    /// exactly like the React renderer; a pending or failed read has no source.
+   71	    pub fn message_image(
+   72	        spec: &MessageImageSpec,
+   73	        index: usize,
+   74	        source: Option<ImageSource>,
+   75	        load_failed: bool,
+   76	        fallback_label: &str,
+   77	    ) -> Self {
+   78	        let key = message_image_key(spec, index);
+   79	        let (width, height) = spec.dimensions().unwrap_or((0, 0));
+   80	        let upload = if source.is_some() {
+   81	            Upload::Ready
+   82	        } else if load_failed {
+   83	            Upload::Failed { retryable: true }
+   84	        } else {
+   85	            Upload::Loading(None)
+   86	        };
+   87	        Self {
+   88	            id: key,
+   89	            name: spec.label(fallback_label).to_owned(),
+   90	            detail: String::new(),
+   91	            image: true,
+   92	            thumbnail: source.clone(),
+   93	            original: source,
+   94	            upload,
+   95	            bytes: None,
+   96	            width: (width != 0).then_some(width),
+   97	            height: (height != 0).then_some(height),
+   98	            refusal: None,
+   99	        }
+  100	    }
+  101	
+  102	    pub fn image(
+  103	        id: impl Into<String>,
+  104	        name: impl Into<String>,
+  105	        thumbnail: ImageSource,
+  106	        original: ImageSource,
+  107	        upload: Upload,
+  108	    ) -> Self {
+  109	        Self {
+  110	            id: id.into(),
+  111	            name: name.into(),
+  112	            detail: String::new(),
+  113	            image: true,
+  114	            thumbnail: Some(thumbnail.clone()),
+  115	            original: Some(original),
+  116	            upload,
+  117	            bytes: None,
+  118	            width: None,
+  119	            height: None,
+  120	            refusal: None,
+  121	        }
+  122	    }

@@ -1,0 +1,437 @@
+     1	//! Shared profile package operations used by `dsh plugin` and the running manager.
+     2	//!
+     3	//! The implementation is native Rust. Process execution, cancellation, output
+     4	//! capture, active-run records, profile restoration, compatibility rejection,
+     5	//! and registry lookups are real; Loader/HMR integration remains behind the
+     6	//! manager facade in `u094b`.
+     7	
+     8	use super::run_tree::{
+     9	    RunTree, RunTreeInternals, await_tree_gone, leads_own_group, node_platform, tree_alive,
+    10	};
+    11	use super::types::{
+    12	    ExpectedPackage, IncompatiblePlugin, InstallLogStream, PackageResult, PackageUnmet,
+    13	    RegistryValue,
+    14	};
+    15	use crate::units::u094b::install_failure::{InstallFailureFacts, classify_install_failure};
+    16	use crate::units::u094b::install_spec::{ParsedInstallSpec, parse_install_spec};
+    17	use dsh_boot_app_boot::units::u093a::compose_entries;
+    18	use dsh_boot_app_boot::units::u093a::env::is_bootstrap_only;
+    19	use dsh_boot_app_boot::units::u093a::{
+    20	    ProfileManifest, assert_bundle_platform, bundle_patch_paths, evaluate_plugin_compatibility,
+    21	    init_profile, load_overlay_patches, read_profile_manifest, read_profile_version_exemptions,
+    22	    resolve_bundle_dir, resolve_profile_dir, template,
+    23	};
+    24	use dsh_prelude::tokio::{
+    25	    self,
+    26	    io::{AsyncRead, AsyncReadExt},
+    27	    process::Command,
+    28	};
+    29	use dsh_prelude::uuid::Uuid;
+    30	use dsh_util_atomic_write::{
+    31	    FileLockOptions, WriteFileAtomicOptions, with_file_lock, write_file_atomic,
+    32	};
+    33	use serde_json::Value;
+    34	use std::collections::{BTreeMap, BTreeSet};
+    35	use std::fs;
+    36	use std::io::Write;
+    37	use std::path::{Path, PathBuf};
+    38	use std::pin::Pin;
+    39	use std::sync::{
+    40	    Arc, Mutex,
+    41	    atomic::{AtomicBool, Ordering},
+    42	};
+    43	use std::time::{Duration, Instant};
+    44	
+    45	pub const DRAIN_AFTER_EXIT_MS: u64 = 2_000;
+    46	pub const LOOKUP_TIMEOUT_MS: u64 = 20_000;
+    47	
+    48	/// Cooperative cancellation token shared by one package operation.
+    49	#[derive(Debug, Clone, Default)]
+    50	pub struct OperationCancellation {
+    51	    cancelled: Arc<AtomicBool>,
+    52	}
+    53	
+    54	impl OperationCancellation {
+    55	    pub fn cancel(&self) {
+    56	        self.cancelled.store(true, Ordering::SeqCst);
+    57	    }
+    58	    pub fn is_cancelled(&self) -> bool {
+    59	        self.cancelled.load(Ordering::SeqCst)
+    60	    }
+    61	}
+    62	
+    63	/// Profile and invocation locations supplied by the launcher.
+    64	#[derive(Debug, Clone, PartialEq, Eq)]
+    65	pub struct PackageOperationContext {
+    66	    pub profile: String,
+    67	    pub dir: Option<PathBuf>,
+    68	    pub install_anchor: PathBuf,
+    69	    pub cwd: PathBuf,
+    70	    pub home: Option<PathBuf>,
+    71	}
+    72	
+    73	impl PackageOperationContext {
+    74	    pub fn profile_dir(&self) -> Result<PathBuf, String> {
+    75	        match (&self.dir, &self.home) {
+    76	            (Some(dir), _) => Ok(dir.clone()),
+    77	            (None, Some(home)) => resolve_profile_dir(&self.profile, home),
+    78	            (None, None) => Err("dsh: a profile directory or home directory is required".into()),
+    79	        }
+    80	    }
+    81	}
+    82	
+    83	/// Output and cancellation policy for one pnpm operation.
+    84	pub struct PackageOperationOptions {
+    85	    pub command: Option<String>,
+    86	    pub args: Vec<String>,
+    87	    pub env: BTreeMap<String, String>,
+    88	    pub execution: String,
+    89	    pub cancellation: Option<OperationCancellation>,
+    90	    pub output_bytes: usize,
+    91	    pub on_output: Option<Arc<dyn Fn(&str, InstallLogStream) + Send + Sync>>,
+    92	    pub activate_new_bundles: Option<bool>,
+    93	    pub lock_wait_ms: Option<u64>,
+    94	    pub idle_timeout_ms: Option<u64>,
+    95	    pub lookup_timeout_ms: Option<u64>,
+    96	    pub expected: Option<ExpectedPackage>,
+    97	    /// Runtime version used by the compatibility evaluator. The application
+    98	    /// integration supplies the oracle package version by default; embedders can
+    99	    /// override it explicitly.
+   100	    pub runtime_version: String,
+   101	}
+   102	
+   103	impl Default for PackageOperationOptions {
+   104	    fn default() -> Self {
+   105	        Self {
+   106	            command: None,
+   107	            args: Vec::new(),
+   108	            env: BTreeMap::new(),
+   109	            execution: "service".into(),
+   110	            cancellation: None,
+   111	            output_bytes: 16_384,
+   112	            on_output: None,
+   113	            activate_new_bundles: None,
+   114	            lock_wait_ms: None,
+   115	            idle_timeout_ms: None,
+   116	            lookup_timeout_ms: None,
+   117	            expected: None,
+   118	            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
+   119	        }
+   120	    }
+   121	}
+   122	
+   123	fn command_name(options: &PackageOperationOptions) -> String {
+   124	    options.command.clone().unwrap_or_else(|| "pnpm".into())
+   125	}
+   126	
+   127	/// Resolve relative `file:`/`link:` specs against the caller's directory, never the profile.
+   128	pub fn anchor_path_spec(argument: &str, cwd: &Path) -> String {
+   129	    let (prefix, path) = argument
+   130	        .strip_prefix("file:")
+   131	        .map(|rest| ("file:", rest))
+   132	        .or_else(|| argument.strip_prefix("link:").map(|rest| ("link:", rest)))
+   133	        .unwrap_or(("", argument));
+   134	    if path != "."
+   135	        && path != ".."
+   136	        && !path.starts_with("./")
+   137	        && !path.starts_with("../")
+   138	        && !path.starts_with(".\\")
+   139	        && !path.starts_with("..\\")
+   140	    {
+   730	        .dependencies
+   731	        .as_ref()
+   732	        .map(|d| d.keys().cloned().collect())
+   733	        .unwrap_or_default();
+   734	    let previous = after.bundles();
+   735	    let mut unsupported = Vec::new();
+   736	    let mut bundles: Vec<String> = previous
+   737	        .iter()
+   738	        .filter(|name| {
+   739	            if !before_deps.contains(*name) && !dependencies.contains(*name) {
+   740	                return true;
+   741	            }
+   742	            dependencies.contains(*name)
+   743	                && matches!(bundle_manifest(name, dir, anchor), Ok(Some(_)))
+   744	        })
+   745	        .cloned()
+   746	        .collect();
+   747	    for name in dependencies {
+   748	        if before_deps.contains(&name) {
+   749	            continue;
+   750	        }
+   751	        let metadata = bundle_manifest(&name, dir, anchor)?;
+   752	        let Some(metadata) = metadata else {
+   753	            if let Some(callback) = &options.on_output {
+   754	                callback(
+   755	                    &format!(
+   756	                        "dsh: warning: {name} declares no dsh.bundle — installed as a plain dependency, not a profile layer\n"
+   757	                    ),
+   758	                    InstallLogStream::Stderr,
+   759	                );
+   760	            }
+   761	            continue;
+   762	        };
+   763	        let bundle = metadata.bundle().cloned().unwrap_or(Value::Null);
+   764	        if let Err(error) = assert_bundle_platform(bundle.get("platforms"), node_platform()) {
+   765	            unsupported.push(format!("{name}: {error}"));
+   766	            continue;
+   767	        }
+   768	        let package_dir = resolve_bundle_dir("dsh", &name, anchor, dir)?;
+   769	        patch_files_validate(&package_dir, &metadata)?;
+   770	        if !bundles.contains(&name) {
+   771	            bundles.push(name);
+   772	        }
+   773	    }
+   774	    if !unsupported.is_empty() {
+   775	        return Ok(unsupported);
+   776	    }
+   777	    if previous == bundles {
+   778	        return Ok(Vec::new());
+   779	    }
+   780	    after = after.with_bundles(&bundles);
+   781	    save_manifest(dir, &after)
+   782	        .await
+   783	        .map_err(|e| e.to_string())?;
+   784	    Ok(Vec::new())
+   785	}
+   786	
+   787	/// Execute pnpm inside a profile whose caller already holds the profile write lock.
+   788	pub async fn run_profile_pnpm(
+   789	    context: &PackageOperationContext,
+   790	    args: &[String],
+   791	    options: &PackageOperationOptions,
+   792	) -> Result<PackageResult, String> {
+   793	    let dir = context.profile_dir()?;
+   794	    let active = active_recorded_run(&dir).await?;
+   795	    let log_root = dir.join(".plugin-manager").join("logs");
+   796	    fs::create_dir_all(&log_root).map_err(|e| e.to_string())?;
+   797	    let log_dir = log_root.join(format!("operation-{}", Uuid::new_v4().simple()));
+   798	    fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
+   799	    let log_path = log_dir.join("pnpm.log");
+   800	    let log_file = Arc::new(Mutex::new(
+   801	        fs::OpenOptions::new()
+   802	            .create_new(true)
+   803	            .write(true)
+   804	            .open(&log_path)
+   805	            .map_err(|e| e.to_string())?,
+   806	    ));
+   807	    if let Some(active) = active {
+   808	        if let Ok(mut file) = log_file.lock() {
+   809	            let _ = file.write_all(active.as_bytes());
+   810	        }
+   811	        if let Some(callback) = &options.on_output {
+   812	            callback(&active, InstallLogStream::Stderr);
+   813	        }
+   814	        let truncated = active.len() > options.output_bytes;
+   815	        let start = active.len().saturating_sub(options.output_bytes);
+   816	        return Ok(PackageResult::new(
+   817	            1,
+   818	            String::from_utf8_lossy(&active.as_bytes()[start..]).into_owned(),
+   819	            truncated,
+   820	            log_path.display().to_string(),
+   900	    )
+   901	    .await?;
+   902	    let mut output = String::from_utf8_lossy(&captured.bytes).into_owned();
+   903	    let mut truncated = captured.truncated;
+   904	    let mut exit_code = run.exit_code;
+   905	    if let Some(error) = run.spawn_error {
+   906	        if output.is_empty() {
+   907	            output = error.clone();
+   908	            truncated = error.len() > options.output_bytes;
+   909	        }
+   910	    }
+   911	    if stalled {
+   912	        let notice = format!(
+   913	            "dsh: pnpm printed nothing for {}ms and was terminated\n",
+   914	            options.idle_timeout_ms.unwrap_or_default()
+   915	        );
+   916	        if let Ok(mut file) = log_file.lock() {
+   917	            let _ = file.write_all(notice.as_bytes());
+   918	        }
+   919	        if let Some(callback) = &options.on_output {
+   920	            callback(&notice, InstallLogStream::Stderr);
+   921	        }
+   922	        output.push_str(&notice);
+   923	    }
+   924	
+   925	    let mut warnings = Vec::new();
+   926	    let mut unmet: Option<PackageUnmet> = None;
+   927	    if exit_code == 0 && !stalled {
+   928	        let after = read_profile_manifest("dsh", &dir)?;
+   929	        let mut seen = false;
+   930	        for (name, spec) in direct_dependencies(&after) {
+   931	            let package_dir = dir.join("node_modules").join(&name);
+   932	            let Ok(Some(installed)) = optional_file(&package_dir.join("package.json")) else {
+   933	                continue;
+   934	            };
+   935	            let untouched = before_dependencies.get(&name) == Some(&spec)
+   936	                && installed_before
+   937	                    .get(&name)
+   938	                    .is_some_and(|before| before.as_deref() == Some(installed.as_str()));
+   939	            let mut found = Vec::new();
+   940	            let mut issues = Vec::new();
+   941	            match read_profile_manifest("dsh", &package_dir) {
+   942	                Ok(manifest) => {
+   943	                    let installed_as =
+   944	                        format!("{}@{}", name, manifest.version.clone().unwrap_or_default());
+   945	                    if let Some(expected) = &options.expected {
+   946	                        let wanted = format!("{}@{}", expected.name, expected.version);
+   947	                        if name == expected.name {
+   948	                            seen = true;
+   949	                            if installed_as != wanted {
+   950	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   951	                                    unmet = Some(PackageUnmet::UnexpectedPackage);
+   952	                                }
+   953	                                found.push(format!(
+   954	                                    "{installed_as} is installed where {wanted} was expected"
+   955	                                ));
+   956	                            } else if manifest.bundle().is_none() {
+   957	                                if unmet != Some(PackageUnmet::UnexpectedPackage) {
+   958	                                    unmet = Some(PackageUnmet::NotBundle);
+   959	                                }
+   960	                                found.push(format!("{installed_as} declares no bundle"));
+   961	                            } else if let Err(error) = patch_files_validate(&package_dir, &manifest)
+   962	                            {
+   963	                                found.push(error);
+   964	                            }
+   965	                        } else if !untouched {
+   966	                            unmet = Some(PackageUnmet::UnexpectedPackage);
+   967	                            found.push(format!(
+   968	                                "{installed_as} is installed where {wanted} was expected"
+   969	                            ));
+   970	                        }
+   971	                    }
+   972	                    let mut candidates = vec![manifest_value(&manifest)];
+   973	                    candidates.extend(
+   974	                        bundle_component_manifests(
+   975	                            &manifest,
+   976	                            &package_dir,
+   977	                            &context.install_anchor,
+   978	                        )
+   979	                        .iter()
+   980	                        .map(manifest_value),
+   981	                    );
+   982	                    for candidate in candidates {
+   983	                        match compatibility_issue(
+   984	                            &candidate,
+   985	                            &read_profile_version_exemptions(&dir),
+   986	                            &options.runtime_version,
+   987	                        ) {
+   988	                            Ok(Some(issue)) => {
+   989	                                found.push(format!(
+   990	                                    "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+   991	                                    issue.name,
+   992	                                    issue.version,
+   993	                                    issue.runtime_version,
+   994	                                    serde_json::to_string(&issue.requirements)
+   995	                                        .unwrap_or_else(|_| "{}".into())
+   996	                                ));
+   997	                                issues.push(issue);
+   998	                            }
+   999	                            Ok(None) => {}
+  1000	                            Err(error) => found.push(error),
+  1001	                        }
+  1002	                    }
+  1003	                }
+  1004	                Err(error) => {
+  1005	                    found.push(format!("Cannot validate installed package {name}: {error}"))
+  1006	                }
+  1007	            }
+  1008	            if !found.is_empty() {
+  1009	                if !untouched {
+  1010	                    warnings.extend(found);
+  1011	                    incompatible.extend(issues);
+  1012	                } else {
+  1013	                    let notice = format!(
+  1014	                        "\ndsh: warning: {}\ndsh: it stays installed but profile startup denies it until you grant an exemption for those exact versions.\n",
+  1015	                        found.join("\n")
+  1016	                    );
+  1017	                    if let Ok(mut file) = log_file.lock() {
+  1018	                        let _ = file.write_all(notice.as_bytes());
+  1019	                    }
+  1020	                    if let Some(callback) = &options.on_output {
+  1021	                        callback(&notice, InstallLogStream::Stderr);
+  1022	                    }
+  1023	                }
+  1024	            }
+  1025	        }
+  1026	        if let Some(expected) = &options.expected {
+  1027	            if !seen {
+  1028	                unmet = Some(PackageUnmet::UnexpectedPackage);
+  1029	                warnings.push(format!(
+  1030	                    "{}@{} is not installed",
+  1031	                    expected.name, expected.version
+  1032	                ));
+  1033	            }
+  1034	        }
+  1035	    }
+  1036	    if !warnings.is_empty() {
+  1037	        restore_files(&saved_files)?;
+  1038	        let had_lockfile = saved_files
+  1039	            .iter()
+  1040	            .any(|(path, text)| path.ends_with("pnpm-lock.yaml") && text.is_some());
+  1041	        let repair = vec![
+  1042	            "install".to_owned(),
+  1043	            if had_lockfile {
+  1044	                "--frozen-lockfile".into()
+  1045	            } else {
+  1046	                "--config.lockfile=false".into()
+  1047	            },
+  1048	        ];
+  1049	        let repair_output = execute_view(
+  1050	            &dir,
+  1051	            &command_name(options),
+  1052	            &options.args,
+  1053	            &environment,
+  1054	            &repair,
+  1055	            options.idle_timeout_ms.unwrap_or(LOOKUP_TIMEOUT_MS),
+  1056	        )
+  1057	        .await;
+  1058	        let restoration = if repair_output
+  1059	            .map(|output| output.status.success())
+  1060	            .unwrap_or(false)
+  1061	        {
+  1062	            "restored package.json, pnpm-lock.yaml, and node_modules"
+  1063	        } else {
+  1064	            "restored package.json and pnpm-lock.yaml, but node_modules could not be reinstalled; run 'dsh plugin install'"
+  1065	        };
+  1066	        let diagnostic = format!(
+  1067	            "\ndsh: installation rejected: {}\ndsh: {}.\n",
+  1068	            warnings.join("\n"),
+  1069	            restoration
+  1070	        );
+  1071	        if let Ok(mut file) = log_file.lock() {
+  1072	            let _ = file.write_all(diagnostic.as_bytes());
+  1073	        }
+  1074	        if let Some(callback) = &options.on_output {
+  1075	            callback(&diagnostic, InstallLogStream::Stderr);
+  1076	        }
+  1077	        output.push_str(&diagnostic);
+  1078	        exit_code = 1;
+  1079	    } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+  1080	        let unsupported =
+  1081	            reconcile_activation(&before, &dir, &context.install_anchor, options).await?;
+  1082	        if !unsupported.is_empty() {
+  1083	            let diagnostic = format!(
+  1084	                "\ndsh: bundle activation rejected: {}\ndsh: installed dependencies remain; bundle selection is unchanged. Use a supported Host or remove the unwanted dependencies with 'dsh plugin remove <package>'.\n",
+  1085	                unsupported.join("\n")
+  1086	            );
+  1087	            if let Ok(mut file) = log_file.lock() {
+  1088	                let _ = file.write_all(diagnostic.as_bytes());
+  1089	            }
+  1090	            if let Some(callback) = &options.on_output {
+  1091	                callback(&diagnostic, InstallLogStream::Stderr);
+  1092	            }
+  1093	            output.push_str(&diagnostic);
+  1094	            exit_code = 1;
+  1095	        }
+  1096	    }
+  1097	    if exit_code != 0 || stalled {
+  1098	        // pnpm has exited by now. The caller must never inherit a half-written
+  1099	        // dependency manifest or lockfile; downloaded module files may remain.
+  1100	        let _ = restore_files(&saved_files);
+  1101	    }
+  1102	    let _ = tokio::fs::remove_file(run_record_path(&dir)).await;
+  1103	    let mut result =
+  1104	        PackageResult::new(exit_code, output, truncated, log_path.display().to_string());
+  1105	    result.timed_out = stalled.then_some(true);

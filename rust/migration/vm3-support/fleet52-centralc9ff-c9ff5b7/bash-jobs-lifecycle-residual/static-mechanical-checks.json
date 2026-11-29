@@ -1,0 +1,81 @@
+{
+  "blob_continuity": {
+    "rust/apps/web/src/backend.rs": {
+      "centralc9ff": "fa0cd0255db169b19a537786c69cf267db39a531",
+      "changed": true,
+      "fleet45_central028": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd"
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs": {
+      "centralc9ff": "7d3a67d736fcd4015daf5ee358151fa57f3a92a7",
+      "changed": true,
+      "fleet45_central028": "8a1f1478ca21ec66a9ee3f7159fdfa2f31d15edd"
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": {
+      "centralc9ff": "800dfc3608430652aab1ac7d48edfe7c57200bfd",
+      "changed": true,
+      "fleet45_central028": "8954b724e4107eb0606ca182ac90b53d05fdd3c1"
+    },
+    "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs": {
+      "centralc9ff": "aa66bcb6686ee2e79f761664e0391dedb46c3aeb",
+      "changed": true,
+      "fleet45_central028": "2ad5d48e5d37116750c347a63480f2bfb20d1739"
+    },
+    "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs": {
+      "centralc9ff": "cd1245d44d2d9c84df998c51c0eae428ea1c93ec",
+      "changed": false,
+      "fleet45_central028": "cd1245d44d2d9c84df998c51c0eae428ea1c93ec"
+    },
+    "rust/crates/subprocess/subprocess-local/src/local.rs": {
+      "centralc9ff": "1524c339a0a55b3aee10fc07031f2c24709b18ee",
+      "changed": false,
+      "fleet45_central028": "1524c339a0a55b3aee10fc07031f2c24709b18ee"
+    }
+  },
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "dormant_app_boot": {
+    "background_ack_actual": true,
+    "background_ack_exact": false,
+    "bash_outcome_includes_zero_exit": true,
+    "foreground_output_exitcode_integer": false,
+    "foreground_output_exitcode_number": true,
+    "job_source_spill_none": true,
+    "kill_shared_process_no_child_mutex": true,
+    "normalized_bash_stdout_spill_none": true,
+    "oracle_background_description_exact": false,
+    "oracle_timeout_promotion_description_exact": false,
+    "promotion_path_present": true,
+    "session_cwd_reads_header_not_projection": true,
+    "shell_env_profile_none": true,
+    "shell_schema_mentions_background": true,
+    "working_directory_service_absent": true
+  },
+  "generated_at": "2026-11-29T10:09:45.514157Z",
+  "jobs_layer": {
+    "facade_kill_maps_nonrequested_already_finished": true,
+    "facade_read_error_string_only": true,
+    "job_list_concurrency_true": true,
+    "job_output_concurrency_true": true,
+    "plugin_prompt_and_delivery_wiring_present": true,
+    "registry_removes_waiter_when_future_completes": true,
+    "tool_drops_wait_future_on_user_steer": true,
+    "tool_wait_has_no_drop_cleanup": true
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "process_control": {
+    "local_provider_group_kill": true,
+    "local_provider_process_group_zero": true,
+    "local_provider_sigterm_present": false,
+    "production_backend_kill_on_drop": true,
+    "production_backend_process_group": false
+  },
+  "production_composition": {
+    "backend_default_legacy_tools_none": true,
+    "backend_installs_tool_jobs_controller": false,
+    "backend_registers_job_tools": false,
+    "backend_registers_native_bash": true,
+    "desktop_remote_uses_default_backend_options": true,
+    "native_bash_schema_has_run_in_background": false,
+    "native_bash_schema_has_workdir": false,
+    "native_bash_uses_process_group": false
+  }
+}

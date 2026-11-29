@@ -1,0 +1,17 @@
+Command/evidence provenance (all inspection read-only; no product source edits, commits, pushes, PRs, branch switches, cargo builds, dependency installs, or broad tests):
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/hero-session-list-visual
+2. cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+4. stat -f '%N %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+5. git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path> for every candidate excerpt; never the mutable checkout.
+6. git -C /Users/devin/repos/deepseek-harness-gpui diff --stat/--unified 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- <lane-relevant files> (fleet45 comparison evidence only)
+7. python3 compare-icons.py > logs/icon-comparison.json
+8. python3 extract-static.py > logs/static-extraction.log
+9. Local read-only oracle excerpts from /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+10. Local read-only gpui 0.2.2 registry excerpts from /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2.
+11. python3 runtime_validate.py (serialized through mkdir /tmp/dsh52-runtime-lock; see logs/runtime-actions.jsonl, runtime-results.json, runtime-driver*.log). The driver itself terminates its own process tree and removes /tmp/dsh52-hero-session-list-visual-runtime.
+
+result_json_written_at=2026-11-29T10:20:56Z
+2026-11-29T10:20Z cleanup_and_finalize: removed duplicate first-* screenshot copies inside assigned artifact dir; renamed second-waiter runtime-actions log; regenerated result.json artifact inventory/hashes.
+Final runtime cleanup verified: /tmp/dsh52-hero-session-list-visual-runtime absent, /tmp/dsh52-hslv-seed absent, no hero-session-list-visual runtime_validate process remains; /tmp/dsh52-runtime-lock was owned by another lane at final check and was not touched.

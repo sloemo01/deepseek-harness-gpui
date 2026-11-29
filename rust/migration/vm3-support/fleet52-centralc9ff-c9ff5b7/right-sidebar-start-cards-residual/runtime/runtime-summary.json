@@ -1,0 +1,103 @@
+{
+  "backend": "ready according to dsh-gpui.stderr2.log",
+  "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "binary_verification": "binary-verification.json",
+  "binary_verified_at": "2026-11-29T10:01:17Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "dock_probe": [
+    {
+      "action": "command-J",
+      "attempt": 1,
+      "changed": true,
+      "utc": "2026-11-29T10:02:55Z"
+    }
+  ],
+  "generated_at": "2026-11-29T10:04:30Z",
+  "host_binary": "/Users/devin/dsh-fleet52-runtime/dsh",
+  "host_binary_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+  "isolated_state_removed": true,
+  "lane": "right-sidebar-start-cards-residual",
+  "launch_at": "2026-11-29T10:02:05Z",
+  "lock": {
+    "acquired_at": "2026-11-29T10:02:05Z",
+    "owner_pid": 23766,
+    "path": "/tmp/dsh52-runtime-lock",
+    "pre_acquisition_state": "occupied by stale owner slash-catalog-residual pid 16669 acquired 2026-11-29T10:00:15Z; pid 16669 verified dead and no dsh process belonged to it before the stale directory was removed; no live lock was stolen",
+    "released_at": "2026-11-29T10:02:58Z",
+    "released_to_next_lane_at": "2026-11-29T10:02:58.401642Z (composer-icons-geometry-residual pid 36343)"
+  },
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "more_click_screenshot_at": "2026-11-29T10:02:56Z",
+  "process_id": 31395,
+  "process_tree_terminated": true,
+  "screenshots": {
+    "10-pre-session.png": {
+      "bytes": 1496815,
+      "sha256": "17d7c5bcc521c6eb49ac8abefad12075249f2c801cb814404bd6a89d7d13fbfd"
+    },
+    "11-cards-zoom.png": {
+      "bytes": 94029,
+      "sha256": "eae0b7a7a675519776bc3c704d2d2e97b62ecea68349e1790173b669cd2a3c11"
+    },
+    "11-files-chip-zoom.png": {
+      "bytes": 4829,
+      "sha256": "b5011b5b31cbc2773eabeda9928ed296e7c861c64fb8f751f67a7b45144b3174"
+    },
+    "11-start-guide-rightcrop540.png": {
+      "bytes": 40771,
+      "sha256": "5f2bad719a13dada0a6ce892562ab54d25cac1188c48ef85f32f6a0708619de3"
+    },
+    "11-start-guide.png": {
+      "bytes": 1441055,
+      "sha256": "b741bc5268ea03cd2eb8ae74692692d0365976a8d7fe50840f77017c30187c5a"
+    },
+    "12-more-click.png": {
+      "bytes": 1440764,
+      "sha256": "a218f201f862dbc3357c3ce4aec397244e19cbcddbc5bcf0b42d5776e3ab5de7"
+    }
+  },
+  "start_guide_screenshot_at": "2026-11-29T10:02:55Z",
+  "visible_observation": {
+    "approximate_capsule_bounds_in_rightcrop540": {
+      "more_tools": {
+        "height": 56,
+        "width": 380,
+        "x": 63,
+        "y": 485
+      },
+      "new_terminal": {
+        "height": 67,
+        "width": 380,
+        "x": 63,
+        "y": 404
+      },
+      "note": "screen-raster bounds are approximate at 1px because rounded antialiased borders and the modal dimming overlay; exact numeric geometry proof is static source comparison",
+      "vertical_gap_px": 14,
+      "workspace_files": {
+        "height": 67,
+        "width": 380,
+        "x": 63,
+        "y": 323
+      }
+    },
+    "browser_card_visible": false,
+    "card_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "direct_terminal_to_more_adjacency": true,
+    "geometry_in_rightcrop540": "three 380px-wide rounded capsules share the same right edge; described Workspace-files and New-terminal capsules are followed by title-only More tools after the same ~14px gap; no fourth capsule appears in the large empty region below",
+    "new_terminal_chip_visible": "control/caret glyph + backquote-like chips plus shell chevron",
+    "occlusion": "first-run Preview Notice overlays the left part of the capsule titles but does not obscure card count, vertical order, right-edge geometry, shortcut chips, or terminal-to-More adjacency",
+    "workspace_files_chip_visible": "option-like glyph + command glyph + P (\u2325 \u2318 P), matching hardcoded candidate source"
+  },
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

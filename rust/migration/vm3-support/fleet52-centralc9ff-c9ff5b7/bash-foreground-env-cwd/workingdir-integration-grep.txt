@@ -1,0 +1,9 @@
+# exact-candidate grep evidence c9ff5b7565c004d124b2c523119c712b01256938
+## workingDirectory/working_directory references in native bash implementation
+<none>
+## native tool-bash registration and production profile row
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:693:        "@deepseek-ai/dsh-tool-bash",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/bundle/base/oracle/cordis.patch.yml:288:      name: '@deepseek-ai/dsh-tool-bash'
+## shell env facts integration
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1979:        profile: None,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1980:        node_executable: None,

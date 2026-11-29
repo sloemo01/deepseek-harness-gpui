@@ -1,0 +1,54 @@
+rust/apps/dsh-gpui/src/main.rs:2374-2426
+2374: async fn connect_workspace_session(
+2375:     sessions: Arc<ClientSessions>,
+2376:     workspaces: Arc<ClientWorkspaceModel>,
+2377:     workspace_id: String,
+2378:     agent_preset: Option<String>,
+2379: ) -> Result<WorkspaceSessionHint, String> {
+2380:     let workspace_snapshot = workspaces.snapshot();
+2381:     let workspace = workspace_snapshot
+2382:         .items
+2383:         .iter()
+2384:         .find(|workspace| workspace.workspace_id == workspace_id)
+2385:         .cloned()
+2386:         .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+2387:     let session_list = sessions.list_snapshot();
+2388:     let blank = session_list.ids.iter().find(|id| {
+2389:         let Some(summary) = session_list.by_id.get(*id) else {
+2390:             return false;
+2391:         };
+2392:         let listed = summary
+2393:             .projection_values
+2394:             .as_ref()
+2395:             .and_then(|values| values.get("agentPreset"))
+2396:             .and_then(Value::as_str);
+2397:         let preset_compatible = agent_preset
+2398:             .as_deref()
+2399:             .is_none_or(|wanted| listed.is_none_or(|listed| listed == wanted));
+2400:         summary.blank
+2401:             && preset_compatible
+2402:             && summary.cwd.as_deref() == Some(workspace.path.as_str())
+2403:             && workspace
+2404:                 .session_ids
+2405:                 .iter()
+2406:                 .any(|member| member == id.as_str())
+2407:             && !workspace_snapshot
+2408:                 .archived_session_ids
+2409:                 .iter()
+2410:                 .any(|archived| archived == id.as_str())
+2411:     });
+2412:     let session_id = sessions
+2413:         .create(api::SessionCreateRequest {
+2414:             workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+2415:             cwd: None,
+2416:             session_id: blank.cloned(),
+2417:             agent_preset,
+2418:         })
+2419:         .await
+2420:         .map_err(|error| error.to_string())?;
+2421:     Ok(WorkspaceSessionHint {
+2422:         session_id,
+2423:         workspace_id: workspace.workspace_id,
+2424:         path: workspace.path,
+2425:     })
+2426: }

@@ -1,0 +1,42 @@
+# Exact validation command/evidence log (fleet52 commands-compact-export-feedback-residual)
+# All times UTC. No cargo builds, broad test suites, dependency installs, product edits, commits, pushes, PRs, or extra worktrees were performed.
+
+# Binary freshness verification performed by validate_runtime.py before launch:
+sha256 /tmp/dshcentralrel-target/release/dsh
+# actual: 696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40
+stat /tmp/dshcentralrel-target/release/dsh
+# size 58411904; recorded in binary-stat.txt and runtime-summary.json
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+# c9ff5b7565c004d124b2c523119c712b01256938
+
+# Static exact-candidate source inspection used this form (never the mutable parent checkout):
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/host/webserver/src/units/u007c/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/migration/validation/gpui-desktop-backend-contract.md
+# Oracle inspection used exact oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 files under /Users/devin/repos/deepseek-harness.
+
+# Serialized runtime invocation. run_when_lock_free.sh used atomic `mkdir /tmp/dsh52-runtime-lock`, wrote owner/pid/acquired_at inside it, and removed it only after process-tree shutdown:
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-compact-export-feedback-residual/run_when_lock_free.sh
+# which executed:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-compact-export-feedback-residual/validate_runtime.py
+
+# Harness child argv, launched only after lock acquisition:
+/tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/dsh-central-baea <lane-temp-project>
+# launch_at 2026-11-29T10:16:09.877505Z; ready_at 2026-11-29T10:16:24.317082Z; shutdown returncode 0.
+
+# Unary command request shape repeated for lines `/compact`, `/export`, `/export /tmp/x`, `/feedback`, `/feedback validation text`, `/definitely-not-a-real-command`:
+POST /api/commands/execute
+{"type":"client-request","rpcId":"cef52-compact-bare","method":"commands/execute","payload":{"args":{"agentId":"<sessionId>","line":"/compact","submittedAttachments":[]}}}
+# every concrete response: HTTP 404 `not found` (see cef52-*-response.json).
+
+# Export route probes:
+HEAD /api/session.export?sessionId=<sessionId>&includeDescendants=true   Cookie: dsh-desktop-session=<redacted-private-secret>
+GET  /api/session.export?sessionId=<sessionId>&includeDescendants=true   Cookie: dsh-desktop-session=<redacted-private-secret>
+# both HTTP 401.
+GET /?token=<redacted-process-local-token>
+# HTTP 303, one auth Set-Cookie; token/cookie not written to artifacts.
+HEAD/GET /api/session.export?sessionId=<sessionId>&includeDescendants=true   Cookie: <redacted-minted-auth-cookie>
+# both HTTP 500; GET body prefix exactly `session log export failed to read the stored log`.

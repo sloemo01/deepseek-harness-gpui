@@ -1,0 +1,12 @@
+{"t":"2026-11-29T10:14:41Z","owner":"lane=stop-click-cancel-residual pid=62382 acquired_at=2026-11-29T10:14:31.847733Z "}
+{"t":"2026-11-29T10:15:01Z","owner":"lane=stop-click-cancel-residual pid=62382 acquired_at=2026-11-29T10:14:31.847733Z "}
+{"t":"2026-11-29T10:15:21Z","owner":"lane=slash-enter-execution-residual pid=63943 acquired=2026-11-29T10:15:07.209770Z "}
+{"t":"2026-11-29T10:15:41Z","owner":"lane=hero-session-list-visual pid=68374 token=1795947290586498000 acquired=2026-11-29T10:15:26.528675Z "}
+{"t":"2026-11-29T10:16:01Z","owner":"lane=double-escape-cancel-residual pid=72572 acquired=2026-11-29T10:15:55.006005Z "}
+{"t":"2026-11-29T10:16:21Z","owner":"lane=commands-compact-export-feedback-residual pid=51392 acquired_at=2026-11-29T10:16:09Z "}
+{"t":"2026-11-29T10:16:41Z","owner":"lane=terminal-basic-lifecycle-residual pid=53935 acquired=2026-11-29T10:16:26Z "}
+{"t":"2026-11-29T10:17:01Z","owner":"lane=choose-workspace-picker pid=74365 token=1795947396748452000 acquired=2026-11-29T10:16:46.190391Z "}
+{"t":"2026-11-29T10:17:21Z","owner":"lane=choose-workspace-picker pid=74365 token=1795947396748452000 acquired=2026-11-29T10:16:46.190391Z "}
+{"t":"2026-11-29T10:17:41Z","owner":"lane=double-escape-cancel-residual pid=75286 acquired=2026-11-29T10:17:24.472662Z "}
+{"t":"2026-11-29T10:18:01Z","owner":"lane=double-escape-cancel-residual pid=75286 acquired=2026-11-29T10:17:24.472662Z "}
+{"t":"2026-11-29T10:18:21Z","owner":"lane=workspace-relaunch-autoselect pid=77047 acquired=2026-11-29T10:18:09.790833Z "}

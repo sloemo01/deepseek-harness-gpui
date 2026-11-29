@@ -1,0 +1,41 @@
+# rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+--- lines 650,682
+   650	    pub stdout_max_bytes: usize,
+   651	    pub cancellation: CancellationToken,
+   652	    pub stdin: Option<Vec<u8>>,
+   653	    pub env: BTreeMap<OsString, OsString>,
+   654	    pub sandbox_policy: SandboxExecutionPolicy,
+   655	}
+   656	
+   657	impl BashExecSpec {
+   658	    pub fn timeout(&self) -> Duration {
+   659	        self.timeout
+   660	    }
+   661	}
+   662	
+   663	/// Final captured stream in the model-facing shape.
+   664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   665	pub struct CollectedOutput {
+   666	    pub text: String,
+   667	    pub truncated: bool,
+   668	}
+   669	
+   670	/// Settled foreground result.
+   671	#[derive(Debug, Clone, PartialEq, Eq)]
+   672	pub struct BashRunResult {
+   673	    pub exit_code: Option<i32>,
+   674	    /// Native signal number on Unix.
+   675	    pub signal: Option<i32>,
+   676	    pub timed_out: bool,
+   677	    pub aborted: bool,
+   678	    pub timeout: Duration,
+   679	    pub stdout: CollectedOutput,
+   680	    pub stderr: CollectedOutput,
+   681	    pub sandbox: Option<ShellSandboxInfo>,
+   682	}
+--- lines 1295,1299
+  1295	fn collected(read: OutputRead) -> CollectedOutput {
+  1296	    CollectedOutput {
+  1297	        text: String::from_utf8_lossy(&read.bytes).into_owned(),
+  1298	        truncated: read.lossy,
+  1299	    }

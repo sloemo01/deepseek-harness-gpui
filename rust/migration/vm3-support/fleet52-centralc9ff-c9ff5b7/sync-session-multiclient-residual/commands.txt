@@ -1,0 +1,10 @@
+# Exact commands/procedure used by lane sync-session-multiclient-residual
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/sync-session-multiclient-residual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %z %Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+python3 build_static_evidence.py   # uses only git show c9ff5b7565c004d124b2c523119c712b01256938:path for candidate evidence
+./run-runtime-with-lock.sh         # mkdir /tmp/dsh52-runtime-lock, then python3 runtime_validate.py, then rm -rf lock
+python3 interpret_runtime.py
+ps -o pid,ppid,command -ax | grep -E 'sync-session-multiclient-residual|dsh-fleet52-runtime/dsh desktop-host' | grep -v grep

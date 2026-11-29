@@ -1,0 +1,25 @@
+{"action": "binary_verified", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "candidate_commit_matches": true, "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938", "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "mtime_epoch": 1795946385.6754072, "mtime_utc": "2026-11-29T09:59:45.675407Z", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "sha256_matches": true, "utc": "2026-11-29T10:10:43.927881Z", "verified_at": "2026-11-29T10:10:43.927810Z"}
+{"action": "runtime_lock_busy", "owner": "lane=right-sidebar-panels-residual pid=93732 acquired=2026-11-29T10:10:06.707109Z", "utc": "2026-11-29T10:10:43.929929Z"}
+{"action": "runtime_lock_acquired", "pid": 33269, "utc": "2026-11-29T10:10:49.584645Z"}
+{"action": "provider_key_presence", "nvidia_nim_api_key_present": true, "utc": "2026-11-29T10:10:49.584882Z"}
+{"action": "launch", "launch_utc": "2026-11-29T10:10:49.585014Z", "pid": 34549, "utc": "2026-11-29T10:10:49.587255Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:10:49.893743Z"}
+{"action": "screenshot", "bytes": 168323, "epoch_ms": 1795947052257, "file": "01-initial.png", "screenshot_utc": "2026-11-29T10:10:52.257241Z", "sha256": "5c51fee5892efaab9397c912c4ee046ab5b0b4bb50b92fa37d59f83193cdb171", "utc": "2026-11-29T10:10:52.257292Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 45, "epoch_ms": 1795947052257, "mods": ["command down"], "utc": "2026-11-29T10:10:52.257482Z"}
+{"action": "click", "epoch_ms": 1795947053868, "label": "hero-composer-focus", "utc": "2026-11-29T10:10:53.868302Z", "x": 634, "y": 633}
+{"action": "paste", "chars": 152, "epoch_ms": 1795947054224, "label": "streaming-prompt", "utc": "2026-11-29T10:10:54.224805Z"}
+{"action": "key", "code": 9, "epoch_ms": 1795947054224, "mods": ["command down"], "utc": "2026-11-29T10:10:54.224911Z"}
+{"action": "key", "code": 36, "epoch_ms": 1795947054515, "mods": [], "utc": "2026-11-29T10:10:54.515786Z"}
+{"action": "submitted", "epoch_ms": 1795947054515, "utc": "2026-11-29T10:10:54.603898Z"}
+{"action": "screenshot", "bytes": 169676, "epoch_ms": 1795947059299, "file": "02-live-stream-before-escape.png", "screenshot_utc": "2026-11-29T10:10:59.299855Z", "sha256": "38b0a0fcd5cdca0e04c6293af1f3d024d3be0577bafa496bc692f2b3341c29e8", "utc": "2026-11-29T10:10:59.299928Z", "window": [160, 190, 1280, 820]}
+{"action": "before_escape_probe", "epoch_ms": 1795947059300, "utc": "2026-11-29T10:10:59.300138Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947059300, "mods": [], "utc": "2026-11-29T10:10:59.300266Z"}
+{"action": "escape_first_complete", "epoch_ms": 1795947059300, "utc": "2026-11-29T10:10:59.393702Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947059518, "mods": [], "utc": "2026-11-29T10:10:59.518970Z"}
+{"action": "escape_second_complete", "epoch_ms": 1795947059518, "utc": "2026-11-29T10:10:59.608358Z"}
+{"action": "screenshot", "bytes": 169676, "epoch_ms": 1795947064812, "file": "03-after-double-escape.png", "screenshot_utc": "2026-11-29T10:11:04.813008Z", "sha256": "38b0a0fcd5cdca0e04c6293af1f3d024d3be0577bafa496bc692f2b3341c29e8", "utc": "2026-11-29T10:11:04.813086Z", "window": [160, 190, 1280, 820]}
+{"action": "click", "epoch_ms": 1795947064813, "label": "control-stop-button", "utc": "2026-11-29T10:11:04.813271Z", "x": 1262, "y": 800}
+{"action": "control_stop_clicked", "epoch_ms": 1795947064813, "utc": "2026-11-29T10:11:05.093842Z"}
+{"action": "screenshot", "bytes": 169676, "epoch_ms": 1795947068304, "file": "04-after-control-stop.png", "screenshot_utc": "2026-11-29T10:11:08.304981Z", "sha256": "38b0a0fcd5cdca0e04c6293af1f3d024d3be0577bafa496bc692f2b3341c29e8", "utc": "2026-11-29T10:11:08.305047Z", "window": [160, 190, 1280, 820]}
+{"action": "runtime_verdict", "after_escape_wait_ms": 1795947064813, "assistant_interrupted": false, "control_cancelled": false, "control_end_ms": 1795947068305, "control_stop_ms": 1795947064813, "escape1_ms": 1795947059300, "escape2_ms": 1795947059518, "escape_cancelled": false, "generated_at": "2026-11-29T10:11:08.311963Z", "interpretation": "no positive cancellation evidence; static absence remains decisive", "live_stream_chunks_before_escape": 0, "provider_key_present": true, "runtime_matches_oracle": false, "stream_chunks_after_control": 0, "stream_chunks_after_escape_deadline_before_control": 0, "stream_chunks_after_escape_deadline_total": 0, "submit_ms": 1795947054515, "utc": "2026-11-29T10:11:08.312391Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:11:09.336060Z"}

@@ -1,0 +1,10 @@
+rust/crates/client/ui-core/src/workspace/navigation.rs:19-27
+19: #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+20: #[serde(crate = "serde", default, rename_all = "camelCase")]
+21: pub struct MainSelection {
+22:     pub session_id: Option<SessionId>,
+23:     /// Durable direct-parent subagent address. Kept as its wire string because
+24:     /// selection restoration must never interpret it.
+25:     pub subagent_address: Option<String>,
+26: }
+27: 

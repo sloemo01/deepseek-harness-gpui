@@ -1,0 +1,249 @@
+=== inventory legacy admission and native resolution ===
+   420	        reason: "first-party product compatibility admission pending native factory implementation",
+   421	    },
+   422	    LegacyAdmission {
+   423	        name: "@deepseek-ai/dsh-harness-dev-context",
+   424	        reason: "first-party product compatibility admission pending native factory implementation",
+   425	    },
+   426	    LegacyAdmission {
+   427	        name: "@deepseek-ai/dsh-headless",
+   428	        reason: "first-party product compatibility admission pending native factory implementation",
+   429	    },
+   430	    LegacyAdmission {
+   431	        name: "@deepseek-ai/dsh-headless/startup",
+   432	        reason: "first-party product compatibility admission pending native factory implementation",
+   433	    },
+   434	    LegacyAdmission {
+   435	        name: "@deepseek-ai/dsh-hmr",
+   436	        reason: "first-party product compatibility admission pending native factory implementation",
+   437	    },
+   438	    LegacyAdmission {
+   439	        name: "@deepseek-ai/dsh-host-directory-picker-auto",
+   440	        reason: "host integration compatibility admission pending its owning migration unit",
+   441	    },
+   442	    LegacyAdmission {
+   443	        name: "@deepseek-ai/dsh-host-open-in-app",
+   444	        reason: "host integration compatibility admission pending its owning migration unit",
+   445	    },
+   780	                    rows(children, registry, output);
+   781	                }
+   782	                continue;
+   783	            }
+   784	            let (resolution, admission_reason) = if registry.has_native(name) {
+   785	                (CompositionResolution::NativeFactory, None)
+   786	            } else if let Some(admission) = legacy_admission(name) {
+   787	                (
+   788	                    CompositionResolution::AdmittedLegacy,
+   789	                    Some(admission.reason),
+   790	                )
+   791	            } else {
+   792	                (CompositionResolution::UnadmittedLegacy, None)
+   793	            };
+   794	            output.push(CompositionInventoryRow {
+   795	                id,
+=== built-in factory root ===
+    93	/// Register every factory shipped by the composition root. Registrations are
+    94	/// defaults so an embedding launcher can install a narrower test double first.
+    95	pub fn register_builtin_factories(registry: &mut Registry) {
+    96	    register_preset_declarations(registry);
+    97	    register_persistence_backends(registry);
+    98	    register_core_factories(registry);
+    99	    jobs_factories::register_jobs_factories(registry);
+   100	    register_host_factories(registry);
+   101	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+   102	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+   103	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+   104	}
+   105	
+   106	fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf> {
+=== runtime_boot factory registration ===
+  1054	    warnings.extend(composition.warnings.iter().cloned());
+  1055	
+  1056	    let mut registry = Registry::default();
+  1057	    app_boot::register_builtin_factories(&mut registry);
+  1058	    registry.register_default(
+  1059	        "@deepseek-ai/dsh-plugin-manager",
+  1060	        Arc::new(PluginManagerNativeFactory::default()),
+  1061	    );
+  1062	    registry.register_default(
+  1063	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1064	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1065	    );
+  1066	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1067	    let mut legacy_entry_names = BTreeSet::new();
+  1068	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1069	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1070	    tracing::info!(
+=== plugin manager HMR seam/constructor ===
+  2014	            .collect()
+  2015	    }
+  2016	}
+  2017	
+  2018	/// HMR facade seam. The concrete native implementation is `dsh_boot_hmr::Hmr`;
+  2019	/// this narrow interface lets production construction prove presence while test
+  2020	/// or embedding owners supply the exact runtime they own.
+  2021	#[async_trait]
+  2022	pub trait PluginHmrFacade: Send + Sync {
+  2023	    async fn reconcile_profile(
+  2024	        &self,
+  2025	        required: &[String],
+  2026	    ) -> Result<(Vec<String>, Option<RestartReason>), String>;
+  2027	}
+  2028	
+  2029	#[async_trait]
+  2030	impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+  2031	    async fn reconcile_profile(
+  2032	        &self,
+  2033	        required: &[String],
+  2034	    ) -> Result<(Vec<String>, Option<RestartReason>), String> {
+  2035	        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+  2036	            .await
+  2037	            .map_err(|error| error.to_string())?;
+  2038	        let restart = result
+  2039	            .restart_reason
+  2040	            .map(|reason| match reason {
+  2041	                dsh_boot_hmr::units::u100a::RestartReason::PackageMoved => {
+  2042	                    RestartReason::PackageMoved
+  2043	                }
+  2044	                dsh_boot_hmr::units::u100a::RestartReason::ModuleComparison => {
+  2045	                    RestartReason::ModuleComparison
+  2046	                }
+  2047	            })
+  2048	            .or_else(|| {
+  2049	                result.pending.first().map(|pending| match pending.reason {
+  2050	                    dsh_boot_hmr::units::u100a::PendingReason::HostModule => {
+  2051	                        RestartReason::HostModule
+  2052	                    }
+  2053	                    dsh_boot_hmr::units::u100a::PendingReason::UnmanagedPlugin => {
+  2054	                        RestartReason::UnmanagedPlugin
+  2055	                    }
+  2056	                    dsh_boot_hmr::units::u100a::PendingReason::ModuleComparison => {
+  2057	                        RestartReason::ModuleComparison
+  2058	                    }
+  2059	                })
+  2060	            });
+  2061	        Ok((result.warnings, restart))
+  2062	    }
+  2063	}
+  2064	
+  2065	/// Official catalog facade. Entries are value snapshots at construction time;
+  2278	
+  2279	    async fn apply(&self, ctx: &CordisContext) -> dsh_prelude::anyhow::Result<()> {
+  2280	        let profile = ctx
+  2281	            .get::<JsServiceValue>(PROFILE_CONTEXT_SERVICE_KEY)
+  2282	            .ok_or_else(|| {
+  2283	                dsh_prelude::anyhow::anyhow!("plugin-manager requires the `profileContext` service")
+  2284	            })?;
+  2285	        let profile: PluginManagerProfileContext = serde_json::from_value(profile.0.clone())?;
+  2286	        let hmr =
+  2287	            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+  2288	        let events: Arc<dyn PluginManagerEventSink> = ctx
+  2289	            .get::<EventPlane>(EVENT_PLANE_SERVICE_KEY)
+  2290	            .map(|plane| {
+  2291	                Arc::new(CordisPluginManagerEvents::new(plane)) as Arc<dyn PluginManagerEventSink>
+  2292	            })
+  2293	            .unwrap_or_else(|| Arc::new(NullPluginManagerEvents));
+  2294	        let mut manager = PluginManager::new(self.config.manager_config(
+  2295	            &profile,
+  2296	            hmr.is_some(),
+  2297	            self.catalog.as_ref(),
+  2298	        ))
+  2299	        .with_events(events);
+  2300	        if let Some(hmr) = hmr {
+  2301	            manager = manager.with_hmr(hmr);
+  2302	        }
+  2303	        if let Some(loader) = ctx.get::<dsh_vendor_loader::units::u101b::LoaderService>("loader") {
+  2304	            let packages =
+  2305	                ctx.get::<dsh_boot_app_boot::units::u093d::PluginPackages>("pluginPackages");
+  2306	            let parent_url = url::Url::from_directory_path(&profile.dir)
+  2307	                .ok()
+  2308	                .map(|url| url.to_string());
+  2309	            manager = manager.with_inventory_facade(Arc::new(LoaderPluginInventoryFacade {
+  2310	                loader: (*loader).clone(),
+  2311	                packages,
+  2312	                parent_url,
+  2313	            }));
+  2314	        } else if let Some(inventory) = ctx.get::<Arc<dyn PluginInventoryFacade>>("pluginInventory")
+  2315	        {
+=== pluginPackages service refresh existence ===
+   190	            current: Mutex::new(Some(resolution)),
+   191	        }
+   192	    }
+   193	
+   194	    /// Construct and provide this service on a Cordis context, registering the
+   195	    /// same teardown effect as the TypeScript service constructor.
+   196	    pub fn install(ctx: &Context, config: PluginPackagesConfig) -> Result<Arc<Self>, ContextError> {
+   197	        let service = Arc::new(Self::new(config));
+   198	        ctx.provide("pluginPackages", service.clone())?;
+   199	        let shutdown = service.clone();
+   200	        ctx.effect(move || async move { shutdown.shutdown() })?;
+   201	        Ok(service)
+   202	    }
+   203	
+   204	    /// Undo process/worker publication. Context teardown invokes this through
+   205	    /// its effect; direct owners may invoke it as well. It is idempotent.
+   206	    pub fn shutdown(&self) {
+   207	        if let Some(registration) = self
+   208	            .worker_registration
+   209	            .lock()
+   210	            .expect("packages poisoned")
+   211	            .take()
+   212	        {
+   213	            registration.dispose();
+   214	        }
+   215	        if let Some(interception) = &self.interception {
+   216	            interception.dispose();
+   217	        }
+   218	    }
+   219	
+   220	    /// The published runtime resolution, or `None` when packages resolve natively.
+   221	    pub fn resolution(&self) -> Option<RuntimeResolution> {
+   222	        self.current.lock().expect("packages poisoned").clone()
+   223	    }
+   224	
+   225	    /// Publish a complete successor generation for this process and subsequently
+   226	    /// created workers, invalidating all package metadata caches atomically.
+   227	    pub fn replace(&self, successor: RuntimeResolution) -> Result<(), String> {
+   228	        let Some(interception) = &self.interception else {
+   229	            return Err("plugin-packages: runtime resolution is not installed".to_owned());
+   230	        };
+   231	        interception
+   232	            .replace(successor.clone())
+   233	            .map_err(|error| error.to_string())?;
+   234	        *self.current.lock().expect("packages poisoned") = Some(successor.clone());
+   235	        self.packages.lock().expect("packages poisoned").clear();
+   236	        if let Some(registration) = self
+   237	            .worker_registration
+   238	            .lock()
+   239	            .expect("packages poisoned")
+   240	            .take()
+   241	        {
+   242	            registration.dispose();
+   243	        }
+   244	        *self.worker_registration.lock().expect("packages poisoned") =
+   245	            Some(register_worker_resolution(successor));
+   246	        Ok(())
+   247	    }
+   248	
+   249	    /// Publish the latest generation computed by the installed resolution.
+   250	    ///
+   251	    /// The recomputing `ProfileRuntimeResolution` class belongs to the adjacent
+   252	    /// profile-construction unit. This native service exposes the same failure
+   253	    /// for plain data here and [`Self::refresh_with`] for the integration hook
+   254	    /// once that recomputation surface exists.
+   255	    pub async fn refresh(&self) -> Result<(), String> {
+   256	        Err("plugin-packages: the installed runtime resolution cannot be recomputed".to_owned())
+   257	    }
+   258	
+   259	    /// Refresh through a caller-supplied implementation of the adjacent profile
+   260	    /// resolution computation seam.
+   261	    pub async fn refresh_with<F, Fut>(&self, compute: F) -> Result<(), String>
+   262	    where
+   263	        F: FnOnce() -> Fut,
+   264	        Fut: std::future::Future<Output = Result<RuntimeResolution, String>>,
+   265	    {
+   266	        if self.interception.is_none() {
+   267	            return Err(
+   268	                "plugin-packages: the installed runtime resolution cannot be recomputed".to_owned(),
+   269	            );
+   270	        }

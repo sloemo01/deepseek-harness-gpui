@@ -1,0 +1,15 @@
+packages/client/ui-workspace/src/client/navigation.ts:167-180
+167: /** Implements Workspace archive and directory UI operations. */
+168: class UiWorkspaceService extends Service implements UiWorkspace {
+169:   /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
+170:   private readonly connecting = new Map<WorkspaceId, {
+171:     readonly agentPreset: string | undefined
+172:     readonly attempt: Promise<SessionId>
+173:   }>()
+174:   private readonly lifetime = new AbortController()
+175:   private readonly selection = createSnapshotStore<MainSelection>(
+176:     {}, { persist: { name: 'dsh.sessions.current' } },
+177:   )
+178:   private mainReference: SessionReference | undefined
+179:   private readonly recentViews: RecentSessionViews
+180:   private restorationNavigation: AbortSignal | undefined

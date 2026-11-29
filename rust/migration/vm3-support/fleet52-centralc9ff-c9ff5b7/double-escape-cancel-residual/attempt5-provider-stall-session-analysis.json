@@ -1,0 +1,16 @@
+{
+  "assistant": [],
+  "event_count": 9,
+  "files": [
+    {
+      "chars": 1774,
+      "path": "$TMP/project/desktop-backend/sessions/--private-tmp-dsh52-double-escape-cancel-residual-runtime-workspace--/session-00b6cccc-cf30-4ba4-bae9-75232c5a265a/session.v4.jsonl.zstd"
+    },
+    {
+      "chars": 221,
+      "path": "$TMP/project/desktop-backend/sessions/--private-tmp-dsh52-double-escape-cancel-residual-runtime-workspace--/session-ead42dd6-ebc8-4f1f-9441-206c84bd3c43/session.v4.jsonl.zstd"
+    }
+  ],
+  "turn_end": [],
+  "turn_start_count": 1
+}

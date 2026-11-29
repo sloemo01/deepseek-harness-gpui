@@ -1,0 +1,33 @@
+lock_waiter_started_at=2026-11-29T10:06:24Z
+probe_at=2026-11-29T10:06:24Z owner=lane=stop-click-cancel-residual pid=68807 acquired_at=2026-11-29T10:06:24.377048Z 
+attempt_status=2 at=2026-11-29T10:06:24Z
+probe_at=2026-11-29T10:06:32Z owner=lane=stop-click-cancel-residual pid=68807 acquired_at=2026-11-29T10:06:24.377048Z 
+attempt_status=2 at=2026-11-29T10:06:32Z
+probe_at=2026-11-29T10:06:40Z owner=lane=stop-click-cancel-residual pid=68807 acquired_at=2026-11-29T10:06:24.377048Z 
+attempt_status=2 at=2026-11-29T10:06:40Z
+probe_at=2026-11-29T10:06:48Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:06:48Z
+probe_at=2026-11-29T10:06:56Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:06:56Z
+probe_at=2026-11-29T10:07:05Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:05Z
+probe_at=2026-11-29T10:07:13Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:13Z
+probe_at=2026-11-29T10:07:21Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:21Z
+probe_at=2026-11-29T10:07:29Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:29Z
+probe_at=2026-11-29T10:07:37Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:37Z
+probe_at=2026-11-29T10:07:45Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:45Z
+probe_at=2026-11-29T10:07:53Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:07:53Z
+probe_at=2026-11-29T10:08:01Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:08:01Z
+probe_at=2026-11-29T10:08:09Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:08:09Z
+probe_at=2026-11-29T10:08:17Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:08:17Z
+probe_at=2026-11-29T10:08:25Z owner=lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z 
+attempt_status=2 at=2026-11-29T10:08:25Z

@@ -1,0 +1,29 @@
+{
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_mtime_utc": "2026-11-29T09:59:45.675407Z",
+  "binary_sha256_verified_at": "2026-11-29T10:03:35.212868Z",
+  "blocked_reason": "/tmp/dsh52-runtime-lock remained owned by other fleet52 lanes for the probe's 300-second serialized acquisition window; lock was never stolen and no dsh/dsh-gpui process was launched by this lane.",
+  "candidate_commit_matches": true,
+  "launch_attempted": true,
+  "launch_utc": "",
+  "launched": false,
+  "lock_owner_observations": [
+    "lane=composer-submit-draft-paste\npid=21003\nacquired=2026-11-29T10:03:22.655175Z\n",
+    "lane=runtime-smoke-version-preview\npid=27685\nacquired=2026-11-29T10:03:36.463585Z\n",
+    "lane=sync-session-multiclient-residual\npid=20994\nacquired=2026-11-29T10:03:52Z\n",
+    "lane=memory-payload-node-attribution\npid=34099\nacquired=2026-11-29T10:04:17Z\n",
+    "lane=stop-click-cancel-residual\npid=68807\nacquired_at=2026-11-29T10:06:24.377048Z\n",
+    "lane=memory-base-light\npid=61369\nacquired=2026-11-29T10:06:44Z\n"
+  ],
+  "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "probe_exit_code": 3,
+  "probe_started_utc": "2026-11-29T10:03:35.147910Z",
+  "recorded_at": "2026-11-29T10:10:49.025931Z",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshot_utc": "",
+  "sha256_match": true,
+  "size_match": true,
+  "static_only": true,
+  "temp_state_removed": true
+}

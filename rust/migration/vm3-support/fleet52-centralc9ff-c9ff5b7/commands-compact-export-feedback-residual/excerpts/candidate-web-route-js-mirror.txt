@@ -1,0 +1,180 @@
+     1	//! Mirror of captured legacy-JS web route registrations into the canonical
+     2	//! native [`WebServer`] route tables.
+     3	//!
+     4	//! In the TypeScript oracle, host plugins call `ctx.webServer.register`
+     5	//! against the live service during `apply`. In the hybrid runtime those
+     6	//! plugins execute inside the isolated Node compatibility worker, so the
+     7	//! worker projects the registration surface, captures each oracle route
+     8	//! projection verbatim, and keeps the handler/resource closures live
+     9	//! in-process. This module is the native half of that seam: every capture
+    10	//! becomes one canonical route whose resource body dispatches back into the
+    11	//! worker through the bridge, preserving the oracle's routing behavior
+    12	//! because the same JavaScript closures perform it.
+    13	
+    14	use std::{
+    15	    collections::HashMap,
+    16	    sync::{Arc, Mutex},
+    17	};
+    18	
+    19	use base64::Engine as _;
+    20	use dsh_cordis::js_bridge::{
+    21	    JsBridge, JsWebIndexTapCapture, JsWebPeer, JsWebRouteCapture, JsWebRouteMirror,
+    22	    JsWebRouteRequest, JsWebUpgradeCapture, JsWebUpgradeRequest, JsWebUpgradeSocketSink,
+    23	};
+    24	use dsh_prelude::async_trait;
+    25	
+    26	use super::server::{
+    27	    AsyncIndexTap, RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute,
+    28	    WebResponse, WebRouteKind, WebServer, WebUpgradeRoute, WebUpgradeSocket, resource,
+    29	};
+    30	
+    31	/// Native mirror sink bound to one [`WebServer`].
+    32	///
+    33	/// Registrations are retained for exactly the server composition lifetime,
+    34	/// matching the disposal ownership documented on the tool mirror: the native
+    35	/// runtime's shutdown disposes every fiber before the server is dropped, and
+    36	/// a disposed worker callback fails loud on invocation instead of serving
+    37	/// stale behavior.
+    38	pub struct WebServerRouteMirror {
+    39	    server: Arc<WebServer>,
+    40	    registrations: Mutex<HashMap<String, RegistrationGuard>>,
+    41	}
+    42	
+    43	impl WebServerRouteMirror {
+    44	    pub fn new(server: Arc<WebServer>) -> Arc<Self> {
+    45	        Arc::new(Self {
+    46	            server,
+    47	            registrations: Mutex::new(HashMap::new()),
+    48	        })
+    49	    }
+    50	
+    51	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    52	    pub fn mirrored_count(&self) -> usize {
+    53	        self.registrations
+    54	            .lock()
+    55	            .expect("web route mirror poisoned")
+    56	            .len()
+    57	    }
+    58	}
+    59	
+    60	fn auth_rule_projection(auth: Option<&str>) -> Result<WebAuthenticationRule, String> {
+    61	    match auth {
+    62	        Some("anonymous") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous)),
+    63	        Some("deny") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Deny)),
+    64	        // Oracle authPolicy: an omitted rule is 'required'.
+    65	        Some("required") | None => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Required)),
+    66	        Some(other) => Err(format!(
+    67	            "unsupported web route auth policy projection {other:?}"
+    68	        )),
+    69	    }
+    70	}
+    71	
+    72	fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, String> {
+    73	    auth_rule_projection(capture.auth.as_deref())
+    74	}
+    75	
+    76	fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
+    77	    peer.as_ref().map(|peer| JsWebPeer {
+    78	        id: peer.id.clone(),
+    79	        signal_aborted: peer.signal.is_cancelled(),
+    80	    })
+    81	}
+    82	
+    83	struct MirroredUpgradeSocketSink {
+    84	    socket: Arc<WebUpgradeSocket>,
+    85	}
+    86	
+    87	#[async_trait]
+    88	impl JsWebUpgradeSocketSink for MirroredUpgradeSocketSink {
+    89	    async fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
+    90	        self.socket.write(bytes).await
+    91	    }
+    92	
+    93	    async fn end(&self) -> Result<(), String> {
+    94	        self.socket.end().await
+    95	    }
+    96	
+    97	    async fn destroy(&self) -> Result<(), String> {
+    98	        self.socket.destroy().await
+    99	    }
+   100	
+   101	    async fn pause(&self) -> Result<(), String> {
+   102	        self.socket.pause_read();
+   103	        Ok(())
+   104	    }
+   105	
+   106	    async fn resume(&self) -> Result<(), String> {
+   107	        self.socket.resume_read();
+   108	        Ok(())
+   109	    }
+   110	}
+   111	
+   112	impl JsWebRouteMirror for WebServerRouteMirror {
+   113	    fn mirror_route(
+   114	        &self,
+   115	        capture: &JsWebRouteCapture,
+   116	        bridge: Arc<dyn JsBridge>,
+   117	    ) -> Result<(), String> {
+   118	        let auth = auth_rule(capture)?;
+   119	        let callback_id = capture.callback_id.clone();
+   120	        let resource = resource(move |request, peer| {
+   121	            let bridge = bridge.clone();
+   122	            let callback_id = callback_id.clone();
+   123	            async move {
+   124	                let body_base64 = if request.body.is_empty() {
+   125	                    None
+   126	                } else {
+   127	                    Some(base64::engine::general_purpose::STANDARD.encode(&request.body))
+   128	                };
+   129	                let wire = JsWebRouteRequest {
+   130	                    method: request.method,
+   131	                    url: request.url,
+   132	                    headers: request.headers,
+   133	                    body_base64,
+   134	                    peer: peer_projection(&peer),
+   135	                    remote_addr: request.remote_addr,
+   136	                    local_addr: request.local_addr,
+   137	                };
+   138	                match bridge.invoke_web_route(&callback_id, wire).await {
+   139	                    Ok(response) => {
+   140	                        let body = response
+   141	                            .body_base64
+   142	                            .as_deref()
+   143	                            .map(|encoded| {
+   144	                                base64::engine::general_purpose::STANDARD
+   145	                                    .decode(encoded)
+   146	                                    .unwrap_or_default()
+   147	                            })
+   148	                            .unwrap_or_default();
+   149	                        WebResponse {
+   150	                            status: response.status,
+   151	                            status_text: response.status_text,
+   152	                            headers: response.headers,
+   153	                            body,
+   154	                        }
+   155	                    }
+   156	                    // Oracle: a route failure before headers are written is
+   157	                    // the last-resort 400 answer, logged as a warning rather
+   158	                    // than terminating the process.
+   159	                    Err(error) => {
+   160	                        dsh_prelude::tracing::warn!(%error, "mirrored web route resource failed");
+   161	                        WebResponse::empty(400)
+   162	                    }
+   163	                }
+   164	            }
+   165	        });
+   166	        let guard = match capture.kind.as_str() {
+   167	            "exact" | "prefix" => {
+   168	                let kind = if capture.kind == "exact" {
+   169	                    WebRouteKind::Exact
+   170	                } else {
+   171	                    WebRouteKind::Prefix
+   172	                };
+   173	                let route = WebResourceRoute {
+   174	                    kind,
+   175	                    path: capture.path.clone(),
+   176	                    resource,
+   177	                    auth,
+   178	                };
+   179	                if capture.resource_style {
+   180	                    self.server.register(route)

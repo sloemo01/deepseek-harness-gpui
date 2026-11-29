@@ -1,0 +1,194 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_checkout_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T10:06:44.122534Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/stats-pills-elapsed-residual",
+  "summary": "Exact-candidate mechanical oracle comparison passes labels/copy, duration formatting, cache-hit rounding, normal context occupancy fallback/clamping, and production fallback identification. Six counted defects remain or regressed at c9ff5b75: residual browser fallback decode/tool accounting mismatches, residual ContextMeter trigger/Escape dismissal mismatches, and changed regressions in StatsPills own-trigger and global Escape dismissal. Runtime GUI validation was blocked by the mandated cross-lane lock; no process was launched.",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback decode accounting when stepStartTime is absent",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:36-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:78-80",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219-228; rust/apps/dsh-gpui/src/main.rs:19001",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent so the composer uses the browser-row fallback at main.rs:19001.",
+        "Use a settled assistant browser row with stepStartTime=null, firstTokenTime=1800, completedTime=4800, outputTokens=60.",
+        "Observe the activity/decode speed accounting."
+      ],
+      "expected": "Oracle computes decodeMs=3000 and decodeTokens=60 from firstTokenTime alone.",
+      "actual": "Candidate nests browser-row decode accumulation inside the stepStartTime+firstTokenTime tuple, so decodeMs=0 and decodeTokens=0.",
+      "mechanical_expected": {
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "mechanical_actual": {
+        "decode_ms": 0,
+        "decode_tokens": 0
+      }
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback recursive nested tool time",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:198-205,232-233",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent.",
+        "Use one root browser tool row with callTime=4000/resultTime=7000 and a nested subcall with callTime=5000/resultTime=5500.",
+        "Observe tool time in the activity statistics popover."
+      ],
+      "expected": "Oracle counts only direct compatibility tool-result nodes: 3000 ms.",
+      "actual": "Candidate browser-row tool_wall_ms recursively adds nested subcalls: 3500 ms.",
+      "mechanical_expected": {
+        "tool_ms": 3000
+      },
+      "mechanical_actual": {
+        "tool_ms": 3500
+      }
+    },
+    {
+      "id": "defect.stats-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_classification": "changed-regression",
+      "surface": "StatsPills dialog dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/stat-dialog.ts:31-49; packages/client/ui-chat/src/client/chat/StatsPills.tsx:213-218",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:555-558,564-575,703,786",
+      "reproduction_steps": [
+        "Open a detailed activity or usage statistics dialog by pressing its pill.",
+        "Press the same pill trigger again."
+      ],
+      "expected": "Oracle treats the trigger as inside the root, so outside-pointer dismissal does not run and the click toggles the dialog closed.",
+      "actual": "Candidate uses panel-only on_mouse_down_out plus a plain trigger Toggle with no ToggleAt/CloseOutside/pointer-position suppression. GPUI on_mouse_down_out is capture-phase outside the panel, so the close can be followed by the same-trigger click reopening the dialog."
+    },
+    {
+      "id": "defect.stats-popover-escape-scope",
+      "status": "fail",
+      "fleet45_classification": "changed-regression",
+      "surface": "StatsPills dialog Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:38-47",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7807-7814; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:787-790",
+      "reproduction_steps": [
+        "Open a detailed activity or usage statistics dialog.",
+        "Move keyboard focus away from the pill without causing outside-pointer dismissal (for example Tab).",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the dialog regardless of focus while open.",
+      "actual": "main.rs defines close_stats_popover_on_escape but never invokes it (the function name occurs only once). The remaining Rust Escape handler is attached only to the pill trigger, so Escape with focus elsewhere does not close the dialog."
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324,479; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1194-1199",
+      "reproduction_steps": [
+        "Open the ContextMeter popover by pressing the context trigger.",
+        "Press the same context trigger again."
+      ],
+      "expected": "Oracle treats the trigger as inside the root, so the second trigger activation toggles the popover closed; this is explicitly tested.",
+      "actual": "Candidate uses plain Toggle on the trigger and panel-only on_mouse_down_out Close. No pointer-position suppression exists for ContextMeter, so capture close can be followed by trigger click reopening."
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:325-329; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1194-1199",
+      "reproduction_steps": [
+        "Open the ContextMeter popover.",
+        "Move keyboard focus away from the trigger without causing outside-pointer dismissal (for example Tab).",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the popover regardless of focus while open.",
+      "actual": "Candidate Escape handler remains attached only to the trigger. InputBar dispatch has no global Escape path and main close_stats_popover_on_escape neither is invoked nor closes ContextMeter."
+    }
+  ],
+  "mechanical_summary": {
+    "pass": 9,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary": {
+    "verified_at": "2026-11-29T10:05:04.248817Z",
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "candidate_matches": true,
+    "built_at": "2026-11-29T09:59:45.796335+00:00",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh",
+        "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+        "sha256_matches": true,
+        "size_bytes": 58411904,
+        "size_matches": true,
+        "mtime_ns": 1795946385547285731,
+        "manifest_mtime": "2026-11-29T09:59:45.547286+00:00",
+        "build_manifest_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40"
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+        "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+        "sha256_matches": true,
+        "size_bytes": 59335840,
+        "size_matches": true,
+        "mtime_ns": 1795946385675407250,
+        "manifest_mtime": "2026-11-29T09:59:45.675407+00:00",
+        "build_manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746"
+      }
+    }
+  },
+  "runtime": {
+    "runtime_status": "blocked-runtime-lock",
+    "lock": "/tmp/dsh52-runtime-lock",
+    "lock_acquired": false,
+    "process_launched": false,
+    "launch_time": null,
+    "screenshot_times": [],
+    "lock_attempt_at": "2026-11-29T10:05:44.067817Z",
+    "lock_owner_at_attempt": "lane=memory-payload-node-attribution pid=34099 acquired=2026-11-29T10:04:17Z",
+    "lock_error": "mkdir: /tmp/dsh52-runtime-lock: File exists",
+    "binary_verified_at": "2026-11-29T10:05:04.248817Z",
+    "decision": "Did not remove or steal another lane lock. Counted defects are exact static/mechanical source-semantics findings; runtime GUI screenshots were not attempted."
+  },
+  "fleet45_overlap": {
+    "fallback_decode_missing_start": "residual",
+    "fallback_recursive_tool_time": "residual",
+    "context_popover_trigger_toggle": "residual",
+    "context_popover_escape_scope": "residual",
+    "stats_popover_trigger_toggle": "changed-regression-fleet45-fixed-evidence-stale",
+    "stats_popover_escape": "changed-regression-fleet45-fixed-evidence-stale",
+    "new_counted_defects": "StatsPills trigger/Escape regressions are new relative to fleet45 conclusions, though structurally they are re-openings of previously known parity defects"
+  },
+  "artifact_hygiene": "No binaries, node_modules, payload caches, target dirs, or large runtime state copied. No temporary runtime tree created.",
+  "evidence_files": [
+    "evidence.md",
+    "mechanical_compare.json",
+    "pass-fail-matrix.json",
+    "defects.json",
+    "binary-verification.json",
+    "runtime-summary.json",
+    "oracle-excerpts.txt",
+    "rust-candidate-excerpts.txt",
+    "commands.log",
+    "mechanical_compare.py"
+  ],
+  "constraints_observed": {
+    "product_source_edited": false,
+    "commits_or_pushes": false,
+    "cargo_or_dependency_installs": false,
+    "lock_stolen": false,
+    "runtime_process_launched": false
+  }
+}

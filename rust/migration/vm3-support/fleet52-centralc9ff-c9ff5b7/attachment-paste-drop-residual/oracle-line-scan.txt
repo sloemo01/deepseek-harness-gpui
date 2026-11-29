@@ -1,0 +1,114 @@
+===packages/client/ui-conversation/src/client/input/editor/keymap.ts
+     4	 * adjudication, the Enter submit gesture, and paste routing. Registered at
+     6	 * Enter/paste defaults; a handler returning false falls through to those
+     7	 * defaults (Shift+Enter's line break, ordinary spaces, text paste the bar
+    27	import { clipboardFiles } from '../file-intake.ts'
+    46	   * Pasted files with directory metadata supplied by the clipboard entry API.
+    47	   * @param files - browser files in clipboard order.
+    50	  intakeFiles(files: readonly File[], directories?: ReadonlySet<File>): void
+    51	  /** Pasted plain text (sanitized insertion through the shell). */
+    52	  pasteText(text: string): void
+===packages/client/ui-conversation/src/client/input/file-intake.ts
+     2	 * Document-level paste routing across every mounted composer.
+     4	 * A file paste outside an editable control addresses at most one composer:
+     5	 * the one that most recently held focus while it can accept files, otherwise
+    13	/** Controls that own their own paste; the document-level route never takes it from them. */
+    17	 * Clipboard files in clipboard order, with members the entry API reports as directories.
+    18	 * @param transfer - clipboard payload of one paste event.
+    19	 * @returns the pasted files and their directory members; empty when the payload has no file item.
+    21	export function clipboardFiles(transfer: DataTransfer): { files: File[]; directories: Set<File> } {
+    22	  const files: File[] = []
+    25	    if (item.kind !== 'file') continue
+    26	    const file = item.getAsFile()
+    27	    if (file === null) continue
+    28	    files.push(file)
+    30	      directories.add(file)
+    33	  return { files, directories }
+===packages/client/ui-conversation/src/client/apply.ts
+    32	import { formatFileMention } from '@deepseek-ai/dsh-file-reference/grammar'
+    39	import { createComposerFileIntake } from './input/file-intake.ts'
+    69	  'slots', 'sessions', 'fileUpload', 'uiSession', 'uiSession.sessionStatus', 'uiWorkspace', 'locale', 'configForms',
+    99	 * Browser-shell bridge reporting the harness-host path of a picked file. The
+   101	 * has none, so every non-image file uploads there.
+   104	  /** Absolute harness-host path of one picked file, or empty when the shell has none for it. */
+   105	  pathFor(file: File): string
+===packages/client/ui-attachment/src/client/drop-events.ts
+     1	/** Document drag-and-drop listeners owned by one mounted attachment view. */
+     2	import { FILE_DRAG_TOKEN_TYPE } from '@deepseek-ai/dsh-util-file-drag'
+     6	 * Members of a drop that are directories. The `File` a directory drop yields
+     7	 * is indistinguishable from an empty file, so the entry API is the only
+    10	function droppedDirectories(dataTransfer: DataTransfer, files: readonly File[]): ReadonlySet<File> {
+    12	  let fileIndex = 0
+    14	    if (item.kind !== 'file') continue
+    15	    const file = files[fileIndex++]
+    18	    if (file !== undefined) directories.add(file)
+    24	 * Install one attachment view's file-drop listeners.
+    25	 * @param canAcceptDrop - whether this view accepts the dropped files.
+    28	 * @param setDragActive - publish whether a file drag is active.
+    39	  const fileTransfer = (event: globalThis.DragEvent): DataTransfer | null => {
+    51	    const dataTransfer = fileTransfer(event)
+    58	    const dataTransfer = fileTransfer(event)
+===packages/client/ui-attachment/src/client/ComposerAttachments.tsx
+    13	import { attachmentRailLabels, dropOverlayLabels, fileCardLabels, lightboxLabels } from './labels.ts'
+    14	import { installDocumentDropEvents } from './drop-events.ts'
+    31	  | 'uploadFailureText' | 'dropLimits' | 't'>
+    33	/** Draft image previews, pending-file cards, drop target, and original-image preview. */
+    35	  attachments, canAcceptDrop, onAddFiles, onRemoveAttachment, uploads, onRetryFile, uploadFailureText, dropLimits, t, readFileDrag,
+    59	          labels={dropOverlayLabels(t, canAcceptDrop, dropLimits)}
+    69	              if (attachment.kind === 'file') {
+    73	                    name={attachment.file.name || t('file.label')}
+    74	                    bytes={attachment.file.size}
+    81	                    labels={fileCardLabels(t, attachment.file.name)}
+    89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+    91	              const name = attachment.file.name || t('image.pending')
+    92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+    97	                  {refusal !== undefined
+    99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+===packages/client/ui-attachment/src/AttachmentRail.tsx
+   110	      if (event.deltaY === 0) return
+   118	          : Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY) * scale, 60),
+===packages/client/ui-conversation/src/client/service.ts
+    19	import type {} from '@deepseek-ai/dsh-client-file-upload/client'
+    74	function browserDraftAttachment(file: File): ComposerImageAttachment {
+    78	    previewUrl: URL.createObjectURL(file),
+    79	    file,
+   125	function base64ImageOf(file: File): Promise<string> {
+===packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+    11	 * keymap registers submit/menu/paste gestures on the editor command layer.
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+===packages/attachment/attachment-local/src/file-store.ts
+     1	/** Verbatim content-addressed local file storage. @module @deepseek-ai/dsh-attachment-local/file-store */
+    42	 * Windows refuses in file names become `_` so one reference stays valid on
+    45	 * @returns a non-empty leaf name safe to store on every supported filesystem.
+    47	export function fileLeafName(value: string | undefined): string {
+    48	  if (value === undefined) return 'file'
+    57	  return clean === '' || clean === '.' || clean === '..' ? 'file' : clean
+    61	  const match = FILE_ID_PATTERN.exec(String(ref.attachmentId))
+    62	  if (match?.[1] === undefined || ref.name !== fileLeafName(ref.name)) {
+    69	 * Derive the absolute immutable-object path for one stored file. The digest
+    70	 * names a directory so the sanitized display name stays the stored leaf name,
+    71	 * giving models and users a path that ends in the real filename.
+    73	 * @param ref - durable file reference from the session log or an upload receipt.
+    79	  return join(root, 'files', sha256.slice(0, 2), sha256, ref.name)
+    84	  return join(root, 'file-objects', sha256.slice(0, 2), sha256)
+    88	 * Commit one file byte-for-byte below a versioned attachment root.
+===packages/attachment/attachment-local/src/store.ts
+     5	import { chmod, link, mkdir, open, readFile, unlink } from 'node:fs/promises'
+    22	const durableHomes = new Set<string>()
+    39	  const match = ID_PATTERN.exec(String(ref.attachmentId))
+    47	 * @param ref - durable normalized attachment reference.
+    85	  /** Deterministic normalized bytes whose digest is {@link ref.attachmentId}. */
+   114	      attachmentId: brandString<AttachmentId>(`sha256:${sha256}`),
+   126	 * Make a directory's entries durable (fsync on a read-only directory handle).
+   127	 * A synced file alone does not survive a crash when its directory entry never
+   128	 * reached storage, so the publication directory is synced before a durable

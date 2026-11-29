@@ -1,0 +1,102 @@
+command: nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs
+
+--- gpui-0.2.2/src/elements/list.rs:241-255 ---
+   241	    /// Reset this instantiation of the list state.
+   242	    ///
+   243	    /// Note that this will cause scroll events to be dropped until the next paint.
+   244	    pub fn reset(&self, element_count: usize) {
+   245	        let old_count = {
+   246	            let state = &mut *self.0.borrow_mut();
+   247	            state.reset = true;
+   248	            state.measuring_behavior.reset();
+   249	            state.logical_scroll_top = None;
+   250	            state.scrollbar_drag_start_height = None;
+   251	            state.items.summary().count
+   252	        };
+   253	
+   254	        self.splice(0..old_count, element_count);
+   255	    }
+
+--- gpui-0.2.2/src/elements/list.rs:359-389 ---
+   359	    /// Scroll the list to the given item, such that the item is fully visible.
+   360	    pub fn scroll_to_reveal_item(&self, ix: usize) {
+   361	        let state = &mut *self.0.borrow_mut();
+   362	
+   363	        let mut scroll_top = state.logical_scroll_top();
+   364	        let height = state
+   365	            .last_layout_bounds
+   366	            .map_or(px(0.), |bounds| bounds.size.height);
+   367	        let padding = state.last_padding.unwrap_or_default();
+   368	
+   369	        if ix <= scroll_top.item_ix {
+   370	            scroll_top.item_ix = ix;
+   371	            scroll_top.offset_in_item = px(0.);
+   372	        } else {
+   373	            let mut cursor = state.items.cursor::<ListItemSummary>(());
+   374	            cursor.seek(&Count(ix + 1), Bias::Right);
+   375	            let bottom = cursor.start().height + padding.top;
+   376	            let goal_top = px(0.).max(bottom - height + padding.bottom);
+   377	
+   378	            cursor.seek(&Height(goal_top), Bias::Left);
+   379	            let start_ix = cursor.start().count;
+   380	            let start_item_top = cursor.start().height;
+   381	
+   382	            if start_ix >= scroll_top.item_ix {
+   383	                scroll_top.item_ix = start_ix;
+   384	                scroll_top.offset_in_item = goal_top - start_item_top;
+   385	            }
+   386	        }
+   387	
+   388	        state.logical_scroll_top = Some(scroll_top);
+   389	    }
+
+--- gpui-0.2.2/src/elements/list.rs:502-550 ---
+   502	        let padding = self.last_padding.unwrap_or_default();
+   503	        let scroll_max =
+   504	            (self.items.summary().height + padding.top + padding.bottom - height).max(px(0.));
+   505	        let new_scroll_top = (self.scroll_top(scroll_top) - delta.y)
+   506	            .max(px(0.))
+   507	            .min(scroll_max);
+   508	
+   509	        if self.alignment == ListAlignment::Bottom && new_scroll_top == scroll_max {
+   510	            self.logical_scroll_top = None;
+   511	        } else {
+   512	            let (start, ..) =
+   513	                self.items
+   514	                    .find::<ListItemSummary, _>((), &Height(new_scroll_top), Bias::Right);
+   515	            let item_ix = start.count;
+   516	            let offset_in_item = new_scroll_top - start.height;
+   517	            self.logical_scroll_top = Some(ListOffset {
+   518	                item_ix,
+   519	                offset_in_item,
+   520	            });
+   521	        }
+   522	
+   523	        if self.scroll_handler.is_some() {
+   524	            let visible_range = self.visible_range(height, scroll_top);
+   525	            self.scroll_handler.as_mut().unwrap()(
+   526	                &ListScrollEvent {
+   527	                    visible_range,
+   528	                    count: self.items.summary().count,
+   529	                    is_scrolled: self.logical_scroll_top.is_some(),
+   530	                },
+   531	                window,
+   532	                cx,
+   533	            );
+   534	        }
+   535	
+   536	        cx.notify(current_view);
+   537	    }
+   538	
+   539	    fn logical_scroll_top(&self) -> ListOffset {
+   540	        self.logical_scroll_top
+   541	            .unwrap_or_else(|| match self.alignment {
+   542	                ListAlignment::Top => ListOffset {
+   543	                    item_ix: 0,
+   544	                    offset_in_item: px(0.),
+   545	                },
+   546	                ListAlignment::Bottom => ListOffset {
+   547	                    item_ix: self.items.summary().count,
+   548	                    offset_in_item: px(0.),
+   549	                },
+   550	            })

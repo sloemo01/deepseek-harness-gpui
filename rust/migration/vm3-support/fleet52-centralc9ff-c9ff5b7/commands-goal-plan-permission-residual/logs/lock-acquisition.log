@@ -1,0 +1,7 @@
+wait_started_at=2026-11-29T10:08:39Z pid=5843
+wait_started_at=2026-11-29T10:15:15Z pid=69614
+acquired_at=2026-11-29T10:15:45Z pid=69614
+probe_status=0 probe_finished_at=2026-11-29T10:15:47Z
+analyze_status=0
+released_at=2026-11-29T10:15:47Z pid=69614
+wait_started_at=2026-11-29T10:16:40Z pid=74448

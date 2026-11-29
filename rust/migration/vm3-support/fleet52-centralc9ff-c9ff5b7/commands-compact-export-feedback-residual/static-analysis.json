@@ -1,0 +1,157 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "fleet45_commit_compared": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "blob_comparison": [
+    {
+      "path": "rust/apps/web/src/command_handlers.rs",
+      "fleet45_blob": "43e9d77a1babc7afae979f7b36203623839d4a43",
+      "candidate_blob": null,
+      "change": "removed"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "candidate_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "change": "changed"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "fleet45_blob": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "candidate_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "change": "changed"
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet45_blob": "c93507d55db6eec0a4bfb27c36ff14e33c45407e",
+      "candidate_blob": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+      "change": "changed"
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet45_blob": "89d073f17ff5f35b3e1076d6bde15f74f95b9f75",
+      "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+      "change": "changed"
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet45_blob": "76d3262b221ee04cb0dc39c1c069a73759e42113",
+      "candidate_blob": "7539a20cf5111b93a4d73a33bae779089c7da5ba",
+      "change": "changed"
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet45_blob": null,
+      "candidate_blob": "3d936c91d235a3fa03698dbadad0683a89da8b09",
+      "change": "added"
+    },
+    {
+      "path": "rust/crates/host/webserver/src/units/u007c/js_mirror.rs",
+      "fleet45_blob": "db6ef93f74ffeae2a6feb8f00320bdef7212e4af",
+      "candidate_blob": "cab65dec7c28bf1023943ae51b87ab062c91a5a7",
+      "change": "changed"
+    },
+    {
+      "path": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "fleet45_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "candidate_blob": "02deb53fe88017754345065e33d964d03608ec5c",
+      "change": "unchanged"
+    },
+    {
+      "path": "rust/crates/feedback/command-feedback/src/units/u004c/mod.rs",
+      "fleet45_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "candidate_blob": "70d4d8464df8c8d0c6a33aea337f00e6a45ce7a6",
+      "change": "unchanged"
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet45_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "candidate_blob": "4b1f79e0ea41ad3f38bcc91ea81294f33ae246f2",
+      "change": "unchanged"
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs",
+      "fleet45_blob": "c405b55cb82b4d24e98cd32c6ab779073e3fc95b",
+      "candidate_blob": "c405b55cb82b4d24e98cd32c6ab779073e3fc95b",
+      "change": "unchanged"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_blob": "04fd940d9ad94613dedc48da6cf801546b59b34f",
+      "candidate_blob": "9e3b61da725b9757f3d329dc9823ed3659598004",
+      "change": "changed"
+    }
+  ],
+  "grep_facts": [
+    {
+      "pattern": "command/executed",
+      "count": 0,
+      "first": [],
+      "scope": "git grep <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui"
+    },
+    {
+      "pattern": "session.export",
+      "count": 0,
+      "first": [],
+      "scope": "git grep <pattern> c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui"
+    },
+    {
+      "pattern": "session_log_zip_entries",
+      "count": 1,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:309:pub fn session_log_zip_entries("
+      ]
+    },
+    {
+      "pattern": "write_zip(",
+      "count": 2,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:250:pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:38:    match write_zip(&entries) {"
+      ]
+    },
+    {
+      "pattern": "Download session log",
+      "count": 1,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20358:                    \"Download session log\","
+      ]
+    },
+    {
+      "pattern": "execute_command_line",
+      "count": 3,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:5219:                            this.execute_command_line(line, true, cx);",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12295:    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {",
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12407:            self.execute_command_line(format!(\"/{}\", command.name), false, cx);"
+      ]
+    },
+    {
+      "pattern": "CommandRuntimeMirror::new",
+      "count": 1,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1100:            CommandRuntimeMirror::new(self.runtime.clone());"
+      ]
+    },
+    {
+      "pattern": "Session log download requested.",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "The Web /export command does not accept a path.",
+      "count": 0,
+      "first": []
+    },
+    {
+      "pattern": "feedback/record",
+      "count": 1,
+      "first": [
+        "c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/feedback/command-feedback/src/units/u004c/README.md:5:The Session owner's adapter appends returned `feedback/record` payloads."
+      ]
+    }
+  ],
+  "generated_at": "2026-11-29T10:07:30Z",
+  "notes": "The zero command/executed and session.export counts are scoped to rust/apps/dsh-gpui; other counts are exact-candidate rust tree greps used for implementation inventory."
+}

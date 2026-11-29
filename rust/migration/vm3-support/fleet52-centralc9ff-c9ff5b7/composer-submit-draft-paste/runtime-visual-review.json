@@ -1,0 +1,11 @@
+{
+  "reviewed_utc": "2026-11-29T10:06:48.478005Z",
+  "screenshots": {
+    "02-paste-line-endings.png": "INCONCLUSIVE runtime paste probe: the composer is visibly empty after the synthetic paste gesture, so this screenshot neither corroborates nor refutes line-ending normalization; exact source evidence is used instead.",
+    "03-unicode-before-submit.png": "INCONCLUSIVE runtime unicode paste probe: the composer is visibly empty after the synthetic paste gesture, so placeholder survival is not runtime-corroborated in this fleet52 run.",
+    "04-unicode-after-submit.png": "INCONCLUSIVE runtime unicode submit probe: no unicode submission is visible because the preceding paste did not land in the composer.",
+    "05-freeze-180ms.png": "Immediately after the Enter+drift burst, the sent user bubble is FLEET52 freeze probe while the composer still contains the original text plus drift.",
+    "06-freeze-1580ms.png": "After settlement, the durable/sent row remains exactly FLEET52 freeze probe while the composer visibly contains FLEET52 freeze probedrift. This is inconsistent with immutable in-flight content and oracle committed-draft clearing."
+  },
+  "timing": "freeze burst action logged at 2026-11-29T10:03:33.453783Z; durable inbox acceptance event timestamp is 2026-11-29T10:03:33.524Z (70.217 ms later). Even if individual key delivery inside that narrow window is not independently timestamped, static source proves no editable gate and the final accepted/original-plus-drift state is only explainable through the candidate exact-equality clear path. A native file-picker window is visible in screenshots 05/06 and is environmental contamination, but it does not obscure the composer or sent row."
+}

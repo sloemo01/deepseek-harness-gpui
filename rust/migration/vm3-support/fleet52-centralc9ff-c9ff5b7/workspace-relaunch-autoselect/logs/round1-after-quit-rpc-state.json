@@ -1,0 +1,24 @@
+{
+  "captured_at": "2026-11-29T10:30:11.565143Z",
+  "round": "round1-after-quit",
+  "selection": {
+    "exists": false,
+    "path": "/tmp/dsh52-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+  },
+  "sessions": [
+    {
+      "contains_probe": false,
+      "event_lines": 1,
+      "session_id": "session-2f435371-becf-4ad7-b4ec-4fd526274aa6",
+      "sha256": "063002972c5046b3f7c04b3256e18e35b0b8cfd91c45db63fa2b92c7088c6867",
+      "size": 183
+    },
+    {
+      "contains_probe": true,
+      "event_lines": 12,
+      "session_id": "session-c5f89c6b-2dcb-41ce-91a6-5247e25b2319",
+      "sha256": "52f0934c9adb252143b6fe2058faedbc6871a99b83eed64e43e070aac2551945",
+      "size": 1390
+    }
+  ]
+}

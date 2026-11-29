@@ -1,0 +1,25 @@
+496:     /// Default sink: an empty composer uses the session's ordinary empty-prompt
+497:     /// path; content/attachments use ConversationController.sendSession.
+498:     pub async fn sink(
+499:         &self,
+500:         session_id: &str,
+501:         text: &str,
+502:         attachment_ids: &[DraftAttachmentId],
+503:         mode: InputSubmitMode,
+504:         session: &dyn PromptSessionFace,
+505:         conversation: &dyn ConversationAttachmentFace,
+506:     ) -> SubmitOutcome {
+507:         if text.is_empty() && attachment_ids.is_empty() {
+508:             return if session.prompt_empty(mode).await {
+509:                 SubmitOutcome::success()
+510:             } else {
+511:                 SubmitOutcome {
+512:                     kind: crate::units::u121a::contract_input::SubmitOutcomeKind::Error,
+513:                     text: None,
+514:                 }
+515:             };
+516:         }
+517:         conversation
+518:             .send_session(session_id, text, attachment_ids, mode)
+519:             .await
+520:     }

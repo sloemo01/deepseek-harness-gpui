@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T10:03:03.104364Z",
+  "owner": "lane=composer-icons-geometry-residual\npid=36343\nacquired=2026-11-29T10:02:58.401642Z\n",
+  "path": "/tmp/dsh52-runtime-lock",
+  "pid": "",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock owned by another lane; never steal another lane's lock"
+}

@@ -1,0 +1,44 @@
+# oracle packages/session/working-directory/src/index.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- lines 148,189
+   148	  /**
+   149	   * Read the committed directory without filesystem I/O: where relative paths resolve, and the workspace
+   150	   * root of everything that follows the Session's checkout.
+   151	   * @param session - Session whose directory is requested.
+   152	   * @returns the directory of the last Host move, the original project before any, or the deployment
+   153	   * default when none is recorded.
+   154	   */
+   155	  get(session: Session): string {
+   156	    return this.workingDirectoryProjectionHandle.stateOf(session) ?? this.defaultDirectory
+   157	  }
+   158	
+   159	  /**
+   160	   * Validate the current directory and restore the original project when it disappeared.
+   161	   * @param agent - live or unpublished Agent owning the Session.
+   162	   * @param signal - cancellation for filesystem inspection.
+   163	   * @returns the existing directory; recovery is committed before fulfillment. A notice failure is
+   164	   * warned without reverting the committed state.
+   165	   * @throws {@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also
+   166	   *   unavailable or the service is disposed, or the rejection of a `working-directory/access` listener.
+   167	   */
+   168	  ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
+   169	    return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
+   170	      const current = this.get(agent.session)
+   171	      const target = await this.ctx.fs.resolve(current, { signal: control })
+   172	      const info = await this.ctx.fs.stat(target, control)
+   173	      control.throwIfAborted()
+   174	      agent.ctx.fiber.assertActive()
+   175	      if (info?.type === 'directory') {
+   176	        if (this.workingDirectoryProjectionHandle.stateOf(agent.session) === null) {
+   177	          agent.session.append('workspace-root/change', { cwd: current })
+   178	        }
+   179	        return current
+   180	      }
+   181	      const original = agent.session.header.cwd ?? this.defaultDirectory
+   182	      const restored = await this.directory(original, original, control, () => new WorkingDirectoryError(
+   183	        `working-directory: directory does not exist: ${JSON.stringify(original)}; the current working directory ${JSON.stringify(current)} is also unavailable`,
+   184	        'WORKING_DIRECTORY_UNAVAILABLE',
+   185	      ))
+   186	      this.commit(agent, restored, true, control)
+   187	      return restored
+   188	    }))
+   189	  }

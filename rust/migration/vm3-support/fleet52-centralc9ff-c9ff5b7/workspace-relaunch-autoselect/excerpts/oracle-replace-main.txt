@@ -1,0 +1,34 @@
+packages/client/ui-workspace/src/client/navigation.ts:533-565
+533:   private replaceMain(
+534:     target: SessionTarget,
+535:     signal: AbortSignal,
+536:     panel: 'reveal' | 'preserve',
+537:     beforeOpen?: (sessionId: SessionId) => void,
+538:   ): void {
+539:     signal.throwIfAborted()
+540:     const reference = this.sessions.retain(target, { source: 'mainView', facets: { conversation: true } })
+541:     try {
+542:       signal.throwIfAborted()
+543:       beforeOpen?.(reference.sessionId)
+544:       if (signal.aborted) {
+545:         reference.release()
+546:         return
+547:       }
+548:       const subagentAddress = typeof target === 'string'
+549:         ? this.sessions.subagentAddress(reference.sessionId)
+550:         : target
+551:       this.selection.set({
+552:         sessionId: reference.sessionId,
+553:         ...(subagentAddress === undefined ? {} : { subagentAddress }),
+554:       })
+555:     } catch (error: unknown) {
+556:       reference.release()
+557:       throw error
+558:     }
+559:     const previous = this.mainReference
+560:     this.mainReference = reference
+561:     // Both main references are held here, so the previous Session moves to the recent views without a gap.
+562:     this.recentViews.show(reference.sessionId)
+563:     previous?.release()
+564:     if (panel === 'reveal') this.ctx.layout.selectPanel(null)
+565:   }

@@ -1,0 +1,90 @@
+{
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": {
+    "packages/client/ui-conversation/src/client/service.ts": {
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "lines": 653,
+      "needle_lines": {
+        "one or more files have not finished uploading": [
+          255,
+          497
+        ],
+        "onRetire: (settlement) => {": [
+          297
+        ],
+        "fileUploadOperations.get(attachment.id)?.controller !== controller": [
+          395,
+          408,
+          414,
+          430
+        ],
+        "await Promise.allSettled([...this.pendingFileUploads])": [
+          197
+        ],
+        "maxConcurrentFileUploads": [
+          174,
+          187,
+          192,
+          193,
+          450
+        ]
+      }
+    },
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx": {
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "lines": 606,
+      "needle_lines": {
+        "useAccess('session/prompt')": [
+          63
+        ],
+        "useAccess('session/cancel')": [
+          64
+        ],
+        "useAccess('fileUploads/upload')": [
+          65
+        ],
+        "if (uploadDenied || locked || machineBusy || (subagent !== null && !continuable)": [
+          248
+        ]
+      }
+    },
+    "packages/client/ui-conversation/src/client/apply.ts": {
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "lines": 594,
+      "needle_lines": {
+        "inputHub.pickFiles": [
+          309
+        ],
+        "const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null": [
+          527
+        ],
+        "const drafts = conversation.createDrafts(sessionId, uploads, ordinary)": [
+          528
+        ]
+      }
+    },
+    "packages/client/ui-conversation/src/client/input/facade.ts": {
+      "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd",
+      "lines": 980,
+      "needle_lines": {
+        "pickFiles": [
+          757
+        ],
+        "bindFilePicker": [
+          218,
+          738
+        ]
+      }
+    },
+    "packages/api/remote-access/src/index.ts": {
+      "sha256": "fdbd14722dcecb20311aa9feb84b3046a231ecab4431271d7ab1363f14eda09c",
+      "lines": 423,
+      "needle_lines": {
+        "if (principal.kind === 'owner' || action === FOLLOW_ACTION) return ALLOW": [
+          202
+        ]
+      }
+    }
+  }
+}

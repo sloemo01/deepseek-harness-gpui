@@ -1,0 +1,940 @@
+===== rust/apps/dsh/src/desktop.rs:150-205 =====
+   150	    let backend_state_root = options
+   151	        .profile_directory
+   152	        .as_ref()
+   153	        .map(|directory| directory.join("desktop-backend"))
+   154	        .unwrap_or_else(|| options.home.join("desktop-backend"));
+   155	    let launched_through_ssh = crate::startup_surface::process_launched_through_ssh();
+   156	    let boot = tokio::spawn(boot_profile(options));
+   157	    let mut runtime = match wait_for_boot(boot, &mut reader, &events, &mut signals).await? {
+   158	        Ok(runtime) => runtime,
+   159	        Err(code) => return Ok(code),
+   160	    };
+   161	    for warning in &runtime.warnings {
+   162	        tracing::warn!("{warning}");
+   163	    }
+   164	    runtime.log_composition_diff();
+   165	
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+   194	    .await
+   195	    {
+   196	        Ok(gateway) => gateway,
+   197	        Err(error) => {
+   198	            runtime.mark_transport_failed();
+   199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   200	            runtime.shutdown().await;
+   201	            events
+   202	                .send(HostEvent::Fatal {
+   203	                    message,
+   204	                    diagnostic: None,
+   205	                })
+
+===== rust/apps/dsh/src/desktop_remote.rs:751-790 =====
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   781	
+   782	    if let Some(registry) = agent_presets {
+   783	        register(
+   784	            router,
+   785	            "agentPresets/list",
+   786	            Arc::new(AgentPresetListEndpoint {
+   787	                registry: registry.clone(),
+   788	            }),
+   789	        )?;
+   790	        register(
+
+===== rust/apps/web/src/backend.rs:1819-1878 =====
+  1819	            Self::Native(_) => "native",
+  1820	            Self::Browse(_) => "browse",
+  1821	        }
+  1822	    }
+  1823	}
+  1824	
+  1825	/// Explicit backend-composition choices that the oracle exposes as Workspace
+  1826	/// controller and directory-picker configuration.
+  1827	pub struct BrowserBackendOptions {
+  1828	    pub documents_directory: Option<String>,
+  1829	    pub documents_lookup_timeout: Duration,
+  1830	    pub directory_picker: DirectoryPickerBackendKind,
+  1831	    pub legacy_tools: Option<LegacyToolingConfig>,
+  1832	    /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+  1833	    /// set this false and inject the booted profile's manager instead.
+  1834	    pub compose_plugin_manager: bool,
+  1835	    /// Deployment cap matching the oracle workspace-files `maxEntries` config.
+  1836	    pub workspace_file_max_entries: usize,
+  1837	}
+  1838	
+  1839	impl Default for BrowserBackendOptions {
+  1840	    fn default() -> Self {
+  1841	        Self {
+  1842	            documents_directory: None,
+  1843	            documents_lookup_timeout: Duration::from_secs(10),
+  1844	            directory_picker: DirectoryPickerBackendKind::Browse,
+  1845	            legacy_tools: None,
+  1846	            compose_plugin_manager: true,
+  1847	            workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+  1848	        }
+  1849	    }
+  1850	}
+  1851	
+  1852	/// Oracle legacy-tooling composition for the command plane.
+  1853	///
+  1854	/// In the TypeScript oracle the builtin tools activate as Cordis plugins
+  1855	/// against the live runtime. In the hybrid composition they execute inside
+  1856	/// the isolated Node compatibility worker; `entries` activate in order
+  1857	/// (service providers before consumers, exactly like the oracle tree) and
+  1858	/// their `ctx.tools.register` calls mirror into the command plane's native
+  1859	/// registry. `payload_root` is a materialized legacy payload directory
+  1860	/// containing `node_modules` (see `apps/dsh/src/assets/
+  1861	/// legacy-payload-materializer.mjs`).
+  1862	#[derive(Debug, Clone)]
+  1863	pub struct LegacyToolingConfig {
+  1864	    pub payload_root: PathBuf,
+  1865	    pub entries: Vec<LegacyToolingEntry>,
+  1866	}
+  1867	
+  1868	#[derive(Debug, Clone)]
+  1869	pub struct LegacyToolingEntry {
+  1870	    pub id: String,
+  1871	    pub specifier: String,
+  1872	    pub config: Value,
+  1873	}
+  1874	
+  1875	fn bridged_tokio_cancellation(
+  1876	    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+  1877	) -> (TokioCancellationToken, tokio::task::JoinHandle<()>) {
+  1878	    let local = TokioCancellationToken::new();
+
+===== rust/apps/web/src/backend.rs:2160-2248 =====
+  2160	#[dsh_prelude::async_trait]
+  2161	impl dsh_cordis::Plugin for LegacyToolsPresence {
+  2162	    fn name(&self) -> &'static str {
+  2163	        "legacy-tools-presence"
+  2164	    }
+  2165	
+  2166	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2167	        // Native presence facts consumed by the worker's inject gate and
+  2168	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2169	        // by the real native services through the mirror. `workingDirectory`
+  2170	        // is a composition presence fact only; agent-less tool executions
+  2171	        // never consult it, and agent-ful working-directory resolution is a
+  2172	        // documented interop gap (see crate docs).
+  2173	        ctx.provide("tools", Arc::new(0_u8))?;
+  2174	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2175	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2176	        Ok(())
+  2177	    }
+  2178	}
+  2179	
+  2180	struct LegacyMirrorProvider {
+  2181	    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+  2182	}
+  2183	
+  2184	#[dsh_prelude::async_trait]
+  2185	impl dsh_cordis::Plugin for LegacyMirrorProvider {
+  2186	    fn name(&self) -> &'static str {
+  2187	        "legacy-mirror-provider"
+  2188	    }
+  2189	
+  2190	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2191	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+  2192	        ctx.provide(
+  2193	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  2194	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  2195	        )?;
+  2196	        Ok(())
+  2197	    }
+  2198	}
+  2199	
+  2200	/// Activate the oracle legacy-tooling composition against one native tool
+  2201	/// registry. Entries mount in order through the production
+  2202	/// `JsBridgePlugin` path, so every oracle activation semantic (config
+  2203	/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+  2204	/// the profile loader applies.
+  2205	async fn activate_legacy_tooling(
+  2206	    tooling: &LegacyToolingConfig,
+  2207	    registry: Arc<ToolRegistry>,
+  2208	    cwd: &str,
+  2209	) -> Result<LegacyToolingRuntime, String> {
+  2210	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+  2211	    let mirror =
+  2212	        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+  2213	    let mut runtime = dsh_cordis::Runtime::new();
+  2214	    let bridge = Arc::new(NodeJsBridge::default());
+  2215	    runtime
+  2216	        .mount(&JsBridgeProvider::new(bridge))
+  2217	        .await
+  2218	        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+  2219	    runtime
+  2220	        .mount(&LegacyToolsPresence)
+  2221	        .await
+  2222	        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+  2223	    runtime
+  2224	        .mount(&LegacyMirrorProvider { mirror })
+  2225	        .await
+  2226	        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+  2227	    let base_url = tooling.payload_root.display().to_string();
+  2228	    for entry in &tooling.entries {
+  2229	        let mut config = entry.config.clone();
+  2230	        if let Value::Object(map) = &mut config {
+  2231	            map.entry("cwd".to_owned())
+  2232	                .or_insert_with(|| Value::String(cwd.to_owned()));
+  2233	        }
+  2234	        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+  2235	            .with_base_url(base_url.clone())
+  2236	            .with_config(config);
+  2237	        runtime
+  2238	            .mount(&JsBridgePlugin::new(spec))
+  2239	            .await
+  2240	            .map_err(|error| {
+  2241	                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+  2242	            })?;
+  2243	    }
+  2244	    Ok(LegacyToolingRuntime {
+  2245	        runtime: Some(runtime),
+  2246	    })
+  2247	}
+  2248	
+
+===== rust/apps/web/src/backend.rs:2518-2572 =====
+  2518	        };
+  2519	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  2520	            credentials.provider.clone(),
+  2521	        ));
+  2522	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  2523	        let tool_registry = Arc::new(ToolRegistry::new());
+  2524	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+  2525	        let legacy_runtime = match &options.legacy_tools {
+  2526	            Some(tooling) => {
+  2527	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2528	            }
+  2529	            None => None,
+  2530	        };
+  2531	        // The session-title plane composes over the same live-agent registry
+  2532	        // the persistence runtime hands to the session host, so titles
+  2533	        // generate and stream for every agent the composition activates.
+  2534	        let title_plane = crate::title_plane::install_title_plane(
+  2535	            projections.as_ref(),
+  2536	            runtime.agents(),
+  2537	            api_key_resolver.clone(),
+  2538	        )?;
+  2539	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  2540	            title_plane.service(),
+  2541	            runtime.agents(),
+  2542	        ));
+  2543	        let (services, shared) = crate::command_plane::command_plane_services(
+  2544	            workspace.clone(),
+  2545	            projections.clone(),
+  2546	            settings.clone(),
+  2547	            api_key_resolver.clone(),
+  2548	            attachments,
+  2549	            runtime.clone(),
+  2550	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2551	                tool_registry,
+  2552	                api_key_resolver,
+  2553	            ),
+  2554	            crate::command_plane::ComposedModelRoute {
+  2555	                provider: default_model.provider.clone(),
+  2556	                model: default_model.model.clone(),
+  2557	            },
+  2558	            cwd.clone(),
+  2559	            Some(titles),
+  2560	        );
+  2561	        runtime.install_projection_runtime(projections.clone());
+  2562	        let model_registry = services.llm.clone();
+  2563	        let composition =
+  2564	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  2565	                services,
+  2566	            );
+  2567	        // The fork-query and upload facades late-bind exactly this one host;
+  2568	        // composition is fully assembled before any command can execute.
+  2569	        let _ = shared.host.set(composition.host.clone());
+  2570	        let default_model_service = shared.default_model.clone();
+  2571	        let agent_host = composition.host.clone();
+  2572	        let command_port = composition.command_port.clone();
+
+===== rust/apps/web/src/command_plane.rs:850-930 =====
+   850	}
+   851	
+   852	/// Production services shared between the backend and the command plane: one
+   853	/// late-bound host handle plus the composed model route.
+   854	pub struct CommandPlaneShared {
+   855	    pub host: Arc<OnceLock<LiveAgentHost>>,
+   856	    /// Settings-backed default-model authority shared with the command plane.
+   857	    /// Keeping this one Arc lets catalog reads observe selections saved in the
+   858	    /// background without caching a second model value.
+   859	    pub default_model: Arc<SettingsDefaultModel>,
+   860	}
+   861	
+   862	/// Assemble the production command plane services over the backend's real
+   863	/// subsystems. The returned `OnceLock` must be populated with the composed
+   864	/// host immediately after [`NativeSessionComposition::compose`] returns; the
+   865	/// fork-query and upload facades resolve through it at request time only.
+   866	pub fn command_plane_services(
+   867	    workspace: WorkspaceRegistry,
+   868	    projections: Arc<SessionProjectionRuntime>,
+   869	    settings: SettingsBackend,
+   870	    api_keys: Arc<BackendModelApiKeyResolver>,
+   871	    attachments: Arc<dyn AttachmentStore>,
+   872	    runtime: dsh_session_session_persistence::SessionPersistenceRuntime,
+   873	    turn_composition: dsh_api_session_controller::units::u002::composer::TurnCompositionServices,
+   874	    route: ComposedModelRoute,
+   875	    default_cwd: String,
+   876	    titles: Option<Arc<dyn SessionTitleFacade>>,
+   877	) -> (NativeSessionServices, CommandPlaneShared) {
+   878	    let host = Arc::new(OnceLock::new());
+   879	    let fallback_selection = ModelSelection {
+   880	        provider: route.provider.clone(),
+   881	        model: route.model.clone(),
+   882	        reasoning_effort: None,
+   883	    };
+   884	    let default_model = Arc::new(SettingsDefaultModel::new(
+   885	        settings,
+   886	        fallback_selection.clone(),
+   887	    ));
+   888	    let current_model = default_model.clone();
+   889	    let uploads = Arc::new(FileUploads::new(
+   890	        Arc::new(UploadStoreAttachments {
+   891	            store: attachments.clone(),
+   892	        }),
+   893	        Arc::new(UploadLiveAgents::new(runtime.agents())),
+   894	    ));
+   895	    let services = NativeSessionServices {
+   896	        materialized: Arc::new(runtime.clone()),
+   897	        persistence: Some(runtime),
+   898	        default_model_provider: Arc::new(move || current_model.current_model()),
+   899	        fs: None,
+   900	        turn_composition,
+   901	        presets: None,
+   902	        workspaces: Arc::new(BackendWorkspaceRegistry::new(workspace)),
+   903	        llm: Arc::new(ComposedLlmRegistry::new(ComposedModelRoute {
+   904	            provider: route.provider.clone(),
+   905	            model: route.model.clone(),
+   906	        })),
+   907	        llm_commands: Arc::new(ComposedLlmCommands::new(
+   908	            ComposedModelRoute {
+   909	                provider: route.provider.clone(),
+   910	                model: route.model.clone(),
+   911	            },
+   912	            api_keys,
+   913	        )),
+   914	        default_model: default_model.clone(),
+   915	        logger: Arc::new(TracingCommandLogger),
+   916	        titles,
+   917	        attachments: Arc::new(StoreAttachments::new(attachments)),
+   918	        file_uploads: Arc::new(UploadPlaneFileUploads {
+   919	            uploads,
+   920	            host: host.clone(),
+   921	        }),
+   922	        projections: Arc::new(RuntimeProjections::new(projections)),
+   923	        fork_query: Arc::new(HostForkQuery { host: host.clone() }),
+   924	        fork_seed: Arc::new(CoreForkSeed),
+   925	        default_cwd,
+   926	    };
+   927	    (
+   928	        services,
+   929	        CommandPlaneShared {
+   930	            host,
+
+===== rust/crates/api/session-controller/src/units/u002/composer.rs:2190-2298 =====
+  2190	#[derive(Clone)]
+  2191	pub struct TurnCompositionServices {
+  2192	    pub model: Arc<dyn ModelAdapter>,
+  2193	    pub tool_registry: Arc<ToolRegistry>,
+  2194	    pub system_prompt: Arc<SystemPrompt>,
+  2195	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2196	    js_bridge: Option<Arc<dyn JsBridge>>,
+  2197	}
+  2198	
+  2199	impl TurnCompositionServices {
+  2200	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+  2201	        let default_executor =
+  2202	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+  2203	                .ok()
+  2204	                .map(Arc::new);
+  2205	        Self {
+  2206	            model,
+  2207	            tool_registry,
+  2208	            system_prompt: Arc::new(SystemPrompt::new()),
+  2209	            default_executor,
+  2210	            js_bridge: None,
+  2211	        }
+  2212	    }
+  2213	
+  2214	    /// Attach the production JavaScript compatibility plane. Legacy oracle
+  2215	    /// plugins own context-injection listeners until their native factories
+  2216	    /// are complete; this seam invokes those listeners without letting the
+  2217	    /// worker own turn control or durable writes.
+  2218	    pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+  2219	        self.js_bridge = Some(bridge);
+  2220	        self
+  2221	    }
+  2222	
+  2223	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+  2224	        self.system_prompt = system_prompt;
+  2225	        self
+  2226	    }
+  2227	
+  2228	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2229	        Self::new(
+  2230	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+  2231	            tool_registry,
+  2232	        )
+  2233	    }
+  2234	
+  2235	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2236	    /// credential service, with process-environment fallback inside the client.
+  2237	    pub fn nvidia_nim_with_api_key_resolver(
+  2238	        tool_registry: Arc<ToolRegistry>,
+  2239	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2240	    ) -> Self {
+  2241	        Self::new(
+  2242	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2243	            tool_registry,
+  2244	        )
+  2245	    }
+  2246	}
+  2247	
+  2248	/// Whether this exact turn reached its durable terminal record. The oracle
+  2249	/// reports a live `agent/error` before attempting the terminal append; a later
+  2250	/// committed `turn/end` therefore supersedes the live failure, while a missing
+  2251	/// terminal means the driver failure is still the authoritative outcome.
+  2252	fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+  2253	    // No secondary per-turn cache is retained for this rare error path; the
+  2254	    // temporary event snapshot is dropped before the composer returns.
+  2255	    agent.events().iter().rev().any(|event| {
+  2256	        event.kind.as_str() == "turn/end"
+  2257	            && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+  2258	    })
+  2259	}
+  2260	
+  2261	/// React-loop-equivalent turn composer attached to one live Agent. It consumes
+  2262	/// the durable inbox, opens the live phase seam, drives `AgentLoop`, and loops
+  2263	/// honestly while queued input remains.
+  2264	pub struct AgentTurnComposer {
+  2265	    agent: Arc<Agent>,
+  2266	    driver: Arc<AgentLoop>,
+  2267	    session: Arc<LiveAgentTurnSession>,
+  2268	    hooks: Arc<AgentHookDispatcher>,
+  2269	    _retry_registration: HookRegistration,
+  2270	    _js_pre_step_registration: Option<HookRegistration>,
+  2271	    _default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2272	    driving: AtomicBool,
+  2273	    last_error: Mutex<Option<String>>,
+  2274	}
+  2275	
+  2276	impl AgentTurnComposer {
+  2277	    pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
+  2278	        let frames = Arc::new(AssistantFrameHub::default());
+  2279	        let mut session = LiveAgentTurnSession::with_system_prompt(
+  2280	            agent.clone(),
+  2281	            frames,
+  2282	            services.system_prompt.clone(),
+  2283	        );
+  2284	        session.js_runtime_context = services.js_bridge.is_some();
+  2285	        let session = Arc::new(session);
+  2286	        let tools = Arc::new(CanonicalToolResolver::new(
+  2287	            agent.clone(),
+  2288	            services.tool_registry,
+  2289	        ));
+  2290	        let hooks = Arc::new(AgentHookDispatcher::new(
+  2291	            Some(agent.scope_key()),
+  2292	            services.system_prompt.scope_graph(),
+  2293	        ));
+  2294	        let retry_registration = hooks.register_request_error(
+  2295	            Some(agent.scope_key()),
+  2296	            Arc::new(DurableRequestRetryListener {
+  2297	                executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
+  2298	            }),
+
+===== rust/crates/cordis/src/js_bridge/mod.rs:421-443 =====
+   421	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+   422	///
+   423	/// Function-valued facets (execute, render, presenters) stay live inside the
+   424	/// bridge backend under `callback_id`; every serialized facet is the exact
+   425	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+   426	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+   427	#[serde(rename_all = "camelCase")]
+   428	pub struct JsToolCapture {
+   429	    pub callback_id: String,
+   430	    #[serde(default)]
+   431	    pub routing_key: Option<u64>,
+   432	    pub name: String,
+   433	    pub description: String,
+   434	    pub parameters: Map<String, Value>,
+   435	    pub output_schema: Value,
+   436	    #[serde(default)]
+   437	    pub timeout_ms: Option<f64>,
+   438	    #[serde(default)]
+   439	    pub defer_loading: Option<bool>,
+   440	    #[serde(default)]
+   441	    pub has_render: bool,
+   442	}
+   443	
+
+===== rust/crates/core/tools/src/units/u022a/js_mirror.rs:118-154 =====
+   118	impl JsToolMirror for ToolRegistryMirror {
+   119	    fn mirror_tool(
+   120	        &self,
+   121	        capture: &JsToolCapture,
+   122	        bridge: Arc<dyn JsBridge>,
+   123	    ) -> Result<Box<dyn FnOnce() + Send>, String> {
+   124	        let callback_id = capture.callback_id.clone();
+   125	        let execute_bridge = bridge.clone();
+   126	        let execute_callback = callback_id.clone();
+   127	        let mirror_working_directory = self.working_directory.clone();
+   128	        let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
+   129	            let bridge = execute_bridge.clone();
+   130	            let callback_id = execute_callback.clone();
+   131	            let mirror_working_directory = mirror_working_directory.clone();
+   132	            Box::pin(async move {
+   133	                if exec.signal().aborted() {
+   134	                    return Err(HarnessError::abort(
+   135	                        "tool call aborted before dispatch",
+   136	                        "ABORTED_BEFORE_DISPATCH",
+   137	                    ));
+   138	                }
+   139	                let invocation_id = uuid::Uuid::new_v4().to_string();
+   140	                let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
+   141	                let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+   142	                    let session = agent.session();
+   143	                    let header = session.header();
+   144	                    let session_id = header.id.as_str().to_owned();
+   145	                    let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+   146	                    let facade_session = facade_agent.session();
+   147	                    let projected_cwd = mirror_working_directory.get(&facade_session);
+   148	                    invocation_host = Some(Arc::new(MirrorToolInvocationHost {
+   149	                        working_directory: mirror_working_directory.clone(),
+   150	                        agent: facade_agent,
+   151	                    }));
+   152	                    (
+   153	                        Some(serde_json::json!({
+   154	                            "id": agent.id().as_str(),
+
+===== rust/crates/core/tools/src/units/u022a/js_mirror.rs:269-300 =====
+   269	        let definition = ToolDefinition {
+   270	            name: capture.name.clone(),
+   271	            description: capture.description.clone(),
+   272	            parameters: capture.parameters.clone(),
+   273	            defer_loading: capture.defer_loading,
+   274	            timeout_ms: capture.timeout_ms,
+   275	            output: ToolOutputDefinition {
+   276	                schema: capture.output_schema.clone(),
+   277	                render: Arc::new(render),
+   278	                presentation_meta: None,
+   279	            },
+   280	            execute: Arc::new(execute),
+   281	            project_content: None,
+   282	            finalize_content: None,
+   283	            is_concurrency_safe: None,
+   284	            present_call: None,
+   285	            present_result: None,
+   286	        };
+   287	        let definition = Arc::new(definition);
+   288	        let registration = match capture.routing_key {
+   289	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+   290	            None => self.registry.register(definition),
+   291	        }
+   292	        .map_err(|error| error.message)?;
+   293	        let count = self.registrations.clone();
+   294	        count.fetch_add(1, Ordering::Relaxed);
+   295	        Ok(Box::new(move || {
+   296	            drop(registration);
+   297	            count.fetch_sub(1, Ordering::Relaxed);
+   298	        }))
+   299	    }
+   300	}
+
+===== rust/crates/cordis/src/js_bridge/node_worker.rs:3387-3465 =====
+  3387	function makeSystemPromptProjection() {
+  3388	  // JavaScript-visible counterpart of the oracle prompt registry. Sections and
+  3389	  // contexts are still captured for native prompt assembly, while context,
+  3390	  // variable, suppression, ordering, and refresh state remain queryable here so
+  3391	  // plugin code observes the same registry contract.
+  3392	  const sections = new Map();
+  3393	  const contexts = new Map();
+  3394	  const variables = new Map();
+  3395	  const suppressed = new Set();
+  3396	  const listeners = new Set();
+  3397	  let version = 0;
+  3398	  const changed = () => {
+  3399	    version += 1;
+  3400	    for (const listener of [...listeners]) listener(version);
+  3401	  };
+  3402	  const registerNamed = (map, kind, item) => {
+  3403	    if (!item || typeof item !== 'object') {
+  3404	      throw new TypeError(`systemPrompt.${kind} expects an object`);
+  3405	    }
+  3406	    if (typeof item.name !== 'string' || item.name.length === 0) {
+  3407	      throw new TypeError(`prompt ${kind} name must be a non-empty string`);
+  3408	    }
+  3409	    if (!Number.isFinite(item.order)) {
+  3410	      throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+  3411	    }
+  3412	    if (map.has(item.name)) {
+  3413	      throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+  3414	    }
+  3415	    map.set(item.name, item);
+  3416	    changed();
+  3417	    let disposed = false;
+  3418	    const dispose = () => {
+  3419	      if (disposed) return;
+  3420	      disposed = true;
+  3421	      if (map.get(item.name) === item) map.delete(item.name);
+  3422	      changed();
+  3423	    };
+  3424	    if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+  3425	    return dispose;
+  3426	  };
+  3427	  const resolveText = async (text, input) => {
+  3428	    if (typeof text !== 'function') return text ?? '';
+  3429	    let resolved = text;
+  3430	    let depth = 0;
+  3431	    while (typeof resolved === 'function') {
+  3432	      if (depth >= 8) throw new Error('prompt section text exceeded dynamic resolution depth');
+  3433	      resolved = resolved(input);
+  3434	      if (resolved && typeof resolved.then === 'function') resolved = await resolved;
+  3435	      depth += 1;
+  3436	    }
+  3437	    return resolved ?? '';
+  3438	  };
+  3439	  const interpolate = (text, values) => String(text).replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+  3440	    if (!Object.prototype.hasOwnProperty.call(values, name)) return match;
+  3441	    const value = values[name];
+  3442	    if (value === undefined || value === null) return '';
+  3443	    if (value instanceof Date) return value.toISOString();
+  3444	    return String(value);
+  3445	  });
+  3446	  const registry = {
+  3447	    __bridgeProjection: 'systemPrompt',
+  3448	    section(spec) {
+  3449	      const dispose = registerNamed(sections, 'section', spec);
+  3450	      const callbackId = `prompt-cb-${nextCallbackId++}`;
+  3451	      promptCallbacks.set(callbackId, spec);
+  3452	      const activation = activationContext.getStore();
+  3453	      if (activation) {
+  3454	        activation.promptSectionCaptures.push({
+  3455	          callbackId,
+  3456	          name: typeof spec.name === 'string' ? spec.name : '',
+  3457	          order: typeof spec.order === 'number' ? spec.order : undefined,
+  3458	          staticText: typeof spec.text === 'string' ? spec.text : undefined,
+  3459	          retirement: typeof spec.retirement === 'string' ? spec.retirement : undefined,
+  3460	        });
+  3461	        activation.disposers.push(() => {
+  3462	          promptCallbacks.delete(callbackId);
+  3463	        });
+  3464	      }
+  3465	      return () => {
+
+===== rust/crates/cordis/src/js_bridge/node_worker.rs:6011-6056 =====
+  6011	  const facts = exec ?? {};
+  6012	  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+  6013	  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+  6014	  const agentFacts = facts.agent ?? undefined;
+  6015	  let agent = agentFacts;
+  6016	  if (agentFacts && typeof agentFacts === 'object') {
+  6017	    const sessionFacts = agentFacts.session && typeof agentFacts.session === 'object' ? agentFacts.session : {};
+  6018	    const session = Object.assign({}, sessionFacts, {
+  6019	      requestHeader() {
+  6020	        return sessionFacts.requestHeader ?? null;
+  6021	      },
+  6022	    });
+  6023	    agent = Object.assign({}, agentFacts, { session });
+  6024	  }
+  6025	  const execShim = Object.assign({}, facts, {
+  6026	    rootCallId: facts.rootCallId ?? facts.callId,
+  6027	    arguments: args,
+  6028	    agent,
+  6029	    token,
+  6030	    parent,
+  6031	    signal: controller.signal,
+  6032	    deferContext(context) {
+  6033	      deferredContexts.push(sanitizeJson(context));
+  6034	    },
+  6035	    concludeTurn() {
+  6036	      concludesTurn = true;
+  6037	    },
+  6038	  });
+  6039	  delete execShim.sessionId;
+  6040	  delete execShim.cwd;
+  6041	  const invokeBody = async () => {
+  6042	    try {
+  6043	      const result = await definition.execute(args, execShim);
+  6044	      return {
+  6045	        value: sanitizeJson(result),
+  6046	        deferredContexts,
+  6047	        concludesTurn,
+  6048	      };
+  6049	    } finally {
+  6050	      if (invocationId) {
+  6051	        activeInvocations.delete(invocationId);
+  6052	      }
+  6053	    }
+  6054	  };
+  6055	  return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
+  6056	}
+
+===== rust/crates/core/tools/src/units/u022b/pipeline.rs:270-289 =====
+   270	    /// Classify a pending call fail-closed through the visible definition.
+   271	    pub fn execution_mode(&self, exec: &ToolExecutionInput) -> ToolExecutionMode {
+   272	        let Some(tool) = self.resolve_execution(
+   273	            &exec.name,
+   274	            exec.agent.as_deref(),
+   275	            exec.parent.is_some(),
+   276	            exec.tool_set.as_ref(),
+   277	        ) else {
+   278	            return ToolExecutionMode::Exclusive;
+   279	        };
+   280	        let Some(classifier) = &tool.is_concurrency_safe else {
+   281	            return ToolExecutionMode::Exclusive;
+   282	        };
+   283	        let safe = catch_unwind(AssertUnwindSafe(|| classifier(&exec.arguments))).unwrap_or(false);
+   284	        if safe {
+   285	            ToolExecutionMode::Parallel
+   286	        } else {
+   287	            ToolExecutionMode::Exclusive
+   288	        }
+   289	    }
+
+===== rust/crates/core/tools/src/units/u022b/pipeline.rs:899-923 =====
+   899	    fn create_success_result(
+   900	        &self,
+   901	        exec: &ToolRunContext,
+   902	        tool: &ToolDefinition,
+   903	        value: Value,
+   904	    ) -> Result<ToolExecutionResult, HarnessError> {
+   905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+   906	        if !violations.is_empty() {
+   907	            return Err(tool_output_error(&tool.name, &violations));
+   908	        }
+   909	        let content = (tool.output.render)(&exec.arguments, &value)
+   910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+   911	        let meta = match &tool.output.presentation_meta {
+   912	            Some(projector) => Some(
+   913	                projector(&exec.arguments, &value)
+   914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+   915	            ),
+   916	            None => None,
+   917	        };
+   918	        let mut result = ToolExecutionResult::success(value, content);
+   919	        result.meta = meta;
+   920	        if exec.concludes_turn() {
+   921	            result.concludes_turn = Some(true);
+   922	        }
+   923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+
+===== rust/crates/cordis/src/js_bridge/node_worker.rs:2811-2850 =====
+  2811	  return {
+  2812	    __bridgeProjection: 'tools',
+  2813	    register(definition, options) {
+  2814	      if (!definition || typeof definition !== 'object') {
+  2815	        throw new TypeError('tools.register expects a tool definition object');
+  2816	      }
+  2817	      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+  2818	        throw new TypeError('tools.register definition requires a name');
+  2819	      }
+  2820	      const activation = activationContext.getStore();
+  2821	      const key = activation?.commandScope;
+  2822	      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+  2823	      if (registrations.has(definition.name)) {
+  2824	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+  2825	      }
+  2826	      const callbackId = `tool-cb-${nextCallbackId++}`;
+  2827	      toolCallbacks.set(callbackId, definition);
+  2828	      registrations.set(definition.name, { definition, callbackId });
+  2829	      if (key !== undefined) scoped.set(key, registrations);
+  2830	      const dispose = () => {
+  2831	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+  2832	        toolCallbacks.delete(callbackId);
+  2833	        registrations.delete(definition.name);
+  2834	        if (key !== undefined && !registrations.size) scoped.delete(key);
+  2835	      };
+  2836	      if (activation) {
+  2837	        activation.toolCaptures.push({
+  2838	          callbackId,
+  2839	          routingKey: key,
+  2840	          name: definition.name,
+  2841	          description: typeof definition.description === 'string' ? definition.description : '',
+  2842	          parameters: sanitizeJson(definition.parameters ?? {}),
+  2843	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+  2844	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+  2845	          deferLoading: definition.deferLoading === true ? true : undefined,
+  2846	          hasRender: typeof definition.output?.render === 'function',
+  2847	        });
+  2848	        activation.disposers.push(dispose);
+  2849	      }
+  2850	      return dispose;
+
+===== rust/crates/cordis/src/js_bridge/mod.rs:1472-1488 =====
+  1472	        // 7. Mirror captured native-service registrations. In the oracle the
+  1473	        //    registration commits inside `apply` itself, so a mirror failure
+  1474	        //    must fail the activation and roll the JS side back through the
+  1475	        //    effect installed above. When no mirror is mounted the captures
+  1476	        //    stay inside the worker and tools remain unreachable natively;
+  1477	        //    that composition gap is loud in boot diagnostics rather than here.
+  1478	        if !activation.tool_captures.is_empty()
+  1479	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1480	        {
+  1481	            for capture in &activation.tool_captures {
+  1482	                let dispose = mirror
+  1483	                    .0
+  1484	                    .mirror_tool(capture, facade.bridge().clone())
+  1485	                    .map_err(anyhow::Error::msg)?;
+  1486	                ctx.effect(move || async move { dispose() })?;
+  1487	            }
+  1488	        }
+
+===== rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-249 =====
+   153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+   154	    let record = meta?.as_object()?;
+   155	    let diffs = record.get("diffs")?;
+   156	    let array = diffs.as_array()?;
+   157	    if array.is_empty() {
+   158	        return Some(AppliedDiffs::Empty);
+   159	    }
+   160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+   161	}
+   162	
+   163	/// Derive running or applied file-mutation diffs.
+   164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+   165	    if block.parent_call_id().is_some() {
+   166	        return None;
+   167	    }
+   168	    let intended = intended_diff(block);
+   169	    if intended.is_none() {
+   170	        let result = block.result()?;
+   171	        if result.is_error {
+   172	            return None;
+   173	        }
+   174	        return match applied_diffs(result.meta.as_ref()) {
+   175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+   176	                card: DiffCardProps { diffs },
+   177	            }),
+   178	            _ => None,
+   179	        };
+   180	    }
+   181	    let intended = intended?;
+   182	    if !block.is_result() {
+   183	        return Some(DiffCardModel {
+   184	            card: DiffCardProps {
+   185	                diffs: vec![intended.diff],
+   186	            },
+   187	        });
+   188	    }
+   189	    if intended.tool == "str_replace_editor" {
+   190	        return None;
+   191	    }
+   192	    let result = block.result()?;
+   193	    if result.is_error {
+   194	        return None;
+   195	    }
+   196	    match applied_diffs(result.meta.as_ref()) {
+   197	        None | Some(AppliedDiffs::Empty) => {
+   198	            if intended.tool == "write" {
+   199	                Some(DiffCardModel {
+   200	                    card: DiffCardProps {
+   201	                        diffs: vec![intended.diff],
+   202	                    },
+   203	                })
+   204	            } else {
+   205	                None
+   206	            }
+   207	        }
+   208	        Some(AppliedDiffs::Diffs(diffs)) => {
+   209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+   210	            Some(DiffCardModel {
+   211	                card: DiffCardProps {
+   212	                    diffs: diffs
+   213	                        .into_iter()
+   214	                        .map(|mut diff| {
+   215	                            if Some(&diff.path) == recorded.as_ref() {
+   216	                                diff.path = intended.diff.path.clone();
+   217	                            }
+   218	                            diff
+   219	                        })
+   220	                        .collect(),
+   221	                },
+   222	            })
+   223	        }
+   224	    }
+   225	}
+   226	
+   227	/// One numbered line retained by the read primitive.
+   228	#[derive(Clone, Debug, PartialEq, Eq)]
+   229	pub struct ReadBlockLine {
+   230	    pub number: usize,
+   231	    pub text: String,
+   232	}
+   233	
+   234	/// Read-card props owned by this derivation.
+   235	#[derive(Clone, Debug, PartialEq, Eq)]
+   236	pub struct ReadCardModel {
+   237	    pub label: String,
+   238	    pub lines: Vec<ReadBlockLine>,
+   239	    pub total_lines: usize,
+   240	    pub lang: Option<String>,
+   241	}
+   242	
+   243	struct ReadMeta {
+   244	    path: String,
+   245	    offset: usize,
+   246	    lines: Vec<ReadBlockLine>,
+   247	    total_lines: usize,
+   248	    lang: Option<String>,
+   249	}
+

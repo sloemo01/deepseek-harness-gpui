@@ -1,0 +1,7 @@
+checked_at=2026-11-29T10:10:09Z
+present=true
+owner:
+lane=right-sidebar-panels-residual
+pid=93732
+acquired=2026-11-29T10:10:06.707109Z
+93732 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python

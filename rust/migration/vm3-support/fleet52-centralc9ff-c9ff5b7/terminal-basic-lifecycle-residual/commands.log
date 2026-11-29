@@ -1,0 +1,35 @@
+# Exact validation commands and invocation record (all paths absolute where practical)
+# 1. Artifact initialization and manifest inspection
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/terminal-basic-lifecycle-residual"
+ls -la "/Users/devin/dsh-fleet52-runtime"
+cat "/Users/devin/dsh-fleet52-runtime/build-manifest.json"
+# 2. Binary freshness verification before any launch
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%m birth=%SB' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+python3 - <<'PY'
+# wrote binary-verification.json and build-manifest-copy.json; compares manifest sha256/size/mtime to the exact files
+PY
+# 3. Exact immutable candidate/oracle static reads
+mkdir -p /tmp/dsh52-terminal-static
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004c/model.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/terminal-controller/src/units/u004c/client.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/terminal.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs
+cd "/Users/devin/repos/deepseek-harness-gpui" && git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/api/gateway/src/units/u001/stream_server.rs
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+# 4. Mechanical extraction/checks (script itself is in this artifact)
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/terminal-basic-lifecycle-residual/extract_static.py"
+# 5. Exact delta/stability checks
+cd "/Users/devin/repos/deepseek-harness-gpui" && git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/apps/web/src/backend.rs rust/crates/api/gateway/src/units/u001/stream_server.rs rust/crates/client/ui-sidebar-terminal
+python3 - <<'PY'
+# wrote terminal-file-stability.json and backend-terminal-block-stability.json using git show old/new and sha256 comparisons
+PY
+# 6. Serialized runtime invocation; script uses mkdir /tmp/dsh52-runtime-lock before any process launch and removes it in trap
+"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/terminal-basic-lifecycle-residual/run-runtime-validation.sh" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/terminal-basic-lifecycle-residual/logs/runner.out" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/terminal-basic-lifecycle-residual/logs/runner.err"
+
+# Runtime completion
+# lock acquired 2026-11-29T10:16:26Z; probes all exited 0; lock released 2026-11-29T10:16:46Z. Runtime JSONL compacted for artifact size after parsing into runtime-summary.json.

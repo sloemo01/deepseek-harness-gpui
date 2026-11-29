@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-11-29T10:07:10.500993Z",
+  "hero_geometry_observed": {
+    "candidate": {
+      "composer_top_border_y": 422,
+      "screenshot": "screenshots/00-hero-initial-1440x900.png",
+      "title_text_rows_y": [
+        346,
+        359
+      ],
+      "window": "1440x900",
+      "workspace_row_text_rows_y": [
+        391,
+        396
+      ]
+    },
+    "delta": "candidate hero composer top is about 19px higher than oracle in same window size; candidate workspace row is about 27px higher and lacks the adjacent Standard mode preset seen in oracle",
+    "oracle": {
+      "composer_top_border_y": 441,
+      "screenshot": "oracle/oracle-hero-composer-4b399c39.png",
+      "title_text_rows_y": [
+        362,
+        372
+      ],
+      "window": "1440x900",
+      "workspace_preset_row_text_rows_y": [
+        418,
+        424
+      ]
+    }
+  },
+  "method": "visual inspection of exact-candidate runtime screenshots plus oracle reference screenshot; static exact-source matrix is the primary proof for non-visible behavior",
+  "non_counted_runtime_absences": [
+    "permission chip absent because seeded permission.defaultPreset is null",
+    "Standard mode seat empty in controlled runtime seed; not independently counted without static proof"
+  ],
+  "visual_corroboration": [
+    {
+      "candidate_crop": "crops/candidate-model-trigger-crop.png",
+      "defect_id": "defect-model-trigger-icon-always-visible-and-uncompacted",
+      "observation": "candidate visibly renders a leading data/database glyph before Select model in both hero and narrow active composer; oracle normal trigger has model text plus chevron and no leading glyph",
+      "oracle_crop": "crops/oracle-model-trigger-crop.png"
+    },
+    {
+      "candidate_crop": "crops/candidate-workspace-row-crop.png",
+      "defect_id": "defect-hero-agent-preset-row-split",
+      "observation": "oracle shows Default workspace and Standard mode adjacent in one row; candidate controlled profile shows only the workspace chip. The structural split/no-inline-preset defect is proven statically because this seed lacks preset data.",
+      "oracle_crop": "crops/oracle-workspace-preset-row-crop.png"
+    },
+    {
+      "candidate_crop": "crops/candidate-hero-composer-crop.png",
+      "defect_id": "defect-empty-hero-dock-height",
+      "observation": "candidate hero stack is measurably higher in the same 1440x900 window; exact extra dock height mechanics are proven statically",
+      "oracle_crop": "crops/oracle-hero-composer-crop.png"
+    }
+  ]
+}

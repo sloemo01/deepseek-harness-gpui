@@ -1,0 +1,106 @@
+800: async fn perform_upload(inner: Arc<ControllerInner>, task: UploadTask) {
+801:     let attachment = task.attachment;
+802:     let id = attachment.id().to_owned();
+803:     let current = inner
+804:         .operations
+805:         .lock()
+806:         .expect("upload operations lock")
+807:         .get(&id)
+808:         .is_some_and(|current| current.same_token(&task.cancellation));
+809:     if !current || task.cancellation.aborted() {
+810:         inner.finish_upload(&id, &task.cancellation);
+811:         return;
+812:     }
+813:     let Some(provider) = inner.provider.clone() else {
+814:         inner.file_uploads.update(|uploads| {
+815:             uploads.insert(
+816:                 id.clone(),
+817:                 DraftFileUpload::Error {
+818:                     message: "conversation file upload provider unavailable".into(),
+819:                     reason: None,
+820:                 },
+821:             );
+822:         });
+823:         inner.finish_upload(&id, &task.cancellation);
+824:         return;
+825:     };
+826:     let session_id = task.session_id.clone();
+827:     let progress_id = id.clone();
+828:     let progress_uploads = inner.file_uploads.clone();
+829:     let progress: UploadProgress = Arc::new(move |loaded, total| {
+830:         let progress_id = progress_id.clone();
+831:         progress_uploads.update(|uploads| {
+832:             if uploads.contains_key(&progress_id) {
+833:                 uploads.insert(
+834:                     progress_id.clone(),
+835:                     DraftFileUpload::Uploading { loaded, total },
+836:                 );
+837:             }
+838:         });
+839:     });
+840:     let file = attachment.file().clone();
+841:     let name = (!file.name.is_empty()).then(|| file.name.clone());
+842:     let outcome = match &attachment {
+843:         ComposerAttachment::Image(_) => {
+844:             let media_type = match image_media_type(&file.media_type) {
+845:                 Ok(media_type) => media_type,
+846:                 Err(error) => {
+847:                     inner.file_uploads.update(|uploads| {
+848:                         uploads.insert(
+849:                             id.clone(),
+850:                             DraftFileUpload::Error {
+851:                                 message: error.to_string(),
+852:                                 reason: None,
+853:                             },
+854:                         );
+855:                     });
+856:                     inner.finish_upload(&id, &task.cancellation);
+857:                     return;
+858:                 }
+859:             };
+860:             provider
+861:                 .upload_image(
+862:                     &session_id,
+863:                     file,
+864:                     media_type,
+865:                     name,
+866:                     task.cancellation.clone(),
+867:                     progress,
+868:                 )
+869:                 .await
+870:         }
+871:         ComposerAttachment::File(_) => {
+872:             provider
+873:                 .upload(&session_id, file, name, task.cancellation.clone(), progress)
+874:                 .await
+875:         }
+876:     };
+877:     let still_current = inner
+878:         .operations
+879:         .lock()
+880:         .expect("upload operations lock")
+881:         .get(&id)
+882:         .is_some_and(|current| current.same_token(&task.cancellation));
+883:     if still_current && !task.cancellation.aborted() {
+884:         inner.file_uploads.update(|uploads| {
+885:             if !uploads.contains_key(&id) {
+886:                 return;
+887:             }
+888:             match outcome {
+889:                 Ok(receipt) => {
+890:                     uploads.insert(
+891:                         id.clone(),
+892:                         DraftFileUpload::Ready {
+893:                             receipt_id: receipt.receipt_id,
+894:                             file: receipt.file,
+895:                         },
+896:                     );
+897:                 }
+898:                 Err(error) => {
+899:                     let refusal = error.code == "session/attachment-invalid"
+900:                         || error.code == "subagent/attachment-invalid";
+901:                     uploads.insert(
+902:                         id.clone(),
+903:                         DraftFileUpload::Error {
+904:                             message: error.message,
+905:                             reason: refusal.then_some(error.reason).flatten(),

@@ -1,0 +1,8 @@
+date -u +%Y-%m-%dT%H:%M:%SZ
+2026-11-29T10:00:54Z
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40  /Users/devin/dsh-fleet52-runtime/dsh
+a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746  /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f ...
+/Users/devin/dsh-fleet52-runtime/dsh size=58411904 mtime=1795946385 birth=Nov 29 01:59:45 2026
+/Users/devin/dsh-fleet52-runtime/dsh-gpui size=59335840 mtime=1795946385 birth=Nov 29 01:59:45 2026

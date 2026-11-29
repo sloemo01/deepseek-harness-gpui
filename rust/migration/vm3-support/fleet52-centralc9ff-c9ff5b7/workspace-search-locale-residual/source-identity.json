@@ -1,0 +1,87 @@
+{
+  "all_behavior_files_identical_to_fleet51": true,
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "compared_to_fleet51_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 946737,
+        "lines": 23123,
+        "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 946737,
+        "lines": 23123,
+        "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31"
+      },
+      "identical": true
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 40790,
+        "lines": 1062,
+        "sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 40790,
+        "lines": 1062,
+        "sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657"
+      },
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 15476,
+        "lines": 483,
+        "sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 15476,
+        "lines": 483,
+        "sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57"
+      },
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 38384,
+        "lines": 989,
+        "sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 38384,
+        "lines": 989,
+        "sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff"
+      },
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 14581,
+        "lines": 448,
+        "sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 14581,
+        "lines": 448,
+        "sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada"
+      },
+      "identical": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+        "bytes": 40307,
+        "lines": 1027,
+        "sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4"
+      },
+      "c9ff5b7565c004d124b2c523119c712b01256938": {
+        "bytes": 40307,
+        "lines": 1027,
+        "sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4"
+      },
+      "identical": true
+    }
+  },
+  "generated_at": "2026-11-29T10:03:27.997720+00:00",
+  "note": "Exact object comparison using git show; equality means fleet51 exact-source scan conclusions for these files are mechanically revalidated, not blindly copied. Scans were also rerun on c9ff extraction."
+}

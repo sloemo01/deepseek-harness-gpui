@@ -1,0 +1,218 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "counts": {
+    "fail": 16,
+    "pass": 6
+  },
+  "defect_count": 16,
+  "generated_at": "2026-11-29T10:31:00Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": [
+    {
+      "classification": "unchanged-pass",
+      "id": "chip-base-geometry",
+      "note": "Base chip geometry matches; hover behavior is separately failed.",
+      "oracle": "HeroShell.module.css:152-176: 28px minimum height, 4px gap, 8px horizontal padding, 13/20 medium text, 360px cap, open fill",
+      "rust": "u117c/hero.rs:23-80 implements same base box/icons/open fill",
+      "status": "pass"
+    },
+    {
+      "classification": "unchanged-pass",
+      "id": "hero-row-container-geometry",
+      "note": "Container geometry matches; composition of the agent preset is separately failed.",
+      "oracle": "ConversationContent.tsx:123-147 composes chip/menu/agent preset/options in one heroWorkspaceRow; row styling remains flex, gap 2, margin-top 4, padding 0 16px 0 20px",
+      "rust": "main.rs:19734-19743 implements flex/items-center/gap 2/mt 4/pl 20/pr 16 for the chip/picker container",
+      "status": "pass"
+    },
+    {
+      "classification": "new",
+      "id": "blank-composer-workspace-trigger-posture-missing",
+      "oracle": "ConversationContent.tsx:153-168 makes the no-session hero composer inert, uses placeholder.workspace (Choose a workspace to start), and supplies onRequestWorkspace; InputBar.tsx:169,359-364,461-464 turns the capsule into a workspace trigger; locales.ts:431 owns the English copy",
+      "reproduction": "Seed workspaces but no session, open the blank New Session hero, and click the composer capsule. Oracle shows Choose a workspace to start and opens the picker. Rust shows the normal hero placeholder and the picker remains closed; a caret/focus indication appears instead.",
+      "runtime": "01z-initial-center.png shows hero placeholder rather than Choose a workspace to start; 05z-after-chip-toggle-close.png is the closed baseline; 06-after-composer-click.png still has no picker after the capsule click",
+      "rust": "main.rs:12127-12131 resets a New Session and focuses the composer editor unconditionally; main.rs:19008-19011 and :19084 always override the owner placeholder with hero/default copy instead of placeholder.workspace. In the sessionless runtime pass, the capsule click did not open the picker (05z/06). u119c input_bar.rs:866-876,938-943 contains trigger mechanics, but the integration/posture does not deliver the oracle behavior",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "unchanged-pass",
+      "id": "row-click-and-row-focused-keys",
+      "note": "Only the row-focused subset matches. Search-focused and Tab semantics fail separately.",
+      "oracle": "Menu.tsx:405-420,431-497: rows activate, arrows/home/end walk, Escape closes when focus is in the menu",
+      "rust": "ui-prelude/navigation.rs:294-313 emits activation on mouse click and handles row-focused keys; :381-392 implements picker up/down wrap, home/end, Enter/Space activation and row-focused Escape",
+      "status": "pass"
+    },
+    {
+      "classification": "unchanged-pass",
+      "id": "six-row-scroll-height",
+      "note": "Visible row count/height matches.",
+      "oracle": "WorkspacePicker.tsx:234 plus Menu.module.css:147-155 cap choices at six 34px rows",
+      "rust": "ui-prelude/navigation.rs:23-24 uses height 34 and six visible rows; :331-335 applies min(row count,6)*34",
+      "status": "pass"
+    },
+    {
+      "classification": "unchanged-pass",
+      "id": "search-copy-localized",
+      "note": "Copy strings exist. Placeholder wiring/loading defects are separate.",
+      "oracle": "WorkspacePicker.tsx:227-232 uses picker.search and picker.noResults; locale entries exist",
+      "rust": "u163a/locales.rs includes picker.search and picker.noResults; u163a/view.rs:747 renders picker.noResults",
+      "status": "pass"
+    },
+    {
+      "classification": "unchanged-pass",
+      "id": "path-suffix-disambiguation-present",
+      "note": "Suffix projection exists; suffix geometry differs and is counted in row geometry.",
+      "oracle": "WorkspacePicker.tsx:120-149 computes distinguishingPathSuffixes and renders suffixes",
+      "rust": "u163a/view.rs:671-689 computes distinguishing_path_suffixes and projects detail into rows",
+      "status": "pass"
+    },
+    {
+      "classification": "residual",
+      "id": "outside-click-and-focus-restoration",
+      "oracle": "Menu.tsx:266-290 implements focus return; :375-382 closes on pointerdown outside anchor/list; :411-420 closes on Escape and refocuses the anchor",
+      "reproduction": "Open the picker, then click neutral conversation/sidebar space. Oracle closes and returns focus to the invoking control; Rust leaves the popover open. Escape close from a row also strands focus because close_workspace_picker never restores it.",
+      "rust": "main.rs:11071-11076 merely drops the picker entity; main.rs:9728-9737 Escape closes drawer surfaces only; exact grep has no picker on_mouse_down_out handler and close_workspace_picker has no focus restoration",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "composer-trigger-toggles-closed-while-open",
+      "oracle": "ConversationContent.tsx:163-169 sets pickerOpen true for onRequestWorkspace; input-bar oracle tests pin repeated request-open behavior",
+      "reproduction": "Open the picker, click the inert composer capsule again. Oracle remains open; Rust closes the picker because the capsule and chip share toggle_workspace_picker.",
+      "rust": "u119c/input_bar.rs:939-943 emits RequestWorkspace for every capsule click, but main.rs:5243 routes it to toggle_workspace_picker; main.rs:11110-11114 closes whenever already open",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "empty-list-auto-plus-and-loading-missing",
+      "oracle": "WorkspacePicker.tsx:180-194 opens the directory flow directly when add is the only settled entry; :242 keeps a loading status while the workspace baseline is pending",
+      "reproduction": "Use a profile with zero workspaces. Oracle immediately opens the directory picker instead of a one-row menu; while the list is loading it shows Loading workspaces. Rust shows a popover containing only Add workspace and never shows the loading state.",
+      "rust": "main.rs:11115-11117 always constructs WorkspacePicker with add_available=true/add_only=false; workspace_choice_projection at main.rs:11078-11107 unwraps missing snapshots to an empty list without phase; u163a/view.rs has no picker.loading rendering. ui-core derive_workspace_picker (states.rs:90-107) is unreferenced outside tests",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "add-flow-busy-and-error-contract-missing",
+      "oracle": "WorkspacePicker.tsx:91-113 disables menu actions while flow/adoption is busy; :162-171 and :244-259 surface failures in a modal with Cancel and Choose again",
+      "reproduction": "Start Add workspace, reopen the picker before adoption settles, or make adoption fail. Oracle disables rows/actions and offers a persistent error dialog with retry; Rust permits/ignores racing gestures incorrectly and shows only transient text.",
+      "rust": "u163a/view.rs:607-610 defines set_add_busy but exact grep shows no caller; footer click at :659 emits even when busy; main.rs:11140-11179 keeps busy internal and reports failure through show_workspace_message; main.rs:11334-11346 makes that a four-second notice. workspace_folder_error at u163a/view.rs:765 is unused",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "search-placeholder-and-initial-focus-wrong",
+      "oracle": "WorkspacePicker.tsx:227-233 supplies picker.search as the controlled search label; Menu.tsx:353-359 autofocuses it on mouse/keyboard open except touch",
+      "reproduction": "Open a picker with two or more workspaces using the mouse. Oracle focuses a search field labeled Search workspaces; Rust focuses the selected/first row and the search box has no visible placeholder.",
+      "rust": "u163a/view.rs:566-570 constructs ComposerInput::new(Draft::new(\"\"), \"\", cx), so the placeholder is empty; :604 instead calls focus_current on a row",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "search-keyboard-contract-missing",
+      "oracle": "Menu.tsx:405-410 makes Enter in search activate the first available row; :411-420 closes on Escape; :431-472 implements Tab settle/Shift+Tab close; :482-497 implements Arrow/Home/End walking from search",
+      "reproduction": "Type a filter in the search field, then press ArrowDown or Enter. Oracle moves into/selects the filtered rows; Rust edits/moves in the input or swallows Enter. Escape in search does not close; Tab never settles a row.",
+      "rust": "u163a/view.rs:568 sets Enter arbitration, and composer_view.rs:87-117 consumes Enter, but the picker subscription at u163a/view.rs:583-588 handles only DraftChanged. navigation.rs:309-313 processes arrows/Enter/Escape only when a row focus handle is focused. No picker Tab handling exists",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "query-not-reset-when-search-hides",
+      "oracle": "WorkspacePicker.tsx:84-86 clears the query when the menu closes or showSearch becomes false",
+      "reproduction": "With two workspaces, filter to a query matching only one; remove the other workspace while the picker is live. Oracle reveals the surviving row without search. Rust either retains an invisible filter or, in the GPUI integration, never applies the choice removal at all.",
+      "rust": "u163a/view.rs:612-615 replaces choices without clearing query; :718 hides the search field when choices.len() <= 1",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "new",
+      "id": "open-picker-not-live-to-workspace-changes",
+      "oracle": "WorkspacePicker.tsx:82-133 derives rows from the live useWorkspaces hook on every render; Menu rows update while open",
+      "reproduction": "Open the picker, then add/remove/rename a workspace from another surface or allow a pending workspace list to settle. Oracle updates the open rows; Rust keeps the construction-time list until the picker is closed and reopened.",
+      "rust": "main.rs:11115-11117 snapshots choices only when constructing the picker. replace_choices at u163a/view.rs:612-615 has no caller in the exact tree, so additions/removals/rename/selection changes are not projected into an already-open picker",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "default-workspace-title-not-localized",
+      "oracle": "WorkspacePicker.tsx:119-125 and ConversationContent.tsx:112-121 pass titles through workspaceDisplayTitle; the reserved default-workspace maps to localized Default workspace",
+      "reproduction": "Initialize the automatic default workspace in English. Oracle chip/row read Default workspace; Rust reads default-workspace.",
+      "rust": "main.rs:11093-11104 copies workspace.title raw into picker choices and main.rs:19665-19671 uses that raw title as the chip label. workspace_display_title exists in ui-core states.rs:18-26 and u117c/session.rs:421 but is not referenced by main.rs",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "fuzzy-search-semantics-diverge",
+      "oracle": "WorkspacePicker.tsx:130-132 indexes title as fuzzy and path as substring; util/text-search preserves case for camel humps and scores subsequences only from word starts",
+      "reproduction": "Name a workspace fooBar and search br or wsp for Workspace. Oracle matches the camel-hump subsequence; Rust does not because it lowercases away the hump before word-start analysis. With rows compactRelease and compactBar, query cpr ranks compactRelease first in the oracle but compactBar first in Rust. Opaque workspace-id fragments also match in Rust though not in the oracle.",
+      "rust": "u163a/view.rs:692-705 additionally indexes the opaque workspace id as a substring key. ui-core text_search.rs:169-172 prepares (stripped,folded), but :205-210 discards the stripped key and passes name_folded into subsequence_score, so word_start cannot see lower-to-upper camel humps; probe found 8 membership and 8 ordering mismatches",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "popover-placement-width-not-anchored-or-clamped",
+      "oracle": "Menu.module.css:29-36,43-127 uses portal/fixed CSS anchoring: below anchor +4px when possible, 12px viewport margins, above/wide fallback positions, minimum width 144px (216px with search at :181-183), maximum 360px",
+      "reproduction": "Open near a small viewport edge/bottom or with short workspace names. Oracle remains anchored above all content within the window and width-bounded; Rust uses fixed local offsets and unclamped sizing. In the 1250x800 runtime window the composer card occludes the upper/search portion of the open popover (03z-picker-open.png).",
+      "rust": "main.rs:19744-19747 positions the picker with absolute top(30) left(20) inside the hero row; main.rs:19749-19764 then renders the composer as a later sibling, so the inline popover is painted under it. panel.rs:54-90 uses w_full but has no min/max width, viewport clamping, anchor fallback, or bottom-edge flipping",
+      "severity": "high",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "search-footer-no-results-geometry-mismatch",
+      "oracle": "SearchField.module.css:1-35 is a bottom-hairline field of row height +3.5px with a 14px icon and 6px gap. Menu.module.css:147-167 defines scroll viewport/footer spacing/hairline; :189-198 makes no-match status one 34px row",
+      "reproduction": "Open a picker with several workspaces and compare the header/footer pixel structure; type a no-match query. The dimensions and visual structure diverge.",
+      "rust": "u163a/view.rs:719-738 renders a 32px rounded bordered inset box with a 16px icon; :739-748 renders no results as a centered 72px block; :636-668 renders footer height 36, -4px horizontal margins, 12px horizontal padding, and 8px gap; panel.rs:83-89 adds a border without oracle spacing geometry",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "choice-row-icon-check-suffix-geometry-mismatch",
+      "oracle": "Menu.module.css:204-234 defines row padding/gap/radius/typography; :284-298 makes leading icons and checks 14x14. WorkspacePicker.module.css:23-41 makes the title yield first and the suffix flex-none with max-width 75%. Unselected rows reserve no trailing check column",
+      "reproduction": "Compare long/duplicate titles. Rust allocates wider leading/trailing columns and truncates suffixes earlier than oracle rows.",
+      "rust": "ui-prelude/navigation.rs:26-27 defines 16x20 slots. :500-521 renders the folder in such a slot, always renders a trailing 16x20 slot even when unselected, places a 14px check inside it, and caps suffix width at 50%. Root row padding/gap/radius at :417-442 is otherwise close",
+      "severity": "medium",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "workspace-chip-hover-fill-missing",
+      "oracle": "HeroShell.module.css:148-176 applies interactive hover fill on hover and open",
+      "reproduction": "Hover Choose workspace without pressing. Oracle shows hover fill; Rust remains transparent.",
+      "rust": "u117c/hero.rs:54-56 applies that fill only when menu_open and supplies no .hover style",
+      "severity": "low",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "id": "agent-preset-outside-hero-workspace-row",
+      "oracle": "ConversationContent.tsx:123-147 places chip, workspace picker slot, agent preset, and options together in .heroWorkspaceRow",
+      "reproduction": "Open a blank hero with agent presets available. Oracle places Standard mode horizontally beside the workspace chip in the 2px row; Rust centers it in a separate vertical row.",
+      "rust": "main.rs:19734-19749 closes the workspace row after picker placement and appends self.agent_preset_seat.clone() as the next child of the outer vertical stack at :19750. u117c/hero.rs:162-195 has render_hero_workspace_row but main.rs does not reference it",
+      "severity": "medium",
+      "status": "fail"
+    }
+  ],
+  "runtime_evidence": {
+    "analysis": "runtime-analysis.json",
+    "direct_confirmations": [
+      "outside-click-does-not-close",
+      "escape-does-not-close",
+      "workspace-chip-hover-fill-missing",
+      "popover-occluded-by-composer",
+      "search Enter/Escape no visible effect",
+      "blank composer capsule does not open picker"
+    ],
+    "status": "completed-interactions-pass3-sessionless"
+  },
+  "verification": "Exact candidate files were extracted with git show at c9ff5b7565c004d124b2c523119c712b01256938, never the mutable parent checkout. u163a/view.rs is byte-for-byte unchanged from fleet45 except removal of the replace_choices equality guard (u163a-view-fleet45-to-c9ff.diff); GPUI integration still bypasses the new ui-core picker/default-title helpers. Each fleet45 defect was revalidated line-by-line against oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; one additional live-update defect was separated from the query-reset row."
+}

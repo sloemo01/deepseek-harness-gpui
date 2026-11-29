@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/stop-click-cancel-residual",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 2,
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "Exact c9ff5b75 validation fails: live streamed NVIDIA output appeared in an unfinished turn, but the composer stayed a pale send control instead of Stop and clicking it caused no cancellation or UI reset. Queue admission was proven in the exact-candidate negative control and backend keep-inbox cancellation matches the oracle statically, but live queue preservation/UI reset are blocked-cascade by SCC-2. SCC-1 failure-surface mismatch remains residual."
+}

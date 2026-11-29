@@ -1,0 +1,27 @@
+== GPUI clipboard/paste attachment symbols
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:349:    self, AnyElement, App, Application, ClipboardItem, Context, CursorStyle, Div, ElementId,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:374:    ClipboardWriteReceiver, ClipboardWriteSender, NativeAgentPresetsRemote, NativeClipboardWriter,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:4637:    remote_connection_clipboard_sender: ClipboardWriteSender,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:4638:    remote_connection_clipboard_receiver: ClipboardWriteReceiver,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:5989:        let (remote_connection_clipboard_sender, remote_connection_clipboard_receiver) =
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6266:            remote_connection_clipboard_sender,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6267:            remote_connection_clipboard_receiver,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:6641:                    this.drain_remote_connection_clipboard(cx);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:8451:                cx.write_to_clipboard(ClipboardItem::new_string(copied_url.clone()));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:8453:                    ui.clipboard_result(&attempt, &copied_url, true, cx);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:10600:                cx.write_to_clipboard(ClipboardItem::new_string(text));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:11984:                cx.write_to_clipboard(ClipboardItem::new_string(session_id));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14177:                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14215:        let paste =
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14217:        if paste {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14218:            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16957:                                        cx.write_to_clipboard(ClipboardItem::new_string(
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17110:    fn drain_remote_connection_clipboard(&mut self, cx: &mut Context<Self>) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17111:        while let Ok((text, done)) = self.remote_connection_clipboard_receiver.try_recv() {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17112:            cx.write_to_clipboard(ClipboardItem::new_string(text));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17118:        self.drain_remote_connection_clipboard(cx);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17186:        let clipboard = NativeClipboardWriter::new(self.remote_connection_clipboard_sender.clone());
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17189:        let composition = RemoteConnectionComposition::new(remotes, clipboard, true);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:17381:        self.drain_remote_connection_clipboard(cx);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20114:                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20348:                        cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));

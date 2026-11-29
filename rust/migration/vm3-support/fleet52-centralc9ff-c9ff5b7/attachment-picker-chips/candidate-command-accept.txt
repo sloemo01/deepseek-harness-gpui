@@ -1,0 +1,97 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12380-12475
+12380	                self.command_menu_dismissed = Some((hit.span.start, hit.query));
+12381	                self.command_menu_highlight = 0;
+12382	                cx.notify();
+12383	            }
+12384	            _ => {}
+12385	        }
+12386	    }
+12387	
+12388	    fn pick_command_candidate(
+12389	        &mut self,
+12390	        command: NativeCommandDescriptor,
+12391	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12392	        cx: &mut Context<Self>,
+12393	    ) {
+12394	        if command.input.is_some() {
+12395	            let shown = if matches!(
+12396	                command.name.as_str(),
+12397	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12398	            ) {
+12399	                cx.t("command", &format!("token.{}", command.name))
+12400	                    .to_string()
+12401	            } else {
+12402	                command.name.clone()
+12403	            };
+12404	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12405	        } else {
+12406	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12407	            self.execute_command_line(format!("/{}", command.name), false, cx);
+12408	        }
+12409	    }
+12410	
+12411	    fn ensure_reference_menu(
+12412	        &mut self,
+12413	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12414	        cx: &mut Context<Self>,
+12415	    ) {
+12416	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+12417	            if self.reference_menu.borrow().is_some() {
+12418	                self.reference_menu.replace(None);
+12419	                self.reference_menu_highlight = 0;
+12420	            }
+12421	            return;
+12422	        }
+12423	        if self
+12424	            .reference_menu_dismissed
+12425	            .as_ref()
+12426	            .is_some_and(|(start, query)| *start == hit.span.start && hit.query.starts_with(query))
+12427	        {
+12428	            self.reference_menu.replace(None);
+12429	            return;
+12430	        }
+12431	        if self
+12432	            .reference_menu
+12433	            .borrow()
+12434	            .as_ref()
+12435	            .is_some_and(|menu| menu.hit == *hit)
+12436	        {
+12437	            return;
+12438	        }
+12439	        let (client, session_id) = {
+12440	            let runtime = self.runtime.read(cx);
+12441	            match (&runtime.session_client, &runtime.active_session_id) {
+12442	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12443	                _ => {
+12444	                    self.reference_menu.replace(None);
+12445	                    return;
+12446	                }
+12447	            }
+12448	        };
+12449	        self.reference_menu_generation += 1;
+12450	        let generation = self.reference_menu_generation;
+12451	        self.reference_menu_highlight = 0;
+12452	        let drilled = self
+12453	            .reference_menu_drilled
+12454	            .as_ref()
+12455	            .is_some_and(|(start, mention)| {
+12456	                *start == hit.span.start
+12457	                    && mention
+12458	                        .strip_prefix("@\"")
+12459	                        .or_else(|| mention.strip_prefix('@'))
+12460	                        .unwrap_or(mention)
+12461	                        == hit.query
+12462	            });
+12463	        self.reference_menu.replace(Some(NativeReferenceMenu {
+12464	            hit: hit.clone(),
+12465	            generation,
+12466	            loading: true,
+12467	            drilled,
+12468	            rows: Vec::new(),
+12469	        }));
+12470	        let locale = cx.global::<Catalog>().locale();
+12471	        let session_key = session_id.as_str().to_owned();
+12472	        let summaries = self
+12473	            .runtime
+12474	            .read(cx)
+12475	            .sessions

@@ -1,0 +1,42 @@
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:70-90 ---
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    76	    /// not enough to accept files.
+    77	    pub file_intake_available: bool,
+    78	    pub uploads_pending: bool,
+    79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    80	    pub uploads_held_text: SharedString,
+    81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    82	    pub toast: Option<(SharedString, u64)>,
+    83	    pub owner_placeholder: Option<SharedString>,
+    84	    pub session_present: bool,
+    85	    pub column_width: f32,
+    86	    pub user_width: Option<f32>,
+    87	    pub activity_expanded: bool,
+    88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+--- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787-805 ---
+   787	        if let Some((text, seq)) = &facts.toast {
+   788	            root = root.child(
+   789	                div()
+   790	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   791	                    .mb(px(6.0))
+   792	                    .flex()
+   793	                    .items_center()
+   794	                    .gap(px(6.0))
+   795	                    .px(px(10.0))
+   796	                    .py(px(5.0))
+   797	                    .rounded(px(radius::MD))
+   798	                    .bg(palette.alias_state_error_secondary)
+   799	                    .text_size(px(12.0))
+   800	                    .line_height(px(18.0))
+   801	                    .text_color(palette.alias_state_error_primary)
+   802	                    .child(icon("warning-outline").size(14.0))
+   803	                    .child(text.clone()),
+   804	            );
+   805	        }

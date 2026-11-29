@@ -1,0 +1,28 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T10:02:58.401914Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "launch_utc": "2026-11-29T10:02:58.402137Z", "pid": 45717, "utc": "2026-11-29T10:02:58.404539Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:02:59.314097Z"}
+{"action": "set_window", "geometry": [40, 40, 1440, 900], "label": "oracle-size", "requested": [40, 40, 1440, 900], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:03:01.672421Z"}
+{"action": "screenshot", "bytes": 172281, "file": "screenshots/00-hero-initial-1440x900.png", "region": "40,40,1440,900", "sha256": "202da0edc5a1fd1737d7f789dc8df28736d254863e8cccb182bb821f591623c2", "taken_utc": "2026-11-29T10:03:02.363736Z", "utc": "2026-11-29T10:03:02.363864Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "click", "label": "hero-composer-text-surface-first", "rx": 0.5, "ry": 0.505, "utc": "2026-11-29T10:03:02.623935Z", "x": 760, "y": 494}
+{"action": "click", "label": "hero-composer-text-surface-second", "rx": 0.5, "ry": 0.505, "utc": "2026-11-29T10:03:03.174371Z", "x": 760, "y": 494}
+{"action": "set_clipboard", "chars": 12, "label": "create-session-draft", "utc": "2026-11-29T10:03:04.130637Z"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T10:03:04.130792Z"}
+{"action": "screenshot", "bytes": 168936, "file": "screenshots/00a-hero-draft-before-submit.png", "region": "40,40,1440,900", "sha256": "e5ffbeee00f1f2154dab987cf41c0e9ce6b65c9719d93d191461f2bb334996ca", "taken_utc": "2026-11-29T10:03:05.687523Z", "utc": "2026-11-29T10:03:05.687696Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T10:03:05.687883Z"}
+{"action": "screenshot", "bytes": 165862, "file": "screenshots/01-active-docked-composer.png", "region": "40,40,1440,900", "sha256": "9d8e12a956fda0fba29f8d1abc1323140d576e25f6f8853ab21c7ec28292f618", "taken_utc": "2026-11-29T10:03:09.277465Z", "utc": "2026-11-29T10:03:09.277597Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "click", "label": "active-composer-text-surface-first", "rx": 0.5, "ry": 0.89, "utc": "2026-11-29T10:03:09.474863Z", "x": 760, "y": 841}
+{"action": "click", "label": "active-composer-text-surface-second", "rx": 0.5, "ry": 0.89, "utc": "2026-11-29T10:03:10.472957Z", "x": 760, "y": 841}
+{"action": "set_clipboard", "chars": 6, "label": "claim-hint-draft", "utc": "2026-11-29T10:03:11.423442Z"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T10:03:11.423598Z"}
+{"action": "screenshot", "bytes": 167067, "file": "screenshots/02-active-claim-hint.png", "region": "40,40,1440,900", "sha256": "44f4e3c0fdfcc5ad80e91e0e745dbf672d7c0c53b380a6b942b4c5394fd5fe48", "taken_utc": "2026-11-29T10:03:12.828269Z", "utc": "2026-11-29T10:03:12.828560Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "key", "code": 0, "mods": ["command down"], "utc": "2026-11-29T10:03:12.828926Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T10:03:12.939683Z"}
+{"action": "set_window", "geometry": [120, 80, 640, 820], "label": "narrow-row", "requested": [120, 80, 640, 820], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:03:13.312515Z"}
+{"action": "screenshot", "bytes": 36140, "file": "screenshots/03-active-narrow-composer.png", "region": "120,80,640,820", "sha256": "5001aeada11a2804f720a7c6030ebae548a152282dd2ff0d4264d81b3cca9283", "taken_utc": "2026-11-29T10:03:14.596316Z", "utc": "2026-11-29T10:03:14.596426Z", "window_geometry": [120, 80, 640, 820]}
+{"action": "set_window", "geometry": [40, 40, 1440, 900], "label": "restore-oracle-size", "requested": [40, 40, 1440, 900], "returncode": 0, "stderr": "", "utc": "2026-11-29T10:03:14.835822Z"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T10:03:14.835973Z"}
+{"action": "screenshot", "bytes": 105387, "file": "screenshots/04-new-hero-after-session.png", "region": "40,40,1440,900", "sha256": "b1cc0fbe71c03109b03df7d26fc81dde1bb8d8c14866906dd345a215dd068659", "taken_utc": "2026-11-29T10:03:17.034712Z", "utc": "2026-11-29T10:03:17.034856Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:03:18.059105Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T10:03:22.202473Z"}
+{"action": "runtime_error", "error": "[Errno 2] No such file or directory: '/private/tmp/dsh52-composer-icons-geometry-runtime/workspace'", "utc": "2026-11-29T10:03:22.203731Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:03:22.221975Z"}

@@ -1,0 +1,106 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "status": "fail",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary": {
+    "path": "/tmp/dshcentralrel-target/release/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_validation_head": null,
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "manifest_dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_size": 58411904,
+    "actual_mtime_epoch": 1795946345.9296405,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T10:16:09.877505Z",
+  "ready_at": "2026-11-29T10:16:24.317082Z",
+  "measurement_finished_at": "2026-11-29T10:16:24.450303Z",
+  "runtime": {
+    "session_create_status": 200,
+    "commands_execute_statuses": {
+      "compact-bare": 404,
+      "export-bare": 404,
+      "export-args": 404,
+      "feedback-empty": 404,
+      "feedback-text": 404,
+      "unmatched": 404
+    },
+    "feedback_event_kinds": [],
+    "export_desktop_cookie": {
+      "head_status": 401,
+      "get_status": 401
+    },
+    "export_browser_auth_cookie": {
+      "token_present_in_child_stdout": true,
+      "signin": {
+        "http_status": 303,
+        "http_reason": "See Other",
+        "set_cookie_count": 1,
+        "minted_auth_cookie": true,
+        "location": "./",
+        "body_length": 0
+      },
+      "head": {
+        "method": "HEAD",
+        "path": "/api/session.export?sessionId=session-9057205f-1682-4bad-8679-5eed7fcaa847&includeDescendants=true",
+        "started_at": "2026-11-29T10:16:24.331730Z",
+        "finished_at": "2026-11-29T10:16:24.338601Z",
+        "http_status": 500,
+        "http_reason": "Internal Server Error",
+        "body_length": 0,
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_prefix_hex": ""
+      },
+      "get": {
+        "method": "GET",
+        "path": "/api/session.export?sessionId=session-9057205f-1682-4bad-8679-5eed7fcaa847&includeDescendants=true",
+        "started_at": "2026-11-29T10:16:24.338645Z",
+        "finished_at": "2026-11-29T10:16:24.339988Z",
+        "http_status": 500,
+        "http_reason": "Internal Server Error",
+        "body_length": 48,
+        "body_sha256": "bbe31a2e80c6ca74379a17722c27b03d89573e336171770d5d8485e85d7008e7",
+        "body_prefix_hex": "73657373696f6e206c6f67206578706f",
+        "body_omitted": true
+      },
+      "get_body_length": 48,
+      "get_body_prefix_text": "session log export failed to read the stored log",
+      "zip_magic": false,
+      "zip_valid": false,
+      "zip_entries": [],
+      "zip_error": null
+    },
+    "shutdown_returncode": 0
+  },
+  "overlap_classification": {
+    "fixed": [],
+    "stale": [],
+    "new": [],
+    "residual": [
+      "CEF52-01",
+      "CEF52-02",
+      "CEF52-03",
+      "CEF52-04",
+      "CEF52-05",
+      "CEF52-06",
+      "CEF52-07",
+      "CEF52-08"
+    ]
+  },
+  "summary": "All six commands/execute probes returned HTTP 404; compact/export/feedback/unmatched execution is unavailable. No command or feedback events were appended. Private desktop-cookie export returned 401; browser-auth export reached the handler but returned HTTP 500 (`session log export failed to read the stored log`) and no ZIP. Static exact-candidate comparison additionally confirms hollow compact/feedback invocation projections, GPUI unmatched-admission dropping, no export command download hook, fixed JSON-overwrite menu behavior, and full response buffering rather than oracle bounded archive streaming.",
+  "key_files": {
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "runtime_summary": "runtime-summary.json",
+    "runtime_interpretation": "runtime-interpretation.json",
+    "commands": "commands.log",
+    "evidence": "evidence.md"
+  },
+  "generated_at": "2026-11-29T10:20:12.127907Z"
+}

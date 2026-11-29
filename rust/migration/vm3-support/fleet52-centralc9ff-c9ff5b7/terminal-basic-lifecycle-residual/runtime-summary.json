@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-11-29T10:17:19.802752Z",
+  "runtime_status": "completed",
+  "probe_exits": {
+    "basic": 0,
+    "attach_abort": 0,
+    "lifecycle_main": 0,
+    "postrestart": 0
+  },
+  "timeline": {
+    "probe-attach-abort-finished": "2026-11-29T10:16:36Z",
+    "host2-ready": "2026-11-29T10:16:44Z",
+    "lock-released": "2026-11-29T10:16:46Z",
+    "lock-acquired": "2026-11-29T10:16:26Z",
+    "probe-basic-finished": "2026-11-29T10:16:31Z",
+    "probe-postrestart-finished": "2026-11-29T10:16:44Z",
+    "host1-launch-requested": "2026-11-29T10:16:26Z",
+    "probe-lifecycle-main-finished": "2026-11-29T10:16:42Z",
+    "runtime-script-started": "2026-11-29T10:03:33Z",
+    "host2-launch-requested": "2026-11-29T10:16:42Z",
+    "host1-ready": "2026-11-29T10:16:27Z"
+  },
+  "terminal_e2e": {
+    "shell_names": [
+      "bash",
+      "zsh"
+    ],
+    "shell_paths": [
+      "/opt/homebrew/bin/bash",
+      "/bin/zsh"
+    ],
+    "created_id": "lane-e2e-terminal",
+    "created_shell_name": "zsh",
+    "idempotent_equal": true,
+    "snapshot_writable": true,
+    "input_ack_sequence": 1,
+    "output_marker_seen": true,
+    "output_marker_sequence": 7,
+    "resize_ack_sequence": 2,
+    "gap_error_frame_count": 1,
+    "list_after_close_count": 0
+  },
+  "attach_abort": {
+    "state_broadcast": false,
+    "frame_count": 0
+  },
+  "lifecycle": {
+    "ordering_created": [
+      "order-a",
+      "order-b",
+      "order-c"
+    ],
+    "ordering_listed": [
+      "order-a",
+      "order-b",
+      "order-c"
+    ],
+    "ordering_matches": true,
+    "ids_after_explicit_close": [
+      "order-a",
+      "order-c"
+    ],
+    "exited_close_remaining_ids": [
+      "order-a",
+      "order-c"
+    ],
+    "race_iterations": 16,
+    "race_leak_count": 0,
+    "race_close_finished_before_create_count": 4,
+    "host_alive_after_sigterm_wait": false,
+    "direct_child_survivor_count": 0,
+    "postrestart_count": 0
+  }
+}

@@ -1,0 +1,67 @@
+[
+  {
+    "check": "runtime binary manifest exactness and sha256/mtime freshness",
+    "evidence": "binary-verification.json; manifest candidate exactly c9ff5b7565c004d124b2c523119c712b01256938; dsh/dsh-gpui sha256 and size matched; built_at 2026-11-29T09:59:45.796335+00:00; verified_at 2026-11-29T10:13:45.870543Z",
+    "result": "pass"
+  },
+  {
+    "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+    "evidence": "input_bar.rs:175-190 vs InputBar.tsx:376-382; input_bar.rs:635-642 emits Stop; input_bar.rs:1114-1155 renders stop-fill/click; static/candidate-inputbar-component.txt and static/oracle-excerpts.txt",
+    "result": "pass-static"
+  },
+  {
+    "check": "Rust primary click has a Stop event path to session.cancel",
+    "evidence": "main.rs:5233 routes InputBarEvent::Stop; main.rs:13691-13705 awaits session.cancel",
+    "result": "pass-static"
+  },
+  {
+    "check": "Cancel operation preserves queued inbox work",
+    "evidence": "commands.rs:837-860; live.rs:268-271; core agent live.rs:995-1023 keeps inbox when keep_inbox=true, mechanically matching commands.ts:523-541",
+    "result": "pass-static"
+  },
+  {
+    "check": "Queued prompt admission while first turn is active",
+    "evidence": "nim-run1-nonstreaming: turn/start seq1 at 2026-11-29T10:09:54.979Z; STOPTEST QUEUED inserted at seq7 10:09:55.903Z before any turn/end. The later mock-configured queue attempt did not type/admit the second prompt within its 0.5s harness wait and is not counted as a product defect because the exact-candidate first run succeeded.",
+    "result": "pass-runtime-limited"
+  },
+  {
+    "check": "Visible live streaming established before Stop click",
+    "evidence": "nq-02-streaming-before-stop.png at 2026-11-29T10:13:31.501689Z visibly contains streamed numerals 18-40; turn/start seq1 was 10:13:27.618Z and no turn/end existed; request/header seq6 is nvidia-nim/nvidia/nemotron-3.5-bolt-e4b",
+    "result": "pass-runtime"
+  },
+  {
+    "check": "Active streaming ordinary session presents Stop primary control",
+    "defect": "SCC-2",
+    "evidence": "nq-02 shows the composer primary as a pale upward send arrow, not stop-fill; saturated-blue circular detector found zero components at 10:13:31.931595Z",
+    "result": "fail"
+  },
+  {
+    "check": "Live streaming Stop click cancellation",
+    "defect": "SCC-2",
+    "evidence": "primary-control click at screen (1258,960) at 2026-11-29T10:13:31.931731Z; through final collection at 10:13:42.459420Z there was no turn/end, no interrupted assistant event, no cancellation evidence, and post-click screenshots were byte-identical",
+    "result": "fail"
+  },
+  {
+    "check": "Live queue preservation after Stop",
+    "defect": "SCC-2",
+    "evidence": "The first exact-candidate queue run proved a queued inbox item existed during unfinished turn1, but Stop could not be invoked, so no cancellation/queue-consumption path was reachable; backend keep-inbox path remains pass-static",
+    "result": "blocked-cascade"
+  },
+  {
+    "check": "Live UI reset after cancellation",
+    "defect": "SCC-2",
+    "evidence": "Cancellation never occurred; nq-03 through nq-06 remained byte-identical to nq-02 with the same pale send control",
+    "result": "blocked-cascade"
+  },
+  {
+    "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+    "defect": "SCC-1",
+    "evidence": "session.rs:625-631 records prompt_error, but main.rs:13697-13700 writes failure to runtime.error; main.rs:19082-19083 hardcodes notice/toast None; main.rs:19956-19960 renders runtime.error as transcript Row::Error; exact grep finds no rust/apps prompt_error consumer",
+    "result": "fail"
+  },
+  {
+    "check": "runtime serialization and cleanup",
+    "evidence": "Valid noqueue/queue runs acquired /tmp/dsh52-runtime-lock, wrote owner/pid, killed their process trees, released the lock, and removed /tmp/dsh52-stop-click-cancel-*; an earlier lock-owner race invalidated one noqueue attempt and is documented in runtime-interference.md",
+    "result": "pass-with-interference-note"
+  }
+]

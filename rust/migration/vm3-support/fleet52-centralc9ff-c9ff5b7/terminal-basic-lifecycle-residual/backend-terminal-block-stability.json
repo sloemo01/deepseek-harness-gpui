@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-11-29T10:09:54.929866Z",
+  "path": "rust/apps/web/src/backend.rs",
+  "blocks": {
+    "terminal_attach_stream": {
+      "byte_identical": true,
+      "fleet51_sha256": "7b736195ecffac078cb5dd26f6bf6f6302e86c9be6da61f953cf1d49c6606929",
+      "candidate_sha256": "7b736195ecffac078cb5dd26f6bf6f6302e86c9be6da61f953cf1d49c6606929",
+      "candidate_lines": 59
+    },
+    "terminal_registrations": {
+      "byte_identical": true,
+      "fleet51_sha256": "bf38cbaa5cf84f967f61bf2de20bb4b9b9dfcb37b9cfe3e1b4d988ee1688e0c5",
+      "candidate_sha256": "bf38cbaa5cf84f967f61bf2de20bb4b9b9dfcb37b9cfe3e1b4d988ee1688e0c5",
+      "candidate_lines": 150
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "token_present_in_child_stdout": true,
+  "signin": {
+    "http_status": 303,
+    "http_reason": "See Other",
+    "set_cookie_count": 1,
+    "minted_auth_cookie": true,
+    "location": "./",
+    "body_length": 0
+  },
+  "head": {
+    "method": "HEAD",
+    "path": "/api/session.export?sessionId=session-9057205f-1682-4bad-8679-5eed7fcaa847&includeDescendants=true",
+    "started_at": "2026-11-29T10:16:24.331730Z",
+    "finished_at": "2026-11-29T10:16:24.338601Z",
+    "http_status": 500,
+    "http_reason": "Internal Server Error",
+    "body_length": 0,
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "body_prefix_hex": ""
+  },
+  "get": {
+    "method": "GET",
+    "path": "/api/session.export?sessionId=session-9057205f-1682-4bad-8679-5eed7fcaa847&includeDescendants=true",
+    "started_at": "2026-11-29T10:16:24.338645Z",
+    "finished_at": "2026-11-29T10:16:24.339988Z",
+    "http_status": 500,
+    "http_reason": "Internal Server Error",
+    "body_length": 48,
+    "body_sha256": "bbe31a2e80c6ca74379a17722c27b03d89573e336171770d5d8485e85d7008e7",
+    "body_prefix_hex": "73657373696f6e206c6f67206578706f",
+    "body_omitted": true
+  },
+  "get_body_length": 48,
+  "get_body_prefix_text": "session log export failed to read the stored log",
+  "zip_magic": false,
+  "zip_valid": false,
+  "zip_entries": [],
+  "zip_error": null
+}

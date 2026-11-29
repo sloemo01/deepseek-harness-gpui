@@ -1,0 +1,53 @@
+# Exact command narrative — lane commands-goal-plan-permission-residual, fleet52 candidate c9ff5b7565c004d124b2c523119c712b01256938
+# Product source was never edited; the parent checkout was never switched.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-goal-plan-permission-residual/{logs,src}
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+stat -f 'path=%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %ci %s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path> | nl -ba | sed -n '<excerpt ranges>'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/execute\|permissionPresets/set' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates/api rust/crates/interaction rust/crates/goal rust/crates/plan
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs | grep -n '"execute"\|register_unary(&mut dispatcher, "commands"'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'command_runtime' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/web/src rust/crates/boot/app-boot/src/units/u093a/factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'execute_goal_command' c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates
+
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/commands/src/index.ts | sed -n '310,431p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/goal/command-goal/src/index.ts | sed -n '35,45p;126,188p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/goal/goal/src/index.ts | sed -n '180,186p;256,270p;608,625p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/goal/goal-round-driver/src/index.ts | sed -n '371,385p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/interaction/permission-presets/src/index.ts | sed -n '260,355p;474,490p'
+
+node -e 'console.log(JSON.stringify({js_feff_trim_length:"\ufeff".trim().length,oracle_edit_regex:/^edit(?=\s)/iu.test("edit\ufeffobjective"),permission_input_after_trim:"\ufeff".trim()}))'
+# Temporary rustc witness, deleted immediately: char::is_whitespace('\u{feff}') and trim length.
+
+# Runtime serialization and exact-binary probe (scripts preserved verbatim in logs/):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/commands-goal-plan-permission-residual/logs/acquire_and_run.sh
+# Inside the serialized script:
+mkdir /tmp/dsh52-runtime-lock   # atomic acquisition only when absent; owner/pid written
+python3 logs/desktop_probe.py   # launches /Users/devin/dsh-fleet52-runtime/dsh desktop-host /tmp/dsh52-gpp-runtime-install /tmp/dsh52-gpp-home/profiles/desktop
+# (/tmp/dsh52-gpp-runtime-install is a fresh minimal install anchor with only package.json; this is recorded as an environmental caveat.
+#  Missing legacy-plugin warnings do not explain the failures: exact candidate source proves the execute route is absent and the catalog registry is disconnected.)
+python3 logs/analyze_probe.py
+# Probe API sequence:
+POST /api/session/create          args={"request":{"cwd":"/tmp/dsh52-gpp-runtime-workspace"}}
+POST /api/commands/list           args={"agentId":sid}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal runtime probe","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal pause","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal resume","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal edit\uFEFFobjective","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/goal clear","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/plan","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/plan off","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission read-only","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission \uFEFF","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/permission not-a-preset","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"/definitely-not-a-command","submittedAttachments":[]}
+POST /api/commands/execute        args={"agentId":sid,"line":"not a slash command","submittedAttachments":[]}
+POST /api/permissionPresets/catalog args={}
+POST /api/permissionPresets/set   args={"request":{"sessionId":sid,"preset":"read-only"}}
+POST /api/session/events          args={"request":{"address":{"sessionId":sid},"maxMessages":300}}

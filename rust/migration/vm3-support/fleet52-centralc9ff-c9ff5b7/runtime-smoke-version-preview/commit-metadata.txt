@@ -1,0 +1,17 @@
+candidate:
+commit=c9ff5b7565c004d124b2c523119c712b01256938
+subject=Reuse shared Agent presets cards in the browser
+committer_date=2026-11-29T01:55:39-08:00
+author_date=2026-11-29T01:55:39-08:00
+
+oracle:
+commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+committer_date=2026-11-22T16:50:28+08:00
+
+blob continuity exact candidate vs fleet45:
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs fleet45=1fde3a9bc706b9fdcc19c23c0e220676d41434b9 candidate=1fde3a9bc706b9fdcc19c23c0e220676d41434b9 changed=False
+rust/crates/client/ui-settings-models/src/units/u155c/copy.rs fleet45=8314d096a7ed6bff6a7136769025d188b3df78e9 candidate=8314d096a7ed6bff6a7136769025d188b3df78e9 changed=False
+rust/apps/dsh-gpui/src/main.rs fleet45=2029d100da008ff61b9ecdc3b2544d224c0dc71d candidate=ce7f4304788b92e42ad23317d8f9a3a52360ff9d changed=True
+rust/apps/dsh/src/config.rs fleet45=753a82481efc11a36e9706b7f05999d2597f6d48 candidate=a154a4a4e99fa8b63267b17bbb35044799b2b3f7 changed=True
+rust/apps/dsh/src/main.rs fleet45=b99060ae9ad0cc2cf64d9b8989f7682e6ed1d971 candidate=84882b7c1f7e7ab404d96ec20ff114663c75c97b changed=True

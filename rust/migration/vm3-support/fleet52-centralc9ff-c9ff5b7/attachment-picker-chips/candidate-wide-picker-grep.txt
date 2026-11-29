@@ -1,0 +1,33 @@
+# candidate-wide picker/intake grep
+== prompt_for_path(s)
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-directory-picker-native/src/units/u134c/local.rs:53:    let reply = cx.prompt_for_paths(PathPromptOptions {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-directory-picker-native/src/units/u134c/local.rs:111:            cx.prompt_for_paths(PathPromptOptions {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/experimental/deepseek-chat-import/src/units/u071c/view.rs:895:    let reply = cx.prompt_for_paths(PathPromptOptions {
+== rfd
+== ExternalPaths
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:350:    Entity, ExternalPaths, FocusHandle, Focusable, FontWeight, KeyBinding, KeyDownEvent,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19754:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:19757:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20289:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:20292:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+== file command synthesis
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12945:                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:12970:                    "file" => 0,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:13305:                .unwrap_or("file")
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:15755:                            FileTypeIcon::path(tab.title.clone().unwrap_or_else(|| "file".into()))
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-attachment/src/browser.rs:257:        if item.kind() != "file" {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-attachment/src/units/u146a/view.rs:581:                                    "paperclip-outline"
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:43:    ("zh", "input.file", "文件"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:607:    ("en", "input.file", "File"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1267:    ("ja", "input.file", "ファイル"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1967:    ("es", "input.file", "Archivo"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2767:    ("fr", "input.file", "Fichier"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:3563:    ("de", "input.file", "Datei"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:4339:    ("ru", "input.file", "Файл"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:5091:    ("pt", "input.file", "Arquivo"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:44:    /// `input.file`
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1239:            Self::InputFile => "input.file",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1645:            "input.file" => Self::InputFile,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:676:                "file" => "/tmp/a file.txt".into(),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:696:            file("file", "a.txt", "text/plain"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u125a/queue_model.rs:94:            Some("file") => {

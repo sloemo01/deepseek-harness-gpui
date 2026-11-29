@@ -1,0 +1,11 @@
+{
+  "contains_probe_prompt": false,
+  "event_count": 1,
+  "event_counts": {
+    "session": 1
+  },
+  "raw_bytes": 205,
+  "raw_contains_reasoning": false,
+  "source_in_temporary_profile": "/tmp/dsh52-thinking-rows-residual/project/desktop-backend/sessions/--private-tmp-dsh52-thinking-rows-residual-workspace--/session-5a1edbd2-bb46-485a-8a0a-6621708ec0b0/session.v4.jsonl.zstd",
+  "user_texts": []
+}

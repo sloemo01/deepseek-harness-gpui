@@ -1,0 +1,28 @@
+# Exact commands/evidence operations for fleet52 composer-submit-draft-paste
+# All candidate source inspection used git show c9ff5b7565c004d124b2c523119c712b01256938:<path>; no branch switch or product edit.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+python3 <binary verification snippet recorded in binary-verification.json>
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t paste --reporter=verbose
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-core/src/composer/draft_state.rs rust/crates/client/ui-conversation/src/units/u121b/runtime.rs rust/crates/client/ui-conversation/src/units/u125a/stores.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-submit-draft-paste/gen_static52.py
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-submit-draft-paste/runtime_validate.py
+# Runtime lock: /tmp/dsh52-runtime-lock acquired 2026-11-29T10:03:22.655671Z by lane composer-submit-draft-paste pid 21003; released 2026-11-29T10:03:36.449544Z.
+# Binary verified sha256 a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746 at 2026-11-29T10:01:01.074627Z; built 2026-11-29T09:59:45.796335+00:00; launched 2026-11-29T10:03:22.656816Z.
+# Temporary runtime profile /tmp/dsh52-composer-submit-draft-paste-runtime was deleted by the probe; process pid 52354 was terminated before lock release.
+
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+# outputs matched build-manifest.json exactly; structured copy in binary-verification.json
+
+# lane-critical diff/log commands and empty outputs are preserved in logs/lane-critical-diff.log
+# oracle test outputs are preserved in oracle-input-matrix.log and oracle-input-bar-paste.log

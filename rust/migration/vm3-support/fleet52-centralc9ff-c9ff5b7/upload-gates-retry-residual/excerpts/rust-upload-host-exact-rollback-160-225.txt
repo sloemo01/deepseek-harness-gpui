@@ -1,0 +1,66 @@
+160: struct StagedFileUpload {
+161:     attachment: StagedAttachment,
+162:     request_id: Option<String>,
+163: }
+164: 
+165: type StagedFiles = HashMap<SessionKey, HashMap<FileUploadReceiptId, StagedFileUpload>>;
+166: 
+167: /// Registration disposer for the singular cold-Agent resolver.
+168: pub struct AgentResolverRegistration {
+169:     state: Arc<Mutex<Option<Arc<dyn AgentResolver>>>>,
+170:     resolver: Arc<dyn AgentResolver>,
+171:     disposed: bool,
+172: }
+173: 
+174: impl Drop for AgentResolverRegistration {
+175:     fn drop(&mut self) {
+176:         if self.disposed {
+177:             return;
+178:         }
+179:         self.disposed = true;
+180:         if let Ok(mut current) = self.state.lock()
+181:             && current
+182:                 .as_ref()
+183:                 .is_some_and(|resolver| Arc::ptr_eq(resolver, &self.resolver))
+184:         {
+185:             *current = None;
+186:         }
+187:     }
+188: }
+189: 
+190: /// Prompt receipt binding that restores prior owners unless delivery commits it.
+191: pub struct PromptFileBinding {
+192:     staged_files: Arc<Mutex<StagedFiles>>,
+193:     session_key: SessionKey,
+194:     bound: Vec<(FileUploadReceiptId, Option<String>)>,
+195:     settled: bool,
+196: }
+197: 
+198: impl PromptFileBinding {
+199:     /// Keep receipt bindings until queue or history observation retires them.
+200:     pub fn commit(mut self) {
+201:         self.settled = true;
+202:     }
+203: 
+204:     fn rollback(&mut self) {
+205:         let Ok(mut all) = self.staged_files.lock() else {
+206:             return;
+207:         };
+208:         let Some(staged) = all.get_mut(&self.session_key) else {
+209:             return;
+210:         };
+211:         for (receipt_id, previous) in &self.bound {
+212:             if let Some(upload) = staged.get_mut(receipt_id) {
+213:                 upload.request_id = previous.clone();
+214:             }
+215:         }
+216:     }
+217: }
+218: 
+219: impl Drop for PromptFileBinding {
+220:     fn drop(&mut self) {
+221:         if self.settled {
+222:             return;
+223:         }
+224:         self.settled = true;
+225:         self.rollback();

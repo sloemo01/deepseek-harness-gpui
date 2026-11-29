@@ -1,0 +1,2 @@
+696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40  /tmp/dshcentralrel-target/release/dsh
+a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746  /tmp/dshcentralrel-target/release/dsh-gpui

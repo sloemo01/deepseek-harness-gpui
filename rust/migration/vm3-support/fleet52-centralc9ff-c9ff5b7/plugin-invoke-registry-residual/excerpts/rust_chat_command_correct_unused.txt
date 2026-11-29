@@ -1,0 +1,51 @@
+rust:rust/crates/client/ui-chat/src/units/u126a/commands.rs:180-229
+   180	/// Pure command-card presentation decision exactly matching `GenericCommandCard`.
+   181	pub fn generic_command_card_model(
+   182	    node: &CommandNode,
+   183	    running_summary: Option<&str>,
+   184	    locale: Locale,
+   185	) -> CommandStatusRowModel {
+   186	    let text = node
+   187	        .outcome
+   188	        .as_ref()
+   189	        .and_then(|outcome| outcome.text.as_deref());
+   190	    let summary = match &node.outcome {
+   191	        None => running_summary
+   192	            .map(str::to_owned)
+   193	            .unwrap_or_else(|| t(locale, "command.running")),
+   194	        Some(outcome) => text.map(str::to_owned).unwrap_or_else(|| {
+   195	            if outcome.kind == CommandOutcomeKind::Error {
+   196	                t(locale, "command.failed")
+   197	            } else {
+   198	                t(locale, "command.done")
+   199	            }
+   200	        }),
+   201	    };
+   202	    let title = node
+   203	        .name
+   204	        .clone()
+   205	        .unwrap_or_else(|| t(locale, "command.title"));
+   206	    let state = match &node.outcome {
+   207	        None => CommandRowState::Running,
+   208	        Some(outcome) if outcome.kind == CommandOutcomeKind::Error => CommandRowState::Error,
+   209	        Some(_) => CommandRowState::Ok,
+   210	    };
+   211	    let body = text.filter(|text| text.contains('\n')).map(str::to_owned);
+   212	    CommandStatusRowModel {
+   213	        title,
+   214	        state,
+   215	        summary,
+   216	        body,
+   217	    }
+   218	}
+   219	
+   220	pub fn render_generic_command_card(
+   221	    node: &CommandNode,
+   222	    running_summary: Option<&str>,
+   223	    expanded: bool,
+   224	    on_toggle: Option<UiAction>,
+   225	    locale: Locale,
+   226	    cx: &App,
+   227	) -> AnyElement {
+   228	    let model = generic_command_card_model(node, running_summary, locale);
+   229	    render_command_status_row(&model, expanded, on_toggle, locale, cx)

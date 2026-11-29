@@ -1,0 +1,163 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:09:59Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/plugin-invoke-registry-residual",
+  "defect_count": 6,
+  "binary_built_at": "",
+  "summary": "Exact-candidate static validation at c9ff5b75 shows central plugin remediation only partially landed: JS command/tool capture-mirror seams now exist in the booted Cordis runtime and the 15-method pluginManager Remote namespace still matches, but production GPUI remains disconnected. The active BrowserBackend uses fresh empty command/tool registries; plugin commands and tools, including plugin_manager, cannot become visible or invocable, plugin_manager has no authorization provider, live command cards still bypass oracle disclosure rendering, and c9 newly regressed the production command plane by removing first-party catalog registration and commands/execute composition. Runtime launch remained blocked by the serialized fleet52 lock; these are decisive negative-composition/live-wiring defects.",
+  "defects": [
+    {
+      "id": "PIR-D1",
+      "severity": "blocker",
+      "classification": "changed residual",
+      "fleet45_id": "PIR-D1",
+      "title": "Plugin command capture/mirror now exists in the booted Cordis runtime, but mirrored commands still cannot reach the production GPUI command plane",
+      "reproduction": "Install or compose a legacy JS plugin whose apply calls ctx.commands.register({name:\"probe\",...}), then open a GPUI session and inspect commands/list or submit /probe. At c9 the worker does capture registrations and the booted @deepseek-ai/dsh-commands plugin mounts a mirror, so fleet45's narrow \u201cno capture\u201d claim is fixed. However BrowserBackend independently constructs command_runtime: Arc::new(CommandRuntime::new()) at rust/apps/web/src/backend.rs:2600; the only command_runtime() production reference in rust/ is the commands/list read at backend.rs:5324, with no registration call. Desktop passes llm/default-model/presets/permission/plugin-manager but never the booted commands runtime (rust/apps/dsh/src/desktop.rs:168-193; desktop_remote.rs:760-778). Thus a mirrored registration lands in the booted profile runtime, not the registry the GPUI backend lists, and there is no commands/execute route either (PIR-D6).",
+      "evidence": [
+        "excerpts/rust_node_worker_command_capture.txt",
+        "excerpts/rust_js_bridge_activation_mirror.txt",
+        "excerpts/rust_command_js_mirror.txt",
+        "excerpts/rust_boot_command_mirror_mount.txt",
+        "excerpts/rust_backend_command_runtime_empty.txt",
+        "excerpts/rust_desktop_composition.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "PIR-D2",
+      "severity": "blocker",
+      "classification": "residual",
+      "fleet45_id": "PIR-D2",
+      "title": "Legacy/installed plugin tools still cannot reach the production GPUI model tool registry",
+      "reproduction": "Install a plugin contributing ctx.tools.register and start a production desktop GPUI model turn. The booted runtime now has a JsToolMirror, but desktop never extracts the booted tools service (rust/apps/dsh/src/desktop.rs:168-193), and BrowserBackend creates a fresh ToolRegistry at rust/apps/web/src/backend.rs:2523, registering only native bash at 2524. Legacy capture activation occurs only when options.legacy_tools is Some (backend.rs:2525-2530), while BrowserBackendOptions::default keeps legacy_tools None (backend.rs:1845) and install_desktop_remote uses that default with compose_plugin_manager false (desktop_remote.rs:760-765). AgentTurnComposer consumes exactly services.tool_registry at composer.rs:2286-2289, so worker/plugin registrations in the booted runtime are never model-visible.",
+      "evidence": [
+        "excerpts/rust_backend_tool_registry.txt",
+        "excerpts/rust_backend_options.txt",
+        "excerpts/rust_desktop_remote_open.txt",
+        "excerpts/rust_desktop_composition.txt",
+        "excerpts/rust_turn_composer.txt",
+        "mechanical-grep.txt legacy_tools_desktop_refs"
+      ]
+    },
+    {
+      "id": "PIR-D3",
+      "severity": "blocker",
+      "classification": "residual",
+      "fleet45_id": "PIR-D3",
+      "title": "plugin_manager remains absent from the active GPUI BrowserBackend model registry",
+      "reproduction": "Trace a standard-profile model turn. BrowserBackend creates the active registry at rust/apps/web/src/backend.rs:2523 and passes exactly that object into TurnCompositionServices at 2550-2553; visible registration is native bash at 2524. Exact grep over rust/apps/web/src/backend.rs, rust/crates/api/session-controller, and rust/crates/core/tools finds no PluginManagerToolPlugin/tool-plugin-manager registration. runtime_boot registers PluginManagerToolNativeFactory only in the separate booted Cordis Loader runtime (runtime_boot.rs:1062-1065). The oracle standard preset includes @deepseek-ai/dsh-plugin-manager/tools when profileContext exists (packages/bundle/web-app/presets/standard.patch.yml:134-135). The active model therefore cannot see or invoke plugin_manager.",
+      "evidence": [
+        "mechanical-grep.txt plugin_manager_active_backend_refs",
+        "excerpts/rust_backend_tool_registry.txt",
+        "excerpts/rust_runtime_boot_plugin_manager.txt",
+        "excerpts/oracle_standard_patch.txt",
+        "excerpts/rust_turn_composer.txt"
+      ]
+    },
+    {
+      "id": "PIR-D4",
+      "severity": "blocker",
+      "classification": "residual",
+      "fleet45_id": "PIR-D4",
+      "title": "plugin_manager authorization adapter is still missing",
+      "reproduction": "In the separate booted Cordis runtime where PluginManagerToolNativeFactory can register plugin_manager, invoke {\"action\":\"list_plugins\"}. PluginManagerToolPlugin reads pluginManagerAuthorization at rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:513-516; exact grep finds PluginManagerAuthorization only inside u094c/tools.rs as trait/wrapper/key/consumption and no provider implementation in rust/. Execution takes the None branch at tools.rs:445-448 and returns APPROVAL_UNAVAILABLE before even read-only listing. Oracle behavior resolves sandboxPolicy and calls approveEscalation before every action (packages/boot/plugin-manager/src/tools.ts:105-112).",
+      "evidence": [
+        "mechanical-grep.txt plugin_manager_authorization_refs",
+        "excerpts/rust_plugin_manager_tools.txt",
+        "excerpts/oracle_plugin_manager_tool.txt"
+      ]
+    },
+    {
+      "id": "PIR-D5",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_id": "PIR-D5",
+      "title": "Live GPUI command cards still bypass the oracle disclosure renderer",
+      "reproduction": "Execute a multiline command outcome such as bare /goal. Oracle GenericCommandCard moves multiline outcome text into body (GenericCommandCard.tsx:18-27), CommandStatusRow starts expanded=false and DisclosureRow mounts children only when open (CommandStatusRow.tsx:24-57; DisclosureRow.tsx:114-122). Candidate has an oracle-shaped renderer in u126a/commands.rs:180-229 and render_command_node_view at 372-389, but exact grep finds only that declaration. Production GPUI still calls u115a render_row_with_interactions from main.rs:20192; Row::Command dispatches to the legacy renderer at transcript.rs:2017-2023, whose body is appended unconditionally at transcript.rs:1189-1197 without the oracle collapsed disclosure/click state.",
+      "evidence": [
+        "mechanical-grep.txt render_command_node_view_references",
+        "excerpts/rust_chat_command_correct_unused.txt",
+        "excerpts/rust_chat_command_node_view.txt",
+        "excerpts/rust_chat_command_live.txt",
+        "excerpts/rust_chat_command_dispatch.txt",
+        "excerpts/rust_gpui_live_row_wiring.txt",
+        "excerpts/oracle_chat_generic_command.txt",
+        "excerpts/oracle_chat_command_status.txt",
+        "excerpts/oracle_disclosure_row.txt"
+      ]
+    },
+    {
+      "id": "PIR-D6",
+      "severity": "blocker",
+      "classification": "new regression at c9ff5b75",
+      "fleet45_id": "none; fleet45 commands endpoint/catalog pass evidence is stale",
+      "title": "First-party command catalog registration and commands/execute were removed from the production backend",
+      "reproduction": "At fleet45 candidate 94dca891, backend.rs constructed NativeCommandHandlerContext and register_oracle_command_catalog and contained a commands/execute registration. At exact c9, backend.rs constructs an empty CommandRuntime at line 2600, CommandRuntime::new initializes empty HashMaps at runtime.rs:571-578, and exact rust-wide grep finds command_runtime() only in the commands/list read. No production registration can populate it, so commands/list returns an empty array even though the route exists. Exact grep also finds zero commands/execute composition in backend.rs/desktop_remote.rs, while rust/apps/dsh-gpui/src/remote.rs:350 still posts to commands/execute; the candidate's own contract document admits it is not composed (gpui-desktop-backend-contract.md:34-35,65). Any slash command submission therefore fails at the transport/admission layer before first-party or plugin handlers can run.",
+      "evidence": [
+        "fleet45-to-c9-command-plane-diff-grep.txt",
+        "excerpts/rust_backend_command_runtime_empty.txt",
+        "excerpts/rust_command_runtime_constructor.txt",
+        "excerpts/rust_backend_commands_list.txt",
+        "excerpts/rust_backend_contract_commands_gap.txt",
+        "mechanical-grep.txt commands_execute_backend",
+        "mechanical-grep.txt command_runtime_references"
+      ]
+    }
+  ],
+  "passes": [
+    "JS worker now captures ctx.commands.register metadata and exposes invokeCommand bridge plumbing",
+    "native JsCommandMirror/JsToolMirror implementations exist and are mounted in the booted Cordis runtime",
+    "commands/list route remains composed, though its registry is empty",
+    "all 15 pluginManager Remote method names match the oracle in exact order",
+    "underlying command outcome state model can represent running/ok/error"
+  ],
+  "fleet45_overlap": {
+    "PIR-D1": "changed residual (capture fixed in isolation; production visibility/invocation still broken)",
+    "PIR-D2": "residual",
+    "PIR-D3": "residual",
+    "PIR-D4": "residual",
+    "PIR-D5": "residual",
+    "fixed": [
+      "narrow fleet45 claim that JS command registrations had no capture/mirror implementation"
+    ],
+    "stale": [
+      "fleet45 commands/list catalog and commands/execute pass evidence"
+    ],
+    "new": [
+      "PIR-D6"
+    ]
+  },
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "static_analysis_file": "static-analysis.json",
+  "runtime": {
+    "status": "blocked_lock_contention_static_only",
+    "lock": "/tmp/dsh52-runtime-lock",
+    "launch_attempted": false,
+    "launch_time": "",
+    "screenshot_time": "",
+    "observations": [
+      "10:00Z slash-catalog-residual pid 16669",
+      "10:03/10:04Z sync-session-multiclient-residual pid 20994",
+      "10:08Z memory-base-light pid 61369",
+      "10:10:56Z double-escape-cancel-residual pid 33269"
+    ],
+    "conclusion": "No dsh/dsh-gpui process launched; the atomic mkdir lock was continuously owned by other lanes during validation. Static negative-composition evidence is decisive."
+  },
+  "binary_freshness": {
+    "manifest_candidate_match": true,
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "dsh_sha256_match": true,
+    "dsh_gpui_sha256_match": true,
+    "details": "logs/binary-verification.json"
+  },
+  "commands": [
+    "python3 artifact evidence generator embedded in shell (validation-only; no product writes)",
+    "git show/git grep exact candidate c9ff5b7565c004d124b2c523119c712b01256938; exact commands in mechanical-grep.txt and COMMANDS_AND_TIMESTAMPS.txt",
+    "sha256/stat verification of /Users/devin/dsh-fleet52-runtime binaries",
+    "mkdir /tmp/dsh52-runtime-lock acquisition attempts only; no process launch"
+  ]
+}

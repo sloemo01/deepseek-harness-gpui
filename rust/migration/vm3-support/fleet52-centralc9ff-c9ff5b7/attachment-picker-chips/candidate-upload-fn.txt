@@ -1,0 +1,77 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1500-1575
+ 1500	        Some("jpg" | "jpeg") => Some(UploadImageMediaType::Jpeg),
+ 1501	        Some("webp") => Some(UploadImageMediaType::Webp),
+ 1502	        Some("gif") => Some(UploadImageMediaType::Gif),
+ 1503	        _ => None,
+ 1504	    }
+ 1505	}
+ 1506	
+ 1507	/// Upload through the migrated file-upload client and its Reqwest transport,
+ 1508	/// authenticating the native client with the supervised Host's loopback cookie.
+ 1509	async fn upload_composer_path(
+ 1510	    backend: Arc<BackendController<ProcessBackend>>,
+ 1511	    session_id: String,
+ 1512	    path: std::path::PathBuf,
+ 1513	    name: String,
+ 1514	    image: Option<UploadImageMediaType>,
+ 1515	    progress: dsh_client_file_upload::units::u167a::client::ProgressCallback,
+ 1516	) -> Result<Value, String> {
+ 1517	    let (base_url, cookie) = host_ready_metadata(&backend)
+ 1518	        .await
+ 1519	        .map_err(|error| error.describe())?;
+ 1520	    let base_url = reqwest::Url::parse(&format!("{}/", base_url.trim_end_matches('/')))
+ 1521	        .map_err(|error| format!("invalid Host URL: {error}"))?;
+ 1522	    let mut headers = reqwest::header::HeaderMap::new();
+ 1523	    headers.insert(
+ 1524	        reqwest::header::COOKIE,
+ 1525	        reqwest::header::HeaderValue::from_str(&cookie)
+ 1526	            .map_err(|error| format!("invalid Host authentication cookie: {error}"))?,
+ 1527	    );
+ 1528	    let client = reqwest::Client::builder()
+ 1529	        .default_headers(headers)
+ 1530	        .build()
+ 1531	        .map_err(|error| format!("file upload client construction failed: {error}"))?;
+ 1532	    let runtime = FileUploadRuntime::new(
+ 1533	        Arc::new(UnusableUploadRemote),
+ 1534	        Arc::new(ReqwestUploadTransport::from_client(client, base_url)),
+ 1535	    );
+ 1536	    let bytes = tokio::fs::read(&path)
+ 1537	        .await
+ 1538	        .map_err(|error| format!("File read failed: {error}"))?;
+ 1539	    let session_id = UploadSessionId::new(session_id);
+ 1540	    let result = if let Some(media_type) = image {
+ 1541	        runtime
+ 1542	            .upload_image(
+ 1543	                session_id,
+ 1544	                bytes::Bytes::from(bytes),
+ 1545	                media_type,
+ 1546	                Some(name),
+ 1547	                None,
+ 1548	                Some(progress),
+ 1549	            )
+ 1550	            .await
+ 1551	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+ 1552	    } else {
+ 1553	        runtime
+ 1554	            .upload(
+ 1555	                session_id,
+ 1556	                UploadData::Blob(bytes::Bytes::from(bytes)),
+ 1557	                Some(name),
+ 1558	                None,
+ 1559	                Some(progress),
+ 1560	            )
+ 1561	            .await
+ 1562	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+ 1563	    };
+ 1564	    match result {
+ 1565	        Ok(Ok(value)) => Ok(value),
+ 1566	        Ok(Err(error)) => Err(error.message),
+ 1567	        Err(error) => Err(error.to_string()),
+ 1568	    }
+ 1569	}
+ 1570	
+ 1571	#[derive(Clone, Debug, serde::Deserialize)]
+ 1572	struct NativeFileReferenceCandidate {
+ 1573	    path: String,
+ 1574	    kind: ReferenceCandidateKind,
+ 1575	}

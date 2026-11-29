@@ -1,0 +1,83 @@
+# static mechanical checks at c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29T10:04:46Z
+## browser access in integrated main
+$ git grep -n open_browser_page
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:14096:    fn open_browser_page(&mut self) -> String {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16707:                                        this.open_browser_page();
+$ git grep -n guide-entry-browser/browser.new/NewBrowser in production rust paths
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29095:    ("directory-browser", "en", "browser.newFolder", "New folder"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29133:    ("directory-browser", "zh", "browser.newFolder", "新建文件夹"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29179:        "browser.newFolder",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29227:        "browser.newFolder",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29280:        "browser.newFolder",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29338:        "browser.newFolder",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29391:        "browser.newFolder",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/locale/generated.rs:29436:    ("directory-browser", "pt", "browser.newFolder", "Nova pasta"),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:50:    "browser.new",
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/web/src/browser_app.rs:5458:                }>{plus_icon(14)}{move || copy_value(&locale.get(), "directory-browser:browser.newFolder")}</button>
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/web/src/browser_app.rs:5476:              <div class="dp-createBody"><h3 class="dp-createTitle">{move || copy_value(&locale.get(), "directory-browser:browser.newFolder")}</h3><p class="dp-createIn">{create_in_label.clone()}</p>
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/web/src/shell_copy.json:2181:    "browser.newFolder": {
+## browser carrier consumers
+$ git grep -n pending_requests
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:77:    pending_requests: Vec<BrowserRenderRequest>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:88:            pending_requests: Vec::new(),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:122:        &self.pending_requests
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:207:        self.pending_requests.clear();
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:217:        self.pending_requests.push(BrowserRenderRequest {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+$ git grep -n handle_loaded
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:67:/// consume `pending_requests` and report `handle_loaded` / `handle_load_failed`
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+$ git grep -n webview/wry/iframe production
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:7://! failure semantics independent of any WebView or browser toolkit.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64:/// In-memory implementation of the iframe provider semantics.
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:8://! `frame::MemoryBrowserFrame`; no WebView or browser toolkit is hardwired into
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs:38:/// Fixed iframe policy retained as the security contract for a carrier that
+## missing terminal integration
+$ git grep -n TerminalBodyView/terminal-new-missing in integrated main
+$ git grep -n issue footer integration
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16159:            let issue_error = state
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16162:            if let Some(error) = issue_error.or(state.error).or(self.terminal_error.clone()) {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16171:                        .child(terminal_copy(cx, "failed", &[("message", &error)])),
+## unknown tab fallback
+$ git grep -n tab.unavailable in main
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16317:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:16329:                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+## key bindings
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21213:            KeyBinding::new("secondary-b", ToggleSidebar, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21214:            KeyBinding::new("secondary-n", NewSession, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21218:        KeyBinding::new("tab", FocusNext, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21219:        KeyBinding::new("shift-tab", FocusPrevious, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21223:            KeyBinding::new("secondary-j", ToggleTerminal, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21224:            KeyBinding::new("secondary-t", NewTerminal, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21225:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21228:    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21275:            KeyBinding::new("secondary-b", ToggleSidebar, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21276:            KeyBinding::new("secondary-n", NewSession, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21277:            KeyBinding::new("tab", FocusNext, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21278:            KeyBinding::new("shift-tab", FocusPrevious, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21279:            KeyBinding::new("escape", CloseDrawer, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21280:            KeyBinding::new("secondary-j", ToggleTerminal, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21281:            KeyBinding::new("ctrl-`", NewTerminal, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21282:            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:21283:            KeyBinding::new("cmd-q", Quit, None),
+## diff stat fleet45 to candidate relevant
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ .../src/units/u004b/controller.rs                  | 1267 +++--
+ .../terminal-controller/src/units/u004b/screen.rs  |   91 +-
+ .../terminal-controller/src/units/u004b/shells.rs  |   54 +-
+ .../terminal-controller/src/units/u004b/stream.rs  |    2 +-
+ .../src/units/u004b/terminal.rs                    |  273 +-
+ .../terminal-controller/src/units/u004b/types.rs   |   19 +
+ .../terminal-controller/src/units/u004c/client.rs  |   81 +-
+ .../terminal-controller/src/units/u004c/model.rs   |    4 +
+ .../src/units/u004c/retention.rs                   |   10 +-
+ .../ui-sidebar-browser/src/units/u169b/view.rs     |   76 +-
+ 11 files changed, 3835 insertions(+), 3455 deletions(-)

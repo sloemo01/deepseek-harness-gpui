@@ -1,0 +1,35 @@
+1: .copy {
+2:   font-size: 14px;
+3:   line-height: 24px;
+4:   color: var(--dsw-alias-label-secondary);
+5: }
+6: 
+7: .copy p {
+8:   margin: 0;
+9: }
+10: 
+11: .copy p + p {
+12:   margin-top: 12px;
+13: }
+14: 
+15: .error {
+16:   margin: 16px 0 0;
+17:   font-size: 14px;
+18:   line-height: 22px;
+19:   color: var(--dsw-alias-state-error-primary);
+20: }
+21: 
+22: .actions {
+23:   display: flex;
+24:   justify-content: flex-end;
+25:   margin-top: 24px;
+26: }
+27: 
+28: .primary {
+29:   min-width: 120px;
+30: }
+31: 
+32: @media (max-width: 560px) {
+33:   .primary {
+34:     width: 100%;
+35:   }

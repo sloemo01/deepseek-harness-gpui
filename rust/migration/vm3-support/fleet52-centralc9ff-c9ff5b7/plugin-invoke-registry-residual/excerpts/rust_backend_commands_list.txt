@@ -1,0 +1,16 @@
+rust:rust/apps/web/src/backend.rs:5314-5328
+  5314	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5315	    // name-sorted effective descriptors of the receiving agent's scope after
+  5316	    // scoped shadowing, read live from the one backend-owned registry.
+  5317	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5318	        let backend = backend.clone();
+  5319	        Arc::new(move |args, _invocation| {
+  5320	            let backend = backend.clone();
+  5321	            Box::pin(async move {
+  5322	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5323	                let scope = ScopeKey::new(agent_id);
+  5324	                encode(backend.command_runtime().list(Some(&scope)))
+  5325	            })
+  5326	        })
+  5327	    });
+  5328	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {

@@ -1,0 +1,13 @@
+237:         show_primary: !(if primary_stops {
+238:             facts.cancel_denied
+239:         } else {
+240:             facts.prompt_denied
+241:         }),
+242:         can_accept_drop: !facts.upload_denied
+243:             && facts.file_intake_available
+244:             && (!facts.subagent || facts.continuable_subagent)
+245:             && !locked
+246:             && !machine_busy,
+247:     }
+248: }
+249: 

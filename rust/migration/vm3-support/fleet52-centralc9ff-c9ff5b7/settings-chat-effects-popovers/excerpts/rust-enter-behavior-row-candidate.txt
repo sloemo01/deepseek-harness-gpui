@@ -1,0 +1,97 @@
+-- rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:95-190 at c9ff5b7565c004d124b2c523119c712b01256938
+    95	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    96	        let palette = cx.theme().palette;
+    97	        let active = self.behavior;
+    98	        let selected_label = cx.t(ns::CONVERSATION, option_key(active));
+    99	        let mut control = div().relative().flex_none().child(
+   100	            div()
+   101	                .id("enter-behavior-selector")
+   102	                .track_focus(&self.focus)
+   103	                .focus_ring(cx)
+   104	                .flex()
+   105	                .items_center()
+   106	                .gap(px(12.0))
+   107	                .h(px(36.0))
+   108	                .px(px(14.0))
+   109	                .rounded(px(radius::MD))
+   110	                .bg(palette.alias_bg_module_platform)
+   111	                .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   112	                .cursor_pointer()
+   113	                .text_size(px(14.0))
+   114	                .line_height(px(22.0))
+   115	                .text_color(palette.alias_label_primary)
+   116	                .on_click(cx.listener(|this, _, _, cx| {
+   117	                    this.open = !this.open;
+   118	                    cx.notify();
+   119	                }))
+   120	                .child(selected_label)
+   121	                .child(
+   122	                    icon("chevron-down-outline")
+   123	                        .size(16.0)
+   124	                        .color(palette.alias_label_primary),
+   125	                ),
+   126	        );
+   127	        if self.open {
+   128	            control =
+   129	                control.child(
+   130	                    div()
+   131	                        .absolute()
+   132	                        .top(px(40.0))
+   133	                        .right(px(0.0))
+   134	                        .min_w(px(144.0))
+   135	                        .p(px(4.0))
+   136	                        .rounded(px(radius::LG))
+   137	                        .bg(palette.specific_menu)
+   138	                        .shadow(cx.theme().elevation_panel(palette.alias_border_l1))
+   139	                        .flex()
+   140	                        .flex_col()
+   141	                        .children(
+   142	                            [InputSubmitMode::Queue, InputSubmitMode::Steer]
+   143	                                .into_iter()
+   144	                                .map(|behavior| {
+   145	                                    let selected = behavior == active;
+   146	                                    let label = cx.t(ns::CONVERSATION, option_key(behavior));
+   147	                                    div()
+   148	                                        .id(gpui::SharedString::from(format!(
+   149	                                            "enter-behavior-{}",
+   150	                                            match behavior {
+   151	                                                InputSubmitMode::Queue => "queue",
+   152	                                                InputSubmitMode::Steer => "steer",
+   153	                                            }
+   154	                                        )))
+   155	                                        .flex()
+   156	                                        .items_center()
+   157	                                        .justify_between()
+   158	                                        .gap(px(16.0))
+   159	                                        .h(px(34.0))
+   160	                                        .px(px(8.0))
+   161	                                        .rounded(px(radius::MD))
+   162	                                        .cursor_pointer()
+   163	                                        .text_size(px(13.0))
+   164	                                        .line_height(px(20.0))
+   165	                                        .text_color(palette.alias_label_primary)
+   166	                                        .hover(|style| style.bg(palette.alias_interactive_bg_hover))
+   167	                                        .on_click(cx.listener(move |this, _, _, cx| {
+   168	                                            this.choose(behavior, cx)
+   169	                                        }))
+   170	                                        .child(label)
+   171	                                        .child(div().w(px(16.0)).when(selected, |check| {
+   172	                                            check.child(
+   173	                                                icon("check-outline")
+   174	                                                    .size(16.0)
+   175	                                                    .color(palette.alias_label_secondary),
+   176	                                            )
+   177	                                        }))
+   178	                                }),
+   179	                        ),
+   180	                );
+   181	        }
+   182	
+   183	        div()
+   184	            .flex()
+   185	            .items_center()
+   186	            .gap(px(8.0))
+   187	            .py(px(16.0))
+   188	            .border_b(px(0.5))
+   189	            .border_color(palette.alias_border_l2)
+   190	            .child(

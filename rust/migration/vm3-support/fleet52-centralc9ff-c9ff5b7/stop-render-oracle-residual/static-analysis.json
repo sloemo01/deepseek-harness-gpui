@@ -1,0 +1,122 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_subject": "c9ff5b7565c004d124b2c523119c712b01256938 2026-11-29T01:55:39-08:00 Reuse shared Agent presets cards in the browser",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "blob_hashes": {
+    "input_bar": {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "centralc9ff": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+      "fleet45_94dca89": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "fleet48_95f4830": "455b2fb239dcbb5c3ce0eb93ef9e082bc2fcfc2a",
+      "fleet51_43a8b50": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f"
+    },
+    "icons": {
+      "path": "rust/crates/ui-prelude/src/generated/icons.rs",
+      "centralc9ff": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "fleet45_94dca89": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "fleet48_95f4830": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "fleet51_43a8b50": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d"
+    },
+    "main": {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "centralc9ff": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "fleet45_94dca89": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "fleet48_95f4830": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "fleet51_43a8b50": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d"
+    },
+    "remote": {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "centralc9ff": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "fleet45_94dca89": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "fleet48_95f4830": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "fleet51_43a8b50": "3959d17a23977bc097f5b113131bdd0982f20dfa"
+    },
+    "remote_access": {
+      "path": "rust/crates/api/remote-access/src/units/u009a/mod.rs",
+      "centralc9ff": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea",
+      "fleet45_94dca89": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea",
+      "fleet48_95f4830": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea",
+      "fleet51_43a8b50": "bdcdd1977cae44c8a5eb8a2457c10cfefd4d27ea"
+    },
+    "apply": {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "centralc9ff": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "fleet45_94dca89": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "fleet48_95f4830": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "fleet51_43a8b50": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e"
+    },
+    "escape_shortcut": {
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+      "centralc9ff": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "fleet45_94dca89": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "fleet48_95f4830": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "fleet51_43a8b50": "480d28d3ffc2fcef4ad9abc635f6c869016dd613"
+    },
+    "shortcut_fixed": {
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs",
+      "centralc9ff": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "fleet45_94dca89": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "fleet48_95f4830": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "fleet51_43a8b50": "51e26b1e0c35df23a39aa596af458d489095f899"
+    },
+    "gpui_shortcuts": {
+      "path": "rust/apps/dsh-gpui/src/shortcuts.rs",
+      "centralc9ff": "2200c465c9bb2e0d2963474e21233bb202f05846",
+      "fleet45_94dca89": "2200c465c9bb2e0d2963474e21233bb202f05846",
+      "fleet48_95f4830": "2200c465c9bb2e0d2963474e21233bb202f05846",
+      "fleet51_43a8b50": "2200c465c9bb2e0d2963474e21233bb202f05846"
+    }
+  },
+  "mechanical_facts": {
+    "input_bar_stop_fill_icon_occurrences": 2,
+    "input_bar_composer_stop_exact_occurrences": 0,
+    "icons_contains_composer_stop_exact_asset": true,
+    "icons_composer_stop_exact_rect_x3_y3_w10_h10_rx3": true,
+    "icons_stop_fill_uses_path_not_rect": true,
+    "composer_tooltip_single_shared_string": true,
+    "input_bar_stopKeys_occurrences": 0,
+    "input_bar_stop_keys_occurrences": 0,
+    "input_bar_shortcut_keys_occurrences": 0,
+    "oracle_exact_stop_rect_occurrences": 2,
+    "oracle_stop_tooltip_shortcut_keys_occurrences": 2,
+    "oracle_tooltip_joins_shortcut_keys": true,
+    "candidate_primary_stops_expression_exact": true,
+    "oracle_primary_stops_expression_exact": true,
+    "candidate_interruptible_expression_exact": true,
+    "oracle_interruptible_expression_exact": true,
+    "candidate_primary_disabled_stop_branch_exact": true,
+    "oracle_primary_disabled_stop_branch_exact": true,
+    "oracle_access_prompt_cancel_hooked": true,
+    "circular_button_has_track_focus": false,
+    "circular_button_has_on_key_down": false,
+    "circular_button_has_aria_text": false,
+    "circular_button_has_focus_handle": false,
+    "circular_button_has_hidden_label_div": true,
+    "main_prompt_denied_hardcoded_false": true,
+    "main_cancel_denied_hardcoded_false": true,
+    "main_blocked_hardcoded_false": true,
+    "main_client_access_state_references": 0,
+    "main_session_prompt_access_lookup_occurrences": 0,
+    "main_session_cancel_access_lookup_occurrences": 0,
+    "main_fileuploads_upload_access_lookup_occurrences": 0,
+    "remote_access_resource_api_exists": true,
+    "fixed_stop_shortcut_spec_exists_in_u121a": true,
+    "escape_shortcut_impl_exists_in_u121c": true,
+    "gpui_main_uses_escape_shortcut": false,
+    "gpui_fixed_menu_commands_contain_response_stop": false,
+    "gpui_shortcut_registry_fixed_commands_source_has_response_stop": false,
+    "independent_stop_has_mouse_down_handler": false,
+    "primary_stop_has_mouse_down_handler": false,
+    "card_focuses_editor_on_left_mouse_down": true,
+    "fleet48_independent_stop_had_mouse_down_handler": true,
+    "fleet48_primary_stop_had_mouse_down_handler": true,
+    "fixed_stop_shortcut_repo_uses_outside_definition": 0
+  },
+  "fleet48_to_c9ff_relevant_change": {
+    "icons_blob_unchanged": true,
+    "input_bar_blob_changed": true,
+    "main_blob_changed": true,
+    "remote_access_state_absent_from_main": true,
+    "all_relevant_blobs_byte_identical_to_fleet51": true
+  }
+}

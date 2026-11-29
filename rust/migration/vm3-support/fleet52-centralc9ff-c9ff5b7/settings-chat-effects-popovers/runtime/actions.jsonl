@@ -1,0 +1,8 @@
+{"action": "binary_verify", "binary": "dsh", "mtime": "2026-11-29T09:59:45Z", "path": "/Users/devin/dsh-fleet52-runtime/dsh", "sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40", "sha256_match": true, "size": 58411904, "size_match": true, "utc": "2026-11-29T10:11:19Z"}
+{"action": "binary_verify", "binary": "dsh-gpui", "mtime": "2026-11-29T09:59:45Z", "path": "/Users/devin/dsh-fleet52-runtime/dsh-gpui", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "sha256_match": true, "size": 59335840, "size_match": true, "utc": "2026-11-29T10:11:19Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T10:11:19Z", "poll": 1, "utc": "2026-11-29T10:11:19Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T10:12:21Z", "poll": 600, "utc": "2026-11-29T10:12:21Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T10:13:24Z", "poll": 1200, "utc": "2026-11-29T10:13:24Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T10:14:26Z", "poll": 1800, "utc": "2026-11-29T10:14:26Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T10:15:29Z", "poll": 2400, "utc": "2026-11-29T10:15:29Z"}
+{"action": "runtime_blocked", "reason": "lane stopped waiting after /tmp/dsh52-runtime-lock remained owned by other fleet52 lanes; lock never acquired; no product process launched", "utc": "2026-11-29T10:16:43Z"}

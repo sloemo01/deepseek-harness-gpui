@@ -1,0 +1,46 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect",
+  "artifacts": {
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "key_screenshots": [
+      "screenshots/11-round1-unseeded-settled.png",
+      "screenshots/15-round2-seeded-settled.png",
+      "screenshots/16-round2-manual-nonblank-hydration.png"
+    ],
+    "matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-rpc-actions.jsonl",
+    "runtime_key_events": "logs/runtime-rpc-key-events.json",
+    "runtime_summary": "runtime-rpc-summary.json",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verified": true,
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "classifications": {
+    "cancellation_retry_subagent_affinity_projection_default_failure": "residual-static-oracle-mismatches",
+    "forced_blank_reuse": "changed-partial",
+    "persisted_selection_restore": "new-critical-fail",
+    "persisted_selection_write": "new-critical-fail",
+    "unrequested_startup_blank": "residual-high-fail",
+    "visible_hydration": "residual-critical-fail"
+  },
+  "defect_count": 10,
+  "generated_at": "2026-11-29T10:31:22.145513Z",
+  "key_findings": [
+    "Exact oracle-shaped dsh.sessions.current was seeded before relaunch but round2 screenshots at backend-ready/+1.8s/+9.1s were byte-identical hero New Session frames; the saved nonblank session was not selected.",
+    "No client-local-storage.json existed after round1 interaction, confirming the candidate does not write the oracle persisted selection.",
+    "The RPC-seeded target log had 12 events and contained the probe text, yet even 7.3 seconds after manual selection of the correct target row the UI showed session chrome with an empty transcript.",
+    "Round1 startup created an additional one-event blank session despite pre-existing nonblank history; round2 reused that blank, showing partial blank-reuse improvement.",
+    "Exact static inspection found no production Rust use of dsh.sessions.current/client-local-storage and no shipped caller of ui-core restoration_plan/UiWorkspaceNavigator."
+  ],
+  "lane": "workspace-relaunch-autoselect",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_state_removed": true,
+  "runtime_status": "runtime-complete",
+  "status": "fail",
+  "summary": "FAIL at exact central c9ff5b75. Fresh hash-matched runtime proves exact oracle-shaped dsh.sessions.current is ignored on relaunch (seeded nonblank session never auto-selected; three hero screenshots byte-identical through 9.1s), no selection file is written after selection, and even 7.3s after manually selecting the correct nonblank row the transcript remains empty despite a 12-event log containing the probe. Startup also creates an unrequested durable blank, though round2 reuses it. Exact static inspection shows no production Rust use of dsh.sessions.current/client-local-storage and no shipped caller of ui-core restoration_plan/UiWorkspaceNavigator; cancellation, retry, subagent, affinity, projection-refresh, and default-failure oracle behavior remain unwired. 10 counted defects; blank reuse is only a partial improvement.",
+  "target_session": "session-c5f89c6b-2dcb-41ce-91a6-5247e25b2319",
+  "workspace": "94e26dde-ea1e-4998-89f8-cb59ea0639f3"
+}

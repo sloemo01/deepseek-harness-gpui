@@ -1,0 +1,103 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "launch_at": "2026-11-29T10:04:17.969989Z",
+  "screenshot_at": "2026-11-29T10:04:53.741899Z",
+  "measure_end_at": "2026-11-29T10:06:03.196818Z",
+  "tree_peak_kb": 935200,
+  "tree_peak_mib": 913.3,
+  "tree_peak_at": "2026-11-29T10:04:32.650650Z",
+  "tree_steady_kb": 379328,
+  "tree_steady_mib": 370.4,
+  "steady_multiple_of_150_mib_budget": 2.47,
+  "final45_growth_kb": 5392,
+  "final45_growth_mib": 5.27,
+  "final_class_kb": {
+    "dsh-gpui": 100768,
+    "dsh-host": 66688,
+    "node-worker": 211872
+  },
+  "final_class_mib": {
+    "dsh-gpui": 98.4,
+    "dsh-host": 65.1,
+    "node-worker": 206.9
+  },
+  "final45_class_delta_kb": {
+    "dsh-gpui": 5376,
+    "dsh-host": 16,
+    "node-worker": 0
+  },
+  "class_peaks_kb": {
+    "dsh-gpui": 100768,
+    "dsh-host": 66688,
+    "node-materializer": 488400,
+    "npm-install": 625808,
+    "node-worker": 211872,
+    "other": 15376
+  },
+  "class_peaks_mib": {
+    "dsh-gpui": 98.4,
+    "dsh-host": 65.1,
+    "node-materializer": 477.0,
+    "npm-install": 611.1,
+    "node-worker": 206.9,
+    "other": 15.0
+  },
+  "node_worker_share_steady_percent": 55.9,
+  "worker_restart_observation": {
+    "node_worker_pid_count": 1,
+    "node_worker_pids": [
+      65193
+    ],
+    "simultaneous_node_worker_peak": 1,
+    "simultaneous_node_related_peak": 2
+  },
+  "payload": {
+    "requested_materializer_entries": 172,
+    "dsh_home_logical_bytes": 664344302,
+    "dsh_home_logical_mib": 633.6,
+    "legacy_payload_logical_bytes": 664160033,
+    "isolated_root_logical_bytes": 955934946,
+    "isolated_root_logical_mib": 911.7,
+    "npm_cache_logical_bytes": 291590644,
+    "npm_cache_logical_mib": 278.1,
+    "package_count": 614,
+    "scanned_files": 1306,
+    "compiled_files": 2612,
+    "external_count": 59,
+    "missing_count": 0,
+    "legacy_payload_logical_mib": 633.4
+  },
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "cleanup": {
+    "terminate_at": "2026-11-29T10:06:03.196837Z",
+    "pids_signaled_after_grace": [
+      60757
+    ],
+    "remaining_after_cleanup": [
+      60757
+    ],
+    "shell_returncode": -15
+  },
+  "measurement_note": "logical payload bytes use lstat st_size; steady is final sample, not a separate long idle soak",
+  "prior_comparison": {
+    "fleet45": {
+      "tree_peak_mib": 945.3,
+      "tree_steady_mib": 305.5,
+      "node_worker_steady_mib": 168.3,
+      "requested_materializer_entries": 129,
+      "dsh_home_logical_bytes": 664346102,
+      "isolated_root_logical_bytes": 955932474,
+      "npm_cache_logical_bytes": 291586276
+    },
+    "fleet51": {
+      "tree_peak_mib": 964.6,
+      "tree_steady_mib": 362.3,
+      "node_worker_steady_mib": 205.5,
+      "requested_materializer_entries": 172,
+      "dsh_home_logical_bytes": 664343945,
+      "isolated_root_logical_bytes": 955934363,
+      "npm_cache_logical_bytes": 291590418
+    }
+  }
+}

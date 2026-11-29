@@ -1,0 +1,27 @@
+{"action": "binary_verified", "binary_built_at": "2026-11-29T09:59:45.796335+00:00", "candidate_commit_matches": true, "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938", "manifest_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "mtime_epoch": 1795946385.6754072, "mtime_utc": "2026-11-29T09:59:45.675407Z", "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746", "sha256_matches": true, "utc": "2026-11-29T10:16:56.790327Z", "verified_at": "2026-11-29T10:16:56.790255Z"}
+{"action": "runtime_lock_busy", "owner": "lane=choose-workspace-picker pid=74365 token=1795947396748452000 acquired=2026-11-29T10:16:46.190391Z", "utc": "2026-11-29T10:16:56.791637Z"}
+{"action": "runtime_lock_busy", "owner": "owner unreadable", "utc": "2026-11-29T10:17:24.472482Z"}
+{"action": "runtime_lock_acquired", "pid": 75286, "utc": "2026-11-29T10:17:24.472909Z"}
+{"action": "provider_key_presence", "nvidia_nim_api_key_present": true, "utc": "2026-11-29T10:17:24.473223Z"}
+{"action": "launch", "launch_utc": "2026-11-29T10:17:24.473402Z", "pid": 76633, "utc": "2026-11-29T10:17:24.475223Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T10:17:25.083623Z"}
+{"action": "screenshot", "bytes": 169702, "epoch_ms": 1795947447462, "file": "01-initial.png", "screenshot_utc": "2026-11-29T10:17:27.462779Z", "sha256": "cab6deaf9fef7ad18d48457aa95685c30d4b67574f37b82e2b5665b95a970b2a", "utc": "2026-11-29T10:17:27.462833Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 45, "epoch_ms": 1795947447463, "mods": ["command down"], "utc": "2026-11-29T10:17:27.463033Z"}
+{"action": "click", "epoch_ms": 1795947449074, "label": "hero-composer-focus-activation", "utc": "2026-11-29T10:17:29.074344Z", "x": 800, "y": 633}
+{"action": "click", "epoch_ms": 1795947449516, "label": "hero-composer-focus-second", "utc": "2026-11-29T10:17:29.516769Z", "x": 800, "y": 633}
+{"action": "type", "chars": 150, "epoch_ms": 1795947450361, "label": "streaming-prompt", "utc": "2026-11-29T10:17:30.361884Z"}
+{"action": "screenshot", "bytes": 180686, "epoch_ms": 1795947451058, "file": "02-draft-before-submit.png", "screenshot_utc": "2026-11-29T10:17:31.058646Z", "sha256": "6e27ab4c3c3dc646ca9b67fca13656f78ea36f0de7d8409a5b3371e26bf88ad1", "utc": "2026-11-29T10:17:31.058702Z", "window": [160, 190, 1280, 820]}
+{"action": "key", "code": 36, "epoch_ms": 1795947451058, "mods": [], "utc": "2026-11-29T10:17:31.058903Z"}
+{"action": "submitted", "epoch_ms": 1795947451058, "utc": "2026-11-29T10:17:31.150951Z"}
+{"action": "turn_start_wait", "epoch_ms": 1795947451159, "turn_started": true, "utc": "2026-11-29T10:17:31.159611Z"}
+{"action": "screenshot", "bytes": 178886, "epoch_ms": 1795947454874, "file": "03-live-stream-before-escape.png", "screenshot_utc": "2026-11-29T10:17:34.874283Z", "sha256": "f05415ffe0b9dc43e9994085527fc306dbd56f12782b46a74969ded9a8f615d5", "utc": "2026-11-29T10:17:34.874345Z", "window": [160, 190, 1280, 820]}
+{"action": "before_escape_probe", "epoch_ms": 1795947454874, "utc": "2026-11-29T10:17:34.874541Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947454874, "mods": [], "utc": "2026-11-29T10:17:34.874661Z"}
+{"action": "escape_first_complete", "epoch_ms": 1795947454874, "utc": "2026-11-29T10:17:34.964034Z"}
+{"action": "key", "code": 53, "epoch_ms": 1795947455088, "mods": [], "utc": "2026-11-29T10:17:35.088424Z"}
+{"action": "escape_second_complete", "epoch_ms": 1795947455088, "utc": "2026-11-29T10:17:35.184686Z"}
+{"action": "screenshot", "bytes": 178886, "epoch_ms": 1795947460382, "file": "04-after-double-escape.png", "screenshot_utc": "2026-11-29T10:17:40.382271Z", "sha256": "f05415ffe0b9dc43e9994085527fc306dbd56f12782b46a74969ded9a8f615d5", "utc": "2026-11-29T10:17:40.382342Z", "window": [160, 190, 1280, 820]}
+{"action": "natural_turn_settle_wait", "epoch_ms": 1795947488541, "turn_settled": false, "utc": "2026-11-29T10:18:08.541296Z"}
+{"action": "screenshot", "bytes": 178886, "epoch_ms": 1795947488731, "file": "05-after-natural-settle-wait.png", "screenshot_utc": "2026-11-29T10:18:08.731826Z", "sha256": "f05415ffe0b9dc43e9994085527fc306dbd56f12782b46a74969ded9a8f615d5", "utc": "2026-11-29T10:18:08.731883Z", "window": [160, 190, 1280, 820]}
+{"action": "runtime_verdict", "after_escape_wait_ms": 1795947460382, "assistant_interrupted": false, "control_cancelled": false, "escape1_ms": 1795947454874, "escape2_ms": 1795947455088, "escape_cancelled": false, "generated_at": "2026-11-29T10:18:08.737937Z", "interpretation": "no positive cancellation evidence; static absence remains decisive", "live_stream_chunks_before_escape": 0, "natural_completion": false, "natural_settle_end_ms": 1795947488732, "provider_key_present": true, "runtime_matches_oracle": false, "stream_chunks_after_control": 0, "stream_chunks_after_escape_deadline_before_control": 0, "stream_chunks_after_escape_deadline_total": 0, "submit_ms": 1795947451058, "turn_settled": false, "utc": "2026-11-29T10:18:08.738361Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T10:18:09.790763Z"}

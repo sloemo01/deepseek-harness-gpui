@@ -1,0 +1,12 @@
+{
+  "observed_at": "2026-11-29T10:10:56Z",
+  "lock": "/tmp/dsh52-runtime-lock",
+  "acquired": false,
+  "observations": [
+    "10:00Z slash-catalog-residual pid 16669",
+    "10:03/10:04Z sync-session-multiclient-residual pid 20994",
+    "10:08:30Z memory-base-light pid 61369",
+    "10:10:56Z double-escape-cancel-residual pid 33269"
+  ],
+  "note": "Four mkdir acquisition attempts during static validation found the lock owned by other fleet52 lanes; no dsh/dsh-gpui process was launched."
+}

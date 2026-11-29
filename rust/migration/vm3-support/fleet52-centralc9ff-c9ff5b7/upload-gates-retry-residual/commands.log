@@ -1,0 +1,21 @@
+2026-11-29T10:01:54Z generated exact-candidate excerpts/static-mechanical-checks/oracle-mechanical-checks with python3 git-show script
+2026-11-29T10:03:44.717488+00:00 shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui; stat -f '%N %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui; both match manifest
+2026-11-29T10:06:31Z copied fleet51 minimal runtime driver and retargeted paths/commit/lock/tmp to fleet52; no product source edits
+2026-11-29T10:07:30Z wrote defects.json pass-fail-matrix.json evidence.md from exact candidate git-show mechanical evidence
+2026-11-29T10:11:55Z reclassified owner/principal access after exact launch.rs + desktop_remote.rs + remote-access owner-bypass inspection; defect count revised 11->10
+2026-11-29T10:13:31Z started background serialized runtime waiter: for i in $(seq 1 240); do if [ ! -d /tmp/dsh52-runtime-lock ]; then python3 .../driver/runtime_smoke.py; retry only exit 75; fi; sleep 2; done
+2026-11-29T10:16:56Z runtime completed: exact sha256-verified dsh-gpui pid 72207 launched 10:15:47Z under /tmp/dsh52-runtime-lock, backend Ready 10:15:47Z, screenshots 10:15:48-52Z, no panic, process tree killed and temp removed
+
+Exact reproducibility command forms used by this lane (ad-hoc Python here-documents are represented by the exact operations they performed; their machine-readable outputs are the JSON files beside this log):
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/upload-gates-retry-residual
+2. cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+4. stat -f '%N %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+5. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+6. git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+7. python3 - <<'PY' ... subprocess.check_output(['git','-C','/Users/devin/repos/deepseek-harness-gpui','show',f'{commit}:{path}']) ... PY
+   (extracted exact-candidate line excerpts and sha256/needle evidence; no mutable-checkout source was used)
+8. python3 driver/runtime_smoke.py
+   (the script itself is preserved at driver/runtime_smoke.py; it verifies manifest sha256/size, mkdirs /tmp/dsh52-runtime-lock, launches /Users/devin/dsh-fleet52-runtime/dsh-gpui with isolated DSH_* dirs under /tmp/dsh52-upload-gates-runtime, captures window screenshots, kills the process group, removes temp state, and releases the lock)
+9. grep -R "fileUploads/upload" -n /Users/devin/repos/deepseek-harness/packages/client /Users/devin/repos/deepseek-harness/docs
+10. git -C /Users/devin/repos/deepseek-harness-gpui grep -n "Principal::owner\|PrincipalKind::Owner\|kind:.*owner\|\"owner\"" c9ff5b7565c004d124b2c523119c712b01256938 -- rust/apps rust/crates/client rust/crates/boot rust/crates/api/gateway

@@ -1,0 +1,51 @@
+{
+  "status": "fail",
+  "binary_facts": {
+    "path": "/tmp/dshcentralrel-target/release/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "manifest_validation_head": null,
+    "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "manifest_dsh_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_sha256": "696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40",
+    "actual_size": 58411904,
+    "actual_mtime_epoch": 1795946345.9296405,
+    "verified_exact_manifest_match": true
+  },
+  "launch_at": "2026-11-29T10:16:09.877505Z",
+  "ready_at": "2026-11-29T10:16:24.317082Z",
+  "session_create_status": 200,
+  "command_cases": {
+    "compact-bare": {
+      "http_status": 404,
+      "result": null
+    },
+    "export-bare": {
+      "http_status": 404,
+      "result": null
+    },
+    "export-args": {
+      "http_status": 404,
+      "result": null
+    },
+    "feedback-empty": {
+      "http_status": 404,
+      "result": null
+    },
+    "feedback-text": {
+      "http_status": 404,
+      "result": null
+    },
+    "unmatched": {
+      "http_status": 404,
+      "result": null
+    }
+  },
+  "feedback_event_kinds": [],
+  "export_head_status": 401,
+  "export_get_status": 401,
+  "export_zip_entries": [],
+  "session_id_redacted": true,
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T10:16:24.450303Z"
+}

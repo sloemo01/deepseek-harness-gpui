@@ -1,0 +1,19 @@
+# rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs @ c9ff5b7565c004d124b2c523119c712b01256938
+--- lines 90-98
+    90	#[derive(Debug, Default, Deserialize)]
+    91	#[serde(rename_all = "camelCase")]
+    92	struct ShellRowConfig {
+    93	    cwd: Option<String>,
+    94	    timeout_ms: Option<f64>,
+    95	    max_timeout_ms: Option<f64>,
+    96	    max_output_bytes: Option<usize>,
+    97	    grace_ms: Option<f64>,
+    98	}
+--- lines 599-605
+   599	        let executor = SandboxBashExecutor::with_async_provider(
+   600	            config.clone(),
+   601	            default_policy,
+   602	            Arc::new(BashLocalSandboxAdapter { provider: sandbox }),
+   603	            subprocess,
+   604	        );
+   605	        ctx.provide("shell", Arc::new(ComposedShell::Bash(Arc::new(executor))))?;

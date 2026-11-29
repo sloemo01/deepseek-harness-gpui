@@ -1,0 +1,140 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "checks": {
+    "candidate_main_usage_open_turn_lines": [
+      4751,
+      6377,
+      10930,
+      12106,
+      19982,
+      20142,
+      20143,
+      20145,
+      20147,
+      20149,
+      20172,
+      20563
+    ],
+    "candidate_panel_fixed_above_trigger": true,
+    "candidate_panel_has_flip_or_position_fallback": false,
+    "candidate_panel_has_max_height": false,
+    "candidate_panel_has_overflow_scroll": false,
+    "candidate_usage_module_has_key_handler": false,
+    "candidate_usage_module_has_outside_handler": false,
+    "candidate_usage_mutation_lines": [
+      4751,
+      6377,
+      10930,
+      12106,
+      20142,
+      20143,
+      20149,
+      20563
+    ],
+    "close_drawer_surface_mentions_usage": false,
+    "close_stats_popover_mentions_usage": false,
+    "escape_key_down_mentions_usage": false,
+    "keyboard_enter_space_activation": true,
+    "legacy_u115a_still_present": true,
+    "oracle_capture_click_sibling_close": true,
+    "oracle_escape_any_keydown": true,
+    "oracle_outside_pointerdown": true,
+    "oracle_panel_clamps_flips_scrolls": true,
+    "root_mouse_handlers_mention_usage": false,
+    "toggle_capacity_eviction_only": true,
+    "toggle_clears_siblings_before_insert": false,
+    "toggle_is_multi_member_btree_set": true,
+    "trigger_activation_no_mouse_down": true,
+    "trigger_activation_uses_on_click": true,
+    "usage_rendered_only_after_closing": true,
+    "usage_rendered_only_detailed": true
+  },
+  "formatting_algorithm_comparison": {
+    "candidate_refs": [
+      "rust/crates/client/ui-core/src/chat/format.rs:9-29 compact scaling",
+      "rust/crates/client/ui-core/src/chat/format.rs:32-44 exact grouping",
+      "rust/crates/client/ui-core/src/chat/format.rs:83-123 cache-hit rounding"
+    ],
+    "excerpts": [
+      "excerpts/oracle-token-format-numbered.txt",
+      "excerpts/rust-format-head-numbered.txt"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/token-format.ts:9-15 compact scaling",
+      "packages/client/ui-chat/src/client/chat/token-format.ts:23-30 exact grouping",
+      "packages/client/ui-chat/src/client/chat/token-format.ts:67-98 cache-hit rounding"
+    ],
+    "verdict": "same thresholds, grouping, positive-tie rounding, and partial-full-hit precision algorithm; Rust uses u64/saturating arithmetic for non-negative token counts"
+  },
+  "hash_compare": {
+    "controls": {
+      "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "changed_since_fleet48": true,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "fleet48_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+      "fleet51_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs"
+    },
+    "format": {
+      "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "changed_since_fleet48": false,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet48_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "fleet51_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+      "path": "rust/crates/client/ui-core/src/chat/format.rs"
+    },
+    "legacy_u115a": {
+      "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "changed_since_fleet48": true,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "fleet48_sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "fleet51_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+    },
+    "main": {
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "changed_since_fleet48": true,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet48_sha256": "d3dd61462e35d85162fa2db4ebca49076944e0277cbe59c5c5d6fce56d81ccd1",
+      "fleet51_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    "turn_tail": {
+      "candidate_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "changed_since_fleet48": true,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea",
+      "fleet48_sha256": "c32f72e0f94294c2f7f6aa7ae31b125ca4e2ee959b84f0cb44efd7acef6f1dea",
+      "fleet51_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs"
+    },
+    "usage": {
+      "candidate_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "changed_since_fleet48": true,
+      "changed_since_fleet51": false,
+      "fleet45_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5",
+      "fleet48_sha256": "5d9f7f10c340e12d19cc6c9cc64a2646cd40e26a3f65399a8da4d4552c49c0b5",
+      "fleet51_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs"
+    }
+  },
+  "line_refs": {
+    "click_keyboard_control": "rust/crates/client/ui-chat/src/units/u116b/controls.rs:14-35",
+    "close_drawer_surface": "rust/apps/dsh-gpui/src/main.rs:10828-10852",
+    "completed_timing": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs:157-174",
+    "escape_key_down": "rust/apps/dsh-gpui/src/main.rs:9727-9737",
+    "session_switch_clear": "rust/apps/dsh-gpui/src/main.rs:20556-20565",
+    "shell_mouse_wiring": "rust/apps/dsh-gpui/src/main.rs:20697-20714",
+    "usage_dialog_content": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:40-111,113-197",
+    "usage_panel_placement": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:243-251",
+    "usage_toggle": "rust/apps/dsh-gpui/src/main.rs:20138-20155",
+    "usage_trigger_content": "rust/crates/client/ui-chat/src/units/u116b/usage.rs:204-242"
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_status_porcelain_empty": true,
+  "validated_at": "2026-11-29T10:03:03.104529Z"
+}

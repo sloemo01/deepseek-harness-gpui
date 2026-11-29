@@ -1,0 +1,60 @@
+{
+  "lane": "upload-gates-retry-residual",
+  "status": "fail",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/upload-gates-retry-residual",
+  "defect_count": 10,
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verified_at": "2026-11-29T10:15:47.170329Z",
+  "launched_at": "2026-11-29T10:15:47.170556Z",
+  "backend_ready_at": "2026-11-29T10:15:47.526460Z",
+  "screenshot_times": [
+    "2026-11-29T10:15:48.696133Z",
+    "2026-11-29T10:15:51.029195Z",
+    "2026-11-29T10:15:52.171424Z"
+  ],
+  "runtime_status": "completed-limited-smoke",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:17:34.983768+00:00",
+  "defect_ids": [
+    "UPG52-01",
+    "UPG52-02",
+    "UPG52-03",
+    "UPG52-04",
+    "UPG52-05",
+    "UPG52-06",
+    "UPG52-07",
+    "UPG52-08",
+    "UPG52-09",
+    "UPG52-10"
+  ],
+  "fleet45_classification": {
+    "D1 prompt/cancel access": "stale/invalid for owner-local GPUI: desktop_remote always invokes as PrincipalKind::Owner and owner bypasses remote access; hardcoded allowed facts are correct on this product path",
+    "fixed fileUploads/upload access": "pass-owner semantics; fleet50/51 regression claims are stale/invalid for owner-local GPUI",
+    "D2 image non-ready service rejection": "residual in reusable controller as UPG52-10; native shell click path mitigated",
+    "D3 stale retry progress": "residual-expanded as UPG52-04",
+    "D4 echo retirement ownership": "residual as UPG52-06",
+    "D5 disposal quiescence": "residual-expanded as UPG52-05",
+    "D6 continuable-subagent image staging": "fixed in native drop path",
+    "D7 non-continuable/picker intake gates": "changed: noncontinuable/image-limit intake fixed; locked/machineBusy residual as UPG52-01; picker missing regression as UPG52-02",
+    "fixed prompt acceptance race": "still passing",
+    "fixed host/http upload gates": "still passing",
+    "fixed cross-session movement": "regressed in active native shell as UPG52-09 despite correct unused reusable apply.rs",
+    "newer native-shell defects confirmed": [
+      "UPG52-03 concurrency bypass",
+      "UPG52-07 serialization failure orphan echo",
+      "UPG52-08 acceptance clears uncaptured ready attachments"
+    ]
+  },
+  "summary": "Exact c9ff5b7 static revalidation found 10 defects in active/reusable upload and prompt-acceptance paths. Important correction to older fleets: hardcoded prompt/cancel/upload-allowed access facts are not defects for owner-local GPUI because its desktop backend invocations are PrincipalKind::Owner and owner bypasses remote access. Remaining failures include locked/machineBusy drop intake, missing /file picker, concurrency bypass, retry/stale progress supersession, missing cancellation/quiescence, echo-retirement ownership, serialization orphan echo, acceptance clearing uncaptured attachments, cross-session attachment loss, and reusable-service non-ready image inlining. Noncontinuable-subagent and continuable-image semantics are fixed; upload-held send gate, acceptance race, and low-level host/HTTP gates pass. Fresh exact binary launched under the mandated lock and completed a limited smoke without panic.",
+  "key_files": {
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "evidence": "evidence.md",
+    "static_checks": "static-mechanical-checks.json",
+    "oracle_checks": "oracle-mechanical-checks.json",
+    "binary": "binary-verification.json",
+    "runtime": "runtime-summary.json",
+    "commands": "commands.log"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "generated_at": "2026-11-29T10:05:44.067817Z",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "summary": {
+    "pass": 9,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "matrix": [
+    {
+      "check": "exact locale copy keys",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/src/client/locale.ts; packages/client/ui-conversation/src/client/locales.ts; packages/client/locale/src/locales/*.ts",
+      "rust_ref": "rust/crates/client/ui-core/src/locale/generated.rs",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "compact duration 45230ms",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "compact duration 162000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "compact duration 100000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "compact duration 62000ms",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "compact duration 800ms",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:135-138,506-509",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:279",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "cache-hit exact rounding matrix",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/tests/chat-stats.client.spec.tsx:215-236; packages/client/ui-chat/src/client/chat/token-format.ts:67-98",
+      "rust_ref": "rust/crates/client/ui-core/src/chat/format.rs:36-104",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "production fallback selection",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19001",
+      "classification": "confirmed"
+    },
+    {
+      "check": "window fallback decode with missing step start",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219; rust/apps/dsh-gpui/src/main.rs:19001",
+      "classification": "residual"
+    },
+    {
+      "check": "window fallback recursive nested tool time",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:232",
+      "classification": "residual"
+    },
+    {
+      "check": "context occupancy normal cases",
+      "status": "pass",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:15-25; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:31-40,101-124",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:33",
+      "classification": "unchanged-pass"
+    },
+    {
+      "check": "context occupancy zero-capacity edge",
+      "status": "warning",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-conversation/src/client/context-occupancy.ts:20-24",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:37",
+      "classification": "unchanged-warning"
+    },
+    {
+      "check": "stats popover own-trigger toggle",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/stat-dialog.ts:36-48",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703; rust/apps/dsh-gpui/src/main.rs:4666",
+      "classification": "changed-regression"
+    },
+    {
+      "check": "context popover own-trigger toggle",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "classification": "residual"
+    },
+    {
+      "check": "stats popover Escape dismissal",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7807; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788",
+      "classification": "changed-regression"
+    },
+    {
+      "check": "context popover Escape dismissal",
+      "status": "fail",
+      "counted_defect": true,
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1198",
+      "classification": "residual"
+    },
+    {
+      "check": "Escape modifier/IME exactness edge",
+      "status": "warning",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-46",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:9549",
+      "classification": "changed-warning"
+    },
+    {
+      "check": "static-to-interactive pill state transition",
+      "status": "warning",
+      "counted_defect": false,
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-265",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:4664",
+      "classification": "unchanged-warning"
+    },
+    {
+      "check": "sessionStats fractional output-token accounting",
+      "status": "warning",
+      "counted_defect": false,
+      "oracle_ref": "packages/session/session-stats/src/projection.ts:94-99,147-153",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:79",
+      "classification": "unchanged-warning"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:5148-5162
+ 5148	            AttachmentView::new(
+ 5149	                AttachmentPresentation::Composer,
+ 5150	                cx.global::<Catalog>().locale(),
+ 5151	                cx,
+ 5152	            )
+ 5153	        });
+ 5154	        let composer_attachment_events = cx.subscribe(
+ 5155	            &composer_attachment_view,
+ 5156	            |this, _, event, cx| match event {
+ 5157	                AttachmentEvent::Remove(id) => this.remove_composer_attachment(id, cx),
+ 5158	                AttachmentEvent::Retry(id) => this.retry_composer_attachment(id, cx),
+ 5159	            },
+ 5160	        );
+ 5161	        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
+ 5162	        window.focus(&composer_focus);

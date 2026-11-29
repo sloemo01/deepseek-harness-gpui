@@ -1,0 +1,104 @@
+{
+  "lane": "slash-enter-execution-residual",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:08:00Z",
+  "matrix": [
+    {
+      "area": "warm typed input-command canonical name/args construction",
+      "oracle_expectation": "catalog-backed input command canonicalizes to the catalog command name and executes through command.execute transaction semantics",
+      "candidate_evidence": "rust/apps/dsh-gpui/src/main.rs:5171-5223 resolves a cached descriptor, canonicalizes the line, and dispatches execute_command_line",
+      "verdict": "narrow-static-pass-shaped",
+      "defect": null,
+      "notes": "Name/args construction is shaped correctly only when the catalog is already hot; transaction semantics still fail under D5."
+    },
+    {
+      "area": "warm bare command dispatch shape",
+      "oracle_expectation": "bare no-input command executes detached without becoming a model prompt",
+      "candidate_evidence": "rust/apps/dsh-gpui/src/main.rs:5198-5220 sends bare catalog commands to execute_command_line instead of submit_composer_admission",
+      "verdict": "narrow-static-pass-shaped",
+      "defect": null,
+      "notes": "Admission-miss reporting still fails under D4."
+    },
+    {
+      "area": "cold typed known command / no literal leakage",
+      "oracle_expectation": "Enter adjudication strong-waits the command directory before deciding; a known command can never silently downgrade to prompt text",
+      "candidate_evidence": "main.rs:5171-5223 synchronously reads only command_catalog; a miss reaches submit_composer_admission at line 5223. Oracle service.ts:344 awaits directory.ensureReady.",
+      "verdict": "fail",
+      "defect": "D1",
+      "fleet45_overlap": "residual"
+    },
+    {
+      "area": "catalog list failure retry behavior",
+      "oracle_expectation": "failed directories retry through ensureReady and warmup failure rejects adjudication with an error",
+      "candidate_evidence": "main.rs:12209 treats contains_key as complete; main.rs:12227 caches Vec::new() on commands/list error",
+      "verdict": "fail",
+      "defect": "D1",
+      "fleet45_overlap": "residual"
+    },
+    {
+      "area": "claimed-argument slash trigger suppression",
+      "oracle_expectation": "machine phase claimed maps to trigger guard tier claimed; slash completion is suppressed inside command arguments",
+      "candidate_evidence": "main.rs:13715-13721 and 18851-18856 hardcode GuardTier::Plain; ui-input-trigger mod.rs:499 suppresses slash only for GuardTier::Claimed",
+      "verdict": "fail",
+      "defect": "D2",
+      "fleet45_overlap": "residual"
+    },
+    {
+      "area": "fresh nonempty menu Enter pick",
+      "oracle_expectation": "ready highlighted rows pick on Enter",
+      "candidate_evidence": "main.rs:19071-19072 now derives enter_claimed directly from trigger-open state rather than the previous row cache",
+      "verdict": "fixed-static-pass-shaped",
+      "defect": null,
+      "fleet45_overlap": "fixed subpart of old D3"
+    },
+    {
+      "area": "loading/no-highlight menu Enter",
+      "oracle_expectation": "pending menu with no highlight passes Enter into adjudication; adjudication strong-waits",
+      "candidate_evidence": "main.rs:18877-18898 treats catalog loading as slash_trigger_open; main.rs:19071-19072 publishes it as enter_claimed; input_bar.rs:753-764 captures Enter; main.rs:12355-12358 drops empty candidates",
+      "verdict": "fail",
+      "defect": "D3",
+      "fleet45_overlap": "residual, narrowed/broadened: stale-cache fresh-menu fixed but loading/no-highlight remains"
+    },
+    {
+      "area": "query-filtered empty menu Enter/arrows/escape",
+      "oracle_expectation": "all-ready-empty groups auto-close; Enter passes and editor navigation resumes",
+      "candidate_evidence": "menu.ts oracle lines 78/118/126 auto-close; candidate raw catalog nonempty state keeps menu open, command_menu_overlay can write zero rows at main.rs:12984, and empty keys return at main.rs:12355-12358 after input_bar.rs:753-764 capture",
+      "verdict": "fail",
+      "defect": "D3",
+      "fleet45_overlap": "residual"
+    },
+    {
+      "area": "detached bare admission miss reporting",
+      "oracle_expectation": "commands.execute undefined admission maps to an error outcome and detached execution surfaces it because no lifecycle was logged",
+      "candidate_evidence": "session.rs:652-669 maps absent value to false; execute_command_line main.rs:12307-12315 handles only Err and discards Ok(false)",
+      "verdict": "fail",
+      "defect": "D4",
+      "fleet45_overlap": "residual"
+    },
+    {
+      "area": "input-command frozen transaction/failure retention",
+      "oracle_expectation": "claimed command occupies the frozen in-flight submitting slot; failure retains/restores claim and draft",
+      "candidate_evidence": "execute_command_line clears the draft before the RPC at main.rs:12299-12305, spawns detached execution at 12307-12315, and never sets composer_submitting or a submit gate; only ordinary prompt admission sets composer_submitting at main.rs:13619",
+      "verdict": "fail",
+      "defect": "D5",
+      "fleet45_overlap": "not present in fleet45; introduced by central43a8 regression and residual at c9ff5b75"
+    },
+    {
+      "area": "input-command attachment semantics",
+      "oracle_expectation": "unsupported attachments are refused before submit; supported attachments are serialized into commands.execute",
+      "candidate_evidence": "main.rs has no command_with_attachments call; execute_command_line uses session.command at main.rs:12308, whose convenience implementation always passes Vec::new() at session.rs:652-653",
+      "verdict": "fail",
+      "defect": "D5",
+      "fleet45_overlap": "not present in fleet45; introduced by central43a8 regression and residual at c9ff5b75"
+    }
+  ],
+  "defects": [
+    {"id":"D1","classification":"fleet45 residual","title":"cold/failed catalog can leak known slash command text as an ordinary prompt"},
+    {"id":"D2","classification":"fleet45 residual","title":"claimed command arguments are not protected by the claimed trigger guard"},
+    {"id":"D3","classification":"fleet45 residual but narrowed","title":"empty/no-highlight menus still swallow Enter and navigation; stale-cache fresh-menu Enter is fixed"},
+    {"id":"D4","classification":"fleet45 residual","title":"commands.execute admission misses remain silent"},
+    {"id":"D5","classification":"central43a8 regression residual at c9ff5b75","title":"input commands are optimistically detached, clear before admission, lose failure retention/freeze, and drop attachment semantics"}
+  ],
+  "defect_count": 5
+}

@@ -1,0 +1,430 @@
+     1	//! Native profile plugin manager facade.
+     2	//!
+     3	//! This type owns the same profile files and pnpm operations as the TypeScript
+     4	//! manager. Live Cordis loader inventory, HMR application, approval UI, remote
+     5	//! events, and the Official bundle catalog are injected integration seams rather
+     6	//! than hidden global state; their absence is represented honestly as restart-
+     7	//! required/static inventory behavior.
+     8	
+     9	use crate::units::u094a::{approve_builds, record_pending_builds};
+    10	use crate::units::u094b::install_spec::{ParsedInstallSpec, dependency_spec, parse_install_spec};
+    11	use crate::units::u094b::official_install_target::official_bundle_install_target;
+    12	use crate::units::u094c::operations::{
+    13	    OperationCancellation, PackageOperationContext, PackageOperationOptions, PackageViewOptions,
+    14	    anchor_path_spec, direct_dependencies, read_profile_registry, registry_arguments,
+    15	    run_plugin_command, run_profile_pnpm, view_profile_package,
+    16	};
+    17	use crate::units::u094c::patch::{PluginPatchContext, bundle_patch_rows, write_plugin_enabled};
+    18	use crate::units::u094c::registry::{
+    19	    RegistryFailureAttribution, attribute_failure, normalize_registry, registry_plan,
+    20	};
+    21	use crate::units::u094c::types::*;
+    22	use crate::units::u094c::versions::{
+    23	    VERSION_FIELDS, VERSION_LIST_FIELDS, newer_versions, version_facts,
+    24	};
+    25	use dsh_boot_app_boot::units::u093a::{
+    26	    PATCH_FILENAME, PROFILE_COMPATIBILITY_FILENAME, assert_bundle_platform, bundle_patch_paths,
+    27	    compose_entries, evaluate_plugin_compatibility, load_optional_patches,
+    28	    read_profile_compatibility, read_profile_manifest, read_profile_version_exemptions,
+    29	    resolve_bundle_dir, set_profile_version_exemption, write_profile_bundles,
+    30	};
+    31	use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
+    32	use dsh_cordis::js_bridge::JsServiceValue;
+    33	use dsh_cordis::{Context as CordisContext, Plugin};
+    34	use dsh_prelude::async_trait;
+    35	use dsh_util_atomic_write::{FileLockOptions, with_file_lock};
+    36	use serde::{Deserialize, Serialize};
+    37	use serde_json::Value;
+    38	use std::collections::{BTreeMap, BTreeSet, HashMap};
+    39	use std::fs;
+    40	use std::path::{Path, PathBuf};
+    41	use std::sync::{Arc, Mutex};
+    42	
+    43	pub const NPMMIRROR_REGISTRY: &str = "https://registry.npmmirror.com";
+    44	
+    45	/// Static metadata for an Official catalog entry, injected by the application
+    46	/// because the catalog itself belongs to the official-bundles package.
+    47	#[derive(Debug, Clone, PartialEq)]
+    48	pub struct OfficialCatalogEntry {
+    49	    pub package_name: String,
+    50	    pub meta: Option<PluginLocalizedMeta>,
+    51	    pub platforms: Option<Value>,
+    52	}
+    53	
+    54	/// Immutable manager configuration with the TypeScript defaults already applied.
+    55	#[derive(Debug, Clone)]
+    56	pub struct PluginManagerConfig {
+    57	    pub profile: String,
+    58	    pub profile_dir: PathBuf,
+    59	    pub install_anchor: PathBuf,
+    60	    pub cwd: PathBuf,
+    61	    pub home: Option<PathBuf>,
+    62	    pub pnpm_command: String,
+    63	    pub output_bytes: usize,
+    64	    pub lock_wait_ms: u64,
+    65	    pub inspect_timeout_ms: u64,
+    66	    pub idle_timeout_ms: u64,
+    67	    pub fallback_registries: Vec<String>,
+    68	    pub registry: RegistryValue,
+    69	    pub version_list_limit: usize,
+    70	    pub runtime_version: String,
+    71	    /// Whether the host HMR service is present. Without it every successful
+    72	    /// persistent change is restart-required, matching startup-only profiles.
+    73	    pub hmr: bool,
+    74	    /// Bundle layers that were running when this process started. Startup-only
+    75	    /// removal keeps their package payload available until restart.
+    76	    pub started_bundles: Vec<String>,
+    77	    pub optional_bundles: BTreeSet<String>,
+    78	    pub protected_plugins: BTreeSet<String>,
+    79	    pub official_catalog: Vec<OfficialCatalogEntry>,
+    80	}
+    81	
+    82	impl PluginManagerConfig {
+    83	    pub fn new(profile: impl Into<String>, profile_dir: PathBuf, install_anchor: PathBuf) -> Self {
+    84	        Self {
+    85	            profile: profile.into(),
+    86	            profile_dir,
+    87	            install_anchor,
+    88	            cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+    89	            home: None,
+    90	            pnpm_command: "pnpm".into(),
+    91	            output_bytes: 16_384,
+    92	            lock_wait_ms: 120_000,
+    93	            inspect_timeout_ms: 20_000,
+    94	            idle_timeout_ms: 600_000,
+    95	            fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
+    96	            registry: None,
+    97	            version_list_limit: 20,
+    98	            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
+    99	            hmr: false,
+   100	            started_bundles: Vec::new(),
+   101	            optional_bundles: BTreeSet::new(),
+   102	            protected_plugins: BTreeSet::new(),
+   103	            official_catalog: Vec::new(),
+   104	        }
+   105	    }
+   106	}
+   107	
+   108	struct InstallControl {
+   109	    cancellation: OperationCancellation,
+   110	    applying: bool,
+   111	    result: Arc<Mutex<Option<ChangeResult>>>,
+   112	}
+   113	
+   114	fn leaf_rows(rows: &[Value]) -> Vec<Value> {
+   115	    let mut out = Vec::new();
+   116	    fn visit(row: &Value, out: &mut Vec<Value>) {
+   117	        out.push(row.clone());
+   118	        if row.get("group").and_then(Value::as_bool) == Some(true) {
+   119	            if let Some(children) = row.get("config").and_then(Value::as_array) {
+   120	                for child in children {
+   121	                    visit(child, out);
+   122	                }
+   123	            }
+   124	        }
+   125	    }
+   126	    for row in rows {
+   127	        visit(row, &mut out);
+   128	    }
+   129	    out
+   130	}
+   131	
+   132	/// Native profile plugin manager.
+   133	pub struct PluginManager {
+   134	    config: PluginManagerConfig,
+   135	    events: Arc<dyn PluginManagerEventSink>,
+   136	    installs: Arc<Mutex<HashMap<PluginInstallRequestId, InstallControl>>>,
+   137	    installed_from: Arc<Mutex<HashMap<String, RegistryValue>>>,
+   138	    inventory: Arc<Mutex<Vec<PluginInfo>>>,
+   139	    inventory_facade: Option<Arc<dyn PluginInventoryFacade>>,
+   140	    hmr: Option<Arc<dyn PluginHmrFacade>>,
+   141	}
+   142	
+   143	impl PluginManager {
+   144	    pub fn new(config: PluginManagerConfig) -> Self {
+   145	        Self {
+   146	            config,
+   147	            events: Arc::new(NullPluginManagerEvents),
+   148	            installs: Arc::new(Mutex::new(HashMap::new())),
+   149	            installed_from: Arc::new(Mutex::new(HashMap::new())),
+   150	            inventory: Arc::new(Mutex::new(Vec::new())),
+   151	            inventory_facade: None,
+   152	            hmr: None,
+   153	        }
+   154	    }
+   155	
+   156	    pub fn config(&self) -> &PluginManagerConfig {
+   157	        &self.config
+   158	    }
+   159	
+   160	    /// Install the event sink before the service is published. Construction-time
+   161	    /// injection keeps event publication free of a hidden global owner.
+   162	    pub fn with_events(mut self, events: Arc<dyn PluginManagerEventSink>) -> Self {
+   163	        self.events = events;
+   164	        self
+   165	    }
+   166	
+   167	    /// Read inventory through the host facade on every list call. The fallback
+   168	    /// snapshot remains for embedders that genuinely cannot supply live Loader state.
+   169	    pub fn with_inventory_facade(mut self, inventory: Arc<dyn PluginInventoryFacade>) -> Self {
+   170	        self.inventory_facade = Some(inventory);
+   171	        self
+   172	    }
+   173	
+   174	    /// Connect the lifecycle owner used after persistent composition changes.
+   175	    pub fn with_hmr(mut self, hmr: Arc<dyn PluginHmrFacade>) -> Self {
+   176	        self.hmr = Some(hmr);
+   177	        self
+   178	    }
+   179	
+   180	    pub fn emit_event(&self, event: &'static str, payload: Value) {
+   181	        self.events.emit(event, payload);
+   182	    }
+   183	
+   184	    fn emit_changed(&self, result: &ChangeResult, reason: PluginChangeReason) {
+   185	        if result.changed {
+   186	            self.emit_event(
+   187	                PLUGIN_MANAGER_CHANGED_EVENT,
+   188	                serde_json::json!({"reason": reason}),
+   189	            );
+   190	        }
+   191	    }
+   192	
+   193	    /// Install/update the live inventory snapshot supplied by the host plugin
+   194	    /// inventory integration. This is data input, not a mutable authority.
+   195	    pub fn set_inventory_snapshot(&self, entries: Vec<PluginInfo>) {
+   196	        if let Ok(mut inventory) = self.inventory.lock() {
+   197	            *inventory = entries;
+   198	        }
+   199	    }
+   200	
+   201	    fn operation_context(&self) -> PackageOperationContext {
+   202	        PackageOperationContext {
+   203	            profile: self.config.profile.clone(),
+   204	            dir: Some(self.config.profile_dir.clone()),
+   205	            install_anchor: self.config.install_anchor.clone(),
+   206	            cwd: self.config.cwd.clone(),
+   207	            home: self.config.home.clone(),
+   208	        }
+   209	    }
+   210	
+   211	    fn operation_options(&self) -> PackageOperationOptions {
+   212	        PackageOperationOptions {
+   213	            command: Some(self.config.pnpm_command.clone()),
+   214	            output_bytes: self.config.output_bytes,
+   215	            lock_wait_ms: Some(self.config.lock_wait_ms),
+   216	            idle_timeout_ms: Some(self.config.idle_timeout_ms),
+   217	            lookup_timeout_ms: Some(self.config.inspect_timeout_ms),
+   218	            runtime_version: self.config.runtime_version.clone(),
+   219	            ..PackageOperationOptions::default()
+   220	        }
+   221	    }
+   222	
+   223	    /// Persist one bundle selection change. The caller holds the profile write
+   224	    /// lock; validation is the same whether the gesture is direct enablement or
+   225	    /// the deselection phase of removal.
+   226	    fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
+   227	        let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
+   228	            .map_err(ManagementError::operation)?;
+   229	        let mut bundles = manifest.bundles();
+   230	        let present = bundles.iter().position(|bundle| bundle == name);
+   231	        if enabled || present.is_none() {
+   232	            let package_dir = resolve_bundle_dir(
+   233	                "dsh",
+   234	                name,
+   235	                &self.config.install_anchor,
+   236	                &self.config.profile_dir,
+   237	            )
+   238	            .map_err(ManagementError::operation)?;
+   239	            let bundle_manifest =
+   240	                read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
+   241	            if bundle_manifest
+   242	                .bundle()
+   243	                .and_then(|bundle| bundle.get("patch"))
+   244	                .is_none()
+   245	            {
+   246	                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+   247	            }
+   248	        }
+   249	        let changed = match (enabled, present) {
+   250	            (true, Some(_)) | (false, None) => false,
+   251	            (true, None) => {
+   252	                bundles.push(name.to_owned());
+   253	                true
+   254	            }
+   255	            (false, Some(index)) => {
+   256	                bundles.remove(index);
+   257	                true
+   258	            }
+   259	        };
+   260	        if changed {
+   261	            manifest = manifest.with_bundles(&bundles);
+   262	            write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+   263	                .map_err(ManagementError::operation)?;
+   264	        }
+   265	        Ok(changed)
+   266	    }
+   267	
+   268	    /// The exact persistent inputs whose before/after comparison defines
+   269	    /// `ChangeResult.changed` in the oracle manager.
+   270	    fn disk_state(&self) -> Result<String, String> {
+   271	        let mut state = String::new();
+   272	        for file in [
+   273	            "package.json",
+   274	            PATCH_FILENAME,
+   275	            "pnpm-workspace.yaml",
+   276	            PROFILE_COMPATIBILITY_FILENAME,
+   277	        ] {
+   278	            match fs::read_to_string(self.config.profile_dir.join(file)) {
+   279	                Ok(text) => state.push_str(&text),
+   280	                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+   281	                Err(error) => return Err(error.to_string()),
+   282	            }
+   283	            state.push('\0');
+   284	        }
+   285	        Ok(state)
+   286	    }
+   287	
+   288	    /// Whether any contributed row still has a live fiber. Inventory entry ids
+   289	    /// are Loader-owned and may carry include prefixes, while bundle patches
+   290	    /// address the raw row id; compare the final segment as the oracle's
+   291	    /// `entry.options.id` projection does.
+   292	    fn contributions_in_use(&self, rows: &[BundleRowInfo]) -> bool {
+   293	        let inventory = self.inventory_entries();
+   294	        rows.iter().any(|row| {
+   295	            inventory.iter().any(|entry| {
+   296	                entry.fiber_phase.is_some()
+   297	                    && entry.module_name == row.module_name
+   298	                    && (entry.entry_id == row.row_id
+   299	                        || entry.entry_id.rsplit(':').next() == Some(row.row_id.as_str()))
+   300	            })
+   301	        })
+   302	    }
+   303	
+   304	    /// Complete one removal result with the oracle's disk-state changed bit.
+   305	    /// Event publication follows the same commit point as the result: no
+   306	    /// removal event is synthesized before the persistent operation settles.
+   307	    fn finish_remove_result(&self, before: String, mut result: ChangeResult) -> ChangeResult {
+   308	        result.changed = self
+   309	            .disk_state()
+   310	            .map(|after| after != before)
+   311	            .unwrap_or(false);
+   312	        if result.application != ChangeApplication::RestartRequired {
+   313	            result.restart_reason = None;
+   314	        }
+   315	        self.emit_event(
+   316	            PLUGIN_MANAGER_CHANGED_EVENT,
+   317	            serde_json::json!({"reason": PluginChangeReason::Remove}),
+   318	        );
+   319	        result
+   320	    }
+   321	
+   322	    fn remove_failure(&self, before: String, name: &str, error: ManagementError) -> ChangeResult {
+   323	        let result = self.failed_result(ChangeStage::Remove, name, error);
+   324	        self.finish_remove_result(before, result)
+   325	    }
+   326	
+   327	    fn success_result(
+   328	        &self,
+   329	        stage: ChangeStage,
+   330	        target: impl Into<String>,
+   331	        enabled: Option<bool>,
+   332	    ) -> ChangeResult {
+   333	        let mut result = ChangeResult::initial(stage, target, self.config.hmr);
+   334	        result.changed = true;
+   335	        result.enabled = enabled;
+   336	        result
+   337	    }
+   338	
+   339	    fn failed_result(
+   340	        &self,
+   341	        stage: ChangeStage,
+   342	        target: impl Into<String>,
+   343	        error: ManagementError,
+   344	    ) -> ChangeResult {
+   345	        let mut result = ChangeResult::initial(stage, target, self.config.hmr);
+   346	        result.application = ChangeApplication::Failed;
+   347	        result.restart_reason = None;
+   348	        result.error = Some(error);
+   349	        result
+   350	    }
+   351	
+   352	    /// Apply the saved composition through the lifecycle owner. Startup-only
+   353	    /// profiles still validate the saved composition and truthfully report
+   354	    /// `restart-required`; HMR-capable profiles reconcile before the result is
+   355	    /// called applied.
+   356	    async fn apply_reload(&self, result: &mut ChangeResult, required_ids: &[String]) {
+   357	        if let Some(hmr) = &self.hmr {
+   358	            match hmr.reconcile_profile(required_ids).await {
+   359	                Ok((warnings, restart)) => {
+   360	                    if !warnings.is_empty() {
+   361	                        result.warnings = Some(warnings);
+   362	                    }
+   363	                    if let Some(reason) = restart {
+   364	                        result.application = ChangeApplication::RestartRequired;
+   365	                        result.restart_reason = Some(reason);
+   366	                    }
+   367	                }
+   368	                Err(error) => {
+   369	                    result.application = ChangeApplication::Failed;
+   370	                    result.restart_reason = None;
+   371	                    result.error = Some(ManagementError::operation(error));
+   372	                }
+   373	            }
+   374	        } else if let Err(error) = self.composed_profile_rows() {
+   375	            result.application = ChangeApplication::Failed;
+   376	            result.restart_reason = None;
+   377	            result.error = Some(ManagementError::operation(error));
+   378	        }
+   379	    }
+   380	
+   381	    async fn locked<T, Fut>(&self, operation: impl FnOnce() -> Fut) -> Result<T, String>
+   382	    where
+   383	        Fut: std::future::Future<Output = Result<T, String>>,
+   384	    {
+   385	        with_file_lock(
+   386	            self.config.profile_dir.join("package.json"),
+   387	            operation,
+   388	            FileLockOptions {
+   389	                wait_ms: Some(self.config.lock_wait_ms),
+   390	            },
+   391	        )
+   392	        .await
+   393	        .map_err(|error| error.to_string())
+   394	    }
+   395	
+   396	    /// Read granted exact-version exemptions and non-fatal record warnings.
+   397	    pub fn list_version_exemptions(&self) -> Value {
+   398	        let compatibility = read_profile_compatibility(&self.config.profile_dir);
+   399	        serde_json::json!({
+   400	            "runtimeVersion": self.config.runtime_version,
+   401	            "exemptions": compatibility.exemptions,
+   402	            "warnings": compatibility.warnings,
+   403	        })
+   404	    }
+   405	
+   406	    /// Grant or revoke one exact plugin/runtime exemption.
+   407	    pub async fn set_version_exemption(
+   408	        &self,
+   409	        package_version: &str,
+   410	        runtime_version: &str,
+   411	        enabled: bool,
+   412	        accept_risk: Option<bool>,
+   413	    ) -> Result<ChangeResult, String> {
+   414	        let this = self;
+   415	        self.locked(|| async {
+   416	            if let Err(error) = set_profile_version_exemption(
+   417	                &this.config.profile_dir,
+   418	                package_version,
+   419	                runtime_version,
+   420	                enabled,
+   421	                accept_risk.unwrap_or(false),
+   422	                &this.config.runtime_version,
+   423	            ) {
+   424	                return Ok(this.failed_result(
+   425	                    ChangeStage::Enable,
+   426	                    package_version,
+   427	                    ManagementError::operation(error),
+   428	                ));
+   429	            }
+   430	            let mut result =

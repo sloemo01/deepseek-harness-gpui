@@ -1,0 +1,22 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:230-250
+  230	        primary_stops,
+  231	        primary_retries,
+  232	        primary_disabled,
+  233	        interruptible,
+  234	        primary_submit_mode,
+  235	        plain_message_draft,
+  236	        primary_label_key,
+  237	        show_primary: !(if primary_stops {
+  238	            facts.cancel_denied
+  239	        } else {
+  240	            facts.prompt_denied
+  241	        }),
+  242	        can_accept_drop: !facts.upload_denied
+  243	            && facts.file_intake_available
+  244	            && (!facts.subagent || facts.continuable_subagent)
+  245	            && !locked
+  246	            && !machine_busy,
+  247	    }
+  248	}
+  249	
+  250	/// Placeholder priority: owner value, unavailable, steer queue, plan, default.

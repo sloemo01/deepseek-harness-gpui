@@ -1,0 +1,29 @@
+# Exact validation command families used by this lane (evidence only)
+
+# Binary freshness verification
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui /Users/devin/dsh-fleet52-runtime/build-manifest.json
+
+# Exact candidate static inspection (never the mutable parent checkout)
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-core/src/workspace/navigation.rs
+git grep 'dsh\.sessions\.current' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git grep 'client-local-storage' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git grep 'UiWorkspaceNavigator' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git grep 'restoration_plan(' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+git grep -E 'begin_navigation|restorationNavigation' c9ff5b7565c004d124b2c523119c712b01256938 -- 'rust/**/*.rs'
+
+# Oracle comparison was read from the pinned TypeScript oracle checkout
+# /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+# Deterministic serialized runtime probe; internally verifies manifest hashes, acquires
+# /tmp/dsh52-runtime-lock, RPC-seeds workspace/session/prompt through exact candidate dsh,
+# launches exact candidate dsh-gpui twice, screenshots windows, inspects state, kills its
+# process tree, removes /tmp/dsh52-workspace-relaunch-rpc-runtime, and releases the lock.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect/relaunch_runtime_rpc.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect/logs/runtime-rpc-driver-final.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect/logs/runtime-rpc-driver-final.stderr.log
+
+# Superseded probes, retained only for transparency:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect/relaunch_runtime.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-relaunch-autoselect/relaunch_runtime_rpc.py  # long-wait variant; never acquired lock and produced no runtime data

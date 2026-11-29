@@ -1,0 +1,20 @@
+{
+  "probe": "probe1-appleevents-no-text",
+  "launch_pid": 39066,
+  "launch_utc": "2026-11-29T10:11:09.343394Z",
+  "lock_acquired_utc": "2026-11-29T10:11:09.342784Z",
+  "lock_released_utc": "2026-11-29T10:11:28.098165Z",
+  "screenshots": "screenshots/probe1-appleevents-no-text/",
+  "visual_review": {
+    "01-fresh-goal-menu.png": "placeholder remains visible; no /go text and no command menu rows",
+    "03-empty-refinement.png": "byte-identical to 02-after-fresh-goal-enter.png; no /z text visible",
+    "05-claimed-argument-menu.png": "placeholder remains visible; no claimed argument text or slash menu rows"
+  },
+  "session_summary": {
+    "event_count": 1,
+    "user_texts": [],
+    "command_events": []
+  },
+  "conclusion": "inconclusive input-path failure: AppleEvents keystroke input did not reach the composer, so this probe is not used as behavior pass/fail evidence",
+  "positive_runtime_freshness_value": "verified exact binary launches and backend becomes ready under the serialized lock"
+}

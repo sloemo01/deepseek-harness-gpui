@@ -1,0 +1,149 @@
+{
+  "analyzed_at": "2026-11-29T10:15:47.094995Z",
+  "session_id": "session-4f851bc9-8c60-401d-abea-890d72aa0a4a",
+  "host_pid": 72070,
+  "host_ready_url": "http://127.0.0.1:55237",
+  "commands_list_status": 200,
+  "commands_list_names": [],
+  "permission_presets_catalog": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-permission-catalog",
+      "result": {
+        "ok": true,
+        "value": {
+          "options": [
+            {
+              "value": "read-only",
+              "name": "read-only"
+            },
+            {
+              "value": "workspace-write",
+              "name": "workspace-write"
+            },
+            {
+              "value": "danger-full-access",
+              "name": "danger-full-access"
+            }
+          ],
+          "defaultOptions": [
+            {
+              "value": "read-only",
+              "name": "read-only"
+            },
+            {
+              "value": "workspace-write",
+              "name": "workspace-write"
+            },
+            {
+              "value": "danger-full-access",
+              "name": "danger-full-access"
+            }
+          ],
+          "defaultPreset": "workspace-write"
+        }
+      }
+    }
+  },
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "commands": {
+    "goal_create": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "goal_status": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "goal_pause": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "goal_resume": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "goal_unknown_edit": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "goal_clear": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "plan_on": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "plan_off": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "permission_status": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "permission_read_only": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "permission_feff": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "permission_unknown": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "unknown_command": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    },
+    "plain_text": {
+      "http_status": 404,
+      "ok": null,
+      "kind": null,
+      "text": null
+    }
+  },
+  "events": [],
+  "key_sequences": {
+    "goal_create": [],
+    "plan_and_permission_state": []
+  },
+  "oracle_expectation_checks": {
+    "permission_feff_should_be_status_not_unknown_preset": "U+FEFF trims empty in JavaScript, so /permission U+FEFF should display current preset",
+    "goal_edit_feff_should_edit": "/^edit(?=\\s)/iu treats U+FEFF as whitespace, so edit\\uFEFFobjective should parse as edit",
+    "permission_presets_set_should_not_404": "oracle exposes permissionPresets/set as a Remote endpoint"
+  }
+}

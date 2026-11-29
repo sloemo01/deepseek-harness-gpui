@@ -1,0 +1,60 @@
+  1355	fn completed_process_rows(
+  1356	    rows: Vec<Row>,
+  1357	    turns: &[CompletedTurnEvidence],
+  1358	    session: &str,
+  1359	    open: &VecDeque<String>,
+  1360	    locale: Locale,
+  1361	) -> Vec<Row> {
+  1362	    let mut visible = Vec::new();
+  1363	    let mut bash_group: Option<(u64, u64, usize)> = None;
+  1364	    for row in rows {
+  1365	        let seq = row.seq();
+  1366	        let turn = turns.iter().find(|turn| {
+  1367	            turn.start_seq.is_some_and(|start| seq >= start.saturating_mul(1024))
+  1368	                && seq < turn.seq.saturating_mul(1024)
+  1369	        });
+  1370	        let Some(turn) = turn else {
+  1371	            bash_group = None;
+  1372	            visible.push(row);
+  1373	            continue;
+  1374	        };
+  1375	        let control = turn.process_seq.unwrap_or(turn.seq).saturating_mul(1024).saturating_sub(1);
+  1376	        let always_open = matches!(
+  1377	            turn.reason,
+  1378	            Some(NativeTurnEndReason::Error | NativeTurnEndReason::Aborted | NativeTurnEndReason::Interrupted)
+  1379	        );
+  1380	        let turn_open = always_open || open.contains(&format!("{session}:turn:{control}"));
+  1381	        if matches!(&row, Row::Tool { name, .. } if name == "bash") {
+  1382	            if !turn_open {
+  1383	                continue;
+  1384	            }
+  1385	            let group = if let Some((turn_id, group, index)) = bash_group
+  1386	                && turn_id == turn.turn
+  1387	            {
+  1388	                if let Row::Process { calls, .. } = &mut visible[index] {
+  1389	                    *calls += 1;
+  1390	                }
+  1391	                group
+  1392	            } else {
+  1393	                bash_group = Some((turn.turn, seq, visible.len()));
+  1394	                visible.push(Row::Process {
+  1395	                    seq,
+  1396	                    title: chat_t(locale, "message.stepProcess.done.commands"),
+  1397	                    running: None,
+  1398	                    calls: 1,
+  1399	                    activity: ProcessActivity::Commands,
+  1400	                });
+  1401	                seq
+  1402	            };
+  1403	            if open.contains(&format!("{session}:group:{group}")) {
+  1404	                visible.push(row);
+  1405	            }
+  1406	        } else {
+  1407	            bash_group = None;
+  1408	            if turn_open || !matches!(row, Row::Reasoning { .. } | Row::Tool { .. } | Row::Process { .. }) {
+  1409	                visible.push(row);
+  1410	            }
+  1411	        }
+  1412	    }
+  1413	    visible
+  1414	}

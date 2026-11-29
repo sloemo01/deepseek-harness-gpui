@@ -1,0 +1,46 @@
+# rust/crates/client/ui-directory-picker-native/src/units/u134c/local.rs:45-70
+///
+/// Cancellation and platform failure are returned as-is. This function never
+/// retries through another picker backend.
+pub fn pick_local(cx: &mut App, prompt: Option<SharedString>) -> impl Future<Output = PickResult> {
+    // The Electron bridge restores/shows/focuses its owning window before the
+    // modal. GPUI window activation performs the same platform operation,
+    // including restoring a minimized Windows window.
+    foreground_primary_window(cx);
+    let reply = cx.prompt_for_paths(PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt,
+    });
+    async move { read_paths(reply).await }
+}
+
+type SharedPick = Shared<PickFuture>;
+
+#[derive(Default)]
+struct PendingPicks {
+    generation: u64,
+    active: Option<(u64, SharedPick)>,
+}
+
+/// Window-equivalent local chooser bridge.
+# rust/crates/experimental/deepseek-chat-import/src/units/u071c/view.rs:888-905
+/// selected bytes. `PathPromptOptions` has no MIME/filter field on the supported
+/// platforms, so the `.zip,application/zip` oracle input hint remains a picker
+/// hint only; like the browser, the importer validates actual archive content.
+pub fn prompt_for_archive(
+    cx: &mut App,
+    prompt: Option<SharedString>,
+) -> impl std::future::Future<Output = Result<Option<ImportFileData>, String>> {
+    let reply = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt,
+    });
+    async move {
+        let paths = reply
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;

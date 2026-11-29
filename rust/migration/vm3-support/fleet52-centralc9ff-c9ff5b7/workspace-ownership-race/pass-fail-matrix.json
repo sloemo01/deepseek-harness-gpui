@@ -1,0 +1,105 @@
+{
+  "generated_at": "2026-11-29T10:07:01.093345+00:00",
+  "lane": "workspace-ownership-race",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "rows": [
+    {
+      "probe": "Binary freshness",
+      "oracle_expectation": "Manifest commit exact c9ff5b7565c004d124b2c523119c712b01256938; sha256/size match before launch",
+      "observed": "dsh sha256 696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40; size 58411904; commit match",
+      "result": "pass",
+      "evidence": "binary-verification.json; binary-freshness.json"
+    },
+    {
+      "probe": "Runtime serialization",
+      "oracle_expectation": "mkdir lock held for all product process launches; owner/pid recorded; no stealing",
+      "observed": "waited 75.209s; acquired /tmp/dsh52-runtime-lock as pid 30882 at 2026-11-29T10:03:18Z; released after process-tree cleanup",
+      "result": "pass",
+      "evidence": "runtime-result.json runtime_lock"
+    },
+    {
+      "probe": "Same-process duplicate prevention",
+      "oracle_expectation": "Ordered claims for one named blank session; concurrent creates do not duplicate",
+      "observed": "8 concurrent session/create calls all returned wo-held-1795946598; no errors",
+      "result": "pass",
+      "evidence": "runtime-result.json same_process_concurrent_create"
+    },
+    {
+      "probe": "Cross-process create while writer held",
+      "oracle_expectation": "Existing written blank session stays unchanged; caller receives a minted replacement",
+      "observed": "Host B returned session-b980a64f-d17e-49e9-9547-231a9ad2834d, not the held id",
+      "result": "pass limited",
+      "evidence": "runtime-result.json cross_process_create_assessment"
+    },
+    {
+      "probe": "Cross-process rename while writer held",
+      "oracle_expectation": "Resolve owning Agent and fail session/writer-held with sessionId",
+      "observed": "Remote error session/unavailable, details {}, message already owned by an active write handle",
+      "result": "fail",
+      "evidence": "runtime-result.json cross_process_rename_while_writer_held"
+    },
+    {
+      "probe": "Owner rename",
+      "oracle_expectation": "Owning process can append title with authoritative sequence",
+      "observed": "Host A rename returned seq 0, title owner rename",
+      "result": "pass",
+      "evidence": "runtime-result.json owner_rename"
+    },
+    {
+      "probe": "Foreign write durability",
+      "oracle_expectation": "Foreign rename must not enter durable events",
+      "observed": "owner rename occurred once; foreign title occurred zero times",
+      "result": "pass",
+      "evidence": "runtime-result.json events_assessment"
+    },
+    {
+      "probe": "Abrupt owner death/relaunch recovery",
+      "oracle_expectation": "Kernel lock is released; blank prior session is reclaimed rather than duplicated",
+      "observed": "Host A process tree SIGKILLed; Host C create returned wo-held-1795946598",
+      "result": "pass",
+      "evidence": "runtime-result.json relaunch_reclaim_assessment"
+    },
+    {
+      "probe": "Session-list duplication",
+      "oracle_expectation": "Held id appears once",
+      "observed": "held_occurrences 1",
+      "result": "pass",
+      "evidence": "runtime-result.json session_list_assessment"
+    },
+    {
+      "probe": "Production create ownership routing",
+      "oracle_expectation": "session/create delegates to assembled Agent ownership command plane",
+      "observed": "unary production endpoint is registered directly to BrowserBackend::session_create; direct implementation uses persistence runtime create/flush",
+      "result": "fail",
+      "evidence": "static-analysis.json WOR-CAND-001; candidate-excerpts.txt backend.rs:5328-5337,4110-4251"
+    },
+    {
+      "probe": "Write-handle rollback under failure",
+      "oracle_expectation": "Creation/resume/activation failure completes writer/lease/claim rollback before failure visibility",
+      "observed": "detach_without_close does not close writer; create/resume failure paths call it; activation/detach paths omit persistence writer close; direct flush failure propagates post-publication",
+      "result": "fail",
+      "evidence": "static-analysis.json WOR-CAND-003"
+    },
+    {
+      "probe": "Blankness recheck timing",
+      "oracle_expectation": "Blankness is rechecked under acquired writer before Agent publication; failure rolls back",
+      "observed": "direct production path rechecks only after write acquisition/materialization and mints without closing; u002 activates/publishes before blankness check",
+      "result": "fail",
+      "evidence": "static-analysis.json WOR-CAND-004"
+    },
+    {
+      "probe": "Cold/live projection identity",
+      "oracle_expectation": "Distinct sessions never share projection cells; oracle uses WeakMap keyed by Session object identity",
+      "observed": "minted blank projection title changed from null to owner rename after reading held session; minted asOfSeq remained -1; session list also showed owner rename on minted session",
+      "result": "fail",
+      "evidence": "runtime-result.json projection_alias_assessment and session_list_after_relaunch; static-analysis.json WOR-CAND-005"
+    },
+    {
+      "probe": "Kernel lease primitive",
+      "oracle_expectation": "Nonblocking exclusive lock plus inode/dev verification; close/death releases ownership",
+      "observed": "Rust flock implementation mechanically matches oracle and SIGKILL relaunch passed",
+      "result": "pass",
+      "evidence": "static-analysis.json KERNEL-LEASE; runtime-result.json relaunch_reclaim_assessment"
+    }
+  ]
+}

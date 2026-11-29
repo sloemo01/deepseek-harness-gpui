@@ -1,0 +1,44 @@
+[
+  {
+    "pid": 60757,
+    "first_seen": "2026-11-29T10:04:18.135489Z",
+    "ppid": 60756,
+    "class": "dsh-gpui",
+    "args": "/tmp/dshcentralrel-target/release/dsh-gpui"
+  },
+  {
+    "pid": 60763,
+    "first_seen": "2026-11-29T10:04:18.135489Z",
+    "ppid": 60757,
+    "class": "dsh-host",
+    "args": "/tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh52-memory-payload-node-attribution-profile/dsh-home/profiles/desktop"
+  },
+  {
+    "pid": 60770,
+    "first_seen": "2026-11-29T10:04:18.135489Z",
+    "ppid": 60763,
+    "class": "node-materializer",
+    "args": "node /tmp/dsh52-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh52-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.config.json"
+  },
+  {
+    "pid": 60992,
+    "first_seen": "2026-11-29T10:04:20.201104Z",
+    "ppid": 60770,
+    "class": "npm-install",
+    "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @agentclientprotocol/sdk@1.4.0 ws@8.21.3 eventsource-parser@3.1.0 @earendil-works/pi-ai@1.3.0 @opentelemetry/api-logs@0.222.0 @opentelemetry/core@2.11.0 @opentelemetry/resources@2.11.0 @opentelemetry/sdk-logs@0.222.0 got@14.6.6 @opentelemetry/otlp-exporter-base@0.222.0 @opentelemetry/otlp-transformer@0.222.0 serve-static@2.2.1 open@11.0.4 @xterm/headless@6.0.0 minisearch@7.2.0 shell-quote@1.12.0 sharp@0.35.5 @opentelemetry/api@1.9.1 acorn-walk@8.3.5 node-pty@1.2.0-beta.15 @deepseek-ai/libreoffice-kit@0.2.3 @xterm/addon-serialize@0.14.0 sherpa-onnx-node@1.13.8                                                                 "
+  },
+  {
+    "pid": 65193,
+    "first_seen": "2026-11-29T10:04:44.104592Z",
+    "ppid": 60763,
+    "class": "node-worker",
+    "args": "node --import /tmp/dsh52-memory-payload-node-attribution-profile/dsh-home/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\012const writeErr = (...args) => {\\012  try {\\012    process.stderr.write(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ') + '\\n');\\012  } catch {\\012    // ignore stderr failures\\012  }\\012};\\012console.log = writeErr;\\012console.info = writeErr;\\012console.warn = writeErr;\\012console.error = writeErr;\\012console.debug = writeErr;\\012\\012// ---------------------------------------------------------------------------\\012// Cordis logger surface (vendor/cordis/src/logger.ts).\\012//\\012// The worker keeps the oracle's one-process logger service semantics: loggers\\012// are lightweight named facades, every severity fan-outs structured Message\\012// objects to registered exporter sinks, and exporter registration is a fiber\\012// effect. Two independent bounded memories are intentional: the oracle-shaped\\012// service buffer retains at most 1000 structured messages, while each bridge\\012// activation's diagnostic report retains at most 1000 rendered lines. Custom\\012// exporter queues belong to the plugin that registered them; the bridge never\\012// spools messages elsewhere, so slow sinks apply natural synchronous\\012// backpressure to the logging plugin exactly as they do in the oracle.\\012// ---------------------------------------------------------------------------\\012\\012const LOGGER_LEVELS = { error: 0, warn: 1, info: 2, debug: 3 };\\012const LOGGER_TYPES = ['error', 'info', 'warn', 'debug'];\\012const LOGGER_BUFFER_LIMIT = 1000;\\012const C16 = [6, 2, 3, 4, 5, 1];\\012const C256 = [\\012  20, 21, 26, 27, 32, 33, 38, 39, 40, 41, 42, 43, 44, 45, 56, 57, 62,\\012  63, 68, 69, 74, 75, 76, 77, 78, 79, 80, 81, 92, 93, 98, 99, 112, 113,\\012  129, 134, 135, 148, 149, 160, 161, 162, 163, 164, 165, 166, 167, 168,\\012  169, 170, 171, 172, 173, 178, 179, 184, 185, 196, 197, 198, 199, 200,\\012  201, 202, 203, 204, 205, 206, 207, 208, 209, 214, 215, 220, 221,\\012];\\012\\012function pushBounded(list, item, limit) {\\012  list.push(item);\\012  const overflow = list.length - limit;\\012  if (overflow === 1) list.shift();\\012  else if (overflow > 1) list.splice(0, overflow);\\012}\\012\\012function hyphenate(source) {\\012  const output = [];\\012  let state = 'delim';\\012  for (let i = 0; i < source.length; i++) {\\012    const code = source.charCodeAt(i);\\012    if (code >= 65 && code <= 90) {\\012      if (state === 'upper') {\\012        const next = source.charCodeAt(i + 1);\\012        if (next >= 97 && next <= 122) output.push(45);\\012        output.push(code + 32);\\012      } else {\\012        if (state !== 'delim') output.push(45);\\012        output.push(code + 32);\\012      }\\012      state = 'upper';\\012    } else if (code >= 97 && code <= 122) {\\012      output.push(code);\\012      state = 'lower';\\012    } else if (code === 45 || code === 95) {\\012      if (state !== 'delim') output.push(45);\\012      state = 'delim';\\012    } else {\\012      output.push(code);\\012    }\\012  }\\012  return String.fromCharCode(...output);\\012}\\012\\012function resolveFiberDisplayName(fiber, fallback = 'root') {\\012  let current = fiber;\\012  while (current) {\\012    if (current.runtime?.name) return current.runtime.name;\\012    const next = current.parent?.fiber ?? current.parent;\\012    if (!next || next === current) break;\\012    current = next;\\012  }\\012  return fallback;\\012}\\012\\012function loggerColor(exporter, code, value, decoration = '') {\\012  if (!exporter.colors) return '' + value;\\012  return `\\u001b[3${code < 8 ? code : '8;5;' + code}${exporter.colors >= 2 ? decoration : ''}m${value}\\u001b[0m`;\\012}\\012\\012function loggerCode(name, level) {\\012  let hash = 0;\\012  for (let i = 0; i < name.length; i++) {\\012    hash = ((hash << 3) - hash) + name.charCodeAt(i) + 13;\\012    hash |= 0;\\012  }\\012  const colors = !level ? [] : level >= 2 ? C256 : C16;\\012  return colors[Math.abs(hash) % colors.length];\\012}\\012\\012const defaultLoggerFormatters = {\\012  s: (value) => String(value),\\012  d: (value) => Math.trunc(Number(value)),\\012  i: (value) => Math.trunc(Number(value)),\\012  f: (value) => Number(value),\\012  o: (value) => JSON.stringify(value),\\012  O: (value) => JSON.stringify(value),\\012  c: () => '',\\012  C: (value, exporter, message) => loggerColor(exporter, loggerCode(message.name, exporter.colors), value),\\012};\\012\\012function formatLoggerMessage(exporter, message) {\\012  const args = message.args.slice();\\012  if (args[0] instanceof Error) {\\012    args[0] = args[0].stack || args[0].message;\\012    args.unshift('%s');\\012  } else if (typeof args[0] !== 'string') {\\012    args.unshift('%o');\\012  }\\012\\012  let format = args.shift();\\012  format = format.replace(/%([a-zA-Z%])/g, (match, char) => {\\012    if (match === '%%') return '%';\\012    const formatter = exporter.formatters?.[char] ?? defaultLoggerFormatters[char];\\012    if (typeof formatter === 'function') {\\012      const value = args.shift();\\012      return formatter(value, exporter, message);\\012    }\\012    return match;\\012  });\\012\\012  const objectFormatter = exporter.formatters?.o ?? defaultLoggerFormatters.o;\\012  for (let arg of args) {\\012    if (typeof arg === 'object' && arg) {\\012      arg = objectFormatter(arg, exporter, message);\\012    }\\012    format += ' ' + arg;\\012  }\\012\\012  const { maxLength = 10240 } = exporter;\\012  return f"
+  },
+  {
+    "pid": 65429,
+    "first_seen": "2026-11-29T10:04:45.161732Z",
+    "ppid": 60763,
+    "class": "other",
+    "args": "osascript -e POSIX path of (path to documents folder from user domain without folder creation)"
+  }
+]

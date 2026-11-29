@@ -1,0 +1,205 @@
+--- packages/api/session-controller/src/index.ts:197-219 ---
+   197	    ctx.on('session/created', (session) => {
+   198	      ctx.emit('api-session/added', this.listState.summaryFor(session))
+   199	    })
+   200	    ctx.on('session/disposed', (session) => {
+   201	      ctx.emit('api-session/removed', session.id)
+   202	    })
+   203	    const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
+   204	      if (ctx.sessions.get(agent.id) === agent.session) {
+   205	        ctx.emit('api-session/added', this.listState.summaryFor(agent.session))
+   206	      }
+   207	    }
+   208	    ctx.on('agent/created', publishAgentAvailability)
+   209	    ctx.on('agent/disposed', publishAgentAvailability)
+   210	    ctx.on('agent/status', ({ agent, status }) => {
+   211	      ctx.emit('api-session/status', agent.id, status === 'running')
+   212	    })
+   213	    ctx.on('agent/error', ({ agent, error }) => {
+   214	      ctx.emit('api-session/error', agent.id, errorChain(error))
+   215	    })
+   216	    ctx.on('session/event', (session, event) => {
+   217	      if (event.type !== 'user/message' || event.data.source.kind !== 'user') return
+   218	      ctx.emit('api-session/activity', session.id, event.time)
+   219	    })
+
+--- packages/api/session-controller/src/client/index.ts:121-140 ---
+   121	export function apply(ctx: Context): void {
+   122	  const remotes = ctx.remote as unknown as SessionRemotes
+   123	  const connection = ctx.get('connection') as ConnectionHandle
+   124	  const sessions = new ClientSessions(ctx, remotes)
+   125	  ctx.remote.$on('api-session/added', (summary) => { sessions.handleSessionAdded(summary) })
+   126	  ctx.remote.$on('api-session/removed', (sessionId) => { sessions.handleSessionRemoved(sessionId) })
+   127	  ctx.remote.$on('api-session/status', (sessionId, running) => {
+   128	    sessions.handleSessionStatus(sessionId, running)
+   129	  })
+   130	  ctx.remote.$on('api-session/activity', (sessionId, updatedAt) => {
+   131	    sessions.handleSessionActivity(sessionId, updatedAt)
+   132	  })
+   133	  ctx.remote.$on('api-session/error', (sessionId, message) => {
+   134	    sessions.handleSessionError(sessionId, message)
+   135	  })
+   136	
+   137	  const control = createSessionControlStream(remotes, {
+   138	    accept: (frame) => { sessions.handleControlFrame(frame) },
+   139	    failed: (error) => { console.error('[session-controller] control stream failed:', error) },
+   140	  })
+
+--- packages/api/session-controller/src/client/sessions/manager.ts:702-711 ---
+   702	  /**
+   703	   * Apply one live Agent running-state change.
+   704	   * @param sessionId - Session whose Agent state changed.
+   705	   * @param running - current Agent running state.
+   706	   */
+   707	  handleSessionStatus(sessionId: SessionId, running: boolean): void {
+   708	    if (!this.disposed && running) this.engagedSessions.add(sessionId)
+   709	    this.recordMutation({ kind: 'status', sessionId, running, agentAvailable: true })
+   710	    this.sessions.get(sessionId)?.handleRunning(running)
+   711	  }
+
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-82 ---
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:105-141 ---
+   105	  // Transient error banner (machine notices, image-intake rejections, and
+   106	  // prompt failures): the seq keys the Toast so an identical repeated message
+   107	  // restarts the hold-then-fade cycle instead of reusing the faded one.
+   108	  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+   109	  const toastSeq = useRef(0)
+   110	  const showToast = useCallback((text: string) => {
+   111	    toastSeq.current += 1
+   112	    setToast({ seq: toastSeq.current, text })
+   113	  }, [])
+   114	  const dismissToast = useCallback(() => { setToast(null) }, [])
+   115	  // The deployment's image-intake limits (absent while no attachment service
+   116	  // is composed — the pre-check below then defers entirely to the host).
+   117	  const imageLimits = useProjection('imageLimits')
+   118	  // Enter while uploads hold the send explains the first failed draft; a Host refusal names its reason.
+   119	  const failedUpload = attachments.map(attachment => uploads[attachment.id]).find(upload => upload?.status === 'error')
+   120	  const uploadsHeldText = failedUpload?.status !== 'error'
+   121	    ? t('file.stillUploading')
+   122	    : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
+   123	  // Prompt failures are ordinary failures (no create/attach transaction exists
+   124	  // anymore): the toast announces promptError, the draft stays in the machine,
+   125	  // and the user resubmits. A remount over a session whose machine still holds
+   126	  // an unresolved promptError deliberately re-announces it once — the failure
+   127	  // is still pending, and a transient banner is its only surface. Attachment
+   128	  // rejections show product copy keyed by the wire reason — whichever domain
+   129	  // refused them. Writer contention has localized recovery guidance; other
+   130	  // failures retain the diagnostic message and code.
+   131	  useEffect(() => {
+   132	    if (promptError === null) return
+   133	    const { error } = promptError
+   134	    if (error.code === 'session/writer-held') {
+   135	      showToast(t('error.sessionInUse'))
+   136	      return
+   137	    }
+   138	    showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+   139	      ? attachmentErrorText(t, error.details.reason, imageLimits)
+   140	      : `${error.message} (${error.code})`)
+   141	  }, [promptError, showToast, t, imageLimits])
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:370-407 ---
+   370	  // button (no pending upload) over a non-empty draft that is neither a
+   371	  // claimed command nor a `/` line headed for adjudication — so it never
+   372	  // describes a delivery the click cannot or does not perform; every other
+   373	  // state keeps plain Send. A continuable child keeps Send primary and
+   374	  // exposes Stop independently, and so does a running session while a
+   375	  // message waits for the Host.
+   376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+   377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+   378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+   379	    && input.phase === 'plain' && retry !== undefined
+   380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   381	  const primaryDisabled = primaryStops ? stopAction === undefined
+   382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   383	  const interruptible = running && (continuable || (sending && subagent === null))
+   384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+   385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+   386	  const primaryLabel = primaryStops
+   387	    ? t('input.stop')
+   388	    : sending
+   389	      ? t('input.sending')
+   390	      : primaryRetries
+   391	        ? t('input.continue')
+   392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+   393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+   394	          : t('input.send')
+   395	  const onPrimary = (): void => {
+   396	    if (primaryStops) {
+   397	      stopAction?.()
+   398	      return
+   399	    }
+   400	    if (primaryRetries) {
+   401	      retry(retryableFailure)
+   402	      return
+   403	    }
+   404	    if (keyboard === undefined) return // absent machine: the button is disabled
+   405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+   406	    if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
+   407	  }
+--- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 ---
+   437	  return (
+   438	    <div className={clsx(css.root, variant === 'hero' && css.hero)}>
+   439	      {toast !== null && (
+   440	        <Toast
+   441	          key={toast.seq}
+   442	          text={toast.text}
+   443	          icon={<IconWarningOutlineRegular />}
+   444	          anchor={cardRef.current}
+   445	          onDone={dismissToast}
+   446	        />
+   447	      )}
+
+--- packages/api/session-controller/src/commands.ts:523-541 ---
+   523	  /**
+   524	   * Cancel one live ordinary Agent while retaining pending inbox work.
+   525	   * @param request - Session whose active Agent turn is cancelled.
+   526	   * @returns acknowledgement that cancellation was requested.
+   527	   */
+   528	  cancel(request: SessionCancelRequest): SessionCancelValue {
+   529	    const agent = this.ctx.agents.get(request.sessionId)
+   530	    if (agent === undefined) {
+   531	      throw new RemoteError(
+   532	        'session/not-found',
+   533	        `session "${request.sessionId}" not found (not attached)`,
+   534	        { sessionId: request.sessionId },
+   535	      )
+   536	    }
+   537	    if (hasApiSessionSubagentOwner(agent.session)) {
+   538	      throw apiSessionSubagentOwnershipError(request.sessionId)
+   539	    }
+   540	    agent.cancel({ kind: 'user' }, { keepInbox: true })
+   541	    return { accepted: true }
+
+--- packages/client/ui-conversation/src/client/service.ts:553-558 ---
+   553	  /** Cancel the scoped session's in-flight turn while preserving Queue (failures land in promptError and reject, as in send). */
+   554	  async cancel(): Promise<void> {
+   555	    const session = this.scopedSession('cancel')
+   556	    const result = await session.cancel()
+   557	    if (!result.ok) throw new Error(`conversation.cancel failed: ${result.error.code}: ${result.error.message}`)
+   558	  }
+
+--- packages/client/ui-conversation/src/client/apply.ts:262-266 ---
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }

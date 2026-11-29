@@ -1,0 +1,10 @@
+== GPUI crate picker symbols
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:304:pub struct InputHub {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u121b/hub.rs:313:impl InputHub {
+== GPUI Cargo deps picker
+dsh-client-ui-directory-picker-native = { path = "../../crates/client/ui-directory-picker-native" }
+dsh-api-workspace-files = { path = "../../crates/api/workspace-files" }
+dsh-client-ui-sidebar-files = { path = "../../crates/client/ui-sidebar-files" }
+dsh-client-ui-file-drag = { path = "../../crates/client/ui-file-drag" }
+dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+tempfile = "3"

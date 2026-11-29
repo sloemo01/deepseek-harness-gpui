@@ -1,0 +1,24 @@
+$ git grep command plane at fleet45 candidate 94dca891
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:647:                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:648:                    let line = decode(&args, 1, "commands/execute line")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:650:                        decode(&args, 2, "commands/execute submittedAttachments")?;
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:2694:    command_runtime: Arc<CommandRuntime>,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3150:        let command_runtime = Arc::new(CommandRuntime::new());
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3151:        let command_context = Arc::new(crate::command_handlers::NativeCommandHandlerContext::new(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3154:        let command_registrations = crate::command_handlers::register_oracle_command_catalog(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3155:            &command_runtime,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3179:            command_runtime,
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3290:            .command_runtime
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3297:                    failure("commands/execute-failed", error.message)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3305:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:3306:        self.command_runtime.clone()
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:5415:                encode(backend.command_runtime().list(Some(&scope)))
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:8182:            .expect("commands/execute dispatches");
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs:8245:                .expect("commands/execute dispatches")
+
+$ git grep command plane at exact candidate c9ff5b75
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2274:    command_runtime: Arc<CommandRuntime>,
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2600:            command_runtime: Arc::new(CommandRuntime::new()),
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2700:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:2701:        self.command_runtime.clone()
+c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/web/src/backend.rs:5324:                encode(backend.command_runtime().list(Some(&scope)))

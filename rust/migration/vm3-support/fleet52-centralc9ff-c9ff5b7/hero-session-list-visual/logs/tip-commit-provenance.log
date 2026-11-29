@@ -1,0 +1,26 @@
+Exact tip commit identity/stat
+c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29 01:55:39 -0800
+Reuse shared Agent presets cards in the browser
+
+c9ff5b756 Reuse shared Agent presets cards in the browser
+ rust/Cargo.lock                                    |   1 +
+ rust/apps/web/src/bin/dsh-web-build.rs             |   3 +-
+ rust/crates/client/ui-agent-preset/src/browser.css |  75 +++++++
+ rust/crates/client/ui-agent-preset/src/browser.rs  |  89 +-------
+ rust/crates/client/web/Cargo.toml                  |   1 +
+ rust/crates/client/web/src/browser_app.rs          | 236 +++++++--------------
+ rust/crates/client/web/src/browser_shell.css       | 147 +------------
+ rust/crates/client/web/src/webclient/memory.rs     |   4 +-
+ rust/crates/client/web/src/webclient/styling.rs    |   7 +
+ 9 files changed, 181 insertions(+), 382 deletions(-)
+
+Lane-file status in exact tip commit diff
+none of the lane-defect files changed in the tip commit itself
+
+Most recent ancestors touching ui-workspace view
+444bf1d02b8980d16b0af7551fd3b0e96c5887e4 2026-11-28 19:50:07 -0800 match workspace sidebar row oracle behavior
+4b01064882e497c99c9dc7e1f99f1c2fa9e97a52 2026-11-28 14:13:07 -0800 Align workspace hover menus and composer send artwork
+26583578a95eb35fcec52e9b209dde5e61fe5656 2026-11-28 13:54:16 -0800 Match workspace hover card copy feedback
+d09fc10fb839fd234806f079073facb85e98e715 2026-11-28 13:52:16 -0800 Complete native workspace interactions and composer menu keys
+157283057419712b6e75ae68f52fca26d14eecf5 2026-11-28 13:07:41 -0800 V15 native workspace composer parity

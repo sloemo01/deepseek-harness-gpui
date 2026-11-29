@@ -1,0 +1,146 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_file_hashes": {
+    "rust/apps/dsh-gpui/src/main.rs": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "rust/crates/api/session-controller/src/units/u003/session.rs": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "rust/crates/ui-prelude/src/composer_view.rs": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e"
+  },
+  "changed_lane_files_since_previous_candidate": [],
+  "excerpt_files": [
+    "candidate-composer-view.txt",
+    "candidate-conversation-stores.txt",
+    "candidate-draft-state.txt",
+    "candidate-input-bar.txt",
+    "candidate-input-facade-paste.txt",
+    "candidate-main-command-execute.txt",
+    "candidate-main-input-facts.txt",
+    "candidate-main-ordinary-admission.txt",
+    "candidate-main-session-drafts.txt",
+    "candidate-main-submit-routing.txt",
+    "candidate-rich-runtime-sanitizer.txt",
+    "candidate-session-command.txt",
+    "oracle-contenteditable.txt",
+    "oracle-conversation-store.txt",
+    "oracle-default-views-persistence.txt",
+    "oracle-facade-submit-persistence.txt",
+    "oracle-inputbar-editable.txt",
+    "oracle-keymap-paste-files.txt",
+    "oracle-machine.txt",
+    "oracle-runtime-paste.txt",
+    "oracle-stores.txt",
+    "oracle-viewbinding-paste-gate.txt"
+  ],
+  "generated_utc": "2026-11-29T10:00:56.330010Z",
+  "lane_relevant_region_diff_overlap": {
+    "execute-command": [],
+    "input-facts": [],
+    "new-session-draft": [],
+    "ordinary-admission": [],
+    "session-install": [],
+    "submit-routing": []
+  },
+  "main_diff_hunk_new_ranges": [],
+  "mechanical_checks": [
+    {
+      "description": "InputBar derives machineBusy/editable from adjudicating/submitting/sending",
+      "evidence": "input_bar.rs:159-166",
+      "id": "machine-busy-derived",
+      "pass": true
+    },
+    {
+      "description": "ComposerInput document has no editable/read-only gate",
+      "evidence": "composer_view.rs has no editable/readonly occurrences",
+      "id": "composer-input-no-editable",
+      "pass": true
+    },
+    {
+      "description": "paste mutation path lacks machineBusy/locked refusal",
+      "evidence": "composer_view.rs:203-206",
+      "id": "paste-no-machine-gate",
+      "pass": true
+    },
+    {
+      "description": "live paste/Draft.insert does not strip U+FFFC or U+E100..E11D",
+      "evidence": "draft_state.rs:173-178 only normalizes CR/CRLF",
+      "id": "paste-no-placeholder-strip",
+      "pass": true
+    },
+    {
+      "description": "live paste never enumerates ClipboardEntry image/file entries",
+      "evidence": "composer_view.rs:203-206 reads item.text() only",
+      "id": "paste-no-file-image-entries",
+      "pass": true
+    },
+    {
+      "description": "ordinary accepted clear is conditional on exact current draft equality",
+      "evidence": "main.rs:13676",
+      "id": "ordinary-exact-equality-clear",
+      "pass": true
+    },
+    {
+      "description": "recognized command path clears before awaiting command outcome",
+      "evidence": "main.rs:12295-12315",
+      "id": "command-preclear",
+      "pass": true
+    },
+    {
+      "description": "execute_command_line only handles Err and ignores Ok(false)",
+      "evidence": "main.rs:12308",
+      "id": "command-okfalse-ignored",
+      "pass": true
+    },
+    {
+      "description": "composer command path uses command(), not command_with_attachments()",
+      "evidence": "negative search in main.rs",
+      "id": "command-attachments-absent",
+      "pass": true
+    },
+    {
+      "description": "native shell does not integrate converted InputFacade",
+      "evidence": "negative search in main.rs",
+      "id": "no-inputfacade-integration",
+      "pass": true
+    },
+    {
+      "description": "InputBarFacts hard-code draft_rev zero",
+      "evidence": "main.rs:19047",
+      "id": "draft-rev-zero",
+      "pass": true
+    },
+    {
+      "description": "native shell does not use converted per-session draft store",
+      "evidence": "negative search in main.rs; store exists only u125a/stores.rs",
+      "id": "no-conversation-draft-store",
+      "pass": true
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "previous_central_candidate": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "previous_file_hashes": {
+    "rust/apps/dsh-gpui/src/main.rs": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "rust/crates/api/session-controller/src/units/u003/session.rs": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "rust/crates/ui-prelude/src/composer_view.rs": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e"
+  },
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+  "unchanged_lane_files_since_previous_candidate": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/ui-prelude/src/composer_view.rs",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs",
+    "rust/crates/api/session-controller/src/units/u003/session.rs"
+  ]
+}

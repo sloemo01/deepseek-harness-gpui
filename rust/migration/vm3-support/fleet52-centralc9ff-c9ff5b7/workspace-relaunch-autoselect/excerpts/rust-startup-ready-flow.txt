@@ -1,0 +1,67 @@
+rust/apps/dsh-gpui/src/main.rs:21380-21445
+21380:                                         for _ in 0..16 {
+21381:                                             let workspace_ready = matches!(
+21382:                                                 workspaces.snapshot().phase,
+21383:                                                 WorkspaceListPhase::Ready
+21384:                                             );
+21385:                                             let sessions_ready = matches!(
+21386:                                                 sessions.list_snapshot().phase,
+21387:                                                 api::SessionListPhase::Ready
+21388:                                             );
+21389:                                             if workspace_ready && sessions_ready {
+21390:                                                 break;
+21391:                                             }
+21392:                                             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+21393:                                         }
+21394:                                         let mut snapshot = workspaces.snapshot();
+21395:                                         let session_list = sessions.list_snapshot();
+21396:                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
+21397:                                             let initialized = workspaces.initialize_default(None).await;
+21398:                                             if let workspace_api::RemoteResult::Err(error) = initialized {
+21399:                                                 Err(format!("{}: {}", error.code, error.message))?
+21400:                                             }
+21401:                                             snapshot = workspaces.snapshot();
+21402:                                         }
+21403:                                         let target = recent_workspace_id(&snapshot.items, &session_list);
+21404:                                         let (id, hint) = if let Some(target) = target {
+21405:                                             let hint = connect_workspace_session(
+21406:                                                 sessions.clone(),
+21407:                                                 workspaces.clone(),
+21408:                                                 target,
+21409:                                                 None,
+21410:                                             )
+21411:                                             .await?;
+21412:                                             (hint.session_id.clone(), Some(hint))
+21413:                                         } else {
+21414:                                             let cwd = std::env::current_dir()
+21415:                                                 .ok()
+21416:                                                 .map(|path| path.display().to_string());
+21417:                                             let id = sessions
+21418:                                                 .create(api::SessionCreateRequest {
+21419:                                                     workspace_id: None,
+21420:                                                     cwd,
+21421:                                                     session_id: None,
+21422:                                                     agent_preset: None,
+21423:                                                 })
+21424:                                                 .await
+21425:                                                 .map_err(|error| error.to_string())?;
+21426:                                             (id, None)
+21427:                                         };
+21428:                                         Ok::<_, String>((
+21429:                                             sessions,
+21430:                                             workspaces,
+21431:                                             follow,
+21432:                                             session_control,
+21433:                                             workspace_subscription,
+21434:                                             id,
+21435:                                             terminals,
+21436:                                             client,
+21437:                                             hint,
+21438:                                             tokio::runtime::Handle::current(),
+21439:                                         ))
+21440:                                     }
+21441:                                     .await;
+21442:                                     let _ = tx.send(result);
+21443:                                 });
+21444:                             }
+21445:                         }

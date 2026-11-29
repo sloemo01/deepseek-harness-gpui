@@ -1,0 +1,4 @@
+2026-11-29T10:00Z observed /tmp/dsh52-runtime-lock owned by slash-catalog-residual pid 16669 acquired 2026-11-29T10:00:15Z
+2026-11-29T10:03:12Z atomic mkdir attempt failed; owner file: lane=composer-icons-geometry-residual pid=36343 acquired=2026-11-29T10:02:58.401642Z
+No lock was stolen and no dsh/dsh-gpui/app process was launched by this lane.
+2026-11-29T10:06:52Z atomic mkdir attempt failed; owner file: lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z

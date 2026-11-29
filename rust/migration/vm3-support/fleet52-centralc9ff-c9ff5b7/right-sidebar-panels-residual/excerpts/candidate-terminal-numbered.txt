@@ -1,0 +1,353 @@
+### terminal model
+   164	    /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+   165	    pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+   166	        *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+   167	        let state = self.state.get_snapshot();
+   168	        if state.phase == TerminalViewPhase::Idle {
+   169	            let view = Arc::clone(self);
+   170	            self.runtime.spawn(async move {
+   171	                let _ = view.refresh().await;
+   172	            });
+   173	        } else if state.info.is_some()
+   174	            && !matches!(
+   175	                state.phase,
+   176	                TerminalViewPhase::Failed | TerminalViewPhase::Closed
+   177	            )
+   178	        {
+   179	            self.connect();
+   180	        }
+   181	        let view = Arc::clone(self);
+   182	        Box::new(move || {
+   183	            *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+   184	            view.detach();
+   185	        })
+   186	    }
+   187	
+   188	    /// Start or explicitly retry this tab, sharing Session discovery with other views.
+   189	    pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+   190	        let _operation = self.operation_lock.lock().await;
+   191	        if self.lifetime.is_aborted()
+   192	            || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+   193	        {
+   194	            return Ok(());
+   195	        }
+   196	        self.patch(TerminalViewState {
+   197	            phase: TerminalViewPhase::Loading,
+   198	            error: None,
+   199	            issue: None,
+   200	            ..self.state.get_snapshot()
+   201	        });
+   202	        let environment = self
+   203	            .remote
+   204	            .environment(&self.session_id, &self.lifetime)
+   205	            .await;
+   206	        let environment = match environment {
+   207	            Ok(environment) => environment,
+   208	            Err(error) => {
+   209	                self.fail(&error);
+   210	                return Err(error);
+   211	            }
+   212	        };
+   213	        if self.stopped() {
+   214	            return Ok(());
+   215	        }
+   216	        self.patch(TerminalViewState {
+   217	            environment: Some(environment.clone()),
+   218	            ..self.state.get_snapshot()
+   219	        });
+   220	
+   221	        let create = *self
+   222	            .create_when_missing
+   223	            .lock()
+   224	            .expect("terminal view creation poisoned");
+   225	        if !create {
+   226	            match self.inventory.read(false).await {
+   227	                Ok(available) => {
+   228	                    if let Some(info) = available.get(&self.id).cloned() {
+   229	                        self.adopt(info);
+   230	                        return Ok(());
+   231	                    }
+   232	                    self.fail_issue(TerminalViewIssue::MissingTerminal, "missingTerminal");
+   233	                    return Err("missingTerminal".into());
+   234	                }
+   235	                Err(error) => {
+   236	                    self.fail(&error);
+   237	                    return Err(error);
+   238	                }
+   239	            }
+   240	        }
+   241	
+   242	        let mut path = self.shell_path.clone();
+   243	        if path.is_none() {
+   244	            let shells = match self.remote.shells(&self.session_id, &self.lifetime).await {
+   245	                Ok(shells) => shells,
+   246	                Err(error) => {
+   247	                    self.fail(&error);
+   248	                    return Err(error);
+   249	                }
+   250	            };
+   251	            let previous = preferred_shell(self.storage.as_ref());
+   252	            path = shells
+   253	                .iter()
+   254	                .find(|shell| Some(&shell.path) == previous.as_ref())
+   255	                .or_else(|| shells.first())
+   256	                .map(|shell| shell.path.clone());
+   257	        }
+   258	        if self.stopped() {
+   259	            return Ok(());
+   260	        }
+   261	        if let Some(path) = path.as_ref() {
+   262	            remember_shell(self.storage.as_ref(), path);
+   263	        }
+   264	        self.create(environment, path).await
+   265	    }
+   266	
+   267	    async fn create(
+   268	        self: &Arc<Self>,
+   269	        environment: TerminalEnvironment,
+   270	        shell_path: Option<String>,
+   271	    ) -> Result<(), String> {
+   272	        self.patch(TerminalViewState {
+   273	            phase: TerminalViewPhase::Creating,
+   274	            error: None,
+   275	            issue: None,
+   276	            ..self.state.get_snapshot()
+   277	        });
+   278	        let request = TerminalCreateRequest {
+   279	            id: self.id.clone(),
+   280	            shell_path,
+   281	            cols: 80.min(environment.max_cols),
+   282	            rows: 24.min(environment.max_rows),
+   283	        };
+   284	        match self
+   285	            .remote
+   286	            .create(&self.session_id, request, &self.lifetime)
+   287	            .await
+   288	        {
+   289	            Ok(info) => {
+   290	                if !self.lifetime.is_aborted() {
+   291	                    self.inventory.update(info.clone());
+   292	                    self.adopt(info);
+   293	                }
+   294	                Ok(())
+   295	            }
+   296	            Err(error) => {
+   297	                self.fail(&error);
+   298	                Err(error)
+   299	            }
+   300	        }
+   301	    }
+   302	
+   303	    fn adopt(self: &Arc<Self>, info: WebTerminalInfo) {
+   304	        *self
+   305	            .create_when_missing
+   306	            .lock()
+   307	            .expect("terminal view creation poisoned") = false;
+   308	        self.patch(TerminalViewState {
+   309	            title: Some(info.title.clone()),
+   310	            info: Some(info),
+   311	            ..self.state.get_snapshot()
+   312	        });
+   313	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   314	            return;
+   315	        }
+   316	        let retain = Arc::clone(&self.retain);
+   317	        let cancellation = self.lifetime.clone();
+   318	        let view = Arc::clone(self);
+   319	        self.runtime.spawn(async move {
+   320	            match retain(cancellation).await {
+   321	                Ok(()) => {
+   322	                    if *view.mounted.lock().expect("terminal view mounted poisoned")
+   323	                        && !view.stopped()
+   324	                    {
+   325	                        view.connect();
+   326	                    }
+   327	                }
+   328	                Err(error) => {
+   329	                    if !view.stopped() {
+   330	                        view.fail(&error);
+   331	                    }
+   332	                }
+   333	            }
+   334	        });
+   335	    }
+   336	
+   337	    /// Reattach with a fresh screen and regain input control.
+   338	    pub fn connect(self: &Arc<Self>) {
+   339	        let state = self.state.get_snapshot();
+   340	        let Some(info) = state.info.clone() else {
+   341	            return;
+   342	        };
+   343	        if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+   344	            return;
+   345	        }
+   346	        self.detach();
+   347	        let cancellation = CancelToken::new();
+   348	        *self
+   349	            .connection
+   350	            .lock()
+   351	            .expect("terminal view connection poisoned") = Some(cancellation.clone());
+   352	        self.patch(TerminalViewState {
+   353	            phase: TerminalViewPhase::Connecting,
+   354	            writable: false,
+   355	            error: None,
+   356	            issue: None,
+   357	            render: None,
+   358	            ..self.state.get_snapshot()
+   359	        });
+   360	        let view = Arc::clone(self);
+   361	        let attach_cancellation = cancellation.clone();
+   362	        let task = self.runtime.spawn(async move {
+   363	            view.supervise_attachment(info.id, attach_cancellation)
+   364	                .await;
+   365	        });
+   366	        *self
+   367	            .connector
+   368	            .lock()
+   369	            .expect("terminal view connector poisoned") = Some(task);
+   370	    }
+### terminal client view creation
+   130	            return Arc::clone(view);
+   131	        }
+   132	        let saved = terminal_id.or_else(|| self.bindings.get(session, content_id));
+   133	        let id = saved
+   134	            .clone()
+   135	            .unwrap_or_else(|| dsh_prelude::uuid::Uuid::new_v4().to_string());
+   136	        self.bindings.set(session, content_id, &id);
+   137	        let retain_service = Arc::clone(self);
+   138	        let retain_session = session.clone();
+   139	        let retain_id = id.clone();
+   140	        let retain: TerminalRetain = Arc::new(move |cancellation| {
+   141	            let hold = retain_service.hold(&retain_session, &retain_id);
+   142	            Box::pin(async move { hold.ready(&cancellation).await })
+   143	        });
+   144	        let view = TerminalView::new(
+   145	            session.clone(),
+   146	            Arc::clone(&self.remote),
+   147	            self.inventory(session),
+   148	            Arc::clone(&self.storage),
+   149	            id.clone(),
+   150	            saved.is_none(),
+   151	            shell_path,
+   152	            retain,
+   153	        );
+   154	        session_views.insert(key.into(), Arc::clone(&view));
+   155	        drop(views);
+   156	        self.reconcile_holds();
+   157	        let refresh = Arc::clone(&view);
+   158	        self.runtime.spawn(async move {
+   159	            let _ = refresh.refresh().await;
+   160	        });
+   161	        view
+   162	    }
+   163	
+   164	    /// Watch one Session's retained terminals; every watcher in this window shares one Host stream.
+   165	    pub fn watch(
+### terminal missing view
+   239	pub struct TerminalBodyView {
+   240	    pub state: TerminalViewState,
+   241	    pub visible: bool,
+   242	    pub on_connect: Option<fn(&mut Context<Self>)>,
+   243	    pub on_reconnect: Option<fn(&mut Context<Self>)>,
+   244	    pub on_new: Option<fn(&mut Context<Self>)>,
+   245	}
+   246	
+   247	impl TerminalBodyView {
+   248	    pub fn new(state: TerminalViewState) -> Self {
+   249	        Self {
+   250	            state,
+   251	            visible: true,
+   252	            on_connect: None,
+   253	            on_reconnect: None,
+   254	            on_new: None,
+   255	        }
+   256	    }
+   257	
+   258	    fn button(
+   259	        id: &'static str,
+   260	        label: SharedString,
+   261	        primary: bool,
+   262	        cx: &mut Context<Self>,
+   263	    ) -> dsh_ui_prelude::gpui::Stateful<dsh_ui_prelude::gpui::Div> {
+   264	        let p = cx.theme().palette;
+   265	        div()
+   266	            .id(id)
+   267	            .h(px(if primary { 32.0 } else { 24.0 }))
+   268	            .px(px(if primary { 14.0 } else { 9.0 }))
+   269	            .ml(px(8.0))
+   270	            .flex()
+   271	            .items_center()
+   272	            .rounded(px(6.0))
+   273	            .cursor_pointer()
+   274	            .bg(if primary {
+   275	                p.alias_button_primary_fill
+   276	            } else {
+   277	                p.alias_button_tool_bar_fill
+   278	            })
+   279	            .text_color(if primary {
+   280	                p.alias_label_on_color
+   281	            } else {
+   282	                p.alias_label_primary
+   283	            })
+   284	            .hover(move |style| {
+   285	                style.bg(if primary {
+   286	                    p.alias_button_primary_hover
+   287	                } else {
+   288	                    p.alias_button_tool_bar_hover
+   289	                })
+   290	            })
+   291	            .child(label)
+   292	    }
+   293	}
+   294	
+   295	impl Render for TerminalBodyView {
+   296	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   297	        let p = cx.theme().palette;
+   298	        let state = &self.state;
+   299	        let missing = state.issue == Some(TerminalIssue::MissingTerminal);
+   300	        let mut root = div()
+   301	            .flex()
+   302	            .flex_col()
+   303	            .size_full()
+   304	            .bg(p.alias_bg_base)
+   305	            .pt(px(8.0))
+   306	            .text_size(px(13.0))
+   307	            .text_color(p.alias_label_primary)
+   308	            .font_family(cx.theme().typography.text_family.clone());
+   309	        if missing {
+   310	            return root.child(
+   311	                div()
+   312	                    .flex()
+   313	                    .flex_col()
+   314	                    .flex_1()
+   315	                    .items_center()
+   316	                    .justify_center()
+   317	                    .gap(px(16.0))
+   318	                    .p(px(24.0))
+   319	                    .child(icon("api-outline").size(36.0))
+   320	                    .child(
+   321	                        div()
+   322	                            .text_color(p.alias_label_secondary)
+   323	                            .child(terminal_copy(cx, "missingTerminal", &[])),
+   324	                    )
+   325	                    .child(
+   326	                        Self::button(
+   327	                            "terminal-new-missing",
+   328	                            terminal_copy(cx, "new", &[]),
+   329	                            true,
+   330	                            cx,
+   331	                        )
+   332	                        .on_click(cx.listener(|this, _, _, cx| {
+   333	                            if let Some(callback) = this.on_new {
+   334	                                callback(cx)
+   335	                            }
+   336	                        })),
+   337	                    ),
+   338	            );
+   339	        }
+   340	        let status = terminal_status(state);
+   341	        let retry = matches!(
+   342	            state.phase,
+   343	            super::model::TerminalPhase::Failed | super::model::TerminalPhase::Disconnected
+   344	        ) && !matches!(
+   345	            status,

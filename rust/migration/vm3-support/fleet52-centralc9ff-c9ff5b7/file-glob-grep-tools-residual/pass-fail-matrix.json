@@ -1,0 +1,133 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:36:50.997190+00:00",
+  "rows": [
+    {
+      "surface": "production registration",
+      "oracle_expectation": "native or byte-exact oracle composition",
+      "candidate_finding": "still explicit legacy admission; no native production factory",
+      "status": "fail",
+      "fleet45_overlap": "D3 residual/changed"
+    },
+    {
+      "surface": "desktop command-plane tool visibility",
+      "oracle_expectation": "booted profile tool registry or equivalent mirrored registrations model-visible",
+      "candidate_finding": "only native bash exposed; literal glob returns UNKNOWN_TOOL",
+      "status": "fail",
+      "fleet45_overlap": "D11 new/changed"
+    },
+    {
+      "surface": "trivial glob/grep execution",
+      "oracle_expectation": "packaged rg through ctx.subprocess.spawn",
+      "candidate_finding": "runtime UNKNOWN_TOOL before execution; subprocess projection absent even after registration repair",
+      "status": "fail",
+      "fleet45_overlap": "D11 new/changed plus D9 residual"
+    },
+    {
+      "surface": "glob tool/result.meta",
+      "oracle_expectation": "{shape:paths,paths,truncated,total}",
+      "candidate_finding": "mirror always presentation_meta None; runtime has no successful glob result/meta",
+      "status": "fail",
+      "fleet45_overlap": "D1 residual"
+    },
+    {
+      "surface": "grep tool/result.meta",
+      "oracle_expectation": "{shape:matches,files,truncated,total}",
+      "candidate_finding": "mirror always presentation_meta None",
+      "status": "fail",
+      "fleet45_overlap": "D1 residual"
+    },
+    {
+      "surface": "presenters/concurrency",
+      "oracle_expectation": "oracle closures survive registration",
+      "candidate_finding": "hard-coded None",
+      "status": "fail",
+      "fleet45_overlap": "D1 residual"
+    },
+    {
+      "surface": "wire envelope if meta exists",
+      "oracle_expectation": "root data.meta persisted/emitted",
+      "candidate_finding": "batch.rs preserves existing meta correctly",
+      "status": "pass-static",
+      "fleet45_overlap": "unchanged"
+    },
+    {
+      "surface": "over-cap glob recovery",
+      "oracle_expectation": "complete sorted result spill + locator",
+      "candidate_finding": "worker post-execute isolated",
+      "status": "fail",
+      "fleet45_overlap": "D2 residual"
+    },
+    {
+      "surface": "over-cap grep recovery",
+      "oracle_expectation": "complete formatted result spill + locator",
+      "candidate_finding": "worker post-execute isolated",
+      "status": "fail",
+      "fleet45_overlap": "D2 residual"
+    },
+    {
+      "surface": "glob over-cap sample order",
+      "oracle_expectation": "grouped by top-level entry",
+      "candidate_finding": "interleaved round-robin",
+      "status": "fail",
+      "fleet45_overlap": "D4 residual"
+    },
+    {
+      "surface": "timeout/cancellation/process capture",
+      "oracle_expectation": "signal-aware bounded subprocess, SEARCH_ABORTED",
+      "candidate_finding": "blocking host-rg .output() in native port",
+      "status": "fail",
+      "fleet45_overlap": "D5 residual"
+    },
+    {
+      "surface": "ripgrep binary",
+      "oracle_expectation": "packaged/sidecar oracle binary",
+      "candidate_finding": "host rg/DSH_RG_PATH in native port",
+      "status": "fail",
+      "fleet45_overlap": "D5 residual"
+    },
+    {
+      "surface": "Unicode literal argv",
+      "oracle_expectation": "ASCII-only pruning predicate",
+      "candidate_finding": "Unicode alphanumeric predicate",
+      "status": "fail",
+      "fleet45_overlap": "D6 residual"
+    },
+    {
+      "surface": "malformed JSON edge behavior",
+      "oracle_expectation": "scalar rejects; any JSON number accepted",
+      "candidate_finding": "scalar skipped; non-u64 rejected",
+      "status": "fail",
+      "fleet45_overlap": "D7 residual"
+    },
+    {
+      "surface": "search metadata narrowing",
+      "oracle_expectation": "strict shape narrowing",
+      "candidate_finding": "u127a/cards.rs close/oracle-equivalent",
+      "status": "pass-static",
+      "fleet45_overlap": "unchanged"
+    },
+    {
+      "surface": "search card UX",
+      "oracle_expectation": "summary/copy/collapse/head-tail interactions",
+      "candidate_finding": "simple clipped list; wrong grep shown count",
+      "status": "fail",
+      "fleet45_overlap": "D8 residual"
+    },
+    {
+      "surface": "worktree cleanup access coordination",
+      "oracle_expectation": "caller-signal access waterfall shared with worktree listener",
+      "candidate_finding": "private mirror service, None signal, no production listener",
+      "status": "fail",
+      "fleet45_overlap": "D10 residual"
+    },
+    {
+      "surface": "fresh runtime wire evidence",
+      "oracle_expectation": "exact binary under lock",
+      "candidate_finding": "exact binary ran under lock; literal glob UNKNOWN_TOOL, meta absent",
+      "status": "fail-runtime",
+      "fleet45_overlap": "new c9ff evidence"
+    }
+  ]
+}

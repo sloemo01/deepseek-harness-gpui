@@ -1,0 +1,103 @@
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:35-56 at c9ff5b7565c004d124b2c523119c712b01256938
+    35	fn push_inline(
+    36	    nodes: &[MarkdownNode],
+    37	    out: &mut InlineMarkdown,
+    38	    style: HighlightStyle,
+    39	    palette: &dsh_ui_prelude::theme::Palette,
+    40	) {
+    41	    for node in nodes {
+    42	        let start = out.text.len();
+    43	        match &node.kind {
+    44	            MarkdownKind::Text(text) => out.text.push_str(text),
+    45	            MarkdownKind::InlineCode(code) => {
+    46	                out.text.push_str(code);
+    47	                let end = out.text.len();
+    48	                out.highlights.push((
+    49	                    start..end,
+    50	                    HighlightStyle {
+    51	                        background_color: Some(palette.alias_markdown_inline_code.into()),
+    52	                        ..style
+    53	                    },
+    54	                ));
+    55	                continue;
+    56	            }
+
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:224-274 at c9ff5b7565c004d124b2c523119c712b01256938
+   224	pub fn markdown_block(
+   225	    node: &MarkdownNode,
+   226	    handler: Option<&MarkdownLinkHandler>,
+   227	    cx: &App,
+   228	) -> AnyElement {
+   229	    let p = cx.theme().palette;
+   230	    match &node.kind {
+   231	        // Oracle CodeBlock: radius-lg code-block background, banner in the
+   232	        // banner tone with an 11/18 code-family infostring, 16px content
+   233	        // padding, content in the markdown code-block font (11/19 + delta).
+   234	        MarkdownKind::CodeBlock { info, text } => {
+   235	            let scale = &cx.theme().typography;
+   236	            let code_delta = scale.code_font_size - 11.0;
+   237	            div()
+   238	                .flex()
+   239	                .flex_col()
+   240	                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+   241	                .bg(p.alias_markdown_code_block)
+   242	                .child(
+   243	                    div()
+   244	                        .px(px(14.0))
+   245	                        .py(px(9.0))
+   246	                        .rounded_t(px(dsh_ui_prelude::metrics::radius::LG))
+   247	                        .bg(p.alias_markdown_code_block_banner)
+   248	                        .font_family(cx.theme().typography.code_family.clone())
+   249	                        .text_size(px(11.0))
+   250	                        .line_height(px(18.0))
+   251	                        .text_color(p.alias_label_primary)
+   252	                        .child(info.clone().unwrap_or_else(|| "text".into())),
+   253	                )
+   254	                .child(
+   255	                    div()
+   256	                        .p(px(16.0))
+   257	                        .font_family(cx.theme().typography.code_family.clone())
+   258	                        .text_size(px(scale.code_font_size))
+   259	                        .line_height(px(19.0 + code_delta))
+   260	                        .child(text.clone()),
+   261	                )
+   262	                .into_any_element()
+   263	        }
+   264	        MarkdownKind::Container(tag) => {
+   265	            let inline = inline_markdown(&node.children, &p);
+   266	            match tag {
+   267	                Tag::Paragraph => {
+   268	                    let base = cx.theme().typography.markdown_base();
+   269	                    div()
+   270	                        .text_size(px(base.size))
+   271	                        .line_height(px(base.line_height))
+   272	                        .child(styled_inline(inline, handler))
+   273	                        .into_any_element()
+   274	                }
+
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-416 at c9ff5b7565c004d124b2c523119c712b01256938
+   392	/// Render a complete assistant Markdown document in source order.
+   393	pub fn markdown_document(
+   394	    source: &str,
+   395	    handler: Option<&MarkdownLinkHandler>,
+   396	    cx: &App,
+   397	) -> AnyElement {
+   398	    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+   399	    // 16px vertical margins that collapse to a 16px inter-block gap.
+   400	    div()
+   401	        .flex()
+   402	        .flex_col()
+   403	        .gap(px(16.0))
+   404	        .min_w_0()
+   405	        .children(
+   406	            parse(source)
+   407	                .iter()
+   408	                .map(|node| markdown_block(node, handler, cx)),
+   409	        )
+   410	        .into_any_element()
+   411	}
+   412	
+   413	/// Render without link activation; useful for static previews and tests.
+   414	pub fn static_markdown_document(source: &str, cx: &App) -> AnyElement {
+   415	    markdown_document(source, None, cx)
+   416	}

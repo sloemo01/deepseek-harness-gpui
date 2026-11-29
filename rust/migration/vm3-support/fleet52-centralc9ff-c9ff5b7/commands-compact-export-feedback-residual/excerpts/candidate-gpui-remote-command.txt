@@ -1,0 +1,56 @@
+   340	            #[serde(rename = "agentId")]
+   341	            agent_id: SessionId,
+   342	            line: String,
+   343	            #[serde(rename = "submittedAttachments")]
+   344	            submitted_attachments: Vec<Value>,
+   345	        }
+   346	        // The generated positional wire object names each argument directly; it
+   347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+   348	        // generic unary helper object-shaped without changing the wire contract.
+   349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+   350	        let endpoint = "commands/execute";
+   351	        let body = json!({
+   352	            "type": "client-request",
+   353	            "rpcId": rpc_id,
+   354	            "method": endpoint,
+   355	            "payload": { "args": {
+   356	                "agentId": session_id,
+   357	                "line": line,
+   358	                "submittedAttachments": args,
+   359	            } },
+   360	        });
+   361	        let url = format!(
+   362	            "{}/api/{endpoint}",
+   363	            self.client.base_url().trim_end_matches('/')
+   364	        );
+   365	        let response = self
+   366	            .client
+   367	            .client
+   368	            .post(url)
+   369	            .header(reqwest::header::COOKIE, self.client.cookie())
+   370	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   371	            .json(&body)
+   372	            .send()
+   373	            .await
+   374	            .map_err(transport_error)?;
+   375	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   376	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   377	        match result.get("ok").and_then(Value::as_bool) {
+   378	            Some(true) => Ok(result
+   379	                .get("value")
+   380	                .cloned()
+   381	                .filter(|value| !value.is_null())),
+   382	            Some(false) => {
+   383	                let server_failure: RemoteFailure =
+   384	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   385	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   386	                Err(server_failure)
+   387	            }
+   388	            _ => Err(failure(
+   389	                "gateway/internal",
+   390	                "commands/execute returned an invalid result",
+   391	            )),
+   392	        }
+   393	    }
+   394	}
+   395	

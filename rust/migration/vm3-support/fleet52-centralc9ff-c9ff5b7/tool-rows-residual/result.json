@@ -1,0 +1,23 @@
+{
+  "lane": "tool-rows-residual",
+  "status": "fail",
+  "summary": "Exact c9ff5b75 static oracle validation fails: all 9 fleet45/fleet48 tool/activity-row defects remain residual, and the c9ff u127a assembly simplification adds 4 new regressions (single-file raw input, Auto Review denial fallback, terminal row failure state, ask_user_question transcript). Production still has zero render_chat/process-group integration; richer composition exists but is unwired. Runtime was not launched because the mandated fleet52 serialization lock remained owned by sibling lanes; fresh binary hash/mtime were verified but no runtime evidence is claimed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/tool-rows-residual",
+  "defect_count": 13,
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "binary_built_at": "",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "status": "static-only/blocked-by-serialization-lock",
+    "manifest": "/Users/devin/dsh-fleet52-runtime/build-manifest.json",
+    "manifest_candidate_matches": true,
+    "binary_sha256_verified": true,
+    "verified_binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+    "launch_performed": false,
+    "lock_final_evidence": "logs/runtime-lock-final.txt"
+  },
+  "matrix": "pass-fail-matrix.json",
+  "evidence": "evidence.md",
+  "generated_at": "2026-11-29T10:09:30Z"
+}

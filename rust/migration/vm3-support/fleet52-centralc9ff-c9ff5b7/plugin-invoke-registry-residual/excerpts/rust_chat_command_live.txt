@@ -1,0 +1,42 @@
+rust:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1160-1200
+  1160	    };
+  1161	    let mut card = div().flex().flex_col().py(px(2.0)).child(
+  1162	        div()
+  1163	            .flex()
+  1164	            .flex_row()
+  1165	            .items_center()
+  1166	            .h(px(24.0))
+  1167	            .rounded(px(6.0))
+  1168	            .text_size(px(13.0))
+  1169	            .child(div().flex_none().child(title.to_owned()))
+  1170	            .child(
+  1171	                div()
+  1172	                    .flex_none()
+  1173	                    .size(px(2.0))
+  1174	                    .mx(px(8.0))
+  1175	                    .rounded(px(1.0))
+  1176	                    .bg(c.alias_label_caption),
+  1177	            )
+  1178	            .child(
+  1179	                div()
+  1180	                    .flex_1()
+  1181	                    .min_w_0()
+  1182	                    .overflow_hidden()
+  1183	                    .whitespace_nowrap()
+  1184	                    .text_ellipsis()
+  1185	                    .text_color(color)
+  1186	                    .child(summary.to_owned()),
+  1187	            ),
+  1188	    );
+  1189	    if let Some(body) = body {
+  1190	        card = card.child(
+  1191	            div()
+  1192	                .mt(px(4.0))
+  1193	                .pl(px(24.0))
+  1194	                .text_size(px(12.0))
+  1195	                .text_color(c.alias_label_secondary)
+  1196	                .child(body.to_owned()),
+  1197	        );
+  1198	    }
+  1199	    card.into_any_element()
+  1200	}

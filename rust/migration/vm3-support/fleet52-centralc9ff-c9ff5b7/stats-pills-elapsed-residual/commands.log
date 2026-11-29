@@ -1,0 +1,16 @@
+# Commands executed (validation only; no product source edits)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/stats-pills-elapsed-residual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+ls -l /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh-gpui /Users/devin/dsh-fleet52-runtime/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/stats-pills-elapsed-residual/mechanical_compare.py
+mkdir /tmp/dsh52-runtime-lock   # one attempt; failed because another lane owned it; not removed/stolen
+
+Oracle files were read with sed/nl only. No cargo build, dependency install, broad test suite, commit, push, branch switch, or extra worktree was run.

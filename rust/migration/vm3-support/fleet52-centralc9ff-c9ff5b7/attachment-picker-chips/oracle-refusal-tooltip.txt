@@ -1,0 +1,27 @@
+# oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-attachment/src/client/ComposerAttachments.tsx:85-110
+   85	                )
+   86	              }
+   87	              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+   88	              // control, except one the Host refused, which explains why and leaves removal as the way out.
+   89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+   90	              const upload = uploads[attachment.id]
+   91	              const name = attachment.file.name || t('image.pending')
+   92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+   93	                ? uploadFailureText(upload.reason)
+   94	                : undefined
+   95	              return (
+   96	                <div className={css.imageItem}>
+   97	                  {refusal !== undefined
+   98	                    ? (
+   99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+  100	                        <button
+  101	                          type="button"
+  102	                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+  103	                          aria-label={refusal}
+  104	                        >
+  105	                          <img src={attachment.previewUrl} alt="" />
+  106	                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+  107	                        </button>
+  108	                      </Tooltip>
+  109	                    )
+  110	                    : upload?.status === 'error'

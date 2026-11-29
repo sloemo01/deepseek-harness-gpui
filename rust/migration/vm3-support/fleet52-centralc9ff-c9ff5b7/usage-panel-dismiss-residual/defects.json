@@ -1,0 +1,99 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "new regression carried unchanged into central c9ff5b75 after appearing at central43a8; reintroduces fleet45 D1 (previously fixed)",
+      "exact_candidate_evidence": "usage.rs:243-251 only attaches gpui::deferred(panel); mechanical_compare.json (exact c9ff5b75 extraction) shows candidate_usage_module_has_outside_handler=false and root_mouse_handlers_mention_usage=false. The only usage_open_turns mutations are construction, toggle insert/remove, capacity eviction, and session replacement clears (lines enumerated in mechanical_compare.json (exact c9ff5b75 extraction)).",
+      "id": "UP52-D1",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-32",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-33",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47"
+      ],
+      "reproduction": [
+        "Open a completed turn's usage pill in a detailed-performance transcript.",
+        "Press or click any genuinely outside transcript/composer/chrome location rather than the same trigger or panel.",
+        "Oracle closes on outside pointerdown; candidate has no usage close path in the deferred panel, root capture mouse-down handler, or left mouse-down handler, so the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:243-251",
+        "rust/apps/dsh-gpui/src/main.rs:20697-20714",
+        "rust/apps/dsh-gpui/src/main.rs:20138-20155"
+      ],
+      "severity": "moderate",
+      "title": "Outside pointer/click dismissal is absent, so an open TurnUsagePanel remains open"
+    },
+    {
+      "classification": "new regression carried unchanged into central c9ff5b75 after appearing at central43a8; fleet45 basic Escape was fixed and this supersedes fleet45 D7 edge-case residual",
+      "exact_candidate_evidence": "mechanical_compare.json (exact c9ff5b75 extraction): escape_key_down_mentions_usage=false, close_drawer_surface_mentions_usage=false, close_stats_popover_mentions_usage=false, and candidate_usage_module_has_key_handler=false.",
+      "id": "UP52-D2",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47"
+      ],
+      "reproduction": [
+        "Open a completed turn's usage panel.",
+        "Press plain unmodified Escape with normal transcript focus.",
+        "Oracle document keydown closes for every Escape. Candidate escape_key_down delegates only to close_drawer_surface, which handles terminal shell menu/settings/sidebar drawer state and contains no usage_open_turns clear; the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9727-9737",
+        "rust/apps/dsh-gpui/src/main.rs:10828-10852",
+        "rust/apps/dsh-gpui/src/main.rs:7807-7814"
+      ],
+      "severity": "moderate",
+      "title": "Escape never dismisses TurnUsagePanel"
+    },
+    {
+      "classification": "residual from fleet45, broadened by UP52-D1",
+      "exact_candidate_evidence": "main.rs:20142-20149 inserts/removes only the activated turn and evicts the oldest only after len > MAX_RESIDENT_TURN_TAILS; mechanical_compare.json (exact c9ff5b75 extraction) shows toggle_clears_siblings_before_insert=false.",
+      "id": "UP52-D3",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-31",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47"
+      ],
+      "reproduction": [
+        "Open usage for turn 1.",
+        "Activate usage for turn 2 with either mouse click or keyboard Enter/Space.",
+        "Oracle capture-phase click closes the first dialog before the sibling opens. Candidate stores open turn ids in a multi-member BTreeSet and toggles only the activated turn; it does not clear siblings, so both panels are open. The 256-row capacity eviction is not sibling exclusion."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4751",
+        "rust/apps/dsh-gpui/src/main.rs:20138-20155",
+        "rust/crates/client/ui-chat/src/units/u116b/controls.rs:14-35"
+      ],
+      "severity": "minor",
+      "title": "Sibling trigger activation leaves multiple usage panels open"
+    },
+    {
+      "classification": "residual unchanged from fleet45 D4",
+      "exact_candidate_evidence": "usage.rs:245-249 is exactly absolute/bottom(px(36))/left(px(0)); mechanical_compare.json (exact c9ff5b75 extraction) shows candidate_panel_has_max_height=false, candidate_panel_has_overflow_scroll=false, candidate_panel_has_flip_or_position_fallback=false.",
+      "id": "UP52-D4",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149"
+      ],
+      "reproduction": [
+        "Open TurnUsagePanel on a turn near the viewport top or with enough provider/model route content to exceed available height.",
+        "Candidate remains fixed at bottom=36px/left=0 with no max-height, clamping, flip fallback, or scrolling; oracle clamps/flips within viewport insets and scrolls long content."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:243-251"
+      ],
+      "severity": "moderate",
+      "title": "Panel placement still lacks viewport clamping, flip fallbacks, and scrolling"
+    }
+  ],
+  "generated_at": "2026-11-29T10:03:47.436339Z",
+  "superseded_or_fixed_fleet45_items": {
+    "D1_outside_pointer_dismissal": "regressed/reintroduced as UP52-D1; exact relevant files are byte-identical to central43a8 where the regression first appeared",
+    "D2_basic_escape_dismissal": "regressed as UP52-D2; exact relevant files are byte-identical to central43a8",
+    "D6_trigger_press_close": "fixed: controls.rs:29 uses click activation and has no mouse-down activation; press-drag-release-away does not complete a click",
+    "D7_filtered_escape_edges": "stale/superseded: even plain Escape no longer closes (UP52-D2)"
+  },
+  "unchanged_noncounted_residual": {
+    "classification": "residual maintenance trap, not counted as a user-visible defect",
+    "evidence": "legacy u115a usage_lines remains at rust/crates/client/ui-chat/src/units/u115a/view.rs:1136-1187, but u115a turn-tail rendering now delegates to u116b at view.rs:1242-1254 and production wires u116b directly.",
+    "id": "D5"
+  }
+}

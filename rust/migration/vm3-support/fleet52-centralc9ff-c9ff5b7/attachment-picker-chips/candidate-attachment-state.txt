@@ -1,0 +1,66 @@
+# c9ff5b7565c004d124b2c523119c712b01256938:rust/apps/dsh-gpui/src/main.rs:1443-1507
+ 1443	/// One composer draft attachment retained by the native shell. `path` remains
+ 1444	/// available for exact retry, while the Host receipt is the only prompt authority.
+ 1445	#[derive(Clone, Debug)]
+ 1446	struct NativeComposerAttachment {
+ 1447	    id: String,
+ 1448	    path: std::path::PathBuf,
+ 1449	    name: String,
+ 1450	    bytes: u64,
+ 1451	    media_type: Option<String>,
+ 1452	    image: bool,
+ 1453	    receipt_id: Option<String>,
+ 1454	    inline: bool,
+ 1455	    uploading: bool,
+ 1456	    progress: Option<f32>,
+ 1457	    failure: Option<String>,
+ 1458	}
+ 1459	
+ 1460	impl NativeComposerAttachment {
+ 1461	    fn ready(&self) -> bool {
+ 1462	        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+ 1463	    }
+ 1464	
+ 1465	    fn upload_state(&self) -> ComposerUploadState {
+ 1466	        if self.uploading {
+ 1467	            ComposerUploadState::Loading(self.progress)
+ 1468	        } else if self.failure.is_some() {
+ 1469	            ComposerUploadState::Failed { retryable: true }
+ 1470	        } else {
+ 1471	            ComposerUploadState::Ready
+ 1472	        }
+ 1473	    }
+ 1474	}
+ 1475	
+ 1476	struct UnusableUploadRemote;
+ 1477	
+ 1478	#[async_trait]
+ 1479	impl FileUploadRemoteFacade for UnusableUploadRemote {
+ 1480	    async fn upload(
+ 1481	        &self,
+ 1482	        _: UploadSessionId,
+ 1483	        _: EncodedFileUploadRequest,
+ 1484	        _: Option<UploadCancellationToken>,
+ 1485	    ) -> UploadRemoteResult<UploadFileReceipt> {
+ 1486	        Err(UploadRemoteError::internal(
+ 1487	            "exact-byte upload fallback is not used by the native composer",
+ 1488	        ))
+ 1489	    }
+ 1490	}
+ 1491	
+ 1492	fn composer_image_media_type(path: &std::path::Path) -> Option<UploadImageMediaType> {
+ 1493	    match path
+ 1494	        .extension()
+ 1495	        .and_then(|extension| extension.to_str())
+ 1496	        .map(|extension| extension.to_ascii_lowercase())
+ 1497	        .as_deref()
+ 1498	    {
+ 1499	        Some("png") => Some(UploadImageMediaType::Png),
+ 1500	        Some("jpg" | "jpeg") => Some(UploadImageMediaType::Jpeg),
+ 1501	        Some("webp") => Some(UploadImageMediaType::Webp),
+ 1502	        Some("gif") => Some(UploadImageMediaType::Gif),
+ 1503	        _ => None,
+ 1504	    }
+ 1505	}
+ 1506	
+ 1507	/// Upload through the migrated file-upload client and its Reqwest transport,

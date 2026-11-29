@@ -1,0 +1,33 @@
+19050:             phase: if self.composer_submitting {
+19051:                 InputPhase::Sending
+19052:             } else if command_claim.is_some() {
+19053:                 InputPhase::Claimed
+19054:             } else {
+19055:                 InputPhase::Plain
+19056:             },
+19057:             claim: command_claim,
+19058:             inert: !session_present,
+19059:             blocked: false,
+19060:             removed,
+19061:             running,
+19062:             retryable_failure,
+19063:             retry_available: false,
+19064:             pending_human_input,
+19065:             history_open: open_state == Some(api::OpenState::Open),
+19066:             submission_pending: pending_submissions,
+19067:             subagent: subagent.is_some(),
+19068:             continuable_subagent,
+19069:             plan_active,
+19070:             has_goal,
+19071:             command_menu_open: slash_trigger_open || reference_trigger_open,
+19072:             enter_claimed: slash_trigger_open || reference_trigger_open,
+19073:             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19074:             workspace_trigger_available: true,
+19075:             workspace_picker_open: self.workspace_picker_open,
+19076:             prompt_denied: false,
+19077:             cancel_denied: false,
+19078:             upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+19079:             file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+19080:             uploads_pending: composer_uploads_pending,
+19081:             uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+19082:             notice: None,

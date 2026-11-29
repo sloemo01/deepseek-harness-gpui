@@ -1,0 +1,30 @@
+orchestrator_wait_started_at=2026-11-29T10:10:04Z
+lock_unavailable_at=2026-11-29T10:10:04Z attempt=1
+lock_owner=lane=stop-click-cancel-residual
+lock_owner=pid=90636
+lock_owner=acquired_at=2026-11-29T10:09:28.987786Z
+lock_unavailable_at=2026-11-29T10:10:34Z attempt=16
+lock_owner=lane=right-sidebar-panels-residual
+lock_owner=pid=93732
+lock_owner=acquired=2026-11-29T10:10:06.707109Z
+lock_unavailable_at=2026-11-29T10:11:04Z attempt=31
+lock_owner=lane=double-escape-cancel-residual
+lock_owner=pid=33269
+lock_owner=acquired=2026-11-29T10:10:49.584358Z
+lock_unavailable_at=2026-11-29T10:11:34Z attempt=46
+lock_owner=lane=right-sidebar-panels-residual
+lock_owner=pid=39272
+lock_owner=acquired=2026-11-29T10:11:28.100166Z
+lock_unavailable_at=2026-11-29T10:12:04Z attempt=61
+lock_owner=lane=right-sidebar-panels-residual
+lock_owner=pid=39272
+lock_owner=acquired=2026-11-29T10:11:28.100166Z
+lock_unavailable_at=2026-11-29T10:12:34Z attempt=76
+lock_owner=lane=double-escape-cancel-residual
+lock_owner=pid=46584
+lock_owner=acquired=2026-11-29T10:12:15.508808Z
+lock_unavailable_at=2026-11-29T10:13:05Z attempt=91
+lock_owner=lane=stop-click-cancel-residual
+lock_owner=pid=56916
+lock_owner=acquired_at=2026-11-29T10:13:04.676758Z
+stopped_polling_at=2026-11-29T10:13:35Z

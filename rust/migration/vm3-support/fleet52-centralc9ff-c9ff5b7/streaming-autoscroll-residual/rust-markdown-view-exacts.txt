@@ -1,0 +1,28 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs | nl -ba
+
+--- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-416 ---
+   392	/// Render a complete assistant Markdown document in source order.
+   393	pub fn markdown_document(
+   394	    source: &str,
+   395	    handler: Option<&MarkdownLinkHandler>,
+   396	    cx: &App,
+   397	) -> AnyElement {
+   398	    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+   399	    // 16px vertical margins that collapse to a 16px inter-block gap.
+   400	    div()
+   401	        .flex()
+   402	        .flex_col()
+   403	        .gap(px(16.0))
+   404	        .min_w_0()
+   405	        .children(
+   406	            parse(source)
+   407	                .iter()
+   408	                .map(|node| markdown_block(node, handler, cx)),
+   409	        )
+   410	        .into_any_element()
+   411	}
+   412	
+   413	/// Render without link activation; useful for static previews and tests.
+   414	pub fn static_markdown_document(source: &str, cx: &App) -> AnyElement {
+   415	    markdown_document(source, None, cx)
+   416	}

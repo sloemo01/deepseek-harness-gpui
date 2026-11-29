@@ -1,0 +1,50 @@
+  7717	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7718	            self.setting("ui-chat", "transcriptView")
+  7719	                .and_then(Value::as_str),
+  7720	            TranscriptViewMode::Standard,
+  7721	        );
+  7722	        let collapse_timing = self
+  7723	            .setting("ui-chat", "collapseTiming")
+  7724	            .and_then(Value::as_str)
+  7725	            .and_then(CollapseTiming::parse)
+  7726	            .unwrap_or_default();
+  7727	        let folded_replies = self
+  7728	            .setting("ui-chat", "foldedReplies")
+  7729	            .and_then(Value::as_str)
+  7730	            .and_then(FoldedReplies::parse)
+  7731	            .unwrap_or_default();
+  7732	        self.transcript_settings.update(cx, |view, cx| {
+  7733	            view.mode = transcript_mode;
+  7734	            view.collapse_timing = collapse_timing;
+  7735	            view.folded_replies = folded_replies;
+  7736	            view.width = self.last_viewport;
+  7737	            cx.notify();
+  7738	        });
+
+  7826	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7827	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7828	    /// preference uses Standard rather than the Web client's Detailed default.
+  7829	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7830	        let mode = TranscriptViewMode::parse_saved(
+  7831	            self.setting("ui-chat", "transcriptView")
+  7832	                .and_then(Value::as_str),
+  7833	            TranscriptViewMode::Standard,
+  7834	        );
+  7835	        let timing = self
+  7836	            .setting("ui-chat", "collapseTiming")
+  7837	            .and_then(Value::as_str)
+  7838	            .and_then(CollapseTiming::parse)
+  7839	            .unwrap_or_default();
+  7840	        let replies = self
+  7841	            .setting("ui-chat", "foldedReplies")
+  7842	            .and_then(Value::as_str)
+  7843	            .and_then(FoldedReplies::parse)
+  7844	            .unwrap_or_default();
+  7845	        let width = self.last_viewport;
+  7846	        self.transcript_settings.update(cx, |row, cx| {
+  7847	            row.mode = mode;
+  7848	            row.collapse_timing = timing;
+  7849	            row.folded_replies = replies;
+  7850	            row.width = width;
+  7851	            cx.notify();
+  7852	        });

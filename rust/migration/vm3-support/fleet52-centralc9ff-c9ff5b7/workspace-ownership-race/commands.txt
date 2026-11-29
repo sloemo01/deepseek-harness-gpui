@@ -1,0 +1,14 @@
+# Exact validation commands (artifact generation helpers are committed in this artifact directory)
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race"
+cat "/Users/devin/dsh-fleet52-runtime/build-manifest.json"
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race/generate_static_evidence.py"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race/runtime_validate.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race/runtime-validate.stdout.log" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race/runtime-validate.stderr.log"; echo $? > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-ownership-race/runtime-validate.exitcode"
+
+# Runtime script internal product launch (repeated for host-a/host-b/host-c under the mkdir lock):
+# /tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/repos/deepseek-harness /tmp/dsh52-workspace-ownership-race-runtime/profile-desktop
+
+# Static source access used only this exact immutable form inside generate_static_evidence.py:
+# git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+# TypeScript oracle files were read read-only from /Users/devin/repos/deepseek-harness.

@@ -1,0 +1,59 @@
+--- rust/crates/api/remotes/src/units/u010b/remote_events.rs:66-100 ---
+    66	/// Host events this application forwards without renaming, in oracle order.
+    67	pub static API_REMOTE_FORWARDED_EVENTS: &[ForwardedEventEntry] = &[
+    68	    emit("agent-preset/selected"),
+    69	    waterfall("approval/request"),
+    70	    emit_session("api-session/activity", SessionIdentity),
+    71	    emit_session("api-session/added", SessionSummary),
+    72	    emit_session("api-session/error", SessionIdentity),
+    73	    emit_session("api-session/removed", SessionIdentity),
+    74	    emit_session("api-session/status", SessionIdentity),
+    75	    emit("commands/change"),
+    76	    emit("deepseek-account/session-expired"),
+    77	    emit("deepseek-account/model-sign-in-required"),
+    78	    emit("credentials/record-updated"),
+    79	    emit("credentials/reference-updated"),
+    80	    emit("goal/activation-changed"),
+    81	    emit("cordis/request-run"),
+    82	    emit("cordis/request-run-resolved"),
+    83	    emit("cordis/dynamic-package"),
+    84	    emit("cordis/dynamic-retract"),
+    85	    emit("cordis/inspect-query"),
+    86	    emit("cordis/inspect-query-resolved"),
+    87	    emit("llm/adapters-updated"),
+    88	    emit("llm/models-updated"),
+    89	    emit("permission-presets/catalog-changed"),
+    90	    emit("plugin-manager/changed"),
+    91	    emit("plugin-manager/install-log"),
+    92	    emit("plugin-manager/install-state"),
+    93	    emit("plugin-manager/update-state"),
+    94	    emit("plugin-market/changed"),
+    95	    emit("settings/document-updated"),
+    96	    emit("schedule/changed"),
+    97	    waterfall("user-questions/request"),
+    98	    emit("web/providers-changed"),
+    99	];
+   100	
+
+--- rust/crates/api/session-controller/src/units/u010b/remote_events.rs:1-22 ---
+     1	//! Session Controller events available to a Remote Event assembly.
+     2	
+     3	/// Host-wide Session activity timestamp/activity-kind update.
+     4	pub const API_SESSION_ACTIVITY: &str = "api-session/activity";
+     5	/// Host catalog addition.
+     6	pub const API_SESSION_ADDED: &str = "api-session/added";
+     7	/// Background Session activation/control failure.
+     8	pub const API_SESSION_ERROR: &str = "api-session/error";
+     9	/// Host catalog removal.
+    10	pub const API_SESSION_REMOVED: &str = "api-session/removed";
+    11	/// Running/agent-availability state update.
+    12	pub const API_SESSION_STATUS: &str = "api-session/status";
+    13	
+    14	/// Exact selectable Remote-event names in declaration order.
+    15	pub const SESSION_CONTROLLER_REMOTE_EVENTS: [&str; 5] = [
+    16	    API_SESSION_ACTIVITY,
+    17	    API_SESSION_ADDED,
+    18	    API_SESSION_ERROR,
+    19	    API_SESSION_REMOVED,
+    20	    API_SESSION_STATUS,
+    21	];

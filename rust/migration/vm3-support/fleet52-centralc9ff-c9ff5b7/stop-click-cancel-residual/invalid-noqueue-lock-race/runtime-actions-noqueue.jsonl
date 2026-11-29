@@ -1,0 +1,10 @@
+{"action": "runtime_script_start", "key_present": true, "utc": "2026-11-29T10:05:01.116936Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T09:59:45.796335+00:00", "utc": "2026-11-29T10:05:01.181589Z"}
+{"action": "lock_acquired", "pid": 68807, "utc": "2026-11-29T10:06:24.377553Z"}
+{"action": "launch", "binary": "/tmp/dshcentralrel-target/release/dsh-gpui", "launch_utc": "2026-11-29T10:06:24.378544Z", "utc": "2026-11-29T10:06:24.378571Z"}
+{"action": "launched", "pid": 85173, "utc": "2026-11-29T10:06:24.381220Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T10:06:49.081719Z"}
+{"action": "runtime_exception", "error": "RuntimeError('runtime lock lost before initial GUI driving')", "utc": "2026-11-29T10:06:51.087619Z"}
+{"action": "kill_tree", "pids": [85201, 89709, 85173], "utc": "2026-11-29T10:06:51.100526Z"}
+{"action": "session_analysis", "assistant_interrupted": false, "collected_at": "2026-11-29T10:06:52.315101Z", "collected_files": [], "first_turn_end_seq": null, "primary_inserted": false, "queue_insert_seq": null, "queue_remove_seq": null, "queued_inserted": false, "queued_removed": false, "queued_user_message": false, "turn1_end_before_queue_insert": null, "turn2_start": false, "turn_end_reasons": [], "turn_start": 0, "utc": "2026-11-29T10:06:52.316235Z"}
+{"action": "lock_release_skipped_not_owner", "pid": 68807, "utc": "2026-11-29T10:06:52.317644Z"}

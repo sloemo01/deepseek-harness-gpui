@@ -1,0 +1,149 @@
+     1	/* Shared surface for TurnUsagePanel and the session statistics pills.
+     2	   CSS anchors place the portaled panel above its trigger, with a 12px window inset. */
+     3	.panel {
+     4	  position: fixed;
+     5	  z-index: 1100;
+     6	  box-sizing: border-box;
+     7	  /* Size to the widest row so provider/model stays on one line, within a cap.
+     8	     Both bounds yield to a viewport narrower than themselves (12px margins),
+     9	     so a fixed floor cannot push the panel past the placement clamp. */
+    10	  width: max-content;
+    11	  min-width: min(300px, calc(100vw - 24px));
+    12	  max-width: min(440px, calc(100vw - 24px));
+    13	  padding: 16px;
+    14	  border: 0;
+    15	  border-radius: var(--dsw-radius-lg);
+    16	  background: var(--dsw-specific-menu);
+    17	  backdrop-filter: var(--dsw-menu-backdrop-filter);
+    18	  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+    19	  box-shadow: var(--dsw-elevation-prominent);
+    20	  font-size: 12px;
+    21	  line-height: 18px;
+    22	  color: var(--dsw-alias-label-secondary);
+    23	  cursor: default;
+    24	  max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+    25	  overflow-x: hidden;
+    26	  overflow-y: auto;
+    27	  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    28	  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+    29	  position-area: none;
+    30	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    31	  bottom: max(12px, calc(anchor(top) + 8px));
+    32	  left: max(12px, anchor(left));
+    33	  right: 12px;
+    34	  position-try-fallbacks: --dsh-stat-window, --dsh-stat-opposite, --dsh-stat-wide-opposite, --dsh-stat-tall, --dsh-stat-viewport;
+    35	  align-self: end;
+    36	  justify-self: start;
+    37	  height: fit-content;
+    38	  min-height: 0;
+    39	  margin: 0;
+    40	}
+    41	
+    42	/* Dialog heading row: the section name left, the section's headline value
+    43	   right, both at the primary weight. */
+    44	.title {
+    45	  display: flex;
+    46	  justify-content: space-between;
+    47	  gap: 16px;
+    48	  margin-bottom: 8px;
+    49	  color: var(--dsw-alias-label-primary);
+    50	  font-weight: 500;
+    51	}
+    52	
+    53	/* Rule under each section heading, above its rows. */
+    54	.titleRule {
+    55	  margin-bottom: 10px;
+    56	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+    57	}
+    58	
+    59	.titleValue {
+    60	  font-variant-numeric: tabular-nums;
+    61	}
+    62	
+    63	/* Section-heading glyph seated left of the section name. */
+    64	.titleLabel {
+    65	  display: inline-flex;
+    66	  align-items: center;
+    67	  gap: 6px;
+    68	  min-width: 0;
+    69	}
+    70	
+    71	.titleLabel svg {
+    72	  width: 14px;
+    73	  height: 14px;
+    74	  flex: none;
+    75	}
+    76	
+    77	.details {
+    78	  display: grid;
+    79	  grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+    80	  gap: 6px 16px;
+    81	  margin: 0;
+    82	  color: var(--dsw-alias-label-tertiary);
+    83	}
+    84	
+    85	.details dt,
+    86	.details dd {
+    87	  min-width: 0;
+    88	  margin: 0;
+    89	}
+    90	
+    91	.details dd {
+    92	  color: var(--dsw-alias-label-secondary);
+    93	  font-variant-numeric: tabular-nums;
+    94	  text-align: right;
+    95	}
+    96	
+    97	.details .route {
+    98	  overflow-wrap: anywhere;
+    99	}
+   100	
+   101	.reasoning {
+   102	  color: var(--dsw-alias-label-tertiary);
+   103	  white-space: nowrap;
+   104	}
+   105	
+   106	@position-try --dsh-stat-window {
+   107	  position-area: none;
+   108	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   109	  bottom: max(12px, calc(anchor(top) + 8px));
+   110	  left: 12px;
+   111	  right: 12px;
+   112	  margin: 0;
+   113	  align-self: safe end;
+   114	  justify-self: safe end;
+   115	}
+   116	
+   117	@position-try --dsh-stat-opposite {
+   118	  top: max(12px, calc(anchor(bottom) + 8px));
+   119	  bottom: 12px;
+   120	  align-self: start;
+   121	}
+   122	
+   123	@position-try --dsh-stat-wide-opposite {
+   124	  top: max(12px, calc(anchor(bottom) + 8px));
+   125	  bottom: 12px;
+   126	  left: 12px;
+   127	  right: 12px;
+   128	  align-self: start;
+   129	  justify-self: safe end;
+   130	}
+   131	
+   132	@position-try --dsh-stat-tall {
+   133	  position-area: none;
+   134	  top: max(12px, var(--dsh-frame-overlay-top, 12px));
+   135	  bottom: 12px;
+   136	  left: max(12px, anchor(left));
+   137	  right: 12px;
+   138	  margin: 0;
+   139	  align-self: safe start;
+   140	  justify-self: start;
+   141	}
+   142	
+   143	@position-try --dsh-stat-viewport {
+   144	  position-area: none;
+   145	  inset: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 12px;
+   146	  margin: 0;
+   147	  align-self: safe start;
+   148	  justify-self: safe end;
+   149	}

@@ -1,0 +1,78 @@
+git show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 650-725
+
+650:             });
+651:         }
+652:     }
+653: 
+654:     fn circular_button(
+655:         id: &'static str,
+656:         label: String,
+657:         disabled: bool,
+658:         primary: bool,
+659:         sending: bool,
+660:         cx: &mut Context<Self>,
+661:     ) -> Stateful<Div> {
+662:         let palette = cx.theme().palette;
+663:         let tooltip_label: SharedString = label.clone().into();
+664:         let mut button = div()
+665:             .id(id)
+666:             .flex()
+667:             .flex_none()
+668:             .w(px(composer_metrics::ROUND_BUTTON))
+669:             .h(px(composer_metrics::ROUND_BUTTON))
+670:             .items_center()
+671:             .justify_center()
+672:             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+673:             .bg(if primary {
+674:                 palette.alias_button_info_fill
+675:             } else {
+676:                 palette.specific_selector
+677:             })
+678:             .text_color(if primary {
+679:                 palette.alias_label_on_color
+680:             } else {
+681:                 palette.alias_label_primary
+682:             })
+683:             .when(disabled, |button| {
+684:                 button.opacity(if primary {
+685:                     if sending { 1.0 } else { 0.4 }
+686:                 } else {
+687:                     0.5
+688:                 })
+689:             })
+690:             .when(!disabled, |button| {
+691:                 button.cursor_pointer().hover(move |style| {
+692:                     style.bg(if primary {
+693:                         palette.alias_button_info_hover
+694:                     } else {
+695:                         palette.alias_interactive_bg_hover_solid
+696:                     })
+697:                 })
+698:             });
+699:         if !disabled {
+700:             button = button
+701:                 .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+702:         }
+703:         button.child(div().hidden().child(label))
+704:     }
+705: 
+706:     fn render_slot(
+707:         &self,
+708:         slot: InputBarSlot,
+709:         locked: bool,
+710:         viewport: PopoverViewport,
+711:         cx: &App,
+712:     ) -> Option<AnyElement> {
+713:         self.props
+714:             .render_slot
+715:             .as_ref()
+716:             .and_then(|render| render(slot, locked, viewport, cx))
+717:     }
+718: }
+719: 
+720: impl Render for InputBar {
+721:     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+722:         let facts = &self.props.facts;
+723:         let decision = derive_input_bar(facts);
+724:         let language = self.props.language.to_string();
+725:         let palette = cx.theme().palette;

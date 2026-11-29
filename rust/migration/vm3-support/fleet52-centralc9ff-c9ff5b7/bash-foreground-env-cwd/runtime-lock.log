@@ -1,0 +1,10 @@
+Runtime serialization evidence for lane bash-foreground-env-cwd.
+All times UTC.
+
+2026-11-29T10:00:15Z..10:00:49Z: /tmp/dsh52-runtime-lock occupied; owner file showed lane=slash-catalog-residual pid=16669 acquired=2026-11-29T10:00:15Z.
+2026-11-29T10:02:51Z: mkdir acquisition attempt failed; owner file showed lane=right-sidebar-start-cards-residual pid=23766 acquired=2026-11-29T10:02:05Z.
+2026-11-29T10:05:19Z: mkdir acquisition attempt failed; owner file showed lane=memory-payload-node-attribution pid=34099 acquired=2026-11-29T10:04:17Z.
+2026-11-29T10:06:44Z: mkdir acquisition attempt failed; owner file showed lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z.
+
+No lock was stolen or removed. This lane launched no dsh/dsh-gpui/app process and therefore had no process tree to kill. Runtime validation is marked blocked/not-run; exact-candidate static evidence is independently decisive for all five defects. Prepared probe inputs are in runtime-logs/ but were unused.
+2026-11-29T10:08:12Z: final mkdir acquisition attempt failed; owner file still showed lane=memory-base-light pid=61369 acquired=2026-11-29T10:06:44Z.

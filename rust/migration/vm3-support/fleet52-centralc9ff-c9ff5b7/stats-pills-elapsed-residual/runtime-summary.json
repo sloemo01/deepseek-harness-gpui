@@ -1,0 +1,13 @@
+{
+  "runtime_status": "blocked-runtime-lock",
+  "lock": "/tmp/dsh52-runtime-lock",
+  "lock_acquired": false,
+  "process_launched": false,
+  "launch_time": null,
+  "screenshot_times": [],
+  "lock_attempt_at": "2026-11-29T10:05:44.067817Z",
+  "lock_owner_at_attempt": "lane=memory-payload-node-attribution pid=34099 acquired=2026-11-29T10:04:17Z",
+  "lock_error": "mkdir: /tmp/dsh52-runtime-lock: File exists",
+  "binary_verified_at": "2026-11-29T10:05:04.248817Z",
+  "decision": "Did not remove or steal another lane lock. Counted defects are exact static/mechanical source-semantics findings; runtime GUI screenshots were not attempted."
+}

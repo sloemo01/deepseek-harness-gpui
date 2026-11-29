@@ -1,0 +1,9 @@
+18	/** Per-session state owned by the target-neutral Conversation shell. */
+19	export interface ConversationStoreState {
+20	  /** Composer draft (persisted; survives session switches and reloads). */
+21	  draft: DraftInput
+22	  /** Preferred `conversation.view` entry id; null resolves to Chat when registered. */
+23	  view: string | null
+24	  /** Focus request consumed and acknowledged by the addressed View. */
+25	  viewRequest: ConversationViewRequest | null
+26	}

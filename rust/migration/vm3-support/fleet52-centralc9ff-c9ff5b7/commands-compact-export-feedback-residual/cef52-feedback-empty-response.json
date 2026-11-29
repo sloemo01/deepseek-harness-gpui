@@ -1,0 +1,26 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef52-feedback-empty",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-9057205f-1682-4bad-8679-5eed7fcaa847",
+        "line": "/feedback   ",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T10:16:24.328207Z",
+  "finished_at": "2026-11-29T10:16:24.329047Z",
+  "http_status": 404,
+  "http_reason": "Not Found",
+  "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "content-length": "9",
+    "date": "Sun, 29 Nov 2026 10:16:24 GMT"
+  },
+  "body_text": "not found",
+  "body_json_error": "Expecting value: line 1 column 1 (char 0)"
+}

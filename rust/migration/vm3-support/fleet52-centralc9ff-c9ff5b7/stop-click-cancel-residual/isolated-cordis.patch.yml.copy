@@ -1,0 +1,40 @@
+# Lane-local deterministic validation input isolated under /tmp; not product source.
+- id: llm-pi-ai
+  config:
+    providers:
+      mock-stream:
+        displayName: Mock stream
+        apiKeyEnv: MOCK_STREAM_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:49352/v1
+        streamIdleTimeoutMs: 1000
+        models:
+          - id: mock-stream-v1
+            name: Mock stream v1
+            contextWindow: 128000
+            maxTokens: 8192
+            input: [text]
+            reasoningEfforts:
+              low: low
+      nvidia:
+        apiKeyEnv: MOCK_STREAM_API_KEY
+        baseURL: http://127.0.0.1:49352/v1
+        streamIdleTimeoutMs: 1000
+      nvidia-nim:
+        displayName: Mock NIM stream
+        apiKeyEnv: MOCK_STREAM_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:49352/v1
+        streamIdleTimeoutMs: 1000
+        models:
+          - id: nvidia/nemotron-3.5-bolt-e4b
+            name: Mock Nemotron stream
+            contextWindow: 128000
+            maxTokens: 8192
+            input: [text]
+            reasoningEfforts:
+              low: low
+- id: agent-default-model
+  config:
+    provider: mock-stream
+    model: mock-stream-v1

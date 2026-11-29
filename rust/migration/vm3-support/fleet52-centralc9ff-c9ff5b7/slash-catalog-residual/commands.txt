@@ -1,0 +1,34 @@
+# Exact commands (timestamps UTC, lane slash-catalog-residual, fleet52)
+# 2026-11-29T09:59:45Z manifest built_at (binary build time, per build-manifest.json)
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+#   dsh     696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40 (match)
+#   dsh-gpui a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746 (match)
+mkdir /tmp/dsh52-runtime-lock   # acquired 10:03:5xZ, owner slash-catalog-residual; released 10:06:39Z
+cd /Users/devin/repos/deepseek-harness-gpui
+git log -1 --format='%H %ci' c9ff5b7565c004d124b2c523119c712b01256938   # 2026-11-29 01:55:39 -0800
+git show c9ff5b75:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh52-main.rs   # 23122 lines
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh52-main-old.rs
+git diff 94dca89 c9ff5b75 -- rust/apps/dsh-gpui/src/main.rs   # 7218 diff lines
+git diff 94dca89 c9ff5b75 --stat -- rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/util/text-search
+#   u144b catalog.rs +594, surface.rs +541, skill_menu.rs +387, decision.rs -702; u141b replacement.rs +125 view.rs +691
+# per-commit unit hashes:
+#   u078a/mod.rs: 26ff4699acc3e99e2075e8e9f7b3ecfb1129167f7202e160beeee07b6bcfd964 at BOTH commits (unchanged)
+#   u141b/mod.rs: 6e787d49..@94dca89 -> 77d25c58..@c9ff5b75 (changed: mention iteration + fetch scheduling)
+#   u144b/mod.rs: 9cc9877c..@94dca89 -> d858c3d8..@c9ff5b75 (changed: library growth)
+# extraction comparison (python brace matching):
+#   fn command_menu_overlay CHANGED; fn ensure_command_catalog IDENTICAL; fn pick_command_candidate CHANGED
+# grep evidence on exact-candidate main.rs (/tmp/dsh52-main.rs):
+#   no matches: u144b | InputTriggerController | popupSelect | command_catalog.remove/clear | commands/change
+#   dsh-gpui/Cargo.toml @c9ff5b75: no dsh-client-ui-commands dependency (grep -i command -> nothing)
+# oracle verification at oracle head 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 (unchanged since fleet45):
+sed -n 238,252p packages/client/ui-commands/src/client/service.ts
+sed -n 300,312p packages/client/ui-conversation/src/client/apply.ts
+sed -n 124,135p packages/client/ui-model-selection/src/client/index.ts
+sed -n 96,102p packages/client/ui-conversation/src/client/input/facade.ts
+# runtime (contaminated, abandoned):
+/tmp/dshcentralrel-target/release/dsh-gpui   # launched 10:04:20Z pid tree 63139/63141, backend Ready on 127.0.0.1:52948
+screencapture -x screenshots/01-launch.png   # 10:05:03Z
+# Escape/Enter/click did not dismiss Preview Notice modal; concurrent memory-payload lane ran simultaneous
+# dsh-gpui instances (pids 60757, later 85173/85201) oscillating shared workspace state -> contamination.
+kill 63141; rm -rf /tmp/dsh52-runtime-lock   # 10:06:39Z lock released, never stolen

@@ -1,0 +1,39 @@
+# oracle packages/shell/bash-local/src/index.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- lines 90,107
+    90	/**
+    91	 * Local bash executor over `ctx.subprocess`. Bounded output, spill files,
+    92	 * managed-range SIGTERM→SIGKILL escalation, and quiescence are the subprocess
+    93	 * service's mechanics; this executor supplies their configured budgets per spawn, so a
+    94	 * still-running background process stays managed (killed and joined at
+    95	 * composition teardown) even across an executor reload.
+    96	 */
+    97	export class LocalBashExecutor extends ShellExecutor {
+    98	  static inject = ['subprocess']
+    99	
+   100	  static Config = z.object({
+   101	    cwd: z.string().volatile(),
+   102	    timeoutMs: z.number().default(120_000).volatile(),
+   103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+   104	    maxOutputBytes: z.number().default(64_000).volatile(),
+   105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+   106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+   107	  })
+--- lines 149,166
+   149	  /** Map one resolved bash spec and explicit argv onto a fully-specified subprocess spawn. */
+   150	  // XXX(stateful-shell): evaluate persistent cwd or PTY sessions when workflows require shell state.
+   151	  private spawnSpec(
+   152	    spec: ShellExecSpec,
+   153	    argv: readonly string[],
+   154	    stdoutMaxBytes: number,
+   155	    signal: AbortSignal | undefined,
+   156	  ): SubprocessSpawnSpec {
+   157	    const collect = (maxBytes: number): SubprocessCollect =>
+   158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+   159	    return {
+   160	      argv,
+   161	      cwd: spec.workdir,
+   162	      stdio: {
+   163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+   164	        stdout: collect(stdoutMaxBytes),
+   165	        stderr: collect(this.config.maxOutputBytes.get()),
+   166	      },

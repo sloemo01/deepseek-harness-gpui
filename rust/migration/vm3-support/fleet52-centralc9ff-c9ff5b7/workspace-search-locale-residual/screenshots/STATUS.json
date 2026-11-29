@@ -1,0 +1,6 @@
+{
+  "status": "not_captured_runtime_blocked",
+  "reason": "/tmp/dsh52-runtime-lock was owned by other fleet52 lanes at atomic mkdir observations; this lane never launched a GUI process and therefore had no fresh window to screenshot",
+  "launch_timestamp": "",
+  "screenshot_timestamp": ""
+}

@@ -1,0 +1,63 @@
+[
+  {
+    "id": "commands-catalog-empty-backend-registry",
+    "severity": "blocker",
+    "status": "open-at-candidate",
+    "classification": "new-at-c9ff5b75-relative-to-fleet45/fleet48-pass-evidence; fleet45 exact-catalog pass is stale. The older missing-route/404 defect remains fixed.",
+    "summary": "commands/list no longer serves the oracle six-command catalog: a fresh desktop-host runtime returns HTTP 200 with result.ok=true but value=[] instead of compact/export/feedback/goal/permission/plan.",
+    "runtime_evidence": {
+      "http_status": 200,
+      "result_ok": true,
+      "actual_value": [],
+      "expected_names": [
+        "compact",
+        "export",
+        "feedback",
+        "goal",
+        "permission",
+        "plan"
+      ],
+      "actual_names": [],
+      "request_started_at": "2026-11-29T10:12:36.951342Z",
+      "response_finished_at": "2026-11-29T10:12:36.951641Z"
+    },
+    "static_root_cause": {
+      "summary": "The endpoint reads a BrowserBackend-private CommandRuntime constructed empty; the Cordis CommandsFactory creates a separate CommandRuntime, and exact-candidate source contains no command-runtime extraction, injection, or registration bridge into the backend registry.",
+      "references": [
+        {
+          "file": "rust/apps/web/src/backend.rs",
+          "lines": "2600, 2700-2701, 5317-5324",
+          "fact": "backend constructs its own empty CommandRuntime and commands/list reads exactly that object"
+        },
+        {
+          "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "lines": "1111-1119",
+          "fact": "@deepseek-ai/dsh-commands factory creates a distinct CommandRuntime for the Cordis service"
+        },
+        {
+          "file": "rust/apps/dsh/src/desktop.rs",
+          "lines": "168-190",
+          "fact": "desktop host extracts llm/defaultModel/agentPresets/permission/plugin manager, but no commands service, before install_desktop_remote"
+        },
+        {
+          "file": "rust/apps/dsh/src/desktop_remote.rs",
+          "lines": "760-775",
+          "fact": "install_desktop_remote opens BrowserBackend internally and has no command-runtime input/binding path"
+        },
+        {
+          "file": "rust/apps/web/src/command_handlers.rs",
+          "lines": "file absent at c9ff5b75",
+          "fact": "the fleet45/fleet48 catalog-registration owner no longer exists"
+        }
+      ],
+      "negative_evidence": "git grep at exact c9ff5b75 finds no install_command_runtime, set_command_runtime, command_runtime().register, or command_runtime.register production reference; see static-analysis.json command_runtime_grep_exact_candidate."
+    },
+    "reproduction_steps": [
+      "Verify /Users/devin/dsh-fleet52-runtime/dsh sha256 696a3b4f4feb43f4f23c468dbd2679fda328a9908a416c3d4ee13eeb6cc47f40 against build-manifest.json candidate c9ff5b7565c004d124b2c523119c712b01256938.",
+      "Acquire /tmp/dsh52-runtime-lock and launch: /Users/devin/dsh-fleet52-runtime/dsh desktop-host /Users/devin/dsh-central-baea <initialized-project> with fd-3 desktop-auth control channel.",
+      "POST /api/session/create with {\"request\":{\"cwd\":\"<workspace>\"}} using the private desktop cookie; observe HTTP 200 and a sessionId.",
+      "POST /api/commands/list with {\"agentId\":\"<sessionId>\"}.",
+      "Observed: HTTP 200, {\"result\":{\"ok\":true,\"value\":[]}}. Expected: result.value exactly equal to oracle-catalog.expected.json in order compact/export/feedback/goal/permission/plan with oracle metadata."
+    ]
+  }
+]

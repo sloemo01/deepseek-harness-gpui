@@ -1,0 +1,26 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T10:12:16.623229Z",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "",
+  "binary_manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "runtime_status": "not-run/static-only: exact production composition and dormant replacement source are independently decisive. The fresh manifest and both binary hashes were verified. A serialized runtime probe was prepared and started waiting for /tmp/dsh52-runtime-lock, but the lock remained continuously owned by other lanes; it was terminated before acquisition, so no dsh/dsh-gpui process was launched and no runtime state remained.",
+  "defect_count": 13,
+  "classification_counts": {
+    "new": 1,
+    "changed": 2,
+    "residual": 10,
+    "stale": 2
+  },
+  "matrix_status_counts": {
+    "fail": 13,
+    "pass-static-stale": 2
+  },
+  "summary": "Fail: 13 unresolved bash/jobs lifecycle defects at exact candidate c9ff5b75. The largest changed defect is new: GPUI production BrowserBackend composition exposes only a foreground-only simplified bash tool and no job_output/job_list/job_kill or completion-notice plane, despite major remediation in the dormant app-boot implementation. Static exact-candidate comparison confirms schema/ack/cwd/env/spill/output-concurrency/waiter/error/SIGTERM/promotion/process-tree failures remain. Two fleet45 defects are stale because their old mechanisms were replaced correctly in dormant code, but they are not end-to-end fixed because production jobs are absent.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/bash-jobs-lifecycle-residual",
+  "matrix_file": "matrix.json",
+  "defects_file": "defects.json"
+}

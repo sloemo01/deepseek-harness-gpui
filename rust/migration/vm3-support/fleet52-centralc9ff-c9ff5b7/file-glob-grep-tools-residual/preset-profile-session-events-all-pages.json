@@ -1,0 +1,698 @@
+[
+  {
+    "endpoint": "session/events",
+    "request_body": {
+      "type": "client-request",
+      "rpcId": "globgrep-events-1",
+      "method": "session/events",
+      "payload": {
+        "args": {
+          "request": {
+            "address": {
+              "kind": "session",
+              "sessionId": "session-bf4b43db-ed14-46d3-97f7-e23f8f1c1325"
+            },
+            "maxMessages": 300,
+            "turnWindow": {
+              "minMessages": 300,
+              "minTurns": 4
+            }
+          }
+        }
+      }
+    },
+    "started_at": "2026-11-29T10:19:49.301099Z",
+    "finished_at": "2026-11-29T10:19:49.301515Z",
+    "http_status": 200,
+    "http_reason": "OK",
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "2171",
+      "date": "Sun, 29 Nov 2026 10:19:49 GMT"
+    },
+    "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-events-1\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":0,\"time\":1795947589300,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"29c18816-9376-4b1e-8adc-640fcdd711bc\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Use the glob tool exactly once now with pattern \\\"*.txt\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"fleet52-globgrep-prompt-1\",\"clientTimeZone\":\"UTC\"}}]}}},{\"event\":{\"type\":\"turn/start\",\"seq\":1,\"time\":1795947589300,\"data\":{\"turn\":1}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":2,\"time\":1795947589300,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}},{\"event\":{\"type\":\"step/start\",\"seq\":3,\"time\":1795947589300,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"system/message\",\"seq\":4,\"time\":1795947589301,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"80e76261-7371-4828-9bbf-05fc25c9a0df\",\"role\":\"system\",\"content\":[],\"source\":{\"kind\":\"system-prompt\",\"sections\":[]}}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"user/message\",\"seq\":5,\"time\":1795947589301,\"data\":{\"id\":\"29c18816-9376-4b1e-8adc-640fcdd711bc\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Use the glob tool exactly once now with pattern \\\"*.txt\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"fleet52-globgrep-prompt-1\",\"clientTimeZone\":\"UTC\"}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"request/header\",\"seq\":6,\"time\":1795947589301,\"data\":{\"header\":{\"config\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"},\"tools\":[{\"name\":\"bash\",\"description\":\"Run a bash command in the shell and return its output.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"description\":{\"type\":\"string\",\"description\":\"Clear, concise description of what this command does in active voice, 5-10 words.\"},\"command\":{\"type\":\"string\",\"description\":\"The bash command to execute.\"},\"timeoutMs\":{\"type\":\"number\",\"description\":\"Timeout in milliseconds.\"}},\"required\":[\"description\",\"command\"]}}]},\"reason\":\"initial\"}}}]}}}",
+    "body_json": {
+      "type": "server-response",
+      "rpcId": "globgrep-events-1",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": [
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 0,
+                "time": 1795947589300,
+                "data": {
+                  "target": "next-turn",
+                  "start": 0,
+                  "inserted": [
+                    {
+                      "id": "29c18816-9376-4b1e-8adc-640fcdd711bc",
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE."
+                        }
+                      ],
+                      "source": {
+                        "kind": "user",
+                        "rpcId": "fleet52-globgrep-prompt-1",
+                        "clientTimeZone": "UTC"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "turn/start",
+                "seq": 1,
+                "time": 1795947589300,
+                "data": {
+                  "turn": 1
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 2,
+                "time": 1795947589300,
+                "data": {
+                  "target": "next-turn",
+                  "start": 0,
+                  "removedCount": 1,
+                  "inserted": []
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "step/start",
+                "seq": 3,
+                "time": 1795947589300,
+                "data": {
+                  "turn": 1,
+                  "step": 1
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "system/message",
+                "seq": 4,
+                "time": 1795947589301,
+                "data": {
+                  "turn": 1,
+                  "step": 1,
+                  "message": {
+                    "id": "80e76261-7371-4828-9bbf-05fc25c9a0df",
+                    "role": "system",
+                    "content": [],
+                    "source": {
+                      "kind": "system-prompt",
+                      "sections": []
+                    }
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "user/message",
+                "seq": 5,
+                "time": 1795947589301,
+                "data": {
+                  "id": "29c18816-9376-4b1e-8adc-640fcdd711bc",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE."
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "fleet52-globgrep-prompt-1",
+                    "clientTimeZone": "UTC"
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "request/header",
+                "seq": 6,
+                "time": 1795947589301,
+                "data": {
+                  "header": {
+                    "config": {
+                      "provider": "nvidia-nim",
+                      "model": "nvidia/nemotron-3.5-bolt-e4b"
+                    },
+                    "tools": [
+                      {
+                        "name": "bash",
+                        "description": "Run a bash command in the shell and return its output.",
+                        "parameters": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": "string",
+                              "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                            },
+                            "command": {
+                              "type": "string",
+                              "description": "The bash command to execute."
+                            },
+                            "timeoutMs": {
+                              "type": "number",
+                              "description": "Timeout in milliseconds."
+                            }
+                          },
+                          "required": [
+                            "description",
+                            "command"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "initial"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "endpoint": "session/events",
+    "request_body": {
+      "type": "client-request",
+      "rpcId": "globgrep-events-2",
+      "method": "session/events",
+      "payload": {
+        "args": {
+          "request": {
+            "address": {
+              "kind": "session",
+              "sessionId": "session-bf4b43db-ed14-46d3-97f7-e23f8f1c1325"
+            },
+            "maxMessages": 300,
+            "turnWindow": {
+              "minMessages": 300,
+              "minTurns": 4
+            }
+          }
+        }
+      }
+    },
+    "started_at": "2026-11-29T10:19:51.312369Z",
+    "finished_at": "2026-11-29T10:19:51.314535Z",
+    "http_status": 200,
+    "http_reason": "OK",
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "6999",
+      "date": "Sun, 29 Nov 2026 10:19:51 GMT"
+    },
+    "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-events-2\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":0,\"time\":1795947589300,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"29c18816-9376-4b1e-8adc-640fcdd711bc\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Use the glob tool exactly once now with pattern \\\"*.txt\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"fleet52-globgrep-prompt-1\",\"clientTimeZone\":\"UTC\"}}]}}},{\"event\":{\"type\":\"turn/start\",\"seq\":1,\"time\":1795947589300,\"data\":{\"turn\":1}}},{\"event\":{\"type\":\"agent/inbox/spliced\",\"seq\":2,\"time\":1795947589300,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}},{\"event\":{\"type\":\"step/start\",\"seq\":3,\"time\":1795947589300,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"system/message\",\"seq\":4,\"time\":1795947589301,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"80e76261-7371-4828-9bbf-05fc25c9a0df\",\"role\":\"system\",\"content\":[],\"source\":{\"kind\":\"system-prompt\",\"sections\":[]}}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"user/message\",\"seq\":5,\"time\":1795947589301,\"data\":{\"id\":\"29c18816-9376-4b1e-8adc-640fcdd711bc\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Use the glob tool exactly once now with pattern \\\"*.txt\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"fleet52-globgrep-prompt-1\",\"clientTimeZone\":\"UTC\"}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"request/header\",\"seq\":6,\"time\":1795947589301,\"data\":{\"header\":{\"config\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"},\"tools\":[{\"name\":\"bash\",\"description\":\"Run a bash command in the shell and return its output.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"description\":{\"type\":\"string\",\"description\":\"Clear, concise description of what this command does in active voice, 5-10 words.\"},\"command\":{\"type\":\"string\",\"description\":\"The bash command to execute.\"},\"timeoutMs\":{\"type\":\"number\",\"description\":\"Timeout in milliseconds.\"}},\"required\":[\"description\",\"command\"]}}]},\"reason\":\"initial\"}}},{\"event\":{\"type\":\"session/title\",\"seq\":7,\"time\":1795947589301,\"data\":{\"title\":\"Use the glob tool exactly\",\"messageSeqs\":[5],\"source\":{\"kind\":\"fallback\"}}}},{\"event\":{\"type\":\"session/title-llm-request\",\"seq\":8,\"time\":1795947589301,\"data\":{\"titleProvider\":\"session-title-first-prompt-llm\",\"messageSeqs\":[5],\"route\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"},\"system\":\"Create a concise title for an AI coding-assistant session from the supplied human messages.\\nReturn only the title on one line, **in plain text of natural language**, with no quotes, prefix, explanation, Markdown, XML, or terminal control codes. No code is allowed.\\nUse the language of the messages.\\nAim for about 5 words in non-CJK languages or 10 CJK characters.\\nIf the messages give little to name, still return a short best-effort title, such as Greeting, instead of explaining.\",\"messages\":[{\"id\":\"title-llm-0de9cab9-7b54-407e-9630-d639819b2c0e\",\"role\":\"user\",\"source\":{\"kind\":\"dsh-session-title-llm\"},\"content\":[{\"type\":\"text\",\"text\":\"Generate the session title from this JSON array of human messages:\\n[{\\\"seq\\\":5,\\\"text\\\":\\\"Use the glob tool exactly once now with pattern \\\\\\\"*.txt\\\\\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\\\"}]\"}]}],\"maxTokens\":4096}}},{\"event\":{\"type\":\"session/title\",\"seq\":9,\"time\":1795947589705,\"data\":{\"title\":\"Glob tool usage for text files\",\"messageSeqs\":[5],\"source\":{\"kind\":\"provider\",\"provider\":\"session-title-first-prompt-llm\",\"model\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"}}}}},{\"event\":{\"type\":\"assistant/message\",\"seq\":10,\"time\":1795947589887,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"833237f9-2dda-4976-a329-fd04171af461\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool-call\",\"id\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\",\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"glob \\\\\\\"*.txt\\\\\\\"\\\",\\\"description\\\":\\\"Finds all files ending with .txt in current directory\\\"}\"}],\"source\":{\"kind\":\"model\",\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"}},\"stream\":[{\"type\":\"tool-call-chunks\",\"time0\":1795947589875,\"index\":2,\"dt\":[],\"id\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\",\"name\":\"bash\",\"args\":[\"{\\\"command\\\":\\\"glob \\\\\\\"*.txt\\\\\\\"\\\",\\\"description\\\":\\\"Finds all files ending with .txt in current directory\\\"}\"]},{\"type\":\"chunk\",\"time\":1795947589887,\"chunk\":{\"type\":\"block-end\",\"index\":2,\"block\":{\"type\":\"tool-call\",\"id\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\",\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"glob \\\\\\\"*.txt\\\\\\\"\\\",\\\"description\\\":\\\"Finds all files ending with .txt in current directory\\\"}\"}}},{\"type\":\"chunk\",\"time\":1795947589887,\"chunk\":{\"type\":\"usage\",\"usage\":{\"inputTokens\":65,\"outputTokens\":32,\"totalTokens\":193}}},{\"type\":\"chunk\",\"time\":1795947589887,\"chunk\":{\"type\":\"finish\",\"reason\":{\"kind\":\"tool-calls\"}}}],\"usage\":{\"inputTokens\":65,\"outputTokens\":32,\"totalTokens\":193}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"tool/call\",\"seq\":11,\"time\":1795947589888,\"data\":{\"turn\":1,\"step\":1,\"callId\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\",\"name\":\"bash\",\"arguments\":\"{\\\"command\\\":\\\"glob \\\\\\\"*.txt\\\\\\\"\\\",\\\"description\\\":\\\"Finds all files ending with .txt in current directory\\\"}\"}}},{\"event\":{\"type\":\"tool/result\",\"seq\":12,\"time\":1795947589907,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"role\":\"tool\",\"id\":\"05d9506d-7efb-4d20-bee9-1e270a803c81\",\"content\":[{\"type\":\"text\",\"text\":\"[stderr]\\n/var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-bash-7476290e-e336-4457-927d-bcd5b7ea3f8f.sh: line 1: glob: command not found\\n[exit code: 127]\"}],\"source\":{\"kind\":\"tool\",\"callId\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\"},\"toolCallId\":\"call-2f2cda6c-da71-439a-828f-ec86d0d82f99\",\"isError\":false}},\"sourceEventSeqs\":[11],\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"step/end\",\"seq\":13,\"time\":1795947589908,\"data\":{\"turn\":1,\"step\":1}}},{\"event\":{\"type\":\"step/start\",\"seq\":14,\"time\":1795947589909,\"data\":{\"turn\":1,\"step\":2}}},{\"event\":{\"type\":\"assistant/message\",\"seq\":15,\"time\":1795947590192,\"data\":{\"turn\":1,\"step\":2,\"message\":{\"id\":\"c01697c4-114a-40c6-a8c2-0491b02a5c9c\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"DONE\"}],\"source\":{\"kind\":\"model\",\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"}},\"stream\":[{\"type\":\"text-chunks\",\"time0\":1795947590181,\"index\":1,\"dt\":[],\"texts\":[\"DONE\"]},{\"type\":\"chunk\",\"time\":1795947590191,\"chunk\":{\"type\":\"usage\",\"usage\":{\"inputTokens\":109,\"outputTokens\":2,\"totalTokens\":303}}},{\"type\":\"chunk\",\"time\":1795947590191,\"chunk\":{\"type\":\"finish\",\"reason\":{\"kind\":\"stop\"}}}],\"usage\":{\"inputTokens\":109,\"outputTokens\":2,\"totalTokens\":303}},\"surfaceOp\":\"append\"}},{\"event\":{\"type\":\"step/end\",\"seq\":16,\"time\":1795947590193,\"data\":{\"turn\":1,\"step\":2}}},{\"event\":{\"type\":\"turn/end\",\"seq\":17,\"time\":1795947590193,\"data\":{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}}}]}}}",
+    "body_json": {
+      "type": "server-response",
+      "rpcId": "globgrep-events-2",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": [
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 0,
+                "time": 1795947589300,
+                "data": {
+                  "target": "next-turn",
+                  "start": 0,
+                  "inserted": [
+                    {
+                      "id": "29c18816-9376-4b1e-8adc-640fcdd711bc",
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE."
+                        }
+                      ],
+                      "source": {
+                        "kind": "user",
+                        "rpcId": "fleet52-globgrep-prompt-1",
+                        "clientTimeZone": "UTC"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "turn/start",
+                "seq": 1,
+                "time": 1795947589300,
+                "data": {
+                  "turn": 1
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "agent/inbox/spliced",
+                "seq": 2,
+                "time": 1795947589300,
+                "data": {
+                  "target": "next-turn",
+                  "start": 0,
+                  "removedCount": 1,
+                  "inserted": []
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "step/start",
+                "seq": 3,
+                "time": 1795947589300,
+                "data": {
+                  "turn": 1,
+                  "step": 1
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "system/message",
+                "seq": 4,
+                "time": 1795947589301,
+                "data": {
+                  "turn": 1,
+                  "step": 1,
+                  "message": {
+                    "id": "80e76261-7371-4828-9bbf-05fc25c9a0df",
+                    "role": "system",
+                    "content": [],
+                    "source": {
+                      "kind": "system-prompt",
+                      "sections": []
+                    }
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "user/message",
+                "seq": 5,
+                "time": 1795947589301,
+                "data": {
+                  "id": "29c18816-9376-4b1e-8adc-640fcdd711bc",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Use the glob tool exactly once now with pattern \"*.txt\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE."
+                    }
+                  ],
+                  "source": {
+                    "kind": "user",
+                    "rpcId": "fleet52-globgrep-prompt-1",
+                    "clientTimeZone": "UTC"
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "request/header",
+                "seq": 6,
+                "time": 1795947589301,
+                "data": {
+                  "header": {
+                    "config": {
+                      "provider": "nvidia-nim",
+                      "model": "nvidia/nemotron-3.5-bolt-e4b"
+                    },
+                    "tools": [
+                      {
+                        "name": "bash",
+                        "description": "Run a bash command in the shell and return its output.",
+                        "parameters": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": "string",
+                              "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                            },
+                            "command": {
+                              "type": "string",
+                              "description": "The bash command to execute."
+                            },
+                            "timeoutMs": {
+                              "type": "number",
+                              "description": "Timeout in milliseconds."
+                            }
+                          },
+                          "required": [
+                            "description",
+                            "command"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "initial"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "session/title",
+                "seq": 7,
+                "time": 1795947589301,
+                "data": {
+                  "title": "Use the glob tool exactly",
+                  "messageSeqs": [
+                    5
+                  ],
+                  "source": {
+                    "kind": "fallback"
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "session/title-llm-request",
+                "seq": 8,
+                "time": 1795947589301,
+                "data": {
+                  "titleProvider": "session-title-first-prompt-llm",
+                  "messageSeqs": [
+                    5
+                  ],
+                  "route": {
+                    "provider": "nvidia-nim",
+                    "model": "nvidia/nemotron-3.5-bolt-e4b"
+                  },
+                  "system": "Create a concise title for an AI coding-assistant session from the supplied human messages.\nReturn only the title on one line, **in plain text of natural language**, with no quotes, prefix, explanation, Markdown, XML, or terminal control codes. No code is allowed.\nUse the language of the messages.\nAim for about 5 words in non-CJK languages or 10 CJK characters.\nIf the messages give little to name, still return a short best-effort title, such as Greeting, instead of explaining.",
+                  "messages": [
+                    {
+                      "id": "title-llm-0de9cab9-7b54-407e-9630-d639819b2c0e",
+                      "role": "user",
+                      "source": {
+                        "kind": "dsh-session-title-llm"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Generate the session title from this JSON array of human messages:\n[{\"seq\":5,\"text\":\"Use the glob tool exactly once now with pattern \\\"*.txt\\\" in the current workspace. Do not use any other tool. After the tool result, reply with only DONE.\"}]"
+                        }
+                      ]
+                    }
+                  ],
+                  "maxTokens": 4096
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "session/title",
+                "seq": 9,
+                "time": 1795947589705,
+                "data": {
+                  "title": "Glob tool usage for text files",
+                  "messageSeqs": [
+                    5
+                  ],
+                  "source": {
+                    "kind": "provider",
+                    "provider": "session-title-first-prompt-llm",
+                    "model": {
+                      "provider": "nvidia-nim",
+                      "model": "nvidia/nemotron-3.5-bolt-e4b"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "assistant/message",
+                "seq": 10,
+                "time": 1795947589887,
+                "data": {
+                  "turn": 1,
+                  "step": 1,
+                  "message": {
+                    "id": "833237f9-2dda-4976-a329-fd04171af461",
+                    "role": "assistant",
+                    "content": [
+                      {
+                        "type": "tool-call",
+                        "id": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+                        "name": "bash",
+                        "arguments": "{\"command\":\"glob \\\"*.txt\\\"\",\"description\":\"Finds all files ending with .txt in current directory\"}"
+                      }
+                    ],
+                    "source": {
+                      "kind": "model",
+                      "provider": "nvidia-nim",
+                      "model": "nvidia/nemotron-3.5-bolt-e4b"
+                    }
+                  },
+                  "stream": [
+                    {
+                      "type": "tool-call-chunks",
+                      "time0": 1795947589875,
+                      "index": 2,
+                      "dt": [],
+                      "id": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+                      "name": "bash",
+                      "args": [
+                        "{\"command\":\"glob \\\"*.txt\\\"\",\"description\":\"Finds all files ending with .txt in current directory\"}"
+                      ]
+                    },
+                    {
+                      "type": "chunk",
+                      "time": 1795947589887,
+                      "chunk": {
+                        "type": "block-end",
+                        "index": 2,
+                        "block": {
+                          "type": "tool-call",
+                          "id": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+                          "name": "bash",
+                          "arguments": "{\"command\":\"glob \\\"*.txt\\\"\",\"description\":\"Finds all files ending with .txt in current directory\"}"
+                        }
+                      }
+                    },
+                    {
+                      "type": "chunk",
+                      "time": 1795947589887,
+                      "chunk": {
+                        "type": "usage",
+                        "usage": {
+                          "inputTokens": 65,
+                          "outputTokens": 32,
+                          "totalTokens": 193
+                        }
+                      }
+                    },
+                    {
+                      "type": "chunk",
+                      "time": 1795947589887,
+                      "chunk": {
+                        "type": "finish",
+                        "reason": {
+                          "kind": "tool-calls"
+                        }
+                      }
+                    }
+                  ],
+                  "usage": {
+                    "inputTokens": 65,
+                    "outputTokens": 32,
+                    "totalTokens": 193
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "tool/call",
+                "seq": 11,
+                "time": 1795947589888,
+                "data": {
+                  "turn": 1,
+                  "step": 1,
+                  "callId": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+                  "name": "bash",
+                  "arguments": "{\"command\":\"glob \\\"*.txt\\\"\",\"description\":\"Finds all files ending with .txt in current directory\"}"
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "tool/result",
+                "seq": 12,
+                "time": 1795947589907,
+                "data": {
+                  "turn": 1,
+                  "step": 1,
+                  "message": {
+                    "role": "tool",
+                    "id": "05d9506d-7efb-4d20-bee9-1e270a803c81",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "[stderr]\n/var/folders/jj/fwmm45ns4dz80954vdr61l2w0000gn/T/dsh-bash-7476290e-e336-4457-927d-bcd5b7ea3f8f.sh: line 1: glob: command not found\n[exit code: 127]"
+                      }
+                    ],
+                    "source": {
+                      "kind": "tool",
+                      "callId": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99"
+                    },
+                    "toolCallId": "call-2f2cda6c-da71-439a-828f-ec86d0d82f99",
+                    "isError": false
+                  }
+                },
+                "sourceEventSeqs": [
+                  11
+                ],
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "step/end",
+                "seq": 13,
+                "time": 1795947589908,
+                "data": {
+                  "turn": 1,
+                  "step": 1
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "step/start",
+                "seq": 14,
+                "time": 1795947589909,
+                "data": {
+                  "turn": 1,
+                  "step": 2
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "assistant/message",
+                "seq": 15,
+                "time": 1795947590192,
+                "data": {
+                  "turn": 1,
+                  "step": 2,
+                  "message": {
+                    "id": "c01697c4-114a-40c6-a8c2-0491b02a5c9c",
+                    "role": "assistant",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "DONE"
+                      }
+                    ],
+                    "source": {
+                      "kind": "model",
+                      "provider": "nvidia-nim",
+                      "model": "nvidia/nemotron-3.5-bolt-e4b"
+                    }
+                  },
+                  "stream": [
+                    {
+                      "type": "text-chunks",
+                      "time0": 1795947590181,
+                      "index": 1,
+                      "dt": [],
+                      "texts": [
+                        "DONE"
+                      ]
+                    },
+                    {
+                      "type": "chunk",
+                      "time": 1795947590191,
+                      "chunk": {
+                        "type": "usage",
+                        "usage": {
+                          "inputTokens": 109,
+                          "outputTokens": 2,
+                          "totalTokens": 303
+                        }
+                      }
+                    },
+                    {
+                      "type": "chunk",
+                      "time": 1795947590191,
+                      "chunk": {
+                        "type": "finish",
+                        "reason": {
+                          "kind": "stop"
+                        }
+                      }
+                    }
+                  ],
+                  "usage": {
+                    "inputTokens": 109,
+                    "outputTokens": 2,
+                    "totalTokens": 303
+                  }
+                },
+                "surfaceOp": "append"
+              }
+            },
+            {
+              "event": {
+                "type": "step/end",
+                "seq": 16,
+                "time": 1795947590193,
+                "data": {
+                  "turn": 1,
+                  "step": 2
+                }
+              }
+            },
+            {
+              "event": {
+                "type": "turn/end",
+                "seq": 17,
+                "time": 1795947590193,
+                "data": {
+                  "turn": 1,
+                  "reason": {
+                    "kind": "completed"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+]

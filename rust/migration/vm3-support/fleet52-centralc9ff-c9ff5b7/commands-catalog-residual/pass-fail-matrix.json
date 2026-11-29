@@ -1,0 +1,62 @@
+[
+  {
+    "surface": "binary freshness",
+    "expected": "manifest candidate c9ff5b75 and exact sha256/size for dsh/dsh-gpui",
+    "actual": "both binary hashes and sizes match manifest; dsh built_at 2026-11-29T09:59:45.796335+00:00",
+    "status": "pass"
+  },
+  {
+    "surface": "exact-source static inspection",
+    "expected": "immutable blobs at exact candidate; runtime source root exact and clean",
+    "actual": "/Users/devin/dsh-central-baea HEAD c9ff5b7565c004d124b2c523119c712b01256938; clean=True; oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "status": "pass"
+  },
+  {
+    "surface": "oracle catalog derivation",
+    "expected": "exactly six rows, lexical order compact/export/feedback/goal/permission/plan, metadata from oracle registrations",
+    "actual": "mechanically derived exact expected catalog; oracle file matches derivation",
+    "status": "pass"
+  },
+  {
+    "surface": "candidate descriptor ordering/wire shape",
+    "expected": "name-sorted descriptors; camelCase definitionId; absent optional input/attachments omitted; attachments true only when true",
+    "actual": "CommandRuntime sorts by name and wire structs implement oracle normalization shape",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list route existence / no 404",
+    "expected": "HTTP not 404 and result.ok true for a live session",
+    "actual": "HTTP 200, result.ok=True at 2026-11-29T10:12:36.951641Z",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list exact catalog count",
+    "expected": "six descriptors",
+    "actual": "0 descriptors ([])",
+    "status": "fail"
+  },
+  {
+    "surface": "commands/list exact ordering",
+    "expected": "compact, export, feedback, goal, permission, plan",
+    "actual": "empty array; no ordering or metadata present",
+    "status": "fail"
+  },
+  {
+    "surface": "commands/list exact metadata",
+    "expected": "definitionId/description/input hints/attachments exactly match oracle",
+    "actual": "no rows to compare; exact_oracle_catalog_equal=false",
+    "status": "fail"
+  },
+  {
+    "surface": "backend command-registry wiring",
+    "expected": "plugin/Cordis command registrations reach the registry read by commands/list",
+    "actual": "backend registry is constructed empty and separate from CommandsFactory runtime; no injection/registration bridge exists at exact commit",
+    "status": "fail"
+  },
+  {
+    "surface": "runtime cleanup/serialization",
+    "expected": "mkdir lock owner/pid, no stolen lock, process tree killed, temp state removed",
+    "actual": "lock acquired 10:12:35.992154Z, released 10:12:36.967888Z; controlled shutdown rc 0; no /tmp/dsh52-commands-catalog-* remains",
+    "status": "pass"
+  }
+]

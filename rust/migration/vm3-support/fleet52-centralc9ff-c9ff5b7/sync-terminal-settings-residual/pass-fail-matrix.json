@@ -1,0 +1,89 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "matrix": [
+    {
+      "check": "exact candidate source and oracle identification",
+      "result": "pass",
+      "evidence": "source-object-hashes.json; all Rust excerpts generated with git show c9ff5b7565c004d124b2c523119c712b01256938:path; oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "check": "binary freshness metadata",
+      "result": "caveated-not-launched-mtime-mismatch",
+      "evidence": "freshness.json and build-manifest-copy.json: manifest candidate exact, build_exit=0, dsh/dsh-gpui sha256 and sizes match; filesystem mtimes are 39.6/46.4 seconds earlier than manifest mtimes, and no process was launched because the runtime lock stayed owned by other lanes"
+    },
+    {
+      "check": "fleet45/fleet46/fleet47/fleet48/fleet51 drift re-measured rather than copied",
+      "result": "pass",
+      "evidence": "source-object-hashes.json; logs/diff-43a8-to-c9ff-relevant.stat; logs/diff-43a8-to-c9ff-backend-hunks.txt; logs/diff-94dca-to-c9ff-relevant.stat. All lane-critical GPUI/session/terminal/model files are byte-identical to fleet51 43a8b500 except backend.rs; backend hunks do not touch terminal_attach_stream."
+    },
+    {
+      "check": "ordinary settings/document-updated invalidation resync",
+      "result": "pass-static-caveated",
+      "evidence": "main.rs:3520-3657 reconnecting permission/settings $events listener; main.rs:3598-3600 recognizes settings/document-updated; main.rs:7423-7438 ready/invalidation reruns settings describe. Caveated by no runtime exercise and STS-004 waterfall gaps."
+    },
+    {
+      "check": "terminal physical carrier reconnect/stale input policy",
+      "result": "pass-static-caveated",
+      "evidence": "u004c/model.rs:372-475 supervises replacement generations; u004c/reconnect.rs:8-21 paces replacement; remote.rs:1077-1126 classifies websocket loss gateway/carrier-lost. Caveated by STS-006/STS-007 and no runtime exercise."
+    },
+    {
+      "check": "terminal close/create ordering",
+      "result": "pass-static",
+      "fixed_defect": "STS-005",
+      "evidence": "u004c/model.rs:692-725 joins operation_lock at 706-710 before terminal/close; oracle terminal model.ts:313-315."
+    },
+    {
+      "check": "session/follow automatic reconnect and stale-client notification",
+      "result": "fail",
+      "defect": "STS-001",
+      "evidence": "excerpts/rust-remote-session-follow-restart-control-c9ff.txt; excerpts/rust-session-object-event-stream-c9ff.txt; excerpts/oracle-remote-stream-reconnect.txt; excerpts/oracle-journal-stream-restart-dispose-repair.txt; logs/negative-literal.txt"
+    },
+    {
+      "check": "assistant/session stream restart repair generation",
+      "result": "fail",
+      "defect": "STS-002R",
+      "evidence": "remote.rs:900-918 sends true then passes the already-true subscription; excerpts/rust-remote-session-follow-restart-control-c9ff.txt"
+    },
+    {
+      "check": "journal ordering, durable continuity, bounded repair, assistant revision validation, older buffering",
+      "result": "fail",
+      "defect": "STS-003",
+      "evidence": "excerpts/rust-assistant-wire-and-object-c9ff.txt; excerpts/rust-session-object-event-stream-c9ff.txt; excerpts/oracle-session-transport-revision-buffer.txt; negative-grep-evidence.json"
+    },
+    {
+      "check": "forwarded remote waterfall/cancel/result behavior",
+      "result": "fail",
+      "defect": "STS-004",
+      "evidence": "main.rs:3357-3363,3577-3617 and models_host.rs:290-310 accept emit/ready only; no waterfall or $events/result integration in rust/apps/dsh-gpui (negative-grep-evidence.json); excerpts/oracle-remote-events-waterfall-result.txt"
+    },
+    {
+      "check": "terminal dispose/detach quiescence",
+      "result": "fail",
+      "defect": "STS-006",
+      "evidence": "u004c/model.rs:728-766 returns after aborts; remote.rs:994-1011 hides stream JoinHandle; oracle terminal model.ts:327-343 awaits detaching; excerpts/rust-terminal-remote-mux-c9ff.txt"
+    },
+    {
+      "check": "terminal attachment Drop controller-state broadcast",
+      "result": "fail",
+      "defect": "STS-007",
+      "evidence": "terminal.rs:787-824 vs 835-849; backend.rs:3390-3446; oracle terminal.ts:108-120"
+    },
+    {
+      "check": "model catalog/settings invalidation and reconnect generation reset",
+      "result": "fail",
+      "defect": "STS-101",
+      "evidence": "main.rs:7253-7321 clears but does not fence/reload/project picker catalog; main.rs:6996-7073 generation and select logic; models_host.rs:243-250 omits llm/models-updated; oracle model service/catalog/directory excerpts"
+    },
+    {
+      "check": "session/selectModel optional reasoningEffort omission",
+      "result": "fail",
+      "defect": "STS-102",
+      "evidence": "main.rs:7046-7055 emits reasoningEffort selection.reasoning_effort; u142b/mod.rs:681-704 requires skip_serializing_if; oracle directory.ts:99-106"
+    },
+    {
+      "check": "runtime interaction/reconnect experiment",
+      "result": "blocked-not-run",
+      "evidence": "freshness.json: serialized runtime lock was owned by other fleet52 lanes at 10:03, 10:06, 10:07, and 10:09 UTC acquisition observations; no process launched, no screenshot/runtime verdict used"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Exact validation commands and runtime driver actions
+
+All paths are absolute. Product source was never edited; the Rust repository was read only through `git show`/`git rev-parse` at exact commit c9ff5b7565c004d124b2c523119c712b01256938.
+
+## Static/manifest commands executed by this lane
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/runtime-smoke-version-preview
+ls -la /Users/devin/dsh-fleet52-runtime
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+stat -f '%N %m %Sm' /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/runtime-smoke-version-preview && python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/runtime-smoke-version-preview && python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+```
+
+`static_validate.py` internally uses exact immutable blobs with commands of the form:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse c9ff5b7565c004d124b2c523119c712b01256938:<path>
+```
+
+## Serialized runtime command
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/runtime-smoke-version-preview && python3 run_validation.py > run-validation.stdout.log 2> run-validation.stderr.log
+```
+
+The driver acquired `/tmp/dsh52-runtime-lock` by atomic `os.mkdir` before starting any `dsh`/`dsh-gpui` process. While holding that lock it executed:
+
+```sh
+/Users/devin/dsh-fleet52-runtime/dsh --version
+/Users/devin/dsh-fleet52-runtime/dsh-gpui
+```
+
+The GUI process environment pointed only at lane-private temporary roots under `/tmp/dsh52-runtime-smoke-version-preview` (`DSH_RUNTIME_DIR`, `DSH_HOME`, `DSH_DESKTOP_INSTANCE_DIR`, `DSH_DESKTOP_PROJECT_DIR`, and `DSH_DESKTOP_USER_DATA_DIR`). The seeded settings/workspace JSON is generated inline in `run_validation.py`.
+
+Exact keyboard/mouse/scroll coordinates and timestamps are machine-recorded in `logs/runtime-actions.jsonl`; screenshot hashes and window ids are in both that file and `runtime-summary.json`. Process termination, temporary-state deletion, and lock release are recorded in the same file.

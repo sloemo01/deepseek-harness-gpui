@@ -1,0 +1,24 @@
+95:         let signal = CancelToken::new();
+96:         let peer_id = invocation.peer.as_str().to_owned();
+97:         // One bounded forwarding task per in-flight unary call is the RAII
+98:         // bridge between the Host invocation lifetime and the oracle Remote
+99:         // cancellation signal. It is always aborted when the call returns, so
+100:         // neither the task nor its token retains per-request state.
+101:         let cancellation = signal.clone();
+102:         let cancellation_task = tokio::spawn(async move {
+103:             invocation.cancelled().await;
+104:             cancellation.cancel("Host RPC invocation was cancelled");
+105:         });
+106:         let peer = PeerScope::with_id(
+107:             peer_id,
+108:             Principal {
+109:                 kind: PrincipalKind::Owner,
+110:                 id: None,
+111:             },
+112:             Interactions::Answer,
+113:             CancelToken::new(),
+114:         );
+115:         let result = self
+116:             .gateway
+117:             .invoke_carrier(&self.endpoint, &payload, peer, signal)
+118:             .await;

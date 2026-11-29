@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary)",
+    "status": "pass",
+    "evidence": "detect_trigger slash path unchanged; u141b changes at c9ff5b75 affect active_at_token (@-mention iteration order) and fetch scheduling, not slash detection used at main.rs:18851."
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass",
+    "evidence": "main.rs:12922-12927 filters input-bearing rows outside leading position; oracle service.ts:249."
+  },
+  {
+    "surface": "empty-query usage ordering",
+    "status": "partial",
+    "evidence": "main.rs:12968-12984 ordering keys retained, but file/model rows can never be produced (001) and canonical renamed rows do not follow oracle semantics (003)."
+  },
+  {
+    "surface": "typed query keys name/label not description",
+    "status": "partial",
+    "evidence": "main.rs:12955-12966 keys match oracle structurally; ranking fails 006."
+  },
+  {
+    "surface": "empty/no-match menu closure",
+    "status": "pass-with-residual",
+    "evidence": "main.rs:19141-19142 returns None when !loading && commands empty; aggregate semantics 010."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "main.rs:12990-13004 two skeleton bars, aggregate not per-source."
+  },
+  {
+    "surface": "catalog contents host+skill+client contributions",
+    "status": "fail",
+    "evidence": "001, 005."
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "fail",
+    "evidence": "003 worsened: definitionId typed resolution removed entirely."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "008."
+  },
+  {
+    "surface": "popupSelect product integration",
+    "status": "fail",
+    "evidence": "002. Large u144b library growth is unwired; dsh-gpui does not depend on dsh-client-ui-commands."
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "011 fixed structurally, unreachable in product."
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "009."
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "004."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "blocked-contaminated",
+    "evidence": "Launched fresh verified binary (pid tree 63139/63141) at 2026-11-29T10:04:20Z under lock; Preview Notice modal could not be dismissed and a concurrent lane (memory-payload-node-attribution measure_memory.py) ran simultaneous dsh-gpui instances despite the runtime lock, contaminating window state (workspace oscillated between devin/default-workspace across screenshots 01/02). Screenshots captured but interaction abandoned; static evidence decisive. Lock released 10:06:39Z without stealing."
+  }
+]

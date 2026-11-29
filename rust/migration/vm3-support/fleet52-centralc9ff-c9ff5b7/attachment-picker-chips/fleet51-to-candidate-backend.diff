@@ -1,0 +1,427 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 45c117b4a..0c2c75982 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1026,9 +1026,10 @@ mod tests {
+     async fn desktop_remote_settings_writes_follow_oracle_namespace_and_path_semantics() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+-        let gateway = install_desktop_remote(&mut router, root.path(), None, None, None, None)
+-            .await
+-            .expect("desktop remote composition installs");
++        let gateway =
++            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
++                .await
++                .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 
+         for method in ["settings/update", "settings/replace", "settings/mutate"] {
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 3d17d8834..fa0cd0255 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -82,7 +82,15 @@ use dsh_core::events::EventEnvelope;
+ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
+ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
+ use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+-use dsh_core_session::units::u023a::SessionEventInput;
++use dsh_client_ui_session_status::units::u145c::{
++    CoreSessionStatusConnector, SessionReadAction, SessionReadFollower, SessionReadFrame,
++    SessionStatusError, SessionStatusService,
++};
++use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
++use dsh_feedback_message_feedback::units::u011a::{
++    DeleteOutcome, FeedbackCategory, FeedbackLogEvent, MessageFeedbackRating, PutOutcome,
++    current_items, plan_delete, plan_put, resolve_note,
++};
+ use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+ use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
+ use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
+@@ -115,7 +123,7 @@ use dsh_workspace_workspace::units::u036b::{
+     WorkspaceRegistrySnapshot,
+ };
+ use futures::stream::{BoxStream, StreamExt};
+-use serde::Serialize;
++use serde::{Deserialize, Serialize};
+ use serde::de::DeserializeOwned;
+ use serde_json::{Value, json};
+ use tokio::io::AsyncReadExt;
+@@ -252,6 +260,49 @@ fn principal_of(
+     }
+ }
+ 
++fn require_reading_owner(invocation: &GatewayInvocation) -> Result<(), RemoteFailure> {
++    if invocation.peer.principal.kind == dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
++        Ok(())
++    } else {
++        Err(failure("remote-access/denied", "Session reading state requires owner access"))
++    }
++}
++
++fn session_status_failure(error: SessionStatusError) -> RemoteFailure {
++    match error {
++        SessionStatusError::NotFound { ref session_id } => RemoteFailure::with_details(
++            "session-status/not-found",
++            error.to_string(),
++            serde_json::Map::from_iter([("sessionId".into(), json!(session_id))]),
++        ),
++        SessionStatusError::Unavailable(_) => failure("session-status/unavailable", error.to_string()),
++    }
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct PutFeedbackRequest {
++    session_id: String,
++    message_id: String,
++    rating: MessageFeedbackRating,
++    note: Option<String>,
++    category: Option<FeedbackCategory>,
++    if_version: Option<String>,
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct DeleteFeedbackRequest {
++    session_id: String,
++    message_id: String,
++    if_version: String,
++}
++
++enum FeedbackMutation {
++    Put(PutFeedbackRequest),
++    Delete(DeleteFeedbackRequest),
++}
++
+ fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
+     failure("workspace/rejected", error.to_string())
+ }
+@@ -2229,7 +2280,9 @@ pub struct BrowserBackend {
+     default_model: AgentModelSelection,
+     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+     model_registry: Arc<dyn LlmRegistryFacade>,
+-    session_event_objects: SyncMutex<HashMap<String, u64>>,
++    session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
++    reading: SessionStatusService,
++    feedback_mutations: AsyncMutex<()>,
+     account: AccountBackend,
+     settings: SettingsBackend,
+     shortcuts: BrowserShortcutsBackend,
+@@ -2299,6 +2352,7 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
+ 
+ impl Drop for BrowserBackend {
+     fn drop(&mut self) {
++        self.reading.close();
+         let runtime = self.runtime.clone();
+         let terminals = Arc::clone(&self.terminals);
+         if let Ok(handle) = tokio::runtime::Handle::try_current() {
+@@ -2550,6 +2604,8 @@ impl BrowserBackend {
+             default_model_service,
+             model_registry,
+             session_event_objects: SyncMutex::new(HashMap::new()),
++            reading: SessionStatusService::new(),
++            feedback_mutations: AsyncMutex::new(()),
+             account,
+             settings,
+             shortcuts,
+@@ -2561,6 +2617,14 @@ impl BrowserBackend {
+             _title_plane: title_plane,
+         });
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
++        let weak = Arc::downgrade(&backend);
++        backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
++            if edge == dsh_core_agent::AgentLifecycleEdge::Created
++                && let Some(backend) = weak.upgrade()
++            {
++                backend.observe_live_session(agent.session());
++            }
++        });
+         Ok(backend)
+     }
+ 
+@@ -2791,9 +2855,14 @@ impl BrowserBackend {
+         let Some(session) = self.runtime.materialized_session(&id) else {
+             return;
+         };
++        self.observe_live_session(session);
++    }
++
++    fn observe_live_session(&self, session: LiveSession) {
++        let session_id = session.id().to_string();
+         let object_id = session.object_id();
+         let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+-        if forwarded.get(session_id) == Some(&object_id) {
++        if forwarded.get(&session_id).is_some_and(|(id, _)| *id == object_id) {
+             return;
+         }
+         let sender = self.session_events.clone();
+@@ -2801,7 +2870,54 @@ impl BrowserBackend {
+         let _observer = session.observe(Arc::new(move |event| {
+             let _ = sender.send((key.clone(), wire_event(event)));
+         }));
+-        forwarded.insert(session_id.to_owned(), object_id);
++        let reading = CoreSessionStatusConnector::attach(self.reading.clone(), session);
++        forwarded.insert(session_id, (object_id, reading));
++    }
++
++    async fn mark_session_reading(
++        &self,
++        session_id: String,
++        action: SessionReadAction,
++    ) -> Result<Value, RemoteFailure> {
++        let id = CoreSessionId::from(session_id.as_str());
++        let exists = self.runtime.materialized_session(&id).is_some()
++            || self.runtime.backend().stat(&id).await
++                .map_err(|error| session_status_failure(SessionStatusError::Unavailable(error.to_string())))?
++                .is_some();
++        self.reading.mark(session_id, action, |_| exists)
++            .map_err(session_status_failure)?;
++        Ok(Value::Null)
++    }
++
++    fn session_reading_stream(
++        &self,
++    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
++        struct CloseFollower(SessionReadFollower);
++        impl Drop for CloseFollower {
++            fn drop(&mut self) {
++                self.0.close();
++            }
++        }
++        impl CloseFollower {
++            async fn read(&self) -> Result<Option<SessionReadFrame>, String> {
++                self.0.read().await
++            }
++        }
++        let follow = self.reading.follow(|_| true).map_err(session_status_failure)?;
++        let follower = CloseFollower(follow.follower);
++        Ok(stream! {
++            yield encode(SessionReadFrame::Baseline { items: follow.baseline }).map(Some);
++            loop {
++                match follower.read().await {
++                    Ok(Some(frame)) => yield encode(frame).map(Some),
++                    Ok(None) => break,
++                    Err(error) => {
++                        yield Err(session_status_failure(SessionStatusError::Unavailable(error)));
++                        break;
++                    }
++                }
++            }
++        }.boxed())
+     }
+ 
+     fn remember_stored_header(&self, header: &CoreSessionHeader) {
+@@ -2811,6 +2927,83 @@ impl BrowserBackend {
+         self.catalog.add_live(workspace_header(header));
+     }
+ 
++    async fn mutate_message_feedback(
++        &self,
++        mutation: FeedbackMutation,
++    ) -> Result<Value, RemoteFailure> {
++        let (session_id, message_id) = match &mutation {
++            FeedbackMutation::Put(request) => (&request.session_id, &request.message_id),
++            FeedbackMutation::Delete(request) => (&request.session_id, &request.message_id),
++        };
++        let _guard = self.feedback_mutations.lock().await;
++        let id = CoreSessionId::from(session_id.as_str());
++        let session = match self.runtime.materialized_session(&id) {
++            Some(session) => session,
++            None => self.runtime.resume_session(&id).await
++                .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?,
++        };
++        let events = session.events();
++        let feedback = events.iter().filter_map(|event| {
++            let session_id = event.data.get("sessionId")?.as_str()?.to_owned();
++            match event.kind.as_str() {
++                "feedback/message-put" => Some(FeedbackLogEvent::Put {
++                    session_id,
++                    item: serde_json::from_value(event.data.get("item")?.clone()).ok()?,
++                }),
++                "feedback/message-delete" => Some(FeedbackLogEvent::Delete {
++                    session_id,
++                    message_id: event.data.get("messageId")?.as_str()?.to_owned(),
++                }),
++                _ => None,
++            }
++        }).collect::<Vec<_>>();
++        let current = current_items(session_id, &feedback);
++        let existing = current.iter().find(|item| item.message_id == message_id.as_str());
++        let (value, change) = match &mutation {
++            FeedbackMutation::Put(request) => {
++                let note = match resolve_note(request.note.as_deref(), 8192) {
++                    Ok(note) => note,
++                    Err(error) => return Ok(json!({"ok": false, "error": error})),
++                };
++                let target_exists = events.iter().any(|event| {
++                    event.kind == "assistant/message"
++                        && event.data.pointer("/message/id").and_then(Value::as_str) == Some(message_id.as_str())
++                });
++                match plan_put(session_id, target_exists, existing, message_id,
++                    request.rating, note, request.category, request.if_version.as_deref(), now_ms()) {
++                    PutOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
++                    PutOutcome::Unchanged(item) => (json!(item), None),
++                    PutOutcome::Changed { item, event } => (json!(item), Some(event)),
++                }
++            }
++            FeedbackMutation::Delete(request) => match plan_delete(session_id, existing, message_id, &request.if_version) {
++                DeleteOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
++                DeleteOutcome::AbsentNoop => (json!({"absent": true}), None),
++                DeleteOutcome::Deleted(event) => (json!({"absent": true}), Some(event)),
++            },
++        };
++        if let Some(change) = change {
++            let (kind, data) = match change {
++                FeedbackLogEvent::Put { session_id, item } =>
++                    ("feedback/message-put", json!({"sessionId": session_id, "item": item})),
++                FeedbackLogEvent::Delete { session_id, message_id } =>
++                    ("feedback/message-delete", json!({"sessionId": session_id, "messageId": message_id})),
++                FeedbackLogEvent::Other(_) => unreachable!(),
++            };
++            self.observe_live_session(session.clone());
++            session.append(SessionEventInput {
++                kind: kind.into(), data, surface_op: None, source_event_seqs: None,
++                ignorable: None, time: None,
++            }).map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
++        }
++        let flushed = self.runtime.flush_session(&session).await
++            .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
++        if !flushed {
++            return Err(failure("message-feedback/unavailable", "No session persistence writer"));
++        }
++        Ok(json!({"ok": true, "value": value}))
++    }
++
+     async fn read_session(
+         &self,
+         session_id: &str,
+@@ -5059,6 +5252,48 @@ pub fn compose_dispatcher_with_backend_and_llm(
+         })
+     });
+ 
++    for method in ["put", "delete"] {
++        let backend = backend.clone();
++        register_unary(&mut dispatcher, "messageFeedback", method, vec!["request"],
++            Arc::new(move |args, invocation| {
++                let backend = backend.clone();
++                Box::pin(async move {
++                    if invocation.peer.principal.kind != dsh_api_gateway::units::u001::types::PrincipalKind::Owner {
++                        return Err(failure("remote-access/denied", "Message feedback requires owner access"));
++                    }
++                    let mutation = if method == "put" {
++                        FeedbackMutation::Put(decode(&args, 0, "feedback request")?)
++                    } else {
++                        FeedbackMutation::Delete(decode(&args, 0, "feedback request")?)
++                    };
++                    backend.mutate_message_feedback(mutation).await
++                })
++            }),
++        );
++    }
++    register_stream(&mut dispatcher, "sessionStatus", "follow", vec![], {
++        let backend = backend.clone();
++        Arc::new(move |_, invocation| {
++            let backend = backend.clone();
++            Box::pin(async move {
++                require_reading_owner(&invocation)?;
++                backend.session_reading_stream()
++            })
++        })
++    });
++    register_unary_void(&mut dispatcher, "sessionStatus", "mark", vec!["sessionId", "action"], {
++        let backend = backend.clone();
++        Arc::new(move |args, invocation| {
++            let backend = backend.clone();
++            Box::pin(async move {
++                require_reading_owner(&invocation)?;
++                backend.mark_session_reading(
++                    decode(&args, 0, "session id")?,
++                    decode(&args, 1, "reading action")?,
++                ).await
++            })
++        })
++    });
+     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
+         let backend = backend.clone();
+         Arc::new(move |_args, _invocation| {
+@@ -5893,6 +6128,80 @@ mod tests {
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    #[tokio::test]
++    async fn message_feedback_mutations_append_to_the_session_log() {
++        let (backend, id, root) = backend_with_session().await;
++        let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
++        session.append(SessionEventInput {
++            kind: "assistant/message".into(),
++            data: json!({
++                "turn": 1, "step": 1, "stream": [],
++                "message": {"id":"target","role":"assistant","content":[{"type":"text","text":"result"}],
++                    "source":{"kind":"model","provider":"fixture","model":"fixture"}}
++            }),
++            surface_op: Some(json!("append")), source_event_seqs: None, ignorable: None, time: None,
++        }).unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let request = json!({
++            "request": {"sessionId": id, "messageId": "target", "rating": "positive",
++                "category": "task-result", "note": "useful", "ifVersion": null}
++        });
++        let put = invoke(&dispatcher, "messageFeedback", "put", request.clone()).await.unwrap();
++        assert_eq!(put["ok"], true);
++        assert_eq!(put["value"]["note"], "useful");
++        assert_eq!(session.events().last().unwrap().kind, "feedback/message-put");
++        let conflict = invoke(&dispatcher, "messageFeedback", "put", request).await.unwrap();
++        assert_eq!(conflict["error"]["code"], "version-conflict");
++        let deleted = invoke(&dispatcher, "messageFeedback", "delete", json!({
++            "request": {"sessionId": id, "messageId": "target", "ifVersion": put["value"]["version"]}
++        })).await.unwrap();
++        assert_eq!(deleted["value"]["absent"], true);
++        assert_eq!(session.events().last().unwrap().kind, "feedback/message-delete");
++        drop(dispatcher);
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn session_status_follow_publishes_unread_and_read_marks() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.unwrap();
++        let created = backend.session_create(SessionCreateRequest {
++            workspace_id: None,
++            cwd: None,
++            session_id: None,
++            agent_preset: None,
++        }).await.unwrap();
++        let id = created["sessionId"].as_str().unwrap();
++        let dispatcher = compose_dispatcher_with_backend(backend);
++        let mut follow = dispatcher.stream(InvokeRemoteRequest {
++            namespace: "sessionStatus".into(),
++            method: "follow".into(),
++            args: object(json!({})),
++            uplink_window: None,
++            peer: PeerScope::owner(),
++            signal: None,
++        }, None).await.unwrap();
++        assert_eq!(follow.next().await.unwrap().unwrap(), Some(json!({"type": "baseline", "items": []})));
++        for (action, manual_unread) in [
++            (json!({"type": "unread"}), true),
++            (json!({"type": "read", "throughTurn": 0}), false),
++        ] {
++            invoke(&dispatcher, "sessionStatus", "mark", json!({"sessionId": id, "action": action})).await.unwrap();
++            let frame = tokio::time::timeout(Duration::from_secs(2), follow.next())
++                .await.unwrap().unwrap().unwrap();
++            assert_eq!(frame, Some(json!({
++                "type": "changed",
++                "state": {
++                    "sessionId": id, "completedTurn": 0, "failed": false,
++                    "readTurn": 0, "manualUnread": manual_unread,
++                },
++            })));
++        }
++        drop(follow);
++        drop(dispatcher);
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn session_rename_uses_oracle_invalid_title_failure_shape() {
+         let (backend, session_id, root) = backend_with_session().await;

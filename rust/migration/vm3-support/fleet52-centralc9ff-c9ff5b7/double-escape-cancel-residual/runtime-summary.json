@@ -1,0 +1,62 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "label": "unfocused",
+      "reason": "single click did not focus composer",
+      "turn_started": false,
+      "used_for_verdict": false
+    },
+    {
+      "attempt": 2,
+      "label": "paste-noop",
+      "reason": "composer focused but synthetic paste did not insert text",
+      "turn_started": false,
+      "used_for_verdict": false
+    },
+    {
+      "attempt": 3,
+      "label": "live-no-final",
+      "reason": "visible integers before Escape prove streaming had occurred, but screenshots were byte-identical after Escape and the provider/backend never produced a durable assistant row or turn end; therefore the probe cannot establish whether the stream was still live exactly at Escape or continued afterward",
+      "request_header": true,
+      "turn_started": true,
+      "used_for_verdict": false,
+      "visible_streaming_before_escape": true
+    },
+    {
+      "attempt": 4,
+      "label": "no-turn",
+      "reason": "synthetic input did not admit a turn",
+      "turn_started": false,
+      "used_for_verdict": false
+    },
+    {
+      "attempt": 5,
+      "label": "provider-stall",
+      "reason": "user turn was admitted but no request/header or assistant output appeared within 28 seconds",
+      "request_header": false,
+      "turn_started": true,
+      "used_for_verdict": false
+    },
+    {
+      "attempt": 6,
+      "label": "type-noop",
+      "reason": "synthetic typing did not insert text",
+      "turn_started": false,
+      "used_for_verdict": false
+    },
+    {
+      "attempt": 7,
+      "label": "final-driver-error",
+      "reason": "chunked synthetic typing still did not admit a turn; final runtime-results.json records the driver error",
+      "turn_started": false,
+      "used_for_verdict": false
+    }
+  ],
+  "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+  "generated_at": "2026-11-29T10:22:46.185928Z",
+  "interpretation": "No runtime attempt produced positive cancellation evidence. Because exact candidate source contains no production Escape-to-cancel route, these runtime negatives are consistent with the defect but are not needed for the fail verdict. The runtime evidence is inconclusive rather than a clean live-stream confirmation.",
+  "lock": "/tmp/dsh52-runtime-lock was acquired and released for each launched attempt; no lock was stolen",
+  "provider_key_present": true,
+  "runtime_conclusion": "inconclusive-corroboration-only; static exact-source absence is decisive"
+}

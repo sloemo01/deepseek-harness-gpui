@@ -1,0 +1,61 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T10:15:47.526460Z",
+  "binary": "/Users/devin/dsh-fleet52-runtime/dsh-gpui",
+  "binary_mtime": "1795946385.6754072",
+  "binary_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+  "binary_size": 59335840,
+  "binary_verified": true,
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "finished_at": "2026-11-29T10:15:52.994986Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": "2026-11-29T10:15:47.170556Z",
+  "lock": {
+    "acquired": true,
+    "never_stolen": true,
+    "owner_written": "lane=upload-gates-retry-residual pid=runtime_smoke.py",
+    "path": "/tmp/dsh52-runtime-lock",
+    "released_after_kill_cleanup": true
+  },
+  "manifest_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "manifest_candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "panic_in_stderr": false,
+  "pid": 72207,
+  "process_alive_after_interactions": true,
+  "runtime_interpretation_updated_at": "2026-11-29T10:16:56.035417+00:00",
+  "runtime_state_removed": true,
+  "screenshot_analysis": {
+    "final_sha_changed_after_typing": true,
+    "initial_and_after_cmd_n_identical": true,
+    "interpretation": "Exact verified binary launched and backend reached Ready; typed /file visibly reached the hero composer and no panic occurred. The smoke did not create a credentialed live Session or exercise controlled upload/retry/denied-principal states, so static exact-commit control flow remains decisive for defects. The absence of a visible menu in this hero-state screenshot is corroborating but not independently decisive.",
+    "slash_file_visible_in_final_composer": true
+  },
+  "screenshots": [
+    {
+      "bytes": 75621,
+      "captured_at": "2026-11-29T10:15:48.696133Z",
+      "file": "screenshots/00-initial-backend-ready.png",
+      "mode": "window-1388",
+      "sha256": "a25c7d73e2e8b8d224da60fe88b0466548f609c618368184be73dea089b574ed",
+      "window": "1388|72207|dsh-gpui|160|190|1280|820"
+    },
+    {
+      "bytes": 75621,
+      "captured_at": "2026-11-29T10:15:51.029195Z",
+      "file": "screenshots/01-after-cmd-n.png",
+      "mode": "window-1388",
+      "sha256": "a25c7d73e2e8b8d224da60fe88b0466548f609c618368184be73dea089b574ed",
+      "window": "1388|72207|dsh-gpui|160|190|1280|820"
+    },
+    {
+      "bytes": 71525,
+      "captured_at": "2026-11-29T10:15:52.171424Z",
+      "file": "screenshots/02-slash-file-composer.png",
+      "mode": "window-1388",
+      "sha256": "473e71c3873b0adcad29bd515f732ce479ae0429d3a0bd17f81313d64185e774",
+      "window": "1388|72207|dsh-gpui|160|190|1280|820"
+    }
+  ],
+  "started_at": "2026-11-29T10:15:47.146328Z",
+  "status": "completed"
+}

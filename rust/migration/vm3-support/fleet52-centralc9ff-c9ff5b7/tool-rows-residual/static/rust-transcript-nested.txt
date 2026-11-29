@@ -1,0 +1,56 @@
+   440	fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
+   441	    let flattened_result_text = call
+   442	        .result_content
+   443	        .iter()
+   444	        .map(|part| {
+   445	            part.get("text")
+   446	                .and_then(serde_json::Value::as_str)
+   447	                .map(str::to_owned)
+   448	                .unwrap_or_else(|| compact_json(part))
+   449	        })
+   450	        .collect::<Vec<_>>()
+   451	        .join("\n");
+   452	    let result_text = if flattened_result_text.is_empty() {
+   453	        call.error
+   454	            .as_ref()
+   455	            .map(|error| format!("{}: {}", error.name, error.code))
+   456	            .unwrap_or_default()
+   457	    } else {
+   458	        flattened_result_text
+   459	    };
+   460	    let mut metadata = serde_json::Map::new();
+   461	    if let Some(seq) = call.result_seq {
+   462	        metadata.insert("resultSeq".into(), seq.into());
+   463	    }
+   464	    if let Some(time) = call.result_time {
+   465	        metadata.insert("resultTime".into(), time.into());
+   466	    }
+   467	    if let Some(error) = &call.error {
+   468	        metadata.insert(
+   469	            "error".into(),
+   470	            serde_json::json!({"name": error.name, "code": error.code, "reason": error.reason}),
+   471	        );
+   472	    }
+   473	    if let Some(meta) = &call.meta {
+   474	        metadata.insert("meta".into(), meta.clone());
+   475	    }
+   476	    let metadata = if metadata.is_empty() {
+   477	        None
+   478	    } else {
+   479	        Some(compact_json(&serde_json::Value::Object(metadata)))
+   480	    };
+   481	    rows(Row::Tool {
+   482	        seq: browser_seq(call.result_seq.unwrap_or(call.time)),
+   483	        call_id: call.call_id.clone(),
+   484	        name: call.name.clone(),
+   485	        phase: call.phase.clone(),
+   486	        depth,
+   487	        args_raw: call.args_raw.clone(),
+   488	        result_text,
+   489	        result_content: call.result_content.clone(),
+   490	        is_error: call.is_error,
+   491	        metadata,
+   492	    });
+   493	    for child in &call.sub_calls {
+   494	        push_browser_tool(rows, child, depth + 1);
+   495	    }

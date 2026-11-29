@@ -1,0 +1,93 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "defect_count": 1,
+  "generated_at": "2026-11-29T10:08:59.867001Z",
+  "lane": "prompt-error-cancel-surface",
+  "overall": "fail",
+  "rows": [
+    {
+      "candidate": "git show/git grep only at c9ff5b7565c004d124b2c523119c712b01256938",
+      "check": "Exact candidate source inspection",
+      "evidence": "commands.log; excerpts/rust-candidate.txt",
+      "oracle": "not applicable",
+      "result": "pass"
+    },
+    {
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632 stores PromptError op Stop and marks dirty",
+      "check": "Object layer stores failed Stop in promptError",
+      "evidence": "excerpts/rust-candidate.txt",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:378-388",
+      "result": "pass"
+    },
+    {
+      "candidate": "rust/crates/api/session-controller/src/units/u003/session.rs:137,401",
+      "check": "Session snapshot exposes promptError",
+      "evidence": "excerpts/rust-candidate.txt",
+      "oracle": "useSession(s => s.promptError) at InputBar.tsx:71",
+      "result": "pass"
+    },
+    {
+      "candidate": "zero prompt_error/PromptError/promptError hits under rust/apps",
+      "check": "GPUI application consumes promptError",
+      "evidence": "logs/component-wiring-grep.log",
+      "oracle": "InputBar.tsx:71,131-141",
+      "result": "fail"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:19082-19083 hardcodes notice/toast to None",
+      "check": "Composer facts carry a promptError toast",
+      "evidence": "excerpts/rust-candidate.txt",
+      "oracle": "InputBar.tsx:123-141 and 437-447",
+      "result": "fail"
+    },
+    {
+      "candidate": "input_bar.rs:787-804 is only a static inline row; exact grep has no timer/fade/dismiss/on_done implementation",
+      "check": "Toast is transient 3s hold + 1s fade then done",
+      "evidence": "logs/component-wiring-grep.log; excerpts/rust-candidate.txt",
+      "oracle": "packages/client/ui-primitives/src/Toast.tsx:7-20,46-60",
+      "result": "fail-latent"
+    },
+    {
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:13691-13704 writes failure into runtime.error",
+      "check": "Stop failure is swallowed by click apply path because promptError publishes it",
+      "evidence": "excerpts/rust-candidate.txt",
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+      "result": "fail"
+    },
+    {
+      "candidate": "runtime.error is cloned at main.rs:19302-19304 and appended as transcript_rows Row::Error at main.rs:19956-19961",
+      "check": "Cancel failure does not become permanent transcript content",
+      "evidence": "excerpts/rust-candidate.txt",
+      "oracle": "transient banner is the failure only surface, InputBar.tsx:123-130",
+      "result": "fail"
+    },
+    {
+      "candidate": "actual path uses error.to_string(); RemoteFailure Display is `code: message` at wire.rs:126-129",
+      "check": "Ordinary failure copy order",
+      "evidence": "excerpts/rust-candidate.txt; excerpts/oracle.txt",
+      "oracle": "`${error.message} (${error.code})` at InputBar.tsx:138-140",
+      "result": "fail"
+    },
+    {
+      "candidate": "prompt_error.rs:55-74 implements the oracle copy, but no production app caller exists; ui-core prompt_error_toast_text likewise only definition/tests in client crates",
+      "check": "Correct Rust formatter exists and is wired",
+      "evidence": "logs/component-wiring-grep.log",
+      "oracle": "message (code), with writer-held/attachment special cases",
+      "result": "fail"
+    },
+    {
+      "candidate": "manifest candidate exact; sha256/size matched for dsh and dsh-gpui; built_at 2026-11-29T09:59:45.796335+00:00",
+      "check": "Fresh exact runtime binary availability",
+      "evidence": "logs/binary-verification.json; logs/build-manifest.snapshot.json",
+      "oracle": "not applicable",
+      "result": "pass"
+    },
+    {
+      "candidate": "not run: serialized lock stayed owned by other lanes; waiter terminated before acquisition. Static routing is direct/decisive.",
+      "check": "Runtime reproduction",
+      "evidence": "logs/runtime-lock.log; runtime-actions.jsonl; runtime-driver.exitcode",
+      "oracle": "cancel failure should show transient composer toast and no transcript error row",
+      "result": "not-run"
+    }
+  ]
+}

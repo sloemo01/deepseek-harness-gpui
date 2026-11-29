@@ -1,0 +1,66 @@
+artifact_created_at=2026-11-29T01:59 local / 2026-11-29T09:59Z
+candidate_commit=c9ff5b7565c004d124b2c523119c712b01256938
+oracle_commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+artifact_dir=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-search-locale-residual
+
+# Exact-source extraction (no branch switch; mutable checkout not used as source truth)
+for p in \
+  rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs \
+  rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs \
+  rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs \
+  rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs \
+  rust/apps/dsh-gpui/src/workspace_files.rs \
+  rust/apps/dsh-gpui/src/main.rs; do
+  git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:$p > /tmp/dsh52-wsl-src/$p
+done
+
+for p in \
+  packages/client/ui-sidebar-files/src/client/locales.ts \
+  packages/client/ui-sidebar-files/src/client/FileNavigator.tsx \
+  packages/client/ui-sidebar-files/src/client/FileTree.tsx \
+  packages/client/ui-sidebar-files/src/client/FileTree.module.css \
+  packages/client/ui-sidebar-files/src/client/face.ts \
+  packages/client/ui-sidebar-files/src/client/FilesBody.tsx \
+  packages/client/ui-sidebar-files/src/client/store.ts \
+  packages/client/ui-sidebar-files/src/client/search-tree.ts \
+  packages/client/ui-sidebar-files/src/client/workspace-tree.ts \
+  packages/client/ui-sidebar-files/src/client/definition.tsx \
+  packages/client/locale/src/client/index.ts \
+  packages/api/workspace-files/src/search.ts \
+  packages/api/workspace-files/src/index.ts; do
+  git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:$p > /tmp/dsh52-wsl-oracle/$p
+done
+
+# Mechanical comparisons/probes
+python3 compare_sidebar_files_locales.py \
+  /tmp/dsh52-wsl-oracle/packages/client/ui-sidebar-files/src/client/locales.ts \
+  /tmp/dsh52-wsl-src/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs \
+  > sidebar-files-locale-diff.json
+python3 scan_rendered_keys.py > rendered-key-scan.json
+python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+python3 /tmp/dsh52-scan.py
+# integration_wiring_scan.py is the preserved copy; the script itself writes integration-wiring-scan.json
+python3 - <<'PY'
+# inline sha256 comparison of c9ff5b75 versus fleet51 43a8b500 exact git-show blobs;
+# full generated comparison is source-identity.json
+PY
+
+# Controlled symlink oracle probe
+mkdir -p /tmp/dsh52-rgprobe
+printf x > /tmp/dsh52-rgprobe/real.txt
+ln -s real.txt /tmp/dsh52-rgprobe/link.txt
+(cd /tmp/dsh52-rgprobe && rg --files --sort=path --null --path-separator=/ | tr '\0' '\n')
+# output transcribed to ripgrep-symlink-probe.json
+
+# Binary freshness verification (no launch)
+python3/shasum/stat verification of /tmp/dshcentralrel-target/release/dsh and /tmp/dshcentralrel-target/release/dsh-gpui against /Users/devin/dsh-fleet52-runtime/build-manifest.json > binary-verification.txt/json
+
+# Runtime serialization
+ls/cat /tmp/dsh52-runtime-lock/owner at approximately 2026-11-29T10:00Z
+mkdir /tmp/dsh52-runtime-lock at 2026-11-29T10:03:12Z  # failed: File exists; owner composer-icons-geometry-residual pid 36343
+# no lock stolen, no process launched, no screenshot captured
+mkdir /tmp/dsh52-runtime-lock at 2026-11-29T10:06:52Z  # failed: File exists; owner memory-base-light pid 61369
+rm -rf /tmp/dsh52-wsl-src /tmp/dsh52-wsl-oracle /tmp/dsh52-rgprobe /tmp/dsh52-scan.py /tmp/dsh52-lock-err /tmp/dsh52-lock-err2 at 2026-11-29T10:07:56Z
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/dsh-central-baea rev-parse HEAD

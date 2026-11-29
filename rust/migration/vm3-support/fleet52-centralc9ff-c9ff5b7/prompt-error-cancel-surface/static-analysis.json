@@ -1,0 +1,68 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "exact_source_method": "git show/git grep against commit object c9ff5b7565c004d124b2c523119c712b01256938 only; no checkout switch",
+  "focused_diff_from_fleet51_candidate": {
+    "base": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "evidence": "logs/fleet51-to-candidate-focused-diff.log",
+    "result": "no diff in focused files (main.rs, session.rs, wire.rs, prompt_error.rs, input_bar.rs); nevertheless exact c9ff source was independently inspected"
+  },
+  "generated_at": "2026-11-29T10:05:44.358465Z",
+  "mechanical_facts": [
+    {
+      "evidence": "logs/component-wiring-grep.log: rust/apps prompt_error|PromptError|promptError => NO_MATCHES",
+      "id": "apps-prompt-error-hits",
+      "result": "fail",
+      "value": 0
+    },
+    {
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632",
+      "id": "object-layer-cancel-prompt-error",
+      "result": "pass"
+    },
+    {
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:137,401",
+      "id": "snapshot-exposes-prompt-error",
+      "result": "pass"
+    },
+    {
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:19082-19083",
+      "id": "composer-toast-projection",
+      "result": "fail",
+      "value": "toast: None"
+    },
+    {
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:13691-13704",
+      "id": "cancel-failure-write",
+      "result": "fail",
+      "value": "runtime.error = Some(error.to_string())"
+    },
+    {
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:19956-19961",
+      "id": "transcript-error-row",
+      "result": "fail",
+      "value": "runtime_error -> transcript_rows.push(Row::Error)"
+    },
+    {
+      "evidence": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129; excerpts/oracle.txt InputBar.tsx:138-140",
+      "id": "failure-copy-order",
+      "result": "fail",
+      "value": "RemoteFailure Display = code: message; oracle ordinary copy = message (code)"
+    },
+    {
+      "evidence": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74; logs/component-wiring-grep.log",
+      "id": "correct-formatter-wiring",
+      "result": "fail",
+      "value": "prompt_error_text formats message (code) but has no production app caller"
+    },
+    {
+      "evidence": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:82,787-804; logs/component-wiring-grep.log",
+      "id": "native-toast-lifecycle",
+      "result": "fail-latent",
+      "value": "facts.toast renderer is a static inline row; exact grep has no timer/fade/dismiss/on_done hits in input_bar.rs"
+    }
+  ],
+  "oracle": {
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "repository": "/Users/devin/repos/deepseek-harness"
+  }
+}

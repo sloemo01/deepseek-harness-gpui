@@ -1,0 +1,12 @@
+--- /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-rows-icons-visual/rust-u163a-view.rs	2026-11-28 22:02:40
++++ /tmp/f52u163anew.rs	2026-11-29 02:03:39
+@@ -610,9 +610,6 @@
+     }
+ 
+     pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+-        if self.choices == choices {
+-            return;
+-        }
+         self.choices = choices;
+         self.refresh_rows(cx);
+     }

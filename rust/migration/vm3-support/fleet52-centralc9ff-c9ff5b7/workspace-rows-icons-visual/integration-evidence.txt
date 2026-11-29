@@ -1,0 +1,36 @@
+imports/workspace construction refs in exact candidate rust/apps/dsh-gpui/src/main.rs
+334:use dsh_client_ui_workspace::units::u165c::ordering::{
+338:use dsh_client_ui_workspace::units::u165c::{
+339:    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+4692:    workspace_browser: Entity<WorkspaceBrowser>,
+5284:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+5338:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+5339:            this.handle_workspace_browser_event(event.clone(), cx);
+6318:            workspace_browser,
+11758:        let browser = self.workspace_browser.clone();
+11795:        let browser = self.workspace_browser.clone();
+11824:    fn handle_workspace_browser_event(
+11826:        event: WorkspaceBrowserEvent,
+11830:            WorkspaceBrowserEvent::OpenSession(session) => {
+11833:            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+11836:            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+11839:            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+11849:            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+11855:            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+11858:            WorkspaceBrowserEvent::RequestSearch => {
+11862:            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+11866:            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+11867:            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+11868:            WorkspaceBrowserEvent::ExpandSidebar => {
+11875:            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+11878:            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+11881:            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+11884:            WorkspaceBrowserEvent::PinSession(session_id) => {
+11887:            WorkspaceBrowserEvent::UnpinSession(session_id) => {
+11890:            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+11914:            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+
+candidate commit
+c9ff5b7565c004d124b2c523119c712b01256938
+2026-11-29T01:55:39-08:00
+Reuse shared Agent presets cards in the browser

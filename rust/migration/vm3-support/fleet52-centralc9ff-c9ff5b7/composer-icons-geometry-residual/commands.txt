@@ -1,0 +1,87 @@
+# Exact principal commands for fleet52 composer-icons-geometry-residual
+# All times UTC unless embedded otherwise. Product source was never edited.
+
+# Artifact setup
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-icons-geometry-residual
+
+# Manifest and binary freshness inspection (run before launch)
+python3 - <<'PY'
+import json, os
+p='/Users/devin/dsh-fleet52-runtime/build-manifest.json'
+print(os.path.exists(p))
+print(open(p).read())
+print(os.path.getmtime(p))
+PY
+python3 - <<'PY'
+import json, os, hashlib
+m=json.load(open('/Users/devin/dsh-fleet52-runtime/build-manifest.json'))
+for name,meta in m['files'].items():
+  for c in [os.path.join(m['target_dir'],'release',name), os.path.join('/Users/devin/dsh-fleet52-runtime',name)]:
+    if os.path.exists(c):
+      print(name,c,hashlib.sha256(open(c,'rb').read()).hexdigest(),os.stat(c).st_size,os.stat(c).st_mtime)
+PY
+
+# Exact object availability and oracle/candidate identities
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e c9ff5b7565c004d124b2c523119c712b01256938^{commit}
+git -C /Users/devin/repos/deepseek-harness cat-file -e 4b399c39a6d1479cd84ca591b4d7c88e24d38a96^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI%n%s' c9ff5b7565c004d124b2c523119c712b01256938
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H%n%cI%n%s' 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# Relevant-source freshness versus fleet51: exact git-object sha256 comparison
+python3 - <<'PY'
+import subprocess,hashlib
+R='/Users/devin/repos/deepseek-harness-gpui'
+old='43a8b500b647d1f89bd4100fd6a8a2da04bec9a0'; new='c9ff5b7565c004d124b2c523119c712b01256938'
+paths=[
+'rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs',
+'rust/apps/dsh-gpui/src/main.rs',
+'rust/apps/dsh-gpui/src/model_picker.rs',
+'rust/crates/client/ui-permission-presets/src/units/u147b/view.rs',
+'rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs',
+'rust/crates/ui-prelude/src/generated/icons.rs',
+'rust/crates/ui-prelude/src/icons.rs',
+'rust/crates/client/ui-model-selection/src/units/u142b/mod.rs',
+'rust/crates/client/ui-conversation/src/units/u119c/layout.rs',
+'rust/crates/client/ui-conversation/src/units/u117c/width.rs']
+for p in paths:
+ print(p, *[hashlib.sha256(subprocess.check_output(['git','-C',R,'show',f'{rev}:{p}'])).hexdigest() for rev in (old,new)])
+PY
+
+# Relevant diff and exact commit scope
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-permission-presets/src/units/u147b/view.rs rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs rust/crates/ui-prelude/src/generated/icons.rs rust/crates/ui-prelude/src/icons.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/crates/client/ui-conversation/src/units/u119c/layout.rs rust/crates/client/ui-conversation/src/units/u117c/width.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show --stat --oneline c9ff5b7565c004d124b2c523119c712b01256938
+
+# Exact-object static validation; the script itself is included in artifacts and internally uses only:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-icons-geometry-residual
+python3 validate_static.py > static-validate.log 2>&1
+
+# Exact small source excerpt generation (implemented in the one-off Python documented in evidence; outputs in excerpts/)
+# Each excerpt header names the exact git show revision/path/line range.
+
+# Runtime probe. The included runtime_probe.py is the exact driver. It verifies the manifest binary,
+# mkdir-locks /tmp/dsh52-runtime-lock, writes owner/pid, launches only /Users/devin/dsh-fleet52-runtime/dsh-gpui,
+# captures screenshots with /usr/sbin/screencapture, kills its process tree, removes temp state, and releases the lock.
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/composer-icons-geometry-residual
+python3 runtime_probe.py
+
+# Crop generation with ffmpeg (no dependency installation)
+ffmpeg -hide_banner -loglevel error -y -i screenshots/00-hero-initial-1440x900.png -vf crop=815:205:450:370 -frames:v 1 crops/candidate-hero-composer-crop.png
+ffmpeg -hide_banner -loglevel error -y -i screenshots/00-hero-initial-1440x900.png -vf crop=200:55:1025:500 -frames:v 1 crops/candidate-model-trigger-crop.png
+ffmpeg -hide_banner -loglevel error -y -i screenshots/00-hero-initial-1440x900.png -vf crop=395:55:455:375 -frames:v 1 crops/candidate-workspace-row-crop.png
+ffmpeg -hide_banner -loglevel error -y -i screenshots/03-active-narrow-composer.png -vf crop=640:160:0:660 -frames:v 1 crops/candidate-narrow-composer-crop.png
+ffmpeg -hide_banner -loglevel error -y -i oracle/oracle-hero-composer-4b399c39.png -vf crop=815:190:450:390 -frames:v 1 crops/oracle-hero-composer-crop.png
+ffmpeg -hide_banner -loglevel error -y -i oracle/oracle-hero-composer-4b399c39.png -vf crop=250:50:965:510 -frames:v 1 crops/oracle-model-trigger-crop.png
+ffmpeg -hide_banner -loglevel error -y -i oracle/oracle-hero-composer-4b399c39.png -vf crop=375:50:455:400 -frames:v 1 crops/oracle-workspace-preset-row-crop.png
+
+# Post-run cleanup verification
+ps -axo pid,args | grep -E 'dsh52-composer-icons-geometry|runtime_probe.py' | grep -v grep || true
+ls -ld /tmp/dsh52-composer-icons-geometry-runtime 2>/dev/null || echo tmp-removed
+
+# Fleet45-to-candidate byte comparison for the same lane-relevant files
+python3 - <<'PY'
+# same git-show sha256 loop as above, with old='94dca89161d346718661593dcac0d0b06be36273';
+# full machine-readable output is candidate-source-hashes-vs-fleet45.json
+PY
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 c9ff5b7565c004d124b2c523119c712b01256938 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-permission-presets/src/units/u147b/view.rs rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs rust/crates/ui-prelude/src/generated/icons.rs rust/crates/ui-prelude/src/icons.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/crates/client/ui-conversation/src/units/u119c/layout.rs rust/crates/client/ui-conversation/src/units/u117c/width.rs

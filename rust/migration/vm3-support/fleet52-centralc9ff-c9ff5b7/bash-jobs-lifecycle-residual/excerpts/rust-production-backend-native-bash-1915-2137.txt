@@ -1,0 +1,223 @@
+1915: /// Oracle-faithful foreground `bash` tool surface used by the native browser
+1916: /// command plane while the legacy JavaScript compatibility lane is migrated.
+1917: /// It executes through the real shell and preserves the oracle's model-visible
+1918: /// output markers for foreground completion and timeout.
+1919: fn bash_result_text(value: &Value) -> String {
+1920:     let stream = |key: &str| {
+1921:         value
+1922:             .get(key)
+1923:             .and_then(|stream| stream.get("text"))
+1924:             .and_then(Value::as_str)
+1925:             .unwrap_or_default()
+1926:             .to_owned()
+1927:     };
+1928:     let mut body = stream("stdout");
+1929:     let stderr = stream("stderr");
+1930:     if !stderr.is_empty() {
+1931:         if !body.is_empty() && !body.ends_with('\n') {
+1932:             body.push('\n');
+1933:         }
+1934:         body.push_str("[stderr]\n");
+1935:         body.push_str(&stderr);
+1936:     }
+1937:     if body.is_empty() {
+1938:         body.push_str("(no output)");
+1939:     }
+1940:     let mut markers = Vec::new();
+1941:     if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+1942:         markers.push(format!(
+1943:             "[timed out after {}ms]",
+1944:             value
+1945:                 .get("timeoutMs")
+1946:                 .and_then(Value::as_f64)
+1947:                 .unwrap_or_default()
+1948:         ));
+1949:     }
+1950:     if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+1951:         markers.push(format!("[killed by signal: {signal}]"));
+1952:     } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+1953:         markers.push(format!(
+1954:             "[exit code: {}]",
+1955:             value
+1956:                 .get("exitCode")
+1957:                 .and_then(Value::as_i64)
+1958:                 .unwrap_or_default()
+1959:         ));
+1960:     }
+1961:     if markers.is_empty() {
+1962:         return body;
+1963:     }
+1964:     if !body.ends_with('\n') {
+1965:         body.push('\n');
+1966:     }
+1967:     body + &markers.join("\n")
+1968: }
+1969: 
+1970: struct BashTempFiles {
+1971:     script: PathBuf,
+1972:     stdout: PathBuf,
+1973:     stderr: PathBuf,
+1974: }
+1975: 
+1976: impl BashTempFiles {
+1977:     fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+1978:         let id = uuid::Uuid::new_v4();
+1979:         let root = std::env::temp_dir();
+1980:         let files = Self {
+1981:             script: root.join(format!("dsh-bash-{id}.sh")),
+1982:             stdout: root.join(format!("dsh-bash-{id}.stdout")),
+1983:             stderr: root.join(format!("dsh-bash-{id}.stderr")),
+1984:         };
+1985:         let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+1986:             HarnessError::type_error(format!("bash output file failed: {error}"))
+1987:         })?;
+1988:         let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+1989:             HarnessError::type_error(format!("bash error file failed: {error}"))
+1990:         })?;
+1991:         Ok((files, stdout, stderr))
+1992:     }
+1993: 
+1994:     fn read_capped(path: &std::path::Path) -> (String, bool) {
+1995:         const CAP: usize = 64 * 1024;
+1996:         let bytes = std::fs::read(path).unwrap_or_default();
+1997:         let truncated = bytes.len() > CAP;
+1998:         (
+1999:             String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+2000:             truncated,
+2001:         )
+2002:     }
+2003: 
+2004:     fn stdout(&self) -> (String, bool) {
+2005:         Self::read_capped(&self.stdout)
+2006:     }
+2007:     fn stderr(&self) -> (String, bool) {
+2008:         Self::read_capped(&self.stderr)
+2009:     }
+2010: }
+2011: 
+2012: impl Drop for BashTempFiles {
+2013:     fn drop(&mut self) {
+2014:         let _ = std::fs::remove_file(&self.script);
+2015:         let _ = std::fs::remove_file(&self.stdout);
+2016:         let _ = std::fs::remove_file(&self.stderr);
+2017:     }
+2018: }
+2019: 
+2020: fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+2021:     let definition = define_tool(DefineToolOptions {
+2022:         name: "bash".into(),
+2023:         description: "Run a bash command in the shell and return its output.".into(),
+2024:         parameters: json!({
+2025:             "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+2026:             "command": {"type":"string","required":true,"description":"The bash command to execute."},
+2027:             "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+2028:         }),
+2029:         output_schema: json!({"type":"object","additionalProperties":true}),
+2030:         render: Arc::new(|_args, value| {
+2031:             Ok(vec![ContentBlock::Text {
+2032:                 text: bash_result_text(value),
+2033:                 extra: Default::default(),
+2034:             }])
+2035:         }),
+2036:         presentation_meta: None,
+2037:         defer_loading: None,
+2038:         timeout_ms: Some(120_000.0),
+2039:         is_concurrency_safe: Some(Arc::new(|_| true)),
+2040:         execute: Arc::new(|args, exec| {
+2041:             Box::pin(async move {
+2042:                 let command = args
+2043:                     .get("command")
+2044:                     .and_then(Value::as_str)
+2045:                     .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+2046:                     .to_owned();
+2047:                 let timeout_ms = args
+2048:                     .get("timeoutMs")
+2049:                     .and_then(Value::as_f64)
+2050:                     .unwrap_or(120_000.0)
+2051:                     .max(1.0);
+2052:                 if exec.signal().aborted() {
+2053:                     return Err(HarnessError::abort(
+2054:                         "tool call aborted before dispatch",
+2055:                         "ABORTED_BEFORE_DISPATCH",
+2056:                     ));
+2057:                 }
+2058:                 let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+2059:                 let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+2060:                 std::fs::write(&files.script, &command).map_err(|error| {
+2061:                     HarnessError::type_error(format!("bash script file failed: {error}"))
+2062:                 })?;
+2063:                 let mut process = tokio::process::Command::new("/bin/bash");
+2064:                 process
+2065:                     .arg(&files.script)
+2066:                     .current_dir(&cwd)
+2067:                     .stdin(std::process::Stdio::null())
+2068:                     .stdout(std::process::Stdio::from(stdout_file))
+2069:                     .stderr(std::process::Stdio::from(stderr_file))
+2070:                     .kill_on_drop(true);
+2071:                 let child = process.spawn().map_err(|error| {
+2072:                     HarnessError::named(
+2073:                         "ShellExecutionError",
+2074:                         format!("failed to spawn bash: {error}"),
+2075:                         "SPAWN_FAILED",
+2076:                     )
+2077:                 })?;
+2078:                 let wait = child.wait_with_output();
+2079:                 let output = match tokio::time::timeout(
+2080:                     Duration::from_millis(timeout_ms as u64),
+2081:                     wait,
+2082:                 )
+2083:                 .await
+2084:                 {
+2085:                     Ok(Ok(output)) => output,
+2086:                     Ok(Err(error)) => {
+2087:                         return Err(HarnessError::named(
+2088:                             "ShellExecutionError",
+2089:                             format!("bash execution failed: {error}"),
+2090:                             "EXECUTION_FAILED",
+2091:                         ));
+2092:                     }
+2093:                     Err(_) => {
+2094:                         return Ok(json!({
+2095:                             "kind":"foreground",
+2096:                             "cwd":cwd,
+2097:                             "exitCode":null,
+2098:                             "signal":null,
+2099:                             "timedOut":true,
+2100:                             "aborted":false,
+2101:                             "timeoutMs":timeout_ms,
+2102:                             "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+2103:                             "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+2104:                         }));
+2105:                     }
+2106:                 };
+2107:                 let code = output.status.code();
+2108:                 #[cfg(unix)]
+2109:                 let signal = {
+2110:                     use std::os::unix::process::ExitStatusExt;
+2111:                     output.status.signal().map(|signal| signal.to_string())
+2112:                 };
+2113:                 #[cfg(not(unix))]
+2114:                 let signal: Option<String> = None;
+2115:                 Ok(json!({
+2116:                     "kind":"foreground",
+2117:                     "cwd":cwd,
+2118:                     "exitCode":code,
+2119:                     "signal":signal,
+2120:                     "timedOut":false,
+2121:                     "aborted":false,
+2122:                     "timeoutMs":timeout_ms,
+2123:                     "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+2124:                     "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+2125:                 }))
+2126:             })
+2127:         }),
+2128:         project_content: None,
+2129:         finalize_content: None,
+2130:         present_call: None,
+2131:         present_result: None,
+2132:     })
+2133:     .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+2134:     registry
+2135:         .register(Arc::new(definition))
+2136:         .map_err(|error| format!("native bash tool registration failed: {error}"))
+2137: }

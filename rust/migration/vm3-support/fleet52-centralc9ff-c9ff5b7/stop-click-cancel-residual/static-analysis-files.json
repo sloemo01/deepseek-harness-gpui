@@ -1,0 +1,15 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "files": [
+    "candidate-exact-greps.txt",
+    "candidate-gpui-inputbar-shell.txt",
+    "candidate-inputbar-component.txt",
+    "candidate-queue-preserving-cancel.txt",
+    "candidate-remote-event-catalog.txt",
+    "candidate-running-cancel-session.txt",
+    "oracle-excerpts.txt",
+    "oracle-head.txt"
+  ],
+  "generated_at": "2026-11-29T10:04:04.678796Z",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

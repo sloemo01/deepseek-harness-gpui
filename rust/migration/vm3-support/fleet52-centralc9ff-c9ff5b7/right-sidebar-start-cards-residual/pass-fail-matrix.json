@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-11-29T10:01:01Z",
+  "rows": [
+    {
+      "candidate": "Candidate source card ids in order: Workspace files, New terminal, More tools at lines 16553, 16612, 16644; no browser guide card id or browser copy use exists.",
+      "defect": "D1-browser-card-missing",
+      "details": "Browser must appear between New terminal and More tools. Candidate jumps directly from terminal to More.",
+      "oracle": "Sorted guide entries are files order 10, terminal order 20, Browser order 30; visible cards render before More tools.",
+      "row": "card-order-and-set",
+      "status": "fail"
+    },
+    {
+      "candidate": "Rust locale EN contains identical copy and files card uses files_copy guide.title/guide.description.",
+      "details": "Copy exact; ordering remains wrong only because Browser is absent.",
+      "oracle": "Workspace files / Browse files in this session's workspace",
+      "row": "workspace-files-copy",
+      "status": "pass"
+    },
+    {
+      "candidate": "Rust locale EN contains identical copy and terminal card uses terminal_copy new/description.",
+      "details": "Copy exact.",
+      "oracle": "New terminal / Run commands in the Session workspace",
+      "row": "new-terminal-copy",
+      "status": "pass"
+    },
+    {
+      "candidate": "Rust Browser locale EN contains identical copy, but main.rs never uses it in a guide card.",
+      "details": "This passing copy row does not mitigate the missing-card defect.",
+      "oracle": "Browser / Browse web pages",
+      "row": "browser-copy-availability",
+      "status": "pass"
+    },
+    {
+      "candidate": "Candidate hardcodes macOS chips \u2325/\u2318/P at line 16543, renders them at line 16607; app binds ToggleFiles as secondary-shift-f at lines [21225, 21282].",
+      "defect": "D2-shortcut-chip-hardcoded-web-binding",
+      "details": "The chip is neither live-catalog-derived nor consistent with the app's own binding.",
+      "oracle": "GuideBody reads ShortcutCatalogEntry for commandId workspace.files; desktop macOS default is primary KeyP (\u2318P), web macOS is primary+alt KeyP.",
+      "row": "workspace-files-shortcut-chip",
+      "status": "fail"
+    },
+    {
+      "candidate": "Candidate renders control/caret plus backquote chips at line 16641.",
+      "details": "Matches oracle-visible chip content on macOS.",
+      "oracle": "terminal.new defaults to control Backquote on desktop macOS/windows/linux and web macOS/windows.",
+      "row": "new-terminal-shortcut-chip",
+      "status": "pass"
+    },
+    {
+      "candidate": "Candidate uses plain .justify_center() at line 16340 on scrollable terminal-guide-scroll at line 16344.",
+      "defect": "D3-unsafe-overflow-centering",
+      "details": "Unsafe centering can clip the top when the right dock is short.",
+      "oracle": "CSS justify-content: safe center causes overflowing content to start at the reachable top.",
+      "row": "overflow-centering",
+      "status": "fail"
+    },
+    {
+      "candidate": "Candidate open_dock_page returns existing page at line 14069; guide close is later at line 14083.",
+      "defect": "D4-existing-files-page-leaves-guide-open",
+      "details": "Reopening an existing Files/Browser page from a guide leaves the source guide open.",
+      "oracle": "GuideBody open() always openTab(... replaceTab: true) then tab.actions.close(), including when the target already exists.",
+      "row": "existing-page-guide-close",
+      "status": "fail"
+    },
+    {
+      "candidate": "Files, terminal, and More chains carry w(px(380)), max_w_full, min_h(px(56)), px(px(20)), py(px(14)), gap(px(14)), border(px(0.5)), rounded(radius::XL), bg layer1, and 26x26 icon boxes.",
+      "details": "Numeric geometry matches for cards that exist; overall centered chain is still wrong because Browser is missing.",
+      "oracle": "width 380 max-width 100%, min-height 56, padding 14px 20px, gap 14, 0.5 border, XL radius, layer background, fixed 26px icon box.",
+      "row": "present-card-geometry",
+      "status": "pass"
+    },
+    {
+      "candidate": "Candidate lines 16335-16766 carry the same numeric column, hero, padding, overflow scroll, and trailing 10% lift.",
+      "details": "Passes numerically, subject to the separate unsafe-centering defect.",
+      "oracle": "guide column gap 14, padding 14px 24px, 56px compass with 16px bottom margin, collapsible 10% trailing lift.",
+      "row": "guide-column-and-trailing-lift",
+      "status": "pass"
+    }
+  ]
+}

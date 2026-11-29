@@ -1,0 +1,98 @@
+{
+  "lane": "right-sidebar-panels-residual",
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "generated_at_static": "2026-11-29T10:08:00Z",
+  "rows": [
+    {
+      "id": "RSP-001",
+      "check": "Browser is reachable from fresh guide/menu/shortcut access paths",
+      "oracle": "Browser guide entry order 30 and browser.new primary-T/primary-alt-T; GuideBody renders all entries before More tools",
+      "candidate_evidence": "integrated main has Workspace files, New terminal, More tools only; menu_entries is a zero-length array; no NewBrowser/browser.new key binding; open_browser_page is unreachable from production UI",
+      "runtime_evidence": "fleet52 exact-candidate crosslane screenshot 11-start-guide shows three cards and no Browser card",
+      "result": "fail",
+      "classification": "residual/changed"
+    },
+    {
+      "id": "RSP-002",
+      "check": "Browser panel mounts a real web carrier and completes/fails loads",
+      "oracle": "BrowserBody mounts iframe/webview carrier implementation that reports loaded/failed",
+      "candidate_evidence": "MemoryBrowserFrame explicitly does not render web content; pending_requests/handle_loaded occur only in the frame/controller and tests, with no GPUI production carrier or WebView integration",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "RSP-003",
+      "check": "Missing terminal gets centered recovery artwork/message/New terminal action",
+      "oracle": "TerminalBody returns the missingTerminal empty recovery section before normal screen rendering",
+      "candidate_evidence": "TerminalBodyView implements the state but integrated main never references it; main renders the normal screen then appends a generic bottom failure row",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "RSP-004",
+      "check": "Unknown right-sidebar tab kind renders tab.unavailable rather than Start guide",
+      "oracle": "TabSlot fallback is localized tab.unavailable",
+      "candidate_evidence": "main special-cases files/text/browser; every other active kind enters the Start-guide else branch",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "GEO-002",
+      "check": "Workspace files guide chip and effective binding match oracle shortcut catalog",
+      "oracle": "desktop defaults primary KeyP; web defaults primary+alt KeyP; GuideBody obtains keys through shortcut metadata",
+      "candidate_evidence": "hardcoded macOS chips option-command-P/Ctrl-Alt-P; native effective binding is secondary-shift-f",
+      "runtime_evidence": "crosslane right-crop visibly shows the option-command-P-style chip on Workspace files",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "GEO-003",
+      "check": "Guide overflow alignment uses safe centering",
+      "oracle": "CSS justify-content: safe center plus collapsible 10% trailing basis",
+      "candidate_evidence": "scrollable guide uses GPUI .justify_center(); trailing 10% spacer exists but does not provide safe-center fallback",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "GEO-004",
+      "check": "Revealing an existing Files page from a guide closes the source guide",
+      "oracle": "GuideBody openTab(replaceTab:true) then tab.actions.close() unconditionally",
+      "candidate_evidence": "open_dock_page returns early for an existing tab before guide-close logic",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "TERM-001",
+      "check": "Fresh terminal startup coalesces creation/loading so the visible owner attachment is naturally writable",
+      "oracle": "client model returns existing creation/loading promise before starting refresh; each new attachment receives input control and broadcasts control state",
+      "candidate_evidence": "ClientTerminals.view still spawns refresh before returning and mount can start refresh again; c9ff changes only close ordering in model.rs and does not add promise joining or settle generation coalescing",
+      "runtime_evidence": "valid lane-owned exact-candidate run: fresh bash still showed 'This view is read-only. Take control' after 5s; typed echo did not enter the shell",
+      "result": "fail",
+      "classification": "residual"
+    },
+    {
+      "id": "PASS-SHELL-STATES",
+      "check": "Shell chooser loading/error/empty/selected row states and row geometry",
+      "oracle": "TerminalGuide.tsx:50-76; TerminalGuide.module.css:1-12",
+      "candidate_evidence": "main.rs:16356-16499 implements loading, error+retry, empty, selected rows, 20px trigger, 34px rows",
+      "result": "pass",
+      "classification": "pass"
+    },
+    {
+      "id": "PASS-SIDEBAR-WIDTH",
+      "check": "Right sidebar default width solver constants and clamping",
+      "oracle": "columns.ts RIGHTBAR_MIN 300, max ratio 0.7, default ratio 0.45; computeColumns clamps against center minimum",
+      "candidate_evidence": "ui-core layout constants and compute_columns match; main requests viewport*0.45 clamped to 300 before compute_columns",
+      "result": "pass",
+      "classification": "pass"
+    },
+    {
+      "id": "PASS-GUIDE-CARD-GEOMETRY",
+      "check": "Basic guide card geometry",
+      "oracle": "GuideBody.module.css: width 380, max-width 100%, min-height 56, padding 14/20, gap 14, icon box 26",
+      "candidate_evidence": "main.rs card construction uses the same dimensions",
+      "result": "pass",
+      "classification": "pass"
+    }
+  ]
+}

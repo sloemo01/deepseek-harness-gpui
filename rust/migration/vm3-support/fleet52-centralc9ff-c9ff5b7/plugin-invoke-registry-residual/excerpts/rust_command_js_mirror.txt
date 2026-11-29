@@ -1,0 +1,33 @@
+rust:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:121-152
+   121	impl JsCommandMirror for CommandRuntimeMirror {
+   122	    fn mirror_command(
+   123	        &self,
+   124	        capture: &JsCommandCapture,
+   125	        bridge: Arc<dyn JsBridge>,
+   126	    ) -> Result<Box<dyn FnOnce() + Send>, String> {
+   127	        let input = capture
+   128	            .input
+   129	            .clone()
+   130	            .filter(|value| !value.is_null())
+   131	            .map(|value| {
+   132	                serde_json::from_value::<CommandInputDescriptor>(value)
+   133	                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+   134	            })
+   135	            .transpose()?;
+   136	        let definition = CommandDefinition {
+   137	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+   138	            name: capture.name.clone(),
+   139	            description: capture.description.clone(),
+   140	            input,
+   141	            record_input: capture.record_input,
+   142	            handler: Arc::new(MirroredCommandHandler {
+   143	                callback_id: capture.callback_id.clone(),
+   144	                bridge,
+   145	            }),
+   146	        };
+   147	        let registration = self
+   148	            .runtime
+   149	            .register(definition, capture.routing_key.map(ScopeKey::preset))
+   150	            .map_err(|error| error.to_string())?;
+   151	        Ok(Box::new(move || drop(registration)))
+   152	    }

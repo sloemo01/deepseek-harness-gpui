@@ -1,0 +1,120 @@
+{
+ "generated_at": "2026-11-29T10:05:45Z",
+ "method": "exact candidate git show plus oracle slot registration inspection",
+ "oracle_slot_order": [
+  {
+   "id": "permission",
+   "order": -20
+  },
+  {
+   "id": "language",
+   "order": 0
+  },
+  {
+   "id": "appearance",
+   "order": 10
+  },
+  {
+   "id": "font-size",
+   "order": 11
+  },
+  {
+   "id": "transcript-view",
+   "order": 12
+  },
+  {
+   "id": "developer-tools",
+   "order": 15
+  },
+  {
+   "id": "shortcuts",
+   "order": 16
+  },
+  {
+   "id": "link-opening",
+   "order": 17
+  },
+  {
+   "id": "composer-enter",
+   "order": 20
+  },
+  {
+   "id": "performance-usage",
+   "order": 30
+  },
+  {
+   "id": "action-cards",
+   "order": 40
+  },
+  {
+   "id": "session-log-deepseek",
+   "order": 90
+  },
+  {
+   "id": "desktop-update-channel",
+   "order": 95
+  },
+  {
+   "id": "current-version",
+   "order": 100
+  }
+ ],
+ "candidate_visual_groups": [
+  {
+   "group": "general.group.general",
+   "rows": [
+    "language",
+    "appearance",
+    "font-settings"
+   ]
+  },
+  {
+   "group": "general.group.display",
+   "rows": [
+    "permission",
+    "transcript-view/collapse/folded-replies",
+    "action-cards (when served)",
+    "developer-tools",
+    "performance-usage"
+   ]
+  },
+  {
+   "group": "general.group.interaction",
+   "rows": [
+    "composer-enter",
+    "link-opening",
+    "shortcuts"
+   ]
+  },
+  {
+   "group": "general.group.data",
+   "rows": [
+    "session-log-deepseek (when served)"
+   ]
+  },
+  {
+   "group": "general.group.updates",
+   "rows": [
+    "desktop-update-channel",
+    "current-version"
+   ]
+  }
+ ],
+ "candidate_refs": [
+  "rust/apps/dsh-gpui/src/main.rs:17960-17983 group helper",
+  "rust/apps/dsh-gpui/src/main.rs:18028 permission enters display before language group is emitted",
+  "rust/apps/dsh-gpui/src/main.rs:18162-18174 preferences group emitted before display/transcript",
+  "rust/apps/dsh-gpui/src/main.rs:18230-18271 interaction order enter/link/shortcut",
+  "rust/apps/dsh-gpui/src/main.rs:18341-18346 grouped display and interaction insertion"
+ ],
+ "oracle_refs": [
+  "packages/client/ui-permission-presets/src/client/index.ts:163-171 order -20",
+  "packages/client/locale/src/client/index.ts:622-630 order 0",
+  "packages/client/ui-theme/src/client/index.ts:630-646 orders 10/11",
+  "packages/client/ui-chat/src/client/apply.ts:174-220 orders 12/17/30",
+  "packages/client/ui-conversation/src/client/apply.ts:195-203 order 20",
+  "packages/client/ui-shortcuts/src/client/index.ts:42-49 order 16"
+ ],
+ "status": "fail",
+ "failure": "candidate introduces five non-oracle group headings and permutes oracle order: language/appearance/font precede permission; enter precedes link-opening and shortcuts; performance appears inside the display group before interaction rows"
+}

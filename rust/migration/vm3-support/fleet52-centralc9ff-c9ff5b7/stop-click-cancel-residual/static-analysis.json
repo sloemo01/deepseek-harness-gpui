@@ -1,0 +1,42 @@
+{
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T10:06:30Z",
+  "files": {
+    "candidate_exact_greps": "static/candidate-exact-greps.txt",
+    "candidate_gpui_shell": "static/candidate-gpui-inputbar-shell.txt",
+    "candidate_inputbar": "static/candidate-inputbar-component.txt",
+    "candidate_queue_cancel": "static/candidate-queue-preserving-cancel.txt",
+    "candidate_remote_event_catalog": "static/candidate-remote-event-catalog.txt",
+    "candidate_running_cancel_session": "static/candidate-running-cancel-session.txt",
+    "candidate_toast_support": "static/candidate-toast-support.txt",
+    "oracle": "static/oracle-excerpts.txt"
+  },
+  "oracle_comparison": {
+    "primary_stop_shape": {
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376-397 derives primaryStops from running/subagent/sending/empty and invokes stopAction; lines 381-382 disable it only when cancel access is absent.",
+      "candidate": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:175-190 mirrors primary_stops/primary_disabled; lines 635-642 emit InputBarEvent::Stop; lines 1114-1155 render stop-fill and install the primary click handler.",
+      "result": "mechanically matching shape"
+    },
+    "stop_call_path": {
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:262-266 cancels the scoped conversation and deliberately swallows rejection because promptError is the surface.",
+      "candidate": "rust/apps/dsh-gpui/src/main.rs:5233 routes InputBarEvent::Stop to stop_composer; main.rs:13691-13705 awaits session.cancel.",
+      "result": "call path exists, but failure handling differs (see failure_surface)"
+    },
+    "queue_preserving_cancel": {
+      "oracle": "packages/api/session-controller/src/commands.ts:523-541 implements session.cancel with agent.cancel({ kind: 'user' }, { keepInbox: true }).",
+      "candidate": "rust/crates/api/session-controller/src/units/u002/commands.rs:837-860 delegates cancel_user_keep_inbox; u002/live.rs:268-271 passes CancelCause::User,true; core/agent/src/live.rs:995-1023 skips clear_inbox when keep_inbox is true.",
+      "result": "mechanically matching shape"
+    },
+    "running_state_path": {
+      "oracle": "packages/api/session-controller/src/index.ts:210-212 emits api-session/status on every agent/status edge; client/index.ts:125-129 subscribes and calls handleSessionStatus; manager.ts:707-710 records the mutation and invokes session.handleRunning.",
+      "candidate": "main.rs:18912-19091 derives InputBarFacts.running from session.snapshot().running; session.rs:389-393 projects state.running; session.rs:1008-1028 mutates it only in handle_running; manager.rs:846-861 exposes handle_session_status. Exact candidate git grep finds no production caller of handle_session_status, no production agent/status observer wiring, and no api-session/status emitter/consumer beyond remote-event catalog declarations/tests. append_live at session.rs:1371-1381 observes turn/start only for first_prompt_pending_turn and never sets running.",
+      "result": "oracle live running-status event chain missing; same relevant files are unchanged from fleet51 central43a to c9ff5b75"
+    },
+    "failure_surface": {
+      "oracle": "InputBar.tsx:71 reads session.promptError; lines 131-141 derive toast copy including writer-held copy; lines 439-447 render keyed Toast; apply.ts:262-266 swallows cancellation rejection because promptError is the surface; service.ts:553-558 documents queue preservation and promptError failure surfacing.",
+      "candidate": "session.rs:625-631 records object-state prompt_error on cancellation failure, but main.rs:13697-13700 independently writes failure text to runtime.error; main.rs:19082-19083 hardcodes notice/toast to None; main.rs:19956-19960 renders runtime.error as transcript Row::Error. Exact candidate git grep finds no prompt_error consumer under rust/apps.",
+      "result": "oracle mismatch residual"
+    }
+  }
+}

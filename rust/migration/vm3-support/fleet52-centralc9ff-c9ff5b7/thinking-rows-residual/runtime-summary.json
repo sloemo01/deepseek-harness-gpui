@@ -1,0 +1,125 @@
+{
+  "backend_ready": true,
+  "backend_wait_ended_at": "2026-11-29T10:20:53.409251Z",
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T09:59:45.796335+00:00",
+  "binary_verification": {
+    "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+    "expected_sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "expected_size_bytes": 59335840,
+    "manifest_mtime": "2026-11-29T09:59:45.675407+00:00",
+    "mtime_epoch": 1795946339.2828712,
+    "mtime_utc": "2026-11-29T09:58:59.282871Z",
+    "sha256": "a4e46b5376732fe9624fa790c14389fb3770b159a9058bd7489ee1ba08215746",
+    "size_bytes": 59335840,
+    "verified": true
+  },
+  "candidate_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "central_commit": "c9ff5b7565c004d124b2c523119c712b01256938",
+  "elapsed_after_submit_seconds": 17.543,
+  "finished_at": "2026-11-29T10:21:16.537216Z",
+  "launched_at": "2026-11-29T10:20:52.287266Z",
+  "lock_owner_observations": [
+    {
+      "at": "2026-11-29T10:20:37.208402Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=80397\nacquired=2026-11-29T10:20:26.866616Z\n"
+    }
+  ],
+  "mock_completion_requests": 0,
+  "mock_completion_wait_result": false,
+  "pid": 80555,
+  "process_exit": 0,
+  "runtime_result": "completed-probe",
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 75046,
+      "captured_at": "2026-11-29T10:20:53.652975Z",
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "230c52bc832b0c5f4888062410df090fcf4cf1ce960eb09b1d0350c11289e397",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 75046,
+      "captured_at": "2026-11-29T10:20:55.890022Z",
+      "file": "screenshots/01-composer-ready.png",
+      "sha256": "230c52bc832b0c5f4888062410df090fcf4cf1ce960eb09b1d0350c11289e397",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:20:57.519394Z",
+      "file": "screenshots/02-prompt-pasted.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:20:59.558539Z",
+      "file": "screenshots/10-reasoning-early.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:01.534445Z",
+      "file": "screenshots/11-reasoning-mid.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:02.999791Z",
+      "file": "screenshots/12-reasoning-late-or-transition.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:03.239962Z",
+      "file": "screenshots/20-running-rapid-a.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:03.785945Z",
+      "file": "screenshots/21-running-rapid-b.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:04.334809Z",
+      "file": "screenshots/22-running-rapid-c.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:06.793543Z",
+      "file": "screenshots/23-content-streaming.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    },
+    {
+      "bytes": 76180,
+      "captured_at": "2026-11-29T10:21:15.139648Z",
+      "file": "screenshots/30-settled-or-late.png",
+      "sha256": "e1ffa771ea80a1ad4c9fea5f0de9013e90a5c7f0c07d04912d29113d52c97de5",
+      "window_id": "1480"
+    }
+  ],
+  "session_summary": {
+    "contains_probe_prompt": false,
+    "copied_raw": true,
+    "event_count": 1,
+    "event_counts": {
+      "session": 1
+    },
+    "raw_bytes": 205,
+    "raw_contains_reasoning": false,
+    "source_in_temporary_profile": "/tmp/dsh52-thinking-rows-residual/project/desktop-backend/sessions/--private-tmp-dsh52-thinking-rows-residual-workspace--/session-5a1edbd2-bb46-485a-8a0a-6621708ec0b0/session.v4.jsonl.zstd",
+    "user_texts": []
+  }
+}

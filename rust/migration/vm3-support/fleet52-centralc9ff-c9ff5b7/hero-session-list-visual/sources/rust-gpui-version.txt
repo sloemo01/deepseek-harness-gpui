@@ -1,0 +1,6 @@
+Cargo.lock exact candidate gpui package entry:
+  8048	name = "gpui"
+  8049	version = "0.2.2"
+  8050	source = "registry+https://github.com/rust-lang/crates.io-index"
+  8051	checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+  8052	dependencies = [

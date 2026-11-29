@@ -1,0 +1,108 @@
+--- oracle git head/status
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- apps/desktop/README.md:120-130
+   120	The shared Desktop/SDK runtime builder omits directories named `tests` beneath NumPy and pandas before copying or signing the payload, and removes their rows from each distribution’s `RECORD`. It retains `numpy.testing`, `pandas.testing`, `pandas._testing`, native extensions and licenses. Complete upstream suites are unavailable; native checks verify the retained testing APIs, absence of test directories and existence of recorded files.
+   121	
+   122	| Decision | Why | Direct consequence |
+   123	|---|---|---|
+   124	| Release identity | The shell API, Web client, backend, and plugin graph are qualified as one combination; independent versions would create untested combinations and ambiguous update availability. | Electron and `@deepseek-ai/dsh` always have the same exact version. A dsh upgrade is a Desktop release, even when the shell code is unchanged. |
+   125	| Runtime | The application must run without a system Node.js or pnpm installation. | dsh runs under Electron with `ELECTRON_RUN_AS_NODE=1` and `--expose-internals` and every package operation uses the bundled pnpm. Package-manager configuration and the Host environment follow the user's settings. Package scripts use a `node` shell launcher that forwards to Electron. |
+   126	| Package sources | Core installation at startup adds work even when offline. | `app.asar/dsh` carries a complete production dependency tree; the profile installs only external plugins. |
+   127	| State ownership | Sharing executable dependency graphs would let CLI and Desktop change each other's dsh, Cordis, plugin, or native-module versions, while two desktop processes could race on the same profile. | Electron acquires its process-lifetime single-instance lock before any profile access and exclusively owns `$DSH_HOME/profiles/desktop` plus its package-manager state. CLI and Desktop share supported product data under `$DSH_HOME`, but never executable packages, plugin activation, lockfiles, or `node_modules`. |
+   128	| Transport | Web and Desktop share request admission and Peer-based authorization. | Electron loads packaged Web assets; its private Desktop Provider authenticates native Host requests, and the Host supplies startup injections for that Peer. |
+   129	| Plugin changes | Desktop and Web need the same installation and activation behavior. | The main application uses the shared Web Plugin Manager and bundled pnpm. |
+   130	| Updates | Independent shell and dsh updates would recreate version splits, while unchanged shell blocks should not require a complete transfer. | The Electron shell, matching dsh runtime and pnpm form one signed update unit. Platform update artifacts may reuse unchanged blocks, but runtime version selection never splits from the Desktop release. |
+--- apps/cli/README.md:40-52
+    40	
+    41	The tree composes over an empty root:
+    42	- each bundle's patch in `dsh.profile.bundles` order
+    43	- then the profile's `cordis.patch.yml`, then the home-level `$DSH_HOME/cordis.patch.yml`
+    44	- then `--patch` overlays
+    45	
+    46	Bundles named in `dsh.profile.bundles` resolve from the dsh installation first (`@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, `@deepseek-ai/dsh-headless`, `@deepseek-ai/dsh-sdk-app`, `@deepseek-ai/dsh-sdk-minimal`, `@deepseek-ai/dsh-acp-app`), then from the profile's own `node_modules`, where pnpm installs out-of-tree plugins.
+    47	
+    48	Use `--dump-default-config` and `--dump-config` to inspect the composed tree without booting it. `--dump-config-schema` imports the composed tree's declared plugin schemas and prints JSON Schema for entries and patches instead of configuration values; read the [schema-dump safety and scope](reference/README.md#config-schema-dump) before inspecting untrusted plugins.
+    49	
+    50	The [CLI behavior reference](reference/README.md) owns exact layer precedence, flags, shutdown behavior, deployment defaults, and source execution. The [startup and reload failure table](../../packages/boot/app-boot/README.md#startup-and-reload-failures) compares optional and required plugin failures with configuration HMR.
+    51	
+    52	## Optional overlays
+--- packages/boot/plugin-manager/src/official-install-target.ts:40-58
+    40	  if (matches.length !== 1 || selected === undefined) {
+    41	    throw new Error(`Official bundle ${name}: expected one workspace package in ${root}, found ${matches.length}; restore the checkout and run pnpm install`)
+    42	  }
+    43	  const { file, manifest } = selected
+    44	  const directory = realpathSync(dirname(file))
+    45	  if (manifest.version !== version || manifest.private === true || manifest.dsh?.bundle === undefined) {
+    46	    throw new Error(`Official bundle ${name}: ${file} must declare a public bundle at DSH version ${version}`)
+    47	  }
+    48	  const main = typeof manifest.main === 'string' ? resolve(directory, manifest.main) : undefined
+    49	  if (main === undefined || !existsSync(main) || !statSync(main).isFile()) {
+    50	    throw new Error(`Official bundle ${name}: built runtime is missing in ${directory}; run pnpm install and pnpm run build in ${root}`)
+    51	  }
+    52	  for (const patch of bundlePatchPaths(directory, manifest.dsh.bundle)) {
+    53	    if (!existsSync(patch) || !statSync(patch).isFile()) {
+    54	      throw new Error(`Official bundle ${name}: bundle patch ${patch} is missing; restore the checkout`)
+    55	    }
+    56	  }
+    57	  return { spec: `link:${directory}`, version }
+    58	}
+--- vendor/loader/src/config/tree.ts:226-263
+   226	  import(name: string, getOuterStack?: () => string[]) {
+   227	    if (name.startsWith('cordis:')) {
+   228	      return this.ctx.loader.builtins[name.slice(7)]
+   229	    }
+   230	    // On Windows, a drive-letter path is converted with `pathToFileURL`.
+   231	    if (process.platform === 'win32' && driveLetter.test(name)) {
+   232	      name = url.pathToFileURL(name).href
+   233	    }
+   234	    // to tell `name` apart from a module it imports
+   235	    let parent: string | undefined
+   236	    // the helper resolves `name` only
+   237	    let unresolved: unknown
+   238	    return composeError(async (info) => {
+   239	      // ModuleJob.run
+   240	      // onImport.tracePromise.__proto__
+   241	      // internal.import
+   242	      info.offset += 3
+   243	      if (this.ctx.loader.internal) {
+   244	        parent = this.ctx.baseUrl!
+   245	        return await this.ctx.loader.internal.import(name, parent, {})
+   246	      } else if (name.startsWith('.')) {
+   247	        parent = import.meta.url
+   248	        return await import(/* @vite-ignore */new URL(name, this.ctx.baseUrl).href)
+   249	      } else {
+   250	        const resolve = await createResolve(this.ctx.baseUrl)
+   251	        let url = name
+   252	        if (resolve) {
+   253	          try {
+   254	            url = resolve(name)
+   255	          } catch (error) {
+   256	            unresolved = error
+   257	            throw error
+   258	          }
+   259	        }
+   260	        parent = import.meta.url
+   261	        return await import(/* @vite-ignore */ url)
+   262	      }
+   263	    }, getOuterStack).catch((error: unknown) => {
+--- vendor/loader/src/config/entry.ts:258-290
+   258	      if (this.loader.getTasks().length) return
+   259	      this.ctx.reflect.notify(['loader'])
+   260	    })
+   261	  }
+   262	
+   263	  private async _init() {
+   264	    let moduleNamespace: unknown
+   265	    try {
+   266	      moduleNamespace = await this.parent.tree.import(this.options.name, this.getOuterStack)
+   267	    } catch (error) {
+   268	      this._reportImport(error)
+   269	      return
+   270	    }
+   271	    const plugin = this.loader.unwrapExports(moduleNamespace)
+   272	    await this._patchContext([])
+   273	    this.loader.showLog(this, 'apply')
+   274	    this.fiber = this.ctx.registry.plugin(plugin, this.options.config, this.getOuterStack)
+   275	    this.moduleNamespace = moduleNamespace
+   276	  }
+   277	}

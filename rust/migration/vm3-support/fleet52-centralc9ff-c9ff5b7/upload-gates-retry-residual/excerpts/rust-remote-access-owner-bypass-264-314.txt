@@ -1,0 +1,23 @@
+-- 264-275
+264:             .map(|entry| entry.policy.clone())
+265:     }
+266: 
+267:     /// Decide one gateway request. Owner and `remoteAccess/follow` are always allowed.
+268:     pub fn decide(&self, request: RemoteAccessRequest<'_>) -> RemoteAccessDecision {
+269:         if request.principal.kind == "owner" || request.action == FOLLOW_ACTION {
+270:             return RemoteAccessDecision::allow();
+271:         }
+272:         let Some(policy) = self.policy(&request.principal.kind) else {
+273:             return RemoteAccessDecision::deny("no-allow");
+274:         };
+275:         let bindings = match policy.bindings(request.principal) {
+-- 306-314
+306:         let Some(principal) = principal else {
+307:             return true;
+308:         };
+309:         if principal.kind == "owner" {
+310:             return true;
+311:         }
+312:         self.decide(RemoteAccessRequest {
+313:             principal,
+314:             action,

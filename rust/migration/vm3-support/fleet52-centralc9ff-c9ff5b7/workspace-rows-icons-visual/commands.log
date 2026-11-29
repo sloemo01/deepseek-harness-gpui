@@ -1,0 +1,11 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet52-centralc9ff-c9ff5b7/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet52-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet52-runtime/dsh /Users/devin/dsh-fleet52-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show c9ff5b7565c004d124b2c523119c712b01256938:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+diff -u fleet45.../rust-u165c-view.rs rust-u165c-view.rs > u165c-diff-from-fleet45.txt
+diff -u fleet45.../rust-generated-icons.rs rust-generated-icons.rs > icons-diff-from-fleet45.txt
+git -C /Users/devin/repos/deepseek-harness show HEAD:<oracle row/icon files> > oracle/...
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json
+./run-runtime.sh   # mkdir-lock serialized seed + GUI capture attempt; see logs/runtime-orchestrator.log and logs/runtime-capture.log
