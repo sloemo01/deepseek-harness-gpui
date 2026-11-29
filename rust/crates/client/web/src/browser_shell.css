@@ -9673,6 +9673,50 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   justify-content: flex-start;
 }
 
+.tm-changesCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 60px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-card-fill);
+  color: var(--dsw-alias-label-primary);
+}
+.tm-changesIcon {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 40px;
+  height: 40px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-card-tile-fill);
+}
+.tm-changesText {
+  display: grid;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.tm-changesTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.tm-changesCounts {
+  display: flex;
+  gap: 6px;
+  font: 10px/16px var(--ds-font-family-code);
+}
+.tm-changesCounts > :first-child { color: var(--dsw-alias-state-success-primary); }
+.tm-changesCounts > :last-child { color: var(--dsw-alias-state-error-primary); }
+
 /* Oracle TerminalBlock-style bash detail. */
 .tb-block {
   position: relative;
