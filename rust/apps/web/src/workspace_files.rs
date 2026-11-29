@@ -346,39 +346,25 @@ pub async fn workspace_files_search(scope: Value, request: Value) -> Result<Valu
     }))
 }
 
-/// Static inventory of the modules this native browser backend composes,
-/// projected through the oracle's `pluginInventory/list` snapshot shape. The
-/// Rust web backend is a static composition without a Cordis Loader; each row
-/// names one real composed subsystem as active, and `managementAvailable`
-/// stays absent because no persistent plugin manager exists in this host.
-pub fn plugin_inventory_snapshot() -> Value {
-    const COMPOSED: &[&str] = &[
-        "@deepseek-ai/dsh-api-workspace-controller",
-        "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-api-settings-controller",
-        "@deepseek-ai/dsh-api-terminal-controller",
-        "@deepseek-ai/dsh-api-workspace-files",
-        "@deepseek-ai/dsh-credentials",
-        "@deepseek-ai/dsh-session-persistence-jsonl",
-        "@deepseek-ai/dsh-session-projection",
-        "@deepseek-ai/dsh-session-title",
-        "@deepseek-ai/dsh-interaction-commands",
-        "@deepseek-ai/dsh-host-directory-picker",
-        "@deepseek-ai/dsh-llm",
-        "@deepseek-ai/dsh-tool-bash",
-        "@deepseek-ai/dsh-account",
-    ];
-    json!({
-        "entries": COMPOSED
-            .iter()
-            .map(|module| json!({
-                "entryId": module,
-                "moduleName": module,
-                "enabled": true,
-                "fiberPhase": "active",
-            }))
-            .collect::<Vec<_>>(),
-    })
+/// Resolve the wire scope arguments of `workspaceFiles/list` and
+/// `workspaceFiles/search`. The oracle contract carries the Session identity
+/// as `workspaceFileScopeId` resolved through the typert lookup; the inline
+/// object remains accepted for the legacy client shape, with the oracle form
+/// taking precedence when both arrive.
+pub async fn resolve_wire_scope(
+    backend: &crate::backend::BrowserBackend,
+    scope_id: Option<&Value>,
+    inline: Option<&Value>,
+) -> Result<Value, RemoteFailure> {
+    if let Some(id) = scope_id.and_then(|value| value.as_str()) {
+        return backend.workspace_file_scope(id).await;
+    }
+    match inline {
+        Some(value) if value.is_object() => Ok(value.clone()),
+        _ => Err(bad_request(
+            "workspaceFiles requires workspaceFileScopeId or workspaceFileScope",
+        )),
+    }
 }
 
 #[cfg(test)]

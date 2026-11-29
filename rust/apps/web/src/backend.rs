@@ -1977,6 +1977,9 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+    state_root: PathBuf,
+    remote_connection: crate::remote_connection::RemoteConnectionState,
+    plugin_management: Option<crate::plugin_management::PluginManagement>,
     host_event_bus: SyncMutex<Option<Arc<WebHostEventBus>>>,
     _builtin_tool_registrations: Vec<ToolRegistration>,
     _legacy_runtime: Option<LegacyToolingRuntime>,
@@ -2266,6 +2269,16 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
+            state_root: state_root.to_path_buf(),
+            remote_connection: crate::remote_connection::RemoteConnectionState::default(),
+            plugin_management: match crate::plugin_management::compose_plugin_management(state_root)
+            {
+                Ok(management) => Some(management),
+                Err(error) => {
+                    tracing::warn!("plugin management composition failed: {error}");
+                    None
+                }
+            },
             host_event_bus: SyncMutex::new(None),
             _builtin_tool_registrations: vec![bash_registration],
             _legacy_runtime: legacy_runtime,
@@ -2463,6 +2476,31 @@ impl BrowserBackend {
         // handles are live for the rest of this host process, and the next boot
         // rediscovers their flushed headers through persistence.
         self.catalog.add_live(workspace_header(header));
+    }
+
+    pub fn remote_connection_state(&self) -> crate::remote_connection::RemoteConnectionState {
+        self.remote_connection.clone()
+    }
+
+    /// Resolve the oracle's `workspaceFileScope` typert lookup: the live or
+    /// stored Session's workspace root without activating its agent, falling
+    /// back to the host workspace root exactly as the oracle falls back to
+    /// its sandbox default when the header records no directory.
+    pub(crate) async fn workspace_file_scope(
+        &self,
+        session_id: &str,
+    ) -> Result<Value, RemoteFailure> {
+        match self.read_session(session_id).await {
+            Ok((header, _events)) => {
+                let root = header.cwd.clone().unwrap_or_else(|| self.cwd.clone());
+                Ok(json!({"sessionId": session_id, "workspaceRoot": root}))
+            }
+            Err(_) => Err(failure_with_details(
+                "workspace-file/not-found",
+                format!("no live or stored session \"{session_id}\""),
+                json!({ "path": session_id }),
+            )),
+        }
     }
 
     async fn read_session(
@@ -4310,16 +4348,27 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    // Oracle wire contract: `workspaceFileScopeId` carries the Session
+    // identity resolved through the typert lookup. The legacy inline
+    // `workspaceFileScope` object remains accepted for the current client;
+    // both descriptors tolerate the other shape's absence.
     register_unary(
         &mut dispatcher,
         "workspaceFiles",
         "list",
-        vec!["workspaceFileScope", "path"],
+        vec!["workspaceFileScopeId", "workspaceFileScope", "path"],
         {
+            let backend = backend.clone();
             Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
                 Box::pin(async move {
-                    let scope = decode(&args, 0, "workspaceFiles/list workspaceFileScope")?;
-                    let path = decode(&args, 1, "workspaceFiles/list path")?;
+                    let scope = crate::workspace_files::resolve_wire_scope(
+                        &backend,
+                        args.first(),
+                        args.get(1),
+                    )
+                    .await?;
+                    let path = decode(&args, 2, "workspaceFiles/list path")?;
                     crate::workspace_files::workspace_files_list(scope, path).await
                 })
             })
@@ -4329,22 +4378,109 @@ pub fn compose_dispatcher_with_backend_and_llm(
         &mut dispatcher,
         "workspaceFiles",
         "search",
-        vec!["workspaceFileScope", "request"],
+        vec!["workspaceFileScopeId", "workspaceFileScope", "request"],
         {
+            let backend = backend.clone();
             Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
                 Box::pin(async move {
-                    let scope = decode(&args, 0, "workspaceFiles/search workspaceFileScope")?;
-                    let request = decode(&args, 1, "workspaceFiles/search request")?;
+                    let scope = crate::workspace_files::resolve_wire_scope(
+                        &backend,
+                        args.first(),
+                        args.get(1),
+                    )
+                    .await?;
+                    let request = decode(&args, 2, "workspaceFiles/search request")?;
                     crate::workspace_files::workspace_files_search(scope, request).await
                 })
             })
         },
     );
     register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
+        let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
-            Box::pin(async move { Ok(crate::workspace_files::plugin_inventory_snapshot()) })
+            let backend = backend.clone();
+            Box::pin(async move {
+                Ok(match &backend.plugin_management {
+                    Some(management) => management.inventory_snapshot(),
+                    None => crate::plugin_management::plugin_inventory_snapshot(
+                        &backend.state_root.join("profile"),
+                    ),
+                })
+            })
         })
     });
+    register_unary(&mut dispatcher, "remoteConnection", "status", vec!["id"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                crate::remote_connection::remote_connection_status(
+                    &backend.remote_connection,
+                    args.first().cloned().unwrap_or(Value::Null),
+                )
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "remoteConnection", "loginUrl", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                crate::remote_connection::remote_connection_login_url(&backend.remote_connection)
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "remoteConnection",
+        "pairingRequests",
+        vec![],
+        {
+            Arc::new(move |_args, _invocation| {
+                Box::pin(
+                    async move { crate::remote_connection::remote_connection_pairing_requests() },
+                )
+            })
+        },
+    );
+    for (method, parameters) in crate::plugin_management::PLUGIN_MANAGER_PARAMETERS {
+        let backend = backend.clone();
+        let wire_parameters = parameters
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        register_unary(
+            &mut dispatcher,
+            "pluginManager",
+            method,
+            wire_parameters.iter().map(String::as_str).collect(),
+            {
+                let method = method.to_owned();
+                let parameters = wire_parameters.clone();
+                Arc::new(move |args, _invocation| {
+                    let backend = backend.clone();
+                    let method = method.clone();
+                    let parameters = parameters.clone();
+                    Box::pin(async move {
+                        let Some(management) = backend.plugin_management.as_ref() else {
+                            return Err(failure(
+                                "plugin-manager/operation-error",
+                                "this deployment composes no persistent plugin manager",
+                            ));
+                        };
+                        let mut object = serde_json::Map::new();
+                        for (index, name) in parameters.iter().enumerate() {
+                            if let Some(value) = args.get(index).filter(|value| !value.is_null()) {
+                                object.insert(name.clone(), value.clone());
+                            }
+                        }
+                        management.invoke(&method, Value::Object(object)).await
+                    })
+                })
+            },
+        );
+    }
     register_stream(&mut dispatcher, "workspace", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {

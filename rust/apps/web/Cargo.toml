@@ -36,6 +36,8 @@ dsh-subprocess-subprocess-local = { path = "../../crates/subprocess/subprocess-l
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-host-plugin-inventory = { path = "../../crates/host/plugin-inventory" }
+dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
+dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
