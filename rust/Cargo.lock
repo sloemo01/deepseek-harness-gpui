@@ -3138,6 +3138,7 @@ dependencies = [
  "dsh-core-session",
  "dsh-llm-token-meter",
  "dsh-prelude",
+ "dsh-session-session-stats",
  "dsh-ui-prelude",
  "serde",
  "tokio",

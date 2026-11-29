@@ -24,10 +24,14 @@ use dsh_client_ui_conversation::units::u117c::{
 };
 use dsh_client_ui_conversation::units::u119c::{InputBarSlot, InputBarSlotRenderer};
 use dsh_llm_token_meter::units::u090b::{
-    ContextBreakdownProjectionDefinition, ContextPressureProjectionDefinition, TokenMeterEvent,
+    ContextBreakdownProjectionDefinition, ContextBreakdownState,
+    ContextPressureProjectionDefinition, ContextPressureState, TokenMeterEvent,
 };
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
+use dsh_session_session_stats::units::u028c::{
+    SessionStatsProjectionDefinition, SessionStatsState,
+};
 use dsh_ui_prelude::gpui::{AnyElement, App, IntoElement, ParentElement, Styled, Window, div, px};
 use dsh_ui_prelude::{FluentBuilder, Locale};
 
@@ -75,14 +79,19 @@ impl TokenUsageAccumulator {
     /// Fold one committed session event. Events without a usage sample leave
     /// the accumulator bit-for-bit unchanged.
     pub fn apply_event(&mut self, kind: &str, data: &Value) {
+        self.apply_meter_event(&TokenMeterEvent::new(kind, 0, data.clone()));
+    }
+
+    /// Fold one lossless committed envelope. Token usage reads only kind and
+    /// data, but accepting the complete envelope keeps this owner aligned with
+    /// the pressure and breakdown folds at shared catch-up call sites.
+    pub fn apply_meter_event(&mut self, event: &TokenMeterEvent) {
         let state = dsh_llm_token_meter::units::u090b::TokenUsageState {
             totals: self.totals,
             last: self.last,
         };
-        let next = dsh_llm_token_meter::units::u090b::TokenUsageProjectionDefinition::apply(
-            &state,
-            &TokenMeterEvent::new(kind, 0, data.clone()),
-        );
+        let next =
+            dsh_llm_token_meter::units::u090b::TokenUsageProjectionDefinition::apply(&state, event);
         self.totals = next.totals;
         self.last = next.last;
     }
@@ -99,6 +108,178 @@ impl TokenUsageAccumulator {
     /// Public wire view (`tokenUsage`) of the accumulated totals.
     pub fn wire_view(&self) -> TokenUsageBuckets {
         self.totals
+    }
+}
+
+/// Fixed-memory incremental owner of the oracle `sessionStats` fold. This is
+/// the whole-log source of the activity pill's turn/step counts and decode
+/// throughput (`decodeTokens / decodeMs`), independent of transcript paging.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SessionStatsAccumulator {
+    state: SessionStatsState,
+}
+
+impl SessionStatsAccumulator {
+    /// Fold one committed event using its committed wall-clock timestamp.
+    /// Passing sequence-as-time here corrupts LLM, TTFT, decode, and tool
+    /// durations; shell catch-up must preserve `time`.
+    pub fn apply_event(&mut self, kind: &str, time: i64, data: &Value) {
+        self.state = SessionStatsProjectionDefinition::apply(&self.state, kind, time, data);
+    }
+
+    /// Fold one lossless committed envelope.
+    pub fn apply_meter_event(&mut self, event: &TokenMeterEvent) {
+        self.apply_event(&event.kind, event.time, &event.data);
+    }
+
+    /// Public wire view (`sessionStats`) of the accumulated totals.
+    pub fn wire_view(&self) -> SessionStatsWireProjection {
+        SessionStatsProjectionDefinition::view(&self.state)
+    }
+}
+
+/// Complete fixed-memory accounting owner for the bottom strip. It folds the
+/// same committed stream through the four oracle projections whose wire views
+/// the strip reads:
+///
+/// - `sessionStats`: step boundaries, first-token timestamps, output-token
+///   decode throughput, and matched tool wall time;
+/// - `tokenUsage`: provider-reported uncached input, cache read/write, and
+///   output. The provider input bucket is the full request input, so system
+///   prompts, tool schemas the provider bills as input, injected context, and
+///   conversation history are included exactly once in the oracle's disjoint
+///   buckets — never re-estimated or dropped because they are absent from the
+///   visible user prompt;
+/// - `contextPressure`: the latest prompt-side provider sample plus the
+///   signed surface movement that produces `projectedTokens`, paired with the
+///   latest route `contextWindow`;
+/// - `contextBreakdown`: the heuristic system/tools/message rows shown by the
+///   occupancy popup.
+///
+/// The owner stores only projection states. Applying one event is atomic for
+/// the composite: a surface shadow-price contract error leaves every member
+/// unchanged, matching the oracle's fail-loud producer-violation behavior
+/// rather than publishing a half-advanced frame.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SessionStatusAccounting {
+    token_usage: TokenUsageAccumulator,
+    session_stats: SessionStatsState,
+    context_pressure: ContextPressureState,
+    context_breakdown: ContextBreakdownState,
+}
+
+impl SessionStatusAccounting {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Fold one lossless committed event envelope. `surfaceOp` must survive
+    /// for user/system/developer/assistant/tool surface events: without it
+    /// the oracle pressure and breakdown folds correctly treat the event as
+    /// non-surface, and the context gauge loses exactly the system-prompt and
+    /// context-injection tokens this owner exists to preserve.
+    pub fn apply_meter_event(&mut self, event: &TokenMeterEvent) -> Result<(), String> {
+        let next_pressure =
+            ContextPressureProjectionDefinition::apply(&self.context_pressure, event)?;
+        let next_breakdown =
+            ContextBreakdownProjectionDefinition::apply(&self.context_breakdown, event)?;
+        let next_stats = SessionStatsProjectionDefinition::apply(
+            &self.session_stats,
+            &event.kind,
+            event.time,
+            &event.data,
+        );
+        let mut next_usage = self.token_usage;
+        next_usage.apply_meter_event(event);
+
+        self.context_pressure = next_pressure;
+        self.context_breakdown = next_breakdown;
+        self.session_stats = next_stats;
+        self.token_usage = next_usage;
+        Ok(())
+    }
+
+    /// Fold one committed event from wire-shaped parts. Values not carried by
+    /// a transport generation may be `None`; surface events must still carry
+    /// their `surfaceOp` marker whenever the source log has one.
+    pub fn apply_committed_event(
+        &mut self,
+        kind: &str,
+        seq: u64,
+        time: i64,
+        data: &Value,
+        surface_op: Option<Value>,
+        source_event_seqs: Option<Value>,
+        ignorable: Option<bool>,
+    ) -> Result<(), String> {
+        let mut event = TokenMeterEvent::new(kind, seq, data.clone());
+        event.time = time;
+        event.surface_op = surface_op;
+        event.source_event_seqs = source_event_seqs;
+        event.ignorable = ignorable;
+        self.apply_meter_event(&event)
+    }
+
+    /// Fold an ordered committed tail, stopping at the first loud token-meter
+    /// contract failure. Long-running shells should instead call
+    /// [`Self::apply_meter_event`] as each event commits so memory remains O(1)
+    /// in transcript length.
+    pub fn apply_meter_events<'a>(
+        &mut self,
+        events: impl IntoIterator<Item = &'a TokenMeterEvent>,
+    ) -> Result<(), String> {
+        for event in events {
+            self.apply_meter_event(event)?;
+        }
+        Ok(())
+    }
+
+    /// Public typed wire views in the exact shape consumed by this facade.
+    pub fn wire_views(&self) -> SessionStatusBarProjections {
+        SessionStatusBarProjections {
+            session_stats: Some(SessionStatsProjectionDefinition::view(&self.session_stats)),
+            token_usage: Some(self.token_usage.wire_view()),
+            context_pressure: Some(ContextPressureProjectionDefinition::view(
+                &self.context_pressure,
+            )),
+            context_breakdown: Some(ContextBreakdownProjectionDefinition::view(
+                &self.context_breakdown,
+            )),
+        }
+    }
+
+    /// Public projection-frame form of [`Self::wire_views`], using the
+    /// canonical oracle keys. This is suitable for shells that catch up from
+    /// committed events when the central projection service has no native
+    /// frame for the session yet.
+    pub fn wire_frame(&self) -> BTreeMap<String, Value> {
+        let views = self.wire_views();
+        let mut frame = BTreeMap::new();
+        if let Some(stats) = views.session_stats {
+            frame.insert(
+                SESSION_STATS_KEY.to_owned(),
+                dsh_prelude::serde_json::to_value(stats).unwrap_or(Value::Null),
+            );
+        }
+        if let Some(usage) = views.token_usage {
+            frame.insert(
+                TOKEN_USAGE_KEY.to_owned(),
+                dsh_prelude::serde_json::to_value(usage).unwrap_or(Value::Null),
+            );
+        }
+        if let Some(pressure) = views.context_pressure {
+            frame.insert(
+                CONTEXT_PRESSURE_KEY.to_owned(),
+                dsh_prelude::serde_json::to_value(pressure).unwrap_or(Value::Null),
+            );
+        }
+        if let Some(breakdown) = views.context_breakdown {
+            frame.insert(
+                CONTEXT_BREAKDOWN_KEY.to_owned(),
+                dsh_prelude::serde_json::to_value(breakdown).unwrap_or(Value::Null),
+            );
+        }
+        frame
     }
 }
 
@@ -507,6 +688,31 @@ mod tests {
         }
     }
 
+    fn committed(
+        kind: &str,
+        seq: u64,
+        time: i64,
+        data: Value,
+        surface_op: Option<Value>,
+    ) -> TokenMeterEvent {
+        let mut event = TokenMeterEvent::new(kind, seq, data);
+        event.time = time;
+        event.surface_op = surface_op;
+        event
+    }
+
+    fn append(kind: &str, seq: u64, time: i64, data: Value) -> TokenMeterEvent {
+        committed(kind, seq, time, data, Some(json!("append")))
+    }
+
+    fn text_message(role: &str, text: &str) -> Value {
+        json!({
+            "role": role,
+            "content": [{ "type": "text", "text": text }],
+            "source": { "kind": role, "provider": "mock", "model": "mock" },
+        })
+    }
+
     fn sample_bar() -> SessionStatusBar {
         let mut bar = SessionStatusBar::new();
         bar.update(
@@ -592,6 +798,221 @@ mod tests {
             bar.usage_model(Locale::En).expect("usage pill").segments[0],
             "10.3K tok"
         );
+    }
+
+    #[test]
+    fn composite_accounting_counts_hidden_request_input_and_projects_every_strip_reading() {
+        let events = vec![
+            append(
+                "system/message",
+                0,
+                1_000,
+                json!({ "message": text_message("system", "system prompt") }),
+            ),
+            append(
+                "user/message",
+                1,
+                1_100,
+                text_message("user", "visible prompt plus injected workspace context"),
+            ),
+            committed(
+                "request/header",
+                2,
+                1_150,
+                json!({
+                    "header": {
+                        "tools": [{ "name": "bash", "description": "run a command" }],
+                    }
+                }),
+                None,
+            ),
+            committed(
+                "request/context",
+                3,
+                1_160,
+                json!({ "contextWindow": 128_000 }),
+                None,
+            ),
+            committed(
+                "step/start",
+                4,
+                1_200,
+                json!({ "turn": 1, "step": 1 }),
+                None,
+            ),
+            append(
+                "assistant/message",
+                5,
+                2_200,
+                json!({
+                    "turn": 1,
+                    "step": 1,
+                    "message": text_message("assistant", "answer"),
+                    "usage": {
+                        "inputTokens": 10_000,
+                        "outputTokens": 300,
+                        "cacheReadTokens": 0,
+                        "cacheWriteTokens": 0,
+                    },
+                    "stream": [
+                        { "type": "chunk", "time": 1_400, "chunk": { "type": "text-delta", "index": 0, "text": "answer" } },
+                        { "type": "chunk", "time": 2_190, "chunk": { "type": "usage", "usage": {
+                            "inputTokens": 10_000,
+                            "outputTokens": 300,
+                            "cacheReadTokens": 0,
+                            "cacheWriteTokens": 0,
+                        } } },
+                    ],
+                }),
+            ),
+            committed("step/end", 6, 2_250, json!({ "turn": 1, "step": 1 }), None),
+        ];
+        let mut accounting = SessionStatusAccounting::new();
+        accounting
+            .apply_meter_events(&events)
+            .expect("valid events");
+
+        let views = accounting.wire_views();
+        let usage = views.token_usage.expect("tokenUsage");
+        assert_eq!(usage.uncached_input_tokens, 10_000);
+        assert_eq!(usage.output_tokens, 300);
+        assert_eq!(usage.total_tokens(), 10_300);
+
+        let pressure = views.context_pressure.expect("contextPressure");
+        assert_eq!(pressure.pressure_tokens, Some(10_000));
+        assert_eq!(pressure.context_window, Some(128_000));
+        assert!(
+            pressure.projected_tokens.expect("projected surface") >= 10_000,
+            "the assistant answer joins the surface after the provider sample"
+        );
+        let breakdown = views.context_breakdown.expect("contextBreakdown");
+        assert!(breakdown.system_tokens > 0, "system prompt row is priced");
+        assert!(breakdown.tools_tokens > 0, "tool schema row is priced");
+        assert!(
+            breakdown.message_tokens > 0,
+            "visible and injected conversation context is priced"
+        );
+
+        let mut bar = SessionStatusBar::new();
+        bar.update(views, WindowStats::default(), Locale::En);
+        let readings = bar.view(Locale::En).readings();
+        assert_eq!(readings[0], "1 turns 1 steps · 375 tok/s");
+        assert_eq!(readings[1], "10.3K tok · Cache hit 0%");
+        assert_eq!(readings[2], "8%");
+
+        assert_eq!(
+            SessionStatusBarProjections::from_frame(&accounting.wire_frame()),
+            views,
+            "wire-frame serialization must round-trip every scalar projection"
+        );
+    }
+
+    #[test]
+    fn composite_accounting_shadow_price_error_is_loud_and_atomic() {
+        let mut accounting = SessionStatusAccounting::new();
+        accounting
+            .apply_committed_event(
+                "compaction/summary",
+                0,
+                1_000,
+                &json!({
+                    "shadowedRange": { "start": 10, "end": 11 },
+                    "shadowedTokenCount": 1,
+                    "shadowedSeqs": [],
+                }),
+                None,
+                None,
+                None,
+            )
+            .expect("metering event arms a claim");
+        let before = accounting.clone();
+        let error = accounting
+            .apply_committed_event(
+                "user/message",
+                1,
+                1_100,
+                &text_message("user", "replacement"),
+                Some(json!({ "op": "replace", "startSeq": 12, "endSeq": 13 })),
+                None,
+                None,
+            )
+            .expect_err("mismatched shadow-price range must fail loud");
+        assert!(error.contains("armed claim covers 10-11"));
+        assert_eq!(
+            accounting, before,
+            "one bad surface event must not half-advance the composite"
+        );
+    }
+
+    #[test]
+    fn oracle_cache_hit_precision_table_is_exact() {
+        for (cache_read, uncached, expected) in [
+            (986, 14, "Cache hit 99%"),
+            (991, 9, "Cache hit 99%"),
+            (9_949, 51, "Cache hit 99%"),
+            (995, 5, "Cache hit 99.5%"),
+            (9_994, 6, "Cache hit 99.9%"),
+            (9_995, 5, "Cache hit 99.95%"),
+            (19_991, 9, "Cache hit 99.96%"),
+            (19_997, 3, "Cache hit 99.99%"),
+            (19_999, 1, "Cache hit 99.995%"),
+            (39_999, 1, "Cache hit 99.998%"),
+            (10_000, 0, "Cache hit 100%"),
+        ] {
+            let usage = TokenUsageWireProjection {
+                uncached_input_tokens: uncached,
+                output_tokens: 0,
+                cache_read_tokens: cache_read,
+                cache_write_tokens: 0,
+            };
+            let model = usage_pill_model_for_test(&usage);
+            assert_eq!(model.segments[1], expected, "{cache_read}/{uncached}");
+        }
+    }
+
+    fn usage_pill_model_for_test(usage: &TokenUsageWireProjection) -> StatPillModel {
+        let mut bar = SessionStatusBar::new();
+        bar.update(
+            SessionStatusBarProjections {
+                token_usage: Some(*usage),
+                ..SessionStatusBarProjections::default()
+            },
+            WindowStats::default(),
+            Locale::En,
+        );
+        bar.usage_model(Locale::En).expect("usage pill")
+    }
+
+    #[test]
+    fn context_gauge_prefers_projected_tokens_rounds_like_js_and_clamps() {
+        let mut bar = SessionStatusBar::new();
+        bar.update(
+            SessionStatusBarProjections {
+                context_pressure: Some(ContextPressureProjection {
+                    pressure_tokens: Some(1_279),
+                    projected_tokens: Some(639),
+                    context_window: Some(1_280),
+                }),
+                ..SessionStatusBarProjections::default()
+            },
+            WindowStats::default(),
+            Locale::En,
+        );
+        assert_eq!(bar.view(Locale::En).readings(), ["50%"]);
+
+        bar.update(
+            SessionStatusBarProjections {
+                context_pressure: Some(ContextPressureProjection {
+                    pressure_tokens: Some(1_279),
+                    projected_tokens: Some(2_000),
+                    context_window: Some(1_280),
+                }),
+                ..SessionStatusBarProjections::default()
+            },
+            WindowStats::default(),
+            Locale::En,
+        );
+        assert_eq!(bar.view(Locale::En).readings(), ["100%"]);
     }
 
     #[test]
