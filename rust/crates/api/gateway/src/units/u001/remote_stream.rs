@@ -2,15 +2,22 @@
 //!
 //! This module ports the retry and acceptance semantics of
 //! `client/remote-stream.ts` to native Rust. The physical opener is supplied by
-//! the carrier; this supervisor owns generation cancellation, restart revision,
-//! carrier-loss retry pacing, and terminal failure conversion.
+//! the carrier; this state machine owns generation cancellation, restart
+//! revision, carrier-loss retry pacing, and terminal failure conversion.
+//!
+//! Memory ownership deliberately matches the oracle's async-generator shape:
+//! there is no supervisor task and no intermediate item queue. A physical
+//! source is polled only when the logical consumer polls, so a slow consumer
+//! applies backpressure instead of retaining unbounded prefetched frames. At
+//! most the item currently being yielded and the source's own internal state
+//! are live; dropping the stream drops both through normal RAII.
 
 use crate::units::u001::error::RemoteFailure;
 use crate::units::u001::types::CancelToken;
 use async_trait::async_trait;
-use futures::channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use futures::Stream;
+use futures::future::BoxFuture;
 use futures::stream::BoxStream;
-use futures::{SinkExt, Stream, StreamExt};
 use std::fmt;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -107,11 +114,6 @@ pub struct RemoteStreamOptions<T> {
     pub carrier_failed: Option<Arc<dyn Fn(RemoteFailure) + Send + Sync>>,
 }
 
-enum SupervisorMessage<T> {
-    Item(RemoteStreamItem<T>),
-    Failed(RemoteFailure),
-}
-
 /// Clonable control surface for a running logical stream. The receiver remains
 /// single-consumer while lifecycle operations stay available to owners.
 #[derive(Clone)]
@@ -158,12 +160,43 @@ impl RemoteStreamControl {
     }
 }
 
+struct ReadingGeneration<T> {
+    source: BoxStream<'static, Result<T, RemoteFailure>>,
+    generation: u64,
+    signal: CancelToken,
+    accepted: Arc<AtomicBool>,
+    acceptance_observed: bool,
+    revision: u64,
+}
+
+struct RetryGeneration {
+    wait: BoxFuture<'static, Result<(), RemoteFailure>>,
+    signal: CancelToken,
+    revision: u64,
+}
+
+enum Phase<T> {
+    Idle,
+    Reading(ReadingGeneration<T>),
+    Retrying(RetryGeneration),
+}
+
+enum FailureTransition {
+    Terminal(RemoteFailure),
+    Retry(RetryGeneration),
+}
+
 /// Reconnecting single-consumer logical stream.
 pub struct RemoteStream<T> {
     lifetime: CancelToken,
     control: Arc<SharedControl>,
-    receiver: UnboundedReceiver<SupervisorMessage<T>>,
-    task: Option<tokio::task::JoinHandle<()>>,
+    connection: Arc<dyn ConnectionGenerationFacade>,
+    options: RemoteStreamOptions<T>,
+    phase: Phase<T>,
+    attempt: u32,
+    generation: u64,
+    observed_revision: u64,
+    finished: bool,
 }
 
 impl<T> fmt::Debug for RemoteStream<T> {
@@ -176,8 +209,8 @@ impl<T> RemoteStream<T>
 where
     T: Send + 'static,
 {
-    /// Construct and start the supervisor. The stream remains single-consumer;
-    /// cloning is intentionally impossible, matching the TypeScript `taken` rule.
+    /// Construct the logical stream. No physical generation opens until the
+    /// consumer polls, matching the oracle's lazy async iterator exactly.
     pub fn new(
         connection: Arc<dyn ConnectionGenerationFacade>,
         options: RemoteStreamOptions<T>,
@@ -187,19 +220,17 @@ where
             revision: AtomicU64::new(0),
             generation_cancel: Mutex::new(None),
         });
-        let (sender, receiver) = mpsc::unbounded();
-        let task = tokio::spawn(supervise(
-            lifetime.clone(),
-            Arc::clone(&control),
-            connection,
-            options,
-            sender,
-        ));
+        let observed_revision = control.revision.load(Ordering::SeqCst);
         Self {
             lifetime,
             control,
-            receiver,
-            task: Some(task),
+            connection,
+            options,
+            phase: Phase::Idle,
+            attempt: 0,
+            generation: 0,
+            observed_revision,
+            finished: false,
         }
     }
 
@@ -221,12 +252,11 @@ where
         self.control().restart()
     }
 
-    /// Permanently stop this stream and wait for its supervisor to quiesce.
-    pub async fn dispose(mut self) {
+    /// Permanently stop this stream. There is no background supervisor to
+    /// await; cancellation plus dropping the owned source is the quiescence
+    /// boundary, so slow-consumer backpressure cannot outlive this handle.
+    pub async fn dispose(self) {
         self.cancel_now();
-        if let Some(task) = self.task.take() {
-            let _ = task.await;
-        }
     }
 
     fn cancel_now(&self) {
@@ -236,6 +266,79 @@ where
                 token.cancel("remote stream disposed");
             }
         }
+    }
+
+    fn start_generation(&mut self) {
+        let current = self.control.revision.load(Ordering::SeqCst);
+        if self.observed_revision != current {
+            self.observed_revision = current;
+            self.attempt = 0;
+        }
+        let revision = current;
+        let signal = CancelToken::new();
+        if let Ok(mut slot) = self.control.generation_cancel.lock() {
+            *slot = Some(signal.clone());
+        }
+        self.generation += 1;
+        let source = (self.options.open)(signal.clone());
+        self.phase = Phase::Reading(ReadingGeneration {
+            source,
+            generation: self.generation,
+            signal,
+            accepted: Arc::new(AtomicBool::new(false)),
+            acceptance_observed: false,
+            revision,
+        });
+    }
+
+    fn clear_generation_slot(&self) {
+        if let Ok(mut slot) = self.control.generation_cancel.lock() {
+            *slot = None;
+        }
+    }
+
+    fn end_generation(&mut self, signal: &CancelToken) {
+        signal.cancel("generation ended");
+        self.clear_generation_slot();
+    }
+
+    fn finish(&mut self) {
+        self.finished = true;
+        self.phase = Phase::Idle;
+        self.lifetime.cancel("remote stream consumer closed");
+        if let Ok(slot) = self.control.generation_cancel.lock() {
+            if let Some(token) = slot.as_ref() {
+                token.cancel("remote stream consumer closed");
+            }
+        }
+        self.clear_generation_slot();
+    }
+
+    fn failure_transition(
+        &mut self,
+        error: RemoteFailure,
+        signal: CancelToken,
+        revision: u64,
+    ) -> FailureTransition {
+        if !is_remote_stream_carrier_failure(&error) {
+            return FailureTransition::Terminal(error);
+        }
+        if let Some(observer) = &self.options.carrier_failed {
+            observer(error.clone());
+        }
+        self.attempt += 1;
+        let attempt = self.attempt;
+        let connection = Arc::clone(&self.connection);
+        let wait_signal = signal.clone();
+        let wait =
+            Box::pin(
+                async move { wait_for_retry(&*connection, error, attempt, wait_signal).await },
+            );
+        FailureTransition::Retry(RetryGeneration {
+            wait,
+            signal,
+            revision,
+        })
     }
 }
 
@@ -250,137 +353,145 @@ impl<T> Drop for RemoteStream<T> {
     }
 }
 
-impl<T> Stream for RemoteStream<T> {
-    type Item = Result<RemoteStreamItem<T>, RemoteFailure>;
-
-    fn poll_next(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        match Pin::new(&mut self.receiver).poll_next(context) {
-            Poll::Ready(Some(SupervisorMessage::Item(item))) => Poll::Ready(Some(Ok(item))),
-            Poll::Ready(Some(SupervisorMessage::Failed(error))) => Poll::Ready(Some(Err(error))),
-            Poll::Ready(None) => Poll::Ready(None),
-            Poll::Pending => Poll::Pending,
-        }
-    }
-}
-
-enum GenerationOutcome {
-    Reopen,
-    Terminal(RemoteFailure),
-    Superseded,
-}
-
-async fn supervise<T>(
-    lifetime: CancelToken,
-    control: Arc<SharedControl>,
-    connection: Arc<dyn ConnectionGenerationFacade>,
-    options: RemoteStreamOptions<T>,
-    mut sender: UnboundedSender<SupervisorMessage<T>>,
-) where
+impl<T> Stream for RemoteStream<T>
+where
     T: Send + 'static,
 {
-    let mut attempt = 0_u32;
-    let mut generation = 0_u64;
-    let mut observed_revision = control.revision.load(Ordering::SeqCst);
-    'outer: while !lifetime.is_cancelled() {
-        let current = control.revision.load(Ordering::SeqCst);
-        if observed_revision != current {
-            observed_revision = current;
-            attempt = 0;
-        }
-        let revision = current;
-        let generation_cancel = CancelToken::new();
-        if let Ok(mut slot) = control.generation_cancel.lock() {
-            *slot = Some(generation_cancel.clone());
-        }
-        generation += 1;
-        let generation_id = generation;
-        let accepted = Arc::new(AtomicBool::new(false));
-        let mut source = (options.open)(generation_cancel.clone());
+    type Item = Result<RemoteStreamItem<T>, RemoteFailure>;
 
-        let outcome = 'generation: loop {
-            let next = tokio::select! {
-                _ = lifetime.wait() => {
-                    break 'generation GenerationOutcome::Superseded;
-                }
-                _ = generation_cancel.wait() => {
-                    break 'generation GenerationOutcome::Superseded;
-                }
-                item = source.next() => item,
-            };
-            let superseded =
-                lifetime.is_cancelled() || revision != control.revision.load(Ordering::SeqCst);
-            match next {
-                Some(Ok(value)) => {
-                    if superseded {
-                        break 'generation GenerationOutcome::Superseded;
-                    }
-                    let item = RemoteStreamItem {
-                        generation: generation_id,
-                        value,
-                        signal: generation_cancel.clone(),
-                        accepted: Arc::clone(&accepted),
-                        control: Arc::clone(&control),
-                        revision,
-                    };
-                    if sender.send(SupervisorMessage::Item(item)).await.is_err() {
-                        lifetime.cancel("consumer closed");
-                        break 'generation GenerationOutcome::Superseded;
-                    }
-                    if accepted.load(Ordering::SeqCst) {
-                        attempt = 0;
-                    }
-                }
-                Some(Err(error)) => {
-                    if superseded {
-                        break 'generation GenerationOutcome::Superseded;
-                    }
-                    if !is_remote_stream_carrier_failure(&error) {
-                        break 'generation GenerationOutcome::Terminal(error);
-                    }
-                    if let Some(observer) = &options.carrier_failed {
-                        observer(error.clone());
-                    }
-                    attempt += 1;
-                    match wait_for_retry(&*connection, error, attempt, generation_cancel.clone())
-                        .await
-                    {
-                        Ok(()) => break 'generation GenerationOutcome::Reopen,
-                        Err(error) => break 'generation GenerationOutcome::Terminal(error),
-                    }
-                }
-                None => {
-                    if superseded {
-                        break 'generation GenerationOutcome::Superseded;
-                    }
-                    let error = (options.ended)(accepted.load(Ordering::SeqCst));
-                    if !is_remote_stream_carrier_failure(&error) {
-                        break 'generation GenerationOutcome::Terminal(error);
-                    }
-                    if let Some(observer) = &options.carrier_failed {
-                        observer(error.clone());
-                    }
-                    attempt += 1;
-                    match wait_for_retry(&*connection, error, attempt, generation_cancel.clone())
-                        .await
-                    {
-                        Ok(()) => break 'generation GenerationOutcome::Reopen,
-                        Err(error) => break 'generation GenerationOutcome::Terminal(error),
-                    }
-                }
+    fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        if this.finished {
+            return Poll::Ready(None);
+        }
+        loop {
+            if this.lifetime.is_cancelled() {
+                this.finish();
+                return Poll::Ready(None);
             }
-        };
-
-        generation_cancel.cancel("generation ended");
-        match outcome {
-            GenerationOutcome::Reopen | GenerationOutcome::Superseded => continue,
-            GenerationOutcome::Terminal(error) => {
-                let _ = sender.send(SupervisorMessage::Failed(error)).await;
-                break 'outer;
+            if matches!(this.phase, Phase::Idle) {
+                this.start_generation();
+            }
+            let phase = std::mem::replace(&mut this.phase, Phase::Idle);
+            match phase {
+                Phase::Idle => unreachable!("remote stream generation just started"),
+                Phase::Reading(mut reading) => {
+                    if reading.accepted.load(Ordering::SeqCst) && !reading.acceptance_observed {
+                        reading.acceptance_observed = true;
+                        this.attempt = 0;
+                    }
+                    match reading.source.as_mut().poll_next(context) {
+                        Poll::Pending => {
+                            this.phase = Phase::Reading(reading);
+                            return Poll::Pending;
+                        }
+                        Poll::Ready(Some(Ok(value))) => {
+                            if this.lifetime.is_cancelled() {
+                                reading.signal.cancel("remote stream disposed");
+                                this.finish();
+                                return Poll::Ready(None);
+                            }
+                            if reading.revision != this.control.revision.load(Ordering::SeqCst) {
+                                reading.signal.cancel("generation superseded");
+                                this.start_generation();
+                                continue;
+                            }
+                            let item = RemoteStreamItem {
+                                generation: reading.generation,
+                                value,
+                                signal: reading.signal.clone(),
+                                accepted: Arc::clone(&reading.accepted),
+                                control: Arc::clone(&this.control),
+                                revision: reading.revision,
+                            };
+                            this.phase = Phase::Reading(reading);
+                            return Poll::Ready(Some(Ok(item)));
+                        }
+                        Poll::Ready(Some(Err(error))) => {
+                            if this.lifetime.is_cancelled() {
+                                reading.signal.cancel("remote stream disposed");
+                                this.finish();
+                                return Poll::Ready(None);
+                            }
+                            if reading.revision != this.control.revision.load(Ordering::SeqCst) {
+                                reading.signal.cancel("generation superseded");
+                                this.start_generation();
+                                continue;
+                            }
+                            let signal = reading.signal.clone();
+                            let revision = reading.revision;
+                            match this.failure_transition(error, signal.clone(), revision) {
+                                FailureTransition::Terminal(error) => {
+                                    this.end_generation(&signal);
+                                    this.finish();
+                                    return Poll::Ready(Some(Err(error)));
+                                }
+                                FailureTransition::Retry(retry) => {
+                                    this.phase = Phase::Retrying(retry);
+                                    continue;
+                                }
+                            }
+                        }
+                        Poll::Ready(None) => {
+                            if this.lifetime.is_cancelled() {
+                                reading.signal.cancel("remote stream disposed");
+                                this.finish();
+                                return Poll::Ready(None);
+                            }
+                            if reading.revision != this.control.revision.load(Ordering::SeqCst) {
+                                reading.signal.cancel("generation superseded");
+                                this.start_generation();
+                                continue;
+                            }
+                            let accepted = reading.accepted.load(Ordering::SeqCst);
+                            let error = (this.options.ended)(accepted);
+                            let signal = reading.signal.clone();
+                            let revision = reading.revision;
+                            match this.failure_transition(error, signal.clone(), revision) {
+                                FailureTransition::Terminal(error) => {
+                                    this.end_generation(&signal);
+                                    this.finish();
+                                    return Poll::Ready(Some(Err(error)));
+                                }
+                                FailureTransition::Retry(retry) => {
+                                    this.phase = Phase::Retrying(retry);
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+                Phase::Retrying(mut retry) => match retry.wait.as_mut().poll(context) {
+                    Poll::Pending => {
+                        this.phase = Phase::Retrying(retry);
+                        return Poll::Pending;
+                    }
+                    Poll::Ready(result) => {
+                        if this.lifetime.is_cancelled() {
+                            retry.signal.cancel("remote stream disposed");
+                            this.finish();
+                            return Poll::Ready(None);
+                        }
+                        if retry.revision != this.control.revision.load(Ordering::SeqCst) {
+                            retry.signal.cancel("generation superseded");
+                            this.start_generation();
+                            continue;
+                        }
+                        match result {
+                            Ok(()) => {
+                                this.end_generation(&retry.signal);
+                                this.start_generation();
+                            }
+                            Err(error) => {
+                                this.end_generation(&retry.signal);
+                                this.finish();
+                                return Poll::Ready(Some(Err(error)));
+                            }
+                        }
+                    }
+                },
             }
         }
-    }
-    if let Ok(mut slot) = control.generation_cancel.lock() {
-        *slot = None;
     }
 }
 
@@ -406,4 +517,92 @@ pub async fn wait_for_retry(
         return Err(error);
     }
     connection.wait_connected(signal).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::{StreamExt, stream};
+    use std::sync::atomic::AtomicUsize;
+    use std::time::Duration;
+
+    struct Connected;
+
+    #[async_trait]
+    impl ConnectionGenerationFacade for Connected {
+        fn connected(&self) -> bool {
+            true
+        }
+
+        async fn wait_connected(&self, _signal: CancelToken) -> Result<(), RemoteFailure> {
+            Ok(())
+        }
+    }
+
+    fn counting_stream(produced: Arc<AtomicUsize>) -> RemoteStream<usize> {
+        RemoteStream::new(
+            Arc::new(Connected),
+            RemoteStreamOptions {
+                name: "test/stream".to_owned(),
+                open: Arc::new(move |_| {
+                    let produced = Arc::clone(&produced);
+                    stream::iter(0..100)
+                        .map(move |value| {
+                            produced.fetch_add(1, Ordering::SeqCst);
+                            Ok(value)
+                        })
+                        .boxed()
+                }),
+                ended: Arc::new(|_| RemoteFailure::new("gateway/internal", "unexpected end")),
+                carrier_failed: None,
+            },
+        )
+    }
+
+    #[tokio::test]
+    async fn physical_source_is_polled_only_when_consumer_pulls() {
+        let produced = Arc::new(AtomicUsize::new(0));
+        let mut stream = counting_stream(Arc::clone(&produced));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(
+            produced.load(Ordering::SeqCst),
+            0,
+            "construction must not prefetch physical items"
+        );
+
+        let first = stream.next().await.expect("first item").expect("first ok");
+        assert_eq!(first.value, 0);
+        assert_eq!(produced.load(Ordering::SeqCst), 1);
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert_eq!(
+            produced.load(Ordering::SeqCst),
+            1,
+            "a paused consumer must backpressure the physical source"
+        );
+
+        let second = stream
+            .next()
+            .await
+            .expect("second item")
+            .expect("second ok");
+        assert_eq!(second.value, 1);
+        assert_eq!(produced.load(Ordering::SeqCst), 2);
+        stream.dispose().await;
+    }
+
+    #[tokio::test]
+    async fn restart_replaces_the_physical_generation_on_the_next_pull() {
+        let produced = Arc::new(AtomicUsize::new(0));
+        let mut stream = counting_stream(produced);
+        let first = stream.next().await.expect("first item").expect("first ok");
+        assert_eq!(first.generation, 1);
+        stream.restart();
+        let replacement = stream
+            .next()
+            .await
+            .expect("replacement item")
+            .expect("replacement ok");
+        assert_eq!(replacement.generation, 2);
+        stream.dispose().await;
+    }
 }
