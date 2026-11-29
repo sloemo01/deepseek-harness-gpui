@@ -650,10 +650,56 @@ pub fn validate_config(config: &WebServerConfig) -> Result<(), WebServerError> {
 
 type AuthorizeHook =
     Arc<dyn Fn(&WebAuthRequest, WebAuthPolicy) -> Option<WebAdmission> + Send + Sync>;
-/// A pre-dispatch request listener. Returning a response completes the
-/// exchange; returning `None` delegates to the next listener and then routes.
+/// Fallible response produced by one request-waterfall listener or continuation.
+pub type WebRequestHookFuture = BoxedWebFuture<Result<WebResponse, anyhow::Error>>;
+type WebRequestFallback =
+    Arc<dyn Fn(Arc<WebResourceRequest>) -> BoxedWebFuture<WebResponse> + Send + Sync>;
+
+/// A pre-dispatch request listener in the oracle's `webserver/request`
+/// waterfall. Calling the consumed continuation delegates to the next listener
+/// or the route dispatch; dropping it vetoes downstream dispatch. The response
+/// value returned by the continuation can be inspected or rewritten before the
+/// listener returns, which is the response-value form of the oracle's mutable
+/// `ServerResponse` postprocessing. Rust's move semantics make the oracle's
+/// `next() called multiple times` misuse unrepresentable.
 pub type WebRequestHook =
-    Arc<dyn Fn(WebResourceRequest) -> BoxedWebFuture<Option<WebResponse>> + Send + Sync>;
+    Arc<dyn Fn(Arc<WebResourceRequest>, WebRequestNext) -> WebRequestHookFuture + Send + Sync>;
+
+/// One-shot continuation for the request waterfall. Ownership is moved on
+/// every dispatch step, so a chain retains one snapshot of the listener table
+/// and no intermediate listener list is copied again. The request itself is
+/// reference counted: middleware composition must not duplicate a large body
+/// once per listener, and the single innermost clone is the route resource's
+/// owned-input boundary.
+pub struct WebRequestNext {
+    hooks: Vec<WebRequestHook>,
+    index: usize,
+    request: Arc<WebResourceRequest>,
+    fallback: WebRequestFallback,
+}
+
+impl WebRequestNext {
+    /// Invoke the next listener, or route dispatch after the last listener.
+    pub fn run(self) -> WebRequestHookFuture {
+        let Self {
+            hooks,
+            index,
+            request,
+            fallback,
+        } = self;
+        if let Some(hook) = hooks.get(index).cloned() {
+            let next = Self {
+                hooks,
+                index: index + 1,
+                request: request.clone(),
+                fallback,
+            };
+            hook(request, next)
+        } else {
+            Box::pin(async move { Ok(fallback(request).await) })
+        }
+    }
+}
 type IndexInjectionHook = Arc<dyn Fn(&mut Vec<IndexInjection>, &WebPeer) + Send + Sync>;
 
 /// One externally openable application entry URL.
@@ -1110,12 +1156,19 @@ impl WebServer {
         request: &WebAuthRequest,
         auth: &WebAuthenticationRule,
     ) -> WebAdmission {
+        Self::authorize_with_tables(&self.tables, request, auth)
+    }
+
+    fn authorize_with_tables(
+        tables: &Arc<Mutex<Tables>>,
+        request: &WebAuthRequest,
+        auth: &WebAuthenticationRule,
+    ) -> WebAdmission {
         let policy = Self::auth_policy(auth, request);
         if policy == WebAuthPolicy::Deny {
             return WebAdmission::deny(403);
         }
-        let hooks = self
-            .tables
+        let hooks = tables
             .lock()
             .expect("webserver route mutex poisoned")
             .authorize_hooks
@@ -1137,8 +1190,11 @@ impl WebServer {
         admission
     }
 
-    fn responder_for(&self, pathname: &str) -> Option<WebResourceRoute> {
-        let tables = self.tables.lock().expect("webserver route mutex poisoned");
+    fn responder_for_tables(
+        tables: &Arc<Mutex<Tables>>,
+        pathname: &str,
+    ) -> Option<WebResourceRoute> {
+        let tables = tables.lock().expect("webserver route mutex poisoned");
         if let Some(route) = tables.exact.get(pathname) {
             return Some(route.clone());
         }
@@ -1151,6 +1207,10 @@ impl WebServer {
             }
         }
         best.cloned().or_else(|| tables.fallback.clone())
+    }
+
+    fn responder_for(&self, pathname: &str) -> Option<WebResourceRoute> {
+        Self::responder_for_tables(&self.tables, pathname)
     }
 
     /// Whether an exact or prefix registration explicitly names this path.
@@ -1221,19 +1281,44 @@ impl WebServer {
     /// owner. Oracle: the request listener in
     /// `packages/host/webserver/src/index.ts`.
     pub async fn serve_http(&self, request: WebResourceRequest) -> WebResponse {
-        let request_hooks = self
+        let request_hooks: Vec<WebRequestHook> = self
             .tables
             .lock()
             .expect("webserver route mutex poisoned")
             .request_hooks
-            .clone();
-        for (_, hook) in request_hooks {
-            if let Some(response) = hook(request.clone()).await {
-                return response;
+            .iter()
+            .map(|(_, hook)| hook.clone())
+            .collect();
+        let tables = self.tables.clone();
+        let fallback: WebRequestFallback = Arc::new(move |request| {
+            let tables = tables.clone();
+            Box::pin(Self::dispatch_route_with_tables(tables, (*request).clone()))
+        });
+        let next = WebRequestNext {
+            hooks: request_hooks,
+            index: 0,
+            request: Arc::new(request),
+            fallback,
+        };
+        match next.run().await {
+            Ok(response) => response,
+            Err(error) => {
+                dsh_prelude::tracing::warn!(%error, "webserver request waterfall failed");
+                WebResponse::empty(400)
             }
         }
+    }
+
+    /// Route dispatch after the request waterfall delegates past its last
+    /// listener: exact then longest-prefix match, the fallback seat, admission
+    /// through the authorization hooks, and method enforcement for resource
+    /// routes.
+    async fn dispatch_route_with_tables(
+        tables: Arc<Mutex<Tables>>,
+        request: WebResourceRequest,
+    ) -> WebResponse {
         let pathname = url_pathname(&request.url);
-        let Some(responder) = self.responder_for(&pathname) else {
+        let Some(responder) = Self::responder_for_tables(&tables, &pathname) else {
             return WebResponse::empty(404);
         };
         let auth_request = WebAuthRequest {
@@ -1244,7 +1329,7 @@ impl WebServer {
             signal: request.signal.clone(),
             socket_destroyed: false,
         };
-        match self.authorize(&auth_request, &responder.auth) {
+        match Self::authorize_with_tables(&tables, &auth_request, &responder.auth) {
             WebAdmission::Deny { status } => {
                 let body = match status {
                     401 => "unauthorized",
@@ -1255,8 +1340,7 @@ impl WebServer {
                     .header("cache-control", "no-store")
             }
             WebAdmission::Allow { peer } => {
-                let handler_style = self
-                    .tables
+                let handler_style = tables
                     .lock()
                     .expect("webserver route mutex poisoned")
                     .handler_routes
