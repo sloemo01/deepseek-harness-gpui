@@ -229,9 +229,10 @@ pub(crate) async fn remote_connection_call_raw(
     let Some(backend) = bridge.backend.clone() else {
         return Err(HostRpcError::transport("desktop backend is unavailable"));
     };
+    let http = bridge.http.clone();
     let task = bridge
         .runtime
-        .spawn(async move { crate::host_rpc_named_typed(&backend, method, args).await });
+        .spawn(async move { crate::host_rpc_named_typed(&http, &backend, method, args).await });
     task.await
         .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
 }
@@ -544,9 +545,10 @@ async fn models_rpc<T: DeserializeOwned>(
     let Some(backend) = bridge.backend.clone() else {
         return Err(anyhow!("desktop backend is unavailable"));
     };
+    let http = bridge.http.clone();
     let task = bridge
         .runtime
-        .spawn(async move { crate::host_rpc_named_typed(&backend, method, args).await });
+        .spawn(async move { crate::host_rpc_named_typed(&http, &backend, method, args).await });
     let value = task
         .await
         .map_err(|error| anyhow!("Host task failed: {error}"))?;
@@ -590,8 +592,9 @@ impl ModelsReadHost for NativeModelsHost {
         let Some(backend) = self.bridge.backend.clone() else {
             return Err(anyhow!("desktop backend is unavailable"));
         };
+        let http = self.bridge.http.clone();
         let task = self.bridge.runtime.spawn(async move {
-            crate::host_rpc_named_typed(&backend, "settings/describe", json!({})).await
+            crate::host_rpc_named_typed(&http, &backend, "settings/describe", json!({})).await
         });
         let result = task
             .await

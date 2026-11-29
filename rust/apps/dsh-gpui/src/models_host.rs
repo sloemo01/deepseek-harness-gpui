@@ -124,10 +124,11 @@ impl NativeModelsHost {
                 "desktop backend is unavailable"
             ));
         };
+        let http = self.bridge.http.clone();
         let task = self
             .bridge
             .runtime
-            .spawn(async move { host_rpc_typed(&backend, method, args).await });
+            .spawn(async move { host_rpc_typed(&http, &backend, method, args).await });
         let value = task
             .await
             .map_err(|error| dsh_prelude::anyhow::anyhow!("Host task failed: {error}"))?;
