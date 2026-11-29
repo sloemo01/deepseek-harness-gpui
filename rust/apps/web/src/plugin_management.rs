@@ -1,77 +1,29 @@
-//! Persistent plugin management seam for the static browser host composition.
+//! Persistent plugin management seam for the browser host composition.
 //!
 //! The oracle's web deployment boots a Cordis Loader profile and exposes the
-//! real `@deepseek-ai/dsh-plugin-manager` Remote namespace plus a
-//! `pluginInventory/list` snapshot carrying `managementAvailable: true`. This
-//! host composes its modules statically, but the management seam is real and
-//! persistent: a profile directory under the state root owns the manifest and
-//! the comment-preserving `cordis.patch.yml`, and enablement mutations write
-//! through the same `PluginManager` the desktop host uses.
+//! real `@deepseek-ai/dsh-plugin-manager` Remote namespace over the same
+//! inventory that `pluginInventory/list` projects. This host composes its
+//! runtime modules statically, but its management seam is persistent rather
+//! than a parallel row table: the state-root installation carries the same
+//! bundle patch files the inventory projection composes, and mutations edit
+//! the same profile patch layer that the read surface rereads.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use dsh_api_gateway::units::u001::error::RemoteFailure;
 use dsh_boot_plugin_manager::units::u094b::manager::{
     OfficialCatalogFacade, PluginManager, PluginManagerConfig, PluginManagerRemoteNamespace,
     RustOfficialCatalog,
 };
-use dsh_boot_plugin_manager::units::u094c::types::{PluginFiberPhase, PluginInfo};
-use dsh_host_plugin_inventory::units::u008c::{
-    AgentPresetPluginGroup, AgentPresetPluginRow, PluginInventorySnapshot, PresetPluginEnablement,
-    project_plugin_inventory,
-};
+use dsh_boot_plugin_manager::units::u094c::types::PluginInfo;
 use serde_json::{Value, json};
 
-/// Modules the static browser host composition composes, in composition
-/// order, as `(entryId, moduleName)` pairs. Entry ids are oracle-style slugs:
-/// never `@`-prefixed, because the profile patch layer is YAML where a bare
-/// `@` cannot open a plain scalar, and the oracle's own entry ids are slugs
-/// rather than package names. Each row is one addressable patch entry of the
-/// seeded composition, so oracle enablement mutations target them exactly.
-pub const COMPOSED_MODULES: &[(&str, &str)] = &[
-    (
-        "api-workspace-controller",
-        "@deepseek-ai/dsh-api-workspace-controller",
-    ),
-    (
-        "api-session-controller",
-        "@deepseek-ai/dsh-api-session-controller",
-    ),
-    (
-        "api-settings-controller",
-        "@deepseek-ai/dsh-api-settings-controller",
-    ),
-    (
-        "api-terminal-controller",
-        "@deepseek-ai/dsh-api-terminal-controller",
-    ),
-    (
-        "api-workspace-files",
-        "@deepseek-ai/dsh-api-workspace-files",
-    ),
-    ("credentials", "@deepseek-ai/dsh-credentials"),
-    (
-        "session-persistence-jsonl",
-        "@deepseek-ai/dsh-session-persistence-jsonl",
-    ),
-    ("session-projection", "@deepseek-ai/dsh-session-projection"),
-    ("session-title", "@deepseek-ai/dsh-session-title"),
-    (
-        "interaction-commands",
-        "@deepseek-ai/dsh-interaction-commands",
-    ),
-    (
-        "host-directory-picker",
-        "@deepseek-ai/dsh-host-directory-picker",
-    ),
-    ("llm", "@deepseek-ai/dsh-llm"),
-    ("tool-bash", "@deepseek-ai/dsh-tool-bash"),
-    ("account", "@deepseek-ai/dsh-account"),
-];
+use crate::plugin_inventory::DirectoryPickerInventoryKind;
 
-/// Bundles the oracle's `web` profile selects, mirrored so the seeded
-/// persistent profile answers the same bundle names.
+const EMBEDDED_DATA: &str = include_str!("plugin_inventory_data.json");
+
+/// Bundles selected by the oracle `web` profile, in profile order.
 const PROFILE_BUNDLES: &[&str] = &[
     "@deepseek-ai/dsh-base",
     "@deepseek-ai/dsh-web-app",
@@ -102,70 +54,96 @@ pub const PLUGIN_MANAGER_PARAMETERS: &[(&str, &[&str])] = &[
     ("removeBundle", &["name"]),
 ];
 
+/// Persistent operations whose commit can change the composition inventory.
+const INVENTORY_MUTATIONS: &[&str] = &[
+    "setVersionExemption",
+    "setPluginEnabled",
+    "setBundleEnabled",
+    "installBundle",
+    "updateBundle",
+    "removeBundle",
+];
+
+fn embedded_data() -> &'static Value {
+    static DATA: OnceLock<Value> = OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(EMBEDDED_DATA).expect("embedded plugin inventory data is valid JSON")
+    })
+}
+
+fn embedded_at(path: &[&str]) -> Option<&'static Value> {
+    let mut value = embedded_data();
+    for key in path {
+        value = value.get(*key)?;
+    }
+    Some(value)
+}
+
+fn bundle_order() -> Vec<String> {
+    embedded_at(&["bundleOrder"])
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
+fn bundle_fact(name: &str) -> Option<&'static Value> {
+    embedded_at(&["bundleFacts", name])
+}
+
+fn bundle_patch_files(name: &str) -> Vec<(String, String)> {
+    embedded_at(&["bundlePatches", name])
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|file| {
+            Some((
+                file.get("path")?.as_str()?.to_owned(),
+                file.get("content")?.as_str()?.to_owned(),
+            ))
+        })
+        .collect()
+}
+
+fn installation_bundles() -> Vec<String> {
+    bundle_order()
+        .into_iter()
+        .filter(|name| {
+            bundle_fact(name)
+                .and_then(|fact| fact.get("availability"))
+                .and_then(Value::as_str)
+                == Some("installation")
+        })
+        .collect()
+}
+
+fn write_text_if_changed(path: &Path, content: &str) -> Result<(), String> {
+    if std::fs::read_to_string(path).ok().as_deref() == Some(content) {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(path, content).map_err(|error| error.to_string())
+}
+
 /// Real persistent plugin management composition: the manager, its transport
-/// namespace adapter, and the profile directory it owns.
+/// namespace adapter, and the profile directory it owns. The inventory kind is
+/// supplied at each mutation invocation because the backend-owned picker choice
+/// is composition state, not profile data.
 pub struct PluginManagement {
     pub namespace: Arc<PluginManagerRemoteNamespace>,
     manager: Arc<PluginManager>,
     profile_dir: PathBuf,
 }
 
-/// Read the patch layer's explicit enablement overrides: entry id mapped to
-/// its persisted enabled state. Rows without a literal `disabled` switch
-/// contribute nothing.
-fn patch_enablement(profile_dir: &Path) -> std::collections::BTreeMap<String, bool> {
-    let patch_path = profile_dir.join("cordis.patch.yml");
-    let rows = dsh_boot_app_boot::units::u093a::load_optional_patches("dsh", &patch_path)
-        .ok()
-        .flatten()
-        .unwrap_or_default();
-    let mut states = std::collections::BTreeMap::new();
-    for row in rows.iter().rev() {
-        let Some(id) = row.get("id").and_then(Value::as_str) else {
-            continue;
-        };
-        if states.contains_key(id) {
-            continue;
-        }
-        if let Some(disabled) = row.get("disabled").and_then(Value::as_bool) {
-            states.insert(id.to_owned(), !disabled);
-        }
-    }
-    states
-}
-
-/// Inventory rows of the static composition with patch-persisted enablement
-/// applied, in the oracle's `PluginInfo` shape.
-fn inventory_rows(profile_dir: &Path) -> Vec<PluginInfo> {
-    let enablement = patch_enablement(profile_dir);
-    COMPOSED_MODULES
-        .iter()
-        .map(|(id, module)| PluginInfo {
-            entry_id: (*id).to_owned(),
-            module_name: (*module).to_owned(),
-            meta: None,
-            enabled: enablement.get(*id).copied().unwrap_or(true),
-            fiber_phase: Some(PluginFiberPhase::Active),
-            diagnostic: None,
-            patch_id: None,
-            read_only_reason: None,
-        })
-        .collect()
-}
-
-/// Seed the persistent profile and installation on first launch, mirroring
-/// the oracle web deployment's structure: the profile manifest selects the
-/// oracle's three web bundles, the installation manifest ships them, and each
-/// bundle package carries a real patch file. `dsh-base`'s patch inserts one
-/// row per statically composed module, so the manager's composed-row
-/// addressing treats them exactly like loader-composed oracle rows while the
-/// profile's own patch layer stays reserved for enablement overrides.
-fn seed_profile(profile_dir: &Path, install_anchor: &Path) -> Result<(), String> {
+/// Seed the oracle web profile files without overwriting user-owned edits.
+/// The selected bundle list is the oracle web profile's; the patch and pnpm
+/// workspace files are the same templates `dsh` profile initialization writes.
+fn seed_profile_dir(profile_dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(profile_dir).map_err(|error| error.to_string())?;
-    let installation = install_anchor
-        .parent()
-        .ok_or_else(|| "installation anchor must name a file".to_owned())?;
-    std::fs::create_dir_all(installation).map_err(|error| error.to_string())?;
     let manifest_path = profile_dir.join("package.json");
     if !manifest_path.is_file() {
         let bundles = PROFILE_BUNDLES
@@ -173,75 +151,124 @@ fn seed_profile(profile_dir: &Path, install_anchor: &Path) -> Result<(), String>
             .map(|bundle| format!("{bundle:?}"))
             .collect::<Vec<_>>()
             .join(", ");
-        let manifest = format!(
-            "{{\n  \"name\": \"dsh-profile-web\",\n  \"private\": true,\n  \"dependencies\": {{}},\n  \"dsh\": {{\n    \"profile\": {{\n      \"bundles\": [{bundles}]\n    }}\n  }}\n}}\n"
-        );
-        std::fs::write(&manifest_path, manifest).map_err(|error| error.to_string())?;
-    }
-    if !install_anchor.is_file() {
-        let dependencies = PROFILE_BUNDLES
-            .iter()
-            .map(|bundle| format!("{bundle:?}: \"0.2.3-alpha.2\""))
-            .collect::<Vec<_>>()
-            .join(", ");
-        std::fs::write(
-            install_anchor,
-            format!("{{\n  \"name\": \"dsh-web-installation\",\n  \"private\": true,\n  \"dependencies\": {{{dependencies}}}\n}}\n"),
-        )
-        .map_err(|error| error.to_string())?;
-    }
-    for bundle in PROFILE_BUNDLES {
-        seed_bundle_package(installation, bundle)?;
+        write_text_if_changed(
+            &manifest_path,
+            &format!(
+                "{{\n  \"name\": \"dsh-profile-web\",\n  \"private\": true,\n  \"dependencies\": {{}},\n  \"dsh\": {{\n    \"profile\": {{\n      \"bundles\": [{bundles}]\n    }}\n  }}\n}}\n"
+            ),
+        )?;
     }
     let patch_path = profile_dir.join("cordis.patch.yml");
     if !patch_path.is_file() {
-        std::fs::write(
+        write_text_if_changed(
             &patch_path,
             "# Your patch layer for this dsh profile, applied after every bundle layer:\n\
              # a top-level YAML array of loader patch entries (id-targeted config\n\
              # overrides, disables, and insert lists; `!!js` expressions allowed).\n\
              []\n",
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
+    }
+    let workspace_path = profile_dir.join("pnpm-workspace.yaml");
+    if !workspace_path.is_file() {
+        write_text_if_changed(
+            &workspace_path,
+            "packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n",
+        )?;
     }
     Ok(())
 }
 
-/// Seed one shipped bundle package: a manifest exposing the `dsh.bundle`
-/// patch list and the patch file itself. The base bundle's patch inserts the
-/// statically composed module rows; the web bundles layer empty patches over
-/// it, mirroring the oracle layering without inventing rows.
+/// Seed one installation-owned bundle package from the same embedded patch
+/// bytes the inventory projection composes. These files model shipped,
+/// immutable installation assets, so a stale legacy-generated copy is replaced
+/// rather than preserved as user data.
 fn seed_bundle_package(installation: &Path, bundle: &str) -> Result<(), String> {
     let package_dir = installation.join("node_modules").join(bundle);
-    std::fs::create_dir_all(&package_dir).map_err(|error| error.to_string())?;
-    let manifest_path = package_dir.join("package.json");
-    if !manifest_path.is_file() {
-        std::fs::write(
-            &manifest_path,
-            format!(
-                "{{\n  \"name\": \"{bundle}\",\n  \"version\": \"0.2.3-alpha.2\",\n  \"private\": true,\n  \"dsh\": {{\n    \"bundle\": {{\n      \"patch\": [\"./cordis.patch.yml\"]\n    }}\n  }}\n}}\n"
-            ),
-        )
-        .map_err(|error| error.to_string())?;
+    let patches = bundle_patch_files(bundle);
+    if patches.is_empty() {
+        return Err(format!(
+            "embedded inventory names no patch files for {bundle}"
+        ));
     }
-    let patch_path = package_dir.join("cordis.patch.yml");
-    if !patch_path.is_file() {
-        let patch = if bundle == "@deepseek-ai/dsh-base" {
-            let mut patch = String::from(
-                "# The dsh-base bundle patch of this static host composition: one\n\
-                 # inserted row per module the host composes, in composition order.\n",
-            );
-            patch.push_str("- insert:\n");
-            for (id, module) in COMPOSED_MODULES {
-                patch.push_str(&format!("  - id: \"{id}\"\n    name: \"{module}\"\n"));
-            }
-            patch
-        } else {
-            format!("# The {bundle} patch layer of this static host composition.\n[]\n")
-        };
-        std::fs::write(&patch_path, patch).map_err(|error| error.to_string())?;
+    let fact = bundle_fact(bundle).cloned().unwrap_or(Value::Null);
+    let version = fact
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or("0.2.3-alpha.2");
+    let patch_values = patches
+        .iter()
+        .map(|(path, _)| format!("{path:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let patch = if patches.len() == 1 {
+        format!("{:?}", patches[0].0)
+    } else {
+        format!("[{patch_values}]")
+    };
+    let description = fact
+        .get("description")
+        .and_then(Value::as_str)
+        .map(|description| format!("\n  \"description\": {description:?},"))
+        .unwrap_or_default();
+    let listed_by_default = fact
+        .get("listedByDefault")
+        .and_then(Value::as_bool)
+        .map(|listed| format!("\n      \"listedByDefault\": {listed},"))
+        .unwrap_or_default();
+    let manifest = format!(
+        "{{\n  \"name\": \"{bundle}\",{description}\n  \"version\": \"{version}\",\n  \"private\": true,\n  \"dsh\": {{\n    \"bundle\": {{{listed_by_default}\n      \"patch\": {patch}\n    }}\n  }}\n}}\n"
+    );
+    write_text_if_changed(&package_dir.join("package.json"), &manifest)?;
+    for (file, content) in patches {
+        let relative = file.strip_prefix("./").unwrap_or(&file);
+        write_text_if_changed(&package_dir.join(relative), &content)?;
     }
     Ok(())
+}
+
+/// Seed the immutable installation package set. The oracle web installation
+/// ships every installation-availability bundle, while only the three web
+/// profile bundles are selected; keeping that distinction is what makes
+/// bundle enable/disable and removal eligibility operate on the same inventory
+/// the read surface exposes.
+fn seed_installation(install_anchor: &Path) -> Result<(), String> {
+    let installation = install_anchor
+        .parent()
+        .ok_or_else(|| "installation anchor must name a file".to_owned())?;
+    std::fs::create_dir_all(installation).map_err(|error| error.to_string())?;
+    let bundles = installation_bundles();
+    let dependencies = bundles
+        .iter()
+        .map(|bundle| format!("{bundle:?}: \"0.2.3-alpha.2\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    write_text_if_changed(
+        install_anchor,
+        &format!(
+            "{{\n  \"name\": \"dsh-web-installation\",\n  \"private\": true,\n  \"dependencies\": {{{dependencies}}}\n}}\n"
+        ),
+    )?;
+    for bundle in bundles {
+        seed_bundle_package(installation, &bundle)?;
+    }
+    Ok(())
+}
+
+/// Seed the persistent oracle web profile and installation.
+fn seed_profile(profile_dir: &Path, install_anchor: &Path) -> Result<(), String> {
+    seed_profile_dir(profile_dir)?;
+    seed_installation(install_anchor)
+}
+
+/// Deserialize the read surface's own `pluginManager/listPlugins` projection
+/// as the manager inventory input. This is the seam invariant: there is one
+/// inventory projection, not a mutation-side table that can drift from reads.
+fn inventory_rows(
+    profile_dir: &Path,
+    picker: DirectoryPickerInventoryKind,
+) -> Result<Vec<PluginInfo>, String> {
+    let rows = crate::plugin_inventory::list_plugins(profile_dir, picker)?;
+    serde_json::from_value(rows).map_err(|error| format!("plugin inventory shape: {error}"))
 }
 
 /// Compose the persistent plugin manager over the host state root.
@@ -255,7 +282,13 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
     config.optional_bundles = catalog.optional_bundles();
     config.protected_plugins = catalog.protected_plugins();
     let manager = Arc::new(PluginManager::new(config));
-    manager.set_inventory_snapshot(inventory_rows(&profile_dir));
+    // The dynamic picker entry ids are picker-independent in the inventory
+    // projection; Native is only the canonical initial module spelling. Every
+    // mutation invocation refreshes with the backend's actual picker kind.
+    manager.set_inventory_snapshot(inventory_rows(
+        &profile_dir,
+        DirectoryPickerInventoryKind::Native,
+    )?);
     let namespace = Arc::new(PluginManagerRemoteNamespace::new(manager.clone()));
     Ok(PluginManagement {
         namespace,
@@ -265,76 +298,74 @@ pub fn compose_plugin_management(state_root: &Path) -> Result<PluginManagement, 
 }
 
 impl PluginManagement {
-    /// Oracle `pluginInventory/list` snapshot of this composition.
-    pub fn inventory_snapshot(&self) -> Value {
-        plugin_inventory_snapshot(&self.profile_dir)
-    }
-
-    /// Refresh the manager's inventory snapshot after an enablement mutation
-    /// committed, so subsequent `listPlugins` reads project the persisted
-    /// switch even before a restart.
-    pub fn refresh_inventory(&self) {
+    /// Refresh the manager's inventory input after a persistent mutation.
+    /// Reads still recompute their own projection; this keeps mutation-time
+    /// addressability checks on the identical row set.
+    pub fn refresh_inventory(&self, picker: DirectoryPickerInventoryKind) -> Result<(), String> {
         self.manager
-            .set_inventory_snapshot(inventory_rows(&self.profile_dir));
+            .set_inventory_snapshot(inventory_rows(&self.profile_dir, picker)?);
+        Ok(())
     }
 
     /// Invoke one namespace method and project the outcome onto the gateway
-    /// failure shape. Enablement mutations refresh the inventory snapshot at
-    /// their commit point.
-    pub async fn invoke(&self, method: &str, args: Value) -> Result<Value, RemoteFailure> {
-        let result = self.namespace.invoke(method, args).await;
-        if result.is_ok() && matches!(method, "setPluginEnabled" | "setBundleEnabled") {
-            self.refresh_inventory();
+    /// failure shape. Committed inventory mutations refresh the manager input
+    /// at their commit point, after the profile write has succeeded.
+    pub async fn invoke(
+        &self,
+        picker: DirectoryPickerInventoryKind,
+        method: &str,
+        args: Value,
+    ) -> Result<Value, RemoteFailure> {
+        // `ChangeResult.enabled` echoes the requested enablement even when
+        // validation refuses the change before the manager can apply it.
+        let requested_enabled = match method {
+            "setPluginEnabled" | "setBundleEnabled" | "setVersionExemption" => {
+                args.get("enabled").cloned()
+            }
+            "installBundle" => Some(json!(
+                args.get("options")
+                    .and_then(|options| options.get("enabled"))
+                    .and_then(Value::as_bool)
+                    != Some(false)
+            )),
+            _ => None,
+        };
+        let mut result = self.namespace.invoke(method, args).await;
+        if let Ok(value) = &mut result
+            && let Some(object) = value.as_object_mut()
+        {
+            if object.contains_key("application")
+                && !object.contains_key("enabled")
+                && let Some(enabled) = requested_enabled
+            {
+                object.insert("enabled".to_owned(), enabled);
+            }
+            if matches!(
+                method,
+                "setPluginEnabled" | "setBundleEnabled" | "setVersionExemption"
+            ) && matches!(
+                object.get("application").and_then(Value::as_str),
+                Some("applied" | "restart-required" | "overridden")
+            ) && !object.contains_key("warnings")
+            {
+                object.insert("warnings".to_owned(), json!([]));
+            }
+        }
+        if result
+            .as_ref()
+            .ok()
+            .and_then(|value| value.get("changed"))
+            .and_then(Value::as_bool)
+            == Some(true)
+            && INVENTORY_MUTATIONS.contains(&method)
+            && let Err(error) = self.refresh_inventory(picker)
+        {
+            tracing::warn!("plugin management inventory refresh failed after {method}: {error}");
         }
         result.map_err(|failure| {
             RemoteFailure::with_details(failure.code, failure.message, failure.details)
         })
     }
-}
-
-/// Oracle `pluginInventory/list` snapshot of this composition: the static
-/// entries with persisted enablement, one standard agent-preset group over
-/// the same rows, and `managementAvailable: true` because the persistent
-/// manager above serves the namespace.
-pub fn plugin_inventory_snapshot(profile_dir: &Path) -> Value {
-    let enablement = patch_enablement(profile_dir);
-    let loader_entries = COMPOSED_MODULES
-        .iter()
-        .map(
-            |(id, module)| dsh_host_plugin_inventory::units::u008c::LoaderEntryProjection {
-                entry_id: (*id).to_owned(),
-                module_name: (*module).to_owned(),
-                enabled: enablement.get(*id).copied().unwrap_or(true),
-                fiber_state: Some(dsh_host_plugin_inventory::units::u008c::FiberState::Active),
-                failure_diagnostic: None,
-                meta: None,
-                group: false,
-            },
-        )
-        .collect::<Vec<_>>();
-    let preset_rows = COMPOSED_MODULES
-        .iter()
-        .map(|(id, module)| AgentPresetPluginRow {
-            entry_id: Some((*id).to_owned()),
-            module_name: (*module).to_owned(),
-            meta: None,
-            enabled: PresetPluginEnablement::Enabled(enablement.get(*id).copied().unwrap_or(true)),
-            condition: None,
-            fiber_phase: Some(dsh_host_plugin_inventory::units::u008c::PluginFiberPhase::Active),
-        })
-        .collect::<Vec<_>>();
-    let snapshot: PluginInventorySnapshot = project_plugin_inventory(
-        &loader_entries,
-        Some(vec![AgentPresetPluginGroup {
-            id: "standard".to_owned(),
-            name: None,
-            is_default: true,
-            broken: None,
-            rows: preset_rows,
-        }]),
-        true,
-    );
-    serde_json::to_value(&snapshot).unwrap_or(json!({}))
 }
 
 #[cfg(test)]
@@ -347,122 +378,281 @@ mod tests {
         root
     }
 
+    fn mutable_row(rows: &Value) -> String {
+        rows.as_array()
+            .expect("plugin rows")
+            .iter()
+            .find(|row| {
+                row.get("patchId").is_some()
+                    && row.get("enabled") == Some(&json!(true))
+                    && row.get("entryId") != Some(&json!("include:plugin-manager"))
+            })
+            .and_then(|row| row.get("entryId"))
+            .and_then(Value::as_str)
+            .expect("one mutable enabled oracle row")
+            .to_owned()
+    }
+
     #[test]
-    fn seeding_is_persistent_and_idempotent() {
+    fn seeding_materializes_the_real_bundle_composition() {
         let root = test_root();
         let profile = root.join("profile");
         let anchor = root.join("installation").join("package.json");
         seed_profile(&profile, &anchor).expect("first seed");
-        let manifest = std::fs::read_to_string(profile.join("package.json")).expect("manifest");
-        assert!(manifest.contains("@deepseek-ai/dsh-web-app"));
-        let patch = std::fs::read_to_string(
+        let installation: Value =
+            serde_json::from_str(&std::fs::read_to_string(&anchor).expect("installation manifest"))
+                .expect("installation json");
+        assert_eq!(
+            installation["dependencies"]
+                .as_object()
+                .expect("deps")
+                .len(),
+            23,
+            "the oracle web installation ships every installation-availability bundle"
+        );
+        let base_patch = std::fs::read_to_string(
             root.join("installation")
                 .join("node_modules/@deepseek-ai/dsh-base/cordis.patch.yml"),
         )
         .expect("base bundle patch");
-        assert!(patch.contains("@deepseek-ai/dsh-tool-bash"));
+        assert!(base_patch.contains("tool-bash"));
+        assert!(base_patch.contains("plugin-manager"));
+        let web_patch = std::fs::read_to_string(
+            root.join("installation")
+                .join("node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml"),
+        )
+        .expect("web preset patch");
+        assert!(web_patch.contains("agent-preset"));
         seed_profile(&profile, &anchor).expect("second seed");
-        assert_eq!(
-            std::fs::read_to_string(
-                root.join("installation")
-                    .join("node_modules/@deepseek-ai/dsh-base/cordis.patch.yml"),
-            )
-            .expect("base bundle patch"),
-            patch,
-            "seeding never rewrites an existing patch layer"
-        );
         assert!(
             std::fs::read_to_string(profile.join("cordis.patch.yml"))
                 .expect("profile patch")
                 .ends_with("[]\n"),
             "profile patch seeds as the oracle's empty template"
         );
-        std::fs::remove_dir_all(&root).ok();
-    }
-
-    #[test]
-    fn inventory_snapshot_carries_oracle_keys() {
-        let root = test_root();
-        let profile = root.join("profile");
-        seed_profile(&profile, &root.join("installation").join("package.json")).expect("seed");
-        let value = plugin_inventory_snapshot(&profile);
-        assert_eq!(value["managementAvailable"], json!(true));
-        assert!(value["entries"].as_array().expect("entries").len() == COMPOSED_MODULES.len());
-        assert_eq!(value["entries"][0]["fiberPhase"], json!("active"));
-        let presets = value["agentPresets"].as_array().expect("agentPresets");
-        assert_eq!(presets[0]["id"], json!("standard"));
-        assert_eq!(presets[0]["isDefault"], json!(true));
-        assert_eq!(
-            presets[0]["rows"].as_array().expect("rows").len(),
-            COMPOSED_MODULES.len()
+        assert!(
+            profile.join("pnpm-workspace.yaml").is_file(),
+            "pnpm mutations run in the oracle profile workspace shape"
         );
         std::fs::remove_dir_all(&root).ok();
     }
 
     #[tokio::test]
-    async fn manager_lists_seeded_inventory_and_bundles() {
+    async fn manager_inventory_is_the_read_surface_inventory() {
         let root = test_root();
         let management = compose_plugin_management(&root).expect("compose");
-        let plugins = management
+        let expected = crate::plugin_inventory::list_plugins(
+            &root.join("profile"),
+            DirectoryPickerInventoryKind::Native,
+        )
+        .expect("read inventory");
+        let actual = management
             .namespace
             .invoke("listPlugins", json!({}))
             .await
             .expect("listPlugins");
-        let rows = plugins.as_array().expect("plugin rows");
-        assert_eq!(rows.len(), COMPOSED_MODULES.len());
-        assert!(
-            rows.iter().all(|row| row["enabled"] == json!(true)),
-            "seeded rows start enabled: {rows:?}"
+        assert_eq!(
+            actual, expected,
+            "manager rows must be byte-identical to the read surface rows"
         );
-        let bundles = management
-            .namespace
-            .invoke("listBundles", json!({}))
-            .await
-            .expect("listBundles");
-        assert!(bundles.is_array(), "listBundles answers an array");
+        assert_eq!(actual.as_array().expect("rows").len(), 220);
+        assert!(
+            actual
+                .as_array()
+                .expect("rows")
+                .iter()
+                .any(|row| row["entryId"] == json!("include:tool-bash")),
+            "real composition rows replace the legacy fourteen-row static seed"
+        );
         std::fs::remove_dir_all(&root).ok();
     }
 
     #[tokio::test]
-    async fn set_plugin_enabled_persists_through_the_patch_layer() {
+    async fn set_plugin_enabled_round_trips_through_the_shared_inventory() {
         let root = test_root();
+        let picker = DirectoryPickerInventoryKind::Native;
         let management = compose_plugin_management(&root).expect("compose");
+        let initial = crate::plugin_inventory::list_plugins(&root.join("profile"), picker)
+            .expect("initial inventory");
+        let entry_id = mutable_row(&initial);
         let result = management
             .invoke(
+                picker,
                 "setPluginEnabled",
-                json!({"id": "tool-bash", "enabled": false}),
+                json!({"id": entry_id, "enabled": false}),
             )
             .await
-            .expect("disable");
+            .expect("disable returns a ChangeResult");
         assert_eq!(result["changed"], json!(true), "disable commits: {result}");
-        let reread = compose_plugin_management(&root).expect("recompose");
-        let plugins = reread
-            .namespace
-            .invoke("listPlugins", json!({}))
-            .await
-            .expect("listPlugins");
-        let row = plugins
+        assert_eq!(result["application"], json!("restart-required"));
+        assert_eq!(result["restartReason"], json!("no-hmr"));
+        assert_eq!(result["stage"], json!("enable"));
+        assert_eq!(result["target"], json!(entry_id));
+        assert_eq!(result["enabled"], json!(false));
+        assert_eq!(result["warnings"], json!([]));
+
+        let after = crate::plugin_inventory::list_plugins(&root.join("profile"), picker)
+            .expect("reread inventory");
+        let row = after
             .as_array()
             .expect("rows")
             .iter()
-            .find(|row| row["entryId"] == json!("tool-bash"))
-            .expect("bash row");
-        assert_eq!(
-            row["enabled"],
-            json!(false),
-            "recomposed inventory reads the persisted disable"
-        );
-        let snapshot = plugin_inventory_snapshot(&root.join("profile"));
-        let entry = snapshot["entries"]
+            .find(|row| row["entryId"] == json!(entry_id))
+            .expect("mutated row");
+        assert_eq!(row["enabled"], json!(false));
+        assert_eq!(row["fiberPhase"], Value::Null);
+        let inventory = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
+            .expect("inventory snapshot");
+        let inventory_row = inventory["entries"]
             .as_array()
             .expect("entries")
             .iter()
-            .find(|entry| entry["moduleName"] == json!("@deepseek-ai/dsh-tool-bash"))
-            .expect("entry");
+            .find(|row| row["entryId"] == json!(entry_id))
+            .expect("inventory row");
+        assert_eq!(inventory_row["enabled"], json!(false));
+
+        let result = management
+            .invoke(
+                picker,
+                "setPluginEnabled",
+                json!({"id": entry_id, "enabled": true}),
+            )
+            .await
+            .expect("enable returns a ChangeResult");
+        assert_eq!(result["changed"], json!(true), "enable commits: {result}");
+        let restored = crate::plugin_inventory::list_plugins(&root.join("profile"), picker)
+            .expect("restored inventory");
+        let row = restored
+            .as_array()
+            .expect("rows")
+            .iter()
+            .find(|row| row["entryId"] == json!(entry_id))
+            .expect("restored row");
+        assert_eq!(row["enabled"], json!(true));
+        assert_eq!(row["fiberPhase"], json!("active"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
+    async fn bundle_mutations_use_the_same_composition_inventory() {
+        let root = test_root();
+        let picker = DirectoryPickerInventoryKind::Native;
+        let management = compose_plugin_management(&root).expect("compose");
+        let bundle = "@deepseek-ai/dsh-experimental-plugin-market-bundle";
+        let before = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
+            .expect("before inventory");
+        assert_eq!(before["entries"].as_array().expect("entries").len(), 220);
+
+        let disabled = management
+            .invoke(
+                picker,
+                "setBundleEnabled",
+                json!({"name": bundle, "enabled": false}),
+            )
+            .await
+            .expect("disable bundle");
+        assert_eq!(disabled["changed"], json!(true));
+        assert_eq!(disabled["application"], json!("restart-required"));
+        assert_eq!(disabled["enabled"], json!(false));
+        let without = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
+            .expect("disabled inventory");
         assert_eq!(
-            entry["enabled"],
+            without["entries"].as_array().expect("entries").len(),
+            218,
+            "deselecting the real two-row market bundle changes the inventory reads expose"
+        );
+        let listed = crate::plugin_inventory::list_bundles(&root.join("profile"), picker)
+            .expect("read bundle inventory");
+        let market = listed
+            .as_array()
+            .expect("bundles")
+            .iter()
+            .find(|row| row["name"] == json!(bundle))
+            .expect("market bundle");
+        assert_eq!(market["enabled"], json!(false));
+        assert_eq!(market["availability"], json!("installation"));
+
+        let enabled = management
+            .invoke(
+                picker,
+                "setBundleEnabled",
+                json!({"name": bundle, "enabled": true}),
+            )
+            .await
+            .expect("enable bundle");
+        assert_eq!(enabled["changed"], json!(true));
+        let restored = crate::plugin_inventory::inventory_snapshot(&root.join("profile"), picker)
+            .expect("restored inventory");
+        assert_eq!(restored["entries"].as_array().expect("entries").len(), 220);
+
+        let remove = management
+            .invoke(
+                picker,
+                "removeBundle",
+                json!({"name": "@deepseek-ai/dsh-base"}),
+            )
+            .await
+            .expect("removal refusal is a ChangeResult");
+        assert_eq!(remove["application"], json!("failed"));
+        assert_eq!(remove["error"]["code"], json!("not-removable"));
+        assert_eq!(remove["stage"], json!("remove"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[tokio::test]
+    async fn mutation_failures_use_oracle_change_result_shapes() {
+        let root = test_root();
+        let picker = DirectoryPickerInventoryKind::Native;
+        let management = compose_plugin_management(&root).expect("compose");
+        let unknown = management
+            .invoke(
+                picker,
+                "setPluginEnabled",
+                json!({"id": "include:definitely-not-real", "enabled": false}),
+            )
+            .await
+            .expect("unknown plugin is a ChangeResult, not a transport failure");
+        assert_eq!(unknown["changed"], json!(false));
+        assert_eq!(unknown["application"], json!("failed"));
+        assert_eq!(unknown["error"]["code"], json!("unknown-plugin"));
+        assert_eq!(unknown["target"], json!("include:definitely-not-real"));
+        assert_eq!(
+            unknown["enabled"],
             json!(false),
-            "patch-persisted disable survives restart"
+            "oracle ChangeResult echoes requested enablement on validation failures"
+        );
+
+        let unaddressable = management
+            .invoke(
+                picker,
+                "setPluginEnabled",
+                json!({"id": "include", "enabled": false}),
+            )
+            .await
+            .expect("unaddressable row is a ChangeResult");
+        assert_eq!(unaddressable["error"]["code"], json!("unaddressable"));
+
+        let rows = crate::plugin_inventory::list_plugins(&root.join("profile"), picker)
+            .expect("inventory");
+        let protected = rows
+            .as_array()
+            .expect("rows")
+            .iter()
+            .find(|row| row["readOnlyReason"] == json!("management-required"))
+            .and_then(|row| row["entryId"].as_str())
+            .expect("protected row")
+            .to_owned();
+        let protected_result = management
+            .invoke(
+                picker,
+                "setPluginEnabled",
+                json!({"id": protected, "enabled": false}),
+            )
+            .await
+            .expect("protected row is a ChangeResult");
+        assert_eq!(
+            protected_result["error"]["code"],
+            json!("management-required")
         );
         std::fs::remove_dir_all(&root).ok();
     }
