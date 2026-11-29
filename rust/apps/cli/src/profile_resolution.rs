@@ -45,17 +45,20 @@ pub fn prepare_profile_resolution(
     let install_anchor = install_anchor(install_directory);
     // Packaged oracle installations carry the product plugin closure inside the
     // installation's own `node_modules` because the CLI is itself an npm
-    // package. A native binary distribution has no such closure, so admitted
-    // product plugins cannot resolve at all — the boot then either fails or
-    // composes a bare preset. The oracle-faithful fallback materializes the
-    // published npm closure once per closure version below the Harness home
-    // and resolves product plugins from it, mirroring how the oracle runs its
-    // package manager for registry plugins in the profile directory.
+    // package. A native binary distribution has no such closure, so neither
+    // the product bundles nor their admitted plugins can resolve — the boot
+    // then composes a bare native runtime whose inventory never even names the
+    // missing entries. The oracle-faithful fallback materializes the published
+    // npm closure once per closure version below the Harness home and resolves
+    // product packages from it, mirroring how the oracle installation carries
+    // the same closure. This must fire whenever the installation lacks the
+    // closure, unconditionally: gating on the composed entries inverts the
+    // dependency, because a closure-less composition cannot name the entries
+    // it failed to resolve.
     let npm_closure = if materialized.is_none()
         && !install_directory
             .join("node_modules/@deepseek-ai/dsh/package.json")
             .is_file()
-        && !legacy_entries.is_empty()
     {
         ensure_npm_closure(home)?
     } else {
