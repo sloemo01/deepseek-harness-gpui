@@ -99,6 +99,16 @@ fn sliders_icon(size: u32) -> impl IntoView {
 fn plugin_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="-.5 -.5 17 17" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.16143 6.59068L1.75205 8.00006L3.10619 9.35419L2.39908 10.0613L0.832948 8.49517C0.559581 8.2218 0.559582 7.77831 0.832948 7.50494L2.45432 5.88357L3.16143 6.59068ZM8.49511 15.1671C8.22176 15.4405 7.77826 15.4404 7.50489 15.1671L5.93461 13.5968L6.64172 12.8897L8 14.248L9.40938 12.8386L10.1165 13.5457L8.49511 15.1671ZM15.1671 7.50494C15.4403 7.7782 15.4401 8.22179 15.1671 8.49517L13.652 10.0102L12.9449 9.30309L14.248 8.00006L12.8897 6.64178L13.5968 5.93467L15.1671 7.50494ZM9.35414 3.10624L8 1.7521L6.69696 3.05514L5.98986 2.34803L7.50489 0.833003C7.77828 0.559981 8.22186 0.559752 8.49511 0.833003L10.0612 2.39913L9.35414 3.10624Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="1.76221" stroke="currentColor"></circle></svg> }
 }
+fn plugin_builtin_artwork(id: &str, size: u32) -> AnyView {
+    match id {
+        "shell" => view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg> }.into_any(),
+        "agent-loop" => view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18.0486 28.4901C12.0858 28.4901 7.25195 23.6562 7.25195 17.6934C13.2148 17.6934 18.0486 22.5272 18.0486 28.4901Z" fill="#A797FC"/><path d="M18.0486 6.89667C12.0858 6.89667 7.25195 11.7305 7.25195 17.6934C13.2148 17.6934 18.0486 12.8595 18.0486 6.89667Z" fill="#C08BED"/><path d="M18.0485 28.4901C24.0114 28.4901 28.8452 23.6562 28.8452 17.6934C22.8824 17.6934 18.0485 22.5272 18.0485 28.4901Z" fill="#4561EE"/><path d="M18.0485 6.89667C24.0114 6.89667 28.8452 11.7305 28.8452 17.6934C22.8824 17.6934 18.0485 12.8595 18.0485 6.89667Z" fill="#658EFF"/></svg> }.into_any(),
+        "subagent" => view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect x="14.9893" y="15.1877" width="12.2365" height="12.2365" rx="2" fill="#24BBA1" fill-opacity=".8"/><rect x="8.87109" y="9.0697" width="12.2365" height="12.2365" rx="2" fill="#4D83F0" fill-opacity=".8"/></svg> }.into_any(),
+        "web-search" => view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M26.5362 26.9865L22.3813 22.8317" stroke="#658EFF" stroke-width="3"/><circle cx="15.7661" cy="16.2159" r="6.2055" stroke="#41E1AC" stroke-width="4"/></svg> }.into_any(),
+        _ => plugin_icon(size).into_any(),
+    }
+}
+
 /// Exact oracle `personalization-outline` medium artwork used for the Settings Plugins nav row.
 fn personalization_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.25 7.16357C3.20417 7.32247 3.17778 7.48993 3.17773 7.66357C3.17773 7.83698 3.20336 8.00486 3.24902 8.16357H1.85742V7.16357H3.25ZM14.1426 8.16357H6.71484C6.76052 8.00485 6.78613 7.837 6.78613 7.66357C6.78609 7.48991 6.75971 7.32249 6.71387 7.16357H14.1426V8.16357Z" fill="currentColor"></path><path d="M9.1377 11.9092C9.08596 12.0666 9.05668 12.2344 9.05664 12.4092C9.05664 12.5838 9.08606 12.7518 9.1377 12.9092H1.85742V11.9092H9.1377ZM14.1426 12.9092H12.1816C12.2332 12.7519 12.2617 12.5838 12.2617 12.4092C12.2617 12.2345 12.2333 12.0666 12.1816 11.9092H14.1426V12.9092Z" fill="currentColor"></path><path d="M9.1123 3.09106C9.06138 3.24865 9.03324 3.41653 9.0332 3.59106C9.0332 3.76549 9.06148 3.93355 9.1123 4.09106H1.85742V3.09106H9.1123ZM14.1426 4.09106H12.207C12.2578 3.93358 12.2861 3.76545 12.2861 3.59106C12.2861 3.41657 12.2579 3.24862 12.207 3.09106H14.1426V4.09106Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="4.97065" cy="7.66401" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="12.4091" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="3.59101" r="1.35151" stroke="currentColor"></circle></svg> }
@@ -543,31 +553,22 @@ fn sidebar_file_type_icon(name: &str, size: u32) -> AnyView {
         "other"
     };
     let color = match kind {
-        "markdown" => "#4E88D7",
-        "image" => "#8B68D7",
-        "excel" => "#219653",
-        "word" => "#2B62C5",
-        "ppt" => "#D97938",
-        "pdf" => "#D84D4D",
-        "html" => "#E46A3C",
-        "video" => "#786DD8",
-        "code" => "#5B8DEF",
-        _ => "#8D98A9",
-    };
-    let mark = if kind == "other" {
-        String::new()
-    } else {
-        kind.chars()
-            .next()
-            .unwrap_or_default()
-            .to_ascii_uppercase()
-            .to_string()
+        "markdown" => "rgb(65,118,230)",
+        "image" => "rgb(139,118,246)",
+        "excel" => "rgb(34,197,94)",
+        "word" => "rgb(86,134,254)",
+        "ppt" => "rgb(245,158,11)",
+        "pdf" => "rgb(236,19,19)",
+        "html" => "rgb(65,118,230)",
+        "video" => "rgb(139,118,246)",
+        "code" => "rgb(65,118,230)",
+        _ => "rgb(207,211,214)",
     };
     view! {
       <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true">
         <path d="M8.48924 28H19.5108C21.6479 28 22.7165 28 23.5594 27.6509C24.6833 27.1853 25.5762 26.2924 26.0417 25.1685C26.3909 24.3256 26.3909 23.257 26.3909 21.1199V8.79443C26.3909 8.32877 26.3909 8.09593 26.3471 7.87507C26.2887 7.58058 26.173 7.30042 26.0067 7.05048C25.882 6.86303 25.7177 6.69799 25.3893 6.36792L20.0611 1.01354C19.7304 0.681235 19.5651 0.515081 19.3769 0.38885C19.126 0.220541 18.8443 0.103463 18.5481 0.0443412C18.3259 0 18.0915 0 17.6226 0H8.48924C6.35209 0 5.28351 0 4.4406 0.349145C3.31672 0.814671 2.4238 1.70759 1.95828 2.83147C1.60913 3.67438 1.60913 4.74296 1.60913 6.88011V21.1199C1.60913 23.257 1.60913 24.3256 1.95828 25.1685C2.4238 26.2924 3.31672 27.1853 4.4406 27.6509C5.28351 28 6.35209 28 8.48924 28Z" fill=color/>
         <path d="M26.3909 7.37445L19.0525 0V3.77445C19.0525 4.89271 19.0525 5.45184 19.2352 5.89289C19.4788 6.48096 19.946 6.94818 20.5341 7.19176C20.9751 7.37445 21.5342 7.37445 22.6525 7.37445H26.3909Z" fill="var(--dsw-static-neutral-00)" fill-opacity=".7"/>
-        {(!mark.is_empty()).then(|| view! { <text x="14" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="var(--dsw-static-neutral-00)">{mark}</text> })}
+        {(kind == "markdown").then(|| view! { <g color="var(--dsw-static-neutral-00)" transform="translate(14 16) scale(1.22) translate(-14 -16)"><path d="M8.7588 19.5V14.6H9.8998L11.9298 17.932H11.3278L13.3018 14.6H14.4428L14.4568 19.5H13.1828L13.1688 16.539H13.3858L11.9088 19.017H11.2928L9.7738 16.539H10.0398V19.5H8.7588ZM15.4375 19.5V14.6H17.7545C18.2958 14.6 18.7718 14.7003 19.1825 14.901C19.5932 15.1017 19.9128 15.384 20.1415 15.748C20.3748 16.112 20.4915 16.546 20.4915 17.05C20.4915 17.5493 20.3748 17.9833 20.1415 18.352C19.9128 18.716 19.5932 18.9983 19.1825 19.199C18.7718 19.3997 18.2958 19.5 17.7545 19.5H15.4375ZM16.8235 18.394H17.6985C17.9785 18.394 18.2212 18.3427 18.4265 18.24C18.6365 18.1327 18.7998 17.9787 18.9165 17.778C19.0332 17.5727 19.0915 17.33 19.0915 17.05C19.0915 16.7653 19.0332 16.5227 18.9165 16.322C18.7998 16.1213 18.6365 15.9697 18.4265 15.867C18.2212 15.7597 17.9785 15.706 17.6985 15.706H16.8235V18.394Z" fill="currentColor"/></g> })}
       </svg>
     }.into_any()
 }
@@ -591,6 +592,10 @@ fn folder_open_outline_icon(size: u32) -> impl IntoView {
 
 fn folder_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.50439 3.11059C1.50439 2.55831 1.95211 2.1106 2.50439 2.1106H5.43389C5.67773 2.1106 5.91318 2.19969 6.09593 2.36113L7.71649 3.79265C7.89924 3.95409 8.1347 4.04319 8.3785 4.04319H13.4958C14.0481 4.04319 14.4958 4.4909 14.4958 5.04319V12.8894C14.4958 13.4417 14.0481 13.8894 13.4958 13.8894H2.50439C1.95211 13.8894 1.50439 13.4417 1.50439 12.8894V4.04319V3.11059Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M3.63501 7.66614H12.3647" stroke="currentColor"></path></svg> }
+}
+
+fn colored_folder_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M2.80078 10.2112C2.80078 9.52802 2.80078 9.18642 2.85314 8.866C2.98648 8.05 3.36942 7.29538 3.94925 6.70595C4.17694 6.4745 4.45264 6.2728 5.00404 5.86939C5.29197 5.65874 5.43594 5.55342 5.58711 5.46632C5.97089 5.24521 6.39638 5.10618 6.83667 5.05803C7.01011 5.03906 7.18849 5.03906 7.54524 5.03906H11.6543C12.4669 5.03906 12.8732 5.03906 13.2599 5.13697C13.3882 5.16945 13.5143 5.20986 13.6375 5.25795C14.0091 5.40294 14.3398 5.63902 15.0012 6.1112L16.2632 7.01224C16.5526 7.21881 16.6972 7.3221 16.8598 7.38553C16.9137 7.40657 16.9689 7.42425 17.025 7.43846C17.1942 7.4813 17.372 7.4813 17.7275 7.4813H19.8008C22.0506 7.4813 23.1755 7.4813 23.9641 8.05425C24.2188 8.23928 24.4428 8.46326 24.6278 8.71794C25.2008 9.50654 25.2008 10.6315 25.2008 12.8813V18.7283C25.2008 20.9781 25.2008 22.1031 24.6278 22.8917C24.4428 23.1463 24.2188 23.3703 23.9641 23.5554C23.1755 24.1283 22.0506 24.1283 19.8008 24.1283H8.20077C5.95094 24.1283 4.82602 24.1283 4.03743 23.5554C3.78274 23.3703 3.55877 23.1463 3.37373 22.8917C2.80078 22.1031 2.80078 20.9781 2.80078 18.7283V10.2112Z" fill="rgb(247,173,49)"/><path d="M6.31445 13.0693H21.6893" stroke="white" stroke-width="2.38" transform="translate(14 13.0693) scale(1.12) translate(-14 -13.0693)"/></svg> }
 }
 fn send_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor"></path></svg> }
@@ -1513,6 +1518,7 @@ struct ShellState {
     plugins_selected: RwSignal<Option<String>>,
     plugins_bundles: RwSignal<Option<Vec<Value>>>,
     plugins_entries: RwSignal<Vec<Value>>,
+    plugins_agent_presets: RwSignal<Vec<Value>>,
     plugins_management_available: RwSignal<Option<bool>>,
     plugins_loading: RwSignal<bool>,
     plugins_error: RwSignal<bool>,
@@ -8112,6 +8118,7 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     let saving = RwSignal::new(false);
     let key_value = RwSignal::new(String::new());
     let save_error = RwSignal::new(None::<String>);
+    let dismissed_setup = RwSignal::new(false);
     let credential = move || {
         state.settings_snapshot.with(|snapshot| {
             snapshot
@@ -8123,11 +8130,19 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     };
     let apply = move |_| {
         let value = key_value.get_untracked();
-        if value.is_empty() || saving.get_untracked() {
+        if saving.get_untracked() {
             return;
         }
         saving.set(true);
         save_error.set(None);
+        if value.is_empty() {
+            wasm_bindgen_futures::spawn_local(async move {
+                saving.set(false);
+                editing.set(false);
+                dismissed_setup.set(true);
+            });
+            return;
+        }
         let controller = state.settings_controller.get_value();
         wasm_bindgen_futures::spawn_local(async move {
             let result = controller
@@ -8151,7 +8166,11 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
     view! {
         <div class="st-section st-models" data-settings-section-view="models">
             <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
-            <section class="st-modelCard" aria-label="DeepSeek API">
+            <section class="st-modelCard st-modelRowCard" aria-label="DeepSeek API" hidden=move || !dismissed_setup.get()>
+                <div class="st-modelRowMain"><span class="st-modelStatus st-modelStatusMissing"></span><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div>
+                <button type="button" class="st-outlineButton" on:click=move |_| dismissed_setup.set(false)>{move || settings_copy(&state.locale.get(), "settings.models", "edit")}</button>
+            </section>
+            <section class="st-modelCard" aria-label="DeepSeek API" hidden=move || dismissed_setup.get()>
                 <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></header>
                 <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
                     <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
@@ -8168,7 +8187,7 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
                 } else {
                     view!{<>
                         <button type="button" class="st-outlineButton" on:click=move |_| {key_value.set(String::new());editing.set(false);save_error.set(None);}>{move || settings_copy(&state.locale.get(), "settings.models", "cancel")}</button>
-                        <button type="button" class="st-primaryButton" disabled=move || saving.get() || key_value.get().is_empty() on:click=apply>{move || if saving.get(){settings_copy(&state.locale.get(), "settings.models", "applying")}else{settings_copy(&state.locale.get(), "settings.models", "apply")}}</button>
+                        <button type="button" class="st-primaryButton" disabled=move || saving.get() on:click=apply>{move || if saving.get(){settings_copy(&state.locale.get(), "settings.models", "applying")}else{settings_copy(&state.locale.get(), "settings.models", "apply")}}</button>
                     </>}.into_any()
                 }}</footer>
             </section>
@@ -8372,11 +8391,24 @@ async fn load_plugins_inventory(state: ShellState) {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    state.plugins_agent_presets.set(
+        inventory
+            .get("agentPresets")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default(),
+    );
     let management = inventory
         .get("managementAvailable")
         .and_then(Value::as_bool)
         .unwrap_or(false);
     state.plugins_management_available.set(Some(management));
+    if !management {
+        state.plugins_entries.set(inventory_entries);
+        state.plugins_bundles.set(Some(Vec::new()));
+        state.plugins_loading.set(false);
+        return;
+    }
     let bundles = unary_call("pluginManager/listBundles", json!({})).await;
     let plugins = unary_call("pluginManager/listPlugins", json!({})).await;
     match (bundles, plugins) {
@@ -8389,13 +8421,26 @@ async fn load_plugins_inventory(state: ShellState) {
             state.plugins_entries.set(Vec::new());
         }
         _ => {
-            state.plugins_entries.set(inventory_entries.clone());
-            state.plugins_bundles.set(Some(
-                inventory_entries
-                    .iter()
-                    .map(plugin_inventory_package)
-                    .collect(),
-            ));
+            let mut rows = inventory_entries.clone();
+            if rows.is_empty() {
+                rows = inventory
+                    .get("agentPresets")
+                    .and_then(Value::as_array)
+                    .and_then(|presets| {
+                        presets
+                            .iter()
+                            .find(|preset| plugin_bool(preset, "isDefault"))
+                            .or_else(|| presets.first())
+                    })
+                    .and_then(|preset| preset.get("rows"))
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+            }
+            state.plugins_entries.set(rows.clone());
+            state
+                .plugins_bundles
+                .set(Some(rows.iter().map(plugin_inventory_package).collect()));
         }
     }
     state.plugins_loading.set(false);
@@ -8990,6 +9035,16 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                 view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginManager", "empty")}</p> }.into_any()
                             } else {
                                 view! {
+                                    <section class="pg-group" data-plugin-group="basic"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "basicTitle")}</h3></div><ul class="pg-cards">
+                                        {[
+                                            ("subagent", "Subagent", "Set Subagent recursion depth, count, and models."),
+                                            ("web-search", "Web search and fetch", "Choose the providers web search and web fetch use."),
+                                            ("agent-loop", "Agent loop", "Control how the Agent dispatches tool calls."),
+                                            ("shell", "Shell", "Limit how long each command may run and how much it may output."),
+                                        ].into_iter().map(|(id,title,description)| view! {
+                                            <li class="pg-card pg-cardLink" data-plugin-item=id><button type="button" class="pg-cardMain"><span class="pg-artwork" aria-hidden="true">{plugin_builtin_artwork(id,30)}</span><span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span></span><span class="pg-cardDescription">{description}</span></span></button></li>
+                                        }).collect_view()}
+                                    </ul></section>
                                     {(!extensions.is_empty()).then(|| view! {
                                         <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3></div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
                                     })}
@@ -9031,10 +9086,13 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
 
 #[component]
 fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
+    if state.plugins_management_available.get_untracked().is_none() {
+        spawn_plugins_reload(state);
+    }
     view! {
         <div class="st-section st-plugins" data-settings-section-view="plugins">
             <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "pluginManager", "settingsEntry") intro=settings_copy(&state.locale.get_untracked(), "pluginManager", "intro")/>
-            <section class="st-pluginEntryCard"><div class="st-pluginEntryText"><h3>{move || settings_copy(&state.locale.get(), "pluginManager", "title")}</h3><p>"Plugin inventory endpoints are not exposed by this browser backend."</p></div><button type="button" class="st-outlineButton" disabled=true>{move || settings_copy(&state.locale.get(), "pluginManager", "moreAction")}</button></section>
+            <section class="st-pluginEntryCard"><div class="st-pluginEntryText"><h3>{move || settings_copy(&state.locale.get(), "pluginManager", "title")}</h3><p>{move || if state.plugins_management_available.get() == Some(true) { settings_copy(&state.locale.get(), "pluginManager", "intro") } else { settings_copy(&state.locale.get(), "pluginManager", "unavailable") }}</p></div><button type="button" class="st-outlineButton" disabled=move || state.plugins_management_available.get() != Some(true) on:click=move |_| open_plugins_page(state)>{move || settings_copy(&state.locale.get(), "pluginManager", "moreAction")}</button></section>
         </div>
     }
 }
@@ -11659,8 +11717,8 @@ fn replace_sidebar_level(
     files.entries.extend(entries);
 }
 
-fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
-    let workspace_root = state
+fn workspace_file_root(state: ShellState, session_id: &str) -> Option<String> {
+    state
         .sessions
         .get_untracked()
         .into_iter()
@@ -11677,7 +11735,11 @@ fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
                 .into_iter()
                 .find(|workspace| Some(&workspace.id) == workspace_id.as_ref())
                 .map(|workspace| workspace.path)
-        })?;
+        })
+}
+
+fn workspace_file_scope(state: ShellState, session_id: &str) -> Option<Value> {
+    let workspace_root = workspace_file_root(state, session_id)?;
     Some(json!({
         "sessionId": session_id,
         "workspaceRoot": workspace_root,
@@ -13003,7 +13065,18 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
         };
         let query = files.query.trim().to_owned();
         let searching = !query.is_empty();
-        let current_path = files.path.clone();
+        let workspace_path = state
+          .session_id
+          .get_untracked()
+          .and_then(|session_id| workspace_file_root(state, &session_id));
+        let current_path = workspace_path.unwrap_or_else(|| files.path.clone());
+        let display_path = if current_path.is_empty() {
+          "/".to_owned()
+        } else if current_path.starts_with('/') || current_path.starts_with('\\') {
+          current_path.clone()
+        } else {
+          format!("/{current_path}")
+        };
         let retry_path = String::new();
         let tree_source = if searching { files.search_results.as_slice() } else { files.entries.as_slice() };
         let expanded_source = if searching {
@@ -13050,7 +13123,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
             }
           }>
             <div class="rs-filesHeader">
-              <span class="rs-filesPath" data-files-path title=if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }>{if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }}</span>
+              <span class="rs-filesPath" data-files-path title=display_path.clone()>{display_path.clone()}</span>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{refresh_icon(15)}</button>
               <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
                 if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
@@ -13110,7 +13183,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
                             event.stop_propagation();
                             open_rightbar_file_menu(state, menu_tab_id.clone(), menu_path.clone(), menu_kind.clone(), event.client_x() as f64, event.client_y() as f64);
                           }>
-                            <span class="rs-fileIcon">{if directory { if row.expanded { folder_open_icon(16).into_any() } else { folder_icon(16).into_any() } } else { sidebar_file_type_icon(&row.entry.name, 16).into_any() }}</span>
+                            <span class="rs-fileIcon">{if directory { colored_folder_icon(16).into_any() } else { sidebar_file_type_icon(&row.entry.name, 16).into_any() }}</span>
                             <span class="rs-fileName">{row.entry.name.clone()}</span>
                           </button>
                         </div>
@@ -13689,7 +13762,7 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
           }
         }
       >
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => colored_folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any() }}</span>{move || {
           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
           if current.kind != RightDockTabKind::Terminal {
             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
@@ -13788,10 +13861,10 @@ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
           <div class="rs-stripTabs">
             {move || state.rightbar_tabs.get().into_iter().filter(|tab| tab.pane == pane).map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
           </div>
-          <div class="rs-stripFill"></div>
           {move || (!state.rightbar_tabs.get().iter().any(|tab| tab.pane == pane && tab.kind == RightDockTabKind::Guide)).then(|| view! {
             <button type="button" class="rs-iconButton rs-addTab" data-dockkit-add-tab aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state, pane)>{plus_icon(14)}</button>
           })}
+          <div class="rs-stripFill"></div>
           {if pane == 0 {
             view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
           } else {
@@ -14672,6 +14745,7 @@ fn BrowserApp() -> impl IntoView {
         plugins_selected: RwSignal::new(None),
         plugins_bundles: RwSignal::new(None),
         plugins_entries: RwSignal::new(Vec::new()),
+        plugins_agent_presets: RwSignal::new(Vec::new()),
         plugins_management_available: RwSignal::new(None),
         plugins_loading: RwSignal::new(false),
         plugins_error: RwSignal::new(false),
