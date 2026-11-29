@@ -34,6 +34,7 @@ dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-core = { path = "../../crates/core" }
 dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-interaction-commands = { path = "../../crates/interaction/commands" }
 dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval" }
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }

@@ -45,6 +45,8 @@ dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
+dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval" }
 dsh-session-session-title = { path = "../../crates/session/session-title" }
 dsh-session-session-title-first-prompt-llm = { path = "../../crates/session/session-title-first-prompt-llm" }
 dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }

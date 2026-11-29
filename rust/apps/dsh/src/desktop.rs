@@ -194,6 +194,10 @@ pub async fn run(
             .runtime
             .get::<dsh_core_agent::LiveAgentRegistry>("agents")
             .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+        let commands = runtime.booted.runtime
+            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+        let approval = runtime.booted.runtime.get("approval");
         install_desktop_remote(
             &mut router,
             &backend_state_root,
@@ -202,7 +206,12 @@ pub async fn run(
             agent_presets,
             permission_presets,
             plugin_manager,
-            Some((tools, (*agents).clone())),
+            Some(crate::desktop_remote::DesktopProfileRuntime {
+                tools,
+                agents: (*agents).clone(),
+                commands,
+                approval,
+            }),
         )
         .await
     }

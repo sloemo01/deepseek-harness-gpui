@@ -104,7 +104,10 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
-use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
+use dsh_interaction_commands::units::u007c::{
+    AbortController, CommandAgent, CommandDoneEvent, CommandLogError, CommandRunEvent,
+    CommandRuntime, CommandSessionLog, CommandSubmitAttachment, ScopeKey,
+};
 use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
@@ -1831,6 +1834,7 @@ pub struct BrowserBackendOptions {
     pub directory_picker: DirectoryPickerBackendKind,
     pub legacy_tools: Option<LegacyToolingConfig>,
     pub profile_tooling: Option<ProfileTooling>,
+    pub command_runtime: Option<Arc<CommandRuntime>>,
     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
     /// set this false and inject the booted profile's manager instead.
     pub compose_plugin_manager: bool,
@@ -1846,6 +1850,7 @@ impl Default for BrowserBackendOptions {
             directory_picker: DirectoryPickerBackendKind::Browse,
             legacy_tools: None,
             profile_tooling: None,
+            command_runtime: None,
             compose_plugin_manager: true,
             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
         }
@@ -1856,6 +1861,53 @@ pub struct ProfileTooling {
     pub tools: Arc<ToolRegistry>,
     pub presets: Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>,
     pub agents: dsh_core_agent::LiveAgentRegistry,
+}
+
+struct LiveSlashCommandAgent {
+    agent: Arc<dsh_core_agent::Agent>,
+    preset: Option<ScopeKey>,
+}
+
+impl CommandAgent for LiveSlashCommandAgent {
+    fn scope_key(&self) -> ScopeKey {
+        ScopeKey::new(self.agent.id().as_str())
+    }
+
+    fn preset_scope_key(&self) -> Option<ScopeKey> {
+        self.preset.clone()
+    }
+
+    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+        Arc::new(LiveSlashCommandLog(self.agent.session()))
+    }
+}
+
+struct LiveSlashCommandLog(LiveSession);
+
+impl LiveSlashCommandLog {
+    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+        self.0
+            .append(SessionEventInput {
+                kind: kind.to_owned(),
+                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .map(|_| ())
+            .map_err(|error| CommandLogError(error.to_string()))
+    }
+}
+
+impl CommandSessionLog for LiveSlashCommandLog {
+    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
+        self.append("command/run", event)
+    }
+
+    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
+        self.append("command/done", event)
+    }
 }
 
 /// Oracle legacy-tooling composition for the command plane.
@@ -2271,6 +2323,7 @@ pub struct BrowserBackend {
     documents_lookup_timeout: Duration,
     workspace_file_max_entries: usize,
     projections: Arc<SessionProjectionRuntime>,
+    permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     session_create_lock: AsyncMutex<()>,
@@ -2602,6 +2655,7 @@ impl BrowserBackend {
             tool_registry,
             api_key_resolver.clone(),
         );
+        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
             turn_composition = turn_composition.with_system_prompt(system_prompt);
@@ -2670,12 +2724,16 @@ impl BrowserBackend {
             documents_lookup_timeout: options.documents_lookup_timeout,
             workspace_file_max_entries: options.workspace_file_max_entries,
             projections,
+            permissions: SyncMutex::new(None),
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             skills: crate::skills::BrowserSkills::new()?,
-            command_runtime: Arc::new(CommandRuntime::new()),
+            command_runtime: options
+                .command_runtime
+                .or(profile_commands)
+                .unwrap_or_default(),
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             agent_presets: live_presets,
@@ -2778,6 +2836,87 @@ impl BrowserBackend {
     /// `commands` service: one runtime every command plugin registers into.
     pub fn command_runtime(&self) -> Arc<CommandRuntime> {
         self.command_runtime.clone()
+    }
+
+    pub fn install_session_permissions(
+        self: &Arc<Self>,
+        service: Arc<dsh_interaction_permission_presets::units::u006b::PermissionPresetService>,
+        approval: Arc<dsh_interaction_user_approval::units::u009c::ApprovalService>,
+    ) -> Result<(), String> {
+        let mut slot = self.permissions.lock().expect("permission plane poisoned");
+        if slot.is_some() {
+            return Err("session permissions already installed".into());
+        }
+        *slot = Some(crate::permission_plane::PermissionPlane::install(
+            service,
+            approval,
+            &self.projections,
+            &self.command_runtime,
+            self.agent_host.live_registry(),
+        )?);
+        Ok(())
+    }
+
+    pub fn live_permission_session(
+        &self,
+        id: &CoreSessionId,
+    ) -> Option<Arc<dyn dsh_interaction_permission_presets::units::u006b::PermissionSession>> {
+        Some(Arc::new(crate::permission_plane::LivePermissionSession::new(
+            self.runtime.materialized_session(id)?,
+            self.projections.clone(),
+        )))
+    }
+
+    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {
+        self.agent_presets
+            .as_ref()?
+            .generation_key_for_scope(agent.scope_key().id())
+            .map(ScopeKey::preset)
+    }
+
+    async fn execute_slash_command(
+        &self,
+        agent_id: &str,
+        line: &str,
+        attachments: &[CommandSubmitAttachment],
+        invocation: &GatewayInvocation,
+    ) -> Result<Value, RemoteFailure> {
+        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+            failure_with_details(&error.code, error.message, error.details)
+        })?;
+        let agent = self
+            .agent_host
+            .live_registry()
+            .get(&CoreSessionId::from(agent_id))
+            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+        self.forward_live_session_events(agent_id);
+        let preset = self.command_preset_scope(&agent);
+        let (controller, signal) = AbortController::new();
+        let cancellation = invocation.signal.clone();
+        if cancellation.is_cancelled() {
+            controller.abort(cancellation.reason());
+        }
+        let forward = async {
+            cancellation.wait().await;
+            controller.abort(cancellation.reason());
+        };
+        let execution = self.command_runtime.execute(
+            Arc::new(LiveSlashCommandAgent { agent, preset }),
+            line,
+            attachments,
+            &signal,
+        );
+        tokio::pin!(execution);
+        let result = tokio::select! {
+            result = &mut execution => result,
+            _ = forward => execution.await,
+        };
+        encode(result.map_err(|error| {
+            failure(
+                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+                error.message,
+            )
+        })?)
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -4301,9 +4440,22 @@ impl BrowserBackend {
             header
                 .validate(Some(&id))
                 .map_err(|error| bad_request(error.to_string()))?;
+            let permission_seed = self
+                .permissions
+                .lock()
+                .expect("permission plane poisoned")
+                .as_ref()
+                .map(|plane| plane.seed(&id))
+                .transpose()
+                .map_err(|error| failure("session/create-failed", error))?
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+                .map(|(seq, item)| event(&item.kind, seq as u64, item.data))
+                .collect::<Result<Vec<_>, _>>()?;
             let session = self
                 .runtime
-                .create_session(header.clone())
+                .create_session_with_seed(header.clone(), permission_seed, None, None)
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
             self.runtime
@@ -5429,11 +5581,40 @@ fn finish_dispatcher(
             let backend = backend.clone();
             Box::pin(async move {
                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
-                let scope = ScopeKey::new(agent_id);
-                encode(backend.command_runtime().list(Some(&scope)))
+                let scope = ScopeKey::new(agent_id.as_str());
+                let preset = backend
+                    .agent_host
+                    .live_registry()
+                    .get(&CoreSessionId::from(agent_id.as_str()))
+                    .and_then(|agent| backend.command_preset_scope(&agent));
+                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
             })
         })
     });
+    register_unary_cancellable(
+        &mut dispatcher,
+        "commands",
+        "execute",
+        vec!["agentId", "line", "submittedAttachments"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    if invocation.peer.principal.kind
+                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+                    {
+                        return Err(failure("remote-access/denied", "Command execution requires owner access"));
+                    }
+                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+                    let line: String = decode(&args, 1, "commands/execute line")?;
+                    let attachments: Vec<CommandSubmitAttachment> =
+                        decode(&args, 2, "commands/execute submittedAttachments")?;
+                    backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {

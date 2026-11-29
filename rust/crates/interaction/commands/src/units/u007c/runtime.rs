@@ -319,6 +319,9 @@ pub trait CommandSessionLog: Send + Sync {
 /// carries is invisible to this registry.
 pub trait CommandAgent: Send + Sync {
     fn scope_key(&self) -> ScopeKey;
+    fn preset_scope_key(&self) -> Option<ScopeKey> {
+        None
+    }
     fn session_log(&self) -> Arc<dyn CommandSessionLog>;
 }
 
@@ -667,7 +670,15 @@ impl CommandRuntime {
     /// List the effective immutable command descriptors for one agent scope,
     /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
     pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
-        let view = self.view(scope);
+        self.list_with_preset(scope, None)
+    }
+
+    pub fn list_with_preset(
+        &self,
+        scope: Option<&ScopeKey>,
+        preset: Option<&ScopeKey>,
+    ) -> Vec<CommandDescriptor> {
+        let view = self.view(scope, preset);
         let mut descriptors: Vec<CommandDescriptor> = view
             .values()
             .map(|command| command.descriptor.clone())
@@ -680,19 +691,23 @@ impl CommandRuntime {
     /// Resolve one effective command definition's handler-free descriptor and
     /// registration by exact name. Mirrors `find`.
     pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
-        self.view(scope).get(name).map(|c| c.descriptor.clone())
+        self.view(scope, None).get(name).map(|c| c.descriptor.clone())
     }
 
     /// Effective name-keyed view: global definitions overlaid by exact scoped
     /// shadows. Mirrors `ScopedLayers.merge`.
-    fn view(&self, scope: Option<&ScopeKey>) -> HashMap<String, Arc<RegisteredCommand>> {
+    fn view(
+        &self,
+        scope: Option<&ScopeKey>,
+        preset: Option<&ScopeKey>,
+    ) -> HashMap<String, Arc<RegisteredCommand>> {
         let state = self.state.read().expect("commands registry poisoned");
         let mut view = state.global.commands.clone();
-        if let Some(key) = scope
-            && let Some(layer) = state.scoped.get(key)
-        {
-            for (name, command) in &layer.commands {
-                view.insert(name.clone(), command.clone());
+        for key in [preset, scope].into_iter().flatten() {
+            if let Some(layer) = state.scoped.get(key) {
+                for (name, command) in &layer.commands {
+                    view.insert(name.clone(), command.clone());
+                }
             }
         }
         view
@@ -750,7 +765,8 @@ impl CommandRuntime {
             return Ok(None);
         };
         let scope = agent.scope_key();
-        let Some(command) = self.view(Some(&scope)).get(&parsed.name).cloned() else {
+        let preset = agent.preset_scope_key();
+        let Some(command) = self.view(Some(&scope), preset.as_ref()).get(&parsed.name).cloned() else {
             return Ok(None);
         };
         if let Some(message) = signal.cancellation() {
