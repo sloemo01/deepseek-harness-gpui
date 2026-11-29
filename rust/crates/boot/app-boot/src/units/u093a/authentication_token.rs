@@ -356,20 +356,21 @@ impl Plugin for AuthenticationTokenPlugin {
             })?;
 
             let index_runtime = runtime.clone();
-            let request_guard = webserver.on_request(Arc::new(move |request| {
+            let request_guard = webserver.on_request(Arc::new(move |request, next| {
                 let runtime = index_runtime.clone();
                 Box::pin(async move {
-                    let auth_request: ConnectionIndexRequest = token_request_from_web(&request);
+                    let auth_request: ConnectionIndexRequest =
+                        token_request_from_web(request.as_ref());
                     let mut captured = CapturedResponse::default();
                     let action = runtime
                         .lock()
                         .expect("authentication-token runtime poisoned")
                         .route_index_request(&auth_request, &mut captured, secure, false);
                     match action {
-                        Ok(IndexRouteAction::Handled) => Some(captured_to_web(captured)),
-                        Ok(IndexRouteAction::Halt) => Some(WebResponse::empty(499)),
-                        Ok(IndexRouteAction::Delegate) => None,
-                        Err(error) => Some(WebResponse::new(500, error.to_string().into_bytes())),
+                        Ok(IndexRouteAction::Handled) => Ok(captured_to_web(captured)),
+                        Ok(IndexRouteAction::Halt) => Ok(WebResponse::empty(499)),
+                        Ok(IndexRouteAction::Delegate) => next.run().await,
+                        Err(error) => Err(dsh_prelude::anyhow::Error::new(error)),
                     }
                 })
             }));
