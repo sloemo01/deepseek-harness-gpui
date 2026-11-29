@@ -1768,6 +1768,70 @@ export default class DemoService {
     }
 
     #[tokio::test]
+    async fn js_plugin_loader_import_resolves_profile_packages_and_builtins() {
+        let dir = temp_dir("loader-import");
+        let package = dir.join("node_modules/imported-pkg");
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            r#"{"name":"imported-pkg","type":"module","exports":{".":"./index.js"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            package.join("index.js"),
+            "export default { value: 'imported-profile-package' };\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("uses-loader.mjs"),
+            r#"
+export const name = 'uses-loader';
+export async function apply(ctx) {
+  const loader = ctx.get('loader', false);
+  const imported = await loader.import('imported-pkg');
+  loader.builtins.probeBuiltin = { value: 'builtin-value' };
+  const builtin = await loader.import('cordis:probeBuiltin');
+  ctx.provide('loaderImportResult', {
+    importType: typeof loader.import,
+    packageValue: loader.unwrapExports(imported)?.value,
+    builtinValue: builtin?.value,
+    located: loader.locate(ctx.fiber),
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let plugin = JsBridgePlugin::new(
+            JsPluginSpec::new("uses-loader", "./uses-loader.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned()),
+        )
+        .with_scope(EvalScope::new().with_service("loader", json!({ "entries": [] })));
+        runtime.mount(&plugin).await.unwrap();
+
+        assert_eq!(
+            runtime
+                .get_str::<JsServiceValue>("loaderImportResult")
+                .unwrap()
+                .0,
+            json!({
+                "importType": "function",
+                "packageValue": "imported-profile-package",
+                "builtinValue": "builtin-value",
+                "located": "uses-loader",
+            })
+        );
+
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_providing_densely_shared_service_mesh_completes_activation_bounded() {
         // A service value whose object graph is a heavily cross-referenced
         // acyclic mesh expands combinatorially when every shared reference is
