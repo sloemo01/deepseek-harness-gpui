@@ -67,6 +67,29 @@ pub trait JsToolMirror: Send + Sync {
     -> Result<(), String>;
 }
 
+/// Native mirror sink for captured JS human-command registrations.
+///
+/// Implemented by the canonical commands runtime owner; the cordis crate keeps
+/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+pub trait JsCommandMirror: Send + Sync {
+    /// Mirror one captured registration into the native command registry. The
+    /// implementation retains registration ownership for the native runtime
+    /// lifetime and dispatches executions back through `bridge`.
+    fn mirror_command(
+        &self,
+        capture: &JsCommandCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+
+/// Canonical Cordis service key under which the native commands composition
+/// mounts its [`JsCommandMirror`].
+pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+
 /// One approval question projected back out of the isolated JavaScript worker.
 ///
 /// `agent_id` is the live native Agent/Session identity. `cancellation` is
@@ -407,6 +430,43 @@ pub struct JsToolCapture {
     pub has_render: bool,
 }
 
+/// One human-command registration captured from a JS plugin's
+/// `ctx.commands.register` call.
+///
+/// The handler closure stays live inside the bridge backend under
+/// `callback_id`; the metadata crossing here is the exact immutable discovery
+/// projection the oracle registry validates before committing the registration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandCapture {
+    pub callback_id: String,
+    #[serde(default)]
+    pub definition_id: Option<String>,
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub input: Option<Value>,
+    #[serde(default)]
+    pub record_input: Option<bool>,
+}
+
+/// Serializable invocation facts passed to one captured command handler.
+///
+/// The oracle invocation carries the exact live Agent, its admitted attachment
+/// blocks, and an AbortSignal. Live session authority remains native; the
+/// worker receives the identity/header projection plugins read, while the
+/// signal crosses as the invocation correlation id used by `abort_invocation`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsCommandInvocationFacts {
+    pub command_id: String,
+    pub raw_input: String,
+    #[serde(default)]
+    pub attachments: Value,
+    #[serde(default)]
+    pub agent: Value,
+}
+
 /// One system-prompt section captured from a JS plugin's
 /// `ctx.systemPrompt.section` call. The `text` callback stays inside the
 /// bridge backend under `callback_id` when the section text is dynamic.
@@ -734,6 +794,8 @@ pub struct JsActivation {
     #[serde(default)]
     pub tool_captures: Vec<JsToolCapture>,
     #[serde(default)]
+    pub command_captures: Vec<JsCommandCapture>,
+    #[serde(default)]
     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
     #[serde(default)]
     pub web_route_captures: Vec<JsWebRouteCapture>,
@@ -817,7 +879,28 @@ pub trait JsBridge: Send + Sync {
         })
     }
 
-    /// Cooperatively abort one in-flight tool invocation.
+    /// Invoke one captured command handler inside the bridge backend.
+    ///
+    /// The native commands runtime owns parsing, attachment admission, and
+    /// lifecycle logging. This operation is only the oracle handler callback;
+    /// its return value is the oracle `CommandResult` JSON object.
+    async fn invoke_command(
+        &self,
+        callback_id: &str,
+        invocation_id: &str,
+        facts: JsCommandInvocationFacts,
+    ) -> Result<Value, JsBridgeError> {
+        let _ = (callback_id, invocation_id, facts);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_command",
+            reason: format!(
+                "{} backend does not capture command callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Cooperatively abort one in-flight tool or command invocation.
     async fn abort_invocation(
         &self,
         invocation_id: &str,
@@ -1325,6 +1408,17 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_tool(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if !activation.command_captures.is_empty()
+            && let Some(mirror) =
+                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.command_captures {
+                mirror
+                    .0
+                    .mirror_command(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }
