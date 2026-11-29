@@ -10507,7 +10507,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .pg-rowArtwork { width:40px; height:40px; }
 .pg-cardText,.pg-rowText { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
 .pg-cardTitleRow { display:flex; align-items:center; gap:8px; min-width:0; }
-.pg-cardTitle,.pg-rowTitle { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); font-size:14px; line-height:20px; font-weight:500; }
+.pg-cardTitle,.pg-rowTitle { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); font-size:14px; line-height:20px; font-weight:500; }
 .pg-cardDescription,.pg-rowDescription { display:-webkit-box; overflow:hidden; -webkit-line-clamp:1; -webkit-box-orient:vertical; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:18px; }
 .pg-switchWrap { position:absolute; right:8px; top:50%; transform:translateY(-50%); }
 .pg-switch { appearance:none; width:36px; height:20px; margin:0; border-radius:999px; background:var(--dsw-alias-border-l3); position:relative; outline:none; cursor:pointer; }
