@@ -8,5 +8,7 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
+dsh-client-ui-commands = { path = "../ui-commands" }
+dsh-util-text-search = { path = "../../util/text-search" }
 
 serde = { workspace = true }

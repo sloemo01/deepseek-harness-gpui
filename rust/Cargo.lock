@@ -2984,8 +2984,10 @@ dependencies = [
 name = "dsh-client-ui-model-selection"
 version = "0.0.0"
 dependencies = [
+ "dsh-client-ui-commands",
  "dsh-prelude",
  "dsh-ui-prelude",
+ "dsh-util-text-search",
  "serde",
 ]
 
