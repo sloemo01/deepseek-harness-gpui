@@ -27,7 +27,7 @@ pub use composition::{
     resolve_home, template,
 };
 pub use environment::{EnvironmentLayer, LaunchEnvironment, environment};
-pub use factories::{NativeAgentLoopService, register_core_factories};
+pub use factories::{NativeAgentLoopService, WebAppService, register_core_factories};
 pub use host_factories::register_host_factories;
 pub use inventory::{
     BootDiffResolution, BootDiffRow, CompositionInventoryRow, CompositionResolution,
