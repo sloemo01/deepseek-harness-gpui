@@ -18,7 +18,8 @@ pub const PRESENT_HOST_ROUTE: &str = "api/present.host";
 pub const CHANGES_REVIEW_KIND: &str = "changes-review";
 pub const CHANGES_REVIEW_ID: &str = "@deepseek-ai/dsh-client-ui-deliverables";
 
-const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+pub(crate) const MAX_ROUTE_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+const MAX_SAFE_INTEGER: i64 = MAX_ROUTE_SAFE_INTEGER;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceChangedFile {
@@ -134,8 +135,24 @@ fn object(value: &Value) -> Option<&serde_json::Map<String, Value>> {
     value.as_object()
 }
 
+/// JavaScript's post-`JSON.parse` integer read: decimal spellings such as
+/// `1.0` and exponent spellings such as `1e2` are integers when their numeric
+/// value is integral, unlike serde's representation-preserving `as_i64`.
+pub(crate) fn json_safe_integer(value: &Value) -> Option<i64> {
+    if let Some(integer) = value.as_i64() {
+        return (integer.unsigned_abs() <= MAX_SAFE_INTEGER as u64).then_some(integer);
+    }
+    let number = value.as_f64()?;
+    (number.is_finite()
+        && number.fract() == 0.0
+        && number.abs() <= MAX_SAFE_INTEGER as f64
+        && number >= i64::MIN as f64
+        && number <= i64::MAX as f64)
+        .then_some(number as i64)
+}
+
 fn integer(value: Option<&Value>) -> Option<i64> {
-    value?.as_i64().filter(|v| v.abs() <= MAX_SAFE_INTEGER)
+    json_safe_integer(value?)
 }
 
 fn nonnegative(value: Option<&Value>) -> Option<i64> {
@@ -292,18 +309,41 @@ pub fn presented_host_from_json(value: &Value) -> Option<PresentedHost> {
     })
 }
 
-fn query_escape(value: &str) -> String {
+fn percent_encoded(value: &str, unescaped: fn(u8) -> bool, space_plus: bool) -> String {
     let mut out = String::new();
     for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+        if byte.is_ascii_alphanumeric() || unescaped(byte) {
             out.push(byte as char);
-        } else if byte == b' ' {
+        } else if space_plus && byte == b' ' {
             out.push('+');
         } else {
             out.push_str(&format!("%{byte:02X}"));
         }
     }
     out
+}
+
+/// `application/x-www-form-urlencoded` serialization used by `URLSearchParams`.
+fn query_escape(value: &str) -> String {
+    percent_encoded(
+        value,
+        |byte| matches!(byte, b'*' | b'-' | b'.' | b'_'),
+        true,
+    )
+}
+
+/// Exact `encodeURIComponent` byte treatment, including its `!~*'()` exceptions.
+pub(crate) fn encode_uri_component(value: &str) -> String {
+    percent_encoded(
+        value,
+        |byte| {
+            matches!(
+                byte,
+                b'!' | b'~' | b'*' | b'\'' | b'(' | b')' | b'-' | b'.' | b'_'
+            )
+        },
+        false,
+    )
 }
 
 /// Query pairs represent document-relative Host coordinates exactly as URLSearchParams does.
@@ -344,15 +384,7 @@ pub fn presented_file_url(session_id: &str, seq: i64, index: i64) -> String {
 }
 
 fn component_escape(value: &str) -> String {
-    let mut out = String::new();
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
+    encode_uri_component(value)
 }
 
 fn component_unescape(value: &str) -> Option<String> {
@@ -548,6 +580,18 @@ mod tests {
             parse_changes_review_address("dsh-resource://changes-review/session/%E0%A4%A/1/1"),
             None
         );
+        assert_eq!(
+            changes_summary_url(" ~!*'() ", 1),
+            "api/changes.summary?sessionId=+%7E%21*%27%28%29+&seq=1"
+        );
+        assert_eq!(
+            changes_review_address(&ChangesReviewCoordinates {
+                session_id: " ~!*'() ".into(),
+                seq: 1,
+                turn: 1,
+            }),
+            "dsh-resource://changes-review/session/%20~!*'()%20/1/1"
+        );
         assert_eq!(basename("c:\\a\\b.txt"), "b.txt");
         assert_eq!(file_extension("x/y.tar.gz"), "gz");
         assert!(is_absolute_workspace_path("C:/x"));
@@ -557,5 +601,9 @@ mod tests {
             "/repo/src/a"
         );
         assert_eq!(grouped_count(12_345_678), "12,345,678");
+        assert_eq!(json_safe_integer(&json!(1.0)), Some(1));
+        assert_eq!(json_safe_integer(&json!(1e2)), Some(100));
+        assert_eq!(json_safe_integer(&json!(1.5)), None);
+        assert_eq!(json_safe_integer(&json!(9_007_199_254_740_992_u64)), None);
     }
 }
