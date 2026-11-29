@@ -1,13 +1,23 @@
 // Oracle UI extraction: dumps exact computed styles + geometry for every
 // visible element of a surface into machine-readable JSON. Lanes clone from
 // these specs instead of eyeballing screenshots.
-// Usage: node extract-ui-spec.mjs <url> <out.json> [ready-wait-ms] [--scheme light|dark] [--clicks '<json-array-of-texts-or-selectors>']
+// Usage: node extract-ui-spec.mjs <url> <out.json> [ready-wait-ms] [--scheme light|dark] [--clicks '<json-array-of-texts-or-selectors>'] [--region all|surface|shell|header|chrome]
+//
+// Region tagging: every row is tagged with a `region` field —
+//   shell   = the left sidebar (session/workspace inventory, navigation chrome)
+//   header  = the top bar above the surface (workspace/session pickers)
+//   surface = the actual surface content lanes are cloning
+// Shell/header content is STATE noise (session inventories differ between any
+// two captures); diff-ui-specs.py segregates it from real surface deltas.
+// --region surface|shell|header|chrome filters rows at capture time; the
+// default `all` keeps every row tagged so the differ can classify.
 import { chromium } from '/Users/devin/repos/deepseek-harness/node_modules/.pnpm/playwright-core@1.61.1/node_modules/playwright-core/index.mjs';
 
 const argv = process.argv.slice(2);
 const [url, out, waitMs = '4000'] = argv;
 const scheme = (argv.includes('--scheme') && argv[argv.indexOf('--scheme') + 1]) || 'light';
 const clicksJson = argv.includes('--clicks') ? argv[argv.indexOf('--clicks') + 1] : null;
+const regionFilter = (argv.includes('--region') && argv[argv.indexOf('--region') + 1]) || 'all';
 const browser = await chromium.launch({
   executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: true,
@@ -33,7 +43,7 @@ if (clicksJson) {
   }
 }
 
-const spec = await page.evaluate(() => {
+const spec = await page.evaluate((regionFilter) => {
   const interesting = [
     'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
     'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
@@ -76,6 +86,48 @@ const spec = await page.evaluate(() => {
       }
     }
   }
+  // --- shell/header/surface region detection ------------------------------
+  // Both oracle and clone render a full-height left sidebar and a thin top
+  // header over the surface. Detection is structural-first (nav/aside/header
+  // landmarks) with a geometric fallback, so it works across the React oracle
+  // and the Leptos clone whose class names share nothing.
+  const shellContainers = [];
+  let shellRight = 0;
+  for (const el of document.querySelectorAll('nav, aside, [role="navigation"], [role="complementary"]')) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 1 && r.x < innerWidth / 2 && r.width < innerWidth * 0.5) shellContainers.push(el);
+  }
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (r.left <= 24 && r.width >= 100 && r.width <= innerWidth * 0.45 && r.height >= innerHeight * 0.55) {
+      shellRight = Math.max(shellRight, r.right);
+    }
+  }
+  for (const el of shellContainers) {
+    const r = el.getBoundingClientRect();
+    if (r.height >= innerHeight * 0.3) shellRight = Math.max(shellRight, r.right);
+  }
+  if (shellRight > innerWidth * 0.6) shellRight = 0; // sanity: never classify most of the page as shell
+  const headerEls = [...document.querySelectorAll('header, [role="banner"]')];
+  let headerBottom = 0;
+  for (const el of headerEls) {
+    const r = el.getBoundingClientRect();
+    if (r.top <= 8 && r.height <= 96) headerBottom = Math.max(headerBottom, r.bottom);
+  }
+  const inside = (el, container) => el === container || container.contains(el);
+  const classify = (el, rect) => {
+    for (const c of shellContainers) {
+      if (inside(el, c)) return 'shell';
+    }
+    for (const c of headerEls) {
+      if (inside(el, c)) return 'header';
+    }
+    const cx = rect.x + rect.width / 2;
+    if (shellRight && cx < shellRight) return 'shell';
+    if (headerBottom && rect.top >= 0 && rect.bottom <= headerBottom + 1) return 'header';
+    return 'surface';
+  };
+  // --- end region detection ------------------------------------------------
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
   let node;
   let id = 0;
@@ -102,6 +154,7 @@ const spec = await page.evaluate(() => {
     }
     rows.push({
       id: id++,
+      region: classify(el, rect),
       path: path.join('>'),
       text: (el.childNodes.length && [...el.childNodes].some(n => n.nodeType === 3))
         ? (el.textContent || '').trim().slice(0, 60) : '',
@@ -159,19 +212,30 @@ const spec = await page.evaluate(() => {
     }
     interactionRows.push(row);
   }
+  const regionCounts = {};
+  for (const row of rows) regionCounts[row.region] = (regionCounts[row.region] || 0) + 1;
+  const keep = (row) =>
+    regionFilter === 'all' ? true
+    : regionFilter === 'chrome' ? (row.region === 'shell' || row.region === 'header')
+    : row.region === regionFilter;
+  const filteredRows = rows.filter(keep);
   return {
     url: location.href,
     viewport: { w: innerWidth, h: innerHeight },
     theme: document.documentElement.dataset.theme || document.documentElement.className || '',
     capturedAt: new Date().toISOString(),
-    elements: rows,
+    regionFilter,
+    regionCounts,
+    shellRight,
+    headerBottom,
+    elements: filteredRows,
     designTokens: tokenRows,
     keyframes,
     interactionElements: interactionRows,
     icons: iconRows,
     pseudoElements: pseudoRows,
   };
-});
+}, regionFilter);
 
 const fs = await import('fs');
 fs.writeFileSync(out, JSON.stringify(spec, null, 1));
