@@ -3505,6 +3505,76 @@ function makeWebServerProjection(scope) {
   };
 }
 
+function makeSettingsProjection() {
+  let nextPresentationOwner = 1;
+  return {
+    __bridgeProjection: 'settings',
+    // Oracle SettingsForms.configure is synchronous and returns a disposer.
+    // The native service owns the actual policy registration; the bridge owner
+    // token is the worker-side equivalent of the oracle Fiber object identity.
+    configure(presentation, owner) {
+      if (!presentation || typeof presentation !== 'object' || Array.isArray(presentation)) {
+        throw new TypeError('settings.configure expects a presentation object');
+      }
+      const ownerId = `worker-${process.pid}-${nextPresentationOwner++}`;
+      void hostServiceCall('settings/configure', { presentation, ownerId }).catch((error) => {
+        writeErr(`cordis settings.configure failed: ${error?.message ?? error}`);
+      });
+      return () => {
+        void hostServiceCall('settings/disposeConfigure', { ownerId }).catch(() => undefined);
+      };
+    },
+    replace(ns, section, expectedRevision) {
+      return hostServiceCall('settings/replace', { ns, section, expectedRevision }).then(() => undefined);
+    },
+    update(ns, values) {
+      return hostServiceCall('settings/update', { ns, values }).then(() => undefined);
+    },
+    mutate(ns, mutate) {
+      throw new Error('settings.mutate cannot cross the isolated worker boundary; use settings.replace with the complete section');
+    },
+    describe(options) {
+      return hostServiceCall('settings/describe', { options });
+    },
+    get writable() { return true; },
+    get documentPath() { return undefined; },
+    prepareDocument() {
+      return hostServiceCall('settings/prepareDocument', {});
+    },
+  };
+}
+
+function makeTypertGatewayProjection() {
+  const openWireStream = function(endpoint, payload, uplink, peer, signal, control, uplinkWindow) {
+    return (async function* () {
+      throw new Error('typert gateway wire streams are unavailable in the isolated worker carrier');
+    })();
+  };
+  const invoke = (request) => hostServiceCall('typertGateway/invoke', { request });
+  const dispatchRpc = (endpoint, payload, signal, peer) =>
+    hostServiceCall('typertGateway/dispatchRpc', { endpoint, payload });
+  const projection = {
+    __bridgeProjection: 'typertGateway',
+    invoke,
+    dispatchRpc,
+    openWireStream,
+    wireStream: {
+      open: openWireStream,
+      failure(error) {
+        const source = error instanceof Error ? error : new Error('The Harness Gateway rejected the request.');
+        return {
+          code: typeof source.code === 'string' ? source.code : 'internal',
+          message: source.message,
+          details: source.details && typeof source.details === 'object' ? source.details : {},
+        };
+      },
+    },
+    createPeer() { return projection; },
+    async dispose() {},
+  };
+  return projection;
+}
+
 function makeApprovalProjection() {
   return {
     __bridgeProjection: 'approval',
@@ -3815,6 +3885,14 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
     serviceRegistry.webServer = makeWebServerProjection(scope);
     serviceOwners.set('webServer', 'bridge-projection');
+  }
+  if (names.includes('settings') && serviceRegistry.settings === undefined) {
+    serviceRegistry.settings = makeSettingsProjection();
+    serviceOwners.set('settings', 'bridge-projection');
+  }
+  if (names.includes('typertGateway') && serviceRegistry.typertGateway === undefined) {
+    serviceRegistry.typertGateway = makeTypertGatewayProjection();
+    serviceOwners.set('typertGateway', 'bridge-projection');
   }
   if (names.includes('connection') && serviceRegistry.connection === undefined) {
     serviceRegistry.connection = makeConnectionProjection();
