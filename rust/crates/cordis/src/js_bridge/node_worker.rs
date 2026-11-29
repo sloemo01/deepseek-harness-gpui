@@ -1454,6 +1454,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format as formatNode } from 'node:util';
+import { Readable } from 'node:stream';
 
 const writeRaw = process.stdout.write.bind(process.stdout);
 const writeErr = (...args) => {
@@ -4791,22 +4792,18 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
     else headerObject[key] = [headerObject[key], value];
   }
-  const listeners = new Map();
-  const req = {
-    method,
-    url: target,
-    headers: headerObject,
-    socket: { destroyed: false },
-    on(event, listener) { return req; },
-    once(event, listener) { return req; },
-    off(event, listener) { return req; },
-    removeListener(event, listener) { return req; },
-    // Handlers read the request body as a stream in the oracle; the buffered
-    // exchange yields it as one chunk.
-    async *[Symbol.asyncIterator]() {
-      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
-    },
-  };
+  // Handlers consume the oracle's raw node request as a real stream. The host
+  // has already bounded and buffered the body before crossing the bridge, so a
+  // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
+  // listener removal semantics without adding another unbounded copy.
+  const req = Readable.from(
+    bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
+    { objectMode: false },
+  );
+  req.method = method;
+  req.url = target;
+  req.headers = headerObject;
+  req.socket = { destroyed: false };
   let resolveSettled;
   const settled = new Promise((resolve) => { resolveSettled = resolve; });
   const state = {
@@ -4816,12 +4813,32 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     chunks: [],
     ended: false,
     headersSent: false,
+    destroyed: false,
+    finishEmitted: false,
+    closeEmitted: false,
+  };
+  const emitter = new EventEmitter();
+  const completeExchange = (closeOnly) => {
+    if (!state.finishEmitted && closeOnly !== true) {
+      state.finishEmitted = true;
+      emitter.emit('finish');
+    }
+    if (!state.closeEmitted) {
+      state.closeEmitted = true;
+      emitter.emit('close');
+    }
+    resolveSettled();
   };
   const res = {
     get statusCode() { return state.status; },
     set statusCode(value) { state.status = value; },
     get headersSent() { return state.headersSent; },
+    get writable() { return !state.destroyed && !state.ended; },
+    get destroyed() { return state.destroyed; },
     get writableEnded() { return state.ended; },
+    get writableFinished() { return state.finishEmitted; },
+    get writableLength() { return 0; },
+    get writableHighWaterMark() { return 16 * 1024; },
     setHeader(name, value) {
       const key = name.toLowerCase();
       const values = Array.isArray(value) ? value.map(String) : [String(value)];
@@ -4860,8 +4877,21 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
     flushHeaders() {
       state.headersSent = true;
     },
-    write(chunk, encoding) {
-      if (chunk === undefined || chunk === null) return true;
+    write(chunk, encoding, callback) {
+      if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk === undefined || chunk === null) {
+        if (callback) queueMicrotask(callback);
+        return true;
+      }
+      if (state.ended || state.destroyed) {
+        const error = new Error('write after end');
+        if (callback) queueMicrotask(() => callback(error));
+        else queueMicrotask(() => emitter.emit('error', error));
+        return false;
+      }
       // node:http accepts strings, Buffer, every TypedArray, and DataView here.
       // Fetch response streams yield plain Uint8Array chunks rather than
       // Buffer; coercing those through String() would emit decimal byte lists.
@@ -4876,30 +4906,47 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
       } else {
         throw new TypeError('The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView.');
       }
+      state.headersSent = true;
+      // The invocation protocol itself is a whole-response envelope, so this
+      // writable is the terminal sink rather than a proxy for a slower socket:
+      // accepting a chunk is instantaneous. Returning true therefore is the
+      // honest backpressure signal here; end-to-end streaming remains a mirror
+      // architecture limitation documented at the route invocation boundary.
+      if (callback) queueMicrotask(callback);
       return true;
     },
-    end(chunk) {
-      if (chunk !== undefined && chunk !== null) res.write(chunk);
+    end(chunk, encoding, callback) {
+      if (typeof chunk === 'function') {
+        callback = chunk;
+        chunk = undefined;
+      } else if (typeof encoding === 'function') {
+        callback = encoding;
+        encoding = undefined;
+      }
+      if (chunk !== undefined && chunk !== null) res.write(chunk, encoding);
       if (!state.ended) {
         state.ended = true;
-        resolveSettled();
+        state.headersSent = true;
+        queueMicrotask(() => completeExchange(false));
+      }
+      if (callback) queueMicrotask(callback);
+      return res;
+    },
+    destroy(error) {
+      if (!state.destroyed) {
+        state.destroyed = true;
+        state.ended = true;
+        if (error instanceof Error) queueMicrotask(() => emitter.emit('error', error));
+        queueMicrotask(() => completeExchange(true));
       }
       return res;
     },
-    destroy() {
-      if (!state.ended) {
-        state.ended = true;
-        resolveSettled();
-      }
-    },
-    on(event, listener) {
-      if (!listeners.has(event)) listeners.set(event, []);
-      listeners.get(event).push(listener);
-      return res;
-    },
-    once(event, listener) { return res.on(event, listener); },
-    off() { return res; },
-    removeListener() { return res; },
+    on(event, listener) { emitter.on(event, listener); return res; },
+    once(event, listener) { emitter.once(event, listener); return res; },
+    off(event, listener) { emitter.off(event, listener); return res; },
+    removeListener(event, listener) { emitter.removeListener(event, listener); return res; },
+    emit(event, ...args) { return emitter.emit(event, ...args); },
+    listenerCount(event) { return emitter.listenerCount(event); },
   };
   return { req, res, state, settled };
 }
